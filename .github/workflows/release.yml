@@ -33,6 +33,13 @@ jobs:
   release:
     runs-on: ubuntu-26.04
     timeout-minutes: 120
+    # The workflow's permissions plus the two the provenance attestation
+    # needs (job permissions replace the workflow's, they do not add to them).
+    permissions:
+      contents: write
+      actions: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -140,6 +147,20 @@ jobs:
         env:
           APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
         run: ./packaging/make-repo.sh sign dist/SHA256SUMS
+
+      # Signed build provenance (Sigstore) for each published file, checked
+      # with `gh attestation verify <file> --repo Nathplay15/StrataOS`. In
+      # addition to SHA256SUMS.asc: the files and checksums are unchanged.
+      - name: Attest the build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            dist/strataos_${{ env.FV }}_amd64.deb
+            dist/strataos_${{ env.FV }}_arm64.deb
+            dist/strataos-${{ env.FV }}-amd64.iso
+            dist/strataos-${{ env.FV }}-arm64.iso
+            dist/strataos-${{ env.FV }}-raspberrypi.img.xz
+            dist/strataos-${{ env.FV }}.apk
 
       - name: Publish the release
         env:
