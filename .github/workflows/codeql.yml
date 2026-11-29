@@ -47,10 +47,10 @@ jobs:
         run: echo "skip=${{ matrix.language == 'java-kotlin' && github.event_name != 'schedule' && github.event_name != 'workflow_dispatch' }}" >> "$GITHUB_OUTPUT"
 
       - if: steps.skip.outputs.skip != 'true'
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - if: steps.skip.outputs.skip != 'true' && matrix.language == 'go'
-        uses: actions/setup-go@v7
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: |
@@ -58,13 +58,13 @@ jobs:
             desktop/go.sum
 
       - if: steps.skip.outputs.skip != 'true' && matrix.language == 'java-kotlin'
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
         with:
           distribution: temurin
           java-version: 17
 
       - if: steps.skip.outputs.skip != 'true'
-        uses: github/codeql-action/init@v4
+        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           languages: ${{ matrix.language }}
           build-mode: ${{ matrix.build-mode }}
@@ -81,6 +81,6 @@ jobs:
         run: cd android && ./gradlew --no-daemon assembleDebug
 
       - if: steps.skip.outputs.skip != 'true'
-        uses: github/codeql-action/analyze@v4
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           category: /language:${{ matrix.language }}
