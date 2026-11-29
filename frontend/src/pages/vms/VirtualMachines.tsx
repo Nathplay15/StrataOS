@@ -551,13 +551,13 @@ function EditVM({ vm, onClose }: { vm: VM; onClose: () => void }) {
 
 export function Console({ name, url, onClose }: { name: string; url?: string; onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null);
-  const rfb = useRef<import("@novnc/novnc/lib/rfb").default | null>(null);
+  const rfb = useRef<import("@novnc/novnc").default | null>(null);
   const [status, setStatus] = useState("Connexion…");
   useEffect(() => {
     let cancelled = false;
-    import("@novnc/novnc/lib/rfb").then((m) => {
+    import("@novnc/novnc").then((m) => {
       if (cancelled || !box.current) return;
-      // noVNC ships CommonJS: depending on the bundler the class is default or default.default.
+      // noVNC 1.7 ships ESM (core/rfb.js); keep the default.default fallback for interop.
       const RFB = ((m.default as unknown as { default?: typeof m.default }).default ?? m.default) as typeof m.default;
       const r = new RFB(box.current, wsURL(url ?? `/api/vms/${encodeURIComponent(name)}/vnc`), { wsProtocols: ["binary"] });
       r.scaleViewport = true;
