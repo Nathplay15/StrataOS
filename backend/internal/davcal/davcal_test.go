@@ -67,7 +67,7 @@ func TestCalDAVWithClient(t *testing.T) {
 	}
 	// A client-chosen name, unrelated to the UID.
 	p := cals[0].Path + "0F3A9C2E-7B1D-4E55-9A0B-1234567890AB.ics"
-	co, err := c.PutCalendarObject(ctx, p, cal)
+	co, err := c.PutCalendarObject(ctx, p, cal, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +104,7 @@ func TestCalDAVWithClient(t *testing.T) {
 	}
 	// The ETag follows the content, not its length.
 	cal.Children[1].Props.SetText(ical.PropSummary, "Dentistx")
-	co2, err := c.PutCalendarObject(ctx, p, cal)
+	co2, err := c.PutCalendarObject(ctx, p, cal, nil)
 	if err != nil || co2.ETag == co.ETag {
 		t.Fatalf("etag should change: %q %q %v", co.ETag, co2.ETag, err)
 	}
@@ -122,7 +122,7 @@ func TestCalDAVWithClient(t *testing.T) {
 	if _, err := cb.GetCalendarObject(ctx, p); err == nil {
 		t.Error("bob read alice's event")
 	}
-	if err := wc.RemoveAll(ctx, p); err != nil {
+	if err := wc.RemoveAll(ctx, p, nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := c.GetCalendarObject(ctx, p); err == nil {
@@ -169,7 +169,7 @@ func TestCardDAVWithClient(t *testing.T) {
 	card.SetValue(vcard.FieldFormattedName, "Ada Lovelace")
 	card.SetValue(vcard.FieldName, "Lovelace;Ada;;;")
 	p := books[0].Path + "random-name-42.vcf"
-	if _, err := c.PutAddressObject(ctx, p, card); err != nil {
+	if _, err := c.PutAddressObject(ctx, p, card, nil); err != nil {
 		t.Fatal(err)
 	}
 	objs, err := c.QueryAddressBook(ctx, books[0].Path, &carddav.AddressBookQuery{DataRequest: carddav.AddressDataRequest{Props: []string{vcard.FieldFormattedName}}})
