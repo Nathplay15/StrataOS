@@ -127,7 +127,7 @@ jobs:
           test -n "$APT_SIGNING_KEY" || { echo "the APT_SIGNING_KEY secret is missing (see docs/DEVELOPMENT.md)"; exit 1; }
 
       # The desktop app built by the desktop-* jobs (already named after the tag form).
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           pattern: desktop-*
           merge-multiple: true

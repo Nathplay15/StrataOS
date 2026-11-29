@@ -128,7 +128,7 @@ jobs:
     continue-on-error: ${{ matrix.suite != 'trixie' }}
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           name: packages
           path: dist
@@ -183,7 +183,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           name: packages
           path: dist
@@ -200,7 +200,7 @@ jobs:
 
       # The Debian cloud image (about 430 MB), checked against its SHA512SUMS
       # by vm/vm.sh; kept between runs.
-      - uses: actions/cache@v5
+      - uses: actions/cache@v6
         with:
           path: vm/images
           key: debian-13-cloud-${{ github.run_id }}
