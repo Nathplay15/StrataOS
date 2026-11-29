@@ -37,6 +37,16 @@ updates:
     directories: ["/frontend", "/desktop/app"]
     schedule:
       interval: "weekly"
+    ignore:
+      # TypeScript 7 is the native (Go) compiler and no longer ships the JS
+      # compiler API (require("typescript").createSourceFile, ScriptTarget...).
+      # The frontend i18n scripts (scripts/i18n-extract.cjs, server-i18n.cjs,
+      # i18n-leftovers.cjs) parse sources with that API, so they break; tsc -b
+      # itself passes in both directories. Kept on 5.x together so frontend and
+      # desktop/app stay on one compiler. Revisit when TypeScript 7 exposes a
+      # stable JS API (or the scripts move to another parser).
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
     groups:
       npm-minor:
         update-types: ["minor", "patch"]
