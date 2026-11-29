@@ -875,6 +875,30 @@ type Store struct {
 	path  string
 	st    State
 	saved []byte // the state as last written (or read): restored when a write fails
+
+	chMu    sync.Mutex
+	changed chan struct{} // closed by the next saved Update
+}
+
+// Changed returns a channel closed when the state is next changed (a saved
+// Update): loops of features that are off wait on it instead of polling
+// their setting.
+func (s *Store) Changed() <-chan struct{} {
+	s.chMu.Lock()
+	defer s.chMu.Unlock()
+	if s.changed == nil {
+		s.changed = make(chan struct{})
+	}
+	return s.changed
+}
+
+func (s *Store) signalChanged() {
+	s.chMu.Lock()
+	if s.changed != nil {
+		close(s.changed)
+		s.changed = nil
+	}
+	s.chMu.Unlock()
 }
 
 // schema is the current layout version of the state file.
@@ -967,6 +991,7 @@ func (s *Store) Update(fn func(st *State) error) error {
 		slog.Error("state not saved", "err", err)
 		return fmt.Errorf("%w: %v", ErrNotSaved, err)
 	}
+	s.signalChanged()
 	return nil
 }
 

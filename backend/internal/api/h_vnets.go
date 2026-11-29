@@ -159,13 +159,18 @@ func (s *Server) vnetDockerForward() {
 	for _, r := range want {
 		wanted["-A DOCKER-USER "+strings.Join(r, " ")] = true
 	}
+	present := map[string]bool{}
 	for _, l := range strings.Split(cur, "\n") {
 		l = strings.TrimSpace(l)
+		present[l] = true
 		if strings.Contains(l, "--comment strata-vnet") && !wanted[l] {
 			_, _ = sys.Run("iptables", append([]string{"-D", "DOCKER-USER"}, strings.Fields(strings.TrimPrefix(l, "-A DOCKER-USER "))...)...)
 		}
 	}
 	for _, r := range want {
+		if present["-A DOCKER-USER "+strings.Join(r, " ")] {
+			continue // listed as is: no iptables -C needed
+		}
 		if _, err := sys.Run("iptables", append([]string{"-C", "DOCKER-USER"}, r...)...); err != nil {
 			_, _ = sys.Run("iptables", append([]string{"-I", "DOCKER-USER"}, r...)...)
 		}

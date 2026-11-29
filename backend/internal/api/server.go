@@ -98,6 +98,18 @@ func New(c Config) *Server {
 		sessions: newSessions(filepath.Join(c.DataDir, "sessions.json")), limiter: &limiter{hits: map[string][]time.Time{}},
 		web: c.Web, version: c.Version, dataDir: c.DataDir, mux: http.NewServeMux(), certs: c.Certs, httpPort: c.HTTPPort,
 	}
+	// The monitor samples while someone looks at it, or always when resource
+	// alerts or routines on CPU or memory need its last minute.
+	s.monitor.Keep = func() bool {
+		keep := false
+		s.store.Read(func(st *store.State) {
+			keep = st.Settings.CpuAlertPct > 0 || st.Settings.MemAlertPct > 0
+			for _, rt := range st.Routines {
+				keep = keep || (rt.Enabled && (rt.Trigger == "cpu" || rt.Trigger == "mem"))
+			}
+		})
+		return keep
+	}
 	if s.httpPort == "" {
 		s.httpPort = "7070"
 	}

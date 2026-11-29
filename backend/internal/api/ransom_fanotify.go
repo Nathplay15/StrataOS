@@ -116,13 +116,22 @@ var (
 // ransomFileServicesLoop follows SFTP/FTP changes while the protection is on.
 func (s *Server) ransomFileServicesLoop() {
 	for {
+		changed := s.store.Changed()
 		var on bool
 		s.store.Read(func(st *store.State) { on = st.Ransom.Enabled })
-		mounts := volumeMounts()
-		if !on || len(mounts) == 0 {
+		if !on { // off: nothing to look at until the settings change
 			select {
 			case <-fanotifyWake:
-			case <-time.After(10 * time.Second):
+			case <-changed:
+			}
+			continue
+		}
+		mounts := volumeMounts()
+		if len(mounts) == 0 {
+			select {
+			case <-fanotifyWake:
+			case <-changed:
+			case <-time.After(30 * time.Second): // volumes mounted at start
 			}
 			continue
 		}
@@ -148,7 +157,10 @@ func (s *Server) ransomFileServicesLoop() {
 		var stop atomic.Bool
 		go func() {
 			for !stop.Load() {
-				time.Sleep(15 * time.Second)
+				select {
+				case <-s.store.Changed():
+				case <-time.After(time.Minute): // a volume mounted or unmounted by hand
+				}
 				var on bool
 				s.store.Read(func(st *store.State) { on = st.Ransom.Enabled })
 				if !on || !slices.Equal(volumeMounts(), mounts) {

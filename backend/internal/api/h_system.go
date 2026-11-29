@@ -53,6 +53,7 @@ func (s *Server) systemRoutes() {
 	})
 
 	s.user("GET /api/system/stats", func(r *http.Request) (any, error) {
+		s.monitor.Touch()
 		// ?since=<t of the newest sample the client has>: only the newer
 		// samples, and "since" echoed so the client knows to merge them (an
 		// older daemon ignores the parameter and sends the whole history).

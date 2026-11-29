@@ -57,6 +57,7 @@ func (s *Server) haContinuousLoop() {
 	}
 	setState := func(f func()) { haCont.Lock(); f(); haCont.Pending = len(pending); haCont.Unlock() }
 	for {
+		changed := s.store.Changed()
 		var c store.HA
 		var want []string
 		s.store.Read(func(st *store.State) {
@@ -70,7 +71,11 @@ func (s *Server) haContinuousLoop() {
 			stop()
 			clear(pending)
 			setState(func() { haCont.Active = false })
-			time.Sleep(2 * time.Second)
+			if c.Role != "primary" || !c.Continuous {
+				<-changed // off: nothing to follow until the settings change
+			} else {
+				time.Sleep(2 * time.Second) // waiting for the address (VRRP)
+			}
 			continue
 		}
 		if w == nil || !slices.Equal(want, roots) {

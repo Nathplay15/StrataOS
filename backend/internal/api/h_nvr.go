@@ -186,7 +186,11 @@ func (s *Server) nvrLoop() {
 	}
 	time.Sleep(15 * time.Second)
 	for i := 0; ; i++ {
-		if len(s.nvrState().Cameras) > 0 {
+		if len(s.nvrState().Cameras) == 0 {
+			<-s.store.Changed() // no camera: nothing to follow until one is added
+			continue
+		}
+		{
 			if i%2 == 0 {
 				s.nvrSync() // volumes mounted later, ffmpeg installed since
 			}

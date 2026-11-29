@@ -20,3 +20,26 @@ func TestHistorySince(t *testing.T) {
 		t.Fatalf("between: %v", h)
 	}
 }
+
+func TestMonitorIdleAndTouch(t *testing.T) {
+	m := &Monitor{max: 180, wake: make(chan struct{}, 1), idle: true}
+	m.Touch()
+	if h, _ := m.History(); len(h) != 1 {
+		t.Fatalf("touch from idle: %d samples", len(h))
+	}
+	m.wakeMu.Lock()
+	idle := m.idle
+	m.wakeMu.Unlock()
+	if idle {
+		t.Fatal("still idle")
+	}
+	select {
+	case <-m.wake:
+	default:
+		t.Fatal("loop not woken")
+	}
+	m.Touch() // active: no extra sample
+	if h, _ := m.History(); len(h) != 1 {
+		t.Fatalf("touch while active: %d samples", len(h))
+	}
+}

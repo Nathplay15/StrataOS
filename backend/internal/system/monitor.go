@@ -22,8 +22,20 @@ type Sample struct {
 	DiskWrite float64 `json:"diskWrite"`
 }
 
-// Monitor samples CPU, memory, network and disk throughput periodically.
+// Monitor samples CPU, memory, network and disk throughput every 2 s while
+// someone looks (Touch, by the API that serves the history) or Keep says the
+// samples are needed (resource alerts, routines on CPU or memory), and stops
+// a minute after the last look: an idle NAS does not wake up for nothing.
 type Monitor struct {
+	// Keep, when set, tells whether samples are needed without anyone
+	// looking. Set it before the first Touch.
+	Keep func() bool
+
+	wakeMu  sync.Mutex
+	idle    bool
+	lastUse time.Time
+	wake    chan struct{}
+
 	mu        sync.RWMutex
 	history   []Sample
 	max       int
@@ -36,16 +48,67 @@ type Monitor struct {
 }
 
 func NewMonitor() *Monitor {
-	m := &Monitor{max: 180}
+	m := &Monitor{max: 180, wake: make(chan struct{}, 1), lastUse: time.Now()}
 	go m.loop()
 	return m
 }
 
+// idleAfter is how long the sampler runs after the last Touch.
+const idleAfter = time.Minute
+
 func (m *Monitor) loop() {
 	m.sample()
 	t := time.NewTicker(2 * time.Second)
-	for range t.C {
+	defer t.Stop()
+	for {
+		<-t.C
+		keep := m.Keep != nil && m.Keep()
+		m.wakeMu.Lock()
+		if keep {
+			m.idle = false
+		} else if time.Since(m.lastUse) >= idleAfter {
+			m.idle = true // with the check: a Touch now sees it and wakes the loop
+		}
+		idle := m.idle
+		m.wakeMu.Unlock()
+		if idle {
+			t.Stop()
+			// The history of before the pause would draw as if it were
+			// continuous with what follows: start again from nothing.
+			m.mu.Lock()
+			m.history, m.prevT = nil, time.Time{}
+			m.mu.Unlock()
+			select {
+			case <-m.wake:
+			case <-time.After(time.Minute): // Keep may have changed
+			}
+			t.Reset(2 * time.Second)
+			continue
+		}
 		m.sample()
+	}
+}
+
+// Touch tells the monitor that someone looks at its history: sampling goes
+// on (or starts again) for a minute. Starting again takes a first sample
+// right away, a quarter of a second after a baseline.
+func (m *Monitor) Touch() {
+	if m == nil {
+		return
+	}
+	m.wakeMu.Lock()
+	m.lastUse = time.Now()
+	wasIdle := m.idle
+	m.idle = false
+	m.wakeMu.Unlock()
+	if wasIdle {
+		m.sample()
+		time.Sleep(250 * time.Millisecond)
+		m.sample()
+		select {
+		case m.wake <- struct{}{}:
+		default:
+		}
 	}
 }
 

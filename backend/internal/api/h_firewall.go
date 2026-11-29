@@ -25,6 +25,7 @@ import (
 	"strataos/internal/network"
 	"strataos/internal/store"
 	"strataos/internal/sys"
+	"strataos/internal/system"
 	"strataos/internal/vms"
 )
 
@@ -364,29 +365,60 @@ func netFingerprint() string {
 	return b.String()
 }
 
-// fwLoop applies the firewall at start, again within about two seconds of
-// a guest starting (new tap or veth), and every minute (addresses of the NAS,
-// tables flushed by another tool).
+// fwLoop applies the firewall at start, again about two seconds after the
+// network changes (a guest starting adds a tap or veth; an address of the
+// NAS changes), told by rtnetlink events, when kicked (a setting saved), and
+// every five minutes in case another tool flushed the tables. Without
+// netlink, /sys/class/net is looked at every two seconds as before.
 func (s *Server) fwLoop() {
 	ctx := context.Background()
 	_ = s.fwApply(ctx, true)
 	s.vnetDockerForward()
-	last, fp := time.Now(), netFingerprint()
-	t := time.NewTicker(2 * time.Second)
-	defer t.Stop()
-	for {
-		kicked := false
-		select {
-		case <-t.C:
-		case <-fwState.kick:
-			kicked = true
+	apply := func() {
+		_ = s.fwApply(ctx, true)
+		s.vnetDockerForward()
+		s.vnetDockerSync(ctx)
+	}
+	safety := time.NewTicker(5 * time.Minute)
+	defer safety.Stop()
+	changes, ok := system.NetChanges()
+	if !ok {
+		fp := netFingerprint()
+		poll := time.NewTicker(2 * time.Second)
+		defer poll.Stop()
+		for {
+			select {
+			case <-poll.C:
+				if now := netFingerprint(); now != fp {
+					fp = now
+					apply()
+				}
+			case <-fwState.kick:
+				apply()
+			case <-safety.C:
+				apply()
+			}
 		}
-		now := netFingerprint()
-		if kicked || now != fp || time.Since(last) > time.Minute {
-			fp, last = now, time.Now()
-			_ = s.fwApply(ctx, true)
-			s.vnetDockerForward()
-			s.vnetDockerSync(ctx)
+	}
+	for {
+		select {
+		case <-changes:
+			// A guest starting brings several events (link, up, addresses):
+			// wait for the burst to end.
+			settle := time.NewTimer(2 * time.Second)
+		burst:
+			for {
+				select {
+				case <-changes:
+				case <-settle.C:
+					break burst
+				}
+			}
+			apply()
+		case <-fwState.kick:
+			apply()
+		case <-safety.C:
+			apply()
 		}
 	}
 }

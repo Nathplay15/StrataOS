@@ -23,9 +23,15 @@ func (s *Server) upsConfig() ups.Config {
 func (s *Server) upsWatcher() {
 	last := ""
 	for {
-		time.Sleep(10 * time.Second)
+		changed := s.store.Changed()
 		c := s.upsConfig()
-		if c.Mode == "off" || !ups.Installed() {
+		if c.Mode == "off" {
+			last = ""
+			<-changed // no UPS configured: nothing to poll until the settings change
+			continue
+		}
+		time.Sleep(10 * time.Second)
+		if !ups.Installed() {
 			last = ""
 			continue
 		}

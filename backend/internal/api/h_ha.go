@@ -234,12 +234,18 @@ func (s *Server) haLoop() {
 	last := ha.State()
 	tick := 0
 	for {
-		time.Sleep(2 * time.Second)
-		tick++
+		changed := s.store.Changed()
 		var c store.HA
 		s.store.Read(func(st *store.State) { c = st.HA })
-		if c.Role == "" {
+		if c.Role == "" { // not paired: nothing to follow until the settings change
 			last = ""
+			<-changed
+			continue
+		}
+		time.Sleep(2 * time.Second)
+		tick++
+		s.store.Read(func(st *store.State) { c = st.HA })
+		if c.Role == "" {
 			continue
 		}
 		cur := ha.State()

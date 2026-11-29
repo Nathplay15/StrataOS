@@ -105,6 +105,7 @@ func (s *Server) hardwareLoop() {
 	var sigs fanSignals
 	lastErr := ""
 	for {
+		changed := s.store.Changed()
 		s.store.Read(func(st *store.State) { h = st.Hardware })
 		pwms, _ := hardware.Scan()
 		ctl := controllable(pwms)
@@ -117,6 +118,14 @@ func (s *Server) hardwareLoop() {
 				s.store.Log("info", "hardware", "", "Fans given back to the BIOS")
 			}
 			sigs.end()
+			// Fans left to the BIOS: nothing to do until the settings change
+			// (a fan controller appearing later is seen within 10 minutes).
+			select {
+			case <-fanKick:
+			case <-changed:
+			case <-time.After(10 * time.Minute):
+			}
+			continue
 		} else {
 			if !fanCtl.Active() {
 				sigs.start(fanCtl)

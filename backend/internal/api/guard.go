@@ -201,10 +201,11 @@ func (s *Server) guardLoop() {
 		}
 	}()
 	for {
+		changed := s.store.Changed()
 		if !s.guardConfig().Enabled {
 			select {
 			case <-guardWake:
-			case <-time.After(10 * time.Second):
+			case <-changed:
 			}
 			continue
 		}
@@ -239,7 +240,7 @@ func (s *Server) guardLoop() {
 		for s.guardConfig().Enabled {
 			select {
 			case <-guardWake:
-			case <-time.After(10 * time.Second):
+			case <-s.store.Changed():
 			}
 		}
 		cancel()

@@ -139,12 +139,13 @@ func (s *Server) ransomBlocked(user string) bool {
 // ransomLoop follows the Samba audit journal while the protection is on.
 func (s *Server) ransomLoop() {
 	for {
+		changed := s.store.Changed()
 		var c store.Ransomware
 		s.store.Read(func(st *store.State) { c = st.Ransom })
 		if !c.Enabled || !sys.Has("journalctl") {
 			select {
 			case <-ransomWake:
-			case <-time.After(10 * time.Second):
+			case <-changed:
 			}
 			continue
 		}
@@ -163,7 +164,11 @@ func (s *Server) ransomLoop() {
 		// Stop following when the protection is turned off.
 		go func() {
 			for {
-				time.Sleep(10 * time.Second)
+				select {
+				case <-s.store.Changed():
+				case <-ctx.Done():
+					return
+				}
 				var on bool
 				s.store.Read(func(st *store.State) { on = st.Ransom.Enabled })
 				if !on {

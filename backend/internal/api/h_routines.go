@@ -388,7 +388,15 @@ func (s *Server) evalRoutinesState(st routineState, now time.Time) {
 func (s *Server) routinesLoop() {
 	for {
 		time.Sleep(time.Minute)
-		s.evalRoutinesState(s.routineState(), time.Now())
+		any := false
+		s.store.Read(func(st *store.State) {
+			for _, rt := range st.Routines {
+				any = any || rt.Enabled
+			}
+		})
+		if any { // the state reads the disks, arrays and pools: not for nothing
+			s.evalRoutinesState(s.routineState(), time.Now())
+		}
 	}
 }
 
