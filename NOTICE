@@ -1,0 +1,17 @@
+StrataOS
+Copyright 2026 Nathplay15 and the StrataOS contributors
+
+This product is licensed under the Apache License, Version 2.0 (see the
+LICENSE file in this directory, or https://www.apache.org/licenses/LICENSE-2.0).
+
+It includes third-party software under their own licenses, among them:
+
+- desktop/app/src-tauri/vendor/glib: the glib crate of the gtk-rs project
+  (MIT), vendored with an upstream soundness fix.
+- The Go, JavaScript, Kotlin and Rust dependencies listed in backend/go.mod,
+  desktop/go.mod, frontend/package.json, desktop/app/package.json,
+  android/gradle/libs.versions.toml and desktop/app/src-tauri/Cargo.toml,
+  each under its own license.
+
+Debian GNU/Linux, on which StrataOS installs, and the apps of the App Center
+are separate works distributed under their own licenses.

@@ -164,3 +164,4 @@ Want to build it, run the tests or contribute? See **[docs/DEVELOPMENT.md](docs/
 ## License
 
 StrataOS is released under the [Apache License 2.0](LICENSE).
+Copyright 2026 Nathplay15 and the StrataOS contributors. See [NOTICE](NOTICE) for the third-party software it includes.
