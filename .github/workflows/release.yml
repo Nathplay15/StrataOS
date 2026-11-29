@@ -22,9 +22,9 @@ on:
   push:
     tags: ["v*"]
 
+# Read-only token by default; the publishing job asks for more itself.
 permissions:
-  contents: write
-  actions: write
+  contents: read
 
 env:
   REPO_URL: https://nathplay15.github.io/StrataOS/apt

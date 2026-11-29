@@ -13,9 +13,9 @@ on:
   push:
     tags: ["android-v*"]
 
+# Read-only token by default; the publishing job asks for more itself.
 permissions:
-  contents: write
-  actions: write
+  contents: read
 
 jobs:
   release:

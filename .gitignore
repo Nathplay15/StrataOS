@@ -12,3 +12,4 @@ packaging/keys/keyid
 frontend/*.tsbuildinfo
 frontend/tsconfig.tsbuildinfo
 .claude/
+frontend/visual/node_modules/

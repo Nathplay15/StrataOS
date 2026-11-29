@@ -20,6 +20,10 @@ on:
     - cron: "15 3 * * 1"
   workflow_dispatch:
 
+# Read-only token by default; jobs that publish ask for more themselves.
+permissions:
+  contents: read
+
 concurrency:
   group: ci-desktop-${{ github.ref }}
   cancel-in-progress: true

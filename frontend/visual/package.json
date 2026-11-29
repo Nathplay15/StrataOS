@@ -1,0 +1,9 @@
+{
+  "name": "strataos-visual",
+  "private": true,
+  "description": "Visual regression check of the web interface (CI job \"visual\"); pinned through package-lock.json.",
+  "dependencies": {
+    "playwright": "1.65.1",
+    "pngjs": "7.0.0"
+  }
+}

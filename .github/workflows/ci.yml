@@ -42,6 +42,10 @@ on:
         options: [full, smoke, none]
         default: full
 
+# Read-only token by default; jobs that publish ask for more themselves.
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -158,8 +162,8 @@ jobs:
           npx vite build
       - name: Compare the pages
         run: |
-          mkdir -p /tmp/pw && (cd /tmp/pw && npm i --no-save --no-audit --no-fund playwright@1.65.1 pngjs@7.0.0)
-          cd frontend/visual && NODE_PATH=/tmp/pw/node_modules OUT="$GITHUB_WORKSPACE/visual-diff" node visual.cjs
+          cd frontend/visual && npm ci --no-audit --no-fund
+          OUT="$GITHUB_WORKSPACE/visual-diff" node visual.cjs
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

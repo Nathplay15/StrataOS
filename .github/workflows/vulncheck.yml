@@ -13,6 +13,10 @@ on:
     - cron: "45 3 * * 1"
   workflow_dispatch:
 
+# Read-only token by default; jobs that publish ask for more themselves.
+permissions:
+  contents: read
+
 concurrency:
   group: vulncheck-${{ github.ref }}
   cancel-in-progress: true
@@ -48,8 +52,20 @@ jobs:
       # glib 0.18.5 (RUSTSEC-2024-0429) is tolerated and patched in
       # desktop/app/src-tauri/vendor/glib (see .github/dependabot.yml).
       - name: Desktop app (Rust)
-        run: cargo audit --ignore RUSTSEC-2024-0429
         working-directory: desktop/app/src-tauri
+        run: |
+          # The advisories as annotations, readable on the run page without signing in.
+          status=0
+          cargo audit --ignore RUSTSEC-2024-0429 --json > "$RUNNER_TEMP/audit.json" || status=$?
+          python3 - "$RUNNER_TEMP/audit.json" <<'PY'
+          import json, sys
+          d = json.load(open(sys.argv[1]))
+          for v in d["vulnerabilities"]["list"]:
+              a, p = v["advisory"], v["package"]
+              fixed = ", ".join(v["versions"]["patched"]) or "no fixed version"
+              print(f"::error title={a['id']} in {p['name']} {p['version']}::{a['title']} (fixed in: {fixed})")
+          PY
+          exit $status
 
   npm-audit:
     runs-on: ubuntu-26.04
