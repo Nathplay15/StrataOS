@@ -2,17 +2,18 @@ import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, AppWindow, Box, Container, Cpu, Database, HardDrive, Package, Share2, Thermometer, XCircle } from "lucide-react";
 import { AppLink } from "../components/AppLink";
 import { api } from "../lib/api";
-import type { Me, Overview, Sample, Stack, SystemInfo } from "../lib/types";
+import type { Me, Overview, Stack, SystemInfo } from "../lib/types";
 import { bytes, duration, pct, rate } from "../lib/format";
 import { Card, Empty, Health, PageHeader, Progress, Spinner, Stat } from "../components/ui";
 import { AreaChart, Ring } from "../components/charts";
 import { tr, srv } from "../lib/i18n";
 import { ReplaceLink } from "./storage/ReplaceDisk";
 import { UpdateBadge, useDockerUpdates } from "./docker/updates";
+import { fetchStats } from "../lib/stats";
 
 export default function Dashboard({ me }: { me: Me }) {
   const info = useQuery({ queryKey: ["sysinfo"], queryFn: () => api.get<SystemInfo>("/api/system/info"), refetchInterval: 30000 });
-  const stats = useQuery({ queryKey: ["stats"], queryFn: () => api.get<{ history: Sample[]; cores: number[] }>("/api/system/stats"), refetchInterval: 2000 });
+  const stats = useQuery({ queryKey: ["stats"], queryFn: fetchStats, refetchInterval: 5000 });
   const ov = useQuery({ queryKey: ["overview"], queryFn: () => api.get<Overview>("/api/system/overview"), refetchInterval: 15000 });
 
   const h = stats.data?.history ?? [];

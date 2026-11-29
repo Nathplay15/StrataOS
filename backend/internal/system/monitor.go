@@ -199,10 +199,20 @@ func (m *Monitor) sample() {
 }
 
 func (m *Monitor) History() ([]Sample, []float64) {
+	return m.HistorySince(0)
+}
+
+// HistorySince returns the samples taken after since (Unix milliseconds; 0
+// for all of them) and the latest per-core usage.
+func (m *Monitor) HistorySince(since int64) ([]Sample, []float64) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
-	h := make([]Sample, len(m.history))
-	copy(h, m.history)
+	i := len(m.history)
+	for i > 0 && m.history[i-1].Time > since {
+		i--
+	}
+	h := make([]Sample, len(m.history)-i)
+	copy(h, m.history[i:])
 	c := make([]float64, len(m.cores))
 	copy(c, m.cores)
 	return h, c

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, GripVertical, Settings2, XCircle } from "lucide-react";
 import { api } from "../lib/api";
-import type { Container, Disk, Me, Overview, Sample, ScheduleRun, SystemInfo } from "../lib/types";
+import type { Container, Disk, Me, Overview, ScheduleRun, SystemInfo } from "../lib/types";
 import type { VMData } from "../pages/vms/types";
 import type { LXCData } from "../pages/vms/containers/types";
 import { ago, bytes, cx, duration, pct, rate } from "../lib/format";
@@ -11,6 +11,7 @@ import { tr, srv } from "../lib/i18n";
 import { usePrefs, useSavePrefs } from "../lib/appearance";
 import { useWM } from "./wm";
 import { ADMIN_WIDGETS, WIDGET_IDS, dropWidget, moveWidget, shownWidgets, toggleWidget, type WidgetId } from "./widgetList";
+import { fetchStats } from "../lib/stats";
 
 // Side panel of the desktop mode: widgets chosen and ordered by each user
 // (kept on the NAS with the icon layout). A widget only polls while it is on
@@ -88,7 +89,7 @@ function WidgetBody({ id, me, ov, live }: { id: WidgetId; me: Me; ov?: Overview;
   const wm = useWM()!;
   const admin = me.role === "admin";
   const poll = (ms: number) => (live ? ms : false);
-  const stats = useQuery({ queryKey: ["stats"], queryFn: () => api.get<{ history: Sample[] }>("/api/system/stats"), refetchInterval: poll(3000), enabled: live && (id === "resources" || id === "network") });
+  const stats = useQuery({ queryKey: ["stats"], queryFn: fetchStats, refetchInterval: poll(5000), enabled: live && (id === "resources" || id === "network") });
   const info = useQuery({ queryKey: ["sysinfo"], queryFn: () => api.get<SystemInfo>("/api/system/info"), refetchInterval: poll(60000), enabled: live && id === "status" });
   const docker = useQuery({ queryKey: ["containers"], queryFn: () => api.get<Container[]>("/api/docker/containers"), refetchInterval: poll(10000), enabled: live && admin && id === "docker", retry: false });
   const vms = useQuery({ queryKey: ["vms"], queryFn: () => api.get<VMData>("/api/vms"), refetchInterval: poll(10000), enabled: live && admin && id === "vms", retry: false });

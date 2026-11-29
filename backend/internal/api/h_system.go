@@ -25,6 +25,7 @@ import (
 	"strataos/internal/photos"
 	"strataos/internal/preview"
 	"strataos/internal/vpn"
+	"strconv"
 	"strings"
 	"time"
 
@@ -52,6 +53,13 @@ func (s *Server) systemRoutes() {
 	})
 
 	s.user("GET /api/system/stats", func(r *http.Request) (any, error) {
+		// ?since=<t of the newest sample the client has>: only the newer
+		// samples, and "since" echoed so the client knows to merge them (an
+		// older daemon ignores the parameter and sends the whole history).
+		if since, err := strconv.ParseInt(r.URL.Query().Get("since"), 10, 64); err == nil && since >= 0 {
+			h, cores := s.monitor.HistorySince(since)
+			return map[string]any{"history": h, "cores": cores, "since": since}, nil
+		}
 		h, cores := s.monitor.History()
 		return map[string]any{"history": h, "cores": cores}, nil
 	})

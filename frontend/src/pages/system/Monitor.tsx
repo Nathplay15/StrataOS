@@ -1,14 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { Activity } from "lucide-react";
 import { api } from "../../lib/api";
-import type { Sample, SystemInfo } from "../../lib/types";
+import type { SystemInfo } from "../../lib/types";
 import { bytes, pct, rate } from "../../lib/format";
 import { Card, PageHeader, Progress } from "../../components/ui";
 import { AreaChart } from "../../components/charts";
 import { tr } from "../../lib/i18n";
+import { fetchStats } from "../../lib/stats";
 
 export default function Monitor() {
-  const stats = useQuery({ queryKey: ["stats"], queryFn: () => api.get<{ history: Sample[]; cores: number[] }>("/api/system/stats"), refetchInterval: 2000 });
+  const stats = useQuery({ queryKey: ["stats"], queryFn: fetchStats, refetchInterval: 2000 });
   const info = useQuery({ queryKey: ["sysinfo"], queryFn: () => api.get<SystemInfo>("/api/system/info"), refetchInterval: 10000 });
   const h = stats.data?.history ?? [];
   const last = h[h.length - 1];
