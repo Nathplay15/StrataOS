@@ -6,6 +6,7 @@ import (
 
 	"strataos/internal/events"
 	"strataos/internal/mediaplay"
+	"strataos/internal/storage"
 )
 
 var cachesOnce sync.Once
@@ -13,8 +14,8 @@ var cachesOnce sync.Once
 // subscribeCaches drops the cached views of the system when what they
 // describe changes (internal/events): the GPU detection and the player's
 // encoder after a component or package change or a transcoding setting, the
-// Debian releases after a package change, the SMART readings when disks
-// change, the single sign-on identities when accounts change.
+// Debian releases after a package change, the SMART readings and the UUID to
+// device lookups when disks change, the single sign-on identities when accounts change.
 func (s *Server) subscribeCaches() {
 	cachesOnce.Do(func() {
 		regpu := func(events.Event) {
@@ -34,6 +35,7 @@ func (s *Server) subscribeCaches() {
 			distCache.Unlock()
 		})
 		events.Subscribe(events.Disks, func(events.Event) {
+			storage.ForgetDevices()
 			smartCache.Range(func(k, _ any) bool {
 				smartCache.Delete(k)
 				return true

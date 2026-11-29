@@ -415,7 +415,7 @@ func (s *Server) storageRoutes() {
 			return nil, badRequest("this volume holds locked snapshots: it cannot be deleted before they expire")
 		}
 		// Resolve the devices before unmounting, from the filesystem UUID (never from stored names).
-		devices := storage.DevicesByUUID(v.UUID)
+		devices := storage.DevicesByUUIDProbe(v.UUID)
 		if err := storage.UnmountVolume(v.MountPoint); err != nil {
 			return nil, err
 		}

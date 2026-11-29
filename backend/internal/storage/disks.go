@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"strataos/internal/sys"
 )
@@ -536,7 +537,79 @@ func Wipe(path string) error {
 // DevicesByUUID returns every block device currently carrying a filesystem UUID
 // (several for a multi-device btrfs). Kernel names like /dev/sdX change between
 // boots, so stored device paths must never be trusted for destructive operations.
+//
+// It reads what udev knows (lsblk, which probes nothing once udev has seen a
+// device), shared for a few seconds between callers: blkid opens and reads
+// every unopened disk (~650 KiB each), and the console, the dashboard and the
+// health watcher ask several times a minute, which kept spare disks from ever
+// idling. blkid remains the fallback for a UUID udev does not know, at most
+// once per disk change (ForgetDevices) or every half hour.
 func DevicesByUUID(uuid string) []string {
+	if uuid == "" || strings.ContainsAny(uuid, " \n=") {
+		return nil
+	}
+	uuidCache.Lock()
+	defer uuidCache.Unlock()
+	now := time.Now()
+	if uuidCache.udev == nil || now.Sub(uuidCache.at) > 5*time.Second {
+		if out, err := sys.Run("lsblk", "-rn", "-o", "PATH,UUID"); err == nil {
+			uuidCache.udev = parseUUIDList(out)
+		} else {
+			uuidCache.udev = map[string][]string{}
+		}
+		uuidCache.at = now
+	}
+	if devs := uuidCache.udev[uuid]; len(devs) > 0 {
+		return append([]string(nil), devs...)
+	}
+	if t, ok := uuidCache.probed[uuid]; ok && now.Sub(t.at) < 30*time.Minute {
+		return append([]string(nil), t.devs...)
+	}
+	devs := DevicesByUUIDProbe(uuid)
+	if uuidCache.probed == nil {
+		uuidCache.probed = map[string]probedUUID{}
+	}
+	uuidCache.probed[uuid] = probedUUID{devs: devs, at: now}
+	return devs
+}
+
+type probedUUID struct {
+	devs []string
+	at   time.Time
+}
+
+var uuidCache struct {
+	sync.Mutex
+	udev   map[string][]string
+	at     time.Time
+	probed map[string]probedUUID
+}
+
+// ForgetDevices drops the cached UUID to device lookups (a disk was added,
+// removed or replaced, or a filesystem created or destroyed).
+func ForgetDevices() {
+	uuidCache.Lock()
+	uuidCache.udev, uuidCache.probed = nil, nil
+	uuidCache.Unlock()
+}
+
+// parseUUIDList reads "lsblk -rn -o PATH,UUID" into UUID -> device paths.
+func parseUUIDList(out string) map[string][]string {
+	m := map[string][]string{}
+	for _, l := range strings.Split(out, "\n") {
+		f := strings.Fields(l)
+		if len(f) != 2 {
+			continue
+		}
+		path := strings.ReplaceAll(f[0], `\x20`, " ")
+		m[f[1]] = append(m[f[1]], path)
+	}
+	return m
+}
+
+// DevicesByUUIDProbe asks blkid, which reads every disk: for destructive
+// operations right after a change, when udev may lag behind.
+func DevicesByUUIDProbe(uuid string) []string {
 	if uuid == "" || strings.ContainsAny(uuid, " \n=") {
 		return nil
 	}
