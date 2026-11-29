@@ -26,6 +26,7 @@ concurrency:
 
 jobs:
   desktop:
+    # 24.04 on purpose: the packages built here must run on older distributions (glibc).
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -36,7 +37,7 @@ jobs:
           cache-dependency-path: desktop/go.sum
       - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version: 26
       - name: "Sync engine (Go): format, vet, unit tests, every system"
         run: |
           cd desktop
@@ -85,7 +86,7 @@ jobs:
           cache-dependency-path: desktop/go.sum
       - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version: 26
       - name: Unit tests and universal app
         run: |
           rustup target add aarch64-apple-darwin x86_64-apple-darwin
@@ -114,7 +115,7 @@ jobs:
           cache-dependency-path: desktop/go.sum
       - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version: 26
       - name: Unit tests, installers
         run: |
           (cd desktop && ../.github/scripts/annotate.sh go test ./...)

@@ -1,11 +1,11 @@
 // Takes the web screenshots of docs/screenshots/ from a demo VM (vm/demo-data.sh)
 // with the Chromium of the Playwright Docker image (nothing to install on the host):
-//   mkdir -p /tmp/pw && (cd /tmp/pw && npm i --no-save playwright@1.48.2)
+//   mkdir -p /tmp/pw && (cd /tmp/pw && npm i --no-save playwright@1.65.1)
 //   docker run --rm --network host --ipc=host -u "$(id -u):$(id -g)" -e HOME=/tmp \
 //     -e STRATA_URL=http://localhost:7070 -v /tmp/pw/node_modules:/pw/node_modules:ro \
 //     -v $PWD/vm/screenshots.cjs:/pw/screenshots.cjs:ro -v $PWD/docs/screenshots:/out \
 //     -v /usr/share/fonts/truetype/noto:/usr/share/fonts/truetype/noto-host:ro \
-//     -w /pw mcr.microsoft.com/playwright:v1.48.2-noble node screenshots.cjs
+//     -w /pw mcr.microsoft.com/playwright:v1.65.1-noble node screenshots.cjs
 // ONLY=desktop,backup retakes some. The image has no Inter: Noto Sans from the host
 // (fonts-noto-core) avoids a CJK fallback font. Then shrink the files (pngquant,
 // optipng). Credentials: the test-only demo administrator.

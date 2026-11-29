@@ -11,3 +11,40 @@ updates:
       # risk: Linux-only, never compiled on Windows/macOS, and unreachable from
       # this app's code (no direct glib usage). Revisit when Tauri ships gtk-rs 0.20.
       - dependency-name: "glib"
+    groups:
+      cargo:
+        patterns: ["*"]
+
+  # Everything else, grouped weekly so updates come as a few pull requests,
+  # not dozens. Each pull request runs the CI like any other change.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: "gomod"
+    directories: ["/backend", "/desktop"]
+    schedule:
+      interval: "weekly"
+    groups:
+      go:
+        patterns: ["*"]
+
+  - package-ecosystem: "npm"
+    directories: ["/frontend", "/desktop/app"]
+    schedule:
+      interval: "weekly"
+    groups:
+      npm-minor:
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: "gradle"
+    directory: "/android"
+    schedule:
+      interval: "weekly"
+    groups:
+      gradle:
+        patterns: ["*"]

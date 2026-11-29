@@ -12,7 +12,7 @@
 //   docker run --rm --network host --ipc=host -u "$(id -u):$(id -g)" -e HOME=/tmp \
 //     -v /tmp/pw/node_modules:/pw/node_modules:ro -v $PWD:/src -w /src/frontend/visual \
 //     -e NODE_PATH=/pw/node_modules:/src/frontend/node_modules \
-//     mcr.microsoft.com/playwright:v1.48.2-noble node visual.cjs
+//     mcr.microsoft.com/playwright:v1.65.1-noble node visual.cjs
 const fs = require("fs");
 const path = require("path");
 const http = require("http");
