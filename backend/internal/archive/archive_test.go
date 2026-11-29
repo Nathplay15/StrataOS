@@ -17,7 +17,7 @@ import (
 func TestSafeName(t *testing.T) {
 	for in, want := range map[string]string{
 		"a.txt": "a.txt", "dir/b.txt": "dir/b.txt", "./c": "c", "d/./e": "d/e", "win\\f.txt": "win/f.txt", "dir/": "dir",
-		"../evil": "", "a/../../evil": "", "/etc/passwd": "", "..\\evil": "", "C:\\x": "", "c:/x": "", "": "", ".": "", "a/..": "", "nul\x00": "",
+		"../evil": "", "a/../../evil": "", "/etc/passwd": "", "..\\evil": "", "C:\\x": "", "c:/x": "", "": "", ".": "", "a/..": "", "nul\x00": "", "./C:/x": "", "./0:": "", "a/./c:": "a/c:",
 	} {
 		got, ok := SafeName(in)
 		if ok != (want != "") || got != want {

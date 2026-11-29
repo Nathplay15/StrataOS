@@ -81,7 +81,8 @@ func SafeName(name string) (string, bool) {
 		}
 	}
 	c := path.Clean(n)
-	if c == "." || c == "" || strings.HasPrefix(c, "/") {
+	// After cleaning too: "./C:/x" would otherwise become "C:/x".
+	if c == "." || c == "" || strings.HasPrefix(c, "/") || (len(c) >= 2 && c[1] == ':') {
 		return "", false
 	}
 	return c, true
