@@ -27,7 +27,7 @@ func dhash(ctx context.Context, path string) uint64 {
 	cctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
 	// "!": the exact 9x8 size regardless of the aspect ratio.
-	if _, err := sys.RunOpts(cctx, sys.Opts{Timeout: time.Minute}, "vipsthumbnail", path, "--colourspace", "b-w", "--size", "9x8!", "-o", out); err != nil {
+	if _, err := sys.RunOpts(cctx, sys.Opts{Timeout: time.Minute}, "nice", "-n19", "ionice", "-c3", "vipsthumbnail", path, "--colourspace", "b-w", "--size", "9x8!", "-o", out); err != nil {
 		return 0
 	}
 	f, err := os.Open(out)

@@ -20,6 +20,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"strataos/internal/sys"
 )
 
 var (
@@ -75,6 +77,9 @@ type Index struct {
 	postings int
 	Updated  time.Time
 	running  bool
+	// dirty: changed since it was loaded or saved (a scan that finds nothing
+	// new writes nothing).
+	dirty bool
 }
 
 // Default is the index of the NAS.
@@ -95,6 +100,7 @@ func (x *Index) Load() {
 	x.mu.Lock()
 	defer x.mu.Unlock()
 	x.docs, x.inv, x.failed, x.postings = map[string]*doc{}, map[string]map[string]int{}, map[string]*doc{}, 0
+	defer func() { x.dirty = false }()
 	for _, d := range docs {
 		if d.Path == "" {
 			continue
@@ -110,8 +116,11 @@ func (x *Index) Load() {
 	}
 }
 
-// save writes the index to disk (caller holds the lock).
+// save writes the index to disk when it changed (caller holds the lock).
 func (x *Index) save() {
+	if !x.dirty {
+		return
+	}
 	if err := os.MkdirAll(Dir, 0o750); err != nil {
 		return
 	}
@@ -127,13 +136,14 @@ func (x *Index) save() {
 		return
 	}
 	tmp := indexFile() + ".tmp"
-	if os.WriteFile(tmp, b, 0o640) == nil {
-		_ = os.Rename(tmp, indexFile())
+	if os.WriteFile(tmp, b, 0o640) == nil && os.Rename(tmp, indexFile()) == nil {
+		x.dirty = false
 	}
 }
 
 // add inserts d into the maps (caller holds the write lock).
 func (x *Index) add(d *doc) {
+	x.dirty = true
 	x.docs[d.Path] = d
 	for term, n := range d.Counts {
 		m := x.inv[term]
@@ -153,6 +163,7 @@ func (x *Index) remove(p string) {
 		return
 	}
 	delete(x.docs, p)
+	x.dirty = true
 	x.postings -= len(d.Counts)
 	for term := range d.Counts {
 		if m := x.inv[term]; m != nil {
@@ -252,7 +263,13 @@ func skipName(name string) bool {
 // Scan walks the roots and (re)indexes the supported files whose size or
 // modification time changed. It returns the number of documents indexed.
 // Documents of folders that are no longer roots (removed shares) are dropped.
-func (x *Index) Scan(ctx context.Context, roots []string, logf func(string, ...any)) (int, error) {
+// It runs at the lowest CPU and I/O priority (the extraction helpers too).
+func (x *Index) Scan(ctx context.Context, roots []string, logf func(string, ...any)) (n int, err error) {
+	sys.InBackground(func() { n, err = x.scan(ctx, roots, logf) })
+	return n, err
+}
+
+func (x *Index) scan(ctx context.Context, roots []string, logf func(string, ...any)) (int, error) {
 	x.mu.Lock()
 	if x.running {
 		x.mu.Unlock()
@@ -335,6 +352,7 @@ func (x *Index) Scan(ctx context.Context, roots []string, logf func(string, ...a
 					x.mu.Lock()
 					x.remove(p)
 					x.failed[p] = &doc{Path: p, Name: d.Name(), Size: size, Mtime: mtime, Failed: true}
+					x.dirty = true
 					x.mu.Unlock()
 				}
 				return nil
@@ -342,7 +360,10 @@ func (x *Index) Scan(ctx context.Context, roots []string, logf func(string, ...a
 			nd := indexText(p, d.Name(), text, size, mtime)
 			x.mu.Lock()
 			x.remove(p)
-			delete(x.failed, p)
+			if _, ok := x.failed[p]; ok {
+				delete(x.failed, p)
+				x.dirty = true
+			}
 			if nd != nil {
 				if len(x.docs) >= maxDocs || x.postings+len(nd.Counts) > maxPostings {
 					x.mu.Unlock()
@@ -382,6 +403,7 @@ func (x *Index) Scan(ctx context.Context, roots []string, logf func(string, ...a
 	for p := range x.failed {
 		if !seen[p] && !underAny(keys(unreachable), p) {
 			delete(x.failed, p)
+			x.dirty = true
 		}
 	}
 	x.save()

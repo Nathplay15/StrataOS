@@ -217,3 +217,43 @@ func TestExtractOffice(t *testing.T) {
 		t.Fatalf("binary: %v", err)
 	}
 }
+
+// A scan that finds nothing new does not write the index again (0.15.5:
+// every scan rewrote index.json, every 30 minutes).
+func TestScanSavesOnlyChanges(t *testing.T) {
+	tempDir(t)
+	x := newIndex()
+	root := filepath.Join(t.TempDir(), "docs")
+	if err := os.MkdirAll(root, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "a.txt"), []byte("alpha beta"), 0o640); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := x.Scan(context.Background(), []string{root}, nil); err != nil {
+		t.Fatal(err)
+	}
+	st, err := os.Stat(indexFile())
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := time.Unix(1, 0)
+	if err := os.Chtimes(indexFile(), old, old); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := x.Scan(context.Background(), []string{root}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if st2, _ := os.Stat(indexFile()); !st2.ModTime().Equal(old) {
+		t.Fatalf("unchanged scan rewrote the index (%v, first %v)", st2.ModTime(), st.ModTime())
+	}
+	if err := os.Remove(filepath.Join(root, "a.txt")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := x.Scan(context.Background(), []string{root}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if st2, _ := os.Stat(indexFile()); st2.ModTime().Equal(old) {
+		t.Fatal("removal not saved")
+	}
+}

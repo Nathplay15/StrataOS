@@ -68,6 +68,22 @@ func TestExifAndScan(t *testing.T) {
 	if _, ok := y.Get(it.Path); !ok {
 		t.Error("index not saved")
 	}
+	// Nothing changed: the index file is not written again.
+	old := time.Unix(1, 0)
+	_ = os.Chtimes(indexFile(), old, old)
+	if _, err := x.Scan(context.Background(), []string{root}, func(string, ...any) {}); err != nil {
+		t.Fatal(err)
+	}
+	if st, _ := os.Stat(indexFile()); !st.ModTime().Equal(old) {
+		t.Error("unchanged scan rewrote the index")
+	}
+	_ = os.Remove(filepath.Join(root, "video.mp4"))
+	if _, err := x.Scan(context.Background(), []string{root}, func(string, ...any) {}); err != nil {
+		t.Fatal(err)
+	}
+	if st, _ := os.Stat(indexFile()); st.ModTime().Equal(old) {
+		t.Error("removal not saved")
+	}
 }
 
 // An index made before hashes existed (or whose hash failed) gets them at

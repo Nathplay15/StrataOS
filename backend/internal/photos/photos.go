@@ -154,8 +154,14 @@ func skipDir(name string) bool {
 }
 
 // Scan walks the folders and updates the index (dates are read only for new
-// or modified files). It returns the number of items.
-func (x *Index) Scan(ctx context.Context, roots []string, logf func(string, ...any)) (int, error) {
+// or modified files). It returns the number of items. It runs at the lowest
+// CPU and I/O priority, and writes the index only when something changed.
+func (x *Index) Scan(ctx context.Context, roots []string, logf func(string, ...any)) (n int, err error) {
+	sys.InBackground(func() { n, err = x.scan(ctx, roots, logf) })
+	return n, err
+}
+
+func (x *Index) scan(ctx context.Context, roots []string, logf func(string, ...any)) (int, error) {
 	x.mu.Lock()
 	if x.running {
 		x.mu.Unlock()
@@ -238,10 +244,12 @@ func (x *Index) Scan(ctx context.Context, roots []string, logf func(string, ...a
 	// ago): caught up within a budget per scan, so the Duplicates tab fills
 	// in over the next scans without holding the index back.
 	hashed := 0
+	changed := added > 0 || version < indexVersion || len(items) != len(old)
 	for _, i := range missing {
 		if ctx.Err() != nil || time.Since(now) > hashBudget {
 			break
 		}
+		changed = true
 		if items[i].Hash = hashImage(ctx, items[i].Path); items[i].Hash == 0 {
 			items[i].HashFailed = time.Now().Unix()
 		} else {
@@ -255,10 +263,15 @@ func (x *Index) Scan(ctx context.Context, roots []string, logf func(string, ...a
 	x.mu.Lock()
 	x.items, x.Updated, x.version = items, time.Now(), indexVersion
 	x.reindexLocked()
-	saved, _ := json.Marshal(map[string]any{"updated": x.Updated, "version": indexVersion, "items": x.items})
+	var saved []byte
+	if changed {
+		saved, _ = json.Marshal(map[string]any{"updated": x.Updated, "version": indexVersion, "items": x.items})
+	}
 	x.mu.Unlock()
-	if err := os.MkdirAll(Dir, 0o700); err == nil {
-		_ = sys.WriteFileAtomic(indexFile(), saved, 0o600)
+	if changed {
+		if err := os.MkdirAll(Dir, 0o700); err == nil {
+			_ = sys.WriteFileAtomic(indexFile(), saved, 0o600)
+		}
 	}
 	logf("%d photos and videos, %d new", len(items), added)
 	return len(items), nil
@@ -277,14 +290,14 @@ func takenAt(p, ext string, mtime time.Time) (int64, float64, float64) {
 	date := mtime.Unix()
 	var lat, lon float64
 	if ext == ".heic" || ext == ".heif" || ext == ".tif" || ext == ".tiff" || ext == ".avif" || ext == ".webp" {
-		if out, err := sys.Run("vipsheader", "-f", "exif-ifd2-DateTimeOriginal", p); err == nil {
+		if out, err := sys.RunLow("vipsheader", "-f", "exif-ifd2-DateTimeOriginal", p); err == nil {
 			if t, ok := parseExifDate(strings.TrimSpace(out)); ok {
 				date = t.Unix()
 			}
 		}
 		// exiftool (Media tools) reads the positions of these formats.
 		if sys.Has("exiftool") {
-			if out, err := sys.Run("exiftool", "-n", "-s3", "-GPSLatitude", "-GPSLongitude", "--", p); err == nil {
+			if out, err := sys.RunLow("exiftool", "-n", "-s3", "-GPSLatitude", "-GPSLongitude", "--", p); err == nil {
 				f := strings.Fields(out)
 				if len(f) == 2 {
 					la, e1 := strconv.ParseFloat(f[0], 64)
