@@ -351,8 +351,10 @@ func (s *Server) healthWatcher() {
 		if w := energy.PowerNow(); w > 0 { // consumption history, when the hardware reports it
 			s.hist.RecordPower(w, time.Now())
 		}
+		all := s.alerts(raids, pools, vols)
+		setConsoleHealth(all, vols) // the NAS screen shows them without computing them again
 		var fresh []alert
-		fresh, known = freshAlerts(known, s.alerts(raids, pools, vols))
+		fresh, known = freshAlerts(known, all)
 		for _, a := range fresh {
 			subject := firstNonEmpty(a.Subject, "Alert")
 			s.store.Log(a.Level, "health", "", a.Message)

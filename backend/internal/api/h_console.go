@@ -44,7 +44,10 @@ var (
 		sync.Mutex
 		token string
 	}
-	// consoleHealth caches the storage part of the status (lsblk, mdadm, zpool).
+	// consoleHealth caches the storage part of the status (lsblk, mdadm,
+	// zpool): set by the health watcher at each of its checks, recomputed by
+	// the console status only when older than consoleHealthTTL, dropped when
+	// disks change.
 	consoleHealth struct {
 		sync.Mutex
 		at      time.Time
@@ -211,6 +214,22 @@ func (s *Server) serveConsole() {
 	slog.Warn("console socket", "err", hs.Serve(l))
 }
 
+const consoleHealthTTL = time.Minute
+
+// setConsoleHealth stores the alerts and volumes shown by the console.
+func setConsoleHealth(alerts []alert, vols []volumeSummary) {
+	ca, cv := []console.Alert{}, []console.Volume{}
+	for _, a := range alerts {
+		ca = append(ca, console.Alert{Level: a.Level, Message: a.Message})
+	}
+	for _, v := range vols {
+		cv = append(cv, console.Volume{Name: v.Name, Used: v.Used, Total: v.Total, Health: v.Health})
+	}
+	consoleHealth.Lock()
+	consoleHealth.alerts, consoleHealth.volumes, consoleHealth.at = ca, cv, time.Now()
+	consoleHealth.Unlock()
+}
+
 func (s *Server) consoleStatus() console.Status {
 	host, _ := hostname()
 	c := s.consoleSettings()
@@ -221,19 +240,15 @@ func (s *Server) consoleStatus() console.Status {
 		st.HTTPSPort = s.certs.HTTPSPort
 	}
 	consoleHealth.Lock()
-	if time.Since(consoleHealth.at) > 10*time.Second {
+	fresh := time.Since(consoleHealth.at) < consoleHealthTTL
+	consoleHealth.Unlock()
+	if !fresh {
 		raids, _ := storage.ListRaid()
 		pools, _ := storage.ListZPools(false)
 		vols := s.volumeSummaries(raids, pools)
-		consoleHealth.alerts, consoleHealth.volumes = []console.Alert{}, []console.Volume{}
-		for _, a := range s.alerts(raids, pools, vols) {
-			consoleHealth.alerts = append(consoleHealth.alerts, console.Alert{Level: a.Level, Message: a.Message})
-		}
-		for _, v := range vols {
-			consoleHealth.volumes = append(consoleHealth.volumes, console.Volume{Name: v.Name, Used: v.Used, Total: v.Total, Health: v.Health})
-		}
-		consoleHealth.at = time.Now()
+		setConsoleHealth(s.alerts(raids, pools, vols), vols)
 	}
+	consoleHealth.Lock()
 	st.Alerts, st.Volumes = consoleHealth.alerts, consoleHealth.volumes
 	consoleHealth.Unlock()
 	consoleNet.Lock()

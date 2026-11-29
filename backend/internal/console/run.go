@@ -241,9 +241,14 @@ func Run(o Options) error {
 
 	local()
 	m.SetStatus(refresh())
+	// One tick a second while a countdown is shown (recovery code, network
+	// reset to keep), else every 5 s; the status every 3 s during a network
+	// reset, else every 15 s (the daemon's storage part changes once a
+	// minute at most).
 	tick := time.NewTicker(time.Second)
 	defer tick.Stop()
-	last, lastKey, n := "", time.Now(), 0
+	period := time.Second
+	last, lastKey, lastFetch, lastClear := "", time.Now(), time.Now(), time.Now()
 	for {
 		if ws, err := unix.IoctlGetWinsize(fd, unix.TIOCGWINSZ); err == nil && ws.Col > 0 && ws.Row > 0 {
 			m.Width, m.Height = int(ws.Col), int(ws.Row)
@@ -272,13 +277,27 @@ func Run(o Options) error {
 			if now.Sub(lastKey) > 3*time.Minute && m.Page != pageMain && m.Page != pageRecovery && m.Page != pageResetPending {
 				m.Page = pageMain
 			}
-			if n++; n%3 == 0 {
+			every := 15 * time.Second
+			if m.Pending != nil {
+				every = 3 * time.Second
+			}
+			if now.Sub(lastFetch) >= every-time.Second/2 {
+				lastFetch = now
 				fetch()
 			}
-			if n%60 == 0 {
+			if now.Sub(lastClear) >= time.Minute {
+				lastClear = now
 				last = "" // redraw everything now and then (kernel messages)
 				io.WriteString(out, "\x1b[2J")
 			}
+		}
+		want := 5 * time.Second
+		if m.Code != nil || m.Pending != nil || time.Since(lastKey) < 3*time.Minute+5*time.Second {
+			want = time.Second
+		}
+		if want != period {
+			period = want
+			tick.Reset(period)
 		}
 	}
 }

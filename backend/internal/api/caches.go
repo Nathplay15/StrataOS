@@ -36,6 +36,9 @@ func (s *Server) subscribeCaches() {
 		})
 		events.Subscribe(events.Disks, func(events.Event) {
 			storage.ForgetDevices()
+			consoleHealth.Lock()
+			consoleHealth.at = time.Time{}
+			consoleHealth.Unlock()
 			smartCache.Range(func(k, _ any) bool {
 				smartCache.Delete(k)
 				return true
