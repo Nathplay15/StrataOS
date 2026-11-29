@@ -1,5 +1,7 @@
 # StrataOS
 
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Nathplay15/StrataOS/badge)](https://scorecard.dev/viewer/?uri=github.com/Nathplay15/StrataOS)
+
 **StrataOS turns a PC, a server or a Raspberry Pi into a full-featured NAS**, managed from a modern web interface. It's in the spirit of Synology DSM, TrueNAS or fnOS, built on Debian 13 (trixie) and its standard tools.
 
 > *Strata* = layers: disks → RAID and pools → volumes → shared folders → apps.
