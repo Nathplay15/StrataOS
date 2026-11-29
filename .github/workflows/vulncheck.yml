@@ -1,6 +1,7 @@
-# Scans the Go code with govulncheck, which reports only the vulnerabilities
-# whose vulnerable symbols are actually reachable from this code, in the
-# backend and in the desktop sync engine. It runs on every change and every
+# Scans the dependencies for known vulnerabilities: govulncheck for the Go
+# code (only vulnerabilities whose vulnerable symbols are actually reachable,
+# in the backend and the desktop sync engine), cargo audit for the Rust shell
+# of the desktop app, npm audit for the web interface and the desktop window. It runs on every change and every
 # week, so advisories published after the last push are caught too.
 name: Vulncheck
 
@@ -35,3 +36,33 @@ jobs:
       - name: Desktop sync engine
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
         working-directory: desktop
+
+  cargo-audit:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit
+      # glib 0.18.5 (RUSTSEC-2024-0429) is tolerated and patched in
+      # desktop/app/src-tauri/vendor/glib (see .github/dependabot.yml).
+      - name: Desktop app (Rust)
+        run: cargo audit --ignore RUSTSEC-2024-0429
+        working-directory: desktop/app/src-tauri
+
+  npm-audit:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      # Only the packages shipped to users (not the build tools), from high up.
+      - name: Web interface
+        run: npm audit --omit=dev --audit-level=high
+        working-directory: frontend
+      - name: Desktop window
+        run: npm audit --omit=dev --audit-level=high
+        working-directory: desktop/app

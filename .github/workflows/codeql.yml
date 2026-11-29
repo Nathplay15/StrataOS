@@ -1,0 +1,86 @@
+# CodeQL code scanning: looks for classic vulnerability patterns in the
+# code of StrataOS itself (paths built from requests, command injection,
+# server-side requests to user-chosen addresses, XSS…), not only in its
+# dependencies. Findings appear in the repository's Security tab and are
+# notified like Dependabot alerts. Each language runs as its own job, in
+# parallel with the rest of the CI, so it does not make the other checks
+# slower. Kotlin needs a full Android build: it runs weekly only.
+name: CodeQL
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "20 4 * * 2"
+  workflow_dispatch:
+
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  security-events: write
+  actions: read
+
+jobs:
+  analyze:
+    name: ${{ matrix.language }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - language: go
+            build-mode: manual
+          - language: javascript-typescript
+            build-mode: none
+          - language: actions
+            build-mode: none
+          - language: java-kotlin
+            build-mode: manual
+    steps:
+      - name: Kotlin only weekly
+        id: skip
+        run: echo "skip=${{ matrix.language == 'java-kotlin' && github.event_name != 'schedule' && github.event_name != 'workflow_dispatch' }}" >> "$GITHUB_OUTPUT"
+
+      - if: steps.skip.outputs.skip != 'true'
+        uses: actions/checkout@v7
+
+      - if: steps.skip.outputs.skip != 'true' && matrix.language == 'go'
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: |
+            backend/go.sum
+            desktop/go.sum
+
+      - if: steps.skip.outputs.skip != 'true' && matrix.language == 'java-kotlin'
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - if: steps.skip.outputs.skip != 'true'
+        uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+          queries: security-extended
+
+      - name: Build (Go)
+        if: steps.skip.outputs.skip != 'true' && matrix.language == 'go'
+        run: |
+          (cd backend && go build ./...)
+          (cd desktop && go build ./...)
+
+      - name: Build (Android)
+        if: steps.skip.outputs.skip != 'true' && matrix.language == 'java-kotlin'
+        run: cd android && ./gradlew --no-daemon assembleDebug
+
+      - if: steps.skip.outputs.skip != 'true'
+        uses: github/codeql-action/analyze@v4
+        with:
+          category: /language:${{ matrix.language }}
