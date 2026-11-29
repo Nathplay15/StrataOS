@@ -20,6 +20,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"gopkg.in/yaml.v3"
 
@@ -138,6 +139,11 @@ func imageTag(image string) string {
 func cut(s string, max int) string {
 	s = strings.TrimSpace(s)
 	if len(s) > max {
+		// Never in the middle of a character (the JSON encoding of the
+		// converted catalog would turn its bytes into U+FFFD).
+		for max > 0 && !utf8.RuneStart(s[max]) {
+			max--
+		}
 		s = s[:max]
 	}
 	return s
