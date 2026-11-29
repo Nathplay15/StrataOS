@@ -31,7 +31,10 @@ tasks.named("preBuild") { dependsOn(copyGuide) }
 
 android {
     namespace = "io.github.nathplay15.strataos"
-    compileSdk = 37
+    // Compose 1.13 (BOM 2026.11) needs compileSdk 37.1 or later.
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
 
     sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/guide").get().asFile)
 

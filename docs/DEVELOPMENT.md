@@ -365,7 +365,7 @@ curl -LO https://dl.google.com/android/repository/commandlinetools-linux-1585990
 unzip -q commandlinetools-linux-*_latest.zip -d /tmp/clt && mv /tmp/clt/cmdline-tools ~/.local/opt/android-sdk/cmdline-tools/latest
 export JAVA_HOME=~/.local/opt/jdk ANDROID_HOME=~/.local/opt/android-sdk
 yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses
-$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platform-tools" "platforms;android-37.0" "build-tools;37.0.0"
+$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platform-tools" "platforms;android-37.2" "build-tools;37.0.0"
 # for the emulator: "emulator" "system-images;android-35;default;x86_64"
 ```
 

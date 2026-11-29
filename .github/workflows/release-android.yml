@@ -68,7 +68,7 @@ jobs:
             exit 1
           fi
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0" >/dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0" >/dev/null
           export STRATA_KEYSTORE="$RUNNER_TEMP/strataos-release.jks"
           echo "$ANDROID_KEYSTORE" | base64 -d > "$STRATA_KEYSTORE"
           (cd android && ./gradlew --no-daemon testDebugUnitTest assembleRelease)
