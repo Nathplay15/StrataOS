@@ -19,10 +19,6 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-func newIndex() *Index {
-	return &Index{docs: map[string]*doc{}, inv: map[string]map[string]int{}, failed: map[string]*doc{}}
-}
-
 // tempDir sets Dir to a fresh folder for the test.
 func tempDir(t *testing.T) string {
 	t.Helper()

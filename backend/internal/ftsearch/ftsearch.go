@@ -38,25 +38,36 @@ const (
 	maxTermsPerDoc = 10000
 	// Documents kept in the index.
 	maxDocs = 100000
-	// Term/document pairs kept in the index: bounds its memory (roughly
-	// 150 bytes each) whatever the documents look like.
+	// Term/document pairs kept in the index: bounds its memory (about 10
+	// bytes each since 0.15.5, 100 before) whatever the documents look like.
 	maxPostings = 8_000_000
 	// Minimum length of a searchable term.
 	minTermLen = 2
 )
 
-// doc is one indexed file.
+// doc is one indexed file. Its term counts live only in the postings of the
+// index (0.15.5: they were held twice, in the document and in the inverted
+// index, and the index took ~80 MiB for 1,400 documents).
 type doc struct {
-	Path   string         `json:"path"`
-	Name   string         `json:"name"`
-	Size   int64          `json:"size"`
-	Mtime  int64          `json:"mtime"`
-	Counts map[string]int `json:"counts"`
-	Total  int            `json:"total"`
+	Path  string `json:"path"`
+	Name  string `json:"name"`
+	Size  int64  `json:"size"`
+	Mtime int64  `json:"mtime"`
+	Total int    `json:"total"`
 	// Failed: the text could not be extracted (the parser crashed, timed out
 	// or rejected the file). The file is skipped until it changes.
 	Failed bool `json:"failed,omitempty"`
+	// T: the terms of the document on disk, pairs of (term number in the
+	// file's term list, count). Empty in memory.
+	T []uint32 `json:"t,omitempty"`
+
+	counts map[string]int // between indexText and add only
+	id     uint32         // number in Index.byID
+	nterms int            // distinct terms (postings of the document)
 }
+
+// posting is one term of one document: its number and the term's count.
+type posting struct{ doc, n uint32 }
 
 // Hit is a document matching a query.
 type Hit struct {
@@ -67,53 +78,109 @@ type Hit struct {
 	Score int    `json:"score"`
 }
 
-// Index is the in-memory inverted index, saved to disk after every scan.
+// Index is the in-memory inverted index, saved to disk after a scan that
+// changed it. Documents are numbered in the order they are added, so every
+// posting list is sorted by document; a removed document leaves its postings
+// behind (byID nil) until a compaction, which renumbers.
 type Index struct {
 	mu     sync.RWMutex
-	docs   map[string]*doc
-	inv    map[string]map[string]int // term -> path -> count
+	docs   map[string]*doc   // path -> live document
+	byID   []*doc            // number -> document, nil once removed
+	terms  map[string]uint32 // term -> term number
+	inv    [][]posting       // term number -> postings
 	failed map[string]*doc
-	// postings counts the term/document pairs of inv.
-	postings int
-	Updated  time.Time
-	running  bool
+	// postings counts the live term/document pairs, dead those of removed
+	// documents still in inv.
+	postings, dead int
+	Updated        time.Time
+	running        bool
 	// dirty: changed since it was loaded or saved (a scan that finds nothing
 	// new writes nothing).
 	dirty bool
 }
 
+func newIndex() *Index {
+	return &Index{docs: map[string]*doc{}, terms: map[string]uint32{}, failed: map[string]*doc{}}
+}
+
 // Default is the index of the NAS.
-var Default = &Index{docs: map[string]*doc{}, inv: map[string]map[string]int{}, failed: map[string]*doc{}}
+var Default = newIndex()
 
 func indexFile() string { return filepath.Join(Dir, "index.json") }
 
-// Load reads the saved index.
+// indexV2 is the file format since 0.15.5: the terms once, and each
+// document's terms as numbers in that list. Before, the file was a list of
+// documents each holding a term -> count map ("counts"); Load reads both.
+type indexV2 struct {
+	Version int      `json:"version"`
+	Terms   []string `json:"terms"`
+	Docs    []*doc   `json:"docs"`
+}
+
+// oldDoc is a document of the format before 0.15.5.
+type oldDoc struct {
+	doc
+	Counts map[string]int `json:"counts"`
+}
+
+// Load reads the saved index (either format; the old one is written again in
+// the new format by the next scan).
 func (x *Index) Load() {
 	b, err := os.ReadFile(indexFile())
 	if err != nil {
 		return
 	}
 	var docs []*doc
-	if json.Unmarshal(b, &docs) != nil {
-		return
+	migrated := false
+	if t := strings.TrimLeft(string(b[:min(len(b), 64)]), " \t\r\n"); strings.HasPrefix(t, "[") {
+		var old []*oldDoc
+		if json.Unmarshal(b, &old) != nil {
+			return
+		}
+		b = nil
+		for _, o := range old {
+			d := o.doc
+			d.counts = o.Counts
+			docs = append(docs, &d)
+		}
+		migrated = true
+	} else {
+		var f indexV2
+		if json.Unmarshal(b, &f) != nil || f.Version != 2 {
+			return
+		}
+		b = nil
+		for _, d := range f.Docs {
+			if len(d.T) > 0 {
+				d.counts = make(map[string]int, len(d.T)/2)
+				for i := 0; i+1 < len(d.T); i += 2 {
+					if int(d.T[i]) < len(f.Terms) {
+						d.counts[f.Terms[d.T[i]]] = int(d.T[i+1])
+					}
+				}
+				d.T = nil
+			}
+			docs = append(docs, d)
+		}
 	}
 	x.mu.Lock()
 	defer x.mu.Unlock()
-	x.docs, x.inv, x.failed, x.postings = map[string]*doc{}, map[string]map[string]int{}, map[string]*doc{}, 0
-	defer func() { x.dirty = false }()
+	x.docs, x.byID, x.terms, x.inv, x.failed, x.postings, x.dead = map[string]*doc{}, nil, map[string]uint32{}, nil, map[string]*doc{}, 0, 0
 	for _, d := range docs {
 		if d.Path == "" {
 			continue
 		}
 		if d.Failed {
+			d.counts = nil
 			x.failed[d.Path] = d
 			continue
 		}
-		if len(d.Counts) == 0 {
+		if len(d.counts) == 0 {
 			continue
 		}
 		x.add(d)
 	}
+	x.dirty = migrated
 }
 
 // save writes the index to disk when it changed (caller holds the lock).
@@ -124,14 +191,35 @@ func (x *Index) save() {
 	if err := os.MkdirAll(Dir, 0o750); err != nil {
 		return
 	}
-	docs := make([]*doc, 0, len(x.docs)+len(x.failed))
-	for _, d := range x.docs {
-		docs = append(docs, d)
+	// Each live document's terms, renumbered over the terms still used.
+	per := make([][]uint32, len(x.byID))
+	var terms []string
+	for term, tid := range x.terms {
+		num := uint32(len(terms))
+		used := false
+		for _, p := range x.inv[tid] {
+			if x.byID[p.doc] == nil {
+				continue
+			}
+			per[p.doc] = append(per[p.doc], num, p.n)
+			used = true
+		}
+		if used {
+			terms = append(terms, term)
+		}
+	}
+	f := indexV2{Version: 2, Terms: terms, Docs: make([]*doc, 0, len(x.docs)+len(x.failed))}
+	for _, d := range x.byID {
+		if d != nil {
+			c := *d
+			c.T = per[d.id]
+			f.Docs = append(f.Docs, &c)
+		}
 	}
 	for _, d := range x.failed {
-		docs = append(docs, d)
+		f.Docs = append(f.Docs, d)
 	}
-	b, err := json.Marshal(docs)
+	b, err := json.Marshal(f)
 	if err != nil {
 		return
 	}
@@ -141,38 +229,71 @@ func (x *Index) save() {
 	}
 }
 
-// add inserts d into the maps (caller holds the write lock).
+// add inserts d, with its counts, into the index (caller holds the write
+// lock). The counts are dropped from d: the postings hold them.
 func (x *Index) add(d *doc) {
 	x.dirty = true
+	d.id = uint32(len(x.byID))
+	x.byID = append(x.byID, d)
 	x.docs[d.Path] = d
-	for term, n := range d.Counts {
-		m := x.inv[term]
-		if m == nil {
-			m = map[string]int{}
-			x.inv[term] = m
+	d.nterms = len(d.counts)
+	for term, n := range d.counts {
+		tid, ok := x.terms[term]
+		if !ok {
+			tid = uint32(len(x.inv))
+			x.terms[term] = tid
+			x.inv = append(x.inv, nil)
 		}
-		m[d.Path] = n
+		x.inv[tid] = append(x.inv[tid], posting{d.id, uint32(n)})
 	}
-	x.postings += len(d.Counts)
+	x.postings += d.nterms
+	d.counts = nil
 }
 
-// remove drops a path from the maps (caller holds the write lock).
+// remove drops a path from the index (caller holds the write lock); its
+// postings go at the next compaction.
 func (x *Index) remove(p string) {
 	d, ok := x.docs[p]
 	if !ok {
 		return
 	}
 	delete(x.docs, p)
+	x.byID[d.id] = nil
 	x.dirty = true
-	x.postings -= len(d.Counts)
-	for term := range d.Counts {
-		if m := x.inv[term]; m != nil {
-			delete(m, p)
-			if len(m) == 0 {
-				delete(x.inv, term)
-			}
+	x.postings -= d.nterms
+	x.dead += d.nterms
+	if x.dead > 1<<16 && x.dead > x.postings/2 {
+		x.compact()
+	}
+}
+
+// compact drops the postings of removed documents and the terms left
+// without any, and renumbers the documents (caller holds the write lock).
+func (x *Index) compact() {
+	renum := make([]uint32, len(x.byID))
+	live := make([]*doc, 0, len(x.docs))
+	for i, d := range x.byID {
+		if d != nil {
+			renum[i] = uint32(len(live))
+			d.id = uint32(len(live))
+			live = append(live, d)
 		}
 	}
+	terms := make(map[string]uint32, len(x.terms))
+	inv := make([][]posting, 0, len(x.inv))
+	for term, tid := range x.terms {
+		var kept []posting
+		for _, p := range x.inv[tid] {
+			if x.byID[p.doc] != nil {
+				kept = append(kept, posting{renum[p.doc], p.n})
+			}
+		}
+		if len(kept) > 0 {
+			terms[term] = uint32(len(inv))
+			inv = append(inv, kept)
+		}
+	}
+	x.byID, x.terms, x.inv, x.dead = live, terms, inv, 0
 }
 
 // SeedDoc is a document injected into an index for tests.
@@ -253,7 +374,7 @@ func indexText(path, name, text string, size, mtime int64) *doc {
 	for _, n := range counts {
 		total += n
 	}
-	return &doc{Path: path, Name: name, Size: size, Mtime: mtime, Counts: counts, Total: total}
+	return &doc{Path: path, Name: name, Size: size, Mtime: mtime, counts: counts, Total: total}
 }
 
 func skipName(name string) bool {
@@ -365,7 +486,7 @@ func (x *Index) scan(ctx context.Context, roots []string, logf func(string, ...a
 				x.dirty = true
 			}
 			if nd != nil {
-				if len(x.docs) >= maxDocs || x.postings+len(nd.Counts) > maxPostings {
+				if len(x.docs) >= maxDocs || x.postings+len(nd.counts) > maxPostings {
 					x.mu.Unlock()
 					if !full {
 						slog.Warn("fulltext: index full, some documents are not indexed", "docs", maxDocs, "postings", maxPostings)
@@ -479,26 +600,43 @@ func (x *Index) Search(terms []string, limit int) []Hit {
 	}
 	x.mu.RLock()
 	defer x.mu.RUnlock()
-	candidates := map[string]int{}
+	// The score is the count of the first term, as before 0.15.5; the other
+	// terms only filter (AND). Posting lists are sorted by document.
+	lists := make([][]posting, len(terms))
 	for i, t := range terms {
-		m := x.inv[t]
-		if len(m) == 0 {
+		tid, ok := x.terms[t]
+		if !ok {
 			return nil // AND: one missing term means no result
 		}
-		if i == 0 {
-			for p, n := range m {
-				candidates[p] = n
-			}
-			continue
+		lists[i] = x.inv[tid]
+	}
+	var cand []posting
+	for _, p := range lists[0] {
+		if x.byID[p.doc] != nil {
+			cand = append(cand, p)
 		}
-		for p := range candidates {
-			if _, ok := m[p]; !ok {
-				delete(candidates, p)
+	}
+	for _, l := range lists[1:] {
+		kept, j := cand[:0], 0
+		for _, c := range cand {
+			for j < len(l) && l[j].doc < c.doc {
+				j++
+			}
+			if j < len(l) && l[j].doc == c.doc {
+				kept = append(kept, c)
 			}
 		}
-		if len(candidates) == 0 {
+		cand = kept
+		if len(cand) == 0 {
 			return nil
 		}
+	}
+	if len(cand) == 0 {
+		return nil
+	}
+	candidates := make(map[string]int, len(cand))
+	for _, c := range cand {
+		candidates[x.byID[c.doc].Path] = int(c.n)
 	}
 	hits := make([]Hit, 0, len(candidates))
 	for p := range candidates {

@@ -26,7 +26,7 @@ func TestScanSearchPersist(t *testing.T) {
 	dir := t.TempDir()
 	Dir = dir
 	defer func() { Dir = "/var/lib/strata/fulltext" }()
-	x := &Index{docs: map[string]*doc{}, inv: map[string]map[string]int{}}
+	x := newIndex()
 
 	root := filepath.Join(dir, "docs")
 	if err := os.MkdirAll(filepath.Join(root, "sub", ".hidden"), 0o755); err != nil {
@@ -94,7 +94,7 @@ func TestScanSearchPersist(t *testing.T) {
 	if err := os.Remove(filepath.Join(root, "notes.md")); err != nil {
 		t.Fatal(err)
 	}
-	x2 := &Index{docs: map[string]*doc{}, inv: map[string]map[string]int{}}
+	x2 := newIndex()
 	x2.Load()
 	if h := x2.Search(tokenize("quota"), 10); len(h) != 3 {
 		t.Fatalf("after load: %+v", h)
@@ -110,7 +110,7 @@ func TestScanSearchPersist(t *testing.T) {
 
 func TestScanIncremental(t *testing.T) {
 	dir := t.TempDir()
-	x := &Index{docs: map[string]*doc{}, inv: map[string]map[string]int{}}
+	x := newIndex()
 	root := filepath.Join(dir, "docs")
 	if err := os.MkdirAll(root, 0o755); err != nil {
 		t.Fatal(err)
@@ -149,7 +149,7 @@ func TestScanIncremental(t *testing.T) {
 }
 
 func TestScanCancel(t *testing.T) {
-	x := &Index{docs: map[string]*doc{}, inv: map[string]map[string]int{}}
+	x := newIndex()
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	if _, err := x.Scan(ctx, []string{t.TempDir()}, nil); err == nil {
