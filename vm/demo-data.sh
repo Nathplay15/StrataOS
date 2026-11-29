@@ -41,7 +41,7 @@ done
 echo ">> Shared folders"
 c POST /api/shares -d '{"name":"Documents","path":"/srv/strata/data/Documents","smb":true,"browseable":true,"recycleBin":true,"permissions":{"@family":"rw"}}' >/dev/null
 c POST /api/shares -d '{"name":"Photos","path":"/srv/strata/data/Photos","smb":true,"browseable":true,"recycleBin":true,"permissions":{"@family":"rw"}}' >/dev/null
-c POST /api/shares -d '{"name":"Media","path":"/srv/strata/media/Media","smb":true,"nfs":true,"browseable":true,"permissions":{"@family":"ro"},"nfsClients":"192.168.1.0/24"}' >/dev/null
+c POST /api/shares -d '{"name":"Media","path":"/srv/strata/media/Media","smb":true,"nfs":true,"browseable":true,"permissions":{"@family":"ro"},"nfsClients":"192.0.2.0/24"}' >/dev/null
 c POST /api/shares -d '{"name":"TimeMachine","path":"/srv/strata/media/TimeMachine","smb":true,"timeMachine":true,"permissions":{"alice":"rw"},"quotaGb":1000}' >/dev/null
 
 echo ">> Files"
@@ -98,7 +98,7 @@ FW='{"host":{"enabled":true,"policyIn":"drop","logDrops":true,"rules":[{"dir":"i
 confirm "$(c PUT /api/system/network/firewall -d "{\"config\":$FW,\"timeout\":60}")" /api/system/network/firewall/confirm
 
 echo ">> Notifications, security advisor, an office NAS that does not answer (fleet health)"
-BO=$(c POST /api/backups -d '{"name":"Photos → office NAS","kind":"rsync","sources":["/srv/strata/data/Photos"],"destType":"ssh","host":"192.168.1.30","user":"backup","destPath":"/volume1/backup/home","cron":"0 3 * * *","enabled":true}' | py 'print(d["id"])')
+BO=$(c POST /api/backups -d '{"name":"Photos → office NAS","kind":"rsync","sources":["/srv/strata/data/Photos"],"destType":"ssh","host":"192.0.2.30","user":"backup","destPath":"/volume1/backup/home","cron":"0 3 * * *","enabled":true}' | py 'print(d["id"])')
 job "$(c POST "/api/backups/$BO/run")"
 job "$(c POST /api/protection/restore-test -d '{}')"
 c POST /api/security/advisor/run >/dev/null
@@ -109,7 +109,7 @@ python3 - <<'PY'
 import json, datetime
 p = "/var/lib/strata/state.json"
 d = json.load(open(p))
-d.setdefault("fleet", {}).setdefault("members", []).append({"id": "office1", "name": "strata-office", "host": "192.168.1.30", "cert": "0" * 64, "added": datetime.datetime.now(datetime.timezone.utc).isoformat()})
+d.setdefault("fleet", {}).setdefault("members", []).append({"id": "office1", "name": "strata-office", "host": "192.0.2.30", "cert": "0" * 64, "added": datetime.datetime.now(datetime.timezone.utc).isoformat()})
 json.dump(d, open(p, "w"))
 PY
 systemctl start strata

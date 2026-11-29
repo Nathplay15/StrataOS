@@ -200,19 +200,15 @@ func (s *Server) wrap(h handler) http.Handler {
 		if al := r.Header.Get("Accept-Language"); al != "" && !strings.HasPrefix(al, "en") {
 			lang = s.reqLang(r)
 		}
-		if lang == "" || lang == "en" {
-			writeJSON(w, http.StatusOK, v)
-			return
-		}
 		body, err := json.Marshal(v)
 		if err != nil {
 			writeErrLang(w, err, lang)
 			return
 		}
-		w.Header().Set("Content-Type", "application/json")
-		w.Header().Set("Cache-Control", "no-store")
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write(append(localize(body, lang), '\n'))
+		if lang != "" && lang != "en" {
+			body = localize(body, lang)
+		}
+		writeJSONBody(w, r, http.StatusOK, append(body, '\n'))
 	})
 }
 
@@ -444,13 +440,10 @@ func (s *Server) static(w http.ResponseWriter, r *http.Request) {
 			if strings.HasPrefix(p, "assets/") {
 				w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 			}
-			if p == "manifest.webmanifest" {
-				w.Header().Set("Content-Type", "application/manifest+json")
-			}
-			http.ServeFileFS(w, r, s.web, p)
+			serveStatic(w, r, s.web, p)
 			return
 		}
 	}
 	w.Header().Set("Cache-Control", "no-cache")
-	http.ServeFileFS(w, r, s.web, "index.html")
+	serveStatic(w, r, s.web, "index.html")
 }
