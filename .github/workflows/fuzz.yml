@@ -1,0 +1,76 @@
+# Runs the Go fuzz targets of the backend every night, about two minutes
+# each, on the code that reads untrusted data (archive members, catalogs
+# from the network, subtitles, server texts, old CalDAV/CardDAV files).
+# A failing input is uploaded as an artifact and printed as an annotation;
+# commit it under the package's testdata/fuzz to keep it as a regression test.
+name: Fuzz
+
+on:
+  schedule:
+    - cron: "30 1 * * *"
+  workflow_dispatch:
+    inputs:
+      fuzztime:
+        description: "Time per target (Go duration)"
+        default: "2m"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fuzz-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fuzz:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - { pkg: ./internal/archive, fn: FuzzSafeName }
+          - { pkg: ./internal/archive, fn: FuzzExtract }
+          - { pkg: ./internal/market, fn: FuzzConvert }
+          - { pkg: ./internal/market, fn: FuzzCasaosApp }
+          - { pkg: ./internal/market, fn: FuzzBindSource }
+          - { pkg: ./internal/mediaplay, fn: FuzzSRTtoVTT }
+          - { pkg: ./internal/mediaplay, fn: FuzzSidecars }
+          - { pkg: ./internal/i18n, fn: FuzzT }
+          - { pkg: ./internal/davcal, fn: FuzzMigrateNames }
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+
+      - name: Fuzz ${{ matrix.target.fn }}
+        env:
+          FUZZTIME: ${{ inputs.fuzztime || '2m' }}
+          PKG: ${{ matrix.target.pkg }}
+          FN: ${{ matrix.target.fn }}
+        run: go test -run='^$' -fuzz="^${FN}\$" -fuzztime="$FUZZTIME" "$PKG"
+
+      - name: Show the failing input
+        if: failure()
+        env:
+          FN: ${{ matrix.target.fn }}
+        run: |
+          git status --porcelain --untracked-files=all -- . | awk '{print $2}' | grep '/testdata/fuzz/' | while read -r f; do
+            f=${f#backend/}
+            body=$(head -c 2000 "$f" | sed ':a;N;$!ba;s/%/%25/g;s/\r/%0D/g;s/\n/%0A/g')
+            echo "::error file=backend/$f,title=$FN failing input::$body"
+          done
+
+      - name: Upload the failing input
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-${{ matrix.target.fn }}
+          path: backend/internal/*/testdata/fuzz/
+          if-no-files-found: ignore
