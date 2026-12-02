@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"log/slog"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
@@ -153,12 +154,23 @@ func (s *Server) dockerSleepIfUnused() {
 }
 
 // dockerDormant tells whether Docker sleeps (installed, stopped by StrataOS).
+// The socket file stays when docker.socket stops (RemoveOnStop=no), so
+// docker.Available is no guide: nothing answering on it is.
 func (s *Server) dockerDormant() bool {
-	if docker.Available() {
+	if _, err := os.Stat(s.dockerDormantFile()); err != nil {
 		return false
 	}
-	_, err := os.Stat(s.dockerDormantFile())
-	return err == nil && dockerInstalled()
+	return dockerInstalled() && !dockerAnswers()
+}
+
+// dockerAnswers tells whether something accepts connections on the socket.
+func dockerAnswers() bool {
+	c, err := net.DialTimeout("unix", docker.Socket, time.Second)
+	if err != nil {
+		return false
+	}
+	c.Close()
+	return true
 }
 
 var dockerWakeMu sync.Mutex
@@ -176,7 +188,7 @@ func (s *Server) dockerWake(ctx context.Context) error {
 		return err
 	}
 	_ = os.Remove(s.dockerDormantFile())
-	for i := 0; i < 60 && !docker.Available(); i++ {
+	for i := 0; i < 60 && !dockerAnswers(); i++ {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
