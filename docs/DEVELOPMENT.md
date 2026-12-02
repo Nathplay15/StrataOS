@@ -608,6 +608,14 @@ The NAS is an OpenID Connect provider for its apps, and the reverse proxy of the
 - **Storage trends**: `storagetools.MeasureShares` walks the shares of one file system together (grouped by `fileSystemOf`), on a thread at idle I/O and nice 19, counting an inode with several links once (in the first share by path), skipping nested shares, `.recycle`, `.snapshots` and other file systems; sizes are apparent sizes of files and folders. The sleeping-disk rule is unchanged.
 - **Task logs**: `jobs.Job.Logf` keeps, next to the text, a `LogKey{line, lines, key, args}` (`MakeLogKey`: the fmt verbs become `{0}`, `{1}`…, each argument formatted with its verb; formats without words are not keyed); `Snapshot.LogKeys`. The interface renders keyed lines with `jobLog` (`lib/i18n.ts`, `srvKey`: the English key looked up in `server.ts`, arguments through `srv`). Every format given to a `Logf`/`logf` must have its pair in `server.ts`: `go test ./internal/i18n` (`TestJobLogLinesTranslated`) lists the missing ones. `StrataOS-wt/tr-013/extract_server.py` lists the server texts of the code missing from `server.ts`.
 
+## Resources at idle (0.15.5)
+
+- `vm/perf-measure.sh` measures a test VM from inside (CPU, PSS, wakeups, disk I/O per disk, files written, commands run); modes and usage in its header. Measure on a fresh VM with `VM_DISKS=6 VM_DISK_SIZE=4T` and `vm/demo-data.sh`.
+- Keep an idle NAS idle: resolve devices from udev (`storage.DevicesByUUID`, lsblk), never with `blkid` in a periodic path (it reads every disk); a loop of a feature that is off waits on `store.Changed()` rather than polling its setting; network changes come from `system.NetChanges()` (rtnetlink); indexes write only when they changed (dirty flag) and scan through `sys.InBackground` (nice 19, idle I/O class).
+- The monitor samples only while `/api/system/stats` is read (or alerts/routines need it): call `monitor.Touch()` from a new reader.
+- Low-resource profile (`api/profile.go`) and services left stopped until needed (`api/services_defaults.go`, Docker included: changing Docker/App Center routes wake it through `needsDocker`).
+- The interface is precompressed at build time (`.br`, `.gz`, vite plugin) and served by `api/compress.go`; JSON answers over 1 KiB are gzipped in `wrap`.
+
 ## Continuous integration of the VM tests (0.13)
 
 - `vm/ci-e2e.sh full|smoke [deb]`: fresh VM (13 disks), Debian updates and a restart, the package, `vm/e2e-test.sh` (`make vm-test`, `make vm-smoke`). `E2E_SMOKE=1` runs setup, storage, users and shares, file manager security, injection and limits, the e2e.d sections of `SMOKE_SECTIONS` and a reboot (no container download, no ZFS build, no nested VM); `E2E_SECTIONS="62-job 91b"` picks e2e.d files by prefix.
