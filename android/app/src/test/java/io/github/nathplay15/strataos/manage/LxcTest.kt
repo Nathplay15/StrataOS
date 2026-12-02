@@ -92,6 +92,15 @@ class TermTest {
         assertEquals("hello", String(CharArray(10) { t.scrollback.last()[it].c }).trimEnd())
     }
 
+    @Test fun bracketedPasteMode() {
+        val t = TermScreen(10, 3)
+        assertEquals(false, t.bracketedPaste)
+        t.feed("\u001b[?2004h")
+        assertEquals(true, t.bracketedPaste)
+        t.feed("\u001b[?2004l")
+        assertEquals(false, t.bracketedPaste)
+    }
+
     @Test fun csiMovesAndErases() {
         val t = TermScreen(20, 5)
         t.feed("abcdef\u001b[3D\u001b[K")

@@ -124,4 +124,6 @@
     <string name="ct_tun_help">Software VPN (WireGuard en el espacio de usuario, OpenVPN, Tailscale)</string>
     <string name="ct_volume">Volumen</string>
     <string name="ct_create">Crear</string>
+    <string name="ct_paste">Pegar</string>
+    <string name="ct_copied">Copiado</string>
 </resources>

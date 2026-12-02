@@ -5619,5 +5619,9 @@
  "Resource profile": "Resourceprofiel",
  "low resources ({0})": "beperkte middelen ({0})",
  "normal": "normaal",
- "{0} of RAM": "{0} RAM"
+ "{0} of RAM": "{0} RAM",
+ "The browser refused the copy": "De browser weigerde het kopiëren",
+ "Paste": "Plakken",
+ "Paste into the terminal": "In de terminal plakken",
+ "This page may not read the clipboard (it is not opened over HTTPS): paste the text here with Ctrl+V.": "Deze pagina mag het klembord niet lezen (ze is niet via HTTPS geopend): plak de tekst hier met Ctrl+V."
 }

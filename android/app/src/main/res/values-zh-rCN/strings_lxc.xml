@@ -124,4 +124,6 @@
     <string name="ct_tun_help">VPN 软件（用户空间 WireGuard、OpenVPN、Tailscale）</string>
     <string name="ct_volume">卷</string>
     <string name="ct_create">创建</string>
+    <string name="ct_paste">粘贴</string>
+    <string name="ct_copied">已复制</string>
 </resources>

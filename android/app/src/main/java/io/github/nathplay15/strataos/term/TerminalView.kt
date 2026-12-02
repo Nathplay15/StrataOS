@@ -1,6 +1,8 @@
 package io.github.nathplay15.strataos.term
 
 import android.annotation.SuppressLint
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
@@ -16,11 +18,15 @@ import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
+import android.widget.Toast
+import io.github.nathplay15.strataos.R
 
 /**
  * Draws a [TermScreen] and turns the keyboard into terminal input: the soft
  * keyboard (without suggestions, so that every key is sent at once) and a
  * hardware one. Scrolling with a finger shows the lines above the screen.
+ * A long press starts a selection, dragging extends it, lifting the finger
+ * copies it; [paste] sends the clipboard (bracketed when the program asked).
  */
 @SuppressLint("ViewConstructor")
 class TerminalView(context: Context, val screen: TermScreen, private val send: (String) -> Unit, private val onResize: (Int, Int) -> Unit) : View(context) {
@@ -44,11 +50,79 @@ class TerminalView(context: Context, val screen: TermScreen, private val send: (
         setBackgroundColor(BG)
     }
 
+    /** Selection in absolute lines (scrollback first, then the screen) and columns; null: none. */
+    private var selStart: Pair<Int, Int>? = null
+    private var selEnd: Pair<Int, Int>? = null
+    private var selecting = false
+    private val selPaint = Paint().apply { color = 0x806b83ff.toInt() }
+
+    /** The absolute line and column under a point of the view. */
+    private fun cellAt(x: Float, y: Float): Pair<Int, Int> {
+        val row = (y / ch).toInt().coerceIn(0, screen.rows - 1)
+        val col = (x / cw).toInt().coerceIn(0, screen.cols - 1)
+        return (screen.scrollback.size + row - scroll) to col
+    }
+
+    private fun lineAt(abs: Int): Array<TermScreen.Cell>? {
+        val sb = screen.scrollback
+        return if (abs < sb.size) sb.getOrNull(abs) else if (abs - sb.size < screen.rows) screen.line(abs - sb.size) else null
+    }
+
+    private fun ordered(): Pair<Pair<Int, Int>, Pair<Int, Int>>? {
+        val a = selStart ?: return null
+        val b = selEnd ?: return null
+        return if (a.first < b.first || (a.first == b.first && a.second <= b.second)) a to b else b to a
+    }
+
+    /** The selected text, lines without their trailing blanks. */
+    fun selectedText(): String {
+        val (a, b) = ordered() ?: return ""
+        val out = StringBuilder()
+        for (abs in a.first..b.first) {
+            val line = lineAt(abs) ?: continue
+            val from = if (abs == a.first) a.second else 0
+            val to = if (abs == b.first) b.second + 1 else line.size
+            out.append(String(CharArray(maxOf(0, minOf(to, line.size) - from)) { line[from + it].c }).trimEnd())
+            if (abs != b.first) out.append('\n')
+        }
+        return out.toString()
+    }
+
+    fun clearSelection() {
+        selStart = null
+        selEnd = null
+        invalidate()
+    }
+
+    private fun copySelection() {
+        val text = selectedText()
+        if (text.isEmpty()) return
+        context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("terminal", text))
+        Toast.makeText(context, R.string.ct_copied, Toast.LENGTH_SHORT).show()
+    }
+
+    /** Sends the clipboard as typed text (line ends as Enter), bracketed when asked. */
+    fun paste() {
+        val clip = context.getSystemService(ClipboardManager::class.java)?.primaryClip ?: return
+        if (clip.itemCount == 0) return
+        val text = clip.getItemAt(0).coerceToText(context)?.toString().orEmpty().replace("\r\n", "\r").replace('\n', '\r')
+        if (text.isEmpty()) return
+        // A bracketed paste cannot end early: drop end markers inside the text.
+        send(if (screen.bracketedPaste) "\u001b[200~" + text.replace("\u001b[201~", "") + "\u001b[201~" else text)
+    }
+
     private val gestures = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
         override fun onDown(e: MotionEvent) = true
         override fun onSingleTapUp(e: MotionEvent): Boolean {
-            showKeyboard()
+            if (selStart != null) clearSelection() else showKeyboard()
             return true
+        }
+        override fun onLongPress(e: MotionEvent) {
+            selecting = true
+            selStart = cellAt(e.x, e.y)
+            selEnd = selStart
+            performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+            invalidate()
         }
         override fun onScroll(e1: MotionEvent?, e2: MotionEvent, dx: Float, dy: Float): Boolean {
             scrollAcc -= dy
@@ -63,7 +137,17 @@ class TerminalView(context: Context, val screen: TermScreen, private val send: (
     })
 
     @SuppressLint("ClickableViewAccessibility")
-    override fun onTouchEvent(event: MotionEvent) = gestures.onTouchEvent(event) || super.onTouchEvent(event)
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (selecting) {
+            when (event.actionMasked) {
+                MotionEvent.ACTION_MOVE -> { selEnd = cellAt(event.x, event.y); invalidate() }
+                MotionEvent.ACTION_UP -> { selecting = false; selEnd = cellAt(event.x, event.y); invalidate(); copySelection() }
+                MotionEvent.ACTION_CANCEL -> selecting = false
+            }
+            return true
+        }
+        return gestures.onTouchEvent(event) || super.onTouchEvent(event)
+    }
 
     fun showKeyboard() {
         requestFocus()
@@ -125,6 +209,15 @@ class TerminalView(context: Context, val screen: TermScreen, private val send: (
                     else text.forEachIndexed { i, c -> if (c != ' ') canvas.drawText(c.toString(), (col + i) * cw, top + ascent, paint) }
                 }
                 col = end
+            }
+        }
+        ordered()?.let { (a, b) ->
+            for (row in 0 until screen.rows) {
+                val abs = screen.scrollback.size + row - scroll
+                if (abs < a.first || abs > b.first) continue
+                val from = if (abs == a.first) a.second else 0
+                val to = if (abs == b.first) b.second + 1 else screen.cols
+                canvas.drawRect(from * cw, row * ch, to * cw, (row + 1) * ch, selPaint)
             }
         }
         if (screen.cursorVisible && scroll == 0) {

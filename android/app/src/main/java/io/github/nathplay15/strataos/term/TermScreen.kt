@@ -39,6 +39,8 @@ class TermScreen(cols: Int = 80, rows: Int = 24, private val respond: (String) -
         private set
     /** DECCKM: arrows send ESC O A instead of ESC [ A. */
     var appCursor = false
+    /** The program asked for bracketed paste (mode 2004): pasted text comes between ESC[200~ and ESC[201~. */
+    var bracketedPaste = false
         private set
     private var autowrap = true
     /** Bumped at every change (the view redraws). */
@@ -242,6 +244,7 @@ class TermScreen(cols: Int = 80, rows: Int = 24, private val respond: (String) -
             1 -> appCursor = on
             7 -> autowrap = on
             25 -> cursorVisible = on
+            2004 -> bracketedPaste = on
             47, 1047, 1049 -> if (on != altScreen) {
                 if (m == 1049 && on) save()
                 altScreen = on

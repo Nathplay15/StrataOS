@@ -5619,5 +5619,9 @@
  "Resource profile": "资源配置",
  "low resources ({0})": "低资源（{0}）",
  "normal": "正常",
- "{0} of RAM": "{0} 内存"
+ "{0} of RAM": "{0} 内存",
+ "The browser refused the copy": "浏览器拒绝了复制",
+ "Paste": "粘贴",
+ "Paste into the terminal": "粘贴到终端",
+ "This page may not read the clipboard (it is not opened over HTTPS): paste the text here with Ctrl+V.": "此页面无法读取剪贴板（未通过 HTTPS 打开）：请在此处用 Ctrl+V 粘贴文本。"
 }

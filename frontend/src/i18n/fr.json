@@ -5619,5 +5619,9 @@
  "Resource profile": "Profil de ressources",
  "low resources ({0})": "ressources limitées ({0})",
  "normal": "normal",
- "{0} of RAM": "{0} de RAM"
+ "{0} of RAM": "{0} de RAM",
+ "The browser refused the copy": "Le navigateur a refusé la copie",
+ "Paste": "Coller",
+ "Paste into the terminal": "Coller dans le terminal",
+ "This page may not read the clipboard (it is not opened over HTTPS): paste the text here with Ctrl+V.": "Cette page ne peut pas lire le presse-papiers (elle n'est pas ouverte en HTTPS) : collez le texte ici avec Ctrl+V."
 }

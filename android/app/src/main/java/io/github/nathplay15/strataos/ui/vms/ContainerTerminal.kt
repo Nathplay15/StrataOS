@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.FilterChip
@@ -127,6 +128,7 @@ fun ContainerTerminal(name: String, onBack: () -> Unit, host: Boolean = false) {
     }
     val send: (String) -> Unit = { session?.input(it) }
     AreaScreen(name, onBack, subtitle = if (host) null else stringResource(if (mode == "shell") R.string.ct_shell else R.string.ct_console), actions = {
+        IconButton(onClick = { view?.paste() }) { Icon(Icons.Default.ContentPaste, stringResource(R.string.ct_paste)) }
         IconButton(onClick = { view?.showKeyboard() }) { Icon(Icons.Default.Keyboard, stringResource(R.string.ct_keyboard)) }
         IconButton(onClick = { attempt++ }) { Icon(Icons.Default.Refresh, stringResource(R.string.ct_reconnect)) }
     }) { pad ->
