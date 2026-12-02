@@ -3979,5 +3979,7 @@
  "l'interface web ne répond pas": "a interface web não responde",
  "le service {0} ne fonctionne pas": "o serviço {0} não está em execução",
  "Vérification après la mise à jour non armée : {0}": "Verificação após a atualização não preparada: {0}",
- "Vérification armée : sans réponse de StrataOS {0} dans les {1}, {2} est réinstallée": "Verificação preparada: sem resposta do StrataOS {0} em {1}, a {2} é reinstalada"
+ "Vérification armée : sans réponse de StrataOS {0} dans les {1}, {2} est réinstallée": "Verificação preparada: sem resposta do StrataOS {0} em {1}, a {2} é reinstalada",
+ "Profil de ressources invalide": "Perfil de recursos inválido",
+ "Mode d'indexation invalide": "Modo de indexação inválido"
 }

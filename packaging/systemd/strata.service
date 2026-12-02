@@ -1,7 +1,9 @@
 [Unit]
 Description=StrataOS NAS management service
 Documentation=https://github.com/strataos/strataos
-After=network-online.target local-fs.target docker.service zfs-mount.service
+# Not after docker.service: Docker sleeps until the first app or stack, and
+# the daemon copes with it starting later.
+After=network-online.target local-fs.target zfs-mount.service
 Wants=network-online.target
 
 [Service]

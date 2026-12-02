@@ -53,7 +53,7 @@ type componentPlan struct {
 }
 
 // aptEnv makes apt non-interactive and patient with a running update.
-var aptEnv = []string{"DEBIAN_FRONTEND=noninteractive"}
+var aptEnv = []string{"DEBIAN_FRONTEND=noninteractive", "APT_LISTCHANGES_FRONTEND=none"}
 
 func aptArgs(args ...string) []string {
 	return append([]string{"-o", "DPkg::Lock::Timeout=300"}, args...)

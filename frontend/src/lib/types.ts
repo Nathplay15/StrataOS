@@ -442,6 +442,9 @@ export interface Settings {
   volumeFullPct?: number;
   cpuAlertPct?: number;
   memAlertPct?: number;
+  resourceProfile?: "" | "low" | "normal";
+  backgroundIndex?: "" | "on" | "off";
+  noNetbios?: boolean;
   webhookUrl: string;
   smtpHost: string;
   smtpPort: number;

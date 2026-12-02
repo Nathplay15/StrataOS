@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Activity, Bell, Bot, Captions, Clock, Download, Settings as Cog, Lock, Share2, Shield, Wrench } from "lucide-react";
+import { Activity, Bell, Bot, Captions, Clock, Download, Gauge, Settings as Cog, Lock, Share2, Shield, Wrench } from "lucide-react";
 import { api } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
 import type { NotifyChannel, NotifyChannelId, NotifyLevel, Settings, SystemInfo } from "../../lib/types";
@@ -22,6 +22,7 @@ import { AdminTwoFactorPolicy } from "../../components/AdminTwoFactorPolicy";
 import { SignInProviders } from "../../components/SignInProviders";
 import { LocalModels } from "../../components/LocalModels";
 import { revealElement } from "../../lib/intent";
+import { bytes } from "../../lib/format";
 
 type CertInfo = { source: "self-signed" | "custom" | "letsencrypt" | "letsencrypt-dns"; subject: string; issuer: string; dnsNames: string[] | null; notAfter: string; active: boolean };
 
@@ -97,6 +98,35 @@ function CertificatesCard() {
           </div>
         )}
       </Modal>
+    </Card>
+  );
+}
+
+type Profile = { auto: boolean; reason: string; low: boolean; backgroundIndexing: boolean; memTotal: number };
+
+/** Resource profile (low on small boards) and the background indexing it turns off. */
+function PerformanceCard({ s, set }: { s: Settings; set: <K extends keyof Settings>(k: K, v: Settings[K]) => void }) {
+  const p = useQuery({ queryKey: ["system-profile"], queryFn: () => api.get<Profile>("/api/system/profile") });
+  const auto = p.data ? (p.data.auto ? tr("low resources ({0})", p.data.reason === "raspberry-pi" ? tr("Raspberry Pi") : tr("{0} of RAM", bytes(p.data.memTotal))) : tr("normal")) : "…";
+  const lowNow = s.resourceProfile === "low" || (!s.resourceProfile && !!p.data?.auto);
+  return (
+    <Card id="settings-performance" title={<span className="flex items-center gap-2"><Gauge size={16} /> {" "}{tr("Performance")}</span>}>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label={tr("Resource profile")} hint={tr("Low resources: compressed swap in memory, a smaller system journal, a tighter memory limit for the service, and no indexing in the background.")}>
+          <Select value={s.resourceProfile ?? ""} onChange={(e) => set("resourceProfile", e.target.value as Settings["resourceProfile"])}>
+            <option value="">{tr("Automatic: {0}", auto)}</option>
+            <option value="low">{tr("Low resources")}</option>
+            <option value="normal">{tr("Normal")}</option>
+          </Select>
+        </Field>
+        <Field label={tr("Background indexing")} hint={tr("Full-text search and photos are indexed every 30 minutes. Off, they are indexed only when you ask.")}>
+          <Select value={s.backgroundIndex ?? ""} onChange={(e) => set("backgroundIndex", e.target.value as Settings["backgroundIndex"])}>
+            <option value="">{lowNow ? tr("Automatic: off") : tr("Automatic: on")}</option>
+            <option value="on">{tr("On")}</option>
+            <option value="off">{tr("Off")}</option>
+          </Select>
+        </Field>
+      </div>
     </Card>
   );
 }
@@ -195,7 +225,11 @@ export default function SettingsPage() {
             </Field>
             <Field label={tr("Empty the recycle bin after (days)")} hint={tr("Files deleted via SMB, purged every night at 3:30 AM. 0 = never.")}><Input type="number" min={0} value={s.trashDays} onChange={(e) => set("trashDays", Math.max(0, +e.target.value))} /></Field>
           </div>
+          <div className="mt-4">
+            <Switch checked={!s.noNetbios} onChange={(v) => set("noNetbios", !v)} label={tr("NetBIOS name service")} hint={tr("Lets Windows 7 and older find the NAS by its name. Windows 10 and later, macOS and Linux find it without it.")} />
+          </div>
         </Card>
+        <PerformanceCard s={s} set={set} />
         <Card id="settings-security" title={<span className="flex items-center gap-2"><Shield size={16} /> {" "}{tr("Security")}</span>}>
           <Field label={tr("Session duration (hours)")}><Input type="number" min={1} max={720} value={s.sessionHours} onChange={(e) => set("sessionHours", +e.target.value)} /></Field>
           <p className="mt-3 text-[12.5px] text-muted">{tr("The interface is available over HTTPS on port 7443 (self-signed certificate generated on first boot). Do not expose it directly to the Internet: use a VPN.")}</p>

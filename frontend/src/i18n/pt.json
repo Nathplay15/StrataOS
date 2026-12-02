@@ -5603,5 +5603,21 @@
  "Support": "Suporte",
  "A diagnostic report holds the version, the components, a summary of the hardware, the recent logs, the state of the services and the health of the disks. Passwords, keys, tokens and hashes are masked. Attach it to a bug report.": "Um relatório de diagnóstico contém a versão, os componentes, um resumo do hardware, os logs recentes, o estado dos serviços e a saúde dos discos. Senhas, chaves, tokens e hashes são ocultados. Anexe-o a um relato de bug.",
  "Keep e-mail addresses": "Manter os endereços de e-mail",
- "Download a diagnostic report": "Baixar um relatório de diagnóstico"
+ "Download a diagnostic report": "Baixar um relatório de diagnóstico",
+ "Automatic: off": "Automático: desativado",
+ "Automatic: on": "Automático: ativado",
+ "Automatic: {0}": "Automático: {0}",
+ "Background indexing": "Indexação em segundo plano",
+ "Full-text search and photos are indexed every 30 minutes. Off, they are indexed only when you ask.": "A pesquisa de texto completo e as fotos são indexadas a cada 30 minutos. Desativada, só quando você pedir.",
+ "Lets Windows 7 and older find the NAS by its name. Windows 10 and later, macOS and Linux find it without it.": "Permite que o Windows 7 e anteriores encontrem o NAS pelo nome. O Windows 10 e posteriores, macOS e Linux encontram-no sem ele.",
+ "Low resources": "Recursos limitados",
+ "Low resources: compressed swap in memory, a smaller system journal, a tighter memory limit for the service, and no indexing in the background.": "Recursos limitados: swap comprimido na memória, um diário do sistema menor, um limite de memória mais apertado para o serviço e nenhuma indexação em segundo plano.",
+ "NetBIOS name service": "Serviço de nomes NetBIOS",
+ "Normal": "Normal",
+ "Performance": "Desempenho",
+ "Raspberry Pi": "Raspberry Pi",
+ "Resource profile": "Perfil de recursos",
+ "low resources ({0})": "recursos limitados ({0})",
+ "normal": "normal",
+ "{0} of RAM": "{0} de RAM"
 }

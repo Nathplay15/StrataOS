@@ -5603,5 +5603,21 @@
  "Support": "Ondersteuning",
  "A diagnostic report holds the version, the components, a summary of the hardware, the recent logs, the state of the services and the health of the disks. Passwords, keys, tokens and hashes are masked. Attach it to a bug report.": "Een diagnoserapport bevat de versie, de componenten, een overzicht van de hardware, de recente logboeken, de status van de services en de gezondheid van de schijven. Wachtwoorden, sleutels, tokens en hashes worden gemaskeerd. Voeg het toe aan een bugmelding.",
  "Keep e-mail addresses": "E-mailadressen behouden",
- "Download a diagnostic report": "Diagnoserapport downloaden"
+ "Download a diagnostic report": "Diagnoserapport downloaden",
+ "Automatic: off": "Automatisch: uit",
+ "Automatic: on": "Automatisch: aan",
+ "Automatic: {0}": "Automatisch: {0}",
+ "Background indexing": "Indexering op de achtergrond",
+ "Full-text search and photos are indexed every 30 minutes. Off, they are indexed only when you ask.": "Zoeken in volledige tekst en foto's worden elke 30 minuten geïndexeerd. Uit: alleen wanneer u erom vraagt.",
+ "Lets Windows 7 and older find the NAS by its name. Windows 10 and later, macOS and Linux find it without it.": "Laat Windows 7 en ouder de NAS op naam vinden. Windows 10 en nieuwer, macOS en Linux vinden hem ook zonder.",
+ "Low resources": "Beperkte middelen",
+ "Low resources: compressed swap in memory, a smaller system journal, a tighter memory limit for the service, and no indexing in the background.": "Beperkte middelen: gecomprimeerde swap in het geheugen, een kleiner systeemjournaal, een strakkere geheugenlimiet voor de dienst en geen indexering op de achtergrond.",
+ "NetBIOS name service": "NetBIOS-naamservice",
+ "Normal": "Normaal",
+ "Performance": "Prestaties",
+ "Raspberry Pi": "Raspberry Pi",
+ "Resource profile": "Resourceprofiel",
+ "low resources ({0})": "beperkte middelen ({0})",
+ "normal": "normaal",
+ "{0} of RAM": "{0} RAM"
 }

@@ -142,6 +142,8 @@ func New(c Config) *Server {
 	network.Recover()
 	s.routes()
 	reportServer.Store(s)
+	go s.applyProfile()
+	go s.applyServiceDefaults()
 	go s.healthWatcher()
 	go s.dockerHealthLoop()
 	go s.schedulerLoop()
@@ -288,7 +290,30 @@ func (s *Server) user(pattern string, h handler) {
 }
 func (s *Server) admin(pattern string, h handler) {
 	s.record(pattern, "admin")
+	if needsDocker(pattern) {
+		inner := h
+		h = func(r *http.Request) (any, error) {
+			// Docker sleeps until something needs it (services_defaults.go).
+			if s.dockerDormant() {
+				if err := s.dockerWake(r.Context()); err != nil {
+					slog.Warn("docker start", "err", err)
+				}
+			}
+			return inner(r)
+		}
+	}
 	s.mux.Handle(pattern, s.authenticate(s.wrap(h), true))
+}
+
+// needsDocker tells whether an administrator route changes containers,
+// stacks or apps (any method but GET under the Docker and App Center APIs),
+// or reads what a sleeping Docker cannot answer without starting.
+func needsDocker(pattern string) bool {
+	m, p, ok := strings.Cut(pattern, " ")
+	if !ok || m == "GET" {
+		return false
+	}
+	return strings.HasPrefix(p, "/api/docker/") || strings.HasPrefix(p, "/api/apps/") || p == "/api/nvr/frigate/install"
 }
 
 // apiRoute is a recorded route for the OpenAPI document.

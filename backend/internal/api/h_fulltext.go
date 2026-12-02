@@ -111,7 +111,8 @@ func (s *Server) fulltextRoots() []string {
 	return roots
 }
 
-// fulltextLoop loads the index and refreshes it every 30 minutes. PDFs are
+// fulltextLoop loads the index and refreshes it every 30 minutes (unless
+// background indexing is off: Settings.BackgroundIndex, low-resource profile). PDFs are
 // parsed by "strata ftsearch-pdf" in a separate, limited process.
 func (s *Server) fulltextLoop() {
 	if exe, err := os.Executable(); err == nil {
@@ -120,7 +121,7 @@ func (s *Server) fulltextLoop() {
 	ftsearch.Default.Load()
 	time.Sleep(2 * time.Minute)
 	for {
-		if roots := s.fulltextRoots(); len(roots) > 0 && !ftsearch.Default.Running() {
+		if roots := s.fulltextRoots(); len(roots) > 0 && !ftsearch.Default.Running() && s.backgroundIndexing() {
 			s.fulltextScanOnce(roots)
 		}
 		time.Sleep(30 * time.Minute)

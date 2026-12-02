@@ -5603,5 +5603,21 @@
  "Support": "Assistance",
  "A diagnostic report holds the version, the components, a summary of the hardware, the recent logs, the state of the services and the health of the disks. Passwords, keys, tokens and hashes are masked. Attach it to a bug report.": "Un rapport de diagnostic contient la version, les composants, un résumé du matériel, les journaux récents, l'état des services et la santé des disques. Les mots de passe, clés, jetons et empreintes sont masqués. Joignez-le à un signalement de bug.",
  "Keep e-mail addresses": "Conserver les adresses e-mail",
- "Download a diagnostic report": "Télécharger un rapport de diagnostic"
+ "Download a diagnostic report": "Télécharger un rapport de diagnostic",
+ "Automatic: off": "Automatique : désactivée",
+ "Automatic: on": "Automatique : activée",
+ "Automatic: {0}": "Automatique : {0}",
+ "Background indexing": "Indexation en arrière-plan",
+ "Full-text search and photos are indexed every 30 minutes. Off, they are indexed only when you ask.": "La recherche plein texte et les photos sont indexées toutes les 30 minutes. Désactivée, l'indexation n'a lieu qu'à votre demande.",
+ "Lets Windows 7 and older find the NAS by its name. Windows 10 and later, macOS and Linux find it without it.": "Permet à Windows 7 et plus ancien de trouver le NAS par son nom. Windows 10 et suivants, macOS et Linux le trouvent sans.",
+ "Low resources": "Ressources limitées",
+ "Low resources: compressed swap in memory, a smaller system journal, a tighter memory limit for the service, and no indexing in the background.": "Ressources limitées : swap compressé en mémoire, journal système plus petit, limite de mémoire plus stricte pour le service et pas d'indexation en arrière-plan.",
+ "NetBIOS name service": "Service de noms NetBIOS",
+ "Normal": "Normal",
+ "Performance": "Performances",
+ "Raspberry Pi": "Raspberry Pi",
+ "Resource profile": "Profil de ressources",
+ "low resources ({0})": "ressources limitées ({0})",
+ "normal": "normal",
+ "{0} of RAM": "{0} de RAM"
 }

@@ -5603,5 +5603,21 @@
  "Support": "Asistencia",
  "A diagnostic report holds the version, the components, a summary of the hardware, the recent logs, the state of the services and the health of the disks. Passwords, keys, tokens and hashes are masked. Attach it to a bug report.": "Un informe de diagnóstico contiene la versión, los componentes, un resumen del hardware, los registros recientes, el estado de los servicios y la salud de los discos. Las contraseñas, claves, tokens y hashes se ocultan. Adjúntelo a un informe de error.",
  "Keep e-mail addresses": "Conservar las direcciones de correo",
- "Download a diagnostic report": "Descargar un informe de diagnóstico"
+ "Download a diagnostic report": "Descargar un informe de diagnóstico",
+ "Automatic: off": "Automático: desactivado",
+ "Automatic: on": "Automático: activado",
+ "Automatic: {0}": "Automático: {0}",
+ "Background indexing": "Indexación en segundo plano",
+ "Full-text search and photos are indexed every 30 minutes. Off, they are indexed only when you ask.": "La búsqueda de texto completo y las fotos se indexan cada 30 minutos. Desactivada, solo se indexan cuando usted lo pide.",
+ "Lets Windows 7 and older find the NAS by its name. Windows 10 and later, macOS and Linux find it without it.": "Permite que Windows 7 y anteriores encuentren el NAS por su nombre. Windows 10 y posteriores, macOS y Linux lo encuentran sin él.",
+ "Low resources": "Recursos limitados",
+ "Low resources: compressed swap in memory, a smaller system journal, a tighter memory limit for the service, and no indexing in the background.": "Recursos limitados: swap comprimido en memoria, un registro del sistema más pequeño, un límite de memoria más estricto para el servicio y sin indexación en segundo plano.",
+ "NetBIOS name service": "Servicio de nombres NetBIOS",
+ "Normal": "Normal",
+ "Performance": "Rendimiento",
+ "Raspberry Pi": "Raspberry Pi",
+ "Resource profile": "Perfil de recursos",
+ "low resources ({0})": "recursos limitados ({0})",
+ "normal": "normal",
+ "{0} of RAM": "{0} de RAM"
 }

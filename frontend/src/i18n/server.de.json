@@ -3979,5 +3979,7 @@
  "l'interface web ne répond pas": "die Weboberfläche antwortet nicht",
  "le service {0} ne fonctionne pas": "der Dienst {0} läuft nicht",
  "Vérification après la mise à jour non armée : {0}": "Prüfung nach dem Update nicht eingerichtet: {0}",
- "Vérification armée : sans réponse de StrataOS {0} dans les {1}, {2} est réinstallée": "Prüfung eingerichtet: Antwortet StrataOS {0} nicht innerhalb von {1}, wird {2} wieder installiert"
+ "Vérification armée : sans réponse de StrataOS {0} dans les {1}, {2} est réinstallée": "Prüfung eingerichtet: Antwortet StrataOS {0} nicht innerhalb von {1}, wird {2} wieder installiert",
+ "Profil de ressources invalide": "Ungültiges Ressourcenprofil",
+ "Mode d'indexation invalide": "Ungültiger Indexierungsmodus"
 }

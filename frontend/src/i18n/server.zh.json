@@ -3979,5 +3979,7 @@
  "l'interface web ne répond pas": "Web 界面无响应",
  "le service {0} ne fonctionne pas": "服务 {0} 未运行",
  "Vérification après la mise à jour non armée : {0}": "未设置更新后自检：{0}",
- "Vérification armée : sans réponse de StrataOS {0} dans les {1}, {2} est réinstallée": "已设置自检：如果 StrataOS {0} 在 {1} 内无响应，将重新安装 {2}"
+ "Vérification armée : sans réponse de StrataOS {0} dans les {1}, {2} est réinstallée": "已设置自检：如果 StrataOS {0} 在 {1} 内无响应，将重新安装 {2}",
+ "Profil de ressources invalide": "无效的资源配置",
+ "Mode d'indexation invalide": "无效的索引模式"
 }

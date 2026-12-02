@@ -132,7 +132,18 @@ in_root "${APT[@]}" --no-install-recommends raspi-firmware initramfs-tools
 in_root "${APT[@]}" --no-install-recommends \
   linux-image-rpi-v8 linux-image-rpi-2712 firmware-brcm80211 wireless-regdb \
   systemd-resolved systemd-timesyncd openssh-server sudo curl cloud-guest-utils \
-  e2fsprogs dosfstools fdisk iproute2 iputils-ping less nano console-setup keyboard-configuration
+  e2fsprogs dosfstools fdisk iproute2 iputils-ping less nano console-setup keyboard-configuration \
+  systemd-zram-generator
+# Compressed swap in RAM for the low-resource profile, which a Raspberry Pi
+# gets automatically: zstd, half the RAM (what the daemon writes too; the
+# package default is the kernel's algorithm and at most 4 GiB).
+cat > "$ROOT/etc/systemd/zram-generator.conf" <<'EOF'
+# Written by StrataOS (low-resource profile)
+[zram0]
+zram-size = ram / 2
+compression-algorithm = zstd
+swap-priority = 100
+EOF
 
 # Boot configuration, read by the firmware of every model: the Pi 5 starts
 # kernel_2712.img (its own flavour, 16K pages), the others kernel8.img, each

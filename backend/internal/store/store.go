@@ -244,6 +244,16 @@ type Settings struct {
 	// disables each check.
 	CpuAlertPct int `json:"cpuAlertPct,omitempty"`
 	MemAlertPct int `json:"memAlertPct,omitempty"`
+	// ResourceProfile: "" automatic (low on 2 GB of RAM or less, or a
+	// Raspberry Pi), "low" or "normal" (api/profile.go).
+	ResourceProfile string `json:"resourceProfile,omitempty"`
+	// BackgroundIndex: automatic indexing of the full-text search and the
+	// photos: "" automatic (off in the low-resource profile), "on" or "off".
+	// Indexing by hand stays possible.
+	BackgroundIndex string `json:"backgroundIndex,omitempty"`
+	// NoNetBIOS turns the NetBIOS name service (nmbd) off: Windows 10 and
+	// later find the NAS by WS-Discovery and mDNS, older clients need it.
+	NoNetBIOS bool `json:"noNetbios,omitempty"`
 }
 
 // Schedule is a periodic maintenance task (snapshot, scrub or SMART test).

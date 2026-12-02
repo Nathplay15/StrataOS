@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"os"
@@ -20,6 +21,11 @@ import (
 )
 
 func (s *Server) requireDocker() error {
+	if s.dockerDormant() {
+		if err := s.dockerWake(context.Background()); err != nil {
+			slog.Warn("docker start", "err", err)
+		}
+	}
 	if !docker.Available() {
 		return &Error{Status: http.StatusServiceUnavailable, Msg: "Docker Engine is not running"}
 	}
@@ -28,6 +34,9 @@ func (s *Server) requireDocker() error {
 
 // proxyGET forwards a GET to the Docker API and returns the decoded JSON.
 func (s *Server) dockerGet(r *http.Request, path string, q url.Values) (any, error) {
+	if path == "/containers/json" && s.dockerDormant() {
+		return []any{}, nil // asleep because there is none
+	}
 	if err := s.requireDocker(); err != nil {
 		return nil, err
 	}
@@ -39,6 +48,10 @@ func (s *Server) dockerGet(r *http.Request, path string, q url.Values) (any, err
 func (s *Server) dockerRoutes() {
 	s.dockerHealthRoutes()
 	s.admin("GET /api/docker/info", func(r *http.Request) (any, error) {
+		if s.dockerDormant() {
+			// Installed, stopped until an app, a stack or a container needs it.
+			return map[string]any{"available": true, "dormant": true, "compose": composeAvailable()}, nil
+		}
 		if !docker.Available() {
 			return map[string]any{"available": false}, nil
 		}
@@ -284,7 +297,12 @@ func (s *Server) dockerRoutes() {
 	})
 
 	// ---- Compose stacks ----
-	s.admin("GET /api/docker/stacks", func(r *http.Request) (any, error) { return docker.ListStacks(r.Context(), s.docker) })
+	s.admin("GET /api/docker/stacks", func(r *http.Request) (any, error) {
+		if s.dockerDormant() {
+			return []any{}, nil
+		}
+		return docker.ListStacks(r.Context(), s.docker)
+	})
 	s.admin("GET /api/docker/stacks/{name}", func(r *http.Request) (any, error) {
 		return docker.GetStack(r.Context(), s.docker, r.PathValue("name"))
 	})

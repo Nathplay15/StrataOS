@@ -5603,5 +5603,21 @@
  "Support": "支持",
  "A diagnostic report holds the version, the components, a summary of the hardware, the recent logs, the state of the services and the health of the disks. Passwords, keys, tokens and hashes are masked. Attach it to a bug report.": "诊断报告包含版本、组件、硬件摘要、最近的日志、服务状态和磁盘健康状况。密码、密钥、令牌和哈希值均已隐藏。请将其附加到错误报告中。",
  "Keep e-mail addresses": "保留电子邮件地址",
- "Download a diagnostic report": "下载诊断报告"
+ "Download a diagnostic report": "下载诊断报告",
+ "Automatic: off": "自动：关闭",
+ "Automatic: on": "自动：开启",
+ "Automatic: {0}": "自动：{0}",
+ "Background indexing": "后台索引",
+ "Full-text search and photos are indexed every 30 minutes. Off, they are indexed only when you ask.": "全文搜索和照片每 30 分钟索引一次。关闭后仅在您要求时索引。",
+ "Lets Windows 7 and older find the NAS by its name. Windows 10 and later, macOS and Linux find it without it.": "让 Windows 7 及更早版本通过名称找到 NAS。Windows 10 及更高版本、macOS 和 Linux 无需它即可找到。",
+ "Low resources": "低资源",
+ "Low resources: compressed swap in memory, a smaller system journal, a tighter memory limit for the service, and no indexing in the background.": "低资源：内存中的压缩交换空间、更小的系统日志、更严格的服务内存限制，且不在后台索引。",
+ "NetBIOS name service": "NetBIOS 名称服务",
+ "Normal": "正常",
+ "Performance": "性能",
+ "Raspberry Pi": "Raspberry Pi",
+ "Resource profile": "资源配置",
+ "low resources ({0})": "低资源（{0}）",
+ "normal": "正常",
+ "{0} of RAM": "{0} 内存"
 }

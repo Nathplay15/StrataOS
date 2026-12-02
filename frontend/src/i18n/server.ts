@@ -4055,4 +4055,6 @@ export const serverTexts: [string, string][] = [
   ["le service {0} ne fonctionne pas", "the service {0} is not running"],
   ["Vérification après la mise à jour non armée : {0}", "Self-check after the update not armed: {0}"],
   ["Vérification armée : sans réponse de StrataOS {0} dans les {1}, {2} est réinstallée", "Self-check armed: without an answer of StrataOS {0} within {1}, {2} is installed again"],
+  ["Profil de ressources invalide", "invalid resource profile"],
+  ["Mode d'indexation invalide", "invalid indexing mode"],
 ];

@@ -382,6 +382,12 @@ func (s *Server) systemRoutes() {
 		if req.AssistantLight != "" && req.AssistantLight != "on" && req.AssistantLight != "off" {
 			return nil, badRequest("invalid light mode")
 		}
+		if req.ResourceProfile != "" && req.ResourceProfile != "low" && req.ResourceProfile != "normal" {
+			return nil, badRequest("invalid resource profile")
+		}
+		if req.BackgroundIndex != "" && req.BackgroundIndex != "on" && req.BackgroundIndex != "off" {
+			return nil, badRequest("invalid indexing mode")
+		}
 		err := s.store.Update(func(st *store.State) error {
 			if req.SMTPPassword == "********" {
 				if req.SMTPHost != st.Settings.SMTPHost && st.Settings.SMTPPassword != "" {
@@ -442,8 +448,16 @@ func (s *Server) systemRoutes() {
 			return nil, err
 		}
 		s.applyShares()
+		go s.applyProfile()
+		go s.applyServiceDefaults()
 		s.audit(r, "system", "Settings updated")
 		return nil, nil
+	})
+	// The resource profile in effect, and what the automatic choice found.
+	s.admin("GET /api/system/profile", func(r *http.Request) (any, error) {
+		auto, reason := profileAuto()
+		return map[string]any{"auto": auto, "reason": reason, "low": s.lowResource(), "backgroundIndexing": s.backgroundIndexing(),
+			"memTotal": system.MemInfo()["MemTotal"]}, nil
 	})
 	// Chats that wrote to the Telegram bot (token typed in the form, or the saved one).
 	s.admin("POST /api/settings/telegram-chats", func(r *http.Request) (any, error) {
@@ -504,7 +518,7 @@ func (s *Server) systemRoutes() {
 		return s.jobs.Start("install", "Install "+title, userOf(r), func(ctx context.Context, j *jobs.Job) error {
 			componentMu.Lock()
 			defer componentMu.Unlock()
-			_, err := sys.RunOpts(ctx, sys.Opts{Output: j, Timeout: time.Hour, Env: []string{"DEBIAN_FRONTEND=noninteractive"}}, "/bin/bash", scriptsDir+"/"+script)
+			_, err := sys.RunOpts(ctx, sys.Opts{Output: j, Timeout: time.Hour, Env: []string{"DEBIAN_FRONTEND=noninteractive", "APT_LISTCHANGES_FRONTEND=none"}}, "/bin/bash", scriptsDir+"/"+script)
 			// New packages (vainfo, video drivers, ffmpeg): the GPU detection
 			// and the player's encoder are chosen again (caches.go).
 			events.Publish(events.Components, name)
@@ -630,7 +644,7 @@ func aptRun(ctx context.Context, j *jobs.Job, args ...string) error {
 		return fmt.Errorf("another package operation is already running")
 	}
 	full := append([]string{"--unit=strata-apt", "--collect", "--wait", "--pipe", "--quiet",
-		"--setenv=DEBIAN_FRONTEND=noninteractive", "--setenv=NEEDRESTART_MODE=a", "--property=TimeoutStopSec=1h"}, args...)
+		"--setenv=DEBIAN_FRONTEND=noninteractive", "--setenv=APT_LISTCHANGES_FRONTEND=none", "--setenv=NEEDRESTART_MODE=a", "--property=TimeoutStopSec=1h"}, args...)
 	j.Logf("$ %s", strings.Join(args, " "))
 	_, err := sys.RunOpts(ctx, sys.Opts{Output: j, Timeout: 2 * time.Hour}, "systemd-run", full...)
 	return err
