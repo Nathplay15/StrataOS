@@ -1,8 +1,10 @@
 // Interface language. Texts are written in English in the code and wrapped in
 // tr("…"); src/i18n/<lang>.json maps them to the other languages (missing
 // entries fall back to English). Dictionaries are loaded on demand by
-// initI18n(), before the interface modules are imported.
-import { serverTexts } from "../i18n/server";
+// initI18n(), before the interface modules are imported. The table of the
+// server texts (i18n/server.ts, about half of the first JavaScript) is loaded
+// with them, for the other languages only: in English the server's texts are
+// already in English.
 
 export type Lang = "en" | "fr" | "es" | "de" | "it" | "pt" | "nl" | "zh";
 
@@ -39,6 +41,7 @@ export const locale = languages.find((l) => l.id === lang)!.locale;
 document.documentElement.lang = lang;
 
 let dict: Record<string, string> = {};
+let serverTexts: [string, string][] = [];
 let serverDict: Record<string, string> = {};
 type Rule = { re: RegExp; from: string; to: string; weak: boolean; pre: string; suf: string };
 let rules: Rule[] = [];
@@ -52,7 +55,9 @@ const load = async (name: string) => (loaders[`../i18n/${name}.json`] ? (await l
 /** Loads the dictionaries of the current language (call before rendering). */
 export async function initI18n() {
   if (lang !== "en") {
-    [dict, serverDict] = await Promise.all([load(lang), lang === "fr" ? Promise.resolve({}) : load(`server.${lang}`)]);
+    let table: { serverTexts: [string, string][] };
+    [dict, serverDict, table] = await Promise.all([load(lang), lang === "fr" ? Promise.resolve({}) : load(`server.${lang}`), import("../i18n/server")]);
+    serverTexts = table.serverTexts;
   }
   rules = buildRules();
 }
