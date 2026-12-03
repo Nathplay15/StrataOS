@@ -159,6 +159,7 @@ qemu_start() {
     -display none -serial "file:$CONSOLE"
     -monitor "unix:$MONITOR,server,nowait"
     -pidfile "$PIDFILE" -daemonize
+    ${VM_QEMU_EXTRA:-}
   )
   # Disks 1-6: SATA (AHCI) so that SMART queries work like on real hardware; 7-8: virtio; 9: SSD.
   # Every disk created with the VM is attached, whatever VM_DISKS is now.

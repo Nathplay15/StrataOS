@@ -410,7 +410,7 @@ function Editor({ initial, preset, sources, onClose }: { initial: BackupTask | n
                 ) : (
                   <div className="grid gap-2 sm:grid-cols-2">
                     {(guided ? shareFolders(sources) : sources.folders).map((f) => (
-                      <Checkbox key={f.path} checked={b.sources.includes(f.path)} onChange={(v) => set({ sources: v ? [...b.sources, f.path] : b.sources.filter((x) => x !== f.path) })} label={<span><span className="text-[13px]">{sourceLabel(f)}</span> <span className="mono text-muted text-[11px]">{f.path}</span></span>} />
+                      <Checkbox key={f.path} checked={b.sources.includes(f.path)} onChange={(v) => set({ sources: v ? [...b.sources, f.path] : b.sources.filter((x) => x !== f.path) })} label={<span title={f.path}><span className="text-[13px]">{sourceLabel(f)}</span>{!guided && <> <span className="mono text-muted text-[11px]">{f.path}</span></>}</span>} />
                     ))}
                   </div>
                 )}

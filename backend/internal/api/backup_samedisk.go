@@ -158,7 +158,11 @@ func (s *Server) usbDisks() []usbDisk {
 		if d.Transport != "usb" {
 			continue
 		}
-		model := strings.TrimSpace(d.Vendor + " " + d.Model)
+		// "WD" + "Elements 2621"; a model that already names its maker is kept as it is.
+		model := strings.TrimSpace(d.Model)
+		if v := strings.TrimSpace(d.Vendor); v != "" && !strings.HasPrefix(strings.ToLower(model), strings.ToLower(v)) {
+			model = strings.TrimSpace(v + " " + model)
+		}
 		var visit func(b storage.BlockDevice)
 		visit = func(b storage.BlockDevice) {
 			for _, c := range b.Children {

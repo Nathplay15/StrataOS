@@ -24,7 +24,7 @@ No root access is needed on the host: only access to `/dev/kvm` and `qemu-system
 | 4450 | 445 | SMB (`smb://localhost:4450`) |
 | 8096, 8080, 8081, 3001, 9091 | same | App Center apps |
 
-Variables: `VM_MEM` (4096 MiB), `VM_CPUS` (4), `VM_CPU` (QEMU CPU, `host`), `VM_DISKS` (6), `VM_DISK_SIZE` (10G), `VM_WEB_PORT`, `VM_SSH_PORT`, `VM_EXTRA_PORTS`.
+Variables: `VM_MEM` (4096 MiB), `VM_CPUS` (4), `VM_CPU` (QEMU CPU, `host`), `VM_DISKS` (6), `VM_DISK_SIZE` (10G), `VM_WEB_PORT`, `VM_SSH_PORT`, `VM_EXTRA_PORTS`, `VM_QEMU_EXTRA` (more QEMU arguments, e.g. a USB disk: `-device qemu-xhci,id=xhci -drive if=none,id=u1,file=usb.qcow2,format=qcow2 -device usb-storage,bus=xhci.0,drive=u1`).
 
 ## Simulating failures
 
