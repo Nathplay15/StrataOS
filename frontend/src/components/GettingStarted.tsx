@@ -33,7 +33,7 @@ const STEPS: Step[] = [
   { id: "share", icon: <Share2 size={17} />, title: tr("Create a shared folder"), text: tr("A folder for photos, films or documents, open from your computers and phones."), to: "/shares", action: tr("Add a folder") },
   { id: "user", icon: <Users size={17} />, title: tr("Add the people at home"), text: tr("One account per person: their own password and their own files."), to: "/users", action: tr("Add a user") },
   { id: "backup", icon: <DatabaseBackup size={17} />, title: tr("Back up your files"), text: tr("A copy on a USB disk, another NAS or the cloud: the NAS alone does not protect against theft, fire or a mistake."), to: "/backup", action: tr("Set up a backup") },
-  { id: "notifications", icon: <Bell size={17} />, title: tr("Be told when something goes wrong"), text: tr("An e-mail or a message on your phone when a disk fails or a backup stops."), to: "/system/settings", hash: "settings-notifications", action: tr("Set up alerts") },
+  { id: "notifications", icon: <Bell size={17} />, title: tr("Be told when something goes wrong"), text: tr("An e-mail or a message on your phone when a disk fails or a backup stops."), to: "/system/settings", hash: "settings-email", action: tr("Set up alerts") },
 ];
 
 function useHide() {

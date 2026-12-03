@@ -179,6 +179,8 @@ function SearchPalette({ me, openPage, onClose, desktop }: { me: Me; openPage: (
     const setting = (id: string, label: string, kw: string, icon: ReactNode = <Settings size={18} />) => {
       if (admin) out.push({ group: "settings", key: id, labels: both(label), keywords: [...kw.split(" "), ...english(kw).split(" ")], sub: tr("Control Panel → Settings"), icon, run: done(() => { openPage("/system/settings"); revealElement(id); }) });
     };
+    setting("settings-advanced-features", tr("Show advanced features"), tr("simple mode advanced expert interface getting started"));
+    setting("settings-email", tr("Alerts by e-mail"), tr("email smtp gmail mail alerts"));
     setting("settings-smb", tr("File sharing (SMB)"), tr("workgroup samba recycle"));
     setting("settings-security", tr("Security"), tr("session duration"));
     setting("settings-notifications", tr("Notifications"), tr("email smtp telegram ntfy webhook alerts report"));

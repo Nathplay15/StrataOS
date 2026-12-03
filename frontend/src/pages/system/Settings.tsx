@@ -5,24 +5,19 @@ import { api } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
 import type { Me, NotifyChannel, NotifyChannelId, NotifyLevel, Settings, SystemInfo } from "../../lib/types";
 import { AdvancedFeaturesCard } from "../../components/AdvancedFeatures";
-import { Badge, Button, Card, ErrorBox, Field, Input, Modal, Notice, PageHeader, Select, Spinner, Switch, useUI } from "../../components/ui";
+import { Badge, Button, Card, ErrorBox, Field, Input, Modal, Notice, PageHeader, Select, Spinner, Switch, Tabs, useUI } from "../../components/ui";
 import { tr, locale, languages } from "../../lib/i18n";
 import { ConfigBackupCard } from "./ConfigBackup";
 import { OfficeSettingsCard } from "../../components/OfficeSettings";
 import { TLSTrustField } from "../../components/TLSTrust";
-
-/** The mail server as an address for the certificate check (smtps: implicit TLS, smtp: STARTTLS). */
-const smtpAddress = (s: Settings) => {
-  const port = s.smtpPort || 587;
-  const tls = s.smtpSecurity === "tls" || ((!s.smtpSecurity || s.smtpSecurity === "auto") && port === 465);
-  return `${tls ? "smtps" : "smtp"}://${s.smtpHost.includes(":") ? `[${s.smtpHost}]` : s.smtpHost}:${port}`;
-};
 import { ComponentUninstallModal, uninstallable } from "../../components/Uninstall";
 import { ApplianceConsoleCard, HDMIOutputCard } from "../../components/ApplianceConsole";
 import { AdminTwoFactorPolicy } from "../../components/AdminTwoFactorPolicy";
 import { SignInProviders } from "../../components/SignInProviders";
 import { AssistantProvidersCard } from "../../components/AssistantProviders";
-import { revealElement } from "../../lib/intent";
+import { recentReveal, revealElement } from "../../lib/intent";
+import { AppLink } from "../../components/AppLink";
+import { EmailCard } from "./EmailAlerts";
 import { bytes } from "../../lib/format";
 
 type CertInfo = { source: "self-signed" | "custom" | "letsencrypt" | "letsencrypt-dns"; subject: string; issuer: string; dnsNames: string[] | null; notAfter: string; active: boolean };
@@ -175,6 +170,17 @@ const componentLabel: Record<string, string> = { lxc: tr("Containers (LXC)"), do
 // Period of the health report; before 0.9.1 only the monthly switch existed.
 const reportPeriod = (s: Settings) => (s.report === "weekly" || s.report === "monthly" ? s.report : s.report === "off" ? "" : s.monthlyReport ? "monthly" : "");
 
+type SettingsTab = "general" | "notifications" | "security" | "advanced";
+
+/** The tab of each card (search results, links with #id). */
+const TAB_OF: Record<string, SettingsTab> = {
+  "settings-advanced-features": "general", "settings-time": "general", "settings-console": "general", "settings-hdmi": "general", "settings-configbackup": "general",
+  "settings-email": "notifications", "settings-notifications": "notifications",
+  "settings-security": "security", "settings-2fa": "security",
+  "settings-smb": "advanced", "settings-performance": "advanced", "settings-https": "advanced", "settings-sso": "advanced", "settings-monitoring": "advanced",
+  "settings-assistant": "advanced", "settings-subtitles": "advanced", "settings-office": "advanced", "settings-components": "advanced",
+};
+
 export default function SettingsPage({ me }: { me?: Me }) {
   const { data, isLoading, error } = useQuery({ queryKey: ["settings"], queryFn: () => api.get<Settings>("/api/settings") });
   const info = useQuery({ queryKey: ["sysinfo"], queryFn: () => api.get<SystemInfo>("/api/system/info") });
@@ -194,140 +200,154 @@ export default function SettingsPage({ me }: { me?: Me }) {
   const qcSettings = useQueryClient();
   const oauthDisconnect = useAction(() => api.post("/api/assistant/oauth/disconnect"), { success: tr("Account disconnected"), onDone: () => qcSettings.invalidateQueries({ queryKey: ["settings"] }) });
   const report = useAction(() => api.post<{ report: string; warning?: string }>("/api/settings/report", { period: (s && reportPeriod(s)) || "weekly" }), { success: (r) => r.warning ?? tr("Report sent") });
-  // Opened from the security advisor: /system/settings#settings-2fa.
-  useEffect(() => { if (location.hash.length > 1) revealElement(location.hash.slice(1)); }, []);
+  // Opened from the security advisor (/system/settings#settings-2fa), the
+  // search or the getting-started list: the tab holding the card.
+  const [tab, setTab] = useState<SettingsTab>(() => TAB_OF[recentReveal() ?? location.hash.slice(1)] ?? "general");
+  useEffect(() => {
+    const h = (e: Event) => { const t = TAB_OF[(e as CustomEvent<string>).detail]; if (t) setTab(t); };
+    window.addEventListener("strata:reveal", h);
+    if (location.hash.length > 1) revealElement(location.hash.slice(1));
+    return () => window.removeEventListener("strata:reveal", h);
+  }, []);
   if (isLoading || !s) return <Spinner />;
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => setS({ ...s, [k]: v });
+  // Save applies the settings form (tabs Notifications, Security, Advanced);
+  // the cards of General apply at once.
+  const saveButton = tab !== "general" && <Button variant="primary" loading={save.isPending} onClick={() => save.mutate()}>{tr("Save")}</Button>;
   return (
     <div>
-      <PageHeader title={tr("Settings")} subtitle={tr("General NAS configuration")} icon={<Cog size={20} />} actions={<Button variant="primary" loading={save.isPending} onClick={() => save.mutate()}>{tr("Save")}</Button>} />
+      <PageHeader title={tr("Settings")} subtitle={tr("General NAS configuration")} icon={<Cog size={20} />} actions={saveButton} />
       <ErrorBox error={error} />
+      <Tabs tabs={[
+        { id: "general", label: tr("General") },
+        { id: "notifications", label: tr("Notifications") },
+        { id: "security", label: tr("Security") },
+        { id: "advanced", label: tr("Advanced") },
+      ]} value={tab} onChange={setTab} />
       <div className="@container"><div className="grid gap-5 @4xl:grid-cols-2">
-        {me && <AdvancedFeaturesCard me={me} />}
-        <Card id="settings-smb" title={<span className="flex items-center gap-2"><Share2 size={16} /> {" "}{tr("File sharing (SMB)")}</span>}>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label={tr("Workgroup")}><Input value={s.workgroup} onChange={(e) => set("workgroup", e.target.value)} /></Field>
-            <Field label={tr("Server description")}><Input value={s.serverString} onChange={(e) => set("serverString", e.target.value)} /></Field>
-            <Field label={tr("Minimum protocol")} hint={tr("SMB1 is disabled for security reasons.")}>
-              <Select value={s.smbMinProtocol} onChange={(e) => set("smbMinProtocol", e.target.value)}>
-                <option value="SMB2">SMB2</option><option value="SMB2_10">{tr("SMB 2.1")}</option><option value="SMB3">SMB3</option><option value="SMB3_11">{tr("SMB 3.1.1")}</option>
-              </Select>
-            </Field>
-            <Field label={tr("Empty the recycle bin after (days)")} hint={tr("Files deleted via SMB, purged every night at 3:30 AM. 0 = never.")}><Input type="number" min={0} value={s.trashDays} onChange={(e) => set("trashDays", Math.max(0, +e.target.value))} /></Field>
-          </div>
-          <div className="mt-4">
-            <Switch checked={!s.noNetbios} onChange={(v) => set("noNetbios", !v)} label={tr("NetBIOS name service")} hint={tr("Lets Windows 7 and older find the NAS by its name. Windows 10 and later, macOS and Linux find it without it.")} />
-          </div>
-        </Card>
-        <PerformanceCard s={s} set={set} />
-        <Card id="settings-security" title={<span className="flex items-center gap-2"><Shield size={16} /> {" "}{tr("Security")}</span>}>
-          <Field label={tr("Session duration (hours)")}><Input type="number" min={1} max={720} value={s.sessionHours} onChange={(e) => set("sessionHours", +e.target.value)} /></Field>
-          <p className="mt-3 text-[12.5px] text-muted">{tr("The interface is available over HTTPS on port 7443 (self-signed certificate generated on first boot). Do not expose it directly to the Internet: use a VPN.")}</p>
-        </Card>
-        <AdminTwoFactorPolicy />
-        <SignInProviders />
-        <Card id="settings-notifications" title={<span className="flex items-center gap-2"><Bell size={16} /> {" "}{tr("Notifications")}</span>} actions={<Button size="sm" loading={test.isPending} onClick={() => test.mutate()}>{tr("Test")}</Button>}>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <TelegramFields s={s} set={set} />
-            <Field label={tr("Push notifications (ntfy)")} className="sm:col-span-2" hint={tr("Install the ntfy app (Android, iPhone) and subscribe to this topic. A long, unguessable name protects your alerts on the public ntfy.sh server.")}>
-              <div className="flex gap-2">
-                <Input className="mono" value={s.ntfyUrl ?? ""} onChange={(e) => set("ntfyUrl", e.target.value)} placeholder="https://ntfy.sh/…" />
-                <Button onClick={() => set("ntfyUrl", `https://ntfy.sh/strata-${Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(36).padStart(2, "0")).join("").slice(0, 20)}`)}>{tr("Generate")}</Button>
-              </div>
-            </Field>
-            {s.ntfyUrl && <Field label={tr("ntfy access token (optional)")} hint={tr("For a protected ntfy server")}><Input type="password" value={s.ntfyToken ?? ""} onChange={(e) => set("ntfyToken", e.target.value)} /></Field>}
-            {s.ntfyUrl && !s.ntfyUrl.startsWith("https://ntfy.sh/") && <div className="sm:col-span-2"><TLSTrustField address={s.ntfyUrl} value={s.ntfyTls ?? {}} onChange={(v) => set("ntfyTls", v)} /></div>}
-            <Field label={tr("Webhook (Discord, Slack, ntfy, Gotify…)")} className="sm:col-span-2" hint={tr("Receives a JSON POST (title, message, text, content).")}><Input value={s.webhookUrl} onChange={(e) => set("webhookUrl", e.target.value)} /></Field>
-            {s.webhookUrl && <div className="sm:col-span-2"><TLSTrustField address={s.webhookUrl} value={s.webhookTls ?? {}} onChange={(v) => set("webhookTls", v)} /></div>}
-            <Field label={tr("SMTP server")}><Input value={s.smtpHost} onChange={(e) => set("smtpHost", e.target.value)} /></Field>
-            <Field label={tr("Port")}><Input type="number" value={s.smtpPort} onChange={(e) => set("smtpPort", +e.target.value)} /></Field>
-            <Field label={tr("Encryption")}>
-              <Select value={s.smtpSecurity || "auto"} onChange={(e) => set("smtpSecurity", e.target.value)}>
-                <option value="auto">{tr("Automatic (TLS on 465, otherwise STARTTLS)")}</option>
-                <option value="tls">{tr("Direct TLS (SSL)")}</option>
-                <option value="starttls">{tr("STARTTLS required")}</option>
-                <option value="none">{tr("None (local network only)")}</option>
-              </Select>
-            </Field>
-            <Field label={tr("SMTP user")}><Input value={s.smtpUser} onChange={(e) => set("smtpUser", e.target.value)} /></Field>
-            <Field label={tr("SMTP password")}><Input type="password" value={s.smtpPassword} onChange={(e) => set("smtpPassword", e.target.value)} /></Field>
-            {s.smtpHost && s.smtpSecurity !== "none" && <div className="sm:col-span-2"><TLSTrustField address={smtpAddress(s)} value={s.smtpTls ?? {}} onChange={(v) => set("smtpTls", v)} /></div>}
-            <Field label={tr("Sender")}><Input value={s.smtpFrom} onChange={(e) => set("smtpFrom", e.target.value)} /></Field>
-            <Field label={tr("Alert recipient")}><Input type="email" value={s.notifyEmail} onChange={(e) => set("notifyEmail", e.target.value)} /></Field>
-            <Field label={tr("Volume full alert (%)")} hint={tr("Alert and dashboard warning when a volume exceeds this fill level. 50 to 99, default 90.")}><Input type="number" min={50} max={99} value={s.volumeFullPct ?? 0} onChange={(e) => set("volumeFullPct", +e.target.value)} /></Field>
-            <Field label={tr("CPU alert (%)")} hint={tr("Warning when the CPU stays above this level on average. 10 to 99, 0 disables.")}><Input type="number" min={0} max={99} value={s.cpuAlertPct ?? 0} onChange={(e) => set("cpuAlertPct", +e.target.value)} /></Field>
-            <Field label={tr("Memory alert (%)")} hint={tr("Warning when the memory stays above this level on average. 10 to 99, 0 disables.")}><Input type="number" min={0} max={99} value={s.memAlertPct ?? 0} onChange={(e) => set("memAlertPct", +e.target.value)} /></Field>
-            <Field label={tr("Language of the messages sent by the NAS")} hint={tr("Alerts and health report, on all channels")}>
-              <Select value={s.notifyLang ?? ""} onChange={(e) => set("notifyLang", e.target.value)}>
-                <option value="">{tr("Automatic: {0} (language of the first administrator)", languages.find((l) => l.id === (s.notifyLangAuto || "en"))?.name ?? "English")}</option>
-                {languages.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-              </Select>
-            </Field>
-          </div>
-          <NotifyDelivery s={s} set={set} />
-          <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-line p-4">
-            <Field label={tr("Health report")} className="flex-1" hint={tr("Disk health and trends, space and growth, backups, updates, security score, notable events. Weekly: Monday at 8 AM; monthly: the 1st at 8 AM.")}>
-              <Select value={reportPeriod(s) || "off"} onChange={(e) => setS({ ...s, report: e.target.value, monthlyReport: e.target.value === "monthly" })}>
-                <option value="off">{tr("Off")}</option>
-                <option value="weekly">{tr("Weekly")}</option>
-                <option value="monthly">{tr("Monthly")}</option>
-              </Select>
-            </Field>
-            <Button size="sm" loading={report.isPending} onClick={() => report.mutate()}>{tr("Send a test report now")}</Button>
-          </div>
-          {report.data && <pre className="mono mt-3 max-h-72 overflow-auto whitespace-pre-wrap rounded-lg bg-panel-2 p-3 text-[12px]">{report.data.report}</pre>}
-          <p className="mt-3 text-[12.5px] text-muted">{tr("Alerts sent: degraded RAID, ZFS pool error, failing or weakening disk (SMART), full volume, virus found, failed task, power outage.")}</p>
-        </Card>
-        <MetricsCard enabled={!!data?.metricsToken} />
-        <Card id="settings-assistant" title={<span className="flex items-center gap-2"><Bot size={16} /> {" "}{tr("Assistant (AI)")}</span>} className="@4xl:col-span-2">
-          {s.assistantProvider?.startsWith("oauth:") && (
-            <div className="mb-4 space-y-3">
-              <Notice tone="warn">{tr("The Mistral account sign-in was removed: its endpoints could not be confirmed. Choose the API endpoint and paste a Mistral API key.")}</Notice>
-              <Button loading={oauthDisconnect.isPending} onClick={() => { oauthDisconnect.mutate(); set("assistantProvider", ""); }}>{tr("Disconnect")}</Button>
+        {tab === "general" && <>
+          {me && <AdvancedFeaturesCard me={me} />}
+          <Card id="settings-time" title={<span className="flex items-center gap-2"><Clock size={16} /> {" "}{tr("Date and time")}</span>}>
+            <div className="flex items-end gap-2">
+              <Field label={tr("Time zone")} className="flex-1">
+                <Select value={zone} onChange={(e) => setZone(e.target.value)}>{tz.data?.map((z) => <option key={z}>{z}</option>)}</Select>
+              </Field>
+              <Button loading={setTime.isPending} onClick={() => setTime.mutate()}>{tr("Apply")}</Button>
             </div>
-          )}
-          <AssistantProvidersCard />
-          <p className="mt-3 text-[12.5px] text-muted">{tr("The assistant answers questions about this NAS in the interface. It only sees what the signed-in user can, and every modifying action requires an explicit confirmation.")}</p>
-          <p className="mt-3 text-[12.5px] text-muted">{tr("Local models need no key. The provider and the model can also be chosen for each conversation on the assistant page.")}</p>
-        </Card>
-        <Card id="settings-subtitles" title={<span className="flex items-center gap-2"><Captions size={16} /> {" "}{tr("Subtitles (OpenSubtitles)")}</span>}>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label={tr("API key")} className="sm:col-span-2" hint={tr("Your OpenSubtitles API key (opensubtitles.com): it enables the Fetch subtitles button in the video player.")}>
-              <Input type="password" autoComplete="off" value={s.osApiKey ?? ""} onChange={(e) => set("osApiKey", e.target.value)} />
-            </Field>
-            <Field label={tr("Username")}><Input autoComplete="off" value={s.osUser ?? ""} onChange={(e) => set("osUser", e.target.value)} /></Field>
-            <Field label={tr("Password")}><Input type="password" autoComplete="off" value={s.osPass ?? ""} onChange={(e) => set("osPass", e.target.value)} /></Field>
-            <Field label={tr("Preferred languages")} className="sm:col-span-2" hint={tr("Comma separated language codes, most preferred first (e.g. fr,en)")}>
-              <Input className="mono" value={s.subLangs ?? ""} onChange={(e) => set("subLangs", e.target.value)} placeholder="fr,en" />
-            </Field>
-          </div>
-          <p className="mt-3 text-[12.5px] text-muted">{tr("Used by the Fetch subtitles button in the video player: the best match is downloaded next to the video as a .srt file.")}</p>
-        </Card>
-        <Card id="settings-time" title={<span className="flex items-center gap-2"><Clock size={16} /> {" "}{tr("Date and time")}</span>}>
-          <div className="flex items-end gap-2">
-            <Field label={tr("Time zone")} className="flex-1">
-              <Select value={zone} onChange={(e) => setZone(e.target.value)}>{tz.data?.map((z) => <option key={z}>{z}</option>)}</Select>
-            </Field>
-            <Button loading={setTime.isPending} onClick={() => setTime.mutate()}>{tr("Apply")}</Button>
-          </div>
-          <p className="mt-3 text-[12.5px] text-muted">{tr("NTP synchronization enabled automatically.")}</p>
-        </Card>
-        <ApplianceConsoleCard />
-        <HDMIOutputCard />
-        <CertificatesCard />
-        <ConfigBackupCard />
-        <OfficeSettingsCard />
-        <Card id="settings-components" title={<span className="flex items-center gap-2"><Wrench size={16} /> {" "}{tr("Components")}</span>} className="@4xl:col-span-2">
-          <div className="@container"><div className="grid gap-2 @xl:grid-cols-2 @3xl:grid-cols-5">
-            {Object.entries(comps.data ?? {}).map(([k, v]) => (
-              <div key={k} className="flex items-center justify-between rounded-xl bg-panel-2 px-3 py-2.5">
-                <span className="font-medium capitalize">{componentLabel[k] ?? k}</span>
-                {v ? <span className="flex items-center gap-1.5"><Badge tone="ok" dot>{tr("Installed")}</Badge>{uninstallable.includes(k) && <Button size="sm" variant="ghost" className="text-danger" onClick={() => setUninstall(k)}>{tr("Uninstall")}</Button>}</span> : (k === "zfs" || k === "docker" || k === "docpreview" || k === "photos" || k === "ocr") ? <Button size="sm" loading={install.isPending} onClick={() => install.mutate(k)}>{tr("Install")}</Button> : <Badge tone="warn">{tr("Absent")}</Badge>}
+            <p className="mt-3 text-[12.5px] text-muted">{tr("NTP synchronization enabled automatically.")}</p>
+          </Card>
+          <ApplianceConsoleCard />
+          <HDMIOutputCard />
+          <ConfigBackupCard />
+        </>}
+        {tab === "notifications" && <>
+          <EmailCard s={s} update={(x) => setS({ ...s, ...x })} saved={data!} onSave={() => api.put("/api/settings", s)} />
+          <Card id="settings-notifications" className="@4xl:col-span-2" title={<span className="flex items-center gap-2"><Bell size={16} /> {" "}{tr("Other channels and delivery")}</span>} actions={<Button size="sm" loading={test.isPending} onClick={() => test.mutate()}>{tr("Test")}</Button>}>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <TelegramFields s={s} set={set} />
+              <Field label={tr("Push notifications (ntfy)")} className="sm:col-span-2" hint={tr("Install the ntfy app (Android, iPhone) and subscribe to this topic. A long, unguessable name protects your alerts on the public ntfy.sh server.")}>
+                <div className="flex gap-2">
+                  <Input className="mono" value={s.ntfyUrl ?? ""} onChange={(e) => set("ntfyUrl", e.target.value)} placeholder="https://ntfy.sh/…" />
+                  <Button onClick={() => set("ntfyUrl", `https://ntfy.sh/strata-${Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(36).padStart(2, "0")).join("").slice(0, 20)}`)}>{tr("Generate")}</Button>
+                </div>
+              </Field>
+              {s.ntfyUrl && <Field label={tr("ntfy access token (optional)")} hint={tr("For a protected ntfy server")}><Input type="password" value={s.ntfyToken ?? ""} onChange={(e) => set("ntfyToken", e.target.value)} /></Field>}
+              {s.ntfyUrl && !s.ntfyUrl.startsWith("https://ntfy.sh/") && <div className="sm:col-span-2"><TLSTrustField address={s.ntfyUrl} value={s.ntfyTls ?? {}} onChange={(v) => set("ntfyTls", v)} /></div>}
+              <Field label={tr("Webhook (Discord, Slack, ntfy, Gotify…)")} className="sm:col-span-2" hint={tr("Receives a JSON POST (title, message, text, content).")}><Input value={s.webhookUrl} onChange={(e) => set("webhookUrl", e.target.value)} /></Field>
+              {s.webhookUrl && <div className="sm:col-span-2"><TLSTrustField address={s.webhookUrl} value={s.webhookTls ?? {}} onChange={(v) => set("webhookTls", v)} /></div>}
+              <Field label={tr("Volume full alert (%)")} hint={tr("Alert and dashboard warning when a volume exceeds this fill level. 50 to 99, default 90.")}><Input type="number" min={50} max={99} value={s.volumeFullPct ?? 0} onChange={(e) => set("volumeFullPct", +e.target.value)} /></Field>
+              <Field label={tr("CPU alert (%)")} hint={tr("Warning when the CPU stays above this level on average. 10 to 99, 0 disables.")}><Input type="number" min={0} max={99} value={s.cpuAlertPct ?? 0} onChange={(e) => set("cpuAlertPct", +e.target.value)} /></Field>
+              <Field label={tr("Memory alert (%)")} hint={tr("Warning when the memory stays above this level on average. 10 to 99, 0 disables.")}><Input type="number" min={0} max={99} value={s.memAlertPct ?? 0} onChange={(e) => set("memAlertPct", +e.target.value)} /></Field>
+              <Field label={tr("Language of the messages sent by the NAS")} hint={tr("Alerts and health report, on all channels")}>
+                <Select value={s.notifyLang ?? ""} onChange={(e) => set("notifyLang", e.target.value)}>
+                  <option value="">{tr("Automatic: {0} (language of the first administrator)", languages.find((l) => l.id === (s.notifyLangAuto || "en"))?.name ?? "English")}</option>
+                  {languages.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+                </Select>
+              </Field>
+            </div>
+            <NotifyDelivery s={s} set={set} />
+            <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-line p-4">
+              <Field label={tr("Health report")} className="flex-1" hint={tr("Disk health and trends, space and growth, backups, updates, security score, notable events. Weekly: Monday at 8 AM; monthly: the 1st at 8 AM.")}>
+                <Select value={reportPeriod(s) || "off"} onChange={(e) => setS({ ...s, report: e.target.value, monthlyReport: e.target.value === "monthly" })}>
+                  <option value="off">{tr("Off")}</option>
+                  <option value="weekly">{tr("Weekly")}</option>
+                  <option value="monthly">{tr("Monthly")}</option>
+                </Select>
+              </Field>
+              <Button size="sm" loading={report.isPending} onClick={() => report.mutate()}>{tr("Send a test report now")}</Button>
+            </div>
+            {report.data && <pre className="mono mt-3 max-h-72 overflow-auto whitespace-pre-wrap rounded-lg bg-panel-2 p-3 text-[12px]">{report.data.report}</pre>}
+            <p className="mt-3 text-[12.5px] text-muted">{tr("Alerts sent: degraded RAID, ZFS pool error, failing or weakening disk (SMART), full volume, virus found, failed task, power outage.")}</p>
+          </Card>
+        </>}
+        {tab === "security" && <>
+          <Card id="settings-security" title={<span className="flex items-center gap-2"><Shield size={16} /> {" "}{tr("Security")}</span>}>
+            <Field label={tr("Session duration (hours)")}><Input type="number" min={1} max={720} value={s.sessionHours} onChange={(e) => set("sessionHours", +e.target.value)} /></Field>
+            <p className="mt-3 text-[12.5px] text-muted">{tr("The interface is available over HTTPS on port 7443 (self-signed certificate generated on first boot). Do not expose it directly to the Internet: use a VPN.")}</p>
+          </Card>
+          <AdminTwoFactorPolicy />
+          <Card title={<span className="flex items-center gap-2"><Shield size={16} /> {" "}{tr("Security advisor")}</span>}>
+            <p className="text-[13px] text-muted">{tr("Checks the settings of the NAS and tells what to improve")}</p>
+            <div className="mt-3"><AppLink to="/system/security" className="text-accent text-[13px]">{tr("Open the security advisor →")}</AppLink></div>
+          </Card>
+        </>}
+        {tab === "advanced" && <>
+          <Card id="settings-smb" title={<span className="flex items-center gap-2"><Share2 size={16} /> {" "}{tr("File sharing (SMB)")}</span>}>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label={tr("Workgroup")}><Input value={s.workgroup} onChange={(e) => set("workgroup", e.target.value)} /></Field>
+              <Field label={tr("Server description")}><Input value={s.serverString} onChange={(e) => set("serverString", e.target.value)} /></Field>
+              <Field label={tr("Minimum protocol")} hint={tr("SMB1 is disabled for security reasons.")}>
+                <Select value={s.smbMinProtocol} onChange={(e) => set("smbMinProtocol", e.target.value)}>
+                  <option value="SMB2">SMB2</option><option value="SMB2_10">{tr("SMB 2.1")}</option><option value="SMB3">SMB3</option><option value="SMB3_11">{tr("SMB 3.1.1")}</option>
+                </Select>
+              </Field>
+              <Field label={tr("Empty the recycle bin after (days)")} hint={tr("Files deleted via SMB, purged every night at 3:30 AM. 0 = never.")}><Input type="number" min={0} value={s.trashDays} onChange={(e) => set("trashDays", Math.max(0, +e.target.value))} /></Field>
+            </div>
+            <div className="mt-4">
+              <Switch checked={!s.noNetbios} onChange={(v) => set("noNetbios", !v)} label={tr("NetBIOS name service")} hint={tr("Lets Windows 7 and older find the NAS by its name. Windows 10 and later, macOS and Linux find it without it.")} />
+            </div>
+          </Card>
+          <PerformanceCard s={s} set={set} />
+          <CertificatesCard />
+          <SignInProviders />
+          <MetricsCard enabled={!!data?.metricsToken} />
+          <Card id="settings-assistant" title={<span className="flex items-center gap-2"><Bot size={16} /> {" "}{tr("Assistant (AI)")}</span>} className="@4xl:col-span-2">
+            {s.assistantProvider?.startsWith("oauth:") && (
+              <div className="mb-4 space-y-3">
+                <Notice tone="warn">{tr("The Mistral account sign-in was removed: its endpoints could not be confirmed. Choose the API endpoint and paste a Mistral API key.")}</Notice>
+                <Button loading={oauthDisconnect.isPending} onClick={() => { oauthDisconnect.mutate(); set("assistantProvider", ""); }}>{tr("Disconnect")}</Button>
               </div>
-            ))}
-          </div></div>
-          {uninstall && <ComponentUninstallModal id={uninstall} label={componentLabel[uninstall] ?? uninstall} onClose={() => setUninstall("")} />}
-        </Card>
+            )}
+            <AssistantProvidersCard />
+            <p className="mt-3 text-[12.5px] text-muted">{tr("The assistant answers questions about this NAS in the interface. It only sees what the signed-in user can, and every modifying action requires an explicit confirmation.")}</p>
+            <p className="mt-3 text-[12.5px] text-muted">{tr("Local models need no key. The provider and the model can also be chosen for each conversation on the assistant page.")}</p>
+          </Card>
+          <Card id="settings-subtitles" title={<span className="flex items-center gap-2"><Captions size={16} /> {" "}{tr("Subtitles (OpenSubtitles)")}</span>}>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label={tr("API key")} className="sm:col-span-2" hint={tr("Your OpenSubtitles API key (opensubtitles.com): it enables the Fetch subtitles button in the video player.")}>
+                <Input type="password" autoComplete="off" value={s.osApiKey ?? ""} onChange={(e) => set("osApiKey", e.target.value)} />
+              </Field>
+              <Field label={tr("Username")}><Input autoComplete="off" value={s.osUser ?? ""} onChange={(e) => set("osUser", e.target.value)} /></Field>
+              <Field label={tr("Password")}><Input type="password" autoComplete="off" value={s.osPass ?? ""} onChange={(e) => set("osPass", e.target.value)} /></Field>
+              <Field label={tr("Preferred languages")} className="sm:col-span-2" hint={tr("Comma separated language codes, most preferred first (e.g. fr,en)")}>
+                <Input className="mono" value={s.subLangs ?? ""} onChange={(e) => set("subLangs", e.target.value)} placeholder="fr,en" />
+              </Field>
+            </div>
+            <p className="mt-3 text-[12.5px] text-muted">{tr("Used by the Fetch subtitles button in the video player: the best match is downloaded next to the video as a .srt file.")}</p>
+          </Card>
+          <OfficeSettingsCard />
+          <Card id="settings-components" title={<span className="flex items-center gap-2"><Wrench size={16} /> {" "}{tr("Components")}</span>} className="@4xl:col-span-2">
+            <div className="@container"><div className="grid gap-2 @xl:grid-cols-2 @3xl:grid-cols-5">
+              {Object.entries(comps.data ?? {}).map(([k, v]) => (
+                <div key={k} className="flex items-center justify-between rounded-xl bg-panel-2 px-3 py-2.5">
+                  <span className="font-medium capitalize">{componentLabel[k] ?? k}</span>
+                  {v ? <span className="flex items-center gap-1.5"><Badge tone="ok" dot>{tr("Installed")}</Badge>{uninstallable.includes(k) && <Button size="sm" variant="ghost" className="text-danger" onClick={() => setUninstall(k)}>{tr("Uninstall")}</Button>}</span> : (k === "zfs" || k === "docker" || k === "docpreview" || k === "photos" || k === "ocr") ? <Button size="sm" loading={install.isPending} onClick={() => install.mutate(k)}>{tr("Install")}</Button> : <Badge tone="warn">{tr("Absent")}</Badge>}
+                </div>
+              ))}
+            </div></div>
+            {uninstall && <ComponentUninstallModal id={uninstall} label={componentLabel[uninstall] ?? uninstall} onClose={() => setUninstall("")} />}
+          </Card>
+        </>}
       </div></div>
     </div>
   );

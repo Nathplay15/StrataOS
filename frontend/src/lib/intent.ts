@@ -37,8 +37,18 @@ export function useIntent<P extends Intent["page"]>(page: P, handler: (i: Extrac
   }, [page]);
 }
 
+let revealed: { id: string; at: number } | null = null;
+
+/** The element last asked for, a few seconds ago at most: a page with tabs
+ *  opens the tab holding it (it may mount after the request). */
+export function recentReveal(): string | undefined {
+  return revealed && Date.now() - revealed.at < 5000 ? revealed.id : undefined;
+}
+
 /** Scrolls to an element of a page being opened (waits for it a few seconds) and highlights it. */
 export function revealElement(id: string) {
+  revealed = { id, at: Date.now() };
+  window.dispatchEvent(new CustomEvent("strata:reveal", { detail: id }));
   let tries = 0;
   const t = setInterval(() => {
     const el = document.getElementById(id);

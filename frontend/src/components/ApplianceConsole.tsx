@@ -16,7 +16,7 @@ export function ApplianceConsoleCard() {
   const save = useAction(() => api.put("/api/system/console", c), { success: tr("Settings saved") });
   const d = info.data;
   return (
-    <Card title={<span className="flex items-center gap-2"><Monitor size={16} /> {tr("Console screen")}</span>} actions={<>
+    <Card id="settings-console" title={<span className="flex items-center gap-2"><Monitor size={16} /> {tr("Console screen")}</span>} actions={<>
       {d?.installed && (d.active ? <Badge tone="ok" dot>{tr("On")}</Badge> : <Badge>{tr("Off")}</Badge>)}
       <Button size="sm" variant="primary" loading={save.isPending} onClick={() => save.mutate()}>{tr("Save")}</Button>
     </>}>
@@ -69,7 +69,7 @@ export function HDMIOutputCard() {
   const save = useAction(() => api.put("/api/system/hdmi", { enabled: on, account, remote: allowed }), { success: tr("Settings saved") });
   const d = info.data;
   return (
-    <Card title={<span className="flex items-center gap-2"><Tv size={16} /> {tr("HDMI output (TV)")}</span>} actions={<>
+    <Card id="settings-hdmi" title={<span className="flex items-center gap-2"><Tv size={16} /> {tr("HDMI output (TV)")}</span>} actions={<>
       {d?.installed && (d.active ? <Badge tone="ok" dot>{tr("On")}</Badge> : <Badge>{tr("Off")}</Badge>)}
       {d?.active && <Button size="sm" variant="ghost" onClick={() => setRemote(true)}>{tr("Remote control")}</Button>}
       <Button size="sm" variant="primary" loading={save.isPending} onClick={() => save.mutate()}>{tr("Save")}</Button>
