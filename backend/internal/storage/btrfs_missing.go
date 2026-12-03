@@ -142,17 +142,24 @@ func sysfsMissing(uuid string) []int {
 }
 
 // BtrfsMountpoint returns where the filesystem uuid is mounted ("" if not).
+// Every Btrfs mount is listed with its filesystem UUID: "findmnt -S
+// UUID=…" resolves the UUID to one device, which during a "btrfs replace"
+// (two devices with that UUID) may not be the one the mount names.
 func BtrfsMountpoint(uuid string) string {
 	if !uuidRe.MatchString(uuid) {
 		return ""
 	}
-	out, err := sys.Run("findmnt", "-n", "-r", "-o", "TARGET,FSTYPE", "-S", "UUID="+uuid)
+	out, err := sys.Run("findmnt", "-n", "-r", "-t", "btrfs", "-o", "TARGET,UUID")
 	if err != nil {
 		return ""
 	}
-	for _, l := range strings.Split(out, "\n") {
+	return btrfsMountOf(out, uuid)
+}
+
+func btrfsMountOf(findmnt, uuid string) string {
+	for _, l := range strings.Split(findmnt, "\n") {
 		f := strings.Fields(l)
-		if len(f) == 2 && f[1] == "btrfs" && (f[0] == MountRoot || strings.HasPrefix(f[0], MountRoot+"/")) {
+		if len(f) == 2 && strings.EqualFold(f[1], uuid) && (f[0] == MountRoot || strings.HasPrefix(f[0], MountRoot+"/")) {
 			return f[0]
 		}
 	}
@@ -397,6 +404,24 @@ func BtrfsSoftBalance(ctx context.Context, mp, data, meta string, logf func(stri
 	}
 	logf("btrfs balance start -dconvert=%s,soft -mconvert=%s,soft %s", data, meta, mp)
 	_, err := sys.RunOpts(ctx, sys.Opts{Timeout: 24 * time.Hour}, "btrfs", "balance", "start", "-dconvert="+data+",soft", "-mconvert="+meta+",soft", mp)
+	return err
+}
+
+// BtrfsScrubWait reads the whole filesystem and repairs from the good copy
+// every block whose checksum does not match, waiting for the end: a disk
+// that comes back after a degraded period holds stale copies of what was
+// rewritten meanwhile.
+func BtrfsScrubWait(ctx context.Context, mp string, logf func(string, ...any)) error {
+	if err := checkBtrfsMount(mp); err != nil {
+		return err
+	}
+	logf("btrfs scrub start -B %s", mp)
+	out, err := sys.RunOpts(ctx, sys.Opts{Timeout: 48 * time.Hour}, "btrfs", "scrub", "start", "-B", mp)
+	for _, l := range strings.Split(strings.TrimSpace(out), "\n") {
+		if strings.TrimSpace(l) != "" {
+			logf("%s", strings.TrimSpace(l))
+		}
+	}
 	return err
 }
 

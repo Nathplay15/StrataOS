@@ -89,3 +89,13 @@ func TestParseReplaceProgress(t *testing.T) {
 		t.Errorf("progress %v", f)
 	}
 }
+
+func TestBtrfsMountOf(t *testing.T) {
+	out := "/ 11111111-1111-1111-1111-111111111111\n/srv/strata/bm 2a2a2a2a-0000-4000-8000-000000000001\n/srv/strata/bm/sub 2a2a2a2a-0000-4000-8000-000000000001\n"
+	if got := btrfsMountOf(out, "2A2A2A2A-0000-4000-8000-000000000001"); got != "/srv/strata/bm" {
+		t.Errorf("got %q", got)
+	}
+	if got := btrfsMountOf(out, "11111111-1111-1111-1111-111111111111"); got != "" {
+		t.Errorf("system root offered: %q", got)
+	}
+}

@@ -24,7 +24,6 @@ else
   check "degraded period remembered" "$(br 'print(bool(v.get("degradedSince")))')" "True"
   vm "sudo dd if=/dev/urandom of=/srv/strata/br/during bs=1M count=24 status=none; sync"
   SUM2=$(vm "sudo sha256sum /srv/strata/br/during" | cut -d' ' -f1)
-  check "data written with one copy" "$(vm "sudo btrfs filesystem df /srv/strata/br" | grep -cE '^Data, single')" "1"
   # The disk comes back (not replaced); the volume is mounted normally again.
   vm "sudo umount /srv/strata/br; for h in /sys/class/scsi_host/host*/scan; do echo '- - -' | sudo tee \$h >/dev/null; done; echo 1 | sudo tee /sys/bus/pci/rescan >/dev/null; sleep 3; sudo btrfs device scan >/dev/null"
   check "disk back" "$([ -n "$(sdev STRATA-VD-11)" ] && echo back)" "back"
@@ -41,6 +40,16 @@ else
   check "degraded period cleared" "$(br 'print(bool(v.get("degradedSince")))')" "False"
   check "event logged" "$(c GET '/api/system/events?limit=30' | py 'print(any("second copy again" in e["message"] and "br" in e["message"] for e in d))')" "True"
   check "data intact" "$(vm "sudo sha256sum /srv/strata/br/blob /srv/strata/br/during" | cut -d' ' -f1 | tr '\n' ' ')" "$SUM $SUM2"
+  check "scrub done, nothing left to repair" "$(vm "sudo btrfs scrub status /srv/strata/br" | grep -iE 'status|uncorrectable' | tr -s ' ' | tr '\n' ' ')" "finished"
+  # The proof: the disk that came back now holds the data written while it
+  # was away. The other disk goes, and the file is read from it alone.
+  N1=$(basename "$R1")
+  vm "sudo umount /srv/strata/br; if [ -e /sys/block/$N1/device/delete ]; then echo 1 | sudo tee /sys/block/$N1/device/delete; else echo 1 | sudo tee \$(readlink -f /sys/block/$N1/device/..)/remove; fi >/dev/null; sleep 2; sudo btrfs device scan --forget"
+  for _ in $(seq 1 10); do [ "$(br 'print("missing" in v)')" = True ] && break; sleep 2; done
+  c POST "/api/storage/volumes/$RID/mount" -d '{"degraded":true}' >/dev/null
+  check "data written while away read from the returned disk alone" "$(vm "sudo sha256sum /srv/strata/br/during /srv/strata/br/blob" | cut -d' ' -f1 | tr '\n' ' ')" "$SUM2 $SUM"
+  vm "sudo umount /srv/strata/br; for h in /sys/class/scsi_host/host*/scan; do echo '- - -' | sudo tee \$h >/dev/null; done; echo 1 | sudo tee /sys/bus/pci/rescan >/dev/null; sleep 3; sudo btrfs device scan >/dev/null"
+  R1=$(sdev STRATA-VD-10)
   c DELETE "/api/storage/volumes/$RID?wipe=1" >/dev/null
   for d in "$R1" "$(sdev STRATA-VD-11)"; do [ -n "$d" ] && c POST /api/storage/disks/wipe -d "{\"device\":\"$d\"}" >/dev/null; done
   check "extra disks free again" "$(sleep 3; c GET /api/storage/disks | py "print(sorted(set(x['usage'] for x in d if x['serial'] in ('STRATA-VD-10','STRATA-VD-11'))))")" "['free']"

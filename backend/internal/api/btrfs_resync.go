@@ -18,7 +18,10 @@ import (
 // still has one copy only. The health watcher then rewrites it in the
 // volume's profile with a soft balance, as a job, and says so in the
 // events: only when the volume is complete again, mounted normally (not
-// "degraded") and its profile keeps a second copy.
+// "degraded") and its profile keeps a second copy. A degraded mount writes
+// into the chunks that exist (one mirror missing) as well as new "single"
+// chunks: the balance converts the latter, then a scrub repairs from the
+// good copy what the returning disk holds stale.
 
 // resyncRetry: after a failed balance, the next try waits this long.
 const resyncRetry = 6 * time.Hour
@@ -122,7 +125,11 @@ func (s *Server) startResync(v store.Volume, data, meta string) {
 	s.jobs.Start("storage", fmt.Sprintf("Restoring the second copy on %s", v.Name), "", func(ctx context.Context, j *jobs.Job) error {
 		defer resyncMu.Unlock()
 		j.Logf("All the disks of %s are back: data written while one was missing gets its second copy again.", v.Name)
-		if err := storage.BtrfsSoftBalance(ctx, v.MountPoint, data, meta, j.Logf); err != nil {
+		err := storage.BtrfsSoftBalance(ctx, v.MountPoint, data, meta, j.Logf)
+		if err == nil {
+			err = storage.BtrfsScrubWait(ctx, v.MountPoint, j.Logf)
+		}
+		if err != nil {
 			resyncTried.Store(v.UUID, time.Now())
 			msg := fmt.Sprintf("The second copy of the data written on %s while a disk was missing could not be restored: %v. It is tried again in a few hours.", v.Name, err)
 			s.store.Log("warning", "storage", "", msg)

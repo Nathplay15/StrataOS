@@ -4129,5 +4129,6 @@
  "Tous les disques de {0} sont de retour : les données écrites pendant l'absence d'un disque ont de nouveau leur deuxième copie.": "Tutti i dischi di {0} sono tornati: i dati scritti mentre mancava un disco hanno di nuovo la seconda copia.",
  "La deuxième copie des données écrites sur {0} pendant l'absence d'un disque n'a pas pu être rétablie : {1}. Nouvel essai dans quelques heures.": "Non è stato possibile ripristinare la seconda copia dei dati scritti su {0} mentre mancava un disco: {1}. Nuovo tentativo tra qualche ora.",
  "Deuxième copie non rétablie": "Seconda copia non ripristinata",
- "Deuxième copie rétablie": "Seconda copia ripristinata"
+ "Deuxième copie rétablie": "Seconda copia ripristinata",
+ "btrfs scrub start -B {0}": "btrfs scrub start -B {0}"
 }

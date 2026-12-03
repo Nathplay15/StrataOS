@@ -4207,4 +4207,5 @@ export const serverTexts: [string, string][] = [
   ["La deuxième copie des données écrites sur {0} pendant l'absence d'un disque n'a pas pu être rétablie : {1}. Nouvel essai dans quelques heures.", "The second copy of the data written on {0} while a disk was missing could not be restored: {1}. It is tried again in a few hours."],
   ["Deuxième copie non rétablie", "Second copy not restored"],
   ["Deuxième copie rétablie", "Second copy restored"],
+  ["btrfs scrub start -B {0}", "btrfs scrub start -B {0}"],
 ];
