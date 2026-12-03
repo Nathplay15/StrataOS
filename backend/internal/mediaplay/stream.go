@@ -396,10 +396,11 @@ func ShiftVTT(vtt []byte, offset float64) []byte {
 	return []byte(strings.Join(out, "\n\n"))
 }
 
-// CapsFrom reads the codecs the browser announced (hevc=1, av1=1).
+// CapsFrom reads the codecs the browser announced (hevc=1, av1=1) and
+// aac=1 (AAC audio only).
 func CapsFrom(r *http.Request) Caps {
 	q := r.URL.Query()
-	return Caps{HEVC: q.Get("hevc") == "1", AV1: q.Get("av1") == "1"}
+	return Caps{HEVC: q.Get("hevc") == "1", AV1: q.Get("av1") == "1", AAC: q.Get("aac") == "1"}
 }
 
 // HeightFrom reads the picture height asked for (height=720…, 0 when none).

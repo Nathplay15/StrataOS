@@ -19,6 +19,8 @@ import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.ExoPlaybackException
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import io.github.nathplay15.strataos.Graph
@@ -71,7 +73,12 @@ object Playback {
         api.http.newCall(req.newBuilder().apply { signed.headers.forEach { (k, v) -> header(k, v) } }.build())
     }
 
-    fun ensurePlayer(ctx: Context): ExoPlayer = player ?: ExoPlayer.Builder(ctx.applicationContext)
+    // A codec that fails to start (a phone maker's audio decoder) gives way
+    // to the next one of the phone, often Google's software decoder.
+    fun ensurePlayer(ctx: Context): ExoPlayer = player ?: ExoPlayer.Builder(
+        ctx.applicationContext,
+        DefaultRenderersFactory(ctx.applicationContext).setEnableDecoderFallback(true),
+    )
         .setMediaSourceFactory(DefaultMediaSourceFactory(OkHttpDataSource.Factory(callFactory)))
         .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
         .setHandleAudioBecomingNoisy(true)
@@ -92,6 +99,17 @@ object Playback {
                 }
 
                 override fun onPlayerError(e: PlaybackException) {
+                    // The phone's audio decoder failed on the file's own audio
+                    // (MP3 in MP4 after a seek on some phones): once, the NAS
+                    // sends the audio as AAC from the same place.
+                    val ex = e as? ExoPlaybackException
+                    if (ex?.type == ExoPlaybackException.TYPE_RENDERER && MimeTypes.isAudio(ex.rendererFormat?.sampleMimeType) &&
+                        !options.aac && current != null
+                    ) {
+                        error = null
+                        changeOptions(options.copy(aac = true, original = false))
+                        return
+                    }
                     error = e.message ?: e.errorCodeName
                 }
 

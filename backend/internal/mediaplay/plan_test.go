@@ -45,6 +45,10 @@ func TestDecide(t *testing.T) {
 		{"film.mp4", info("mov,mp4", h264, aac), Caps{}, Native, false, false, false},
 		// MP3 in MP4: the video copied, the audio to AAC (seeking on Android).
 		{"film.mp4", info("mov,mp4", h264, Stream{Type: "audio", Codec: "mp3", Channels: 2}), Caps{}, Transcode, true, false, false},
+		// aac=1 (the Android app after an audio decoder error): only AAC is copied.
+		{"film.mp4", info("mov,mp4", h264, Stream{Type: "audio", Codec: "aac", Channels: 2}), Caps{AAC: true}, Native, false, false, false},
+		{"film.mkv", info("matroska,webm", h264, Stream{Type: "audio", Codec: "opus", Channels: 2}), Caps{AAC: true}, Transcode, true, false, false},
+		{"song.flac", info("flac", Stream{Type: "audio", Codec: "flac"}), Caps{AAC: true}, Transcode, false, false, true},
 		{"film.mkv", info("matroska,webm", h264, Stream{Type: "audio", Codec: "mp3", Channels: 2}), Caps{}, Transcode, true, false, false},
 		{"film.mkv", info("matroska,webm", h264, Stream{Type: "audio", Codec: "dts", Channels: 6}), Caps{}, Transcode, true, false, false},
 		{"song.mka", info("matroska", Stream{Type: "audio", Codec: "mp3"}), Caps{}, Transcode, false, false, true},

@@ -99,6 +99,9 @@ func ParseProbe(data []byte) (*Info, error) {
 type Caps struct {
 	HEVC bool
 	AV1  bool
+	// AAC: the player wants AAC audio only (aac=1): the Android app asks
+	// for it again after its audio decoder failed on the file's own audio.
+	AAC bool
 }
 
 // Mode says how a file reaches the browser.
@@ -232,12 +235,12 @@ func Decide(info *Info, name string, c Caps, audio int) (Plan, error) {
 	p := Plan{Video: v, Audio: a}
 	if v == nil {
 		p.AudioOnly = true
-		if t, ok := nativeAudio[ext]; ok && audioNative(ext, a.Codec) && !chosen {
+		if t, ok := nativeAudio[ext]; ok && audioNative(ext, a.Codec) && !chosen && (!c.AAC || a.Codec == "aac") {
 			p.Mode, p.Type = Native, t
 			return p, nil
 		}
 		p.Type = "audio/mp4"
-		p.CopyAudio = audioInMP4(a.Codec)
+		p.CopyAudio = audioInMP4(a.Codec) && (!c.AAC || a.Codec == "aac")
 		p.Mode = Transcode
 		if p.CopyAudio {
 			p.Mode = Remux
@@ -246,7 +249,7 @@ func Decide(info *Info, name string, c Caps, audio int) (Plan, error) {
 	}
 	p.Type = "video/mp4"
 	vok := videoOK(v, c)
-	aok := a == nil || audioInMP4(a.Codec)
+	aok := a == nil || audioInMP4(a.Codec) && (!c.AAC || a.Codec == "aac")
 	if t, ok := nativeVideo[ext]; ok && vok && !chosen {
 		native := false
 		switch ext {
@@ -263,7 +266,7 @@ func Decide(info *Info, name string, c Caps, audio int) (Plan, error) {
 		}
 	}
 	p.CopyVideo = vok && v.Codec != "vp8" // VP8 cannot go in MP4
-	p.CopyAudio = a == nil || audioInMP4(a.Codec)
+	p.CopyAudio = aok
 	p.Mode = Transcode
 	if p.CopyVideo && p.CopyAudio {
 		p.Mode = Remux

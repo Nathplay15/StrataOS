@@ -22,13 +22,14 @@ import okhttp3.HttpUrl
 )
 
 /** What the phone asks for: [height] 0 = the best the NAS chooses, [original] = the file itself. */
-data class PlayOptions(val audio: Int = -1, val height: Int = 0, val hevc: Boolean = false, val av1: Boolean = false, val original: Boolean = false)
+data class PlayOptions(val audio: Int = -1, val height: Int = 0, val hevc: Boolean = false, val av1: Boolean = false, val original: Boolean = false, val aac: Boolean = false)
 
 private fun PlayOptions.query(): List<Pair<String, String>> = buildList {
     if (audio >= 0) add("audio" to audio.toString())
     if (height > 0) add("height" to height.toString())
     if (hevc) add("hevc" to "1")
     if (av1) add("av1" to "1")
+    if (aac) add("aac" to "1")
 }
 
 fun Api.probe(path: String, o: PlayOptions): Probe =
