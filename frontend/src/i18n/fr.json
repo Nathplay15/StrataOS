@@ -5800,5 +5800,19 @@
  "The TMDB key is saved: the library shows posters, summaries and ratings.": "La clé TMDB est enregistrée : la bibliothèque affiche les affiches, les résumés et les notes.",
  "Replace the key": "Remplacer la clé",
  "Videos added from Files are picked up within a minute.": "Les vidéos ajoutées depuis Fichiers apparaissent en moins d'une minute.",
- "No video yet. Films uploaded in Files appear here within a minute; for videos copied from a computer, press \"Scan the library\".": "Aucune vidéo pour l'instant. Les films envoyés dans Fichiers apparaissent ici en moins d'une minute ; pour des vidéos copiées depuis un ordinateur, appuyez sur « Analyser la bibliothèque »."
+ "No video yet. Films uploaded in Files appear here within a minute; for videos copied from a computer, press \"Scan the library\".": "Aucune vidéo pour l'instant. Les films envoyés dans Fichiers apparaissent ici en moins d'une minute ; pour des vidéos copiées depuis un ordinateur, appuyez sur « Analyser la bibliothèque ».",
+ "Choose photos…": "Choisir des photos…",
+ "Click \"Import photos\", or copy photos into a photo folder from a computer: they appear here after indexing.": "Cliquez sur « Importer des photos », ou copiez des photos dans un dossier photo depuis un ordinateur : elles apparaissent ici après l'indexation.",
+ "Import more photos": "Importer d'autres photos",
+ "Import photos": "Importer des photos",
+ "Into the folder": "Dans le dossier",
+ "None of these files is a photo or a video.": "Aucun de ces fichiers n'est une photo ou une vidéo.",
+ "Photos already on the NAS are skipped; nothing is overwritten.": "Les photos déjà présentes sur le NAS sont ignorées ; rien n'est écrasé.",
+ "Preparing Photos…": "Préparation de Photos…",
+ "The NAS is installing the picture tools, once (about 200 MB to download, a few minutes). Your photos appear here afterwards.": "Le NAS installe les outils d'images, une seule fois (environ 200 Mo à télécharger, quelques minutes). Vos photos apparaîtront ici ensuite.",
+ "The connection to the NAS was lost during the upload.": "La connexion au NAS a été perdue pendant l'envoi.",
+ "The photos go into the folder {0}.": "Les photos vont dans le dossier {0}.",
+ "The upload failed.": "L'envoi a échoué.",
+ "They appear in the timeline in a minute or so.": "Elles apparaissent dans la chronologie d'ici une minute environ.",
+ "{0} already there": "{0} déjà présente(s)"
 }

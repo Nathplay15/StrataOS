@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Check, Sparkles, ChevronLeft, ChevronRight, Copy, Download, FolderPlus, Images, Link2, Pencil, Play, Plug, Plus, RefreshCcw, Search, Settings2, Trash2, Users, X } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowLeft, Check, Sparkles, ChevronLeft, ChevronRight, Copy, Download, FolderPlus, Images, Link2, Pencil, Play, Plug, Plus, RefreshCcw, Search, Settings2, Trash2, Upload, Users, X } from "lucide-react";
 import { createPortal } from "react-dom";
 import { api, q } from "../lib/api";
 import { useAction } from "../lib/hooks";
 import type { Me, Share } from "../lib/types";
 import { bytes, dateTime } from "../lib/format";
-import { Button, Card, Checkbox, Empty, ErrorBox, Field, Input, Modal, Notice, PageHeader, Spinner, useUI } from "../components/ui";
+import { Button, Card, Checkbox, Empty, ErrorBox, Field, Input, Modal, Notice, PageHeader, Select, Spinner, useUI } from "../components/ui";
 import { ShareLinkModal } from "../components/ShareLinkModal";
 import { PwaPhotoUpload } from "../components/PwaPhotoUpload";
 import { CastButton } from "../components/Cast";
@@ -16,7 +16,8 @@ import { Memories, PeopleView, PersonTools, PlacesView, Recaps, SmartProgress, S
 
 type Item = { path: string; date: number; mtime: number; size: number; video?: boolean };
 type Album = { id: string; name: string; count: number; cover?: string; created: string; shared: boolean; from?: string; with?: string[] };
-type Page = { installed: boolean; total: number; items: Item[]; running: boolean; updated: string; folders?: string[] };
+type ImportFolder = { path: string; name: string };
+type Page = { installed: boolean; total: number; items: Item[]; running: boolean; updated: string; folders?: string[]; preparing?: boolean; importTo?: ImportFolder[] };
 
 const PAGE = 300;
 const viewable = (p: string) => /\.(jpe?g|png|gif|webp)$/i.test(p);
@@ -67,8 +68,66 @@ function FoldersModal({ current, onClose }: { current: string[]; onClose: () => 
     <Modal open onClose={onClose} title={tr("Photo folders")} footer={<><Button onClick={onClose}>{tr("Cancel")}</Button><Button variant="primary" loading={save.isPending} onClick={() => save.mutate()}>{tr("Save and index")}</Button></>}>
       <div className="space-y-3">
         <p className="text-muted text-[13px]">{tr("Photos and videos in these shared folders appear in Photos. Each user only sees those from shares they can access.")}</p>
-        {shares.data?.map((s) => <Checkbox key={s.name} checked={sel.includes(s.path)} onChange={(v) => setSel(v ? [...sel, s.path] : sel.filter((x) => x !== s.path))} label={<span>{s.name} <span className="mono text-muted text-[12px]">{s.path}</span></span>} />)}
+        {shares.data?.map((s) => <Checkbox key={s.name} checked={sel.includes(s.path)} onChange={(v) => setSel(v ? [...sel, s.path] : sel.filter((x) => x !== s.path))} label={<span title={s.path}>{s.name}</span>} />)}
+        {/* Folders chosen earlier that are not a whole shared folder: kept, shown by their path. */}
+        {shares.data && current.filter((f) => !shares.data.some((s) => s.path === f)).map((f) => <Checkbox key={f} checked={sel.includes(f)} onChange={(v) => setSel(v ? [...sel, f] : sel.filter((x) => x !== f))} label={<span className="mono text-[12px]">{f}</span>} />)}
         <ErrorBox error={save.error} />
+      </div>
+    </Modal>
+  );
+}
+
+// "Import photos": pick photos and videos on this computer or phone, send
+// them into a photo folder. A file already there is skipped, another file
+// with the same name is renamed (never overwritten); the photos appear in
+// the timeline a little later (the server indexes after the upload).
+function ImportPhotos({ folders, onClose }: { folders: ImportFolder[]; onClose: () => void }) {
+  const qc = useQueryClient();
+  const [target, setTarget] = useState(folders[0]?.path ?? "");
+  const [pct, setPct] = useState<number | null>(null);
+  const [done, setDone] = useState<{ sent: number; skipped: number } | null>(null);
+  const [err, setErr] = useState<unknown>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const send = (files: File[]) => {
+    const todo = files.filter((f) => /\.(jpe?g|png|gif|webp|heic|heif|tiff?|avif|mp4|mov|m4v|mkv|webm|3gp|avi)$/i.test(f.name));
+    if (!todo.length) { setErr(new Error(tr("None of these files is a photo or a video."))); return; }
+    setErr(null);
+    setPct(0);
+    const fd = new FormData();
+    for (const f of todo) fd.append("file", f, f.name);
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `/api/files/upload${q({ path: target, keep: 1 })}`);
+    xhr.setRequestHeader("X-Strata", "1");
+    xhr.upload.onprogress = (e) => e.lengthComputable && setPct(Math.round((e.loaded / e.total) * 100));
+    xhr.onload = () => {
+      setPct(null);
+      if (xhr.status >= 300) { setErr(new Error(JSON.parse(xhr.responseText || "{}").error ?? tr("The upload failed."))); return; }
+      const r = JSON.parse(xhr.responseText || "{}") as { uploaded?: number; skipped?: number };
+      setDone({ sent: r.uploaded ?? 0, skipped: r.skipped ?? 0 });
+      qc.invalidateQueries({ queryKey: ["files"] });
+      setTimeout(() => qc.invalidateQueries({ queryKey: ["photos"] }), 30000);
+    };
+    xhr.onerror = () => { setPct(null); setErr(new Error(tr("The connection to the NAS was lost during the upload."))); };
+    xhr.send(fd);
+  };
+  return (
+    <Modal open onClose={onClose} title={tr("Import photos")} footer={<Button onClick={onClose}>{done ? tr("Close") : tr("Cancel")}</Button>}>
+      <div className="space-y-4">
+        <input ref={fileRef} type="file" accept="image/*,video/*" multiple className="hidden" onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ""; send(f); }} />
+        {folders.length > 1 && (
+          <Field label={tr("Into the folder")}>
+            <Select value={target} onChange={(e) => setTarget(e.target.value)} disabled={pct !== null}>
+              {folders.map((f) => <option key={f.path} value={f.path}>{f.name}</option>)}
+            </Select>
+          </Field>
+        )}
+        {folders.length === 1 && <p className="text-[13px]">{tr("The photos go into the folder {0}.", folders[0].name)}</p>}
+        <p className="text-[12.5px] text-muted">{tr("Photos already on the NAS are skipped; nothing is overwritten.")}</p>
+        {pct !== null ? <div className="text-[13px]">{tr("Sending… {0}%", pct)}</div> : (
+          <Button variant="primary" icon={<Upload size={15} />} onClick={() => fileRef.current?.click()}>{done ? tr("Import more photos") : tr("Choose photos…")}</Button>
+        )}
+        {done && <Notice tone="info">{tr("{0} new photo(s)/video(s) sent", done.sent)}{done.skipped ? ` · ${tr("{0} already there", done.skipped)}` : ""}. {tr("They appear in the timeline in a minute or so.")}</Notice>}
+        <ErrorBox error={err} />
       </div>
     </Modal>
   );
@@ -241,7 +300,7 @@ export default function Photos({ me }: { me: Me }) {
   const timeline = useQuery({
     queryKey: ["photos", limit, album?.id ?? "", album || filter ? "" : qText, filter?.kind ?? "", filter?.id ?? ""],
     queryFn: () => api.get<Page>(`/api/photos${q({ offset: 0, limit, album: album?.id, q: album || filter ? undefined : qText, ...fq })}`),
-    refetchInterval: (d) => (d.state.data?.running ? 4000 : 60000),
+    refetchInterval: (d) => (d.state.data?.running || d.state.data?.preparing || (d.state.data && !d.state.data.installed) ? 4000 : 60000),
     enabled: showGrid && !searching && !memory && !recap,
   });
   // Search by description, tags and names (smart features on): best first.
@@ -259,9 +318,19 @@ export default function Photos({ me }: { me: Me }) {
       : timeline.data;
   const isLoading = memory || recap ? false : searching ? found.isLoading : timeline.isLoading;
   const error = searching ? found.error : timeline.error;
-  const install = useAction(() => api.post("/api/system/components/photos/install"));
   const reindex = useAction(() => api.post("/api/photos/reindex"));
   const [folders, setFolders] = useState(false);
+  const [importing, setImporting] = useState(false);
+  // The picture tools are missing (an older NAS, or the first time): the
+  // indexing installs them first, started once by itself.
+  const tl = timeline.data;
+  const needTools = !!(admin && tl && !tl.installed && tl.folders?.length);
+  const prepStarted = useRef(false);
+  useEffect(() => {
+    if (!needTools || prepStarted.current || tl?.preparing || tl?.running) return;
+    prepStarted.current = true;
+    api.post("/api/photos/reindex").catch(() => {});
+  }, [needTools, tl?.preparing, tl?.running]);
   const [open, setOpen] = useState<number | null>(null);
   const [selected, setSelected] = useState<string[] | null>(null);
   const [adding, setAdding] = useState(false);
@@ -310,6 +379,7 @@ export default function Photos({ me }: { me: Me }) {
       <Button size="sm" icon={<ArrowLeft size={14} />} onClick={back}>{tr("Back")}</Button>
       {person && <PersonTools person={person} onGone={() => { back(); }} />}
     </>}
+    {!album && !filter && !memory && !recap && tab === "all" && !!tl?.importTo?.length && <Button size="sm" variant="primary" icon={<Upload size={14} />} onClick={() => setImporting(true)}>{tr("Import photos")}</Button>}
     {!album && !filter && !memory && admin && (data || tab !== "all") && <Button size="sm" icon={<Sparkles size={14} />} onClick={() => setSmartSettings(true)}>{tr("Smart features")}</Button>}
     {!album && !filter && !memory && admin && data && tab === "all" && <>
       <Button size="sm" icon={<RefreshCcw size={14} />} loading={reindex.isPending || data.running} onClick={() => reindex.mutate()}>{data.running ? tr("Indexing…") : tr("Reindex")}</Button>
@@ -348,7 +418,7 @@ export default function Photos({ me }: { me: Me }) {
   </>;
   if (!showGrid) return <div>{header}{tabs}{smart.data && <SmartProgress s={smart.data} />}{smartViews}{smartSettings && <SmartSettings onClose={() => setSmartSettings(false)} />}</div>;
   if (showGrid && (isLoading || !data)) return <div>{header}{tabs}<ErrorBox error={error} /><Spinner /></div>;
-  if (showGrid && data && !data.installed && admin) return <div>{header}<Card><Empty icon={<Plug />} title={tr("Thumbnail tools are not installed")} text={tr("libvips (with the iPhone HEIC format) and ffmpeg for videos.")} action={<Button variant="primary" loading={install.isPending} onClick={() => install.mutate()}>{tr("Install")}</Button>} /></Card></div>;
+  if (showGrid && data && needTools) return <div>{header}<Card><Empty icon={<Plug />} title={tr("Preparing Photos…")} text={tr("The NAS is installing the picture tools, once (about 200 MB to download, a few minutes). Your photos appear here afterwards.")} action={<Spinner />} /></Card></div>;
 
   return (
     <div>
@@ -361,7 +431,7 @@ export default function Photos({ me }: { me: Me }) {
       {tab === "dupes" && !album && !filter && <DuplicatesView />}
       {showGrid && data && <>
         {!album && admin && data.folders?.length === 0 && <Card><Empty icon={<Images />} title={tr("No photo folders")} text={tr("Choose the shared folders that contain your photos.")} action={<Button variant="primary" onClick={() => setFolders(true)}>{tr("Choose folders")}</Button>} /></Card>}
-        {data.total === 0 && !(admin && data.folders?.length === 0 && !album) && <Card><Empty icon={<Images />} title={album ? tr("Empty album") : qText ? tr("No results") : data.running ? tr("Indexing…") : tr("No photos")} text={album ? tr("Add photos from the timeline with \"Select\".") : qText ? undefined : tr("Drop photos into a photo folder (Files, SMB, WebDAV…); they appear here after indexing.")} /></Card>}
+        {data.total === 0 && !(admin && data.folders?.length === 0 && !album) && <Card><Empty icon={<Images />} title={album ? tr("Empty album") : qText ? tr("No results") : data.running ? tr("Indexing…") : tr("No photos")} text={album ? tr("Add photos from the timeline with \"Select\".") : qText ? undefined : (data.importTo?.length ? tr("Click \"Import photos\", or copy photos into a photo folder from a computer: they appear here after indexing.") : tr("Drop photos into a photo folder (Files, SMB, WebDAV…); they appear here after indexing."))} /></Card>}
         {selectBar}
         {data.total > 0 && <Grid groups={groups} selected={selected} onToggle={toggle} onOpen={setOpen} />}
         {more && <div ref={sentinel} className="py-6"><Spinner /></div>}
@@ -370,6 +440,7 @@ export default function Photos({ me }: { me: Me }) {
       {open !== null && <Viewer items={items} index={open} onIndex={onIndex} onClose={() => setOpen(null)} />}
       {smartSettings && <SmartSettings onClose={() => setSmartSettings(false)} />}
       {folders && <FoldersModal current={data?.folders ?? []} onClose={() => setFolders(false)} />}
+      {importing && tl?.importTo && <ImportPhotos folders={tl.importTo} onClose={() => setImporting(false)} />}
       {adding && selected && <AddToAlbum items={selected} onClose={() => { setAdding(false); setSelected(null); }} />}
       {sharing && album && <ShareLinkModal album={album.id} name={album.name} onClose={() => setSharing(false)} />}
       <Modal open={renaming !== null} onClose={() => setRenaming(null)} title={tr("Rename album")} footer={<><Button onClick={() => setRenaming(null)}>{tr("Cancel")}</Button><Button variant="primary" disabled={!renaming?.trim()} loading={rename.isPending} onClick={() => rename.mutate()}>{tr("Rename")}</Button></>}>

@@ -8,13 +8,16 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"strataos/internal/accounts"
+	"strataos/internal/events"
 	"strataos/internal/jobs"
 	"strataos/internal/photos"
 	"strataos/internal/storage"
 	"strataos/internal/store"
+	"strataos/internal/sys"
 )
 
 // readableRoots returns the folders a user may read (administrators: all).
@@ -54,14 +57,80 @@ func (s *Server) photoFolders() []string {
 	return f
 }
 
+// photoPreparing: an indexing job is installing the picture tools.
+var photoPreparing atomic.Bool
+
 func (s *Server) runPhotoIndex(user string) (jobs.Snapshot, error) {
-	if photos.Default.Running() {
+	if photos.Default.Running() || photoPreparing.Load() {
 		return jobs.Snapshot{}, &Error{Status: http.StatusConflict, Msg: "indexing already running"}
 	}
 	return s.jobs.Start("photos", "Photo indexing", user, func(ctx context.Context, j *jobs.Job) error {
+		if err := installPhotoTools(ctx, j); err != nil {
+			return err
+		}
 		_, err := photos.Default.Scan(ctx, s.photoFolders(), j.Logf)
 		return err
 	}), nil
+}
+
+// installPhotoTools installs the picture tools (libvips, ffmpeg) when they
+// are missing: Photos cannot make a thumbnail without them, so it does not
+// ask (they are not in the package: about 500 MB with their libraries).
+func installPhotoTools(ctx context.Context, j *jobs.Job) error {
+	if photos.Installed() || !photoToolsInstallable() {
+		return nil
+	}
+	photoPreparing.Store(true)
+	defer photoPreparing.Store(false)
+	j.Logf("Installing the picture tools (libvips, ffmpeg), once")
+	componentMu.Lock()
+	defer componentMu.Unlock()
+	_, err := sys.RunOpts(ctx, sys.Opts{Output: j, Timeout: time.Hour, Env: []string{"DEBIAN_FRONTEND=noninteractive", "APT_LISTCHANGES_FRONTEND=none"}}, "/bin/bash", scriptsDir+"/install-photos.sh")
+	events.Publish(events.Components, "photos")
+	return err
+}
+
+// photoToolsInstallable: the install script is there (not in unit tests or
+// a development tree).
+var photoToolsInstallable = func() bool {
+	_, err := os.Stat(scriptsDir + "/install-photos.sh")
+	return err == nil
+}
+
+// photoImportFolders are the photo folders an account may add photos to,
+// with the name to show: the share's name, "Share / sub-folder" for a
+// folder inside it.
+func (s *Server) photoImportFolders(me string, admin bool) []map[string]string {
+	groups := []string(nil)
+	if !admin {
+		groups = accounts.UserGroups(me)
+	}
+	out := []map[string]string{}
+	s.store.Read(func(st *store.State) {
+		for _, f := range st.Photos.Folders {
+			name := ""
+			for _, sh := range st.Shares {
+				if f != sh.Path && !strings.HasPrefix(f, sh.Path+"/") {
+					continue
+				}
+				if !admin && sharePerm(sh, me, groups) != "rw" {
+					continue
+				}
+				name = sh.Name
+				if rest := strings.TrimPrefix(f, sh.Path); rest != "" {
+					name += " / " + strings.ReplaceAll(strings.TrimPrefix(rest, "/"), "/", " / ")
+				}
+				break
+			}
+			if name == "" && admin {
+				name = filepath.Base(f)
+			}
+			if name != "" {
+				out = append(out, map[string]string{"path": f, "name": name})
+			}
+		}
+	})
+	return out
 }
 
 // photoLoop loads the index and refreshes it every 30 minutes.
@@ -124,7 +193,8 @@ func (s *Server) photoRoutes() {
 			off = total
 		}
 		end := min(off+lim, total)
-		out := map[string]any{"installed": photos.Installed(), "total": total, "items": list[off:end], "running": photos.Default.Running(), "updated": photos.Default.Updated}
+		out := map[string]any{"installed": photos.Installed(), "total": total, "items": list[off:end], "running": photos.Default.Running(), "updated": photos.Default.Updated,
+			"preparing": photoPreparing.Load(), "importTo": s.photoImportFolders(userOf(r), isAdmin(r))}
 		if isAdmin(r) {
 			f := s.photoFolders()
 			if f == nil {

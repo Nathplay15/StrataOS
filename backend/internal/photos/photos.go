@@ -29,6 +29,12 @@ var (
 var imageExt = map[string]bool{".jpg": true, ".jpeg": true, ".png": true, ".heic": true, ".heif": true, ".webp": true, ".gif": true, ".tif": true, ".tiff": true, ".avif": true}
 var videoExt = map[string]bool{".mp4": true, ".mov": true, ".m4v": true, ".mkv": true, ".webm": true, ".3gp": true, ".avi": true}
 
+// IsMedia tells whether a file name is a photo or a video the index takes.
+func IsMedia(name string) bool {
+	ext := strings.ToLower(filepath.Ext(name))
+	return imageExt[ext] || videoExt[ext]
+}
+
 // Item is one photo or video.
 type Item struct {
 	Path  string `json:"path"`

@@ -53,7 +53,7 @@ type Server struct {
 	bg sync.WaitGroup
 
 	// Scans started a little after uploads (upload_index.go).
-	cinemaSoon soon
+	cinemaSoon, photosSoon soon
 
 	store    *store.Store
 	jobs     *jobs.Manager

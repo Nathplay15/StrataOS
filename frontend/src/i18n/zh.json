@@ -5800,5 +5800,19 @@
  "The TMDB key is saved: the library shows posters, summaries and ratings.": "TMDB 密钥已保存：媒体库会显示海报、简介和评分。",
  "Replace the key": "更换密钥",
  "Videos added from Files are picked up within a minute.": "通过“文件”添加的视频会在一分钟内出现。",
- "No video yet. Films uploaded in Files appear here within a minute; for videos copied from a computer, press \"Scan the library\".": "还没有视频。在“文件”中上传的影片会在一分钟内出现在这里；对于从电脑复制的视频，请点击“扫描媒体库”。"
+ "No video yet. Films uploaded in Files appear here within a minute; for videos copied from a computer, press \"Scan the library\".": "还没有视频。在“文件”中上传的影片会在一分钟内出现在这里；对于从电脑复制的视频，请点击“扫描媒体库”。",
+ "Choose photos…": "选择照片…",
+ "Click \"Import photos\", or copy photos into a photo folder from a computer: they appear here after indexing.": "点击“导入照片”，或从电脑将照片复制到照片文件夹：索引后会显示在这里。",
+ "Import more photos": "导入更多照片",
+ "Import photos": "导入照片",
+ "Into the folder": "放入文件夹",
+ "None of these files is a photo or a video.": "这些文件都不是照片或视频。",
+ "Photos already on the NAS are skipped; nothing is overwritten.": "NAS 上已有的照片会被跳过；不会覆盖任何文件。",
+ "Preparing Photos…": "正在准备照片…",
+ "The NAS is installing the picture tools, once (about 200 MB to download, a few minutes). Your photos appear here afterwards.": "NAS 正在安装图片工具，仅需一次（约 200 MB 下载，需要几分钟）。之后您的照片会显示在这里。",
+ "The connection to the NAS was lost during the upload.": "上传过程中与 NAS 的连接中断。",
+ "The photos go into the folder {0}.": "照片将放入文件夹 {0}。",
+ "The upload failed.": "上传失败。",
+ "They appear in the timeline in a minute or so.": "大约一分钟后会出现在时间线中。",
+ "{0} already there": "{0} 个已存在"
 }

@@ -5800,5 +5800,19 @@
  "The TMDB key is saved: the library shows posters, summaries and ratings.": "La chiave TMDB è salvata: la libreria mostra locandine, trame e valutazioni.",
  "Replace the key": "Sostituisci la chiave",
  "Videos added from Files are picked up within a minute.": "I video aggiunti da File compaiono entro un minuto.",
- "No video yet. Films uploaded in Files appear here within a minute; for videos copied from a computer, press \"Scan the library\".": "Ancora nessun video. I film caricati in File compaiono qui entro un minuto; per i video copiati da un computer, premi «Scansiona la libreria»."
+ "No video yet. Films uploaded in Files appear here within a minute; for videos copied from a computer, press \"Scan the library\".": "Ancora nessun video. I film caricati in File compaiono qui entro un minuto; per i video copiati da un computer, premi «Scansiona la libreria».",
+ "Choose photos…": "Scegli le foto…",
+ "Click \"Import photos\", or copy photos into a photo folder from a computer: they appear here after indexing.": "Fai clic su «Importa foto», oppure copia le foto in una cartella di foto da un computer: compaiono qui dopo l'indicizzazione.",
+ "Import more photos": "Importa altre foto",
+ "Import photos": "Importa foto",
+ "Into the folder": "Nella cartella",
+ "None of these files is a photo or a video.": "Nessuno di questi file è una foto o un video.",
+ "Photos already on the NAS are skipped; nothing is overwritten.": "Le foto già presenti sul NAS vengono saltate; nulla viene sovrascritto.",
+ "Preparing Photos…": "Preparazione di Foto…",
+ "The NAS is installing the picture tools, once (about 200 MB to download, a few minutes). Your photos appear here afterwards.": "Il NAS sta installando gli strumenti per le immagini, una sola volta (circa 200 MB da scaricare, qualche minuto). Poi le tue foto compariranno qui.",
+ "The connection to the NAS was lost during the upload.": "La connessione al NAS si è interrotta durante il caricamento.",
+ "The photos go into the folder {0}.": "Le foto vanno nella cartella {0}.",
+ "The upload failed.": "Il caricamento non è riuscito.",
+ "They appear in the timeline in a minute or so.": "Compaiono nella cronologia entro un minuto circa.",
+ "{0} already there": "{0} già presenti"
 }

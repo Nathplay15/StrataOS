@@ -5800,5 +5800,19 @@
  "The TMDB key is saved: the library shows posters, summaries and ratings.": "Der TMDB-Schlüssel ist gespeichert: Die Bibliothek zeigt Poster, Zusammenfassungen und Bewertungen.",
  "Replace the key": "Schlüssel ersetzen",
  "Videos added from Files are picked up within a minute.": "Über Dateien hinzugefügte Videos erscheinen innerhalb einer Minute.",
- "No video yet. Films uploaded in Files appear here within a minute; for videos copied from a computer, press \"Scan the library\".": "Noch keine Videos. In Dateien hochgeladene Filme erscheinen hier innerhalb einer Minute; für von einem Computer kopierte Videos klicken Sie auf „Bibliothek scannen“."
+ "No video yet. Films uploaded in Files appear here within a minute; for videos copied from a computer, press \"Scan the library\".": "Noch keine Videos. In Dateien hochgeladene Filme erscheinen hier innerhalb einer Minute; für von einem Computer kopierte Videos klicken Sie auf „Bibliothek scannen“.",
+ "Choose photos…": "Fotos auswählen…",
+ "Click \"Import photos\", or copy photos into a photo folder from a computer: they appear here after indexing.": "Klicken Sie auf „Fotos importieren“ oder kopieren Sie Fotos von einem Computer in einen Fotoordner: Sie erscheinen hier nach der Indexierung.",
+ "Import more photos": "Weitere Fotos importieren",
+ "Import photos": "Fotos importieren",
+ "Into the folder": "In den Ordner",
+ "None of these files is a photo or a video.": "Keine dieser Dateien ist ein Foto oder ein Video.",
+ "Photos already on the NAS are skipped; nothing is overwritten.": "Fotos, die schon auf dem NAS sind, werden übersprungen; nichts wird überschrieben.",
+ "Preparing Photos…": "Fotos wird vorbereitet…",
+ "The NAS is installing the picture tools, once (about 200 MB to download, a few minutes). Your photos appear here afterwards.": "Das NAS installiert einmalig die Bildwerkzeuge (etwa 200 MB Download, einige Minuten). Danach erscheinen Ihre Fotos hier.",
+ "The connection to the NAS was lost during the upload.": "Die Verbindung zum NAS ist während des Hochladens abgebrochen.",
+ "The photos go into the folder {0}.": "Die Fotos kommen in den Ordner {0}.",
+ "The upload failed.": "Das Hochladen ist fehlgeschlagen.",
+ "They appear in the timeline in a minute or so.": "Sie erscheinen in etwa einer Minute in der Zeitleiste.",
+ "{0} already there": "{0} bereits vorhanden"
 }

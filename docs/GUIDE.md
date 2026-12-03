@@ -171,6 +171,8 @@ Open the NAS in the phone's browser and *Add to Home Screen*: StrataOS then open
 
 An administrator chooses the photo folders (Photos → Folders). The timeline shows photos and videos by month; each person only sees the shared folders they have access to. Select photos to create **albums**, which you can share with a link.
 
+**Import photos** (at the top of the timeline) sends photos and videos from this computer or phone into a photo folder you may write to: a photo already there is skipped, nothing is overwritten. Photos uploaded this way, or in Files, appear in the timeline within a minute; photos copied from a computer (SMB) appear at the next indexing (every 30 minutes, or **Reindex**). The first time, the NAS installs its picture tools by itself (libvips and ffmpeg, about 200 MB to download): Photos says "Preparing Photos…" for a few minutes.
+
 - **Places**: photos with a GPS position (most phones add one) appear on a world map and by town. The towns come from a list stored in StrataOS (GeoNames, towns of more than 15,000 people): nothing is asked to an online service, and a photo far from any town (more than 60 km) has no place. Map: Natural Earth, drawn by the NAS itself (countries' outlines, no street detail).
 - **On this day**: above the timeline, the photos taken on today's date in earlier years.
 - **Smart features** (Photos → Smart features, administrators): install the component (about 190 MB of models, plus ONNX Runtime from Debian; 1 GB of free memory recommended), then turn on the analysis. Each photo is analysed once, on the NAS, from its thumbnail: no photo leaves it.

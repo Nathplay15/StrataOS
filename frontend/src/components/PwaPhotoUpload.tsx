@@ -177,7 +177,7 @@ export function PwaPhotoUpload() {
           <Field label={tr("Destination folder")}>
             <Select value={cfg.target} onChange={(e) => save({ ...cfg, target: e.target.value })}>
               <option value="">{tr("Choose…")}</option>
-              {shares.data?.map((s) => <option key={s.path} value={s.path}>{s.name} ({s.path})</option>)}
+              {shares.data?.map((s) => <option key={s.path} value={s.path}>{s.name}</option>)}
             </Select>
           </Field>
           <div className="space-y-2">

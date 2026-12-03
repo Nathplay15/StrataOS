@@ -5800,5 +5800,19 @@
  "The TMDB key is saved: the library shows posters, summaries and ratings.": "De TMDB-sleutel is opgeslagen: de bibliotheek toont posters, samenvattingen en beoordelingen.",
  "Replace the key": "Sleutel vervangen",
  "Videos added from Files are picked up within a minute.": "Video's die via Bestanden zijn toegevoegd, verschijnen binnen een minuut.",
- "No video yet. Films uploaded in Files appear here within a minute; for videos copied from a computer, press \"Scan the library\".": "Nog geen video's. Films die in Bestanden zijn geüpload, verschijnen hier binnen een minuut; klik voor video's die vanaf een computer zijn gekopieerd op ‘Bibliotheek scannen’."
+ "No video yet. Films uploaded in Files appear here within a minute; for videos copied from a computer, press \"Scan the library\".": "Nog geen video's. Films die in Bestanden zijn geüpload, verschijnen hier binnen een minuut; klik voor video's die vanaf een computer zijn gekopieerd op ‘Bibliotheek scannen’.",
+ "Choose photos…": "Foto's kiezen…",
+ "Click \"Import photos\", or copy photos into a photo folder from a computer: they appear here after indexing.": "Klik op ‘Foto's importeren’, of kopieer foto's vanaf een computer naar een fotomap: ze verschijnen hier na het indexeren.",
+ "Import more photos": "Meer foto's importeren",
+ "Import photos": "Foto's importeren",
+ "Into the folder": "In de map",
+ "None of these files is a photo or a video.": "Geen van deze bestanden is een foto of een video.",
+ "Photos already on the NAS are skipped; nothing is overwritten.": "Foto's die al op de NAS staan, worden overgeslagen; er wordt niets overschreven.",
+ "Preparing Photos…": "Foto's wordt voorbereid…",
+ "The NAS is installing the picture tools, once (about 200 MB to download, a few minutes). Your photos appear here afterwards.": "De NAS installeert eenmalig de beeldhulpmiddelen (ongeveer 200 MB downloaden, enkele minuten). Daarna verschijnen uw foto's hier.",
+ "The connection to the NAS was lost during the upload.": "De verbinding met de NAS is tijdens het uploaden verbroken.",
+ "The photos go into the folder {0}.": "De foto's gaan naar de map {0}.",
+ "The upload failed.": "Het uploaden is mislukt.",
+ "They appear in the timeline in a minute or so.": "Ze verschijnen over een minuut of zo in de tijdlijn.",
+ "{0} already there": "{0} al aanwezig"
 }

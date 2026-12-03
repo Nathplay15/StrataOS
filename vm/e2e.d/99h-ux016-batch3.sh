@@ -1,0 +1,19 @@
+# shellcheck shell=bash
+# ux/016 batch 3: the remaining confusing and cosmetic findings (sourced by
+# vm/e2e-test.sh or vm/e2e-section.sh).
+
+section "Uploads picked up by the video library and Photos"
+vm 'sudo ffmpeg -loglevel error -y -f lavfi -i testsrc=size=320x240 -frames:v 1 /tmp/e2e-upload.jpg' && vm 'cat /tmp/e2e-upload.jpg' > "$TMP/e2e-upload.jpg"
+printf 'x' > "$TMP/film.mkv"
+check "photo uploaded" "$(curl -s -b "$J" -H 'X-Strata: 1' -F "file=@$TMP/e2e-upload.jpg;filename=e2e-upload-b3.jpg" "$B/api/files/upload?path=$P&keep=1")" '"uploaded":1'
+check "video uploaded" "$(curl -s -b "$J" -H 'X-Strata: 1' -F "file=@$TMP/film.mkv;filename=E2E Upload Film (2001).mkv" "$B/api/files/upload?path=$P")" '"uploaded":1'
+for _ in $(seq 1 45); do
+  c GET '/api/photos?limit=1000' | grep -q e2e-upload-b3.jpg && c GET /api/cinema | grep -q 'E2E Upload Film' && break
+  sleep 2
+done
+check "photo indexed after the upload" "$(c GET '/api/photos?limit=1000' | py 'print(any(i["path"].endswith("/e2e-upload-b3.jpg") for i in d["items"]))')" "True"
+check "video in the library after the upload" "$(c GET /api/cinema | py 'print(any("E2E Upload Film" in i["path"] for i in d["items"]))')" "True"
+check "upload left the file as sent" "$(vm "sudo cat '$P/E2E Upload Film (2001).mkv'")" "x"
+check "import folders named by their share" "$(c GET /api/photos | py 'print([f["name"] for f in d["importTo"]], any(f["name"].startswith("/") for f in d["importTo"]))')" "False"
+check "user import folders" "$(u GET /api/photos | py 'print("importTo" in d)')" "True"
+c POST /api/files/delete -d "{\"paths\":[\"$P/e2e-upload-b3.jpg\",\"$P/E2E Upload Film (2001).mkv\"]}" >/dev/null
