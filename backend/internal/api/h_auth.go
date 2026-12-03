@@ -4,6 +4,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os/user"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -18,6 +19,22 @@ func (s *Server) setupNeeded() bool {
 	var needed bool
 	s.store.Read(func(st *store.State) { needed = len(st.Users) == 0 })
 	return needed
+}
+
+// setupOf is where the first-run wizard stands, for an administrator while
+// it is not finished (nil otherwise).
+func setupOf(st *store.State, role string) *store.SetupState {
+	if role != "admin" || st.Setup == nil || st.Setup.Done {
+		return nil
+	}
+	x := *st.Setup
+	return &x
+}
+
+// setupFor is setupOf under the store's lock.
+func (s *Server) setupFor(role string) (x *store.SetupState) {
+	s.store.Read(func(st *store.State) { x = setupOf(st, role) })
+	return x
 }
 
 func (s *Server) setCookie(w http.ResponseWriter, r *http.Request, value string, ttl time.Duration) {
@@ -63,6 +80,10 @@ type meResp struct {
 	// NoPassword: an account created by an identity provider, which may set
 	// a first password (for SMB, apps) without the current one.
 	NoPassword bool `json:"noPassword,omitempty"`
+	// Setup: where the first-run wizard stands, for an administrator while
+	// it is not finished (the interface reopens it at that step, or offers
+	// to finish it when postponed).
+	Setup *store.SetupState `json:"setup,omitempty"`
 }
 
 func (s *Server) authRoutes() {
@@ -120,6 +141,9 @@ func (s *Server) authRoutes() {
 				return &Error{Status: http.StatusConflict, Msg: "setup already completed"}
 			}
 			st.Users = append(st.Users, &store.User{Username: req.Username, FullName: req.FullName, Role: "admin", PasswordHash: hash, SSH: true, CreatedAt: time.Now()})
+			// The wizard goes on with the storage: a reload or a closed tab
+			// reopens it there (GET /api/me).
+			st.Setup = &store.SetupState{Step: store.SetupStepStorage, Updated: time.Now()}
 			return nil
 		})
 		if err != nil {
@@ -136,8 +160,65 @@ func (s *Server) authRoutes() {
 		s.applyShares()
 		ttl := s.sessionTTL()
 		s.setCookie(w, r, s.sessions.create(req.Username, "admin", clientIP(r), ttl), ttl)
-		writeJSON(w, http.StatusOK, meResp{Username: req.Username, FullName: req.FullName, Role: "admin"})
+		writeJSON(w, http.StatusOK, meResp{Username: req.Username, FullName: req.FullName, Role: "admin", Setup: &store.SetupState{Step: store.SetupStepStorage}})
 	}))
+
+	// The wizard's progress after the account: the next step, the volume it
+	// created, finished or postponed ("Set up later"), or resumed from the
+	// Overview (postponed false).
+	s.admin("PUT /api/setup/progress", func(r *http.Request) (any, error) {
+		var req struct {
+			Step       *int    `json:"step"`
+			VolumePath *string `json:"volumePath"`
+			Done       *bool   `json:"done"`
+			Postponed  *bool   `json:"postponed"`
+		}
+		if err := decode(r, &req); err != nil {
+			return nil, err
+		}
+		if req.Step != nil && (*req.Step < store.SetupStepStorage || *req.Step > store.SetupStepSummary) {
+			return nil, badRequest("invalid setup step")
+		}
+		if req.VolumePath != nil && *req.VolumePath != "" {
+			p := filepath.Clean(*req.VolumePath)
+			if !strings.HasPrefix(p, "/srv/strata/") || p != *req.VolumePath {
+				return nil, badRequest("invalid volume path")
+			}
+		}
+		var out store.SetupState
+		err := s.store.Update(func(st *store.State) error {
+			if st.Setup == nil {
+				// Set up before the wizard kept its place: done.
+				st.Setup = &store.SetupState{Step: store.SetupStepSummary, Done: true}
+			}
+			x := st.Setup
+			if req.Step != nil {
+				x.Step = *req.Step
+			}
+			if req.VolumePath != nil {
+				x.VolumePath = *req.VolumePath
+			}
+			if req.Postponed != nil {
+				x.Postponed = *req.Postponed
+			}
+			if req.Done != nil {
+				x.Done = *req.Done
+				if x.Done {
+					x.Postponed = false
+				}
+			}
+			x.Updated = time.Now()
+			out = *x
+			return nil
+		})
+		if err != nil {
+			return nil, err
+		}
+		if req.Postponed != nil && *req.Postponed {
+			s.audit(r, "system", "Initial setup postponed")
+		}
+		return out, nil
+	})
 
 	s.mux.Handle("POST /api/login", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, maxAuthBody)
@@ -230,6 +311,7 @@ func (s *Server) authRoutes() {
 		s.store.Read(func(st *store.State) {
 			if u := st.User(userOf(r)); u != nil {
 				m = meResp{Username: u.Username, FullName: u.FullName, Role: u.Role, TwoFactor: hasSecondFactor(u), Lang: u.Lang, NoPassword: u.PasswordHash == "" && u.Source == ""}
+				m.Setup = setupOf(st, u.Role)
 			}
 		})
 		if m.Username != "" {

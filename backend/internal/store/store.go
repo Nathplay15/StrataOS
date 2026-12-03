@@ -789,7 +789,10 @@ type Protection struct {
 
 type State struct {
 	// Schema is the layout version of the state file (0 before StrataOS 0.5).
-	Schema    int           `json:"schema,omitempty"`
+	Schema int `json:"schema,omitempty"`
+	// Setup: where the first-run wizard stands (nil: done, or set up
+	// before the wizard kept its place).
+	Setup     *SetupState   `json:"setup,omitempty"`
 	Users     []*User       `json:"users"`
 	Shares    []*Share      `json:"shares"`
 	Volumes   []*Volume     `json:"volumes"`

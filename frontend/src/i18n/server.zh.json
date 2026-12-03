@@ -4018,5 +4018,8 @@
  "Le serveur SSH {0} est injoignable : vérifiez l'adresse et le réseau.": "无法访问 SSH 服务器 {0}：请检查地址和网络。",
  "Le nom {0} est inconnu : vérifiez l'adresse du serveur SSH.": "名称 {0} 未知：请检查 SSH 服务器的地址。",
  "Le serveur SSH {0} a refusé la connexion de {1} : vérifiez le nom d'utilisateur et le mot de passe.": "SSH 服务器 {0} 拒绝了 {1} 的登录：请检查用户名和密码。",
- "Le serveur SSH {0} a refusé la clé de StrataOS : ajoutez la clé publique de StrataOS à ~/.ssh/authorized_keys de {1} sur ce serveur.": "SSH 服务器 {0} 拒绝了 StrataOS 密钥：请将 StrataOS 公钥添加到该服务器上 {1} 的 ~/.ssh/authorized_keys 中。"
+ "Le serveur SSH {0} a refusé la clé de StrataOS : ajoutez la clé publique de StrataOS à ~/.ssh/authorized_keys de {1} sur ce serveur.": "SSH 服务器 {0} 拒绝了 StrataOS 密钥：请将 StrataOS 公钥添加到该服务器上 {1} 的 ~/.ssh/authorized_keys 中。",
+ "étape de configuration invalide": "无效的设置步骤",
+ "chemin de volume invalide": "无效的卷路径",
+ "Configuration initiale reportée": "初始设置已推迟"
 }

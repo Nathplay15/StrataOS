@@ -4094,4 +4094,7 @@ export const serverTexts: [string, string][] = [
   ["Le nom {0} est inconnu : vérifiez l'adresse du serveur SSH.", "The name {0} is unknown: check the address of the SSH server."],
   ["Le serveur SSH {0} a refusé la connexion de {1} : vérifiez le nom d'utilisateur et le mot de passe.", "The SSH server {0} refused the sign-in of {1}: check the user name and the password."],
   ["Le serveur SSH {0} a refusé la clé de StrataOS : ajoutez la clé publique de StrataOS à ~/.ssh/authorized_keys de {1} sur ce serveur.", "The SSH server {0} refused the StrataOS key: add the StrataOS public key to ~/.ssh/authorized_keys of {1} on that server."],
+  ["étape de configuration invalide", "invalid setup step"],
+  ["chemin de volume invalide", "invalid volume path"],
+  ["Configuration initiale reportée", "Initial setup postponed"],
 ];

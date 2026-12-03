@@ -9,6 +9,16 @@ export interface Me {
   twoFactorPrompt?: TwoFactorPrompt;
   /** Account created by an identity provider, without a password yet. */
   noPassword?: boolean;
+  /** Where the first-run wizard stands, for an administrator while it is not finished (store.SetupState). */
+  setup?: SetupState;
+}
+
+/** The first-run wizard after the account: next step (2 storage, 3 folders, 4 services, 5 summary). */
+export interface SetupState {
+  step: number;
+  done?: boolean;
+  postponed?: boolean;
+  volumePath?: string;
 }
 
 /** Setup step of administrators without a second factor (api/h_access.go). */

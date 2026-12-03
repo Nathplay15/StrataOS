@@ -1,0 +1,34 @@
+package store
+
+import "time"
+
+// SetupState is where the first-run wizard stands once the administrator
+// account exists (its first two steps, welcome and account, need no
+// state). A NAS set up before this record existed has none: it counts as
+// done, so an upgrade never shows the wizard again.
+type SetupState struct {
+	// Step is the next step of the wizard to show (2 storage, 3 shared
+	// folders, 4 services and alerts, 5 summary).
+	Step int `json:"step"`
+	// Done: the wizard went to its end.
+	Done bool `json:"done,omitempty"`
+	// Postponed: the administrator chose "Set up later"; the Overview then
+	// offers to finish while there is no data volume.
+	Postponed bool `json:"postponed,omitempty"`
+	// VolumePath is the volume the wizard created, for its shared folders.
+	VolumePath string    `json:"volumePath,omitempty"`
+	Updated    time.Time `json:"updated,omitzero"`
+}
+
+// Pending says whether the wizard should open again for an administrator.
+func (s *SetupState) Pending() bool {
+	return s != nil && !s.Done && !s.Postponed
+}
+
+// Setup steps.
+const (
+	SetupStepStorage  = 2
+	SetupStepFolders  = 3
+	SetupStepServices = 4
+	SetupStepSummary  = 5
+)

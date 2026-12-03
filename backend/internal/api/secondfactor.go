@@ -131,7 +131,7 @@ func (s *Server) startSession(w http.ResponseWriter, r *http.Request, u store.Us
 	s.setCookie(w, r, s.sessions.add(&session{User: u.Username, Role: u.Role, Expires: time.Now().Add(ttl), Created: time.Now(), IP: ip, MFA: mfa}), ttl)
 	s.recordLogin(r, u.Username, true, method)
 	s.store.Log("info", "auth", u.Username, how+ip)
-	writeJSON(w, http.StatusOK, meResp{Username: u.Username, FullName: u.FullName, Role: u.Role, TwoFactor: hasSecondFactor(&u), TwoFactorPrompt: s.twoFactorPrompt(u.Username, true, mfa)})
+	writeJSON(w, http.StatusOK, meResp{Username: u.Username, FullName: u.FullName, Role: u.Role, TwoFactor: hasSecondFactor(&u), TwoFactorPrompt: s.twoFactorPrompt(u.Username, true, mfa), Setup: s.setupFor(u.Role)})
 }
 
 type factorMethods struct {

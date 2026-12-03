@@ -5672,5 +5672,9 @@
  "Add these lines to the environment of the Linkding service (Compose stacks → edit), then redeploy:": "Adicione estas linhas ao ambiente do serviço Linkding (Pilhas Compose → editar) e reimplante:",
  "In Forgejo: Site administration → Identity & access → Authentication sources → Add authentication source:": "No Forgejo: Administração do site → Identidade e acesso → Fontes de autenticação → Adicionar fonte de autenticação:",
  "https://…/catalog.json, a Git repository (https://…/repo.git, git+https://…#branch, or its GitHub page), a Portainer template list (templates.json, its raw file or GitHub page), a CasaOS AppStore repository or its .zip archive, or a ZimaOS store (the folder of its index.json).": "https://…/catalog.json, um repositório Git (https://…/repo.git, git+https://…#branch, ou sua página no GitHub), uma lista de modelos do Portainer (templates.json, seu arquivo bruto ou página no GitHub), um repositório AppStore do CasaOS ou seu arquivo .zip, ou uma loja ZimaOS (a pasta do seu index.json).",
- "Technical details": "Detalhes técnicos"
+ "Technical details": "Detalhes técnicos",
+ "Set up later": "Configurar mais tarde",
+ "Finish setting up your NAS": "Conclua a configuração do seu NAS",
+ "No storage yet: choose the disks to use, then the shared folders and the alerts. It takes a few minutes.": "Ainda não há armazenamento: escolha os discos a usar e depois as pastas compartilhadas e os alertas. Leva poucos minutos.",
+ "Finish setting up": "Concluir a configuração"
 }

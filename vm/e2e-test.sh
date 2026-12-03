@@ -46,6 +46,13 @@ section "Setup & auth"
 check "setup wizard" "$(c POST /api/setup -d "{\"username\":\"$ADMIN_USER\",\"password\":\"$ADMIN_PASS\",\"fullName\":\"Test\",\"hostname\":\"strata-vm\"}")" '"role":"admin"'
 check "first admin can use sudo" "$(vm "id $ADMIN_USER")" "(sudo)"
 check "setup cannot run twice" "$(c POST /api/setup -d '{"username":"x","password":"xxxxxxxxx"}')" "already"
+# The wizard survives a reload: the server keeps its step until it is
+# finished or postponed (the suite then finishes it, like a user).
+check "wizard resumes at the storage step" "$(c GET /api/me | py 'print(d.get("setup"))')" "'step': 2"
+check "wizard step kept" "$(c PUT /api/setup/progress -d '{"step":3,"volumePath":"/srv/strata/volume1"}' >/dev/null; c GET /api/me | py 'print(d["setup"]["step"], d["setup"]["volumePath"])')" "3 /srv/strata/volume1"
+check "wizard postponed" "$(c PUT /api/setup/progress -d '{"postponed":true}' >/dev/null; c GET /api/me | py 'print(d["setup"].get("postponed"))')" "True"
+check "wizard progress is for administrators" "$(curl -s -X PUT -H 'X-Strata: 1' $B/api/setup/progress -d '{"done":true}' -o /dev/null -w '%{http_code}')" "401"
+check "wizard finished" "$(c PUT /api/setup/progress -d '{"postponed":false,"step":5,"done":true}' >/dev/null; c GET /api/me | py 'print("setup" in d)')" "False"
 check "bad password rejected" "$(curl -s -X POST -H 'X-Strata: 1' $B/api/login -d "{\"username\":\"$ADMIN_USER\",\"password\":\"wrong\"}")" "invalid"
 check "cross-origin write rejected" "$(curl -s -b "$J" -X POST -H 'Origin: http://evil.test' $B/api/groups -d '{"name":"x"}')" "cross-origin"
 check "disks detected" "$(c GET /api/storage/disks | py 'print(sum(1 for x in d if x["usage"]=="free" and not x["serial"].startswith("STRATA-VD-1")))')" "9"

@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, Bell, Check, CheckCircle2, FolderPlus, Globe, Ha
 import logo from "../logo.svg";
 import { api } from "../lib/api";
 import { bytes, cx } from "../lib/format";
-import type { Disk, Job, Me, Settings } from "../lib/types";
+import type { Disk, Job, Me, Settings, SetupState } from "../lib/types";
 import { Button, Checkbox, ErrorBox, Field, Input, Notice, Select, Switch } from "../components/ui";
 import { useTheme } from "../components/Layout";
 import { lang, languages, setLang, tr } from "../lib/i18n";
@@ -63,10 +63,15 @@ function Title({ icon, children, sub }: { icon: ReactNode; children: ReactNode; 
   );
 }
 
-export function Setup({ hostname, onDone }: { hostname: string; onDone: (m: Me) => void }) {
+/** Saves where the wizard stands, so a reload or a closed tab comes back to it. */
+const saveProgress = (p: Partial<SetupState>) => api.put<SetupState>("/api/setup/progress", p);
+
+/** The first-run wizard. resume and account: the wizard left after the
+ *  account was created, opened again at the step it reached. */
+export function Setup({ hostname, onDone, resume, account }: { hostname: string; onDone: (m: Me) => void; resume?: SetupState; account?: Me }) {
   useTheme();
-  const [step, setStep] = useState(0);
-  const [me, setMe] = useState<Me | null>(null);
+  const [step, setStep] = useState(resume ? Math.min(Math.max(resume.step, 2), 5) : 0);
+  const [me, setMe] = useState<Me | null>(account ?? null);
   const [err, setErr] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState("");
@@ -75,7 +80,7 @@ export function Setup({ hostname, onDone }: { hostname: string; onDone: (m: Me) 
   const [disks, setDisks] = useState<Disk[] | null>(null);
   const [chosen, setChosen] = useState<string[]>([]);
   const [layout, setLayout] = useState<Layout>("protect");
-  const [volumePath, setVolumePath] = useState<string | null>(null);
+  const [volumePath, setVolumePath] = useState<string | null>(resume?.volumePath || null);
   const [shares, setShares] = useState<string[]>(["Documents", "Photos", "Musique", "Videos"]);
   const [svc, setSvc] = useState({ maintenance: true, webdav: false, sftp: false, ntfyUrl: "", telegramToken: "", telegramChatId: "" });
   const [done, setDone] = useState<string[]>([]);
@@ -123,11 +128,19 @@ export function Setup({ hostname, onDone }: { hostname: string; onDone: (m: Me) 
     setStep(2);
   });
 
+  // "Set up later": the NAS opens; the Overview offers to finish while
+  // there is no data volume.
+  const postpone = () => run(async () => {
+    const x = await saveProgress({ postponed: true });
+    if (me) onDone({ ...me, setup: x });
+  });
+
   const selected = (disks ?? []).filter((d) => chosen.includes(d.path));
   const p = plan(selected, layout);
 
   const createStorage = () => run(async () => {
     if (!p) {
+      await saveProgress({ step: 3, volumePath: "" });
       setStep(3);
       return;
     }
@@ -143,6 +156,7 @@ export function Setup({ hostname, onDone }: { hostname: string; onDone: (m: Me) 
     await waitJob(await api.post<Job>("/api/storage/volumes", { name: "volume1", fsType: "btrfs", devices: target, dataProfile: profile, compression: true }), setProgress);
     setVolumePath("/srv/strata/volume1");
     setDone((d) => [...d, p.label]);
+    await saveProgress({ step: 3, volumePath: "/srv/strata/volume1" });
     setStep(3);
   });
 
@@ -154,6 +168,7 @@ export function Setup({ hostname, onDone }: { hostname: string; onDone: (m: Me) 
       }
       if (shares.length) setDone((d) => [...d, tr("Shared folders: {0}", shares.join(", "))]);
     }
+    await saveProgress({ step: 4 });
     setStep(4);
   });
 
@@ -172,12 +187,14 @@ export function Setup({ hostname, onDone }: { hostname: string; onDone: (m: Me) 
       await api.put("/api/settings", { ...s, ntfyUrl: svc.ntfyUrl, telegramToken: svc.telegramToken, telegramChatId: svc.telegramChatId });
       setDone((d) => [...d, tr("Notifications: {0}", [svc.ntfyUrl && tr("push"), svc.telegramToken && "Telegram"].filter(Boolean).join(", "))]);
     }
+    await saveProgress({ step: 5, done: true });
     setStep(5);
   });
 
   const nav = (back: boolean, next: ReactNode) => (
-    <div className="mt-6 flex gap-2">
+    <div className="mt-6 flex flex-wrap gap-2">
       {back && <Button type="button" icon={<ArrowLeft size={15} />} disabled={busy} onClick={() => setStep(step - 1)}>{tr("Back")}</Button>}
+      {me && step >= 2 && step <= 4 && <Button type="button" variant="ghost" disabled={busy} onClick={postpone}>{tr("Set up later")}</Button>}
       <div className="flex-1" />
       {next}
     </div>
@@ -343,7 +360,7 @@ export function Setup({ hostname, onDone }: { hostname: string; onDone: (m: Me) 
                   try { sessionStorage.setItem("strata-sysdisk-wizard", sysPlace); } catch { /* private mode */ }
                   window.history.replaceState(null, "", "/storage/disks");
                 }
-                onDone(me);
+                onDone({ ...me, setup: undefined });
               }}>{tr("Open StrataOS")}</Button>)}
             </>
           )}

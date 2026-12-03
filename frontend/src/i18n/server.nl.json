@@ -4018,5 +4018,8 @@
  "Le serveur SSH {0} est injoignable : vérifiez l'adresse et le réseau.": "De SSH-server {0} is onbereikbaar: controleer het adres en het netwerk.",
  "Le nom {0} est inconnu : vérifiez l'adresse du serveur SSH.": "De naam {0} is onbekend: controleer het adres van de SSH-server.",
  "Le serveur SSH {0} a refusé la connexion de {1} : vérifiez le nom d'utilisateur et le mot de passe.": "De SSH-server {0} weigerde de aanmelding van {1}: controleer de gebruikersnaam en het wachtwoord.",
- "Le serveur SSH {0} a refusé la clé de StrataOS : ajoutez la clé publique de StrataOS à ~/.ssh/authorized_keys de {1} sur ce serveur.": "De SSH-server {0} weigerde de StrataOS-sleutel: voeg de publieke sleutel van StrataOS toe aan ~/.ssh/authorized_keys van {1} op die server."
+ "Le serveur SSH {0} a refusé la clé de StrataOS : ajoutez la clé publique de StrataOS à ~/.ssh/authorized_keys de {1} sur ce serveur.": "De SSH-server {0} weigerde de StrataOS-sleutel: voeg de publieke sleutel van StrataOS toe aan ~/.ssh/authorized_keys van {1} op die server.",
+ "étape de configuration invalide": "ongeldige installatiestap",
+ "chemin de volume invalide": "ongeldig volumepad",
+ "Configuration initiale reportée": "Eerste installatie uitgesteld"
 }

@@ -5672,5 +5672,9 @@
  "Add these lines to the environment of the Linkding service (Compose stacks → edit), then redeploy:": "将以下几行添加到 Linkding 服务的环境中（Compose 堆栈 → 编辑），然后重新部署：",
  "In Forgejo: Site administration → Identity & access → Authentication sources → Add authentication source:": "在 Forgejo 中：站点管理 → 身份与访问 → 认证源 → 添加认证源：",
  "https://…/catalog.json, a Git repository (https://…/repo.git, git+https://…#branch, or its GitHub page), a Portainer template list (templates.json, its raw file or GitHub page), a CasaOS AppStore repository or its .zip archive, or a ZimaOS store (the folder of its index.json).": "https://…/catalog.json、Git 仓库（https://…/repo.git、git+https://…#branch 或其 GitHub 页面）、Portainer 模板列表（templates.json、其原始文件或 GitHub 页面）、CasaOS AppStore 仓库或其 .zip 压缩包，或 ZimaOS 商店（其 index.json 所在文件夹）。",
- "Technical details": "技术详情"
+ "Technical details": "技术详情",
+ "Set up later": "稍后设置",
+ "Finish setting up your NAS": "完成 NAS 的设置",
+ "No storage yet: choose the disks to use, then the shared folders and the alerts. It takes a few minutes.": "尚无存储：请选择要使用的磁盘，然后设置共享文件夹和警报。只需几分钟。",
+ "Finish setting up": "完成设置"
 }

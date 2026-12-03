@@ -4018,5 +4018,8 @@
  "Le serveur SSH {0} est injoignable : vérifiez l'adresse et le réseau.": "Não é possível alcançar o servidor SSH {0}: verifique o endereço e a rede.",
  "Le nom {0} est inconnu : vérifiez l'adresse du serveur SSH.": "O nome {0} é desconhecido: verifique o endereço do servidor SSH.",
  "Le serveur SSH {0} a refusé la connexion de {1} : vérifiez le nom d'utilisateur et le mot de passe.": "O servidor SSH {0} recusou o login de {1}: verifique o nome de usuário e a senha.",
- "Le serveur SSH {0} a refusé la clé de StrataOS : ajoutez la clé publique de StrataOS à ~/.ssh/authorized_keys de {1} sur ce serveur.": "O servidor SSH {0} recusou a chave do StrataOS: adicione a chave pública do StrataOS a ~/.ssh/authorized_keys de {1} nesse servidor."
+ "Le serveur SSH {0} a refusé la clé de StrataOS : ajoutez la clé publique de StrataOS à ~/.ssh/authorized_keys de {1} sur ce serveur.": "O servidor SSH {0} recusou a chave do StrataOS: adicione a chave pública do StrataOS a ~/.ssh/authorized_keys de {1} nesse servidor.",
+ "étape de configuration invalide": "etapa de configuração inválida",
+ "chemin de volume invalide": "caminho de volume inválido",
+ "Configuration initiale reportée": "Configuração inicial adiada"
 }

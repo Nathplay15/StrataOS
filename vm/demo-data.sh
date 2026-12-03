@@ -27,6 +27,8 @@ dev() { c GET /api/storage/disks | py "print([x['path'] for x in d if x['serial'
 
 echo ">> Setup"
 c POST /api/setup -d "{\"username\":\"$ADMIN_USER\",\"password\":\"$ADMIN_PASS\",\"fullName\":\"Alex Martin\",\"hostname\":\"strata-home\"}" >/dev/null
+# The rest is done by this script: the wizard would otherwise open again.
+c PUT /api/setup/progress -d '{"step":5,"done":true}' >/dev/null
 
 echo ">> Storage"
 job "$(c POST /api/storage/volumes -d '{"name":"data","fsType":"btrfs","devices":["'"$(dev STRATA-HDD-1)"'","'"$(dev STRATA-HDD-2)"'"],"dataProfile":"raid1","compression":true}')"

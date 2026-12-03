@@ -1,15 +1,33 @@
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, AppWindow, Box, Container, Cpu, Database, HardDrive, Package, Share2, Thermometer, XCircle } from "lucide-react";
+import { AlertTriangle, AppWindow, Box, Container, Cpu, Database, HardDrive, Package, Share2, Sparkles, Thermometer, XCircle } from "lucide-react";
 import { AppLink } from "../components/AppLink";
 import { api } from "../lib/api";
-import type { Me, Overview, Stack, SystemInfo } from "../lib/types";
+import type { Me, Overview, SetupState, Stack, SystemInfo } from "../lib/types";
 import { bytes, duration, pct, rate } from "../lib/format";
-import { Card, Empty, Health, PageHeader, Progress, Spinner, Stat } from "../components/ui";
+import { Button, Card, Empty, Health, PageHeader, Progress, Spinner, Stat, useUI } from "../components/ui";
 import { AreaChart, Ring } from "../components/charts";
 import { tr, srv } from "../lib/i18n";
 import { ReplaceLink } from "./storage/ReplaceDisk";
 import { UpdateBadge, useDockerUpdates } from "./docker/updates";
 import { fetchStats } from "../lib/stats";
+
+/** The first-run wizard was postponed and there is no data volume yet:
+ *  one button opens it again where it stopped. */
+function FinishSetup() {
+  const { toast } = useUI();
+  const resume = () => api.put<SetupState>("/api/setup/progress", { postponed: false })
+    .then((x) => window.dispatchEvent(new CustomEvent("strata:setup", { detail: x })), (e: Error) => toast(e.message, "error"));
+  return (
+    <div className="card mb-5 flex flex-wrap items-center gap-3 px-5 py-4">
+      <Sparkles size={20} className="shrink-0 text-accent" />
+      <div className="min-w-0 flex-1">
+        <div className="text-[14px] font-medium">{tr("Finish setting up your NAS")}</div>
+        <div className="text-muted text-[12.5px]">{tr("No storage yet: choose the disks to use, then the shared folders and the alerts. It takes a few minutes.")}</div>
+      </div>
+      <Button variant="primary" onClick={resume}>{tr("Finish setting up")}</Button>
+    </div>
+  );
+}
 
 export default function Dashboard({ me }: { me: Me }) {
   const info = useQuery({ queryKey: ["sysinfo"], queryFn: () => api.get<SystemInfo>("/api/system/info"), refetchInterval: 30000 });
@@ -37,6 +55,8 @@ export default function Dashboard({ me }: { me: Me }) {
           ))}
         </div>
       )}
+
+      {me.role === "admin" && me.setup?.postponed && o && o.volumes.length === 0 && <FinishSetup />}
 
       <div className="@container"><div className="mb-5 grid gap-4 @xl:grid-cols-2 @4xl:grid-cols-4">
         <Stat label={tr("Disks")} value={o?.disks ?? "—"} sub={tr("{0} RAID · {1} ZFS pool", o?.raids ?? 0, o?.pools ?? 0)} icon={<HardDrive size={20} />} />

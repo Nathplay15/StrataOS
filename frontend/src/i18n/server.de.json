@@ -4018,5 +4018,8 @@
  "Le serveur SSH {0} est injoignable : vérifiez l'adresse et le réseau.": "Der SSH-Server {0} ist nicht erreichbar: Prüfen Sie die Adresse und das Netzwerk.",
  "Le nom {0} est inconnu : vérifiez l'adresse du serveur SSH.": "Der Name {0} ist unbekannt: Prüfen Sie die Adresse des SSH-Servers.",
  "Le serveur SSH {0} a refusé la connexion de {1} : vérifiez le nom d'utilisateur et le mot de passe.": "Der SSH-Server {0} hat die Anmeldung von {1} abgelehnt: Prüfen Sie den Benutzernamen und das Passwort.",
- "Le serveur SSH {0} a refusé la clé de StrataOS : ajoutez la clé publique de StrataOS à ~/.ssh/authorized_keys de {1} sur ce serveur.": "Der SSH-Server {0} hat den StrataOS-Schlüssel abgelehnt: Fügen Sie den öffentlichen Schlüssel von StrataOS zu ~/.ssh/authorized_keys von {1} auf diesem Server hinzu."
+ "Le serveur SSH {0} a refusé la clé de StrataOS : ajoutez la clé publique de StrataOS à ~/.ssh/authorized_keys de {1} sur ce serveur.": "Der SSH-Server {0} hat den StrataOS-Schlüssel abgelehnt: Fügen Sie den öffentlichen Schlüssel von StrataOS zu ~/.ssh/authorized_keys von {1} auf diesem Server hinzu.",
+ "étape de configuration invalide": "ungültiger Einrichtungsschritt",
+ "chemin de volume invalide": "ungültiger Volume-Pfad",
+ "Configuration initiale reportée": "Ersteinrichtung verschoben"
 }

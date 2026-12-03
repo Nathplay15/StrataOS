@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { api, ApiError } from "./lib/api";
-import type { Me } from "./lib/types";
+import type { Me, SetupState } from "./lib/types";
 import { JobsProvider } from "./lib/jobs";
 import { Spinner, UIProvider } from "./components/ui";
 import { Layout } from "./components/Layout";
@@ -102,6 +102,12 @@ function Root() {
     window.addEventListener("strata:unauthorized", h);
     return () => window.removeEventListener("strata:unauthorized", h);
   }, []);
+  // "Finish setting up" (Overview): the wizard opens again.
+  useEffect(() => {
+    const h = (e: Event) => setMe((m) => (m ? { ...m, setup: (e as CustomEvent<SetupState>).detail } : m));
+    window.addEventListener("strata:setup", h);
+    return () => window.removeEventListener("strata:setup", h);
+  }, []);
 
   if (setup.isLoading || (setup.data?.needed === false && meQ.isLoading)) return <Splash label={tr("Connecting to the NAS…")} />;
   if (setup.error) return <div className="p-10 text-center text-danger">{tr("Unable to reach the StrataOS server.")}</div>;
@@ -110,6 +116,9 @@ function Root() {
   // An app signing in with the NAS (sso.go): its own page, signed in or not.
   if (location.pathname.startsWith("/sso/")) return <Suspense fallback={<Splash label={tr("Connecting to the NAS…")} />}><SSOFlow hostname={hostname} me={me} onLogin={setMe} /></Suspense>;
   if (!me) return <Login hostname={hostname} onLogin={(m) => { setMe(m); qc.invalidateQueries(); }} />;
+  // The wizard was left after the account (reload, closed tab): it opens
+  // again where it stands until it is finished or postponed.
+  if (me.role === "admin" && me.setup && !me.setup.done && !me.setup.postponed) return <Setup hostname={hostname} account={me} resume={me.setup} onDone={(m) => { setMe(m); qc.invalidateQueries(); }} />;
   if (desktop) {
     return (
       <JobsProvider>
