@@ -3,6 +3,13 @@
 # vm/e2e-test.sh or vm/e2e-section.sh).
 
 section "Uploads picked up by the video library and Photos"
+# The smoke run has no photo folder yet: choosing one installs the picture
+# tools by itself (no "Install" button any more), then indexes.
+PF_OLD=$(c GET /api/photos | py 'print(json.dumps(d.get("folders") or []))')
+if [ "$PF_OLD" = "[]" ]; then
+  check "first photo folder: tools installed, then indexed" "$(job "$(c PUT /api/photos/settings -d "{\"folders\":[\"$P\"]}")")" "success"
+  check "picture tools present" "$(c GET /api/photos | py 'print(d["installed"], d["preparing"])')" "True False"
+fi
 vm 'sudo ffmpeg -loglevel error -y -f lavfi -i testsrc=size=320x240 -frames:v 1 /tmp/e2e-upload.jpg' && vm 'cat /tmp/e2e-upload.jpg' > "$TMP/e2e-upload.jpg"
 printf 'x' > "$TMP/film.mkv"
 check "photo uploaded" "$(curl -s -b "$J" -H 'X-Strata: 1' -F "file=@$TMP/e2e-upload.jpg;filename=e2e-upload-b3.jpg" "$B/api/files/upload?path=$P&keep=1")" '"uploaded":1'
@@ -17,6 +24,7 @@ check "upload left the file as sent" "$(vm "sudo cat '$P/E2E Upload Film (2001).
 check "import folders named by their share" "$(c GET /api/photos | py 'print([f["name"] for f in d["importTo"]], any(f["name"].startswith("/") for f in d["importTo"]))')" "False"
 check "user import folders" "$(u GET /api/photos | py 'print("importTo" in d)')" "True"
 c POST /api/files/delete -d "{\"paths\":[\"$P/e2e-upload-b3.jpg\",\"$P/E2E Upload Film (2001).mkv\"]}" >/dev/null
+[ "$PF_OLD" = "[]" ] && c PUT /api/photos/settings -d '{"folders":[]}' >/dev/null
 
 section "First backup"
 check "backup onto its own disks refused" "$(c POST /api/backups -d '{"name":"b3 same","kind":"rsync","sources":["/srv/strata/main/Photos"],"destType":"local","destPath":"/srv/strata/main/b3-copy","cron":"","enabled":true}')" "same disks as Photos"
