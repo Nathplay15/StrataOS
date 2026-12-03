@@ -280,8 +280,8 @@ export function CinemaTab({ admin }: { admin: boolean }) {
   const delProf = useAction((id: string) => api.del(`/api/cinema/profiles/${id}`), { success: tr("Profile deleted"), onDone: () => { qc.invalidateQueries({ queryKey: ["cinema-profiles"] }); } });
   const lists = useQuery({ queryKey: ["cinema-lists"], queryFn: () => api.get<WatchList[]>("/api/cinema/lists"), refetchInterval: 30000 });
   const [listSel, setListSel] = useState<WatchList | null>(null);
-  const [newList, setNewList] = useState<string | null>("");
-  const mkList = useAction(() => api.post("/api/cinema/lists", { name: newList ?? "" }), { success: tr("List created"), onDone: () => { setNewList(""); qc.invalidateQueries({ queryKey: ["cinema-lists"] }); } });
+  const [newList, setNewList] = useState<string | null>(null);
+  const mkList = useAction(() => api.post("/api/cinema/lists", { name: newList ?? "" }), { success: tr("List created"), onDone: () => { setNewList(null); qc.invalidateQueries({ queryKey: ["cinema-lists"] }); } });
   const saveList = useAction((l: { id: string; body: object }) => api.put(`/api/cinema/lists/${l.id}`, l.body), { success: tr("List saved"), onDone: () => qc.invalidateQueries({ queryKey: ["cinema-lists"] }) });
   const delList = useAction((id: string) => api.del(`/api/cinema/lists/${id}`), { success: tr("List deleted"), onDone: () => { setListSel(null); qc.invalidateQueries({ queryKey: ["cinema-lists"] }); } });
   const night = useQuery({ queryKey: ["media-night"], queryFn: () => api.get<{ enabled: boolean; from: number; to: number; maxVolume: number; brightness: number }>("/api/media/night"), staleTime: 60000 });
@@ -474,7 +474,7 @@ export function CinemaTab({ admin }: { admin: boolean }) {
           <div className="mt-6">
             <div className="mb-2 flex flex-wrap items-center gap-2">
               <span className="text-[13px] font-medium text-muted">{tr("Watch together")}</span>
-              <Button size="sm" variant="ghost" icon={<ListPlus size={14} />} onClick={() => setNewList(" ")}>{tr("New list")}</Button>
+              <Button size="sm" variant="ghost" icon={<ListPlus size={14} />} onClick={() => setNewList("")}>{tr("New list")}</Button>
             </div>
             {!lists.data?.length ? (
               <div className="text-[12.5px] text-muted">{tr("No list yet: create one and share it with other accounts.")}</div>
