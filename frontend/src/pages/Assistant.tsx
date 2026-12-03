@@ -162,11 +162,11 @@ export default function Assistant() {
 
   const send = async (preset?: string) => {
     const q = (preset ?? text).trim();
-    if (!q || busy || !config.data?.enabled) return;
+    if (!q || busy || !current) return;
     setText("");
     setError(null);
     const next = [...messages, { role: "user" as const, content: q }];
-    await runStream("/api/assistant/chat/stream", { messages: next, conversationId: convId ?? undefined, provider: provider || undefined, model: model || undefined }, next);
+    await runStream("/api/assistant/chat/stream", { messages: next, conversationId: convId ?? undefined, provider: provider || (current && !current.default ? current.id : undefined), model: model || undefined }, next);
   };
 
   const newConversation = () => { setMessages([]); setActions([]); setConvId(null); setError(null); setProvider(""); setModel(""); };
@@ -262,7 +262,7 @@ export default function Assistant() {
           ))}
         </div>
       )}
-      {!config.data?.enabled ? (
+      {!current ? (
         <Notice tone="warn">{tr("The assistant is not configured: an administrator must set an API endpoint in Settings.")}</Notice>
       ) : (
         <div className="flex min-h-64 flex-1 flex-col rounded-2xl border border-line bg-panel">

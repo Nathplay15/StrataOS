@@ -110,7 +110,7 @@ fun AssistantScreen(accountAction: @Composable () -> Unit) {
         busy = true
         scope.launch {
             try {
-                val r = withContext(Dispatchers.IO) { api().assistantChat(sent, convId, provider, model) }
+                val r = withContext(Dispatchers.IO) { api().assistantChat(sent, convId, provider.ifEmpty { readyProvider(cfg) }, model) }
                 convId = r.conversationId
                 msgs = msgs + AssistantMsg("assistant", r.reply.ifEmpty { "…" })
                 pending = r.actions.firstOrNull()
@@ -132,7 +132,7 @@ fun AssistantScreen(accountAction: @Composable () -> Unit) {
             },
         )
         when (val c = cfg.state) {
-            is Loaded.Ok -> if (!c.value.enabled) {
+            is Loaded.Ok -> if (!c.value.enabled && c.value.providers.none { it.ready }) {
                 EmptyState(Icons.Default.AutoAwesome, stringResource(R.string.a_assistant_disabled))
             } else {
                 val list = rememberLazyListState()
@@ -265,7 +265,7 @@ private fun HistoryDialog(onDismiss: () -> Unit, onOpen: (AssistantConversation)
 @Composable
 private fun AiPicker(cfg: AssistantConfig, provider: String, model: String, enabled: Boolean, onPick: (String, String) -> Unit) {
     val ready = cfg.providers.filter { it.ready }
-    val cur = ready.firstOrNull { it.id == provider.ifEmpty { cfg.default } } ?: ready.firstOrNull { it.default } ?: return
+    val cur = ready.firstOrNull { it.id == provider.ifEmpty { cfg.default } } ?: ready.firstOrNull { it.default } ?: ready.firstOrNull() ?: return
     // Only an administrator may list and choose the models (403 otherwise).
     val models = rememberLoad(cur.id) { runCatching { api().assistantModels(cur.id).models }.getOrNull() }
     val list = (models.state as? Loaded.Ok)?.value
@@ -280,4 +280,11 @@ private fun AiPicker(cfg: AssistantConfig, provider: String, model: String, enab
             Choice(stringResource(R.string.set_model), options, shown, { onPick(provider, if (it == cur.model) "" else it) }, Modifier.weight(1f), enabled = enabled)
         }
     }
+}
+
+/** A ready provider to use when the default one is not ready ("" = the default). */
+private fun readyProvider(cfg: io.github.nathplay15.strataos.ui.Load<AssistantConfig>): String {
+    val c = (cfg.state as? Loaded.Ok)?.value ?: return ""
+    if (c.providers.any { it.default && it.ready }) return ""
+    return c.providers.firstOrNull { it.ready }?.id ?: ""
 }
