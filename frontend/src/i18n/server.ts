@@ -4128,4 +4128,5 @@ export const serverTexts: [string, string][] = [
   ["Installation des outils d'images (libvips, ffmpeg), une seule fois", "Installing the picture tools (libvips, ffmpeg), once"],
   ["La destination est sur les mêmes disques que {0} : si ces disques tombent en panne, la sauvegarde est perdue avec les données. Choisissez un disque USB, un autre NAS ou le cloud.", "The destination is on the same disks as {0}: if these disks fail, the backup is lost with the data. Choose a USB disk, another NAS or the cloud."],
   ["Nom invalide : jusqu'à 63 lettres, chiffres, espaces, points, - ou _, en commençant par une lettre ou un chiffre (global, homes et printers sont réservés).", "Invalid name: up to 63 letters, digits, spaces, dots, - or _, starting with a letter or a digit (global, homes and printers are reserved)."],
+  ["Nom {0} invalide : lettres minuscules sans accents, chiffres, - ou _, en commençant par une lettre ou _, sans espaces, 32 caractères au plus", "invalid name {0}: lowercase letters without accents, digits, - or _, starting with a letter or _, no spaces, 32 characters at most"],
 ];

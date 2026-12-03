@@ -4052,5 +4052,6 @@
  "Un mot de passe peut être deviné par force brute via SSH, l'accès en ligne de commande pour les experts. Si personne ne l'utilise, désactivez-le : l'interface web et son terminal continuent de marcher. Le blocage d'adresses ralentit les essais.": "密码可能通过 SSH（供专家使用的命令行访问）被暴力破解。如果没有人使用它，请将其关闭：网页界面及其终端仍可正常使用。地址封锁会减缓猜测。",
  "Installation des outils d'images (libvips, ffmpeg), une seule fois": "正在安装图片工具（libvips、ffmpeg），仅需一次",
  "La destination est sur les mêmes disques que {0} : si ces disques tombent en panne, la sauvegarde est perdue avec les données. Choisissez un disque USB, un autre NAS ou le cloud.": "目标与 {0} 位于相同的磁盘上：如果这些磁盘损坏，备份会和数据一起丢失。请选择 USB 磁盘、另一台 NAS 或云端。",
- "Nom invalide : jusqu'à 63 lettres, chiffres, espaces, points, - ou _, en commençant par une lettre ou un chiffre (global, homes et printers sont réservés).": "名称无效：最多 63 个字母、数字、空格、点、- 或 _，并以字母或数字开头（global、homes 和 printers 为保留名称）。"
+ "Nom invalide : jusqu'à 63 lettres, chiffres, espaces, points, - ou _, en commençant par une lettre ou un chiffre (global, homes et printers sont réservés).": "名称无效：最多 63 个字母、数字、空格、点、- 或 _，并以字母或数字开头（global、homes 和 printers 为保留名称）。",
+ "Nom {0} invalide : lettres minuscules sans accents, chiffres, - ou _, en commençant par une lettre ou _, sans espaces, 32 caractères au plus": "名称 {0} 无效：小写字母（不带重音）、数字、- 或 _，以字母或 _ 开头，不能有空格，最多 32 个字符"
 }

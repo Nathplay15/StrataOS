@@ -9,25 +9,49 @@ import { Badge, Button, Card, Checkbox, Empty, ErrorBox, Field, Input, Modal, No
 import { tr } from "../lib/i18n";
 import { useIntent } from "../lib/intent";
 import { AdminDevices } from "../components/AdminDevices";
+import { AdvancedOptions } from "../components/AdvancedOptions";
 
 type Form = { source?: string; username: string; fullName: string; email: string; role: "admin" | "user"; password: string; groups: string[]; ssh: boolean; docker: boolean; disabled: boolean };
 
-function UserModal({ user, groups, onClose }: { user: User | null; groups: Group[]; onClose: () => void }) {
+// The login name rule of the server (accounts.nameRe).
+const loginOK = (n: string) => /^[a-z_][a-z0-9_-]{0,31}$/.test(n);
+
+/** A login name proposed from the full name: the first name without
+ * accents, in lowercase ("Élodie Martin" → "elodie"), then with the
+ * initial of the last name or the whole name when it is taken. */
+export function suggestLogin(fullName: string, taken: string[]): string {
+  const words = fullName.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 _-]+/g, " ").split(/\s+/).filter(Boolean);
+  if (!words.length) return "";
+  const clean = (x: string) => x.replace(/^[^a-z_]+/, "").slice(0, 32);
+  const tries = [words[0], words.length > 1 ? `${words[0]}-${words[words.length - 1][0]}` : "", words.join("-")].map(clean).filter(Boolean);
+  if (!tries.length) return "";
+  for (const t of tries) if (loginOK(t) && !taken.includes(t)) return t;
+  for (let i = 2; i < 100; i++) if (!taken.includes(`${tries[0]}${i}`)) return `${tries[0]}${i}`;
+  return tries[0] ?? "";
+}
+
+function UserModal({ user, groups, taken, onClose }: { user: User | null; groups: Group[]; taken: string[]; onClose: () => void }) {
   const editing = !!user;
   const [f, setF] = useState<Form>(user ? { ...user, password: "" } : { username: "", fullName: "", email: "", role: "user", password: "", groups: [], ssh: false, docker: false, disabled: false });
+  // The login follows the full name until it is typed by hand.
+  const [loginTyped, setLoginTyped] = useState(editing);
+  const [lowered, setLowered] = useState(false);
+  const loginBad = !editing && !!f.username && !loginOK(f.username);
   const save = useAction(() => (editing ? api.put(`/api/users/${encodeURIComponent(user!.username)}`, f) : api.post("/api/users", f)), { success: editing ? tr("User updated") : tr("User created"), onDone: onClose });
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((p) => ({ ...p, [k]: v }));
   return (
     <Modal open onClose={onClose} title={editing ? tr("Edit {0}", user!.username) : tr("New user")} footer={<>
       <Button onClick={onClose}>{tr("Cancel")}</Button>
-      <Button variant="primary" loading={save.isPending} disabled={!f.username || (!editing && f.password.length < 8)} onClick={() => save.mutate()}>{editing ? tr("Save") : tr("Create")}</Button>
+      <Button variant="primary" loading={save.isPending} disabled={!f.username || loginBad || (!editing && f.password.length < 8)} onClick={() => save.mutate()}>{editing ? tr("Save") : tr("Create")}</Button>
     </>}>
       <div className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={tr("Username")}><Input value={f.username} disabled={editing} onChange={(e) => set("username", e.target.value.toLowerCase())} /></Field>
-          <Field label={tr("Full name")}><Input value={f.fullName} onChange={(e) => set("fullName", e.target.value)} /></Field>
+          <Field label={tr("Full name")}><Input value={f.fullName} onChange={(e) => { const v = e.target.value; setF((p) => ({ ...p, fullName: v, username: loginTyped ? p.username : suggestLogin(v, taken) })); }} /></Field>
+          <Field label={tr("Login name")} hint={editing ? undefined : <span className={loginBad ? "text-danger" : undefined}>{lowered && !loginBad ? tr("Written in lowercase: login names use lowercase letters.") + " " : ""}{tr("Lowercase letters without accents, digits, - or _, no spaces. Used to sign in.")}</span>}>
+            <Input value={f.username} disabled={editing} onChange={(e) => { const v = e.target.value; setLoginTyped(true); setLowered(v !== v.toLowerCase()); set("username", v.toLowerCase()); }} />
+          </Field>
           <Field label="E-mail"><Input type="email" value={f.email} onChange={(e) => set("email", e.target.value)} /></Field>
-          <Field label={tr("Role")}>
+          <Field label={tr("Role")} hint={f.role === "admin" ? tr("Manages the whole NAS: storage, folders, accounts, settings.") : tr("Uses the folders and apps they are given.")}>
             <Select value={f.role} onChange={(e) => set("role", e.target.value as Form["role"])}>
               <option value="user">{tr("User")}</option>
               <option value="admin">{tr("Administrator")}</option>
@@ -53,11 +77,13 @@ function UserModal({ user, groups, onClose }: { user: User | null; groups: Group
             <QuotaEditor user={user!.username} />
           </div>
         )}
-        <div className="space-y-3 rounded-xl border border-line p-4">
-          {!f.source && <Switch checked={f.ssh} onChange={(v) => set("ssh", v)} label={tr("SSH access")} hint={tr("/bin/bash shell instead of nologin")} />}
-          {!f.source && <Switch checked={f.docker} onChange={(v) => set("docker", v)} label={tr("Docker access")} hint={tr("Member of the docker group (root equivalent!)")} />}
-          {editing && <Switch checked={f.disabled} onChange={(v) => set("disabled", v)} label={tr("Account disabled")} />}
-        </div>
+        {editing && <Switch checked={f.disabled} onChange={(v) => set("disabled", v)} label={tr("Account disabled")} hint={tr("The person can no longer sign in; files and settings are kept.")} />}
+        {!f.source && (
+          <AdvancedOptions open={editing && (f.ssh || f.docker)} summary={tr("Command line, containers")}>
+            <Switch checked={f.ssh} onChange={(v) => set("ssh", v)} label={tr("Command-line access (SSH)")} hint={tr("For experts: lets this person open a terminal on the NAS with their password. Not needed for files, photos or backups.")} />
+            <Switch checked={f.docker} onChange={(v) => set("docker", v)} label={tr("Can manage the containers (Docker)")} hint={tr("Gives full control of the NAS, like an administrator of the system: only for someone you fully trust.")} />
+          </AdvancedOptions>
+        )}
         <ErrorBox error={save.error} />
       </div>
     </Modal>
@@ -157,7 +183,7 @@ export default function Users({ me }: { me: Me }) {
                       <td>
                         <div className="flex items-center gap-3">
                           <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-accent to-accent-2 text-[12px] font-semibold text-white">{u.username[0].toUpperCase()}</span>
-                          <div><div className="font-medium">{u.username}{u.username === me.username && <span className="text-muted"> (vous)</span>}</div><div className="text-muted text-[12px]">{u.fullName || u.email}</div></div>
+                          <div><div className="font-medium">{u.username}{u.username === me.username && <span className="text-muted"> {tr("(you)")}</span>}</div><div className="text-muted text-[12px]">{u.fullName || u.email}</div></div>
                         </div>
                       </td>
                       <td>{u.role === "admin" ? <Badge tone="accent"><Shield size={11} /> {" "}{tr("Admin")}</Badge> : <Badge>{tr("User")}</Badge>}{u.disabled && <span className="ml-1"><Badge tone="danger">{tr("Disabled")}</Badge></span>}</td>
@@ -199,7 +225,7 @@ export default function Users({ me }: { me: Me }) {
           )}
         </Card>
       )}
-      {editUser !== undefined && <UserModal user={editUser} groups={userGroups} onClose={() => setEditUser(undefined)} />}
+      {editUser !== undefined && <UserModal user={editUser} groups={userGroups} taken={(users.data ?? []).map((u) => u.username)} onClose={() => setEditUser(undefined)} />}
       {editGroup !== undefined && <GroupModal group={editGroup} users={users.data ?? []} onClose={() => setEditGroup(undefined)} />}
     </div>
   );

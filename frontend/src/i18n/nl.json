@@ -5858,5 +5858,17 @@
  "iPhone and iPad: in the Files app, tap ⋯ → Connect to Server and paste the address. Android: in a file manager that can open network folders (SMB), add a network location with this address.": "iPhone en iPad: tik in de app Bestanden op ⋯ → Verbind met server en plak het adres. Android: voeg in een bestandsbeheerder die netwerkmappen (SMB) kan openen een netwerklocatie toe met dit adres.",
  "no access": "geen toegang",
  "read and write": "lezen en schrijven",
- "read only": "alleen lezen"
+ "read only": "alleen lezen",
+ "(you)": "(u)",
+ "Can manage the containers (Docker)": "Mag de containers beheren (Docker)",
+ "Command line, containers": "Opdrachtregel, containers",
+ "Command-line access (SSH)": "Toegang via de opdrachtregel (SSH)",
+ "For experts: lets this person open a terminal on the NAS with their password. Not needed for files, photos or backups.": "Voor experts: laat deze persoon met het eigen wachtwoord een terminal op de NAS openen. Niet nodig voor bestanden, foto's of back-ups.",
+ "Gives full control of the NAS, like an administrator of the system: only for someone you fully trust.": "Geeft volledige controle over de NAS, zoals een systeembeheerder: alleen voor iemand die u volledig vertrouwt.",
+ "Login name": "Aanmeldnaam",
+ "Lowercase letters without accents, digits, - or _, no spaces. Used to sign in.": "Kleine letters zonder accenten, cijfers, - of _, geen spaties. Dient om aan te melden.",
+ "Manages the whole NAS: storage, folders, accounts, settings.": "Beheert de hele NAS: opslag, mappen, accounts, instellingen.",
+ "The person can no longer sign in; files and settings are kept.": "De persoon kan niet meer aanmelden; bestanden en instellingen blijven bewaard.",
+ "Uses the folders and apps they are given.": "Gebruikt de mappen en apps die hij of zij krijgt.",
+ "Written in lowercase: login names use lowercase letters.": "In kleine letters geschreven: aanmeldnamen gebruiken kleine letters."
 }

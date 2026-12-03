@@ -5858,5 +5858,17 @@
  "iPhone and iPad: in the Files app, tap ⋯ → Connect to Server and paste the address. Android: in a file manager that can open network folders (SMB), add a network location with this address.": "iPhone et iPad : dans l'app Fichiers, touchez ⋯ → Se connecter au serveur et collez l'adresse. Android : dans un gestionnaire de fichiers qui ouvre les dossiers réseau (SMB), ajoutez un emplacement réseau avec cette adresse.",
  "no access": "aucun accès",
  "read and write": "lecture et écriture",
- "read only": "lecture seule"
+ "read only": "lecture seule",
+ "(you)": "(vous)",
+ "Can manage the containers (Docker)": "Peut gérer les conteneurs (Docker)",
+ "Command line, containers": "Ligne de commande, conteneurs",
+ "Command-line access (SSH)": "Accès en ligne de commande (SSH)",
+ "For experts: lets this person open a terminal on the NAS with their password. Not needed for files, photos or backups.": "Pour les experts : permet à cette personne d'ouvrir un terminal sur le NAS avec son mot de passe. Inutile pour les fichiers, les photos ou les sauvegardes.",
+ "Gives full control of the NAS, like an administrator of the system: only for someone you fully trust.": "Donne le contrôle total du NAS, comme un administrateur du système : seulement pour une personne en qui vous avez toute confiance.",
+ "Login name": "Identifiant de connexion",
+ "Lowercase letters without accents, digits, - or _, no spaces. Used to sign in.": "Lettres minuscules sans accents, chiffres, - ou _, sans espaces. Sert à se connecter.",
+ "Manages the whole NAS: storage, folders, accounts, settings.": "Gère tout le NAS : stockage, dossiers, comptes, paramètres.",
+ "The person can no longer sign in; files and settings are kept.": "La personne ne peut plus se connecter ; ses fichiers et réglages sont conservés.",
+ "Uses the folders and apps they are given.": "Utilise les dossiers et les applications qu'on lui donne.",
+ "Written in lowercase: login names use lowercase letters.": "Écrit en minuscules : les identifiants utilisent des lettres minuscules."
 }

@@ -5858,5 +5858,17 @@
  "iPhone and iPad: in the Files app, tap ⋯ → Connect to Server and paste the address. Android: in a file manager that can open network folders (SMB), add a network location with this address.": "iPhone e iPad: en la app Archivos, toque ⋯ → Conectarse al servidor y pegue la dirección. Android: en un gestor de archivos que abra carpetas de red (SMB), añada una ubicación de red con esta dirección.",
  "no access": "sin acceso",
  "read and write": "lectura y escritura",
- "read only": "solo lectura"
+ "read only": "solo lectura",
+ "(you)": "(usted)",
+ "Can manage the containers (Docker)": "Puede gestionar los contenedores (Docker)",
+ "Command line, containers": "Línea de comandos, contenedores",
+ "Command-line access (SSH)": "Acceso por línea de comandos (SSH)",
+ "For experts: lets this person open a terminal on the NAS with their password. Not needed for files, photos or backups.": "Para expertos: permite a esta persona abrir un terminal en el NAS con su contraseña. No hace falta para archivos, fotos ni copias de seguridad.",
+ "Gives full control of the NAS, like an administrator of the system: only for someone you fully trust.": "Da el control total del NAS, como un administrador del sistema: solo para alguien de total confianza.",
+ "Login name": "Nombre de inicio de sesión",
+ "Lowercase letters without accents, digits, - or _, no spaces. Used to sign in.": "Letras minúsculas sin tildes, cifras, - o _, sin espacios. Sirve para iniciar sesión.",
+ "Manages the whole NAS: storage, folders, accounts, settings.": "Gestiona todo el NAS: almacenamiento, carpetas, cuentas, ajustes.",
+ "The person can no longer sign in; files and settings are kept.": "La persona ya no puede iniciar sesión; sus archivos y ajustes se conservan.",
+ "Uses the folders and apps they are given.": "Usa las carpetas y aplicaciones que se le asignan.",
+ "Written in lowercase: login names use lowercase letters.": "Escrito en minúsculas: los nombres de inicio de sesión usan letras minúsculas."
 }

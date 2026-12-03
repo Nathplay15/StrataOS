@@ -5858,5 +5858,17 @@
  "iPhone and iPad: in the Files app, tap ⋯ → Connect to Server and paste the address. Android: in a file manager that can open network folders (SMB), add a network location with this address.": "iPhone 和 iPad：在“文件”App 中点击 ⋯ → 连接服务器，然后粘贴地址。Android：在能打开网络文件夹（SMB）的文件管理器中，用此地址添加网络位置。",
  "no access": "无权访问",
  "read and write": "读写",
- "read only": "只读"
+ "read only": "只读",
+ "(you)": "（您）",
+ "Can manage the containers (Docker)": "可以管理容器（Docker）",
+ "Command line, containers": "命令行、容器",
+ "Command-line access (SSH)": "命令行访问（SSH）",
+ "For experts: lets this person open a terminal on the NAS with their password. Not needed for files, photos or backups.": "供专业人士使用：允许此人用自己的密码在 NAS 上打开终端。使用文件、照片或备份时不需要。",
+ "Gives full control of the NAS, like an administrator of the system: only for someone you fully trust.": "会获得对 NAS 的完全控制，相当于系统管理员：仅限您完全信任的人。",
+ "Login name": "登录名",
+ "Lowercase letters without accents, digits, - or _, no spaces. Used to sign in.": "小写字母（不带重音）、数字、- 或 _，不能有空格。用于登录。",
+ "Manages the whole NAS: storage, folders, accounts, settings.": "管理整台 NAS：存储、文件夹、账户、设置。",
+ "The person can no longer sign in; files and settings are kept.": "此人将无法登录；文件和设置会保留。",
+ "Uses the folders and apps they are given.": "使用分配给其的文件夹和应用。",
+ "Written in lowercase: login names use lowercase letters.": "已转为小写：登录名使用小写字母。"
 }

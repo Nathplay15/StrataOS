@@ -32,3 +32,6 @@ check "accented share served by Samba" "$(vm 'sudo testparm -s 2>/dev/null | gre
 check "share name rule said" "$(c POST /api/shares -d '{"name":"Mes photos!","path":"/srv/strata/main/x","smb":true,"permissions":{}}')" "up to 63 letters"
 check "only the people picked" "$(vm "sudo getfacl -p '/srv/strata/main/Vidéos b3' 2>/dev/null | grep -E '^(group|user:alice)' | tr '\n' ' '")" "group::---"
 c DELETE "/api/shares/$(python3 -c 'import urllib.parse;print(urllib.parse.quote("Vidéos b3"))')" >/dev/null
+
+section "Users"
+check "login name rule said" "$(c POST /api/users -d '{"username":"alice martin","fullName":"Alice Martin","password":"Alice-Pass-1","role":"user","groups":[]}')" "no spaces"

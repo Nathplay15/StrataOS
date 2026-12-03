@@ -30,7 +30,7 @@ var reserved = map[string]bool{
 
 func ValidName(n string) error {
 	if !nameRe.MatchString(n) {
-		return fmt.Errorf("invalid name %q (lowercase letters, digits, - and _)", n)
+		return fmt.Errorf("invalid name %q: lowercase letters without accents, digits, - or _, starting with a letter or _, no spaces, 32 characters at most", n)
 	}
 	if reserved[n] {
 		return fmt.Errorf("%q is a reserved system name", n)
