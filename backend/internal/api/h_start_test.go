@@ -117,3 +117,20 @@ func TestAdvisorKey(t *testing.T) {
 		t.Error("security updates change not seen")
 	}
 }
+
+// A new NAS: updates installed automatically at 3 AM and address blocking
+// on, never blocking the local network.
+func TestNewNASDefaults(t *testing.T) {
+	var st store.State
+	newNASDefaults(&st)
+	u, g := st.Updates, st.Guard.Config
+	if u.Strata != store.UpdateInstall || u.Security != store.UpdateInstall || u.System != store.UpdateInstall || u.Containers != store.UpdateOff || u.Hour != 3 || u.Reboot {
+		t.Errorf("updates: %+v", u)
+	}
+	if !g.Enabled || !g.NeverLAN || g.MaxFailures != 5 || g.WindowMin != 10 || g.BlockMin != 60 {
+		t.Errorf("address blocking: %+v", g)
+	}
+	if err := g.Validate(); err != nil {
+		t.Error(err)
+	}
+}

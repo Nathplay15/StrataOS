@@ -5735,8 +5735,6 @@
  "To set up": "待设置",
  "Your NAS is ready": "您的 NAS 已准备就绪",
  "{0} of {1} steps done": "已完成 {0}/{1} 步",
- "Already on: security updates installed automatically at night, and addresses that keep guessing passwords blocked for an hour (never your local network).": "已开启：安全更新会在夜间自动安装，不断猜测密码的地址会被封锁一小时（从不封锁您的局域网）。",
- "Automatic security updates and address blocking": "自动安全更新和地址封锁",
  "To do to start well": "良好开端待办事项",
  "To do to start well ({0})": "良好开端待办事项（{0}）",
  "Turns SSH off. The web interface and its terminal keep working. Computers that sign in over SSH (command line, or a backup that another computer sends to this NAS over SSH) can no longer connect. You can turn SSH back on in Services.": "关闭 SSH。网页界面及其终端仍可正常使用。通过 SSH 登录的电脑（命令行，或另一台电脑通过 SSH 发送到此 NAS 的备份）将无法再连接。您可以在“服务”中重新开启 SSH。",
@@ -5758,5 +5756,15 @@
  "Your e-mail provider": "您的电子邮件服务商",
  "email smtp gmail mail alerts": "邮件 电子邮件 smtp gmail 警报",
  "simple mode advanced expert interface getting started": "简易模式 高级 专家 界面 入门",
- "{0} asks for an app password: create one in the security settings of your account (two-step verification must be on), then paste it here.": "{0} 需要应用专用密码：请在您账户的安全设置中创建一个（必须开启两步验证），然后粘贴到这里。"
+ "{0} asks for an app password: create one in the security settings of your account (two-step verification must be on), then paste it here.": "{0} 需要应用专用密码：请在您账户的安全设置中创建一个（必须开启两步验证），然后粘贴到这里。",
+ "Already on: updates installed automatically at night (StrataOS, security fixes and the system, after a restore point), and addresses that keep guessing passwords blocked for an hour (never your local network).": "已开启：更新会在夜间自动安装（StrataOS、安全修复和系统更新，安装前先创建还原点），不断猜测密码的地址会被封锁一小时（从不封锁您的局域网）。",
+ "Automatic updates and address blocking": "自动更新和地址封锁",
+ "Automatic updates turned off: you will be told when updates are available": "已关闭自动更新：有可用更新时会通知您",
+ "Each kind of update, the maintenance window, the update channel, Debian packages and release upgrade": "各类更新、维护时段、更新通道、Debian 软件包和版本升级",
+ "Install updates automatically (recommended)": "自动安装更新（推荐）",
+ "Next window: {0}": "下一个时段：{0}",
+ "See them under Advanced": "在“高级”中查看",
+ "StrataOS, the security fixes and the other system updates are installed at night, after a restore point. You are told when a restart is needed.": "StrataOS、安全修复和其他系统更新会在夜间安装，安装前先创建还原点。需要重启时会通知您。",
+ "Updates will be installed automatically": "更新将自动安装",
+ "Your own choices are in use for each kind of update.": "各类更新正在使用您自己的设置。"
 }

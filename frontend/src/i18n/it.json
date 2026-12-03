@@ -5735,8 +5735,6 @@
  "To set up": "Da configurare",
  "Your NAS is ready": "Il tuo NAS è pronto",
  "{0} of {1} steps done": "{0} passi su {1} fatti",
- "Already on: security updates installed automatically at night, and addresses that keep guessing passwords blocked for an hour (never your local network).": "Già attivo: gli aggiornamenti di sicurezza installati automaticamente di notte e gli indirizzi che continuano a indovinare le password bloccati per un'ora (mai la tua rete locale).",
- "Automatic security updates and address blocking": "Aggiornamenti di sicurezza automatici e blocco degli indirizzi",
  "To do to start well": "Da fare per iniziare bene",
  "To do to start well ({0})": "Da fare per iniziare bene ({0})",
  "Turns SSH off. The web interface and its terminal keep working. Computers that sign in over SSH (command line, or a backup that another computer sends to this NAS over SSH) can no longer connect. You can turn SSH back on in Services.": "Disattiva SSH. L'interfaccia web e il suo terminale continuano a funzionare. I computer che si collegano tramite SSH (riga di comando, o un backup che un altro computer invia a questo NAS tramite SSH) non potranno più collegarsi. Puoi riattivare SSH in Servizi.",
@@ -5758,5 +5756,15 @@
  "Your e-mail provider": "Il tuo provider di posta",
  "email smtp gmail mail alerts": "email posta smtp gmail avvisi",
  "simple mode advanced expert interface getting started": "modalità semplice avanzate esperto interfaccia primi passi",
- "{0} asks for an app password: create one in the security settings of your account (two-step verification must be on), then paste it here.": "{0} chiede una password per le app: creane una nelle impostazioni di sicurezza del tuo account (la verifica in due passaggi deve essere attiva), poi incollala qui."
+ "{0} asks for an app password: create one in the security settings of your account (two-step verification must be on), then paste it here.": "{0} chiede una password per le app: creane una nelle impostazioni di sicurezza del tuo account (la verifica in due passaggi deve essere attiva), poi incollala qui.",
+ "Already on: updates installed automatically at night (StrataOS, security fixes and the system, after a restore point), and addresses that keep guessing passwords blocked for an hour (never your local network).": "Già attivo: gli aggiornamenti installati automaticamente di notte (StrataOS, correzioni di sicurezza e sistema, dopo un punto di ripristino) e gli indirizzi che continuano a indovinare le password bloccati per un'ora (mai la tua rete locale).",
+ "Automatic updates and address blocking": "Aggiornamenti automatici e blocco degli indirizzi",
+ "Automatic updates turned off: you will be told when updates are available": "Aggiornamenti automatici disattivati: sarai avvisato quando ci saranno aggiornamenti disponibili",
+ "Each kind of update, the maintenance window, the update channel, Debian packages and release upgrade": "Ogni tipo di aggiornamento, la finestra di manutenzione, il canale di aggiornamento, i pacchetti Debian e l'aggiornamento di versione",
+ "Install updates automatically (recommended)": "Installa gli aggiornamenti automaticamente (consigliato)",
+ "Next window: {0}": "Prossima finestra: {0}",
+ "See them under Advanced": "Vederle in Avanzate",
+ "StrataOS, the security fixes and the other system updates are installed at night, after a restore point. You are told when a restart is needed.": "StrataOS, le correzioni di sicurezza e gli altri aggiornamenti di sistema vengono installati di notte, dopo un punto di ripristino. Sarai avvisato quando serve un riavvio.",
+ "Updates will be installed automatically": "Gli aggiornamenti verranno installati automaticamente",
+ "Your own choices are in use for each kind of update.": "Per ogni tipo di aggiornamento valgono le tue scelte."
 }

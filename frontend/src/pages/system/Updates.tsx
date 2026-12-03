@@ -1,10 +1,11 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarClock, CheckCircle2, Download, LifeBuoy, FlaskConical, History, Plus, RefreshCcw, Trash2, Undo2 } from "lucide-react";
+import { CalendarClock, CheckCircle2, ChevronRight, Download, LifeBuoy, FlaskConical, History, Plus, RefreshCcw, Trash2, Undo2 } from "lucide-react";
 import { api } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
 import { Badge, Button, Card, Empty, ErrorBox, Field, Notice, PageHeader, Select, Spinner, Switch, useUI } from "../../components/ui";
-import { dateTime } from "../../lib/format";
+import { cx, dateTime } from "../../lib/format";
+import { useUILevel } from "../../lib/uilevel";
 import { locale, tr } from "../../lib/i18n";
 import { RPiKernelCard } from "./RPiKernel";
 import { DistUpgradeCard } from "./DistUpgrade";
@@ -62,21 +63,37 @@ export default function Updates() {
   const refresh = useAction(() => api.post("/api/system/updates/refresh"));
   const upgrade = useAction(() => api.post("/api/system/updates/upgrade"));
   const security = data?.filter((u) => u.source.includes("security")).length ?? 0;
+  // The policies, the channel and the Debian details: open at once when
+  // every feature is shown (as before), folded in simple mode.
+  const ui = useUILevel();
+  const auto = useAutoUpdates();
+  const [advanced, setAdvanced] = useState<boolean | null>(null);
+  const open = advanced ?? ui.level === "advanced";
   return (
     <div>
-      <PageHeader title={tr("Updates")} subtitle={tr("Debian and StrataOS packages")} icon={<RefreshCcw size={20} />} actions={<>
-        <Button icon={<RefreshCcw size={15} />} loading={refresh.isPending} onClick={() => refresh.mutate()}>{tr("Search")}</Button>
-        <Button variant="primary" disabled={!data?.length} loading={upgrade.isPending} onClick={async () => { if (await confirm({ title: tr("Install updates?"), text: tr("{0} package(s) will be updated. Some services may restart.", data?.length) })) upgrade.mutate(); }}>{tr("Update all")}</Button>
-      </>} />
+      <PageHeader title={tr("Updates")} subtitle={tr("Debian and StrataOS packages")} icon={<RefreshCcw size={20} />} />
+      <SimpleAutoCard onAdvanced={() => setAdvanced(true)} />
       <StrataCard />
       <RPiKernelCard />
+      <div className="mt-5"><RestorePoints /></div>
+      <div className="mt-5 rounded-2xl border border-line">
+        <button type="button" className="flex w-full items-center gap-2 px-5 py-3.5 text-left text-[14px] font-medium" aria-expanded={open} onClick={() => setAdvanced(!open)}>
+          <ChevronRight size={16} className={cx("shrink-0 text-muted transition-transform", open && "rotate-90")} />
+          <span className="flex-1">{tr("Advanced")}</span>
+          <span className="text-muted text-[12px] font-normal">{tr("Each kind of update, the maintenance window, the update channel, Debian packages and release upgrade")}</span>
+        </button>
+        {open && <div className="border-t border-line p-4">
       <DistUpgradeCard />
       <div className="@container"><div className="mb-5 grid gap-5 @3xl:grid-cols-2">
         <ChannelCard />
-        <AutoUpdatesCard />
+        {/* Taken again when the switch above changed the policies. */}
+        <AutoUpdatesCard key={auto.data ? [auto.data.strata, auto.data.security, auto.data.system, auto.data.containers, auto.data.hour, auto.data.days.join()].join("|") : ""} />
       </div></div>
       <ErrorBox error={error} />
-      <Card pad={false} title={data ? tr("{0} update(s) available{1}", data.length, security ? tr(" including {0} security", security) : "") : undefined}>
+      <Card pad={false} title={data ? tr("{0} update(s) available{1}", data.length, security ? tr(" including {0} security", security) : "") : undefined} actions={<>
+        <Button size="sm" icon={<RefreshCcw size={14} />} loading={refresh.isPending} onClick={() => refresh.mutate()}>{tr("Search")}</Button>
+        <Button size="sm" variant="primary" disabled={!data?.length} loading={upgrade.isPending} onClick={async () => { if (await confirm({ title: tr("Install updates?"), text: tr("{0} package(s) will be updated. Some services may restart.", data?.length) })) upgrade.mutate(); }}>{tr("Update all")}</Button>
+      </>}>
         {isLoading ? <Spinner /> : !data?.length ? <Empty icon={<CheckCircle2 />} title={tr("The system is up to date")} text={tr("Click \"Search\" to refresh the package list.")} /> : (
           <div className="overflow-x-auto">
             <table className="table">
@@ -86,9 +103,35 @@ export default function Updates() {
           </div>
         )}
       </Card>
-      <div className="mt-5"><RestorePoints /></div>
+        </div>}
+      </div>
       <div className="mt-5"><SupportCard /></div>
     </div>
+  );
+}
+
+/** The one switch most people need: updates installed at night, after a restore point. */
+function SimpleAutoCard({ onAdvanced }: { onAdvanced: () => void }) {
+  const { data } = useAutoUpdates();
+  const save = useAction((on: boolean) => {
+    const d = data!;
+    const policy = on
+      ? { strata: "install", security: "install", system: "install" }
+      : { strata: "notify", security: "", system: "notify" };
+    // A first window at 3 AM; an existing window and the other choices stay.
+    const hour = on && !d.strata && !d.security && !d.system && !d.containers && d.hour === 0 && d.days.length === 0 ? 3 : d.hour;
+    return api.put("/api/system/updates/auto", { ...policy, containers: d.containers, days: d.days, hour, reboot: d.reboot }).then(() => on);
+  }, { success: (on: boolean) => (on ? tr("Updates will be installed automatically") : tr("Automatic updates turned off: you will be told when updates are available")) });
+  if (!data) return null;
+  const on = data.strata === "install" && data.security === "install" && data.system === "install";
+  const custom = !on && (!!data.strata || !!data.security || !!data.system) && !(data.strata === "notify" && !data.security && data.system === "notify");
+  return (
+    <Card className="mb-5" title={<span className="flex items-center gap-2"><CalendarClock size={16} className="text-accent" />{tr("Automatic updates")}</span>}>
+      <Switch checked={on} disabled={save.isPending} onChange={(v) => save.mutate(v)} label={tr("Install updates automatically (recommended)")}
+        hint={tr("StrataOS, the security fixes and the other system updates are installed at night, after a restore point. You are told when a restart is needed.")} />
+      {custom && <div className="mt-3"><Notice>{tr("Your own choices are in use for each kind of update.")}{" "}<button type="button" className="text-accent underline" onClick={onAdvanced}>{tr("See them under Advanced")}</button></Notice></div>}
+      {(on || custom) && data.nextWindow && <div className="mt-3 text-muted text-[12.5px]">{tr("Next window: {0}", dateTime(data.nextWindow))}</div>}
+    </Card>
   );
 }
 

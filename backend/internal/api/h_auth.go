@@ -16,14 +16,19 @@ import (
 )
 
 // newNASDefaults: the protections a new NAS starts with (an upgraded NAS
-// keeps its own settings): automatic Debian security updates in the
-// maintenance window (3 AM), and address blocking (5 failed sign-ins in 10
-// minutes block an address for an hour, never the local network).
+// keeps its own settings): updates installed automatically in the
+// maintenance window (3 AM, after a restore point): StrataOS, the Debian
+// security updates and the other system updates (the recommended switch of
+// the Updates page; containers and restarts stay off); and address
+// blocking (5 failed sign-ins in 10 minutes block an address for an hour,
+// never the local network).
 func newNASDefaults(st *store.State) {
-	if st.Updates.Security == store.UpdateOff && st.Updates.Hour == 0 && len(st.Updates.Days) == 0 {
+	if !st.Updates.Enabled() && st.Updates.Hour == 0 && len(st.Updates.Days) == 0 {
 		st.Updates.Hour = 3
 	}
+	st.Updates.Strata = store.UpdateInstall
 	st.Updates.Security = store.UpdateInstall
+	st.Updates.System = store.UpdateInstall
 	g := &st.Guard.Config
 	if !g.Enabled && g.MaxFailures == 0 {
 		g.NeverLAN = true

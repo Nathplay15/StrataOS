@@ -5735,8 +5735,6 @@
  "To set up": "In te stellen",
  "Your NAS is ready": "Uw NAS is klaar",
  "{0} of {1} steps done": "{0} van {1} stappen klaar",
- "Already on: security updates installed automatically at night, and addresses that keep guessing passwords blocked for an hour (never your local network).": "Al aan: beveiligingsupdates worden 's nachts automatisch geïnstalleerd, en adressen die wachtwoorden blijven raden worden een uur geblokkeerd (nooit uw lokale netwerk).",
- "Automatic security updates and address blocking": "Automatische beveiligingsupdates en adresblokkering",
  "To do to start well": "Te doen voor een goede start",
  "To do to start well ({0})": "Te doen voor een goede start ({0})",
  "Turns SSH off. The web interface and its terminal keep working. Computers that sign in over SSH (command line, or a backup that another computer sends to this NAS over SSH) can no longer connect. You can turn SSH back on in Services.": "Zet SSH uit. De webinterface en de terminal ervan blijven werken. Computers die via SSH inloggen (opdrachtregel, of een back-up die een andere computer via SSH naar deze NAS stuurt) kunnen geen verbinding meer maken. U kunt SSH weer aanzetten in Services.",
@@ -5758,5 +5756,15 @@
  "Your e-mail provider": "Uw e-mailprovider",
  "email smtp gmail mail alerts": "email e-mail smtp gmail mail meldingen",
  "simple mode advanced expert interface getting started": "eenvoudige modus geavanceerd expert interface aan de slag",
- "{0} asks for an app password: create one in the security settings of your account (two-step verification must be on), then paste it here.": "{0} vraagt om een app-wachtwoord: maak er een aan in de beveiligingsinstellingen van uw account (verificatie in twee stappen moet aan staan) en plak het hier."
+ "{0} asks for an app password: create one in the security settings of your account (two-step verification must be on), then paste it here.": "{0} vraagt om een app-wachtwoord: maak er een aan in de beveiligingsinstellingen van uw account (verificatie in twee stappen moet aan staan) en plak het hier.",
+ "Already on: updates installed automatically at night (StrataOS, security fixes and the system, after a restore point), and addresses that keep guessing passwords blocked for an hour (never your local network).": "Al aan: updates worden 's nachts automatisch geïnstalleerd (StrataOS, beveiligingsfixes en het systeem, na een herstelpunt), en adressen die wachtwoorden blijven raden worden een uur geblokkeerd (nooit uw lokale netwerk).",
+ "Automatic updates and address blocking": "Automatische updates en adresblokkering",
+ "Automatic updates turned off: you will be told when updates are available": "Automatische updates uitgezet: u krijgt een melding wanneer er updates beschikbaar zijn",
+ "Each kind of update, the maintenance window, the update channel, Debian packages and release upgrade": "Elk soort update, het onderhoudsvenster, het updatekanaal, Debian-pakketten en de release-upgrade",
+ "Install updates automatically (recommended)": "Updates automatisch installeren (aanbevolen)",
+ "Next window: {0}": "Volgend venster: {0}",
+ "See them under Advanced": "Bekijk ze onder Geavanceerd",
+ "StrataOS, the security fixes and the other system updates are installed at night, after a restore point. You are told when a restart is needed.": "StrataOS, de beveiligingsfixes en de andere systeemupdates worden 's nachts geïnstalleerd, na een herstelpunt. U krijgt een melding wanneer een herstart nodig is.",
+ "Updates will be installed automatically": "Updates worden automatisch geïnstalleerd",
+ "Your own choices are in use for each kind of update.": "Uw eigen keuzes gelden voor elk soort update."
 }
