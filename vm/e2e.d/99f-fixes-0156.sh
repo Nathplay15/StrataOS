@@ -62,10 +62,10 @@ check "ChatGPT device sign-in route exists (admin only)" "$(u POST /api/assistan
 # ---- Cinema: MP3 audio in MP4 is re-encoded (seeking on Android) ----
 MV=/srv/strata/main/Photos/e2e-0156
 if vm "command -v ffmpeg" >/dev/null; then
-  vm "sudo mkdir -p $MV && cd $MV && sudo ffmpeg -loglevel error -y -f lavfi -i testsrc=size=320x240:rate=25:duration=30 -f lavfi -i sine=f=440:sample_rate=48000:duration=30 -c:v libx264 -g 50 -pix_fmt yuv420p -c:a libmp3lame -ac 2 film-mp3.mp4 && sudo ffmpeg -loglevel error -y -i film-mp3.mp4 -map 0:v -map 0:a -c:v copy -c:a ac3 film-ac3.mkv && (sudo ffmpeg -loglevel error -y -i film-mp3.mp4 -map 0:v -map 0:a -c:v copy -c:a dca -strict -2 film-dts.mkv || true)"
+  vm "sudo mkdir -p $MV && sudo ffmpeg -loglevel error -y -f lavfi -i testsrc=size=320x240:rate=25:duration=30 -f lavfi -i sine=f=440:sample_rate=48000:duration=30 -c:v libx264 -g 50 -pix_fmt yuv420p -c:a libmp3lame -ac 2 $MV/film-mp3.mp4 && sudo ffmpeg -loglevel error -y -i $MV/film-mp3.mp4 -map 0:v -map 0:a -c:v copy -c:a ac3 $MV/film-ac3.mkv; sudo ffmpeg -loglevel error -y -i $MV/film-mp3.mp4 -map 0:v -map 0:a -c:v copy -c:a dca -strict -2 $MV/film-dts.mkv || true"
   check "MP4 with MP3: video copied, audio to AAC" "$(c GET "/api/files/probe?path=$MV/film-mp3.mp4" | py 'p=d["plan"]; print(p["mode"], p["copyVideo"], p["copyAudio"])')" "transcode True False"
   check "MKV with AC3: video copied, audio to AAC" "$(c GET "/api/files/probe?path=$MV/film-ac3.mkv" | py 'p=d["plan"]; print(p["mode"], p["copyVideo"], p["copyAudio"])')" "transcode True False"
-  if vm "test -s $MV/film-dts.mkv"; then
+  if vm "sudo test -s $MV/film-dts.mkv"; then
     check "MKV with DTS: video copied, audio to AAC" "$(c GET "/api/files/probe?path=$MV/film-dts.mkv" | py 'p=d["plan"]; print(p["mode"], p["copyVideo"], p["copyAudio"])')" "transcode True False"
   fi
   for f in film-mp3.mp4 film-ac3.mkv; do
