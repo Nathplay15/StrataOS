@@ -329,6 +329,16 @@ func (s *Server) runReplace(ctx context.Context, j *jobs.Job, id string, resume 
 	}
 	rec = s.updateReplace(id, func(x *store.DiskReplacement) { x.Phase, x.Finished = "done", time.Now() })
 	forgetBtrfsList()
+	if rec.Kind == "btrfs" { // its last step restored the second copy (btrfsFinish)
+		_ = s.store.Update(func(st *store.State) error {
+			for _, v := range st.Volumes {
+				if strings.EqualFold(v.UUID, group) {
+					v.DegradedSince = time.Time{}
+				}
+			}
+			return nil
+		})
+	}
 	msg := replacePull(rec)
 	j.Logf("%s", msg)
 	s.store.Log("info", "storage", rec.User, msg)

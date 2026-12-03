@@ -241,6 +241,7 @@ func (s *Server) mountDegradedAtBoot(v store.Volume) bool {
 		return false
 	}
 	forgetBtrfsList()
+	s.setDegradedSince(v.ID, time.Now())
 	msg := fmt.Sprintf("Volume %s was mounted in degraded mode at startup: a disk is missing (%s). Your data is intact, but new data has no second copy until the disk is replaced.", v.Name, missingNames(m))
 	s.store.Log("error", "health", "", msg)
 	s.notify("error", "Disk missing", msg)

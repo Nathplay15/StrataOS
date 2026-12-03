@@ -500,7 +500,7 @@ Updates → "Update StrataOS". Before each update, a **restore point** is create
 ## 21. Troubleshooting
 
 - **The interface doesn't respond**: check that the NAS is powered on and connected to the network; the machine's screen shows its address. After a wrong network setting, "Reset the network to DHCP" on that screen brings it back (section 2). From a console, `systemctl status strata` shows the state of the service.
-- **A disk is missing at startup**: the RAID array starts in degraded mode and an alert is sent; replace the disk.
+- **A disk is missing at startup**: the RAID array starts in degraded mode and an alert is sent; replace the disk. A Btrfs RAID 1 (or RAID 10, RAID 1C3/1C4) volume is mounted in degraded mode too, and new data then has a single copy. If the missing disk comes back (it was only unplugged), restart the NAS or mount the volume again: StrataOS gives the data written meanwhile its second copy again by itself (a "Restoring the second copy" task, then an event).
 - **A shared folder has disappeared**: it may be encrypted and locked, frozen by a trap file (Antivirus), or full (quota).
 - **Account blocked**: an administrator can unblock it in Antivirus (ransomware); a blocked address can be unblocked in Address blocking.
 - **No passkey button on the sign-in page**: open the NAS by its name over HTTPS, not by its IP address (see section 12).

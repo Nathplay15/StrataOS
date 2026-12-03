@@ -140,8 +140,12 @@ type Volume struct {
 	// while all are present, to name a missing one by its serial number.
 	Members []VolumeMember `json:"members,omitempty"`
 	// ManagedVG: the volume sits on an LVM group StrataOS made for it (SSD cache).
-	ManagedVG string    `json:"managedVg,omitempty"`
-	CreatedAt time.Time `json:"createdAt"`
+	ManagedVG string `json:"managedVg,omitempty"`
+	// DegradedSince: a Btrfs volume was in use with a disk missing since
+	// then (data written meanwhile has one copy); cleared once the second
+	// copy is restored (api/btrfs_resync.go).
+	DegradedSince time.Time `json:"degradedSince,omitzero"`
+	CreatedAt     time.Time `json:"createdAt"`
 }
 
 // VolumeMember is a device of a Btrfs volume as last seen.

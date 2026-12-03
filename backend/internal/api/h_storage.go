@@ -425,11 +425,20 @@ func (s *Server) storageRoutes() {
 					return nil, err
 				}
 				forgetBtrfsList()
+				if v.DegradedSince.IsZero() {
+					s.setDegradedSince(v.ID, time.Now())
+				}
 				s.audit(r, "storage", fmt.Sprintf("Volume %s mounted in degraded mode (%s missing)", v.Name, missingNames(m)))
 				return nil, nil
 			}
 		}
 		_, _, _, err = storage.MountExisting(v.Name, storage.FindByUUID(v.UUID))
+		if err == nil && v.FSType == "btrfs" && !v.DegradedSince.IsZero() {
+			// Mounted normally after a degraded period: the second copy of
+			// what was written meanwhile is restored now, not at the next check.
+			forgetBtrfsList()
+			go s.btrfsResync(btrfsList())
+		}
 		return nil, err
 	})
 	s.admin("DELETE /api/storage/volumes/{id}", func(r *http.Request) (any, error) {

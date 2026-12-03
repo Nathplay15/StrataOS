@@ -352,6 +352,7 @@ func (s *Server) healthWatcher() {
 		s.diskAlerts.Store(&weak)
 		forgetBtrfsList()
 		s.rememberBtrfsMembers(btrfsList())
+		s.btrfsResync(btrfsList())
 		s.recordHealthHistory(vols)
 		s.recordShareUsage(asleep)
 		if w := energy.PowerNow(); w > 0 { // consumption history, when the hardware reports it

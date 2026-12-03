@@ -4201,4 +4201,10 @@ export const serverTexts: [string, string][] = [
   ["avec une clé d'accès", "with a passkey"],
   ["avec une clé de sécurité", "with a security key"],
   ["avec l'authentification unique", "with single sign-on"],
+  ["Rétablissement de la deuxième copie sur {0}", "Restoring the second copy on {0}"],
+  ["Tous les disques de {0} sont de retour : les données écrites pendant l'absence de l'un d'eux retrouvent leur deuxième copie.", "All the disks of {0} are back: data written while one was missing gets its second copy again."],
+  ["Tous les disques de {0} sont de retour : les données écrites pendant l'absence d'un disque ont de nouveau leur deuxième copie.", "All the disks of {0} are back: the data written while a disk was missing has its second copy again."],
+  ["La deuxième copie des données écrites sur {0} pendant l'absence d'un disque n'a pas pu être rétablie : {1}. Nouvel essai dans quelques heures.", "The second copy of the data written on {0} while a disk was missing could not be restored: {1}. It is tried again in a few hours."],
+  ["Deuxième copie non rétablie", "Second copy not restored"],
+  ["Deuxième copie rétablie", "Second copy restored"],
 ];

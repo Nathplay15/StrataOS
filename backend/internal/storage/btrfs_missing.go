@@ -2,6 +2,7 @@ package storage
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -371,6 +372,32 @@ func (o ReplaceOp) btrfsPoll() (ReplaceStatus, error) {
 		st.Warning = "the copy reported write errors: run a scrub and check the disks"
 	}
 	return st, nil
+}
+
+// BtrfsBalanceRunning says whether a balance runs on a mounted filesystem.
+func BtrfsBalanceRunning(mp string) bool {
+	// "btrfs balance status" exits 1 while a balance runs, 0 when none does.
+	_, err := sys.RunOpts(context.Background(), sys.Opts{Timeout: 30 * time.Second}, "btrfs", "balance", "status", mp)
+	var ce *sys.CmdError
+	return errors.As(err, &ce) && ce.Code == 1
+}
+
+// BtrfsSoftBalance rewrites in the given profiles the chunks that are not
+// in them yet ("soft": chunks already right are left alone), such as the
+// single chunks written while a disk was missing.
+func BtrfsSoftBalance(ctx context.Context, mp, data, meta string, logf func(string, ...any)) error {
+	if err := checkBtrfsMount(mp); err != nil {
+		return err
+	}
+	if _, ok := btrfsProfiles[data]; !ok {
+		return fmt.Errorf("unknown profile %s", data)
+	}
+	if _, ok := btrfsProfiles[meta]; !ok {
+		return fmt.Errorf("unknown profile %s", meta)
+	}
+	logf("btrfs balance start -dconvert=%s,soft -mconvert=%s,soft %s", data, meta, mp)
+	_, err := sys.RunOpts(ctx, sys.Opts{Timeout: 24 * time.Hour}, "btrfs", "balance", "start", "-dconvert="+data+",soft", "-mconvert="+meta+",soft", mp)
+	return err
 }
 
 // btrfsFinish rewrites in the volume's profile what was written while a

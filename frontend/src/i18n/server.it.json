@@ -4123,5 +4123,11 @@
  "avec le mot de passe et un code de double authentification": "con la password e un codice di autenticazione a due fattori",
  "avec une clé d'accès": "con una passkey",
  "avec une clé de sécurité": "con una chiave di sicurezza",
- "avec l'authentification unique": "con l'accesso unico"
+ "avec l'authentification unique": "con l'accesso unico",
+ "Rétablissement de la deuxième copie sur {0}": "Ripristino della seconda copia su {0}",
+ "Tous les disques de {0} sont de retour : les données écrites pendant l'absence de l'un d'eux retrouvent leur deuxième copie.": "Tutti i dischi di {0} sono tornati: i dati scritti mentre ne mancava uno riottengono la seconda copia.",
+ "Tous les disques de {0} sont de retour : les données écrites pendant l'absence d'un disque ont de nouveau leur deuxième copie.": "Tutti i dischi di {0} sono tornati: i dati scritti mentre mancava un disco hanno di nuovo la seconda copia.",
+ "La deuxième copie des données écrites sur {0} pendant l'absence d'un disque n'a pas pu être rétablie : {1}. Nouvel essai dans quelques heures.": "Non è stato possibile ripristinare la seconda copia dei dati scritti su {0} mentre mancava un disco: {1}. Nuovo tentativo tra qualche ora.",
+ "Deuxième copie non rétablie": "Seconda copia non ripristinata",
+ "Deuxième copie rétablie": "Seconda copia ripristinata"
 }

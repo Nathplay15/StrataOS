@@ -4123,5 +4123,11 @@
  "avec le mot de passe et un code de double authentification": "使用密码和双重验证码",
  "avec une clé d'accès": "使用通行密钥",
  "avec une clé de sécurité": "使用安全密钥",
- "avec l'authentification unique": "使用单点登录"
+ "avec l'authentification unique": "使用单点登录",
+ "Rétablissement de la deuxième copie sur {0}": "正在恢复 {0} 上的第二份副本",
+ "Tous les disques de {0} sont de retour : les données écrites pendant l'absence de l'un d'eux retrouvent leur deuxième copie.": "{0} 的所有磁盘都已恢复：缺盘期间写入的数据将重新获得第二份副本。",
+ "Tous les disques de {0} sont de retour : les données écrites pendant l'absence d'un disque ont de nouveau leur deuxième copie.": "{0} 的所有磁盘都已恢复：缺盘期间写入的数据已重新拥有第二份副本。",
+ "La deuxième copie des données écrites sur {0} pendant l'absence d'un disque n'a pas pu être rétablie : {1}. Nouvel essai dans quelques heures.": "无法恢复缺盘期间写入 {0} 的数据的第二份副本：{1}。几小时后将重试。",
+ "Deuxième copie non rétablie": "未能恢复第二份副本",
+ "Deuxième copie rétablie": "第二份副本已恢复"
 }

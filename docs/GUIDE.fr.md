@@ -500,7 +500,7 @@ Mises à jour → « Mettre à jour ». Avant chaque mise à jour, un **point de
 ## 21. En cas de problème
 
 - **L'interface ne répond plus** : vérifiez que le NAS est allumé et sur le réseau ; l'écran de la machine affiche son adresse. Après un mauvais réglage réseau, « Reset the network to DHCP » sur cet écran rétablit l'accès (section 2). Depuis une console, `systemctl status strata` montre l'état du service.
-- **Un disque manque au démarrage** : la grappe RAID démarre en mode dégradé et une alerte est envoyée ; remplacez le disque.
+- **Un disque manque au démarrage** : la grappe RAID démarre en mode dégradé et une alerte est envoyée ; remplacez le disque. Un volume Btrfs RAID 1 (ou RAID 10, RAID 1C3/1C4) est lui aussi monté en mode dégradé, et les nouvelles données n'ont alors qu'une copie. Si le disque manquant revient (il était seulement débranché), redémarrez le NAS ou remontez le volume : StrataOS redonne de lui-même leur deuxième copie aux données écrites entre-temps (une tâche « Rétablissement de la deuxième copie », puis un événement).
 - **Un partage n'apparaît plus** : il est peut-être chiffré et verrouillé, gelé par un fichier piège (Antivirus), ou plein (quota).
 - **Compte bloqué** : un administrateur le débloque dans Antivirus (rançongiciel) ; une adresse bloquée se débloque dans Blocage d'adresses.
 - **Pas de bouton de clé d'accès à la connexion** : ouvrez le NAS par son nom en HTTPS, pas par son adresse IP (voir 12).
