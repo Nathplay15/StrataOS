@@ -18,7 +18,7 @@ import { Workspace, tabFor, type OpenTab } from "../components/files/Workspace";
 import { OpenWith } from "../components/files/common";
 import { fileKind, officeType, type OfficeStatus } from "../lib/filetypes";
 import { InWindow } from "../desktop/context";
-import { tr } from "../lib/i18n";
+import { tr, trn } from "../lib/i18n";
 import { useIntent } from "../lib/intent";
 
 const ROOT = "/srv/strata";
@@ -145,7 +145,7 @@ export default function Files() {
     xhr.onload = () => {
       setUpload(null);
       if (xhr.status >= 300) toast(JSON.parse(xhr.responseText || "{}").error ?? tr("Send failed"), "error");
-      else toast(tr("{0} file(s) uploaded", list.length));
+      else toast(trn(list.length, "{0} file uploaded", "{0} files uploaded"));
       qc.invalidateQueries({ queryKey: ["files"] });
     };
     xhr.onerror = () => { setUpload(null); toast(tr("Send failed"), "error"); };
@@ -240,7 +240,7 @@ export default function Files() {
 
       {sel.length > 0 && (
         <div className="card mb-4 flex items-center gap-3 px-4 py-2.5 text-[13px]">
-          <span>{sel.length} {" "}{tr("item(s) selected")}</span>
+          <span>{trn(sel.length, "{0} item selected", "{0} items selected")}</span>
           <div className="flex-1" />
           {sel.length === 1 && <Button size="sm" variant="ghost" icon={<Download size={14} />} onClick={() => download(sel[0])}>{tr("Download")}</Button>}
           {sel.length === 1 && <Button size="sm" variant="ghost" icon={<Info size={14} />} onClick={() => setProps(entries.find((e) => e.path === sel[0]) ?? null)}>{tr("Properties")}</Button>}

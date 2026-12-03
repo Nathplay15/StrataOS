@@ -4,7 +4,7 @@ import { Boxes, Camera, Download, FolderPlus, Plus, RotateCcw, ShieldCheck, Tras
 import { api, q } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
 import type { ZDataset, ZPool } from "../../lib/types";
-import { bytes, cx, dateTime, duration, parseSize, pct } from "../../lib/format";
+import { bytes, cx, dateTime, duration, num, parseSize, pct } from "../../lib/format";
 import { Badge, Button, Card, Empty, ErrorBox, Field, Health, Input, Modal, Notice, PageHeader, Progress, Select, Spinner, Switch, Tabs, useUI } from "../../components/ui";
 import { DiskPicker } from "../../components/DiskPicker";
 import { tr } from "../../lib/i18n";
@@ -158,7 +158,7 @@ function PoolCard({ p, onReplace }: { p: ZPool; onReplace: (s: ReplaceSel) => vo
       {p.scan && (
         <div className="mt-4 rounded-xl bg-panel-2 p-3">
           <div className="mb-2 flex justify-between text-[12.5px]">
-            <span className="font-medium">{p.scan.kind === "resilver" ? tr("Rebuilding") : tr("Scrub")} {p.scan.progress.toFixed(1)} %</span>
+            <span className="font-medium">{p.scan.kind === "resilver" ? tr("Rebuilding") : tr("Scrub")} {num(p.scan.progress, 1)} %</span>
             <span className="text-muted">{p.scan.eta ? tr("about {0} left", duration(p.scan.eta)) : ""}</span>
           </div>
           <Progress value={p.scan.progress} tone="accent" />

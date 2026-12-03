@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Apple, Box, Camera, ChevronDown, Cloud, Copy, Cpu, Disc3, FileInput, HardDrive, LayoutTemplate, Monitor, ShieldCheck, MonitorPlay, Pause, Play, Plug, Plus, Power, RotateCcw, ScrollText, Settings2, Square, Trash2, Usb } from "lucide-react";
 import { api, wsURL } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
-import { bytes, cx } from "../../lib/format";
+import { bytes, cx, num } from "../../lib/format";
 import { Badge, Button, Card, Checkbox, Empty, ErrorBox, Field, IconButton, Input, Modal, Notice, PageHeader, Popover, Select, Spinner, Switch, Tabs, useUI } from "../../components/ui";
 import { tr } from "../../lib/i18n";
 import { QuickBridge } from "../../components/QuickBridge";
@@ -274,7 +274,7 @@ function VMCard({ vm, mem, onConsole, onEdit, onSnapshots, onClone, onLog, onFir
       </div>
       <div className="@container mt-4"><div className="grid grid-cols-2 gap-3 text-[12.5px] @md:grid-cols-4">
         <div><div className="text-muted flex items-center gap-1"><Cpu size={12} />vCPU</div><b>{vm.vcpus}</b></div>
-        <div><div className="text-muted">{tr("Memory")}</div><b>{vm.memoryMb >= 1024 ? tr("{0} GiB", (vm.memoryMb / 1024).toFixed(1)) : tr("{0} MiB", vm.memoryMb)}</b>{running && mem ? <span className="text-muted"> ({bytes(mem * 1024)})</span> : null}</div>
+        <div><div className="text-muted">{tr("Memory")}</div><b>{vm.memoryMb >= 1024 ? tr("{0} GiB", num(vm.memoryMb / 1024, 1)) : tr("{0} MiB", vm.memoryMb)}</b>{running && mem ? <span className="text-muted"> ({bytes(mem * 1024)})</span> : null}</div>
         <div><div className="text-muted flex items-center gap-1"><HardDrive size={12} />{tr("Disk")}</div><b>{disk?.size ? bytes(disk.size) : "—"}</b></div>
         <div><div className="text-muted">{tr("IP address")}</div><b className="mono">{ip ?? (running ? "…" : "—")}</b></div>
       </div></div>

@@ -69,6 +69,17 @@ export function tr(en: string, ...args: (string | number | null | undefined)[]):
   return s;
 }
 
+let plural: Intl.PluralRules | null = null;
+
+/** A text with a count, singular or plural by the rules of the language
+ * (French says "0 mise à jour", "1 utilisateur"; Chinese has one form).
+ * {0} is the count, written in the language ("1 234"), {1}… the other
+ * arguments. */
+export function trn(n: number, one: string, other: string, ...args: (string | number | null | undefined)[]): string {
+  plural ??= new Intl.PluralRules(locale);
+  return tr(plural.select(n) === "one" ? one : other, n.toLocaleString(locale), ...args);
+}
+
 /** Changes the language (the interface reloads to apply it everywhere). */
 export function setLang(l: Lang) {
   try {

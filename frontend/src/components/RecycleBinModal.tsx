@@ -5,7 +5,7 @@ import { api, q } from "../lib/api";
 import { useAction } from "../lib/hooks";
 import { bytes, dateTime } from "../lib/format";
 import { Button, Checkbox, Empty, ErrorBox, Modal, Spinner, useUI } from "./ui";
-import { tr } from "../lib/i18n";
+import { tr, trn } from "../lib/i18n";
 
 /** A deleted file (or empty folder), at any depth of the bin: it comes back at its original place. */
 type RecycleItem = { path: string; origin: string; name: string; dir: boolean; size: number; deleted: string };
@@ -19,7 +19,7 @@ export function RecycleBinModal({ share, onClose }: { share: string; onClose: ()
     queryFn: () => api.get<{ share: string; items: RecycleItem[] }>(`/api/files/recycle${q({ share })}`),
   });
   const restore = useAction((paths: string[]) => api.post<{ restored: string[] }>("/api/files/recycle/restore", { paths }), {
-    success: (r: { restored: string[] }) => tr("{0} item(s) restored", String(r.restored.length)),
+    success: (r: { restored: string[] }) => trn(r.restored.length, "{0} item restored", "{0} items restored"),
   });
   const empty = useAction((paths: string[]) => api.post<{ deleted: number }>("/api/files/recycle/empty", { share, paths }), {
     success: () => tr("Recycle bin emptied"),
@@ -40,7 +40,7 @@ export function RecycleBinModal({ share, onClose }: { share: string; onClose: ()
         <>
           {sel.length > 0 && (
             <div className="card mb-3 flex items-center gap-3 px-4 py-2.5 text-[13px]">
-              <span>{sel.length} {" "}{tr("item(s) selected")}</span>
+              <span>{trn(sel.length, "{0} item selected", "{0} items selected")}</span>
               <div className="flex-1" />
               <Button size="sm" variant="ghost" icon={<ArchiveRestore size={14} />} onClick={() => { restore.mutate(sel); setSel([]); }}>{tr("Restore")}</Button>
               <Button size="sm" variant="danger" icon={<Trash2 size={14} />} onClick={() => del(sel)}>{tr("Delete")}</Button>

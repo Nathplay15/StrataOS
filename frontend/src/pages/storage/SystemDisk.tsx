@@ -5,7 +5,7 @@ import { api } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
 import { useJobs } from "../../lib/jobs";
 import type { Job } from "../../lib/types";
-import { bytes, cx, dateTime } from "../../lib/format";
+import { bytes, cx, dateTime, num } from "../../lib/format";
 import { Badge, Button, Card, ErrorBox, Field, Input, Modal, Notice, Progress, Spinner, useUI } from "../../components/ui";
 import { tr, srv } from "../../lib/i18n";
 
@@ -258,7 +258,7 @@ export function SystemDiskCard() {
         <div key={a.name} className="mt-2 flex items-center gap-2 text-[12.5px]">
           <span className="mono">{a.label || a.name}</span><Badge tone={a.health === "healthy" ? "ok" : "warn"}>{a.health}</Badge>
           <span className="text-muted">{a.role === "root" ? tr("system") : a.role === "swap" ? tr("swap") : "/boot"} · {a.active}/{a.devices}</span>
-          {a.sync && <span className="text-muted">{a.sync} {a.percent?.toFixed(1)} %</span>}
+          {a.sync && <span className="text-muted">{a.sync} {num(a.percent ?? 0, 1)} %</span>}
         </div>
       ))}
       {l.placement === "datadisks" && <p className="mt-2 text-muted text-[12.5px]">{tr("Each of these disks also has a data partition ({0}): create volumes on them in Storage like on free disks. A replaced disk gets the same partitions; add its data partition back to your data array afterwards.", (l.dataParts ?? []).map((d) => d.replace("/dev/", "")).join(", "))}</p>}

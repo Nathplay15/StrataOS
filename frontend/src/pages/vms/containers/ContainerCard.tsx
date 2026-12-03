@@ -1,7 +1,7 @@
 import { Box, Camera, Cpu, HardDrive, Play, Power, RotateCcw, Settings2, Square, TerminalSquare } from "lucide-react";
 import { api } from "../../../lib/api";
 import { useAction } from "../../../lib/hooks";
-import { bytes } from "../../../lib/format";
+import { bytes, num } from "../../../lib/format";
 import { Badge, Button, Card, IconButton, useUI } from "../../../components/ui";
 import { tr } from "../../../lib/i18n";
 import type { Container } from "./types";
@@ -19,7 +19,7 @@ export const backendLabel: Record<string, string> = {
   dir: tr("Folder"), image: tr("Disk image"), btrfs: tr("Btrfs subvolume"), zfs: tr("ZFS dataset"),
 };
 
-export const memLabel = (mb?: number) => (!mb ? tr("No limit") : mb >= 1024 ? tr("{0} GiB", (mb / 1024).toFixed(1)) : tr("{0} MiB", mb));
+export const memLabel = (mb?: number) => (!mb ? tr("No limit") : mb >= 1024 ? tr("{0} GiB", num(mb / 1024, 1)) : tr("{0} MiB", mb));
 
 export function useLXCAction(name: string) {
   return useAction((a: string) => api.post(`/api/lxc/${encodeURIComponent(name)}/${a}`), { success: tr("Command sent") });

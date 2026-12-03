@@ -7,7 +7,7 @@ import type { Me, ShareLink } from "../lib/types";
 import { ago, bytes, dateTime } from "../lib/format";
 import { Badge, Button, Card, Empty, ErrorBox, Modal, PageHeader, Spinner, Switch, Tabs, useUI } from "../components/ui";
 import { dateInput, LinkFields, linkPayload, linkURL, type LinkForm } from "../components/ShareLinkModal";
-import { tr } from "../lib/i18n";
+import { tr, trn } from "../lib/i18n";
 
 type Filter = "all" | "requests" | "inactive";
 
@@ -119,7 +119,7 @@ export default function Links({ me }: { me: Me }) {
                     </td>
                     <td className="text-[12.5px]">{stateBadge(l) ?? (l.expires ? dateTime(l.expires) : <span className="text-muted">{tr("Never")}</span>)}</td>
                     <td className="text-muted text-[12.5px]">
-                      <div><Eye size={11} className="mr-1 inline" />{tr("{0} view(s)", l.views ?? 0)}{l.download ? ` · ${tr("{0} download(s)", l.downloads)}${l.maxDownloads ? ` / ${l.maxDownloads}` : ""}` : ""}{l.upload ? ` · ${tr("{0} file(s) received", l.uploads)}` : ""}</div>
+                      <div><Eye size={11} className="mr-1 inline" />{trn(l.views ?? 0, "{0} view", "{0} views")}{l.download ? ` · ${trn(l.downloads ?? 0, "{0} download", "{0} downloads")}${l.maxDownloads ? ` / ${l.maxDownloads}` : ""}` : ""}{l.upload ? ` · ${tr("{0} file(s) received", l.uploads)}` : ""}</div>
                       {l.lastUsed && <div>{tr("Last accessed {0}", ago(l.lastUsed))}</div>}
                     </td>
                     <td className="whitespace-nowrap text-right">

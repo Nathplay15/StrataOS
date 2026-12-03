@@ -6,7 +6,7 @@ import { useAction } from "../../lib/hooks";
 import { Badge, Button, Card, Empty, ErrorBox, Field, Notice, PageHeader, Select, Spinner, Switch, useUI } from "../../components/ui";
 import { cx, dateTime } from "../../lib/format";
 import { useUILevel } from "../../lib/uilevel";
-import { locale, tr } from "../../lib/i18n";
+import { locale, tr, trn } from "../../lib/i18n";
 import { RPiKernelCard } from "./RPiKernel";
 import { DistUpgradeCard } from "./DistUpgrade";
 
@@ -90,7 +90,7 @@ export default function Updates() {
         <AutoUpdatesCard key={auto.data ? [auto.data.strata, auto.data.security, auto.data.system, auto.data.containers, auto.data.hour, auto.data.days.join()].join("|") : ""} />
       </div></div>
       <ErrorBox error={error} />
-      <Card pad={false} title={data ? tr("{0} update(s) available{1}", data.length, security ? tr(" including {0} security", security) : "") : undefined} actions={<>
+      <Card pad={false} title={data ? trn(data.length, "{0} update available{1}", "{0} updates available{1}", security ? tr(" including {0} security", security) : "") : undefined} actions={<>
         <Button size="sm" icon={<RefreshCcw size={14} />} loading={refresh.isPending} onClick={() => refresh.mutate()}>{tr("Search")}</Button>
         <Button size="sm" variant="primary" disabled={!data?.length} loading={upgrade.isPending} onClick={async () => { if (await confirm({ title: tr("Install updates?"), text: tr("{0} package(s) will be updated. Some services may restart.", data?.length) })) upgrade.mutate(); }}>{tr("Update all")}</Button>
       </>}>
@@ -257,7 +257,7 @@ function AutoUpdatesCard() {
     if (r.status === "skipped") return tr("Skipped: a task was running ({0})", r.message ?? "");
     if (r.status === "failed") return tr("Failed: {0}", r.message ?? "");
     if (r.dryRun) return tr("Simulation: {0} package(s) would be updated", n);
-    return n ? tr("{0} package(s) updated", n) : tr("Nothing to install");
+    return n ? trn(n, "{0} package updated", "{0} packages updated") : tr("Nothing to install");
   };
   return (
     <Card title={<span className="flex items-center gap-2"><CalendarClock size={16} className="text-accent" />{tr("Automatic updates")}</span>} actions={<Button size="sm" variant="primary" loading={save.isPending} onClick={() => save.mutate()}>{tr("Save")}</Button>}>
@@ -293,7 +293,7 @@ function AutoUpdatesCard() {
                 <Badge tone={last.status === "success" ? "ok" : last.status === "failed" ? "danger" : last.status === "skipped" ? "warn" : "accent"}>{dateTime(last.finished ?? last.started)}</Badge>
                 <span className="block text-[12.5px]">{lastText(last)}</span>
                 {last.offered && <span className="block text-[12px] text-muted">{tr("StrataOS {0} is available", last.offered)}</span>}
-                {!!last.available && <span className="block text-[12px] text-muted">{tr("{0} system update(s) available", last.available)}</span>}
+                {!!last.available && <span className="block text-[12px] text-muted">{trn(last.available, "{0} system update available", "{0} system updates available")}</span>}
                 {last.restart === "required" && <span className="block text-[12px] text-warn">{tr("A restart is required")}</span>}
               </span>
             ) : <span>—</span>}

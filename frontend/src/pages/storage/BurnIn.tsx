@@ -4,7 +4,7 @@ import { FlaskConical, Square } from "lucide-react";
 import { api } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
 import type { Disk } from "../../lib/types";
-import { bytes, dateTime, duration } from "../../lib/format";
+import { bytes, dateTime, duration, num } from "../../lib/format";
 import { Badge, Button, Checkbox, Field, Input, Modal, Notice, Progress } from "../../components/ui";
 import { srv, tr } from "../../lib/i18n";
 
@@ -80,7 +80,7 @@ export function BurnInModal({ disk, data, onClose }: { disk: Disk | null; data?:
           <div className="space-y-2">
             <div className="flex justify-between text-[13px]"><span>{stepLabel(running.step)}</span><span className="text-muted">{running.eta > 0 ? tr("About {0} left", duration(running.eta)) : ""}</span></div>
             <Progress value={running.progress} tone="accent" />
-            <div className="text-muted text-[12px]">{tr("{0}% done · started {1}", running.progress.toFixed(1), dateTime(running.started))}{running.errors > 0 && <span className="text-danger"> · {tr("{0} error(s)", running.errors)}</span>}</div>
+            <div className="text-muted text-[12px]">{tr("{0}% done · started {1}", num(running.progress, 1), dateTime(running.started))}{running.errors > 0 && <span className="text-danger"> · {tr("{0} error(s)", running.errors)}</span>}</div>
           </div>
         ) : !free ? <Notice tone="warn">{tr("Only a free disk (not part of a volume, array or pool) can be tested.")}</Notice> : (
           <div className="space-y-4">

@@ -4,7 +4,7 @@ import { Layers, Plus, Replace, ShieldCheck, Trash2 } from "lucide-react";
 import { api } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
 import type { RaidArray } from "../../lib/types";
-import { bytes, cx, duration } from "../../lib/format";
+import { bytes, cx, duration, num } from "../../lib/format";
 import { Badge, Button, Card, Empty, ErrorBox, Field, Health, Input, Modal, Notice, PageHeader, Progress, Spinner, useUI } from "../../components/ui";
 import { DiskPicker, useCandidates } from "../../components/DiskPicker";
 import { tr } from "../../lib/i18n";
@@ -16,7 +16,7 @@ function syncLabel(a: RaidArray): string {
   const act = (a.syncAction ?? "").split(" ")[0];
   const waiting = (a.syncAction ?? "").includes("(");
   const name = { recovery: tr("Rebuilding"), resync: tr("Resynchronizing"), check: tr("Checking"), repair: tr("Repairing"), reshape: tr("Reshaping") }[act] ?? act;
-  return waiting ? tr("{0} (waiting to start)", name) : `${name} ${(a.syncProgress ?? 0).toFixed(1)} %`;
+  return waiting ? tr("{0} (waiting to start)", name) : `${name} ${num(a.syncProgress ?? 0, 1)} %`;
 }
 
 /** Seconds left from the "finish=" value of /proc/mdstat (12.3min, 45sec…). */

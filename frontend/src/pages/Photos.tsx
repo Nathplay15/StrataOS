@@ -10,7 +10,7 @@ import { Button, Card, Checkbox, Empty, ErrorBox, Field, Input, Modal, Notice, P
 import { ShareLinkModal } from "../components/ShareLinkModal";
 import { PwaPhotoUpload } from "../components/PwaPhotoUpload";
 import { CastButton } from "../components/Cast";
-import { locale, tr } from "../lib/i18n";
+import { locale, tr, trn } from "../lib/i18n";
 import { tagLabel, tagOf } from "../lib/photoTags";
 import { Memories, PeopleView, PersonTools, PlacesView, Recaps, SmartProgress, SmartSettings, ThingsView, placeLabel, useSmart, type Filter, type Memory, type Person, type Recap } from "./photos/Smart";
 
@@ -126,7 +126,7 @@ function ImportPhotos({ folders, onClose }: { folders: ImportFolder[]; onClose: 
         {pct !== null ? <div className="text-[13px]">{tr("Sending… {0}%", pct)}</div> : (
           <Button variant="primary" icon={<Upload size={15} />} onClick={() => fileRef.current?.click()}>{done ? tr("Import more photos") : tr("Choose photos…")}</Button>
         )}
-        {done && <Notice tone="info">{tr("{0} new photo(s)/video(s) sent", done.sent)}{done.skipped ? ` · ${tr("{0} already there", done.skipped)}` : ""}. {tr("They appear in the timeline in a minute or so.")}</Notice>}
+        {done && <Notice tone="info">{trn(done.sent, "{0} new photo or video sent", "{0} new photos and videos sent")}{done.skipped ? ` · ${trn(done.skipped, "{0} was already there", "{0} were already there")}` : ""}. {tr("They appear in the timeline in a minute or so.")}</Notice>}
         <ErrorBox error={err} />
       </div>
     </Modal>
@@ -203,7 +203,7 @@ function DuplicatesView() {
     <div>
       {groups.length > 0 && (
         <div className="mb-3 flex flex-wrap items-center gap-2 text-[13px]">
-          <span>{tr("{0} group(s) of similar photos", groups.length)}</span>
+          <span>{trn(groups.length, "{0} group of similar photos", "{0} groups of similar photos")}</span>
           <div className="flex-1" />
           {selected.length > 0 && <span>{tr("{0} selected", selected.length)}</span>}
           <Button size="sm" variant="ghost" onClick={() => setSelected(groups.flatMap((g) => g.slice(1).map((i) => i.path)))}>{tr("Select the older copies")}</Button>
@@ -238,7 +238,7 @@ function AlbumsView({ onOpen }: { onOpen: (a: Album) => void }) {
               {!a.from && <span role="button" tabIndex={0} className="absolute right-2 bottom-2 rounded-full bg-black/60 p-1.5 text-white opacity-0 transition group-hover:opacity-100 focus:opacity-100" title={tr("Share album")} onClick={(e) => { e.stopPropagation(); setSharing(a); }} onKeyDown={(e) => { if (e.key === "Enter") { e.stopPropagation(); setSharing(a); } }}><Users size={13} /></span>}
             </div>
             <div className="mt-2 truncate font-medium text-[13.5px]">{a.name}</div>
-            <div className="text-muted text-[12px]">{tr("{0} item(s)", a.count)}</div>
+            <div className="text-muted text-[12px]">{trn(a.count, "{0} item", "{0} items")}</div>
           </button>
         ))}
         <button onClick={() => setName("")} className="flex aspect-square flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-line text-muted hover:border-accent hover:text-accent">
@@ -368,7 +368,7 @@ export default function Photos({ me }: { me: Me }) {
   const toggle = (p: string) => setSelected((s) => (s ? (s.includes(p) ? s.filter((x) => x !== p) : [...s, p]) : [p]));
 
   const title = album ? album.name : memory ? (memory.yearsAgo === 1 ? tr("1 year ago") : tr("{0} years ago", memory.yearsAgo)) : recap ? new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" }).format(new Date(recap.year, recap.month - 1, 1)) : filter ? filter.label : tr("Photos");
-  const header = <PageHeader title={title} subtitle={data && showGrid ? tr("{0} photos and videos", data.total) : undefined} icon={<Images size={20} />} actions={<>
+  const header = <PageHeader title={title} subtitle={data && showGrid ? trn(data.total, "{0} photo or video", "{0} photos and videos") : undefined} icon={<Images size={20} />} actions={<>
     {album && <>
       <Button size="sm" icon={<ArrowLeft size={14} />} onClick={() => setAlbum(null)}>{tr("Albums")}</Button>
       <Button size="sm" icon={<Link2 size={14} />} onClick={() => setSharing(true)}>{tr("Share")}</Button>

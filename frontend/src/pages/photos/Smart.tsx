@@ -4,7 +4,7 @@ import { Check, EyeOff, Eye, Merge, Minus, Plus, Sparkles, Split, UserRound, X }
 import { api, q } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
 import { bytes, cx } from "../../lib/format";
-import { locale, tr } from "../../lib/i18n";
+import { locale, tr, trn } from "../../lib/i18n";
 import { LAND } from "../../lib/worldMap";
 import { tagLabel } from "../../lib/photoTags";
 import { LimitsFields, PAUSE_REASONS, type Limits } from "../../components/BackgroundLimits";
@@ -138,7 +138,7 @@ export function PeopleView({ onOpen }: { onOpen: (p: Person) => void }) {
                   {on && <span className="absolute inset-0 flex items-center justify-center bg-accent/30 text-white"><Check size={28} /></span>}
                 </div>
                 <div className={cx("mt-2 truncate text-[13px]", p.name ? "font-medium" : "text-muted")}>{p.name || tr("Add a name")}</div>
-                <div className="text-muted text-[12px]">{tr("{0} photo(s)", p.count)}</div>
+                <div className="text-muted text-[12px]">{trn(p.count, "{0} photo", "{0} photos")}</div>
               </button>
             );
           })}
@@ -351,7 +351,7 @@ export function Recaps({ onOpen }: { onOpen: (r: Recap) => void }) {
             <img src={thumb(r.items[0].path)} alt="" loading="lazy" className="h-full w-full object-cover transition group-hover:scale-105" />
             <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-2.5 pt-8 pb-2 text-white">
               <span className="block truncate font-semibold text-[13.5px] first-letter:uppercase">{fmt.format(new Date(r.year, r.month - 1, 1))}</span>
-              <span className="text-[11.5px] text-white/80">{tr("{0} photos and videos", r.count)}</span>
+              <span className="text-[11.5px] text-white/80">{trn(r.count, "{0} photo or video", "{0} photos and videos")}</span>
             </span>
           </button>
         ))}

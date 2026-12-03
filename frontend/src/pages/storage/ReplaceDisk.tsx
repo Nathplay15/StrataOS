@@ -4,7 +4,7 @@ import { AlertTriangle, ArrowRight, CheckCircle2, HardDrive, Lightbulb, Lightbul
 import { api, q, errorDetail } from "../../lib/api";
 import { useJobs } from "../../lib/jobs";
 import type { Disk, Job } from "../../lib/types";
-import { bytes, cx, dateTime, duration } from "../../lib/format";
+import { bytes, cx, dateTime, duration, num } from "../../lib/format";
 import { Badge, Button, Checkbox, ErrorBox, Field, Input, Modal, Notice, Progress, Spinner, useUI } from "../../components/ui";
 import { srv, tr } from "../../lib/i18n";
 import { AppLink } from "../../components/AppLink";
@@ -62,7 +62,7 @@ export function ReplaceBanner({ onOpen }: { onOpen: (id: string) => void }) {
           <Replace size={16} className="shrink-0" />
           <span className="min-w-0 flex-1">
             <b>{tr("Disk replacement in {0}", i.name)}</b>{" · "}
-            {i.running ? (i.phase === "rebuild" ? (i.waiting ? tr("Rebuilding (waiting to start)") : tr("Rebuilding {0} %", i.progress.toFixed(1))) : phaseLabel(i.phase))
+            {i.running ? (i.phase === "rebuild" ? (i.waiting ? tr("Rebuilding (waiting to start)") : tr("Rebuilding {0} %", num(i.progress, 1))) : phaseLabel(i.phase))
               : i.phase === "done" ? (i.oldSerial || i.oldDisk ? tr("finished: pull the disk with serial number {0}", i.oldSerial || i.oldDisk) : tr("finished")) : srv(i.error) || tr("failed")}
             {i.running && i.eta ? ` · ${tr("about {0} left", duration(i.eta))}` : ""}
           </span>
@@ -143,7 +143,7 @@ function RunView({ item, ledctl }: { item: ReplaceItem; ledctl: boolean }) {
       </ol>
       {item.running && item.phase === "rebuild" && (
         <div className="rounded-xl bg-panel-2 p-3">
-          <div className="mb-2 flex justify-between"><span>{item.waiting ? tr("Rebuilding (waiting to start)") : tr("Rebuilding {0} %", item.progress.toFixed(1))}</span><span className="text-muted">{item.eta ? tr("about {0} left", duration(item.eta)) : ""}</span></div>
+          <div className="mb-2 flex justify-between"><span>{item.waiting ? tr("Rebuilding (waiting to start)") : tr("Rebuilding {0} %", num(item.progress, 1))}</span><span className="text-muted">{item.eta ? tr("about {0} left", duration(item.eta)) : ""}</span></div>
           <Progress value={item.progress} tone="accent" indeterminate={item.waiting} />
           <div className="mt-2 text-muted text-[12px]">{tr("You can close this window and even reload the page: the rebuild goes on, and you are notified at the end.")}</div>
         </div>

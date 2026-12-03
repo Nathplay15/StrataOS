@@ -3,16 +3,25 @@ import { lang, locale, tr } from "./i18n";
 // French writes bytes as octets (o, Ko, Mo…).
 const units = lang === "fr" ? ["o", "Ko", "Mo", "Go", "To", "Po"] : ["B", "KB", "MB", "GB", "TB", "PB"];
 
+// Numbers in the interface language: "10,0 Go" in French, "10.0 GB" in English.
+const fmts = new Map<number, Intl.NumberFormat>();
+/** A number with exactly `digits` decimals, in the interface language. */
+export function num(v: number, digits = 0): string {
+  let f = fmts.get(digits);
+  if (!f) fmts.set(digits, (f = new Intl.NumberFormat(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits })));
+  return f.format(v);
+}
+
 export function bytes(n: number | undefined, digits = 1): string {
   if (n === undefined || n === null || isNaN(n)) return "—";
-  if (n < 1024) return `${Math.round(n)} ${units[0]}`;
+  if (n < 1024) return `${num(Math.round(n))} ${units[0]}`;
   let v = n;
   let i = 0;
   while (v >= 1024 && i < units.length - 1) {
     v /= 1024;
     i++;
   }
-  return `${v.toFixed(v >= 100 ? 0 : digits)} ${units[i]}`;
+  return `${num(v, v >= 100 ? 0 : digits)} ${units[i]}`;
 }
 
 export const rate = (n: number) => `${bytes(n)}/s`;

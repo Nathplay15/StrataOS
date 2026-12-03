@@ -4,10 +4,10 @@ import { AlertTriangle, AppWindow, Box, Container, Cpu, Database, HardDrive, Pac
 import { AppLink } from "../components/AppLink";
 import { api } from "../lib/api";
 import type { Me, Overview, SetupState, Stack, SystemInfo } from "../lib/types";
-import { bytes, duration, pct, rate } from "../lib/format";
+import { bytes, duration, num, pct, rate } from "../lib/format";
 import { Button, Card, Empty, Health, PageHeader, Progress, Spinner, Stat, useUI } from "../components/ui";
 import { AreaChart, Ring } from "../components/charts";
-import { tr, srv } from "../lib/i18n";
+import { tr, srv, trn } from "../lib/i18n";
 import { ReplaceLink } from "./storage/ReplaceDisk";
 import { StorageAssistant } from "./storage/StorageAssistant";
 import { UpdateBadge, useDockerUpdates } from "./docker/updates";
@@ -74,7 +74,7 @@ export default function Dashboard({ me }: { me: Me }) {
 
       <div className="@container"><div className="mb-5 grid gap-4 @xl:grid-cols-2 @4xl:grid-cols-4">
         <Stat label={tr("Disks")} value={o?.disks ?? "—"} sub={tr("{0} RAID · {1} ZFS pool", o?.raids ?? 0, o?.pools ?? 0)} icon={<HardDrive size={20} />} />
-        <Stat label={tr("Shares")} value={o?.shares ?? "—"} sub={tr("{0} users", o?.users ?? 0)} icon={<Share2 size={20} />} tone="ok" />
+        <Stat label={tr("Shares")} value={o?.shares ?? "—"} sub={trn(o?.users ?? 0, "{0} user", "{0} users")} icon={<Share2 size={20} />} tone="ok" />
         <Stat label={tr("Containers")} value={o ? `${o.containers.running}/${o.containers.total}` : "—"} sub={tr("running")} icon={<Container size={20} />} tone="accent" />
         <Stat label={tr("Max temperature")} value={hottest ? `${hottest.toFixed(0)} °C` : "—"} sub={i?.cpuModel} icon={<Thermometer size={20} />} tone={hottest > 80 ? "danger" : hottest > 65 ? "warn" : "ok"} />
       </div></div>
@@ -88,7 +88,7 @@ export default function Dashboard({ me }: { me: Me }) {
             <Spinner />
           ) : (
             <div className="flex flex-wrap justify-around gap-6 py-2">
-              <Ring value={last.cpu} label={tr("Processor")} sub={tr("{0} cores · load {1}", i?.cores ?? "?", i?.load[0].toFixed(2) ?? "—")} />
+              <Ring value={last.cpu} label={tr("Processor")} sub={tr("{0} cores · load {1}", i?.cores ?? "?", (i ? num(i.load[0], 2) : "—"))} />
               <Ring value={pct(last.memUsed, last.memTotal)} label={tr("Memory")} sub={`${bytes(last.memUsed)} / ${bytes(last.memTotal)}`} color="var(--accent-2)" />
             </div>
           )}
@@ -161,7 +161,7 @@ export default function Dashboard({ me }: { me: Me }) {
               [tr("Zone"), i.timezone],
               [tr("Memory"), bytes(i.memTotal)],
               [tr("Swap"), `${bytes(i.swapTotal - i.swapFree)} / ${bytes(i.swapTotal)}`],
-              [tr("Load"), i.load.map((l) => l.toFixed(2)).join(" · ")],
+              [tr("Load"), i.load.map((l) => num(l, 2)).join(" · ")],
               ["StrataOS", i.version],
             ].map(([k, v]) => (
               <div key={k}>
@@ -225,7 +225,7 @@ function SecurityCard() {
         <span className={`flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-panel-2 text-[30px] font-bold ${tone}`}>{grade}</span>
         <div className="min-w-0">
           <div className="text-[15px] font-medium">{tr("Security score")} : {data.score}/100</div>
-          <div className="text-[12.5px] text-muted">{gaps === 0 ? tr("Nothing to improve: every check passes.") : tr("{0} point(s) to improve", gaps)}</div>
+          <div className="text-[12.5px] text-muted">{gaps === 0 ? tr("Nothing to improve: every check passes.") : trn(gaps, "{0} point to improve", "{0} points to improve")}</div>
         </div>
       </AppLink>
     </Card>

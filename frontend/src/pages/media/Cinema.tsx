@@ -4,9 +4,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Clapperboard, KeyRound, ListPlus, Moon, Play, RefreshCw, Search, Settings, Star, Trash2, Tv, Users } from "lucide-react";
 import { api, q } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
-import { ago, bytes, cx } from "../../lib/format";
+import { ago, bytes, cx, num } from "../../lib/format";
 import { Badge, Button, Card, Empty, ErrorBox, Field, IconButton, Input, Modal, Select, Spinner, Switch } from "../../components/ui";
-import { locale, tr } from "../../lib/i18n";
+import { locale, tr, trn } from "../../lib/i18n";
 import { caps } from "../../components/files/MediaPlayer";
 import { TvRemoteModal } from "../../components/ApplianceConsole";
 
@@ -86,9 +86,9 @@ function PosterCard({ w, onClick, selected, cardRef, aspect = "aspect-[2/3]", ov
             <div className="truncate text-[13.5px] font-medium group-hover:text-accent">{w.title}</div>
             <div className="flex flex-wrap items-center gap-1.5 text-[11.5px] text-muted">
               {w.year ? <span>{w.year}</span> : null}
-              {w.rating ? <span className="flex items-center gap-0.5 text-warn"><Star size={11} />{w.rating.toFixed(1)}</span> : null}
+              {w.rating ? <span className="flex items-center gap-0.5 text-warn"><Star size={11} />{num(w.rating, 1)}</span> : null}
               {w.runtime ? <span>{tr("{0} min", w.runtime)}</span> : null}
-              {w.kind === "episode" && <span>{tr("{0} episodes", w.items.length)}</span>}
+              {w.kind === "episode" && <span>{trn(w.items.length, "{0} episode", "{0} episodes")}</span>}
             </div>
           </>
         )}
@@ -525,7 +525,7 @@ export function CinemaTab({ admin }: { admin: boolean }) {
                 {lists.data.map((l) => (
                   <button key={l.id} onClick={() => setListSel(l)} className="flex items-center gap-2 rounded-xl border border-line bg-panel px-3 py-2 text-[12.5px] hover:border-accent/50">
                     <span className="font-medium">{l.name}</span>
-                    <Badge>{tr("{0} video(s)", l.items.length)}</Badge>
+                    <Badge>{trn(l.items.length, "{0} video", "{0} videos")}</Badge>
                     {!!l.with?.length && <span className="text-muted" title={tr("Shared with {0}", l.with.length)}><Users size={13} /></span>}
                     {!l.mine && <Badge tone="accent">{l.owner}</Badge>}
                   </button>
@@ -546,7 +546,7 @@ export function CinemaTab({ admin }: { admin: boolean }) {
             <Poster w={sel} className="w-full max-w-40 rounded-lg border border-line object-cover sm:w-40" />
             <div className="min-w-0 flex-1 space-y-2">
               <div className="flex flex-wrap items-center gap-1.5 text-[12px] text-muted">
-                {sel.rating ? <Badge tone="warn"><Star size={11} className="mr-0.5 inline" />{sel.rating.toFixed(1)}</Badge> : null}
+                {sel.rating ? <Badge tone="warn"><Star size={11} className="mr-0.5 inline" />{num(sel.rating, 1)}</Badge> : null}
                 {sel.runtime ? <Badge>{tr("{0} min", sel.runtime)}</Badge> : null}
                 {(sel.genres ?? []).map((g) => <Badge key={g}>{g}</Badge>)}
               </div>

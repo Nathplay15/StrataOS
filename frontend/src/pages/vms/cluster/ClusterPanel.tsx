@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowRightLeft, Box, Cpu, Crown, HeartPulse, Monitor, MonitorPlay, Network, Play, Power, Server, Square, Wrench } from "lucide-react";
 import { api } from "../../../lib/api";
 import { useAction } from "../../../lib/hooks";
-import { bytes, cx } from "../../../lib/format";
+import { bytes, cx, num } from "../../../lib/format";
 import { Badge, Button, Card, Checkbox, Empty, ErrorBox, Field, IconButton, Modal, Notice, Select, Spinner, Switch, useUI } from "../../../components/ui";
 import { tr } from "../../../lib/i18n";
 import { Console } from "../VirtualMachines";
@@ -27,7 +27,7 @@ export function useClusterData() {
 
 const stateTone = (s: string): "ok" | "warn" | "neutral" | "danger" => (s === "running" ? "ok" : s === "paused" || s === "in shutdown" || s === "starting" || s === "stopping" ? "warn" : s === "crashed" ? "danger" : "neutral");
 const stateText = (s: string) => ({ running: tr("Running"), paused: tr("Paused"), "shut off": tr("Stopped"), stopped: tr("Stopped"), crashed: tr("Crashed"), "in shutdown": tr("Shutting down") } as Record<string, string>)[s] ?? s;
-const mem = (mb: number) => (mb >= 1024 ? tr("{0} GiB", (mb / 1024).toFixed(1)) : tr("{0} MiB", mb));
+const mem = (mb: number) => (mb >= 1024 ? tr("{0} GiB", num(mb / 1024, 1)) : tr("{0} MiB", mb));
 
 export function ClusterPanel({ data }: { data: ClusterData }) {
   const { confirm } = useUI();
