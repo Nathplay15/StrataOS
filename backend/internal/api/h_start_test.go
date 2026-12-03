@@ -1,0 +1,101 @@
+package api
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"strataos/internal/store"
+)
+
+// The getting-started list: never on an upgraded NAS, ticked from the real
+// state, hidden by an administrator; and the two-factor setup step waits
+// for the storage on a new NAS.
+func TestGettingStarted(t *testing.T) {
+	s := newTestServer(t)
+	s.authRoutes()
+	s.startRoutes()
+	_ = s.store.Update(func(st *store.State) error {
+		st.Users = append(st.Users, &store.User{Username: "admin", Role: "admin", CreatedAt: time.Now()}, &store.User{Username: "alice", Role: "user"})
+		return nil
+	})
+	adm := s.sessions.create("admin", "admin", "127.0.0.1", time.Hour)
+	usr := s.sessions.create("alice", "user", "127.0.0.1", time.Hour)
+	call := func(tok, method, path, body string) (int, map[string]any) {
+		req := httptest.NewRequest(method, path, strings.NewReader(body))
+		req.AddCookie(&http.Cookie{Name: cookieName, Value: tok})
+		req.Header.Set("X-Strata", "1")
+		rec := httptest.NewRecorder()
+		s.mux.ServeHTTP(rec, req)
+		var m map[string]any
+		_ = json.Unmarshal(rec.Body.Bytes(), &m)
+		return rec.Code, m
+	}
+	if _, m := call(adm, "GET", "/api/ui/start", ""); m["show"] != false {
+		t.Fatalf("upgraded NAS shows the list: %v", m)
+	}
+	if code, _ := call(usr, "GET", "/api/ui/start", ""); code != http.StatusForbidden {
+		t.Errorf("list given to a user: %d", code)
+	}
+	_ = s.store.Update(func(st *store.State) error { st.UI.Start = "show"; return nil })
+	_, m := call(adm, "GET", "/api/ui/start", "")
+	if m["show"] != true || m["storage"] != false || m["share"] != false || m["user"] != true || m["backup"] != false || m["notifications"] != false || m["done"] != false {
+		t.Fatalf("new NAS: %v", m)
+	}
+	// Two-factor setup: not before the storage on a new NAS.
+	if _, me := call(adm, "GET", "/api/me", ""); me["twoFactorPrompt"] != nil {
+		t.Errorf("two-factor step before any storage: %v", me["twoFactorPrompt"])
+	}
+	s.store.Read(func(st *store.State) {
+		if !st.User("admin").TwoFactorPrompted.IsZero() {
+			t.Error("grace period started while the step waits")
+		}
+	})
+	_ = s.store.Update(func(st *store.State) error {
+		st.Volumes = append(st.Volumes, &store.Volume{ID: "v", Name: "volume1"})
+		st.Shares = append(st.Shares, &store.Share{Name: "Photos"})
+		st.Backups = append(st.Backups, &store.BackupTask{ID: "b", Name: "usb", Enabled: true})
+		st.Settings.NtfyURL = "https://ntfy.sh/strata-test"
+		return nil
+	})
+	if _, me := call(adm, "GET", "/api/me", ""); me["twoFactorPrompt"] == nil || me["twoFactorPrompt"].(map[string]any)["show"] != true {
+		t.Errorf("two-factor step not shown once the storage exists: %v", me["twoFactorPrompt"])
+	}
+	_, m = call(adm, "GET", "/api/ui/start", "")
+	if m["storage"] != true || m["share"] != true || m["backup"] != true || m["notifications"] != true || m["done"] != true {
+		t.Fatalf("steps not ticked: %v", m)
+	}
+	if code, _ := call(usr, "PUT", "/api/ui/start", `{"hidden":true}`); code != http.StatusForbidden {
+		t.Errorf("user hid the list: %d", code)
+	}
+	if _, m := call(adm, "PUT", "/api/ui/start", `{"hidden":true}`); m["show"] != false {
+		t.Errorf("not hidden: %v", m)
+	}
+	if _, m := call(adm, "PUT", "/api/ui/start", `{"hidden":false}`); m["show"] != true {
+		t.Errorf("not shown again: %v", m)
+	}
+}
+
+// An administrator of an older NAS (or one created long ago) is prompted
+// as before, storage or not.
+func TestTwoFactorPromptOldAdmin(t *testing.T) {
+	s := newTestServer(t)
+	_ = s.store.Update(func(st *store.State) error {
+		st.Users = append(st.Users, &store.User{Username: "admin", Role: "admin", CreatedAt: time.Now().Add(-4 * 24 * time.Hour)})
+		return nil
+	})
+	if p := s.twoFactorPrompt("admin", false, ""); p == nil || !p.Show {
+		t.Fatalf("old admin not prompted: %+v", p)
+	}
+	_ = s.store.Update(func(st *store.State) error {
+		st.User("admin").CreatedAt = time.Now()
+		st.TwoFactor.Require = true
+		return nil
+	})
+	if p := s.twoFactorPrompt("admin", false, ""); p == nil || !p.Show {
+		t.Fatalf("required policy delayed: %+v", p)
+	}
+}

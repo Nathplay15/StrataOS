@@ -150,6 +150,8 @@ func (s *Server) authRoutes() {
 			// A new NAS starts in simple mode (an upgraded one has no
 			// record: advanced, nothing hidden).
 			st.UI.Level = store.UILevelSimple
+			// …with the getting-started list on the Overview (h_start.go).
+			st.UI.Start = "show"
 			return nil
 		})
 		if err != nil {

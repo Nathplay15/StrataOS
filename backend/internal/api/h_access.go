@@ -48,7 +48,7 @@ func (s *Server) twoFactorPrompt(name string, mark bool, mfa string) *gate.Promp
 	now := time.Now()
 	var idp bool
 	s.store.Read(func(st *store.State) { idp = idpSatisfies(st, mfa) })
-	if idp {
+	if idp || s.twoFactorWaits(name, now) {
 		return nil
 	}
 	if mark {
@@ -78,6 +78,22 @@ func (s *Server) twoFactorPrompt(name string, mark bool, mfa string) *gate.Promp
 		return nil
 	}
 	return &p
+}
+
+// twoFactorPromptWait is how long a new NAS without storage spares its
+// first administrators the two-factor setup step.
+const twoFactorPromptWait = 3 * 24 * time.Hour
+
+// twoFactorWaits: on a new NAS, the two-factor setup step waits until the
+// storage exists (or a few days), so the first steps come first. Not when
+// the NAS requires it, and the grace period only starts once it is shown.
+func (s *Server) twoFactorWaits(name string, now time.Time) bool {
+	var young bool
+	s.store.Read(func(st *store.State) {
+		u := st.User(name)
+		young = u != nil && u.Role == "admin" && !st.TwoFactor.Require && !u.CreatedAt.IsZero() && now.Sub(u.CreatedAt) < twoFactorPromptWait
+	})
+	return young && !s.hasDataVolume()
 }
 
 // setupOnly reports whether a session may only set up its second factor.

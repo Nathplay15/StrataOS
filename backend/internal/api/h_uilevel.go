@@ -272,21 +272,6 @@ func exists(p string) bool {
 	return err == nil
 }
 
-// notifyConfigured: a channel can tell an administrator that something
-// went wrong (e-mail, Telegram, ntfy, webhook, a phone or a browser).
-func (s *Server) notifyConfigured() bool {
-	var ok bool
-	s.store.Read(func(st *store.State) {
-		set := st.Settings
-		ok = set.WebhookURL != "" || (set.TelegramToken != "" && set.TelegramChatID != "") || set.NtfyURL != "" || (set.SMTPHost != "" && set.NotifyEmail != "")
-	})
-	if !ok {
-		_, devices := s.mobilePushTargets()
-		ok = devices > 0
-	}
-	return ok
-}
-
 func (s *Server) uiRoutes() {
 	s.user("GET /api/ui", func(r *http.Request) (any, error) {
 		return s.uiInfo(isAdmin(r)), nil

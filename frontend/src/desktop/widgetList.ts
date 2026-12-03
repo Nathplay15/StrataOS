@@ -2,13 +2,14 @@
 // list kept per user (no imports: tested by
 // node --experimental-strip-types frontend/scripts/desktop-layout-test.ts).
 
-export const WIDGET_IDS = ["status", "resources", "storage", "apps", "network", "docker", "vms", "ups", "backups", "temps", "notifications"] as const;
+export const WIDGET_IDS = ["start", "status", "resources", "storage", "apps", "network", "docker", "vms", "ups", "backups", "temps", "notifications"] as const;
 export type WidgetId = (typeof WIDGET_IDS)[number];
 
 /** Widgets reading data only administrators may see. */
-export const ADMIN_WIDGETS: ReadonlySet<string> = new Set(["apps", "docker", "vms", "ups", "backups", "temps"]);
+export const ADMIN_WIDGETS: ReadonlySet<string> = new Set(["start", "apps", "docker", "vms", "ups", "backups", "temps"]);
 
-export const DEFAULT_WIDGETS: WidgetId[] = ["status", "resources", "storage", "apps"];
+// "start" (getting-started list) only shows on a new NAS until it is hidden.
+export const DEFAULT_WIDGETS: WidgetId[] = ["start", "status", "resources", "storage", "apps"];
 
 const known = (id: string): id is WidgetId => (WIDGET_IDS as readonly string[]).includes(id);
 

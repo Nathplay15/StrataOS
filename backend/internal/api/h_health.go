@@ -456,7 +456,6 @@ func (s *Server) advisorFacts() health.Facts {
 				f.DisabledBackups = append(f.DisabledBackups, c.Name)
 			}
 		}
-		f.NotifyConfigured = set.WebhookURL != "" || (set.TelegramToken != "" && set.TelegramChatID != "") || set.NtfyURL != "" || (set.SMTPHost != "" && set.NotifyEmail != "")
 	})
 	if len(f.Backups) > 0 {
 		r := protect.Assess(s.protectionCopies(f.Now))
@@ -481,10 +480,7 @@ func (s *Server) advisorFacts() health.Facts {
 			}
 		}
 	})
-	if !f.NotifyConfigured {
-		_, devices := s.mobilePushTargets()
-		f.NotifyConfigured = devices > 0
-	}
+	f.NotifyConfigured = s.notifyConfigured()
 	if acmeDomain != "" && s.certs != nil {
 		list, _, _ := s.certs.Status()
 		if !slices.ContainsFunc(list, func(c certs.Info) bool { return c.Source == "letsencrypt" && c.NotAfter.After(f.Now) }) {

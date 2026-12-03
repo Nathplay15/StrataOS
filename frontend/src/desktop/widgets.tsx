@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, GripVertical, Settings2, XCircle } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, Circle, GripVertical, Rocket, Settings2, XCircle } from "lucide-react";
 import { api, errorDetail } from "../lib/api";
 import type { Container, Disk, Me, Overview, ScheduleRun, SystemInfo } from "../lib/types";
 import type { VMData } from "../pages/vms/types";
@@ -13,12 +13,15 @@ import { useWM } from "./wm";
 import { ADMIN_WIDGETS, WIDGET_IDS, dropWidget, moveWidget, shownWidgets, toggleWidget, type WidgetId } from "./widgetList";
 import { fetchStats } from "../lib/stats";
 import { shown, useUILevel } from "../lib/uilevel";
+import { useStartSteps } from "../components/GettingStarted";
+import { revealElement } from "../lib/intent";
 
 // Side panel of the desktop mode: widgets chosen and ordered by each user
 // (kept on the NAS with the icon layout). A widget only polls while it is on
 // screen and the browser tab is visible.
 
 export const WIDGET_LABELS: Record<WidgetId, string> = {
+  start: tr("Getting started"),
   status: tr("System status"),
   resources: tr("Resources"),
   storage: tr("Storage"),
@@ -99,23 +102,45 @@ function WidgetBody({ id, me, ov, live }: { id: WidgetId; me: Me; ov?: Overview;
   const backups = useQuery({ queryKey: ["backups"], queryFn: () => api.get<BackupView[]>("/api/backups"), refetchInterval: poll(30000), enabled: live && admin && id === "backups", retry: false });
   const disks = useQuery({ queryKey: ["disks"], queryFn: () => api.get<Disk[]>("/api/storage/disks"), refetchInterval: poll(60000), enabled: live && admin && id === "temps", retry: false });
   const ovQ = { isLoading: !ov, error: null, data: ov };
+  const start = useStartSteps(admin && id === "start");
   // Simple mode without Docker in use: the applications are the App Center's.
   const dockerShown = shown(useUILevel(me), { level: "advanced", feature: "docker" });
   const last = stats.data?.history.at(-1);
 
   switch (id) {
+    case "start":
+      if (!start) return null;
+      return (
+        <Frame title={WIDGET_LABELS.start} onClick={() => wm.open("overview")}>
+          <div className="mb-2 text-[12.5px] text-dk-fg/70">{start.done ? tr("Every step is done. You can hide this list.") : tr("{0} of {1} steps done", start.count, start.steps.length)}</div>
+          <ul className="space-y-1.5 text-[12.5px]">
+            {start.steps.map((s) => (
+              <li key={s.id}>
+                <button type="button" className={cx("flex w-full items-center gap-2 rounded text-left outline-none hover:underline focus-visible:ring-2 focus-visible:ring-accent", s.ok && "text-dk-fg/60")}
+                  onClick={(e) => { e.stopPropagation(); if (s.id === "storage" || !wm.openPath(s.to)) wm.open("overview"); else if (s.hash) revealElement(s.hash); }}>
+                  {s.ok ? <CheckCircle2 size={15} className="shrink-0 text-ok" /> : <Circle size={15} className="shrink-0 text-dk-fg/50" />}
+                  <span className="truncate">{s.title}</span>
+                  {s.ok && <span className="sr-only">{tr("(done)")}</span>}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Frame>
+      );
     case "status": {
       const errors = ov?.alerts.filter((a) => a.level === "error").length ?? 0;
-      const healthy = ov && ov.alerts.length === 0;
+      // No data volume yet: nothing is wrong, but nothing is set up either.
+      const toSetUp = ov && ov.alerts.length === 0 && ov.volumes.length === 0;
+      const healthy = ov && ov.alerts.length === 0 && !toSetUp;
       return (
         <Frame title={WIDGET_LABELS.status} onClick={() => wm.open("overview")}>
           <div className="flex items-center gap-3">
-            <div className={cx("flex h-11 w-11 items-center justify-center rounded-full", healthy ? "bg-ok/25 text-ok" : errors ? "bg-danger/25 text-danger" : "bg-warn/25 text-warn")}>
-              {healthy ? <CheckCircle2 size={22} /> : <AlertTriangle size={22} />}
+            <div className={cx("flex h-11 w-11 items-center justify-center rounded-full", healthy ? "bg-ok/25 text-ok" : toSetUp ? "bg-accent/25 text-accent" : errors ? "bg-danger/25 text-danger" : "bg-warn/25 text-warn")}>
+              {healthy ? <CheckCircle2 size={22} /> : toSetUp ? <Rocket size={22} /> : <AlertTriangle size={22} />}
             </div>
             <div className="min-w-0">
-              <div className="font-semibold">{!ov ? "…" : healthy ? tr("Healthy") : errors ? tr("Attention required") : tr("Warning")}</div>
-              <div className="truncate text-[12px] text-dk-fg/70">{srv(ov?.alerts[0]?.message) || (info.data ? tr("{0} · active since {1}", info.data.hostname, duration(info.data.uptime)) : "")}</div>
+              <div className="font-semibold">{!ov ? "…" : healthy ? tr("Healthy") : toSetUp ? tr("To set up") : errors ? tr("Attention required") : tr("Warning")}</div>
+              <div className="truncate text-[12px] text-dk-fg/70">{srv(ov?.alerts[0]?.message) || (toSetUp ? tr("No storage yet") : info.data ? tr("{0} · active since {1}", info.data.hostname, duration(info.data.uptime)) : "")}</div>
             </div>
           </div>
         </Frame>
@@ -150,7 +175,7 @@ function WidgetBody({ id, me, ov, live }: { id: WidgetId; me: Me; ov?: Overview;
     case "storage":
       return (
         <Frame title={WIDGET_LABELS.storage} onClick={admin ? () => wm.open("storage", "volumes") : undefined}>
-          <State q={ovQ} empty={ov?.volumes.length === 0 && tr("No volume")}>{() => (
+          <State q={ovQ} empty={ov?.volumes.length === 0 && tr("No storage yet")}>{() => (
             <div className="space-y-3">
               {ov!.volumes.slice(0, 4).map((v) => <Bar key={v.name} value={pct(v.used, v.total)} label={v.name} sub={tr("{0} free", bytes(v.free))} />)}
             </div>
@@ -269,7 +294,8 @@ function WidgetBody({ id, me, ov, live }: { id: WidgetId; me: Me; ov?: Overview;
 function WidgetSlot({ id, me, ov }: { id: WidgetId; me: Me; ov?: Overview }) {
   const ref = useRef<HTMLDivElement>(null);
   const live = useInView(ref);
-  return <div ref={ref}><WidgetBody id={id} me={me} ov={ov} live={live} /></div>;
+  // empty:hidden: a widget with nothing to show (the getting-started list once hidden) takes no room.
+  return <div ref={ref} className="empty:hidden"><WidgetBody id={id} me={me} ov={ov} live={live} /></div>;
 }
 
 /** The panel on the right of the desktop (xl screens). */

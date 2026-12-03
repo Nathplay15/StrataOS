@@ -55,6 +55,8 @@ check "wizard progress is for administrators" "$(curl -s -X PUT -H 'X-Strata: 1'
 check "wizard finished" "$(c PUT /api/setup/progress -d '{"postponed":false,"step":5,"done":true}' >/dev/null; c GET /api/me | py 'print("setup" in d)')" "False"
 # A new NAS starts in simple mode (an upgraded one keeps every feature: vm/upgrade-test.sh).
 check "new NAS in simple mode" "$(c GET /api/ui | py 'print(d["level"], d["assistant"])') $(c GET /api/me | py 'print(d["ui"]["level"])')" "simple False simple"
+check "getting started on a new NAS" "$(c GET /api/ui/start | py 'print(d["show"], d["storage"], d["share"], d["user"], d["backup"], d["notifications"])')" "True False False False False False"
+check "two-factor step waits for the storage" "$(c GET /api/me | py 'print(d.get("twoFactorPrompt"))')" "None"
 check "bad password rejected" "$(curl -s -X POST -H 'X-Strata: 1' $B/api/login -d "{\"username\":\"$ADMIN_USER\",\"password\":\"wrong\"}")" "invalid"
 check "cross-origin write rejected" "$(curl -s -b "$J" -X POST -H 'Origin: http://evil.test' $B/api/groups -d '{"name":"x"}')" "cross-origin"
 check "disks detected" "$(c GET /api/storage/disks | py 'print(sum(1 for x in d if x["usage"]=="free" and not x["serial"].startswith("STRATA-VD-1")))')" "9"

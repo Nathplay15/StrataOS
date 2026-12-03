@@ -374,6 +374,7 @@ func (s *Server) routes() {
 	s.desktopRoutes()
 	s.uxRoutes()
 	s.uiRoutes()
+	s.startRoutes()
 	s.bridgeRoutes()
 	s.firewallRoutes()
 	s.vnetRoutes()

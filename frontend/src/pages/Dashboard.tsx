@@ -13,13 +13,17 @@ import { StorageAssistant } from "./storage/StorageAssistant";
 import { UpdateBadge, useDockerUpdates } from "./docker/updates";
 import { fetchStats } from "../lib/stats";
 import { shown, useUILevel } from "../lib/uilevel";
+import { GettingStartedCard, useStartList } from "../components/GettingStarted";
+
+/** Opens the first-run wizard again where it stopped. */
+const resumeWizard = (onError: (e: Error) => void) => api.put<SetupState>("/api/setup/progress", { postponed: false })
+  .then((x) => window.dispatchEvent(new CustomEvent("strata:setup", { detail: x })), onError);
 
 /** The first-run wizard was postponed and there is no data volume yet:
  *  one button opens it again where it stopped. */
 function FinishSetup() {
   const { toast } = useUI();
-  const resume = () => api.put<SetupState>("/api/setup/progress", { postponed: false })
-    .then((x) => window.dispatchEvent(new CustomEvent("strata:setup", { detail: x })), (e: Error) => toast(e.message, "error"));
+  const resume = () => resumeWizard((e) => toast(e.message, "error"));
   return (
     <div className="card mb-5 flex flex-wrap items-center gap-3 px-5 py-4">
       <Sparkles size={20} className="shrink-0 text-accent" />
@@ -43,6 +47,10 @@ export default function Dashboard({ me }: { me: Me }) {
   const o = ov.data;
   const hottest = i?.temps.reduce((m, t) => Math.max(m, t.value), 0) ?? 0;
   const [guided, setGuided] = useState(false);
+  const { toast } = useUI();
+  const resumeSetup = () => resumeWizard((e) => toast(e.message, "error"));
+  // The getting-started list replaces the "Finish setting up" card while it is shown.
+  const start = useStartList(me.role === "admin");
 
   return (
     <div>
@@ -60,7 +68,8 @@ export default function Dashboard({ me }: { me: Me }) {
         </div>
       )}
 
-      {me.role === "admin" && me.setup?.postponed && o && o.volumes.length === 0 && <FinishSetup />}
+      {me.role === "admin" && <GettingStartedCard onStorage={me.setup?.postponed ? resumeSetup : () => setGuided(true)} />}
+      {me.role === "admin" && me.setup?.postponed && o && o.volumes.length === 0 && !start.data?.show && <FinishSetup />}
       {guided && <StorageAssistant onClose={() => setGuided(false)} />}
 
       <div className="@container"><div className="mb-5 grid gap-4 @xl:grid-cols-2 @4xl:grid-cols-4">
