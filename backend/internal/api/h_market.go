@@ -587,7 +587,9 @@ func (s *Server) marketRoutes() {
 			if err != nil {
 				continue
 			}
+			root := s.appDataRoot()
 			for _, a := range cat.Apps {
+				a.Vars = docker.PlaceDefaults(a.Vars, root)
 				apps = append(apps, appView{App: a, Source: src.ID, SourceName: src.Name})
 				latest[src.ID+"/"+a.ID] = a.Version
 			}

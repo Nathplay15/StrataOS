@@ -6,7 +6,8 @@ import { api } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
 import type { App, AppStoreData, CustomApp, CustomAppEntry } from "../../lib/types";
 import { cx } from "../../lib/format";
-import { Badge, Button, Card, ErrorBox, Field, Health, Input, Modal, Notice, PageHeader, Spinner } from "../../components/ui";
+import { Badge, Button, Card, ErrorBox, Field, Health, Input, Modal, Notice, PageHeader, Spinner, useUI } from "../../components/ui";
+import { AppPathField, confirmSystemDisk, NoVolumeNotice, useAppPlaces } from "./appPaths";
 import { DockerGuard } from "./Containers";
 import { tr } from "../../lib/i18n";
 import { AppUninstallModal } from "../../components/Uninstall";
@@ -38,24 +39,32 @@ function InstallModal({ app, linked, onClose }: { app: App; linked: Record<strin
   );
   const [showCompose, setShowCompose] = useState(false);
   const install = useAction(() => api.post(`/api/apps/${app.id}/install`, { name, values }), { onDone: onClose });
+  const places = useAppPlaces();
+  const { confirm } = useUI();
+  const start = async () => {
+    if (await confirmSystemDisk(app.vars.filter((v) => v.type === "path").map((v) => values[v.key] ?? ""), places, confirm)) install.mutate();
+  };
   const hint = (v: App["vars"][number]) => {
     if (v.key in linked) return tr("Taken from the app it works with, already installed.");
-    if (v.type === "path") return tr("Created automatically. Place it on a data volume (/srv/strata/<volume>/…).");
+    if (v.type === "path") return tr("Created automatically if it does not exist.");
     if (v.type === "device") return tr("Device of the adapter, preferably its stable name under /dev/serial/by-id/.");
     return undefined;
   };
   return (
     <Modal open onClose={onClose} title={<span className="flex items-center gap-3"><AppIcon app={app} size={30} />{tr("Install")}{" "}{app.name}</span>} wide footer={<>
       <Button onClick={onClose}>{tr("Cancel")}</Button>
-      <Button variant="primary" loading={install.isPending} onClick={() => install.mutate()}>{tr("Install")}</Button>
+      <Button variant="primary" loading={install.isPending} onClick={start}>{tr("Install")}</Button>
     </>}>
       <div className="space-y-4">
         <p className="text-muted">{tr(app.description)}</p>
+        <NoVolumeNotice places={places} />
         <Field label={tr("Installation name (stack)")}><Input value={name} onChange={(e) => setName(e.target.value.toLowerCase())} /></Field>
         <div className="grid gap-4 sm:grid-cols-2">
           {app.vars.map((v) => (
             <Field key={v.key} label={tr(v.label)} className={v.type === "path" || v.type === "device" ? "sm:col-span-2" : ""} hint={hint(v)}>
-              <Input className={v.type !== "port" && v.type !== "text" ? "mono" : ""} value={values[v.key] ?? ""} placeholder={v.key in linked && v.type === "password" ? tr("(from the installed app)") : undefined} onChange={(e) => setValues({ ...values, [v.key]: e.target.value })} />
+              {v.type === "path" && !(v.key in linked) ? <AppPathField v={v} value={values[v.key] ?? ""} onChange={(p) => setValues({ ...values, [v.key]: p })} places={places} /> : (
+                <Input className={v.type !== "port" && v.type !== "text" ? "mono" : ""} value={values[v.key] ?? ""} placeholder={v.key in linked && v.type === "password" ? tr("(from the installed app)") : undefined} onChange={(e) => setValues({ ...values, [v.key]: e.target.value })} />
+              )}
             </Field>
           ))}
         </div>

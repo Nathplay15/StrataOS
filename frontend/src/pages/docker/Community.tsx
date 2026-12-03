@@ -4,7 +4,8 @@ import { AlertTriangle, ArrowDownToLine, Check, ExternalLink, Library, RefreshCw
 import { api } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
 import type { AppVar } from "../../lib/types";
-import { Badge, Button, Card, Checkbox, ErrorBox, Field, Health, Input, Modal, Notice, Spinner } from "../../components/ui";
+import { Badge, Button, Card, Checkbox, ErrorBox, Field, Health, Input, Modal, Notice, Spinner, useUI } from "../../components/ui";
+import { AppPathField, confirmSystemDisk, NoVolumeNotice, useAppPlaces } from "./appPaths";
 import { tr } from "../../lib/i18n";
 import { cx } from "../../lib/format";
 
@@ -208,11 +209,16 @@ export function CommunityInstallModal({ app, onClose }: { app: CommunityApp; onC
   const [showCompose, setShowCompose] = useState(false);
   const review = useAction(() => api.post<Check>(`/api/apps/community/${app.source}/${app.id}/check`, { name, values }), { onDone: (c) => { setCheck(c); setApprove({}); } });
   const install = useAction(() => api.post(`/api/apps/community/${app.source}/${app.id}/install`, { name, values, approve }), { onDone: onClose });
+  const places = useAppPlaces();
+  const { confirm } = useUI();
+  const reviewFirst = async () => {
+    if (await confirmSystemDisk((app.vars ?? []).filter((v) => v.type === "path").map((v) => values[v.key] ?? ""), places, confirm)) review.mutate();
+  };
   return (
     <Modal open onClose={onClose} wide title={<span className="flex items-center gap-3"><Icon name={app.name} icon={app.icon} size={30} />{tr("Install")}{" "}{app.name}</span>} footer={<>
       {check && <Button className="mr-auto" onClick={() => setCheck(null)}>{tr("Back")}</Button>}
       <Button onClick={onClose}>{tr("Cancel")}</Button>
-      {!check ? <Button variant="primary" loading={review.isPending} onClick={() => review.mutate()}>{tr("Review permissions")}</Button>
+      {!check ? <Button variant="primary" loading={review.isPending} onClick={reviewFirst}>{tr("Review permissions")}</Button>
         : <Button variant={check.required.privileged ? "danger" : "primary"} loading={install.isPending} disabled={!covered(check.required, approve)} onClick={() => install.mutate()}>{tr("Install")}</Button>}
     </>}>
       <div className="space-y-4">
@@ -220,11 +226,14 @@ export function CommunityInstallModal({ app, onClose }: { app: CommunityApp; onC
         <p className="text-muted text-[13px]">{app.description} {" "}<span className="text-[12px]">{tr("Maintained by {0}.", app.maintainer)}</span>{" "}
           {app.homepage && <a className="text-accent" href={app.homepage} target="_blank" rel="noreferrer noopener">{tr("Website")} <ExternalLink size={11} className="inline" /></a>}</p>
         {!check ? <>
+          <NoVolumeNotice places={places} />
           <Field label={tr("Installation name (stack)")}><Input value={name} onChange={(e) => setName(e.target.value.toLowerCase())} /></Field>
           <div className="grid gap-4 sm:grid-cols-2">
             {(app.vars ?? []).map((v) => (
               <Field key={v.key} label={v.label} className={v.type === "path" || v.type === "device" ? "sm:col-span-2" : ""} hint={v.type === "path" ? tr("Created automatically under /srv/strata. Anywhere else needs your approval on the next step.") : undefined}>
-                <Input className={v.type !== "port" && v.type !== "text" ? "mono" : ""} value={values[v.key] ?? ""} onChange={(e) => setValues({ ...values, [v.key]: e.target.value })} />
+                {v.type === "path" ? <AppPathField v={v} value={values[v.key] ?? ""} onChange={(p) => setValues({ ...values, [v.key]: p })} places={places} /> : (
+                  <Input className={v.type !== "port" && v.type !== "text" ? "mono" : ""} value={values[v.key] ?? ""} onChange={(e) => setValues({ ...values, [v.key]: e.target.value })} />
+                )}
               </Field>
             ))}
           </div>

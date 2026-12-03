@@ -18,6 +18,8 @@ import (
 
 	"strataos/internal/docker"
 	"strataos/internal/jobs"
+	"strataos/internal/storage"
+	"strataos/internal/store"
 )
 
 func (s *Server) requireDocker() error {
@@ -368,6 +370,12 @@ func (s *Server) dockerRoutes() {
 		}
 		apps := slices.Clone(docker.Catalog)
 		sort.Slice(apps, func(i, j int) bool { return strings.ToLower(apps[i].Name) < strings.ToLower(apps[j].Name) })
+		// App data and media default to the first data volume, not to
+		// /srv/strata on the system disk.
+		root := s.appDataRoot()
+		for i := range apps {
+			apps[i].Vars = docker.PlaceDefaults(apps[i].Vars, root)
+		}
 		// Defaults taken from other installed apps; passwords stay on the
 		// server (an empty value says "filled in at install").
 		linked := map[string]map[string]string{}
@@ -382,7 +390,7 @@ func (s *Server) dockerRoutes() {
 				linked[a.ID] = l
 			}
 		}
-		return map[string]any{"apps": apps, "installed": installed, "ports": ports, "linked": linked, "custom": customApps(stacks)}, nil
+		return map[string]any{"apps": apps, "installed": installed, "ports": ports, "linked": linked, "custom": customApps(stacks), "dataRoot": root}, nil
 	})
 	s.admin("POST /api/apps/{id}/install", func(r *http.Request) (any, error) {
 		if err := s.requireDocker(); err != nil {
@@ -560,4 +568,30 @@ func (s *Server) containerExec(w http.ResponseWriter, r *http.Request) {
 			_ = s.docker.ExecResize(ctx, execID, m.Cols, m.Rows)
 		}
 	}
+}
+
+// appDataRoot is where app data goes by default: the first mounted data
+// volume (or ZFS pool) under /srv/strata, "" when there is none.
+func (s *Server) appDataRoot() string {
+	var mps []string
+	s.store.Read(func(st *store.State) {
+		for _, v := range st.Volumes {
+			mps = append(mps, v.MountPoint)
+		}
+	})
+	for _, mp := range mps {
+		if strings.HasPrefix(mp, storage.MountRoot+"/") && storage.IsMountpoint(mp) {
+			return mp
+		}
+	}
+	if storage.ZFSAvailable() {
+		if pools, err := storage.ListZPools(false); err == nil {
+			for _, p := range pools {
+				if mp := storage.MountRoot + "/" + p.Name; storage.IsMountpoint(mp) {
+					return mp
+				}
+			}
+		}
+	}
+	return ""
 }
