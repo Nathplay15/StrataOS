@@ -1,0 +1,77 @@
+#!/bin/sh
+# The system disk of the regular installation (partman/early_command of
+# preseed.cfg and preseed-restore.cfg). Without it, a machine with several
+# disks gets Debian's own screens: the partitioning method (guided, LVM,
+# encrypted LVM, manual) then the disk as "SCSI1 (0,0,0) (sda)".
+#
+# One disk: it is taken without a question. Several: one StrataOS question
+# (system-disk.templates, in the installer's language) lists each disk with
+# its size, kind (SSD or HDD), model and serial number, the smallest SSD
+# chosen in advance (else the smallest disk), and says the other disks are
+# kept. The answer is preseeded for partman-auto (whole disk, regular).
+. /usr/share/debconf/confmodule
+set -u
+log() { logger -t strata-sysdisk "$*"; }
+
+debconf-loadtemplate strata /cdrom/strata/system-disk.templates
+
+# Disks, without the installation medium (a USB stick shows up as a disk),
+# as in mirror-disks.sh.
+media=$(sed -n 's|^\(/dev/[^ ]*\) /cdrom .*|\1|p' /proc/mounts | head -1)
+media=${media#/dev/}
+devs="" choices="" best="" bestkey=""
+for d in $(list-devices disk); do
+  n=${d#/dev/}
+  case "$media" in "$n"|"$n"[0-9]*|"$n"p[0-9]*) continue ;; esac
+  sectors=$(cat "/sys/block/$n/size" 2>/dev/null || echo 0)
+  size=$((sectors / 2097152))
+  [ "$size" -ge 8 ] || continue
+  props=$(udevadm info -q property -n "$d" 2>/dev/null)
+  # udev has the whole model (sysfs cuts ATA models at 16 characters).
+  model=$(echo "$props" | sed -n 's/^ID_MODEL=//p' | head -1 | tr '_' ' ')
+  [ -n "$model" ] || model=$(cat "/sys/block/$n/device/model" 2>/dev/null)
+  model=$(echo "$model" | sed 's/ *$//; s/,/ /g')
+  serial=$(echo "$props" | sed -n 's/^ID_SERIAL_SHORT=//p' | head -1 | sed 's/,/ /g')
+  [ -n "$serial" ] || serial=$(cat "/sys/block/$n/device/serial" 2>/dev/null | sed 's/^ *//; s/ *$//; s/,/ /g')
+  kind=HDD
+  [ "$(cat "/sys/block/$n/queue/rotational" 2>/dev/null)" = 0 ] && kind=SSD
+  devs="${devs:+$devs, }$d"
+  choices="${choices:+$choices, }$n - $size GB $kind${model:+ - $model}${serial:+ - S/N $serial}"
+  # Smallest SSD first, else the smallest disk: SSDs sort before HDDs.
+  hdd=1
+  [ "$kind" = SSD ] && hdd=0
+  key=$((hdd * 1000000000000000 + sectors))
+  if [ -z "$bestkey" ] || [ "$key" -lt "$bestkey" ]; then best=$d bestkey=$key; fi
+done
+log "disks: $devs (proposed: $best)"
+[ -n "$devs" ] || exit 0 # partman says there is no disk
+
+chosen=""
+# Test images only: the disk can be given on the kernel command line.
+for w in $(cat /proc/cmdline); do
+  case "$w" in strata_system_disk=*) chosen=/dev/${w#*=} ;; esac
+done
+if [ -z "$chosen" ] && [ "$(echo "$devs" | tr ',' '\n' | wc -l)" -eq 1 ]; then
+  chosen=$devs
+fi
+if [ -z "$chosen" ]; then
+  db_subst strata/system-disk DEVS "$devs"
+  db_subst strata/system-disk CHOICES "$choices"
+  db_set strata/system-disk "$best"
+  db_fset strata/system-disk seen false
+  db_input critical strata/system-disk || true
+  db_go || exit 10
+  db_get strata/system-disk
+  chosen=$RET
+fi
+log "system disk: $chosen"
+
+db_set partman-auto/disk "$chosen"
+db_fset partman-auto/disk seen true
+# GRUB goes on that disk too ("default" is the first disk, maybe a data
+# disk: no partition table there, or its boot sector overwritten).
+db_set grub-installer/bootdev "$chosen"
+db_fset grub-installer/bootdev seen true
+# The method was preseeded (regular): no "Partitioning method" screen.
+db_fset partman-auto/method seen true
+exit 0

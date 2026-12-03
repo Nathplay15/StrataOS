@@ -1,0 +1,58 @@
+Template: strata/system-disk
+Type: select
+Choices-C: ${DEVS}
+Choices: ${CHOICES}
+Description: Disk for StrataOS (the system)
+ StrataOS is installed on the disk chosen here, which is completely erased.
+ A small SSD is ideal: it is proposed when there is one.
+ .
+ The other disks are kept as they are. You create your storage on them
+ later, from the web interface.
+Description-fr.UTF-8: Disque de StrataOS (le système)
+ StrataOS s'installe sur le disque choisi ici, qui est entièrement effacé.
+ Un petit SSD est idéal : il est proposé s'il y en a un.
+ .
+ Les autres disques sont gardés tels quels. Vous y créerez votre stockage
+ plus tard, depuis l'interface web.
+Description-de.UTF-8: Datenträger für StrataOS (das System)
+ StrataOS wird auf dem hier gewählten Datenträger installiert, der
+ vollständig gelöscht wird. Eine kleine SSD ist ideal: Sie wird
+ vorgeschlagen, wenn eine vorhanden ist.
+ .
+ Die anderen Datenträger bleiben unverändert. Ihren Speicher legen Sie
+ später darauf an, über die Weboberfläche.
+Description-es.UTF-8: Disco de StrataOS (el sistema)
+ StrataOS se instala en el disco elegido aquí, que se borra por completo.
+ Un SSD pequeño es ideal: se propone si hay alguno.
+ .
+ Los demás discos se conservan tal cual. Creará su almacenamiento en ellos
+ más tarde, desde la interfaz web.
+Description-it.UTF-8: Disco di StrataOS (il sistema)
+ StrataOS si installa sul disco scelto qui, che viene cancellato
+ completamente. Un piccolo SSD è l'ideale: viene proposto se ce n'è uno.
+ .
+ Gli altri dischi restano come sono. Vi creerai lo spazio di archiviazione
+ più tardi, dall'interfaccia web.
+Description-nl.UTF-8: Schijf voor StrataOS (het systeem)
+ StrataOS wordt geïnstalleerd op de hier gekozen schijf, die volledig
+ gewist wordt. Een kleine SSD is ideaal: die wordt voorgesteld als er een is.
+ .
+ De andere schijven blijven zoals ze zijn. U maakt er later uw opslag op
+ aan, via de webinterface.
+Description-pt.UTF-8: Disco do StrataOS (o sistema)
+ O StrataOS é instalado no disco escolhido aqui, que é completamente
+ apagado. Um SSD pequeno é ideal: ele é proposto quando existe.
+ .
+ Os outros discos são mantidos como estão. Você cria o seu armazenamento
+ neles mais tarde, pela interface web.
+Description-pt_BR.UTF-8: Disco do StrataOS (o sistema)
+ O StrataOS é instalado no disco escolhido aqui, que é completamente
+ apagado. Um SSD pequeno é ideal: ele é proposto quando existe.
+ .
+ Os outros discos são mantidos como estão. Você cria o seu armazenamento
+ neles mais tarde, pela interface web.
+Description-zh_CN.UTF-8: StrataOS（系统）所用的磁盘
+ StrataOS 将安装到此处选择的磁盘上，该磁盘会被完全擦除。小容量 SSD
+ 最为理想：如果有，会被预先选中。
+ .
+ 其他磁盘保持原样。稍后可通过网页界面在其上创建存储。
