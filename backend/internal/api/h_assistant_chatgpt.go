@@ -45,19 +45,20 @@ const (
 	chatgptRedirect = "http://localhost:1455/auth/callback"
 	// Model chosen when an account is connected and none was set (or the
 	// model belongs to the previous endpoint); it stays changeable live.
-	chatgptDefaultModel = "gpt-5.1-codex-max"
+	chatgptDefaultModel = "gpt-5.5"
 )
 
 // chatgptWait is one started sign-in: the PKCE verifier matching the code
 // challenge sent in the sign-in address, keyed by state, for ten minutes.
 type chatgptWait struct {
 	verifier string
+	provider string
 	expire   time.Time
 }
 
 // chatgptStart builds the sign-in address of a new pending sign-in and
 // remembers its code verifier for the paste-back.
-func (s *Server) chatgptStart() string {
+func (s *Server) chatgptStart(provider string) string {
 	verifier := token() + token() // 128 hex chars, within the PKCE 43..128 range
 	sum := sha256.Sum256([]byte(verifier))
 	state := token()[:16]
@@ -70,7 +71,7 @@ func (s *Server) chatgptStart() string {
 			delete(s.chatgptWaits, k)
 		}
 	}
-	s.chatgptWaits[state] = chatgptWait{verifier, time.Now().Add(10 * time.Minute)}
+	s.chatgptWaits[state] = chatgptWait{verifier, provider, time.Now().Add(10 * time.Minute)}
 	s.chatgptMu.Unlock()
 	q := url.Values{
 		"response_type":         {"code"},
@@ -84,34 +85,55 @@ func (s *Server) chatgptStart() string {
 	return chatgptAuthorizeURL + "?" + q.Encode()
 }
 
-// chatgptFinish takes the callback address the user pasted back (it contains
-// the code and the state), exchanges the code for tokens and stores them.
-func (s *Server) chatgptFinish(pasted string) (store.Settings, error) {
-	u, err := url.Parse(strings.TrimSpace(pasted))
-	if err != nil {
-		return store.Settings{}, badRequest("the ChatGPT sign-in failed: paste the whole callback address")
+// chatgptTokens is the answer of a successful code exchange.
+type chatgptTokens struct {
+	AccessToken  string `json:"access_token"`
+	RefreshToken string `json:"refresh_token"`
+	IDToken      string `json:"id_token"`
+	ExpiresIn    int    `json:"expires_in"`
+	Error        *struct {
+		Message string `json:"message"`
+	} `json:"error,omitempty"`
+}
+
+// chatgptCallback checks the address pasted back after the sign-in and
+// returns its code and state, or an error saying what is wrong with it.
+func chatgptCallback(pasted string) (code, state string, err error) {
+	pasted = strings.TrimSpace(pasted)
+	if pasted == "" {
+		return "", "", badRequest("paste the address shown by the browser after the sign-in")
+	}
+	u, perr := url.Parse(pasted)
+	if perr != nil || u.Host == "" {
+		return "", "", badRequest("the ChatGPT sign-in failed: paste the whole callback address")
 	}
 	q := u.Query()
-	code, state := q.Get("code"), q.Get("state")
+	if e := q.Get("error"); e != "" {
+		return "", "", badRequest("the ChatGPT sign-in failed: " + firstNonEmpty(q.Get("error_description"), e))
+	}
+	code, state = q.Get("code"), q.Get("state")
 	if code == "" || state == "" {
-		return store.Settings{}, badRequest("the ChatGPT sign-in failed: the pasted address carries no code")
+		return "", "", badRequest("the ChatGPT sign-in failed: the pasted address carries no code")
+	}
+	return code, state, nil
+}
+
+// chatgptFinish takes the callback address the user pasted back (it contains
+// the code and the state), exchanges the code for tokens and returns them
+// with the provider the sign-in was started for.
+func (s *Server) chatgptFinish(pasted string) (chatgptTokens, string, error) {
+	code, state, err := chatgptCallback(pasted)
+	if err != nil {
+		return chatgptTokens{}, "", err
 	}
 	s.chatgptMu.Lock()
 	wait, ok := s.chatgptWaits[state]
 	delete(s.chatgptWaits, state)
 	s.chatgptMu.Unlock()
 	if !ok || time.Now().After(wait.expire) {
-		return store.Settings{}, badRequest("the ChatGPT sign-in failed: start a new sign-in (state unknown or expired)")
+		return chatgptTokens{}, "", badRequest("the ChatGPT sign-in failed: start a new sign-in (state unknown or expired)")
 	}
-	var tok struct {
-		AccessToken  string `json:"access_token"`
-		RefreshToken string `json:"refresh_token"`
-		IDToken      string `json:"id_token"`
-		ExpiresIn    int    `json:"expires_in"`
-		Error        *struct {
-			Message string `json:"message"`
-		} `json:"error,omitempty"`
-	}
+	var tok chatgptTokens
 	if err := chatgptTokenRequest(map[string]any{
 		"grant_type":    "authorization_code",
 		"code":          code,
@@ -119,31 +141,69 @@ func (s *Server) chatgptFinish(pasted string) (store.Settings, error) {
 		"client_id":     chatgptClientID,
 		"code_verifier": wait.verifier,
 	}, &tok); err != nil {
-		return store.Settings{}, err
+		return chatgptTokens{}, "", err
 	}
+	if err := tok.check(); err != nil {
+		return chatgptTokens{}, "", err
+	}
+	return tok, wait.provider, nil
+}
+
+func (tok *chatgptTokens) check() error {
 	if tok.Error != nil && tok.Error.Message != "" {
-		return store.Settings{}, badRequest("the ChatGPT sign-in failed: " + tok.Error.Message)
+		return badRequest("the ChatGPT sign-in failed: " + tok.Error.Message)
 	}
 	if tok.AccessToken == "" || tok.RefreshToken == "" {
-		return store.Settings{}, badRequest("the ChatGPT sign-in failed: the tokens are incomplete")
+		return badRequest("the ChatGPT sign-in failed: the tokens are incomplete")
 	}
+	return nil
+}
+
+// chatgptConnect stores the tokens of a sign-in in the provider it was
+// started for, or in a new "ChatGPT" provider (the default when there was
+// none). It returns the provider.
+func (s *Server) chatgptConnect(providerID string, tok chatgptTokens) (store.AssistantProvider, error) {
 	claims := jwtClaims(tok.IDToken)
-	set := store.Settings{
-		AssistantProvider: "chatgpt",
-		ChatGPTAccess:     tok.AccessToken,
-		ChatGPTRefresh:    tok.RefreshToken,
-		ChatGPTAccount:    strClaim(claims, "chatgpt_account_id"),
-		ChatGPTEmail:      strClaim(claims, "email"),
-		ChatGPTExpires:    time.Now().Add(time.Duration(tok.ExpiresIn) * time.Second),
-	}
-	s.store.Read(func(st *store.State) {
-		set.AssistantModel = st.Settings.AssistantModel
+	var out store.AssistantProvider
+	err := s.store.Update(func(st *store.State) error {
+		set := &st.Settings
+		var p *store.AssistantProvider
+		for i := range set.AssistantProviders {
+			if set.AssistantProviders[i].ID == providerID {
+				p = &set.AssistantProviders[i]
+			}
+		}
+		if p == nil {
+			if len(set.AssistantProviders) >= store.MaxAssistantProviders {
+				return badRequest("too many assistant providers")
+			}
+			// The id of a provider being added in the settings (not saved
+			// yet), so the page finds its account; else a new one.
+			id := providerID
+			if !assistantProviderIDRe.MatchString(id) {
+				id = store.NewProviderID()
+			}
+			set.AssistantProviders = append(set.AssistantProviders, store.AssistantProvider{ID: id, Name: "ChatGPT", Kind: "chatgpt"})
+			p = &set.AssistantProviders[len(set.AssistantProviders)-1]
+		}
+		if p.Kind != "chatgpt" {
+			return badRequest("this provider is not a ChatGPT account")
+		}
+		p.ChatGPTAccess, p.ChatGPTRefresh = tok.AccessToken, tok.RefreshToken
+		p.ChatGPTAccount = strClaim(claims, "chatgpt_account_id")
+		p.ChatGPTEmail = strClaim(claims, "email")
+		p.ChatGPTExpires = time.Now().Add(time.Duration(tok.ExpiresIn) * time.Second)
+		// A model of another endpoint does not exist on chatgpt.com.
+		if p.Model == "" || !strings.HasPrefix(p.Model, "gpt-") {
+			p.Model = chatgptDefaultModel
+		}
+		if set.AssistantProviderByID(set.AssistantDefault) == nil || set.AssistantDefault == "" {
+			set.AssistantDefault = p.ID
+		}
+		out = *p
+		return nil
 	})
-	// A model of the previous endpoint does not exist on chatgpt.com.
-	if set.AssistantModel == "" || !strings.HasPrefix(set.AssistantModel, "gpt-") {
-		set.AssistantModel = chatgptDefaultModel
-	}
-	return set, nil
+	return out, err
 }
 
 // chatgptToken returns a valid access token, renewing it from the refresh
@@ -152,16 +212,20 @@ func (s *Server) chatgptFinish(pasted string) (store.Settings, error) {
 // two concurrent refreshes with the same one would sign the account out.
 var chatgptRefreshMu sync.Mutex
 
-func (s *Server) chatgptToken(ctx context.Context, force bool) (string, error) {
+func (s *Server) chatgptToken(ctx context.Context, providerID string, force bool) (string, error) {
 	chatgptRefreshMu.Lock()
 	defer chatgptRefreshMu.Unlock()
-	var set store.Settings
-	s.store.Read(func(st *store.State) { set = st.Settings })
-	if set.ChatGPTRefresh == "" {
+	var p store.AssistantProvider
+	s.store.Read(func(st *store.State) {
+		if q := st.Settings.AssistantProviderByID(providerID); q != nil && q.Kind == "chatgpt" {
+			p = *q
+		}
+	})
+	if p.ChatGPTRefresh == "" {
 		return "", badRequest("no ChatGPT account is connected")
 	}
-	if !force && set.ChatGPTAccess != "" && time.Until(set.ChatGPTExpires) > time.Minute {
-		return set.ChatGPTAccess, nil
+	if !force && p.ChatGPTAccess != "" && time.Until(p.ChatGPTExpires) > time.Minute {
+		return p.ChatGPTAccess, nil
 	}
 	var tok struct {
 		AccessToken  string `json:"access_token"`
@@ -173,7 +237,7 @@ func (s *Server) chatgptToken(ctx context.Context, force bool) (string, error) {
 	}
 	if err := chatgptTokenRequest(map[string]any{
 		"grant_type":    "refresh_token",
-		"refresh_token": set.ChatGPTRefresh,
+		"refresh_token": p.ChatGPTRefresh,
 		"client_id":     chatgptClientID,
 		"scope":         "openid profile email offline_access",
 	}, &tok); err != nil {
@@ -191,12 +255,16 @@ func (s *Server) chatgptToken(ctx context.Context, force bool) (string, error) {
 	// email do not change (they come from the sign-in id_token).
 	access, refresh := tok.AccessToken, tok.RefreshToken
 	if refresh == "" {
-		refresh = set.ChatGPTRefresh
+		refresh = p.ChatGPTRefresh
 	}
 	if err := s.store.Update(func(st *store.State) error {
-		st.Settings.ChatGPTAccess = access
-		st.Settings.ChatGPTRefresh = refresh
-		st.Settings.ChatGPTExpires = time.Now().Add(time.Duration(tok.ExpiresIn) * time.Second)
+		for i := range st.Settings.AssistantProviders {
+			if q := &st.Settings.AssistantProviders[i]; q.ID == p.ID {
+				q.ChatGPTAccess = access
+				q.ChatGPTRefresh = refresh
+				q.ChatGPTExpires = time.Now().Add(time.Duration(tok.ExpiresIn) * time.Second)
+			}
+		}
 		return nil
 	}); err != nil {
 		return "", err
@@ -248,7 +316,7 @@ func (s *Server) chatgptDo(ctx context.Context, set store.Settings, body []byte)
 		}
 		return llmClient.Do(req)
 	}
-	acc, err := s.chatgptToken(ctx, false)
+	acc, err := s.chatgptToken(ctx, set.AssistantProviderID, false)
 	if err != nil {
 		return nil, err
 	}
@@ -259,7 +327,7 @@ func (s *Server) chatgptDo(ctx context.Context, set store.Settings, body []byte)
 	if resp.StatusCode == http.StatusUnauthorized {
 		io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<20))
 		resp.Body.Close()
-		if acc, err = s.chatgptToken(ctx, true); err != nil {
+		if acc, err = s.chatgptToken(ctx, set.AssistantProviderID, true); err != nil {
 			return nil, err
 		}
 		resp, err = send(acc)
@@ -538,10 +606,15 @@ func strClaim(claims map[string]any, name string) string {
 }
 
 // chatgptRoutes adds the account sign-in endpoints (administrators only:
-// they decide whose account pays the answers).
+// they decide whose account pays the answers). Each takes the provider the
+// account is for ("" or unknown: a new "ChatGPT" provider).
 func (s *Server) chatgptRoutes() {
 	s.admin("POST /api/assistant/chatgpt/start", func(r *http.Request) (any, error) {
-		return map[string]string{"url": s.chatgptStart()}, nil
+		var req struct {
+			Provider string `json:"provider"`
+		}
+		_ = decode(r, &req)
+		return map[string]string{"url": s.chatgptStart(req.Provider)}, nil
 	})
 
 	s.admin("POST /api/assistant/chatgpt/finish", func(r *http.Request) (any, error) {
@@ -551,34 +624,25 @@ func (s *Server) chatgptRoutes() {
 		if err := decode(r, &req); err != nil {
 			return nil, err
 		}
-		set, err := s.chatgptFinish(req.URL)
+		tok, provider, err := s.chatgptFinish(req.URL)
 		if err != nil {
 			return nil, err
 		}
-		if err := s.store.Update(func(st *store.State) error {
-			st.Settings.AssistantProvider = set.AssistantProvider
-			st.Settings.AssistantModel = set.AssistantModel
-			st.Settings.ChatGPTAccess = set.ChatGPTAccess
-			st.Settings.ChatGPTRefresh = set.ChatGPTRefresh
-			st.Settings.ChatGPTAccount = set.ChatGPTAccount
-			st.Settings.ChatGPTEmail = set.ChatGPTEmail
-			st.Settings.ChatGPTExpires = set.ChatGPTExpires
-			return nil
-		}); err != nil {
-			return nil, err
-		}
-		s.audit(r, "assistant", "ChatGPT account connected"+emailSuffix(set.ChatGPTEmail))
-		return map[string]string{"email": set.ChatGPTEmail, "model": set.AssistantModel}, nil
+		return s.chatgptConnected(r, provider, tok)
 	})
 
 	s.admin("POST /api/assistant/chatgpt/disconnect", func(r *http.Request) (any, error) {
+		var req struct {
+			Provider string `json:"provider"`
+		}
+		_ = decode(r, &req)
 		err := s.store.Update(func(st *store.State) error {
-			st.Settings.AssistantProvider = ""
-			st.Settings.ChatGPTAccess = ""
-			st.Settings.ChatGPTRefresh = ""
-			st.Settings.ChatGPTAccount = ""
-			st.Settings.ChatGPTEmail = ""
-			st.Settings.ChatGPTExpires = time.Time{}
+			p := st.Settings.AssistantProviderByID(req.Provider)
+			if p == nil || p.Kind != "chatgpt" {
+				return badRequest("unknown assistant provider")
+			}
+			p.ChatGPTAccess, p.ChatGPTRefresh, p.ChatGPTAccount, p.ChatGPTEmail = "", "", "", ""
+			p.ChatGPTExpires = time.Time{}
 			return nil
 		})
 		if err != nil {
@@ -587,6 +651,17 @@ func (s *Server) chatgptRoutes() {
 		s.audit(r, "assistant", "ChatGPT account disconnected")
 		return nil, nil
 	})
+	s.chatgptDeviceRoutes()
+}
+
+// chatgptConnected stores the tokens of a finished sign-in and answers it.
+func (s *Server) chatgptConnected(r *http.Request, provider string, tok chatgptTokens) (any, error) {
+	p, err := s.chatgptConnect(provider, tok)
+	if err != nil {
+		return nil, err
+	}
+	s.audit(r, "assistant", "ChatGPT account connected"+emailSuffix(p.ChatGPTEmail))
+	return map[string]any{"done": true, "provider": p.ID, "email": p.ChatGPTEmail, "model": p.Model}, nil
 }
 
 // emailSuffix keeps the audit line short (" (bob@example.com)") and empty

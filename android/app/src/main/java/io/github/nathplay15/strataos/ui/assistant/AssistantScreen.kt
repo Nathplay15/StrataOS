@@ -50,6 +50,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.nathplay15.strataos.R
 import io.github.nathplay15.strataos.net.AssistantAction
+import io.github.nathplay15.strataos.net.AssistantConfig
+import io.github.nathplay15.strataos.net.assistantModels
+import io.github.nathplay15.strataos.ui.adminkit.Choice
 import io.github.nathplay15.strataos.net.AssistantConversation
 import io.github.nathplay15.strataos.net.AssistantMsg
 import io.github.nathplay15.strataos.net.assistantChat
@@ -86,11 +89,16 @@ fun AssistantScreen(accountAction: @Composable () -> Unit) {
     var busy by remember { mutableStateOf(false) }
     var pending by remember { mutableStateOf<AssistantAction?>(null) }
     var history by remember { mutableStateOf(false) }
+    // AI provider and model of this conversation ("" = the default ones).
+    var provider by rememberSaveable { mutableStateOf("") }
+    var model by rememberSaveable { mutableStateOf("") }
 
-    fun open(id: String, m: List<AssistantMsg>) {
+    fun open(id: String, m: List<AssistantMsg>, prov: String = "", mod: String = "") {
         convId = id
         msgs = m
         pending = null
+        provider = prov
+        model = mod
     }
 
     fun send(text: String) {
@@ -102,7 +110,7 @@ fun AssistantScreen(accountAction: @Composable () -> Unit) {
         busy = true
         scope.launch {
             try {
-                val r = withContext(Dispatchers.IO) { api().assistantChat(sent, convId) }
+                val r = withContext(Dispatchers.IO) { api().assistantChat(sent, convId, provider, model) }
                 convId = r.conversationId
                 msgs = msgs + AssistantMsg("assistant", r.reply.ifEmpty { "…" })
                 pending = r.actions.firstOrNull()
@@ -130,6 +138,7 @@ fun AssistantScreen(accountAction: @Composable () -> Unit) {
                 val list = rememberLazyListState()
                 LaunchedEffect(msgs.size) { if (msgs.isNotEmpty()) list.animateScrollToItem(msgs.size - 1) }
                 Column(Modifier.fillMaxSize().imePadding()) {
+                    AiPicker(c.value, provider, model, enabled = !busy) { p, m -> provider = p; model = m }
                     LazyColumn(Modifier.weight(1f), state = list, contentPadding = PaddingValues(16.dp, 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         if (msgs.isEmpty()) {
                             item { Text(stringResource(R.string.a_assistant_empty), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -174,7 +183,7 @@ fun AssistantScreen(accountAction: @Composable () -> Unit) {
             scope.launch {
                 try {
                     val chat = withContext(Dispatchers.IO) { api().assistantConversation(c.id) }
-                    open(chat.id, chat.messages)
+                    open(chat.id, chat.messages, chat.provider, chat.model)
                 } catch (e: Exception) {
                     open(c.id, listOf(AssistantMsg("assistant", errorText(ctx, e))))
                 }
@@ -247,4 +256,28 @@ private fun HistoryDialog(onDismiss: () -> Unit, onOpen: (AssistantConversation)
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.a_assistant_done)) } },
     )
+}
+
+/**
+ * The provider (when several are configured) and the model (administrators:
+ * the list the NAS reads from the provider) of the conversation.
+ */
+@Composable
+private fun AiPicker(cfg: AssistantConfig, provider: String, model: String, enabled: Boolean, onPick: (String, String) -> Unit) {
+    val ready = cfg.providers.filter { it.ready }
+    val cur = ready.firstOrNull { it.id == provider.ifEmpty { cfg.default } } ?: ready.firstOrNull { it.default } ?: return
+    // Only an administrator may list and choose the models (403 otherwise).
+    val models = rememberLoad(cur.id) { runCatching { api().assistantModels(cur.id).models }.getOrNull() }
+    val list = (models.state as? Loaded.Ok)?.value
+    if (ready.size < 2 && list.isNullOrEmpty()) return
+    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (ready.size > 1) {
+            Choice(stringResource(R.string.a_assistant_provider), ready.map { it.id to it.name }, cur.id, { onPick(it, "") }, Modifier.weight(1f), enabled = enabled)
+        }
+        if (!list.isNullOrEmpty()) {
+            val shown = model.ifEmpty { cur.model }
+            val options = (list.map { it.id to it.name.ifEmpty { it.id } } + if (list.none { it.id == shown }) listOf(shown to shown) else emptyList())
+            Choice(stringResource(R.string.set_model), options, shown, { onPick(provider, if (it == cur.model) "" else it) }, Modifier.weight(1f), enabled = enabled)
+        }
+    }
 }

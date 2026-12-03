@@ -73,8 +73,9 @@ type Server struct {
 	// chatgptWaits holds the pending ChatGPT account sign-ins (h_assistant_chatgpt.go):
 	// the PKCE verifier of every started sign-in, keyed by its state, until it
 	// is pasted back or expires.
-	chatgptMu    sync.Mutex
-	chatgptWaits map[string]chatgptWait
+	chatgptMu      sync.Mutex
+	chatgptWaits   map[string]chatgptWait
+	chatgptDevices map[string]*chatgptDevice
 	// mcpConf holds the write requests of MCP clients waiting for a
 	// person's approval (h_mcp.go).
 	mcpConf mcpConfirmations
@@ -444,6 +445,8 @@ func (s *Server) routes() {
 	s.mcpRoutes()
 	s.assistantRoutes()
 	s.chatgptRoutes()
+	s.assistantProviderRoutes()
+	s.assistantCatalogRoutes()
 	s.assistantOAuthRoutes()
 	s.assistantModelRoutes()
 	// Android app v2 (part A): file manager additions, container updates.

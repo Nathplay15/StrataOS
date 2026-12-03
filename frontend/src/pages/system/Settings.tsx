@@ -20,7 +20,7 @@ import { ComponentUninstallModal, uninstallable } from "../../components/Uninsta
 import { ApplianceConsoleCard, HDMIOutputCard } from "../../components/ApplianceConsole";
 import { AdminTwoFactorPolicy } from "../../components/AdminTwoFactorPolicy";
 import { SignInProviders } from "../../components/SignInProviders";
-import { LocalModels } from "../../components/LocalModels";
+import { AssistantProvidersCard } from "../../components/AssistantProviders";
 import { revealElement } from "../../lib/intent";
 import { bytes } from "../../lib/format";
 
@@ -188,18 +188,6 @@ export default function SettingsPage() {
   const setTime = useAction(() => api.put("/api/system/time", { timezone: zone, ntp: true }), { success: tr("Time zone updated") });
   const install = useAction((c: string) => api.post(`/api/system/components/${c}/install`));
   const [uninstall, setUninstall] = useState("");
-  // ChatGPT account sign-in, in two steps: 1. open the sign-in page (the
-  // browser lands on a localhost address of the machine it runs on), 2. paste
-  // that address back, the NAS makes the exchange itself.
-  const [callback, setCallback] = useState("");
-  const gptOpen = useAction(() => api.post<{ url: string }>("/api/assistant/chatgpt/start"), {
-    onDone: (r) => window.open(r.url, "_blank", "noopener"),
-  });
-  const gptFinish = useAction(() => api.post<{ email: string }>("/api/assistant/chatgpt/finish", { url: callback }), {
-    success: tr("ChatGPT account connected"),
-    onDone: () => setCallback(""),
-  });
-  const gptDisconnect = useAction(() => api.post("/api/assistant/chatgpt/disconnect"), { success: tr("ChatGPT account disconnected") });
   // Account sign-in by OAuth device flow (Mistral): the NAS asks the
   // provider for a code, the admin approves it in a browser, the NAS polls.
   const qcSettings = useQueryClient();
@@ -290,68 +278,15 @@ export default function SettingsPage() {
         </Card>
         <MetricsCard enabled={!!data?.metricsToken} />
         <Card id="settings-assistant" title={<span className="flex items-center gap-2"><Bot size={16} /> {" "}{tr("Assistant (AI)")}</span>} className="@4xl:col-span-2">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label={tr("Provider")}>
-              <Select value={s.assistantProvider === "chatgpt" ? "chatgpt" : s.assistantProvider?.startsWith("oauth:") ? "oauth" : ""} onChange={(e) => set("assistantProvider", e.target.value)}>
-                <option value="">{tr("API endpoint (OpenAI-compatible)")}</option>
-                <option value="chatgpt">{tr("ChatGPT account (experimental)")}</option>
-                {s.assistantProvider?.startsWith("oauth:") && <option value="oauth" disabled>{tr("Mistral account (removed)")}</option>}
-              </Select>
-            </Field>
-            <Field label={tr("Model")} hint={s.assistantProvider === "chatgpt" ? tr("e.g. gpt-5.1-codex-max, also changeable in the assistant") : tr("e.g. mistral-small-latest")}>
-              <Input className="mono" value={s.assistantModel ?? ""} onChange={(e) => set("assistantModel", e.target.value)} />
-            </Field>
-            {s.assistantProvider === "chatgpt" ? (
-              <div className="sm:col-span-2">
-                <div className="mb-3"><Notice tone="warn">{tr("Experimental: this sign-in uses the public client of OpenAI's Codex command-line tool. OpenAI may refuse or block it for other apps at any time; an API key is the supported way.")}</Notice></div>
-                {data?.chatgptEmail ? (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <div className="min-w-0 flex-1"><Notice tone="info">{data.chatgptExpires ? tr("Connected to ChatGPT as {0} until {1}", data.chatgptEmail, new Date(data.chatgptExpires).toLocaleDateString(locale)) : tr("Connected to ChatGPT as {0}", data.chatgptEmail)}</Notice></div>
-                    <Button loading={gptDisconnect.isPending} onClick={() => gptDisconnect.mutate()}>{tr("Disconnect")}</Button>
-                  </div>
-                ) : (
-                  <Notice tone="warn">{tr("No ChatGPT account is connected. Open the sign-in page, sign in, then paste here the address the browser lands on.")}</Notice>
-                )}
-                <Field className="mt-3" label={tr("Callback address")} hint={tr("The browser lands on http://localhost:1455/auth/callback?… on the machine where you signed in.")}>
-                  <Input className="mono" value={callback} onChange={(e) => setCallback(e.target.value)} placeholder="http://localhost:1455/auth/callback?code=…" />
-                </Field>
-                <div className="mt-3 flex flex-wrap items-center gap-2">
-                  <Button loading={gptOpen.isPending} onClick={() => gptOpen.mutate()}>{tr("Open the sign-in page")}</Button>
-                  <Button variant="primary" loading={gptFinish.isPending} onClick={() => gptFinish.mutate()}>{tr("Finish the sign-in")}</Button>
-                </div>
-              </div>
-            ) : s.assistantProvider?.startsWith("oauth:") ? (
-              <div className="sm:col-span-2 space-y-3">
-                <Notice tone="warn">{tr("The Mistral account sign-in was removed: its endpoints could not be confirmed. Choose the API endpoint and paste a Mistral API key.")}</Notice>
-                <Button loading={oauthDisconnect.isPending} onClick={() => { oauthDisconnect.mutate(); set("assistantProvider", ""); }}>{tr("Disconnect")}</Button>
-              </div>
-            ) : (
-              <>
-                <Field label={tr("API endpoint (OpenAI-compatible)")} className="sm:col-span-2" hint={tr("Base URL of a chat/completions endpoint, e.g. https://api.mistral.ai/v1")}>
-                  <Input className="mono" value={s.assistantUrl ?? ""} onChange={(e) => set("assistantUrl", e.target.value)} placeholder="https://api.mistral.ai/v1" />
-                </Field>
-                <Field label={tr("API key")} className="sm:col-span-2" hint={tr("Only cloud APIs need a key. Leave empty with a local model.")}><Input type="password" autoComplete="off" value={s.assistantKey ?? ""} onChange={(e) => set("assistantKey", e.target.value)} /></Field>
-                <Field label={tr("Light mode")} className="sm:col-span-2" hint={tr("A short prompt and only the tools that read the NAS: a small model on the NAS processor answers much sooner. Automatic: on for local models of 4 billion parameters or fewer.")}>
-                  <Select value={s.assistantLight ?? ""} onChange={(e) => set("assistantLight", e.target.value)}>
-                    <option value="">{tr("Automatic")}</option>
-                    <option value="on">{tr("On")}</option>
-                    <option value="off">{tr("Off")}</option>
-                  </Select>
-                </Field>
-                <div className="sm:col-span-2">
-                  <Switch checked={!!s.assistantThink} onChange={(v) => set("assistantThink", v)} label={tr("Thinking (reasoning)")} hint={tr("Off by default: on a small CPU, a thinking model (qwen3…) may reason for minutes before answering. Turn it on for more detailed answers.")} />
-                </div>
-              </>
-            )}
-          </div>
-          <p className="mt-3 text-[12.5px] text-muted">{tr("The assistant answers questions about this NAS in the interface. It only sees what the signed-in user can, and every modifying action requires an explicit confirmation.")}</p>
-          {s.assistantProvider !== "chatgpt" && !s.assistantProvider?.startsWith("oauth:") && (
-            <LocalModels current={s.assistantModel} key={s.assistantModel} onUse={(name) => setS({ ...s, assistantUrl: "http://127.0.0.1:11434/v1", assistantKey: "", assistantModel: name })} />
+          {s.assistantProvider?.startsWith("oauth:") && (
+            <div className="mb-4 space-y-3">
+              <Notice tone="warn">{tr("The Mistral account sign-in was removed: its endpoints could not be confirmed. Choose the API endpoint and paste a Mistral API key.")}</Notice>
+              <Button loading={oauthDisconnect.isPending} onClick={() => { oauthDisconnect.mutate(); set("assistantProvider", ""); }}>{tr("Disconnect")}</Button>
+            </div>
           )}
-          <p className="mt-3 text-[12.5px] text-muted">{tr("Local models need no key. The model can also be switched directly from the assistant page.")}</p>
-          <div className="mt-3 flex justify-end">
-            <Button variant="primary" loading={save.isPending} onClick={() => save.mutate()}>{tr("Save")}</Button>
-          </div>
+          <AssistantProvidersCard />
+          <p className="mt-3 text-[12.5px] text-muted">{tr("The assistant answers questions about this NAS in the interface. It only sees what the signed-in user can, and every modifying action requires an explicit confirmation.")}</p>
+          <p className="mt-3 text-[12.5px] text-muted">{tr("Local models need no key. The provider and the model can also be chosen for each conversation on the assistant page.")}</p>
         </Card>
         <Card id="settings-subtitles" title={<span className="flex items-center gap-2"><Captions size={16} /> {" "}{tr("Subtitles (OpenSubtitles)")}</span>}>
           <div className="grid gap-4 sm:grid-cols-2">

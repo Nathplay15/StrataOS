@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="a_assistant_provider">AI</string>
+    <string name="ai_add">Add a provider</string>
+    <string name="ai_add_chatgpt">ChatGPT account</string>
+    <string name="ai_add_key">API key (OpenAI-compatible)</string>
+    <string name="ai_add_local">Local model (Ollama)</string>
+    <string name="ai_chatgpt_experimental">Experimental: this sign-in uses the public client of OpenAI\'s Codex tool. OpenAI may refuse it at any time; an API key is the supported way.</string>
+    <string name="ai_code_expired">The code expired: start again.</string>
+    <string name="ai_code_help">The NAS shows a code; you type it on OpenAI\'s page and approve. Nothing has to be copied back.</string>
+    <string name="ai_code_start">Sign in with a code</string>
+    <string name="ai_code_step1">1. Open OpenAI\'s page and sign in:</string>
+    <string name="ai_code_step2">2. Type this code there:</string>
+    <string name="ai_code_step3">3. Come back here: the NAS connects by itself once you approve.</string>
+    <string name="ai_code_warning">Only type a code that you started here. If OpenAI says that device codes are turned off, turn them on in the security settings of your ChatGPT account, or use the other method.</string>
+    <string name="ai_connect_chatgpt">Connect a ChatGPT account</string>
+    <string name="ai_connected">ChatGPT account connected</string>
+    <string name="ai_connected_as">Connected to ChatGPT as %1$s</string>
+    <string name="ai_copy">Copy</string>
+    <string name="ai_custom_model">Custom model…</string>
+    <string name="ai_default">Default</string>
+    <string name="ai_disconnect">Disconnect</string>
+    <string name="ai_loading_models">Loading the models…</string>
+    <string name="ai_local">Local (Ollama)</string>
+    <string name="ai_make_default">Make default</string>
+    <string name="ai_manual_1">1. Open the sign-in page and sign in to ChatGPT.</string>
+    <string name="ai_manual_2">2. The browser then ends on a page that does not load (localhost:1455). This is expected.</string>
+    <string name="ai_manual_3">3. Copy the whole address of that page and paste it below.</string>
+    <string name="ai_manual_finish">Finish the sign-in</string>
+    <string name="ai_manual_hide">Hide the other method</string>
+    <string name="ai_manual_open">Open the sign-in page</string>
+    <string name="ai_manual_show">Other method: sign in in a browser and paste the address</string>
+    <string name="ai_model_list">Choose in the list</string>
+    <string name="ai_name">Name</string>
+    <string name="ai_none">No AI provider yet: add one below (a local model on the NAS, an API key or a ChatGPT account).</string>
+    <string name="ai_paste">Paste the address</string>
+    <string name="ai_paste_help">It starts with http://localhost:1455/auth/callback?code=</string>
+    <string name="ai_paste_no_code">This address carries no sign-in code: copy it after signing in, from the page that does not load.</string>
+    <string name="ai_paste_not_address">This is not an address: copy the whole line of the address bar, starting with http://localhost:1455/</string>
+    <string name="ai_paste_refused">OpenAI refused the sign-in: start again.</string>
+    <string name="ai_waiting">Waiting for the approval…</string>
+</resources>

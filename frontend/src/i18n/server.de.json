@@ -3981,5 +3981,17 @@
  "Vérification après la mise à jour non armée : {0}": "Prüfung nach dem Update nicht eingerichtet: {0}",
  "Vérification armée : sans réponse de StrataOS {0} dans les {1}, {2} est réinstallée": "Prüfung eingerichtet: Antwortet StrataOS {0} nicht innerhalb von {1}, wird {2} wieder installiert",
  "Profil de ressources invalide": "Ungültiges Ressourcenprofil",
- "Mode d'indexation invalide": "Ungültiger Indexierungsmodus"
+ "Mode d'indexation invalide": "Ungültiger Indexierungsmodus",
+ "Fournisseur d'assistant inconnu": "Unbekannter Assistenten-Anbieter",
+ "Collez l'adresse affichée par le navigateur après la connexion": "Fügen Sie die Adresse ein, die der Browser nach der Anmeldung anzeigt",
+ "Trop de fournisseurs d'assistant": "Zu viele Assistenten-Anbieter",
+ "Ce fournisseur n'est pas un compte ChatGPT": "Dieser Anbieter ist kein ChatGPT-Konto",
+ "Trop de connexions en cours : patientez quelques minutes": "Zu viele Anmeldungen laufen: warten Sie einige Minuten",
+ "Le code de connexion a expiré : recommencez la connexion": "Der Anmeldecode ist abgelaufen: starten Sie eine neue Anmeldung",
+ "OpenAI a refusé la demande de connexion ({0}) : {1}": "OpenAI hat die Anmeldeanfrage abgelehnt ({0}): {1}",
+ "OpenAI a refusé la demande de connexion ({0})": "OpenAI hat die Anmeldeanfrage abgelehnt ({0})",
+ "OpenAI ne propose pas ici la connexion par code : utilisez la connexion dans le navigateur": "OpenAI bietet die Anmeldung per Code hier nicht an: verwenden Sie die Anmeldung im Browser",
+ "Fournisseurs de l'assistant mis à jour": "Assistenten-Anbieter aktualisiert",
+ "Fournisseur d'assistant invalide": "Ungültiger Assistenten-Anbieter",
+ "Nom de fournisseur d'assistant invalide": "Ungültiger Name des Assistenten-Anbieters"
 }

@@ -106,7 +106,7 @@ func TestChatGPTSignIn(t *testing.T) {
 		t.Fatalf("finish: %d %s", code, out)
 	}
 	var set store.Settings
-	s.store.Read(func(st *store.State) { set = st.Settings })
+	s.store.Read(func(st *store.State) { set = st.Settings.ProjectAssistant(st.Settings.AssistantProviderByID("")) })
 	if set.AssistantProvider != "chatgpt" || set.ChatGPTAccess != "at-1" || set.ChatGPTRefresh != "rt-1" {
 		t.Fatalf("tokens: %+v", set)
 	}
@@ -232,13 +232,14 @@ func TestChatGPTRefreshAndStream(t *testing.T) {
 		st.Settings.ChatGPTRefresh = "rt-old"
 		st.Settings.ChatGPTAccount = "acct-1"
 		st.Settings.ChatGPTExpires = time.Now().Add(-time.Minute) // expired
+		st.Settings.MigrateAssistant()
 		return nil
 	})
 
 	var deltas, reasoning []string
 	msg, err := s.chatgptStream(context.Background(), func() store.Settings {
 		var set store.Settings
-		s.store.Read(func(st *store.State) { set = st.Settings })
+		s.store.Read(func(st *store.State) { set = st.Settings.ProjectAssistant(st.Settings.AssistantProviderByID("")) })
 		return set
 	}(), []assistantMessage{{Role: "user", Content: "hi"}},
 		func(text string) { deltas = append(deltas, text) },
@@ -264,7 +265,7 @@ func TestChatGPTRefreshAndStream(t *testing.T) {
 		t.Fatalf("account header = %q", accountID)
 	}
 	var set store.Settings
-	s.store.Read(func(st *store.State) { set = st.Settings })
+	s.store.Read(func(st *store.State) { set = st.Settings.ProjectAssistant(st.Settings.AssistantProviderByID("")) })
 	if set.ChatGPTAccess != "at-new" || set.ChatGPTRefresh != "rt-new" || time.Until(set.ChatGPTExpires) < 59*time.Minute {
 		t.Fatalf("saved tokens: %+v", set)
 	}
@@ -352,14 +353,17 @@ func TestChatGPTConcurrentRefresh(t *testing.T) {
 	old := chatgptTokenURL
 	chatgptTokenURL = tokens.URL
 	t.Cleanup(func() { chatgptTokenURL = old })
-	_ = s.store.Update(func(st *store.State) error { st.Settings.ChatGPTRefresh = "r0"; return nil })
+	_ = s.store.Update(func(st *store.State) error {
+		st.Settings.AssistantProviders = []store.AssistantProvider{{ID: "p1", Kind: "chatgpt", ChatGPTRefresh: "r0"}}
+		return nil
+	})
 	var wg sync.WaitGroup
 	errs := make(chan error, 8)
 	for i := 0; i < 8; i++ {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if _, err := s.chatgptToken(context.Background(), true); err != nil {
+			if _, err := s.chatgptToken(context.Background(), "p1", true); err != nil {
 				errs <- err
 			}
 		}()
@@ -412,8 +416,11 @@ func TestChatGPTPlainAndErrors(t *testing.T) {
 	t.Cleanup(api.Close)
 	overrideChatgptURLs(t, "http://127.0.0.1:1/token", api.URL)
 	s := newTestServer(t)
-	set := store.Settings{AssistantProvider: "chatgpt", AssistantModel: "gpt-ok", ChatGPTAccess: "at", ChatGPTRefresh: "rt", ChatGPTExpires: time.Now().Add(time.Hour)}
-	_ = s.store.Update(func(st *store.State) error { st.Settings = set; return nil })
+	_ = s.store.Update(func(st *store.State) error {
+		st.Settings.AssistantProviders = []store.AssistantProvider{{ID: "p1", Kind: "chatgpt", Model: "gpt-ok", ChatGPTAccess: "at", ChatGPTRefresh: "rt", ChatGPTExpires: time.Now().Add(time.Hour)}}
+		return nil
+	})
+	set, _ := s.assistantSettingsFor("p1", "")
 	conv := []assistantMessage{{Role: "system", Content: assistantPrompt}, {Role: "user", Content: "Test"}}
 	resp, err := s.chatgptChat(context.Background(), set, conv)
 	if err != nil || len(resp.Choices) != 1 || resp.Choices[0].Message.Content != "Bonjour" {
@@ -438,14 +445,14 @@ func TestChatGPTPlainAndErrors(t *testing.T) {
 func TestProviderMessage(t *testing.T) {
 	for in, want := range map[string]string{
 		`{"error":{"message":"bad tool","type":"invalid_request_error"}}`: "bad tool",
-		`{"error":"model 'x' not found"}`:                                  "model 'x' not found",
-		`{"detail":"Stream must be set to true"}`:                          "Stream must be set to true",
-		`{"detail":{"message":"Unsupported model"}}`:                       "Unsupported model",
-		`{"detail":[{"msg":"field required"}]}`:                            "field required",
-		`{"message":"Forbidden"}`:                                          "Forbidden",
+		`{"error":"model 'x' not found"}`:                                 "model 'x' not found",
+		`{"detail":"Stream must be set to true"}`:                         "Stream must be set to true",
+		`{"detail":{"message":"Unsupported model"}}`:                      "Unsupported model",
+		`{"detail":[{"msg":"field required"}]}`:                           "field required",
+		`{"message":"Forbidden"}`:                                         "Forbidden",
 		"Bad   request\n":                                                 "Bad request",
-		"<html><body>502</body></html>":                                    "",
-		"":                                                                 "",
+		"<html><body>502</body></html>":                                   "",
+		"":                                                                "",
 	} {
 		if got := providerMessage([]byte(in)); got != want {
 			t.Errorf("providerMessage(%q) = %q, want %q", in, got, want)

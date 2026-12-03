@@ -1,0 +1,179 @@
+import { useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Cloud, HardDrive, RefreshCw, Sparkles, Star, Trash2 } from "lucide-react";
+import { api } from "../lib/api";
+import { useAction } from "../lib/hooks";
+import type { AssistantProvider } from "../lib/types";
+import { Badge, Button, ErrorBox, Field, IconButton, Input, Notice, Select, Switch } from "./ui";
+import { tr, locale, srv } from "../lib/i18n";
+import { ChatGPTSignIn } from "./ChatGPTSignIn";
+import { LocalModels } from "./LocalModels";
+
+type ProviderList = { providers: AssistantProvider[]; default: string };
+export type ModelInfo = { id: string; name?: string };
+
+const OLLAMA = "http://127.0.0.1:11434/v1";
+const newID = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => b.toString(16).padStart(2, "0")).join("");
+
+/** The models a provider offers, read by the NAS (OpenAI /v1/models, Ollama
+ * /api/tags, the ChatGPT catalog). body: a saved provider ({id}) or the one
+ * being edited. */
+export function useProviderModels(body: Partial<AssistantProvider> | null) {
+  return useQuery({
+    queryKey: ["assistant-provider-models", body],
+    queryFn: () => api.post<{ models: ModelInfo[]; listed: boolean }>("/api/assistant/providers/models", body),
+    enabled: !!body,
+    retry: false,
+    staleTime: 5 * 60000,
+  });
+}
+
+/** A model list with a "custom model" choice kept for names the list does
+ * not have. */
+export function ModelPicker({ models, value, onChange, loading, className, ariaLabel }: { models: ModelInfo[] | undefined; value: string; onChange: (v: string) => void; loading?: boolean; className?: string; ariaLabel?: string }) {
+  const known = !!models && (value === "" || models.some((m) => m.id === value));
+  const [custom, setCustom] = useState(false);
+  if (!models || custom || !known) {
+    return (
+      <div className={`flex gap-2 ${className ?? ""}`}>
+        <Input className="mono" aria-label={ariaLabel} value={value} onChange={(e) => onChange(e.target.value)} placeholder={loading ? tr("Loading the models…") : tr("Model name")} />
+        {models && models.length > 0 && <Button size="sm" onClick={() => { setCustom(false); if (!models.some((m) => m.id === value)) onChange(models[0].id); }}>{tr("List")}</Button>}
+      </div>
+    );
+  }
+  return (
+    <Select aria-label={ariaLabel} className={className} value={value} onChange={(e) => (e.target.value === "\u0000custom" ? setCustom(true) : onChange(e.target.value))}>
+      {value === "" && <option value="">{tr("Choose a model")}</option>}
+      {models.map((m) => <option key={m.id} value={m.id}>{m.name && m.name !== m.id ? `${m.name} — ${m.id}` : m.id}</option>)}
+      <option value={"\u0000custom"}>{tr("Custom model…")}</option>
+    </Select>
+  );
+}
+
+/** The configured AI providers of the assistant: several at once (a local
+ * Ollama, an OpenAI key, a ChatGPT account…), one of them the default.
+ * Saved with PUT /api/assistant/providers (secrets come back masked). */
+export function AssistantProvidersCard() {
+  const data = useQuery({ queryKey: ["assistant-providers"], queryFn: () => api.get<ProviderList>("/api/assistant/providers") });
+  const [list, setList] = useState<AssistantProvider[]>([]);
+  const [def, setDef] = useState("");
+  const loaded = useRef(false);
+  // The server's list: taken whole the first time; later (after a sign-in)
+  // merged, so that unsaved edits stay and new accounts appear.
+  useEffect(() => {
+    const d = data.data;
+    if (!d) return;
+    if (!loaded.current) { loaded.current = true; setList(d.providers); setDef(d.default); return; }
+    setList((cur) => {
+      const out = cur.map((p) => {
+        const s = d.providers.find((x) => x.id === p.id);
+        return s && s.kind === "chatgpt" ? { ...p, chatgptEmail: s.chatgptEmail, chatgptExpires: s.chatgptExpires, chatgptRefresh: s.chatgptRefresh, model: p.model || s.model } : p;
+      });
+      for (const s of d.providers) if (!out.some((p) => p.id === s.id)) out.push(s);
+      return out;
+    });
+    setDef((cur) => cur || d.default);
+  }, [data.data]);
+  const save = useAction(() => api.put<ProviderList>("/api/assistant/providers", { providers: list, default: def }), {
+    success: tr("Assistant providers saved"),
+    onDone: (r) => { setList(r.providers); setDef(r.default); },
+  });
+  const update = (id: string, patch: Partial<AssistantProvider>) => setList((l) => l.map((p) => (p.id === id ? { ...p, ...patch } : p)));
+  const add = (p: Omit<AssistantProvider, "id">) => {
+    const id = newID();
+    setList((l) => [...l, { ...p, id }]);
+    if (!def) setDef(id);
+  };
+  const remove = (id: string) => {
+    setList((l) => l.filter((p) => p.id !== id));
+    if (def === id) setDef(list.find((p) => p.id !== id)?.id ?? "");
+  };
+  const ollama = list.find((p) => p.kind === "endpoint" && p.url?.includes("11434"));
+
+  return (
+    <div className="space-y-4">
+      <ErrorBox error={data.error} />
+      {list.length === 0 && <Notice tone="warn">{tr("No AI provider yet: add one below (a local model on the NAS, an API key or a ChatGPT account).")}</Notice>}
+      {list.map((p) => (
+        <ProviderEditor key={p.id} p={p} isDefault={def === p.id} onDefault={() => setDef(p.id)} onChange={(patch) => update(p.id, patch)} onRemove={() => remove(p.id)} saved={data.data?.providers.find((x) => x.id === p.id)} />
+      ))}
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" icon={<HardDrive size={14} />} onClick={() => add({ name: tr("Local (Ollama)"), kind: "endpoint", url: OLLAMA, model: "" })}>{tr("Add a local model (Ollama)")}</Button>
+        <Button size="sm" icon={<Sparkles size={14} />} onClick={() => add({ name: "ChatGPT", kind: "chatgpt", model: "" })}>{tr("Add a ChatGPT account")}</Button>
+        <Button size="sm" icon={<Cloud size={14} />} onClick={() => add({ name: "OpenAI", kind: "endpoint", url: "https://api.openai.com/v1", model: "" })}>{tr("Add an API key (OpenAI-compatible)")}</Button>
+      </div>
+      <LocalModels current={ollama?.model} key={ollama?.model} onUse={(name) => (ollama ? update(ollama.id, { model: name }) : add({ name: tr("Local (Ollama)"), kind: "endpoint", url: OLLAMA, model: name }))} />
+      <div className="flex justify-end">
+        <Button variant="primary" loading={save.isPending} onClick={() => save.mutate()}>{tr("Save the providers")}</Button>
+      </div>
+    </div>
+  );
+}
+
+function ProviderEditor({ p, saved, isDefault, onDefault, onChange, onRemove }: { p: AssistantProvider; saved?: AssistantProvider; isDefault: boolean; onDefault: () => void; onChange: (patch: Partial<AssistantProvider>) => void; onRemove: () => void }) {
+  // The model list: read once the provider can answer (an address, or a
+  // connected account); the key typed or the saved one (masked).
+  const query = p.kind === "chatgpt" ? (saved?.chatgptRefresh ? { id: p.id, kind: "chatgpt" as const } : null) : p.url && /^https?:\/\//.test(p.url) ? { id: p.id, kind: "endpoint" as const, url: p.url, key: p.key } : null;
+  const [debounced, setDebounced] = useState(query);
+  const sig = JSON.stringify(query);
+  useEffect(() => { const t = setTimeout(() => setDebounced(query), 600); return () => clearTimeout(t); }, [sig]); // eslint-disable-line react-hooks/exhaustive-deps
+  const models = useProviderModels(debounced);
+  const cloud = p.kind === "endpoint" && !!p.url && !/\/\/(127\.|localhost|\[::1\])/.test(p.url);
+  return (
+    <div className="space-y-3 rounded-xl border border-line p-4">
+      <div className="flex flex-wrap items-center gap-2">
+        {p.kind === "chatgpt" ? <Sparkles size={16} /> : cloud ? <Cloud size={16} /> : <HardDrive size={16} />}
+        <Input className="!w-auto flex-1 font-medium" aria-label={tr("Name")} value={p.name} onChange={(e) => onChange({ name: e.target.value })} maxLength={40} />
+        {isDefault ? <Badge tone="accent"><Star size={12} /> {tr("Default")}</Badge> : <Button size="sm" variant="ghost" icon={<Star size={14} />} onClick={onDefault}>{tr("Make default")}</Button>}
+        <IconButton title={tr("Remove")} onClick={onRemove}><Trash2 size={15} /></IconButton>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {p.kind === "endpoint" && (
+          <>
+            <Field label={tr("API endpoint (OpenAI-compatible)")} className="sm:col-span-2" hint={tr("Base URL of a chat/completions endpoint, e.g. https://api.mistral.ai/v1")}>
+              <Input className="mono" value={p.url ?? ""} onChange={(e) => onChange({ url: e.target.value })} placeholder="https://api.openai.com/v1" />
+            </Field>
+            <Field label={tr("API key")} className="sm:col-span-2" hint={tr("Only cloud APIs need a key. Leave empty with a local model.")}>
+              <Input type="password" autoComplete="off" value={p.key ?? ""} onChange={(e) => onChange({ key: e.target.value })} />
+            </Field>
+          </>
+        )}
+        {p.kind === "chatgpt" && (
+          <div className="sm:col-span-2 space-y-3">
+            <Notice tone="warn">{tr("Experimental: this sign-in uses the public client of OpenAI's Codex command-line tool. OpenAI may refuse or block it for other apps at any time; an API key is the supported way.")}</Notice>
+            {saved?.chatgptEmail ? (
+              <Notice tone="info">{saved.chatgptExpires ? tr("Connected to ChatGPT as {0} until {1}", saved.chatgptEmail, new Date(saved.chatgptExpires).toLocaleDateString(locale)) : tr("Connected to ChatGPT as {0}", saved.chatgptEmail)}</Notice>
+            ) : (
+              <ChatGPTSignIn provider={p.id} onConnected={() => {}} />
+            )}
+          </div>
+        )}
+        <Field label={tr("Model")} className="sm:col-span-2" hint={models.error ? srv((models.error as Error).message) : models.data && !models.data.listed ? tr("The account's list could not be read: the usual models are shown.") : undefined}>
+          <div className="flex gap-2">
+            <ModelPicker className="flex-1" models={models.data?.models} loading={models.isFetching} value={p.model ?? ""} onChange={(v) => onChange({ model: v })} ariaLabel={tr("Model")} />
+            {query && <IconButton title={tr("Refresh")} onClick={() => { setDebounced(query); void models.refetch(); }}><RefreshCw size={15} /></IconButton>}
+          </div>
+        </Field>
+        {p.kind === "endpoint" && (
+          <>
+            <Field label={tr("Light mode")} hint={tr("A short prompt and only the tools that read the NAS: a small model on the NAS processor answers much sooner. Automatic: on for local models of 4 billion parameters or fewer.")}>
+              <Select value={p.light ?? ""} onChange={(e) => onChange({ light: e.target.value })}>
+                <option value="">{tr("Automatic")}</option>
+                <option value="on">{tr("On")}</option>
+                <option value="off">{tr("Off")}</option>
+              </Select>
+            </Field>
+            <div className="self-end"><Switch checked={!!p.think} onChange={(v) => onChange({ think: v })} label={tr("Thinking (reasoning)")} /></div>
+          </>
+        )}
+      </div>
+      {saved?.chatgptEmail && p.kind === "chatgpt" && <DisconnectButton id={p.id} />}
+    </div>
+  );
+}
+
+function DisconnectButton({ id }: { id: string }) {
+  const off = useAction(() => api.post("/api/assistant/chatgpt/disconnect", { provider: id }), { success: tr("ChatGPT account disconnected") });
+  return <Button size="sm" loading={off.isPending} onClick={() => off.mutate()}>{tr("Disconnect")}</Button>;
+}
+

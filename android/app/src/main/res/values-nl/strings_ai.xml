@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="a_assistant_provider">AI</string>
+    <string name="ai_add">Provider toevoegen</string>
+    <string name="ai_add_chatgpt">ChatGPT-account</string>
+    <string name="ai_add_key">API-sleutel (OpenAI-compatibel)</string>
+    <string name="ai_add_local">Lokaal model (Ollama)</string>
+    <string name="ai_chatgpt_experimental">Experimenteel: deze aanmelding gebruikt de openbare client van de Codex-tool van OpenAI. OpenAI kan die altijd weigeren; een API-sleutel is de ondersteunde manier.</string>
+    <string name="ai_code_expired">De code is verlopen: begin opnieuw.</string>
+    <string name="ai_code_help">De NAS toont een code; u typt die op de pagina van OpenAI en keurt goed. Er hoeft niets terug te worden gekopieerd.</string>
+    <string name="ai_code_start">Aanmelden met een code</string>
+    <string name="ai_code_step1">1. Open de pagina van OpenAI en meld u aan:</string>
+    <string name="ai_code_step2">2. Typ daar deze code:</string>
+    <string name="ai_code_step3">3. Kom hier terug: de NAS maakt zelf verbinding zodra u goedkeurt.</string>
+    <string name="ai_code_warning">Typ alleen een code die u hier hebt gestart. Als OpenAI meldt dat apparaatcodes uit staan, zet ze aan in de beveiligingsinstellingen van uw ChatGPT-account, of gebruik de andere methode.</string>
+    <string name="ai_connect_chatgpt">ChatGPT-account koppelen</string>
+    <string name="ai_connected">ChatGPT-account gekoppeld</string>
+    <string name="ai_connected_as">Verbonden met ChatGPT als %1$s</string>
+    <string name="ai_copy">Kopiëren</string>
+    <string name="ai_custom_model">Eigen model…</string>
+    <string name="ai_default">Standaard</string>
+    <string name="ai_disconnect">Ontkoppelen</string>
+    <string name="ai_loading_models">Modellen laden…</string>
+    <string name="ai_local">Lokaal (Ollama)</string>
+    <string name="ai_make_default">Als standaard</string>
+    <string name="ai_manual_1">1. Open de aanmeldpagina en meld u aan bij ChatGPT.</string>
+    <string name="ai_manual_2">2. De browser komt daarna op een pagina die niet laadt (localhost:1455). Dat is de bedoeling.</string>
+    <string name="ai_manual_3">3. Kopieer het volledige adres van die pagina en plak het hieronder.</string>
+    <string name="ai_manual_finish">Aanmelding voltooien</string>
+    <string name="ai_manual_hide">Andere methode verbergen</string>
+    <string name="ai_manual_open">Aanmeldpagina openen</string>
+    <string name="ai_manual_show">Andere methode: aanmelden in een browser en het adres plakken</string>
+    <string name="ai_model_list">Kiezen uit de lijst</string>
+    <string name="ai_name">Naam</string>
+    <string name="ai_none">Nog geen AI-provider: voeg er hieronder een toe (een lokaal model op de NAS, een API-sleutel of een ChatGPT-account).</string>
+    <string name="ai_paste">Plak het adres</string>
+    <string name="ai_paste_help">Het begint met http://localhost:1455/auth/callback?code=</string>
+    <string name="ai_paste_no_code">Dit adres bevat geen aanmeldcode: kopieer het na het aanmelden, van de pagina die niet laadt.</string>
+    <string name="ai_paste_not_address">Dit is geen adres: kopieer de hele regel van de adresbalk, beginnend met http://localhost:1455/</string>
+    <string name="ai_paste_refused">OpenAI weigerde de aanmelding: begin opnieuw.</string>
+    <string name="ai_waiting">Wachten op goedkeuring…</string>
+</resources>

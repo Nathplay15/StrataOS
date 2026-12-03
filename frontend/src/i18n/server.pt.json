@@ -3981,5 +3981,17 @@
  "Vérification après la mise à jour non armée : {0}": "Verificação após a atualização não preparada: {0}",
  "Vérification armée : sans réponse de StrataOS {0} dans les {1}, {2} est réinstallée": "Verificação preparada: sem resposta do StrataOS {0} em {1}, a {2} é reinstalada",
  "Profil de ressources invalide": "Perfil de recursos inválido",
- "Mode d'indexation invalide": "Modo de indexação inválido"
+ "Mode d'indexation invalide": "Modo de indexação inválido",
+ "Fournisseur d'assistant inconnu": "Provedor do assistente desconhecido",
+ "Collez l'adresse affichée par le navigateur après la connexion": "Cole o endereço exibido pelo navegador após o login",
+ "Trop de fournisseurs d'assistant": "Provedores do assistente demais",
+ "Ce fournisseur n'est pas un compte ChatGPT": "Este provedor não é uma conta do ChatGPT",
+ "Trop de connexions en cours : patientez quelques minutes": "Logins demais em andamento: aguarde alguns minutos",
+ "Le code de connexion a expiré : recommencez la connexion": "O código de login expirou: inicie um novo login",
+ "OpenAI a refusé la demande de connexion ({0}) : {1}": "A OpenAI recusou o pedido de login ({0}): {1}",
+ "OpenAI a refusé la demande de connexion ({0})": "A OpenAI recusou o pedido de login ({0})",
+ "OpenAI ne propose pas ici la connexion par code : utilisez la connexion dans le navigateur": "A OpenAI não oferece aqui o login por código: use o login no navegador",
+ "Fournisseurs de l'assistant mis à jour": "Provedores do assistente atualizados",
+ "Fournisseur d'assistant invalide": "Provedor do assistente inválido",
+ "Nom de fournisseur d'assistant invalide": "Nome do provedor do assistente inválido"
 }

@@ -3981,5 +3981,17 @@
  "Vérification après la mise à jour non armée : {0}": "未设置更新后自检：{0}",
  "Vérification armée : sans réponse de StrataOS {0} dans les {1}, {2} est réinstallée": "已设置自检：如果 StrataOS {0} 在 {1} 内无响应，将重新安装 {2}",
  "Profil de ressources invalide": "无效的资源配置",
- "Mode d'indexation invalide": "无效的索引模式"
+ "Mode d'indexation invalide": "无效的索引模式",
+ "Fournisseur d'assistant inconnu": "未知的助手提供商",
+ "Collez l'adresse affichée par le navigateur après la connexion": "请粘贴登录后浏览器显示的地址",
+ "Trop de fournisseurs d'assistant": "助手提供商过多",
+ "Ce fournisseur n'est pas un compte ChatGPT": "此提供商不是 ChatGPT 账户",
+ "Trop de connexions en cours : patientez quelques minutes": "进行中的登录过多：请稍等几分钟",
+ "Le code de connexion a expiré : recommencez la connexion": "登录代码已过期：请重新登录",
+ "OpenAI a refusé la demande de connexion ({0}) : {1}": "OpenAI 拒绝了登录请求（{0}）：{1}",
+ "OpenAI a refusé la demande de connexion ({0})": "OpenAI 拒绝了登录请求（{0}）",
+ "OpenAI ne propose pas ici la connexion par code : utilisez la connexion dans le navigateur": "OpenAI 在此不提供代码登录：请使用浏览器登录",
+ "Fournisseurs de l'assistant mis à jour": "助手提供商已更新",
+ "Fournisseur d'assistant invalide": "无效的助手提供商",
+ "Nom de fournisseur d'assistant invalide": "无效的助手提供商名称"
 }

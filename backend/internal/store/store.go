@@ -213,12 +213,19 @@ type Settings struct {
 	// AssistantLight: a short prompt and the essential tools, for small local
 	// models whose CPU spends most of the time reading the prompt.
 	// "" = automatic (small models of a local Ollama), "on", "off".
-	AssistantLight string    `json:"assistantLight,omitempty"`
-	ChatGPTAccess  string    `json:"chatgptAccess,omitempty"`
-	ChatGPTRefresh string    `json:"chatgptRefresh,omitempty"`
-	ChatGPTAccount string    `json:"chatgptAccount,omitempty"` // chatgpt_account_id, sent as its header
-	ChatGPTEmail   string    `json:"chatgptEmail,omitempty"`
-	ChatGPTExpires time.Time `json:"chatgptExpires,omitempty"`
+	AssistantLight string `json:"assistantLight,omitempty"`
+	// AssistantProviders (0.15.6) replace the single setting above, which
+	// stays only as the projection of one provider (ProjectAssistant) and
+	// for the settings answers read by older apps.
+	AssistantProviders []AssistantProvider `json:"assistantProviders,omitempty"`
+	AssistantDefault   string              `json:"assistantDefault,omitempty"`
+	// AssistantProviderID: the provider a projection came from (not saved).
+	AssistantProviderID string    `json:"-"`
+	ChatGPTAccess       string    `json:"chatgptAccess,omitempty"`
+	ChatGPTRefresh      string    `json:"chatgptRefresh,omitempty"`
+	ChatGPTAccount      string    `json:"chatgptAccount,omitempty"` // chatgpt_account_id, sent as its header
+	ChatGPTEmail        string    `json:"chatgptEmail,omitempty"`
+	ChatGPTExpires      time.Time `json:"chatgptExpires,omitempty"`
 	// OAuth account sign-in (device flow, RFC 8628) for providers with an
 	// OpenAI-compatible API: AssistantProvider is "oauth:<id>" and the
 	// short-lived access token is renewed by the NAS from the refresh token.
@@ -951,6 +958,8 @@ func Open(dir string) (*Store, error) {
 		if s.st.Schema < 1 && s.st.Settings.NotifyLang == "" && len(s.st.Users) > 0 {
 			s.st.Settings.NotifyLang = "fr"
 		}
+		// 0.15.6: the single assistant setting becomes the first provider.
+		s.st.Settings.MigrateAssistant()
 		s.st.Schema = schema
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return nil, err

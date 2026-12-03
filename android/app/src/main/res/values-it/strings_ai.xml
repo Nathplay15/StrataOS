@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="a_assistant_provider">IA</string>
+    <string name="ai_add">Aggiungi un fornitore</string>
+    <string name="ai_add_chatgpt">Account ChatGPT</string>
+    <string name="ai_add_key">Chiave API (compatibile OpenAI)</string>
+    <string name="ai_add_local">Modello locale (Ollama)</string>
+    <string name="ai_chatgpt_experimental">Sperimentale: questo accesso usa il client pubblico dello strumento Codex di OpenAI. OpenAI può rifiutarlo in qualsiasi momento; una chiave API è la via supportata.</string>
+    <string name="ai_code_expired">Il codice è scaduto: ricomincia.</string>
+    <string name="ai_code_help">Il NAS mostra un codice; lo digiti nella pagina di OpenAI e approvi. Non c\'è nulla da ricopiare.</string>
+    <string name="ai_code_start">Accedi con un codice</string>
+    <string name="ai_code_step1">1. Apri la pagina di OpenAI e accedi:</string>
+    <string name="ai_code_step2">2. Digita lì questo codice:</string>
+    <string name="ai_code_step3">3. Torna qui: il NAS si collega da solo appena approvi.</string>
+    <string name="ai_code_warning">Digita solo un codice che hai avviato qui. Se OpenAI dice che i codici dispositivo sono disattivati, attivali nelle impostazioni di sicurezza del tuo account ChatGPT oppure usa l\'altro metodo.</string>
+    <string name="ai_connect_chatgpt">Collega un account ChatGPT</string>
+    <string name="ai_connected">Account ChatGPT collegato</string>
+    <string name="ai_connected_as">Collegato a ChatGPT come %1$s</string>
+    <string name="ai_copy">Copia</string>
+    <string name="ai_custom_model">Modello personalizzato…</string>
+    <string name="ai_default">Predefinito</string>
+    <string name="ai_disconnect">Disconnetti</string>
+    <string name="ai_loading_models">Caricamento dei modelli…</string>
+    <string name="ai_local">Locale (Ollama)</string>
+    <string name="ai_make_default">Rendi predefinito</string>
+    <string name="ai_manual_1">1. Apri la pagina di accesso e accedi a ChatGPT.</string>
+    <string name="ai_manual_2">2. Il browser arriva poi su una pagina che non si carica (localhost:1455). È normale.</string>
+    <string name="ai_manual_3">3. Copia l\'indirizzo completo di quella pagina e incollalo qui sotto.</string>
+    <string name="ai_manual_finish">Completa l\'accesso</string>
+    <string name="ai_manual_hide">Nascondi l\'altro metodo</string>
+    <string name="ai_manual_open">Apri la pagina di accesso</string>
+    <string name="ai_manual_show">Altro metodo: accedi in un browser e incolla l\'indirizzo</string>
+    <string name="ai_model_list">Scegli dall\'elenco</string>
+    <string name="ai_name">Nome</string>
+    <string name="ai_none">Nessun fornitore di IA per ora: aggiungine uno qui sotto (un modello locale sul NAS, una chiave API o un account ChatGPT).</string>
+    <string name="ai_paste">Incolla l\'indirizzo</string>
+    <string name="ai_paste_help">Inizia con http://localhost:1455/auth/callback?code=</string>
+    <string name="ai_paste_no_code">Questo indirizzo non contiene un codice di accesso: copialo dopo l\'accesso, dalla pagina che non si carica.</string>
+    <string name="ai_paste_not_address">Questo non è un indirizzo: copia l\'intera riga della barra degli indirizzi, che inizia con http://localhost:1455/</string>
+    <string name="ai_paste_refused">OpenAI ha rifiutato l\'accesso: ricomincia.</string>
+    <string name="ai_waiting">In attesa dell\'approvazione…</string>
+</resources>

@@ -52,40 +52,6 @@ import kotlinx.serialization.json.JsonObject
 private fun saveSettings(cur: JsonObject, vararg fields: Pair<String, Any?>) = cur.put(*fields)
 
 @Composable
-fun AssistantSettingsScreen(onBack: () -> Unit) {
-    val data = rememberData(Unit) { it.json("/api/settings").o() }
-    val actions = rememberActions()
-    val r = LocalResources.current
-    AreaScreen(stringResource(R.string.set_assistant), onBack) { pad ->
-        Refreshable(data, pad) { s ->
-            var url by remember(s) { mutableStateOf(s.s("assistantUrl")) }
-            var key by remember(s) { mutableStateOf(s.s("assistantKey")) }
-            var model by remember(s) { mutableStateOf(s.s("assistantModel")) }
-            var light by remember(s) { mutableStateOf(s.s("assistantLight")) }
-            var think by remember(s) { mutableStateOf(s.b("assistantThink")) }
-            val other = s.s("assistantProvider").isNotEmpty()
-            ScrollColumn {
-                SectionCard {
-                    if (other) Hint(stringResource(R.string.set_assistant_provider_web))
-                    Field(stringResource(R.string.set_endpoint), url, { url = it.trim() }, help = stringResource(R.string.set_endpoint_help))
-                    Field(stringResource(R.string.set_api_key), key, { key = it }, secret = true, help = stringResource(R.string.set_api_key_help))
-                    Field(stringResource(R.string.set_model), model, { model = it.trim() }, help = "mistral-small-latest, qwen3:4b…")
-                    Choice(stringResource(R.string.set_light), listOf("" to r.getString(R.string.set_auto), "on" to r.getString(R.string.usr_on), "off" to r.getString(R.string.usr_off)), light, { light = it })
-                    Hint(stringResource(R.string.set_light_help))
-                    SwitchLine(stringResource(R.string.set_think), think, sub = stringResource(R.string.set_think_help)) { think = it }
-                    Hint(stringResource(R.string.set_assistant_help))
-                    Button(enabled = !actions.busy, onClick = {
-                        actions.run(done = r.getString(R.string.b_saved), after = data.reload) { a ->
-                            a.sendObj("PUT", "/api/settings", saveSettings(s, "assistantUrl" to url, "assistantKey" to key, "assistantModel" to model, "assistantLight" to light, "assistantThink" to think))
-                        }
-                    }) { Text(stringResource(R.string.b_save)) }
-                }
-            }
-        }
-    }
-}
-
-@Composable
 fun ChannelsScreen(onBack: () -> Unit) {
     val data = rememberData(Unit) { it.json("/api/settings").o() }
     val actions = rememberActions()

@@ -3,10 +3,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { Bot, CircleCheck, CircleX, History, MessageSquarePlus, SendHorizonal, Square, Trash2, User } from "lucide-react";
 import { api, ApiError } from "../lib/api";
-import type { LocalModel } from "../components/LocalModels";
+import { ModelPicker, useProviderModels } from "../components/AssistantProviders";
 import type { Me } from "../lib/types";
 import { Badge, Button, ErrorBox, Input, Notice, PageHeader, Select, Spinner, useUI } from "../components/ui";
-import { useAction } from "../lib/hooks";
 import { tr } from "../lib/i18n";
 import { postIntent } from "../lib/intent";
 
@@ -57,19 +56,23 @@ type ArmedAction = { token: string; tool: string; summary: string; resume?: bool
 type ApprovalRequest = { id: string; tool: string; summary: string; approved: boolean; expires: string };
 type ActionState = ArmedAction & { status: "pending" | "done" | "cancelled"; result?: string };
 type ConvMeta = { id: string; title: string; updated: string };
+type AssistantConfig = { enabled: boolean; model: string; default: string; providers: { id: string; name: string; kind: string; model: string; ready: boolean; default: boolean }[] };
 
 /** Conversational assistant: it answers with the signed-in user's permissions
  * and every modifying action asks for an explicit confirmation. Conversations
  * are saved server-side and can be reopened or deleted. */
 export default function Assistant() {
-  const config = useQuery({ queryKey: ["assistant-config"], queryFn: () => api.get<{ enabled: boolean; model: string }>("/api/assistant/config") });
+  const config = useQuery({ queryKey: ["assistant-config"], queryFn: () => api.get<AssistantConfig>("/api/assistant/config") });
   const qc = useQueryClient();
   const me = useQuery({ queryKey: ["me"], queryFn: () => api.get<Me>("/api/me"), staleTime: 60000 });
-  const localModels = useQuery({ queryKey: ["assistant-models"], queryFn: () => api.get<{ reachable: boolean; models: LocalModel[] }>("/api/assistant/models"), enabled: me.data?.role === "admin", staleTime: 60000 });
-  const setModel = useAction((model: string) => api.put("/api/assistant/model", { model }), {
-    success: tr("Assistant model updated"),
-    onDone: () => qc.invalidateQueries({ queryKey: ["assistant-config"] }),
-  });
+  const admin = me.data?.role === "admin";
+  // Provider and model of this conversation ("" = the default provider and
+  // its model); a reopened conversation brings back its own.
+  const [provider, setProvider] = useState("");
+  const [model, setModel] = useState("");
+  const providers = (config.data?.providers ?? []).filter((p) => p.ready);
+  const current = providers.find((p) => p.id === (provider || config.data?.default)) ?? providers.find((p) => p.default);
+  const models = useProviderModels(admin && current ? { id: current.id } : null);
   const { confirm } = useUI();
   const convs = useQuery({ queryKey: ["assistant-conversations"], queryFn: () => api.get<ConvMeta[]>("/api/assistant/conversations") });
   // Write requests of AI clients (MCP) waiting for this user's approval.
@@ -163,17 +166,19 @@ export default function Assistant() {
     setText("");
     setError(null);
     const next = [...messages, { role: "user" as const, content: q }];
-    await runStream("/api/assistant/chat/stream", { messages: next, conversationId: convId ?? undefined }, next);
+    await runStream("/api/assistant/chat/stream", { messages: next, conversationId: convId ?? undefined, provider: provider || undefined, model: model || undefined }, next);
   };
 
-  const newConversation = () => { setMessages([]); setActions([]); setConvId(null); setError(null); };
+  const newConversation = () => { setMessages([]); setActions([]); setConvId(null); setError(null); setProvider(""); setModel(""); };
 
   const open = async (id: string) => {
     if (busy) return;
     setError(null);
     try {
-      const c = await api.get<{ id: string; messages: ChatMessage[] }>(`/api/assistant/conversations/${id}`);
+      const c = await api.get<{ id: string; messages: ChatMessage[]; provider?: string; model?: string }>(`/api/assistant/conversations/${id}`);
       setConvId(c.id);
+      setProvider(c.provider ?? "");
+      setModel(c.model ?? "");
       setMessages(c.messages);
       setActions([]);
     } catch (e) { setError(e); }
@@ -220,20 +225,15 @@ export default function Assistant() {
         icon={<Bot size={20} />}
         actions={
           <div className="flex items-center gap-2">
-            {me.data?.role === "admin" && config.data?.enabled && (
-              <Select
-                aria-label={tr("Model")}
-                title={tr("Model")}
-                className="!w-auto text-[12.5px]"
-                value={config.data.model}
-                disabled={setModel.isPending}
-                onChange={(e) => setModel.mutate(e.target.value)}
-              >
-                {(() => {
-                  const names = [...new Set([...(localModels.data?.reachable ? localModels.data.models.map((m) => m.name) : []), config.data.model])];
-                  return names.map((n) => <option key={n} value={n}>{n}</option>);
-                })()}
+            {providers.length > 1 && (
+              <Select aria-label={tr("AI provider")} title={tr("AI provider")} className="!w-auto text-[12.5px]" value={current?.id ?? ""} disabled={busy}
+                onChange={(e) => { setProvider(e.target.value); setModel(""); }}>
+                {providers.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
               </Select>
+            )}
+            {admin && current && (
+              <ModelPicker className="!w-auto text-[12.5px]" ariaLabel={tr("Model")} models={models.data?.models} loading={models.isFetching}
+                value={model || current.model} onChange={(v) => setModel(v === current.model ? "" : v)} />
             )}
             <Button size="sm" icon={<MessageSquarePlus size={14} />} disabled={!messages.length && !actions.length} onClick={newConversation}>
               {tr("New conversation")}

@@ -486,6 +486,9 @@ export interface Settings {
   assistantLight?: string;
   chatgptEmail?: string;
   chatgptExpires?: string;
+  /** Several AI providers (0.15.6), edited with /api/assistant/providers. */
+  assistantProviders?: AssistantProvider[];
+  assistantDefault?: string;
   oauthProvider?: string;
   oauthClientId?: string;
   oauthEmail?: string;
@@ -690,3 +693,19 @@ export type ShareLink = {
 };
 
 export type LVCache = { mode: string; device?: string; usedPercent: number; dirtyBlocks: number; readHits: number; readMisses: number; writeHits: number; writeMisses: number };
+
+/** One AI provider of the assistant: an OpenAI-compatible endpoint (cloud key
+ * or local Ollama) or a ChatGPT account; secrets come back masked. */
+export interface AssistantProvider {
+  id: string;
+  name: string;
+  kind: "endpoint" | "chatgpt";
+  url?: string;
+  key?: string;
+  model?: string;
+  think?: boolean;
+  light?: string;
+  chatgptEmail?: string;
+  chatgptExpires?: string;
+  chatgptRefresh?: string;
+}

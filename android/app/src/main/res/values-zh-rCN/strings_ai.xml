@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="a_assistant_provider">AI</string>
+    <string name="ai_add">添加提供商</string>
+    <string name="ai_add_chatgpt">ChatGPT 账户</string>
+    <string name="ai_add_key">API 密钥（兼容 OpenAI）</string>
+    <string name="ai_add_local">本地模型（Ollama）</string>
+    <string name="ai_chatgpt_experimental">实验功能：此登录使用 OpenAI Codex 工具的公共客户端。OpenAI 可能随时拒绝；API 密钥是受支持的方式。</string>
+    <string name="ai_code_expired">代码已过期：请重新开始。</string>
+    <string name="ai_code_help">NAS 会显示一个代码；您在 OpenAI 页面输入并批准即可，无需复制任何内容回来。</string>
+    <string name="ai_code_start">使用代码登录</string>
+    <string name="ai_code_step1">1. 打开 OpenAI 的页面并登录：</string>
+    <string name="ai_code_step2">2. 在那里输入此代码：</string>
+    <string name="ai_code_step3">3. 回到这里：您批准后 NAS 会自动连接。</string>
+    <string name="ai_code_warning">只输入您在此处发起的代码。如果 OpenAI 提示设备代码已关闭，请在 ChatGPT 账户的安全设置中开启，或使用另一种方法。</string>
+    <string name="ai_connect_chatgpt">连接 ChatGPT 账户</string>
+    <string name="ai_connected">ChatGPT 账户已连接</string>
+    <string name="ai_connected_as">已作为 %1$s 连接到 ChatGPT</string>
+    <string name="ai_copy">复制</string>
+    <string name="ai_custom_model">自定义模型…</string>
+    <string name="ai_default">默认</string>
+    <string name="ai_disconnect">断开连接</string>
+    <string name="ai_loading_models">正在加载模型…</string>
+    <string name="ai_local">本地（Ollama）</string>
+    <string name="ai_make_default">设为默认</string>
+    <string name="ai_manual_1">1. 打开登录页面并登录 ChatGPT。</string>
+    <string name="ai_manual_2">2. 随后浏览器会停在一个无法加载的页面（localhost:1455）。这是正常的。</string>
+    <string name="ai_manual_3">3. 复制该页面的完整地址并粘贴到下方。</string>
+    <string name="ai_manual_finish">完成登录</string>
+    <string name="ai_manual_hide">隐藏另一种方法</string>
+    <string name="ai_manual_open">打开登录页面</string>
+    <string name="ai_manual_show">另一种方法：在浏览器中登录并粘贴地址</string>
+    <string name="ai_model_list">从列表中选择</string>
+    <string name="ai_name">名称</string>
+    <string name="ai_none">尚无 AI 提供商：请在下方添加一个（NAS 上的本地模型、API 密钥或 ChatGPT 账户）。</string>
+    <string name="ai_paste">粘贴地址</string>
+    <string name="ai_paste_help">它以 http://localhost:1455/auth/callback?code= 开头</string>
+    <string name="ai_paste_no_code">此地址不含登录代码：请在登录后，从无法加载的页面复制。</string>
+    <string name="ai_paste_not_address">这不是地址：请复制地址栏的整行内容，以 http://localhost:1455/ 开头</string>
+    <string name="ai_paste_refused">OpenAI 拒绝了登录：请重新开始。</string>
+    <string name="ai_waiting">正在等待批准…</string>
+</resources>

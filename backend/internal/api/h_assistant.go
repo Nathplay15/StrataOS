@@ -96,6 +96,8 @@ type assistantResume struct {
 	convID  string
 	tainted bool
 	stream  bool
+	// provider and model of the turn, kept for its continuation
+	provider, model string
 }
 
 // assistantEvent is one server-sent event of the streamed chat endpoint.
@@ -173,6 +175,11 @@ func assistantTools() []llmTool {
 type assistantChatReq struct {
 	Messages       []assistantMessage `json:"messages"`
 	ConversationID string             `json:"conversationId,omitempty"`
+	// Provider and Model pick another configured provider and, for an
+	// administrator, another model for this conversation ("" = the
+	// conversation's choice, else the default).
+	Provider string `json:"provider,omitempty"`
+	Model    string `json:"model,omitempty"`
 }
 
 // assistantChatSettings decodes and validates a chat request, then returns
@@ -189,28 +196,63 @@ func (s *Server) assistantChatSettings(r *http.Request, req *assistantChatReq) (
 			return store.Settings{}, badRequest("invalid conversation")
 		}
 	}
-	return s.assistantSettings()
+	// A followed conversation keeps the provider and model it was started
+	// with, unless the client picks others.
+	if req.Provider == "" && req.Model == "" && req.ConversationID != "" {
+		s.store.Read(func(st *store.State) {
+			if c := st.AssistantChat(userOf(r), req.ConversationID); c != nil {
+				req.Provider, req.Model = c.Provider, c.Model
+			}
+		})
+	}
+	// Only an administrator chooses the model: it decides what the
+	// configured account pays for.
+	if req.Model != "" && !isAdmin(r) {
+		req.Model = ""
+	}
+	return s.assistantSettingsFor(req.Provider, req.Model)
 }
 
-// assistantSettings returns the assistant configuration, or an error when it
-// is not set up (chat endpoints and scheduled reports). A local endpoint
-// (Ollama) needs no key: only a cloud one does. A connected ChatGPT account
-// needs neither a URL nor a key.
+// assistantSettings returns the default provider's configuration, or an
+// error when the assistant is not set up (scheduled reports).
 func (s *Server) assistantSettings() (store.Settings, error) {
+	return s.assistantSettingsFor("", "")
+}
+
+// assistantSettingsFor returns the settings projected on one provider (""
+// = the default one), with another model when model is set. A local
+// endpoint (Ollama) needs no key: only a cloud one does. A connected
+// ChatGPT account needs neither a URL nor a key.
+func (s *Server) assistantSettingsFor(provider, model string) (store.Settings, error) {
+	s.assistantMigrate()
 	var set store.Settings
 	s.store.Read(func(st *store.State) { set = st.Settings })
-	if set.AssistantProvider == "chatgpt" {
-		if set.ChatGPTRefresh == "" {
-			return store.Settings{}, badRequest("no ChatGPT account is connected")
+	if strings.HasPrefix(set.AssistantProvider, "oauth:") && len(set.AssistantProviders) == 0 {
+		if set.OAuthRefresh == "" {
+			return store.Settings{}, badRequest("no account is connected")
 		}
 		if set.AssistantModel == "" {
 			return store.Settings{}, badRequest("the assistant is not configured: set it up in Settings")
 		}
 		return set, nil
 	}
-	if strings.HasPrefix(set.AssistantProvider, "oauth:") {
-		if set.OAuthRefresh == "" {
-			return store.Settings{}, badRequest("no account is connected")
+	p := set.AssistantProviderByID(provider)
+	if p == nil {
+		if provider != "" && len(set.AssistantProviders) > 0 {
+			return store.Settings{}, badRequest("unknown assistant provider")
+		}
+		return store.Settings{}, badRequest("the assistant is not configured: set it up in Settings")
+	}
+	set = set.ProjectAssistant(p)
+	if model = strings.TrimSpace(model); model != "" {
+		if !modelNameRe.MatchString(model) {
+			return store.Settings{}, badRequest("invalid model")
+		}
+		set.AssistantModel = model
+	}
+	if set.AssistantProvider == "chatgpt" {
+		if set.ChatGPTRefresh == "" {
+			return store.Settings{}, badRequest("no ChatGPT account is connected")
 		}
 		if set.AssistantModel == "" {
 			return store.Settings{}, badRequest("the assistant is not configured: set it up in Settings")
@@ -252,6 +294,7 @@ func (s *Server) assistantSave(r *http.Request, req *assistantChatReq, reply str
 			chat.Messages = append(chat.Messages, store.AssistantMsg{Role: "assistant", Content: reply})
 		}
 		chat.NASData = chat.NASData || nasData
+		chat.Provider, chat.Model = req.Provider, req.Model
 		st.SaveAssistantChat(chat)
 		convID = chat.ID
 		return nil
@@ -421,7 +464,7 @@ func (s *Server) assistantLoop(ctx context.Context, t *assistantTurn) error {
 		// message has its answer.
 		for _, wc := range web {
 			a := &t.actions[wc.action]
-			s.assistantConf.attach(a.Token, &assistantResume{conv: slices.Clone(t.conv), callID: wc.callID, tainted: t.tainted, stream: t.stream})
+			s.assistantConf.attach(a.Token, &assistantResume{conv: slices.Clone(t.conv), callID: wc.callID, tainted: t.tainted, stream: t.stream, provider: t.set.AssistantProviderID, model: t.set.AssistantModel})
 			t.send(assistantEvent{Type: "action", Token: a.Token, Tool: a.Tool, Summary: a.Summary, Resume: true})
 		}
 		if stop {
@@ -515,37 +558,63 @@ func (s *Server) assistantRoutes() {
 		return nil, nil
 	})
 
+	// The configured providers (names, kinds and models, never a key) for
+	// the provider and model switch of the assistant, and the default one.
 	s.user("GET /api/assistant/config", func(r *http.Request) (any, error) {
+		type provider struct {
+			ID      string `json:"id"`
+			Name    string `json:"name"`
+			Kind    string `json:"kind"`
+			Model   string `json:"model"`
+			Ready   bool   `json:"ready"`
+			Default bool   `json:"default"`
+		}
+		out := struct {
+			Enabled   bool       `json:"enabled"`
+			Model     string     `json:"model"`
+			Provider  string     `json:"provider"`
+			Default   string     `json:"default"`
+			Providers []provider `json:"providers"`
+		}{Providers: []provider{}}
+		s.assistantMigrate()
 		var set store.Settings
 		s.store.Read(func(st *store.State) { set = st.Settings })
-		var enabled bool
-		if set.AssistantProvider == "chatgpt" {
-			enabled = set.ChatGPTRefresh != "" && set.AssistantModel != ""
-		} else {
-			enabled = set.AssistantURL != "" && set.AssistantModel != ""
+		def := set.AssistantProviderByID("")
+		for _, p := range set.AssistantProviders {
+			ready := p.Model != "" && (p.Kind == "chatgpt" && p.ChatGPTRefresh != "" || p.Kind != "chatgpt" && p.URL != "")
+			isDef := def != nil && def.ID == p.ID
+			out.Providers = append(out.Providers, provider{p.ID, p.Name, p.Kind, p.Model, ready, isDef})
+			if isDef {
+				out.Enabled, out.Model, out.Default = ready, p.Model, p.ID
+				if p.Kind == "chatgpt" {
+					out.Provider = "chatgpt"
+				}
+			}
 		}
-		return struct {
-			Enabled  bool   `json:"enabled"`
-			Model    string `json:"model"`
-			Provider string `json:"provider"`
-		}{enabled, set.AssistantModel, set.AssistantProvider}, nil
+		return out, nil
 	})
 
 	// Lets an admin switch the model live (local Ollama model or cloud model)
-	// from the assistant itself, without touching the global settings.
+	// of a provider (the default one when none is given) from the assistant
+	// itself, without the settings page.
 	s.admin("PUT /api/assistant/model", func(r *http.Request) (any, error) {
 		var req struct {
-			Model string `json:"model"`
+			Model    string `json:"model"`
+			Provider string `json:"provider"`
 		}
 		if err := decode(r, &req); err != nil {
 			return nil, err
 		}
 		req.Model = strings.TrimSpace(req.Model)
-		if req.Model == "" || len(req.Model) > 100 {
+		if !modelNameRe.MatchString(req.Model) {
 			return nil, badRequest("invalid model")
 		}
 		err := s.store.Update(func(st *store.State) error {
-			st.Settings.AssistantModel = req.Model
+			p := st.Settings.AssistantProviderByID(req.Provider)
+			if p == nil {
+				return badRequest("unknown assistant provider")
+			}
+			p.Model = req.Model
 			return nil
 		})
 		if err != nil {
@@ -621,15 +690,15 @@ func (s *Server) assistantRoutes() {
 			writeErr(w, err)
 			return
 		}
-		// Every kind of provider (key, ChatGPT or OAuth sign-in), like the chat.
-		set, err := s.assistantSettings()
-		if err != nil {
-			writeErr(w, err)
-			return
-		}
 		p, err := s.assistantConf.consumeAny(userOf(r), req.Token)
 		if err != nil || p.resume == nil {
 			writeErr(w, badRequest("unknown or expired confirmation token: ask for the action again"))
+			return
+		}
+		// The provider and model of the interrupted turn.
+		set, err := s.assistantSettingsFor(p.resume.provider, p.resume.model)
+		if err != nil {
+			writeErr(w, err)
 			return
 		}
 		send, ok := sseStart(w)

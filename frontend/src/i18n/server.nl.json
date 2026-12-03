@@ -3981,5 +3981,17 @@
  "Vérification après la mise à jour non armée : {0}": "Controle na de update niet ingesteld: {0}",
  "Vérification armée : sans réponse de StrataOS {0} dans les {1}, {2} est réinstallée": "Controle ingesteld: zonder antwoord van StrataOS {0} binnen {1} wordt {2} opnieuw geïnstalleerd",
  "Profil de ressources invalide": "Ongeldig resourceprofiel",
- "Mode d'indexation invalide": "Ongeldige indexeringsmodus"
+ "Mode d'indexation invalide": "Ongeldige indexeringsmodus",
+ "Fournisseur d'assistant inconnu": "Onbekende assistentprovider",
+ "Collez l'adresse affichée par le navigateur après la connexion": "Plak het adres dat de browser na het aanmelden toont",
+ "Trop de fournisseurs d'assistant": "Te veel assistentproviders",
+ "Ce fournisseur n'est pas un compte ChatGPT": "Deze provider is geen ChatGPT-account",
+ "Trop de connexions en cours : patientez quelques minutes": "Te veel aanmeldingen bezig: wacht enkele minuten",
+ "Le code de connexion a expiré : recommencez la connexion": "De aanmeldcode is verlopen: start een nieuwe aanmelding",
+ "OpenAI a refusé la demande de connexion ({0}) : {1}": "OpenAI weigerde de aanmeldaanvraag ({0}): {1}",
+ "OpenAI a refusé la demande de connexion ({0})": "OpenAI weigerde de aanmeldaanvraag ({0})",
+ "OpenAI ne propose pas ici la connexion par code : utilisez la connexion dans le navigateur": "OpenAI biedt hier geen aanmelding met code aan: gebruik de aanmelding in de browser",
+ "Fournisseurs de l'assistant mis à jour": "Assistentproviders bijgewerkt",
+ "Fournisseur d'assistant invalide": "Ongeldige assistentprovider",
+ "Nom de fournisseur d'assistant invalide": "Ongeldige naam van assistentprovider"
 }

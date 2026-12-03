@@ -19,6 +19,10 @@ type AssistantChat struct {
 	// NASData: a tool read data of the NAS in this conversation (the
 	// assistant then asks before searching the web).
 	NASData bool `json:"nasData,omitempty"`
+	// Provider and Model chosen for this conversation (0.15.6): "" is the
+	// default provider and its model.
+	Provider string `json:"provider,omitempty"`
+	Model    string `json:"model,omitempty"`
 }
 
 // AssistantMsg is one message of a saved conversation.

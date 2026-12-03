@@ -220,8 +220,8 @@ func TestAssistantKeyNotSentToNewURL(t *testing.T) {
 		t.Fatalf("same URL: %d %s", w.Code, w.Body.String())
 	}
 	s.store.Read(func(st *store.State) {
-		if st.Settings.AssistantKey != "sk-new" {
-			t.Fatalf("key = %q", st.Settings.AssistantKey)
+		if p := st.Settings.AssistantProviderByID(""); p == nil || p.Key != "sk-new" || p.URL != "https://evil.example.net/v1" || st.Settings.AssistantKey != "" {
+			t.Fatalf("providers = %+v", st.Settings.AssistantProviders)
 		}
 	})
 }

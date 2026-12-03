@@ -305,8 +305,14 @@ func (s *Server) systemRoutes() {
 	})
 
 	s.admin("GET /api/settings", func(r *http.Request) (any, error) {
+		s.assistantMigrate()
 		var set store.Settings
 		s.store.Read(func(st *store.State) { set = st.Settings })
+		// The default provider in the single-provider fields (older apps).
+		if len(set.AssistantProviders) > 0 {
+			set = assistantLegacyView(set)
+		}
+		maskAssistantProviders(&set)
 		for _, p := range []*string{&set.SMTPPassword, &set.TelegramToken, &set.NtfyToken, &set.MetricsToken, &set.AssistantKey, &set.ACMEToken, &set.ChatGPTAccess, &set.ChatGPTRefresh, &set.OAuthAccess, &set.OAuthRefresh, &set.OSApiKey, &set.OSPass} {
 			if *p != "" {
 				*p = "********"
@@ -374,14 +380,6 @@ func (s *Server) systemRoutes() {
 		if req.MemAlertPct != 0 && (req.MemAlertPct < 10 || req.MemAlertPct > 99) {
 			return nil, badRequest("invalid memory alert threshold")
 		}
-		req.AssistantURL = strings.TrimSpace(req.AssistantURL)
-		req.AssistantModel = strings.TrimSpace(req.AssistantModel)
-		if req.AssistantURL != "" && !strings.HasPrefix(req.AssistantURL, "http://") && !strings.HasPrefix(req.AssistantURL, "https://") {
-			return nil, badRequest("invalid assistant URL")
-		}
-		if req.AssistantLight != "" && req.AssistantLight != "on" && req.AssistantLight != "off" {
-			return nil, badRequest("invalid light mode")
-		}
 		if req.ResourceProfile != "" && req.ResourceProfile != "low" && req.ResourceProfile != "normal" {
 			return nil, badRequest("invalid resource profile")
 		}
@@ -404,21 +402,8 @@ func (s *Server) systemRoutes() {
 				}
 				req.NtfyToken = st.Settings.NtfyToken
 			}
-			if req.AssistantKey == "********" {
-				// A kept key is never sent to a new address: it may belong
-				// to someone else.
-				if req.AssistantURL != st.Settings.AssistantURL && st.Settings.AssistantKey != "" {
-					return badRequest("the assistant address changed: type its API key again")
-				}
-				req.AssistantKey = st.Settings.AssistantKey
-			}
-			// The ChatGPT account tokens are masked in the answers and never
-			// edited by hand: only the sign-in sets them.
-			if req.ChatGPTAccess == "********" {
-				req.ChatGPTAccess = st.Settings.ChatGPTAccess
-			}
-			if req.ChatGPTRefresh == "********" {
-				req.ChatGPTRefresh = st.Settings.ChatGPTRefresh
+			if err := mergeAssistantSettings(&req, st.Settings); err != nil {
+				return err
 			}
 			// The OAuth account tokens are masked and never edited by hand:
 			// only the sign-in sets them.
