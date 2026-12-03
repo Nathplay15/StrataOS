@@ -8,13 +8,21 @@ import { createPlanned, freeDisks, plan, StorageChoice, type Layout } from "./st
 import { Button, Checkbox, ErrorBox, Field, Input, Notice, Select, Switch } from "../components/ui";
 import { useTheme } from "../components/Layout";
 import { lang, languages, setLang, tr } from "../lib/i18n";
+import { shareNameOK } from "../lib/shares";
 
+// The default shared folders of a new NAS, named in the interface's
+// language ("Vidéos" in French). A translation the share name rule refuses
+// ("Foto's") loses its apostrophe; English is the last resort.
+const folderName = (en: string) => {
+  const t = tr(en).replace(/['’]/g, "").trim();
+  return shareNameOK(t) ? t : en;
+};
 const folders = [
-  { name: "Documents", label: () => tr("Documents") },
-  { name: "Photos", label: () => tr("Photos") },
-  { name: "Musique", label: () => tr("Music") },
-  { name: "Videos", label: () => tr("Videos") },
-  { name: "Sauvegardes", label: () => tr("Backups (Time Machine)") },
+  { id: "documents", name: () => folderName("Documents"), label: () => tr("Documents") },
+  { id: "photos", name: () => folderName("Photos"), label: () => tr("Photos") },
+  { id: "music", name: () => folderName("Music"), label: () => tr("Music") },
+  { id: "videos", name: () => folderName("Videos"), label: () => tr("Videos") },
+  { id: "backups", name: () => folderName("Backups"), label: () => tr("Backups (Time Machine)") },
 ];
 
 function Steps({ step, labels }: { step: number; labels: string[] }) {
@@ -57,7 +65,7 @@ export function Setup({ hostname, onDone, resume, account }: { hostname: string;
   const [chosen, setChosen] = useState<string[]>([]);
   const [layout, setLayout] = useState<Layout>("protect");
   const [volumePath, setVolumePath] = useState<string | null>(resume?.volumePath || null);
-  const [shares, setShares] = useState<string[]>(["Documents", "Photos", "Musique", "Videos"]);
+  const [shares, setShares] = useState<string[]>(["documents", "photos", "music", "videos"]);
   const [svc, setSvc] = useState({ maintenance: true, webdav: false, sftp: false, ntfyUrl: "", telegramToken: "", telegramChatId: "" });
   const [done, setDone] = useState<string[]>([]);
   // Where the system lives: on its own disk (as installed), mirrored on a
@@ -129,11 +137,13 @@ export function Setup({ hostname, onDone, resume, account }: { hostname: string;
 
   const createShares = () => run(async () => {
     if (volumePath && me) {
-      for (const name of shares) {
+      const names = shares.map((id) => folders.find((fo) => fo.id === id)!.name());
+      for (const id of shares) {
+        const name = folders.find((fo) => fo.id === id)!.name();
         setProgress(tr("Folder {0}…", name));
-        await api.post("/api/shares", { name, path: `${volumePath}/${name}`, description: "", smb: true, nfs: false, guest: false, browseable: true, recycleBin: true, timeMachine: name === "Sauvegardes", permissions: { [me.username]: "rw" }, nfsClients: "", nfsOptions: "" });
+        await api.post("/api/shares", { name, path: `${volumePath}/${name}`, description: "", smb: true, nfs: false, guest: false, browseable: true, recycleBin: true, timeMachine: id === "backups", permissions: { [me.username]: "rw" }, nfsClients: "", nfsOptions: "" });
       }
-      if (shares.length) setDone((d) => [...d, tr("Shared folders: {0}", shares.join(", "))]);
+      if (shares.length) setDone((d) => [...d, tr("Shared folders: {0}", names.join(", "))]);
     }
     await saveProgress({ step: 4 });
     setStep(4);
@@ -253,7 +263,7 @@ export function Setup({ hostname, onDone, resume, account }: { hostname: string;
               <Title icon={<FolderPlus size={18} />} sub={volumePath ? tr("Created on the new volume, accessible over SMB (Windows, macOS) with the network recycle bin.") : tr("No volume was created: shared folders can be added later.")}>{tr("Shared folders")}</Title>
               {volumePath && (
                 <div className="grid gap-2 sm:grid-cols-2">
-                  {folders.map((fo) => <Checkbox key={fo.name} checked={shares.includes(fo.name)} onChange={(v) => setShares(v ? [...shares, fo.name] : shares.filter((x) => x !== fo.name))} label={fo.label()} />)}
+                  {folders.map((fo) => <Checkbox key={fo.id} checked={shares.includes(fo.id)} onChange={(v) => setShares(v ? [...shares, fo.id] : shares.filter((x) => x !== fo.id))} label={fo.label()} />)}
                 </div>
               )}
               {progress && <div className="text-muted mt-4 flex items-center gap-2 text-[13px]"><Loader2 size={15} className="animate-spin" />{progress}</div>}

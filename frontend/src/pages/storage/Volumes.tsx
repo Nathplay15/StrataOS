@@ -7,6 +7,7 @@ import type { BlockDevice, BtrfsInfo, QuotaTarget, Volume, VolumeMissing } from 
 import { ReplaceLink } from "./ReplaceDisk";
 import { StorageAssistant } from "./StorageAssistant";
 import { bytes, cx, pct, dateTime } from "../../lib/format";
+import { deviceLabels, useDisks } from "../../lib/diskLabels";
 import { Badge, Button, Card, Checkbox, Empty, ErrorBox, Field, Health, Input, Modal, Notice, PageHeader, Progress, Select, Spinner, Switch, useUI } from "../../components/ui";
 import { DiskPicker } from "../../components/DiskPicker";
 import { tr } from "../../lib/i18n";
@@ -23,6 +24,7 @@ const btrfsProfiles = [
 ];
 
 function CreateModal({ onClose }: { onClose: () => void }) {
+  const disks = useDisks();
   const [name, setName] = useState("volume1");
   const [fsType, setFsType] = useState("ext4");
   const [devices, setDevices] = useState<string[]>([]);
@@ -33,7 +35,7 @@ function CreateModal({ onClose }: { onClose: () => void }) {
   const create = useAction(() => api.post("/api/storage/volumes", { name, fsType, devices, dataProfile: fsType === "btrfs" ? (devices.length > 1 ? dataProfile : "single") : "", compression, cacheDevice: cache.on ? cache.dev[0] : undefined, cacheMode: cache.on ? cache.mode : undefined }), { onDone: onClose });
   const multi = fsType === "btrfs";
   const submit = async () => {
-    if (await confirm({ title: tr("Create the volume?"), text: <>{tr("The contents of")}{" "}{devices.join(", ")} sera <b>{tr("erased")}</b> {" "}{tr("and formatted as")}{" "}{fsType}.</>, danger: true, confirm: tr("Format and create") })) create.mutate();
+    if (await confirm({ title: tr("Create the volume?"), text: tr("Everything on {0} will be erased, then formatted as {1}.", devices.map((d) => `${deviceLabels(d, disks).join(", ")} (${d})`).join(", "), fsType), danger: true, confirm: tr("Format and create") })) create.mutate();
   };
   return (
     <Modal open onClose={onClose} title={tr("New volume")} wide footer={<>
@@ -120,6 +122,7 @@ function ImportModal({ onClose }: { onClose: () => void }) {
 }
 
 function BtrfsPanel({ v }: { v: Volume }) {
+  const disks = useDisks();
   const { confirm } = useUI();
   const { data, isLoading, error } = useQuery({ queryKey: ["btrfs", v.id], queryFn: () => api.get<BtrfsInfo>(`/api/storage/volumes/${v.id}/btrfs`), refetchInterval: 10000 });
   const act = useAction((p: { action: string; body?: object }) => api.post(`/api/storage/volumes/${v.id}/btrfs/${p.action}`, p.body ?? {}), { success: tr("Operation completed") });
@@ -150,7 +153,7 @@ function BtrfsPanel({ v }: { v: Volume }) {
           <div className="space-y-1.5">
             {data.devices.map((d) => (
               <div key={d.id} className="flex items-center justify-between gap-2 rounded-lg bg-panel-2 px-3 py-2 text-[12.5px]">
-                <span className="mono">{d.path}</span>
+                <span title={d.path}>{deviceLabels(d.path, disks).join(", ")}</span>
                 <span className="text-muted">{bytes(d.used)} / {bytes(d.size)}</span>
                 {data.devices.length > 1 && <Button size="sm" variant="ghost" className="text-danger" onClick={async () => { if (await confirm({ title: tr("Remove this disk?"), text: tr("Data will first be moved to the other disks (this may take a while)."), danger: true })) act.mutate({ action: "remove-device", body: { device: d.path } }); }}>{tr("Remove")}</Button>}
               </div>
@@ -219,6 +222,7 @@ function BtrfsPanel({ v }: { v: Volume }) {
 }
 
 export default function Volumes() {
+  const disks = useDisks();
   const { confirm } = useUI();
   const [create, setCreate] = useState(false);
   const [guided, setGuided] = useState(false);
@@ -265,7 +269,7 @@ export default function Volumes() {
                 <div className="min-w-[240px] flex-1">
                   {/* Badges wrap instead of running under the usage bar. */}
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold">{v.name} <Badge>{v.fsType}</Badge>{v.profile && <Badge tone="accent">{v.profile}</Badge>}{v.managedVg && <Badge tone="ok">{tr("SSD cache")}</Badge>} <Health value={v.health} /></div>
-                  <div className="text-muted text-[12px]">{v.mountPoint} · {v.devices.join(", ")}</div>
+                  <div className="text-muted text-[12px]" title={v.devices.join(", ")}>{v.mountPoint} · {[...new Set(v.devices.flatMap((d) => deviceLabels(d, disks)))].join(", ")}</div>
                 </div>
                 <div className="w-full max-w-sm sm:w-72">
                   <Progress value={pct(v.usage.used, v.usage.total)} />

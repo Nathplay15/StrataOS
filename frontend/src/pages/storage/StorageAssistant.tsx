@@ -27,7 +27,7 @@ export function plan(disks: Disk[], layout: Layout): StoragePlan | null {
 }
 
 /** The disks the assistant may erase: free, not the system's, not removable. */
-export const freeDisks = (d: Disk[]) => d.filter((x) => x.usage === "free" && !x.system && !x.removable);
+export const freeDisks = (d: Disk[]) => d.filter((x) => x.usage === "free" && !x.system && !x.removable).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
 
 /** Volume names the server accepts (storage.ValidName). */
 export const validVolumeName = (n: string) => /^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/.test(n);

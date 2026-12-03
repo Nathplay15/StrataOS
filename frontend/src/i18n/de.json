@@ -5870,5 +5870,7 @@
  "Manages the whole NAS: storage, folders, accounts, settings.": "Verwaltet das ganze NAS: Speicher, Ordner, Konten, Einstellungen.",
  "The person can no longer sign in; files and settings are kept.": "Die Person kann sich nicht mehr anmelden; Dateien und Einstellungen bleiben erhalten.",
  "Uses the folders and apps they are given.": "Nutzt die Ordner und Apps, die ihm freigegeben werden.",
- "Written in lowercase: login names use lowercase letters.": "In Kleinbuchstaben geschrieben: Anmeldenamen bestehen aus Kleinbuchstaben."
+ "Written in lowercase: login names use lowercase letters.": "In Kleinbuchstaben geschrieben: Anmeldenamen bestehen aus Kleinbuchstaben.",
+ "Disk {0}": "Festplatte {0}",
+ "Everything on {0} will be erased, then formatted as {1}.": "Alles auf {0} wird gelöscht und dann als {1} formatiert."
 }

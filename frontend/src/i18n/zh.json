@@ -5870,5 +5870,7 @@
  "Manages the whole NAS: storage, folders, accounts, settings.": "管理整台 NAS：存储、文件夹、账户、设置。",
  "The person can no longer sign in; files and settings are kept.": "此人将无法登录；文件和设置会保留。",
  "Uses the folders and apps they are given.": "使用分配给其的文件夹和应用。",
- "Written in lowercase: login names use lowercase letters.": "已转为小写：登录名使用小写字母。"
+ "Written in lowercase: login names use lowercase letters.": "已转为小写：登录名使用小写字母。",
+ "Disk {0}": "磁盘 {0}",
+ "Everything on {0} will be erased, then formatted as {1}.": "{0} 上的所有内容将被清除，然后格式化为 {1}。"
 }
