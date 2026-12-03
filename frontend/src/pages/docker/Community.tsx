@@ -374,7 +374,8 @@ export function SourcesModal({ onClose }: { onClose: () => void }) {
           {confirm ? (
             <div className="space-y-2 rounded-lg bg-panel-2 p-3 text-[13px]">
               <div>{tr("Catalog {0}: {1} apps.", confirm.name, confirm.apps)} {confirm.maintainer && tr("Maintained by {0}.", confirm.maintainer)}</div>
-              {confirm.invalid.length > 0 && <div className="text-warn">{tr("{0} apps left out (failed the checks)", confirm.invalid.length)}</div>}
+              {confirm.invalid.length > 0 && <details className="text-warn"><summary>{tr("{0} apps left out (failed the checks)", confirm.invalid.length)}</summary>
+                <ul className="mono mt-1 max-h-48 overflow-auto text-[12px]">{confirm.invalid.map((x) => <li key={x.id}>{x.id}: {x.error}</li>)}</ul></details>}
               <div>{tr("Pin it at this checksum? Compare it with the one the maintainer publishes.")}</div>
               <div className="mono break-all text-[12px]">sha256 {confirm.sha256}</div>
               {confirm.signed && <div className="text-muted text-[12.5px]">{tr("This catalog is signed: add its public key instead to get its updates without approving each one.")}</div>}
