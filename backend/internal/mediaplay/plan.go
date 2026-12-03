@@ -164,10 +164,15 @@ func videoOK(s *Stream, c Caps) bool {
 	return false
 }
 
-// audioInMP4 lists the audio codecs browsers play inside MP4.
+// audioInMP4 lists the audio codecs copied into the MP4 the players get.
+// MP3 is not one of them since 0.15.6: browsers play it in MP4, but the
+// Android player (Media3 and the phone's MP3 decoder) fails with "MediaCodec
+// AudioRenderer error" when it seeks in MP3 audio inside MP4, a native file
+// or a stream restarted at start= (an MP3 frame needs the end of the frames
+// before it, the bit reservoir). Re-encoding it to AAC costs little.
 func audioInMP4(codec string) bool {
 	switch codec {
-	case "aac", "mp3", "opus", "flac":
+	case "aac", "opus", "flac":
 		return true
 	}
 	return false
@@ -179,7 +184,7 @@ func audioNative(ext, codec string) bool {
 	case ".mp3":
 		return codec == "mp3"
 	case ".m4a", ".mp4", ".aac":
-		return codec == "aac" || codec == "mp3" || codec == "flac" || codec == "opus"
+		return codec == "aac" || codec == "flac" || codec == "opus" // MP3 in MP4: see audioInMP4
 	case ".flac":
 		return codec == "flac"
 	case ".ogg", ".oga", ".opus":
