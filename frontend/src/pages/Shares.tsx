@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Edit3, Lock, Monitor, Plus, Share2, Trash2, Unlock, User as UserIcon, Users as UsersIcon } from "lucide-react";
+import { Copy, Edit3, Lock, Monitor, Plus, Share2, Trash2, Unlock, User as UserIcon, Users as UsersIcon } from "lucide-react";
 import { api } from "../lib/api";
 import { useAction } from "../lib/hooks";
 import type { Group, Me, Perm, Share, User } from "../lib/types";
@@ -8,7 +8,9 @@ import { bytes, cx } from "../lib/format";
 import { Badge, Button, Card, Empty, ErrorBox, Field, Input, Modal, Notice, PageHeader, Progress, Select, Spinner, Switch, Tabs, useUI } from "../components/ui";
 import { lang, tr } from "../lib/i18n";
 
-import { ALL_USERS, emptyShare as empty, newShareDefaults } from "../lib/shares";
+import { ALL_USERS, emptyShare as empty, newShareDefaults, permWords, shareNameOK, shareNameRule } from "../lib/shares";
+import { AdvancedOptions } from "../components/AdvancedOptions";
+import { copyText } from "../lib/clipboard";
 
 /** Rights of domain (Active Directory / LDAP) users and groups, with a search box. */
 function DomainPerms({ perms, local, setPerm }: { perms: Record<string, Perm>; local: Set<string>; setPerm: (who: string, p?: Perm) => void }) {
@@ -43,17 +45,58 @@ function DomainPerms({ perms, local, setPerm }: { perms: Record<string, Perm>; l
 
 function PermPicker({ value, onChange }: { value?: Perm; onChange: (p?: Perm) => void }) {
   const opts: { v?: Perm; label: string; cls: string }[] = [
-    { v: "rw", label: tr("Read/write"), cls: "bg-ok text-white" },
-    { v: "ro", label: tr("Read"), cls: "bg-accent text-white" },
-    { v: "none", label: tr("Denied"), cls: "bg-danger text-white" },
+    { v: "rw", label: tr("Read and write"), cls: "bg-ok text-white" },
+    { v: "ro", label: tr("Read only"), cls: "bg-accent text-white" },
+    { v: "none", label: tr("No access"), cls: "bg-danger text-white" },
     { v: undefined, label: "—", cls: "bg-line text-fg" },
   ];
   return (
-    <div className="inline-flex rounded-lg border border-line bg-panel-2 p-0.5">
+    <div className="inline-flex flex-wrap rounded-lg border border-line bg-panel-2 p-0.5">
       {opts.map((o) => (
-        <button key={o.label} type="button" onClick={() => onChange(o.v)} className={cx("rounded-md px-2 py-1 text-[11.5px] transition", value === o.v ? o.cls : "text-muted hover:text-fg")}>{o.label}</button>
+        <button key={o.label} type="button" title={o.v ? undefined : tr("Not set: the rights of the person's groups apply, or none")} aria-pressed={value === o.v} onClick={() => onChange(o.v)} className={cx("rounded-md px-2 py-1 text-[11.5px] transition", value === o.v ? o.cls : "text-muted hover:text-fg")}>{o.label}</button>
       ))}
     </div>
+  );
+}
+
+/** One address to type, with its copy button. */
+function Address({ text }: { text: string }) {
+  const { toast } = useUI();
+  return (
+    <div className="flex items-center gap-2">
+      <code className="mono min-w-0 flex-1 break-all rounded-lg bg-panel-2 px-3 py-2 text-[13px]">{text}</code>
+      <Button size="sm" icon={<Copy size={14} />} onClick={async () => toast((await copyText(text)) ? tr("Copied") : tr("Select the address and copy it by hand"))}>{tr("Copy")}</Button>
+    </div>
+  );
+}
+
+/** "Connect from…": how to open a shared folder from Windows, a Mac or a phone. */
+function ConnectModal({ name, onClose }: { name: string; onClose: () => void }) {
+  const host = location.hostname;
+  const unc = `\\\\${host}\\${name}`;
+  const url = `smb://${host}/${encodeURIComponent(name)}`;
+  return (
+    <Modal open onClose={onClose} title={tr("Connect to {0}", name)} footer={<Button onClick={onClose}>{tr("Close")}</Button>}>
+      <div className="space-y-5 text-[13px]">
+        <section className="space-y-2">
+          <h4 className="font-semibold">{tr("From Windows")}</h4>
+          <p>{tr("Open the File Explorer, click in the address bar, paste this address and press Enter. Sign in with your NAS user name and password.")}</p>
+          <Address text={unc} />
+          <p className="text-[12px] text-muted">{tr("To find it again each time: right-click \"This PC\" → \"Map network drive\" and paste the same address.")}</p>
+        </section>
+        <section className="space-y-2">
+          <h4 className="font-semibold">{tr("From a Mac")}</h4>
+          <p>{tr("In the Finder, menu Go → Connect to Server (⌘K), paste this address, then Connect.")}</p>
+          <Address text={url} />
+        </section>
+        <section className="space-y-2">
+          <h4 className="font-semibold">{tr("From a phone or a tablet")}</h4>
+          <p>{tr("iPhone and iPad: in the Files app, tap ⋯ → Connect to Server and paste the address. Android: in a file manager that can open network folders (SMB), add a network location with this address.")}</p>
+          <Address text={url} />
+          <p className="text-[12px] text-muted">{tr("Or open the NAS's web page in the phone's browser: Files shows the same folders.")}</p>
+        </section>
+      </div>
+    </Modal>
   );
 }
 
@@ -87,6 +130,8 @@ function ShareModal({ initial, onClose }: { initial: Share | null; onClose: () =
     onDone: (r) => { const k = (r as { recoveryKey?: string } | null)?.recoveryKey; if (k) setRecovery(k); else onClose(); },
   });
   const passOK = !s.encrypted || editing || (pass.a.length >= 8 && pass.a === pass.b);
+  // The name is checked while typing (the server says the same rule).
+  const nameOK = !s.name || shareNameOK(s.name.trim()) || (editing && s.name === initial?.name);
   // A new share: the only volume is preselected, and its creator can write
   // while the other users keep reading it (without any permission everyone,
   // the creator included, only reads). Both stay editable before creating.
@@ -129,11 +174,11 @@ function ShareModal({ initial, onClose }: { initial: Share | null; onClose: () =
   return (
     <Modal open onClose={onClose} title={editing ? tr("Edit \"{0}\"", initial!.name) : tr("New shared folder")} wide footer={<>
       <Button onClick={onClose}>{tr("Cancel")}</Button>
-      <Button variant="primary" loading={save.isPending} disabled={!s.name || !s.path || !passOK} onClick={() => save.mutate()}>{editing ? tr("Save") : tr("Create")}</Button>
+      <Button variant="primary" loading={save.isPending} disabled={!s.name || !s.path || !passOK || !nameOK} onClick={() => save.mutate()}>{editing ? tr("Save") : tr("Create")}</Button>
     </>}>
       <div className="space-y-5">
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={tr("Share name")} hint={editing && s.name !== initial?.name ? tr("Renaming changes the network name; the folder stays where it is. The DLNA and music settings follow the new name.") : undefined}><Input value={s.name} onChange={(e) => { const n = e.target.value; setS((p) => ({ ...p, name: n, path: base ? `${base}/${n}` : p.path })); }} /></Field>
+          <Field label={tr("Share name")} hint={!nameOK ? <span className="text-danger">{shareNameRule()}</span> : editing && s.name !== initial?.name ? tr("Renaming changes the network name; the folder stays where it is. The DLNA and music settings follow the new name.") : undefined}><Input value={s.name} onChange={(e) => { const n = e.target.value; setS((p) => ({ ...p, name: n, path: base ? `${base}/${n}` : p.path })); }} /></Field>
           <Field label={tr("Description")}><Input value={s.description} onChange={(e) => set("description", e.target.value)} /></Field>
         </div>
         {!editing && (
@@ -144,7 +189,6 @@ function ShareModal({ initial, onClose }: { initial: Share | null; onClose: () =
             </Select>
           </Field>
         )}
-        <Field label={tr("Folder path")} hint={tr("Created automatically if it does not exist.")}><Input className="mono" value={s.path} onChange={(e) => set("path", e.target.value)} /></Field>
 
         {!editing && (
           <div className="space-y-3 rounded-xl border border-line p-4">
@@ -157,11 +201,41 @@ function ShareModal({ initial, onClose }: { initial: Share | null; onClose: () =
             )}
           </div>
         )}
+        {!s.guest && (
+          <div>
+            <div className="mb-1 text-[12.5px] font-medium text-muted">{tr("Who can open it")}</div>
+            <p className="mb-2 text-[12px] text-muted">{Object.keys(s.permissions).length ? tr("Only the people and groups given a right below can open this folder.") : tr("Without explicit permission, all StrataOS users have read-only access.")}</p>
+            {users.isLoading ? <Spinner /> : (
+              <div className="divide-y divide-line rounded-xl border border-line">
+                {users.data?.map((u) => (
+                  <div key={u.username} className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5">
+                    <span className="flex items-center gap-2"><UserIcon size={15} className="text-muted" />{u.fullName || u.username}{u.fullName && <span className="text-muted text-[12px]">{u.username}</span>}</span>
+                    <PermPicker value={s.permissions[u.username]} onChange={(p) => setPerm(u.username, p)} />
+                  </div>
+                ))}
+                <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5">
+                  <span className="flex items-center gap-2"><UsersIcon size={15} className="text-accent" />{tr("All StrataOS users")}</span>
+                  <PermPicker value={s.permissions[ALL_USERS]} onChange={(p) => setPerm(ALL_USERS, p)} />
+                </div>
+                {groups.data?.map((g) => (
+                  <div key={g.name} className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5">
+                    <span className="flex items-center gap-2"><UsersIcon size={15} className="text-accent" />@{g.name}<span className="text-muted text-[12px]">{tr("group ·")}{" "}{tr("{0} member(s)", g.members.length)}</span></span>
+                    <PermPicker value={s.permissions["@" + g.name]} onChange={(p) => setPerm("@" + g.name, p)} />
+                  </div>
+                ))}
+              </div>
+            )}
+            <DomainPerms perms={s.permissions} local={new Set([ALL_USERS, ...(users.data ?? []).map((u) => u.username), ...(groups.data ?? []).map((g) => "@" + g.name)])} setPerm={setPerm} />
+          </div>
+        )}
+        <Switch checked={s.recycleBin} onChange={(v) => set("recycleBin", v)} label={tr("Network recycle bin")} hint={tr("Deleted files kept in .recycle")} />
+
+        <AdvancedOptions open={editing && (!s.smb || s.nfs || !s.browseable || s.timeMachine || s.guest || !!s.quotaGb)} summary={s.path}>
+        <Field label={tr("Folder path")} hint={tr("Created automatically if it does not exist.")}><Input className="mono" value={s.path} onChange={(e) => set("path", e.target.value)} /></Field>
         <div className="grid gap-4 rounded-xl border border-line p-4 sm:grid-cols-2">
           <Switch checked={s.smb} onChange={(v) => set("smb", v)} label={tr("SMB / CIFS")} hint={tr("Windows, macOS, Linux")} />
           <Switch checked={s.nfs} disabled={!!s.encrypted} onChange={(v) => set("nfs", v)} label="NFS" hint={s.encrypted ? tr("Not available for an encrypted folder") : tr("Linux, hypervisors")} />
           <Switch checked={s.browseable} onChange={(v) => set("browseable", v)} label={tr("Visible on the network")} />
-          <Switch checked={s.recycleBin} onChange={(v) => set("recycleBin", v)} label={tr("Network recycle bin")} hint={tr("Deleted files kept in .recycle")} />
           <Switch checked={s.timeMachine} onChange={(v) => set("timeMachine", v)} label={tr("Time Machine target")} hint={tr("macOS backup")} />
           <Switch checked={s.guest} onChange={(v) => set("guest", v)} label={tr("Guest access")} hint={tr("Read/write without password")} />
         </div>
@@ -178,33 +252,7 @@ function ShareModal({ initial, onClose }: { initial: Share | null; onClose: () =
           </div>
         )}
 
-        {!s.guest && (
-          <div>
-            <div className="mb-2 text-[12.5px] font-medium text-muted">{tr("Permissions")}</div>
-            {users.isLoading ? <Spinner /> : (
-              <div className="divide-y divide-line rounded-xl border border-line">
-                {users.data?.map((u) => (
-                  <div key={u.username} className="flex items-center justify-between gap-3 px-4 py-2.5">
-                    <span className="flex items-center gap-2"><UserIcon size={15} className="text-muted" />{u.username}{u.fullName && <span className="text-muted text-[12px]">{u.fullName}</span>}</span>
-                    <PermPicker value={s.permissions[u.username]} onChange={(p) => setPerm(u.username, p)} />
-                  </div>
-                ))}
-                <div className="flex items-center justify-between gap-3 px-4 py-2.5">
-                  <span className="flex items-center gap-2"><UsersIcon size={15} className="text-accent" />{tr("All StrataOS users")}</span>
-                  <PermPicker value={s.permissions[ALL_USERS]} onChange={(p) => setPerm(ALL_USERS, p)} />
-                </div>
-                {groups.data?.map((g) => (
-                  <div key={g.name} className="flex items-center justify-between gap-3 px-4 py-2.5">
-                    <span className="flex items-center gap-2"><UsersIcon size={15} className="text-accent" />@{g.name}<span className="text-muted text-[12px]">{tr("group ·")}{" "}{tr("{0} member(s)", g.members.length)}</span></span>
-                    <PermPicker value={s.permissions["@" + g.name]} onChange={(p) => setPerm("@" + g.name, p)} />
-                  </div>
-                ))}
-              </div>
-            )}
-            <DomainPerms perms={s.permissions} local={new Set([ALL_USERS, ...(users.data ?? []).map((u) => u.username), ...(groups.data ?? []).map((g) => "@" + g.name)])} setPerm={setPerm} />
-            {Object.keys(s.permissions).length === 0 && <div className="mt-2"><Notice>{tr("Without explicit permission, all StrataOS users have read-only access.")}</Notice></div>}
-          </div>
-        )}
+        </AdvancedOptions>
         <ErrorBox error={save.error} />
       </div>
     </Modal>
@@ -220,7 +268,7 @@ export default function Shares() {
   const { data, isLoading, error } = useQuery({ queryKey: ["shares"], queryFn: () => api.get<Share[]>("/api/shares") });
   const sessions = useQuery({ queryKey: ["smb-sessions"], queryFn: () => api.get<{ pid: string; username: string; machine: string; protocol: string }[]>("/api/shares/sessions"), enabled: tab === "sessions", refetchInterval: 5000 });
   const del = useAction((n: string) => api.del(`/api/shares/${encodeURIComponent(n)}`), { success: tr("Share deleted (files kept)") });
-  const host = location.hostname;
+  const [connect, setConnect] = useState<string | null>(null);
 
   return (
     <div>
@@ -240,7 +288,7 @@ export default function Shares() {
                       <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent-soft text-accent"><Share2 size={18} /></div>
                       <div className="min-w-0">
                         <div className="truncate font-semibold">{s.name}</div>
-                        <div className="truncate text-muted text-[12px] mono">{s.path}</div>
+                        <div className="truncate text-muted text-[12px]" title={s.path}>{tr("On {0}", s.path.split("/")[3] ?? s.path)}</div>
                       </div>
                     </div>
                   </div>
@@ -263,9 +311,9 @@ export default function Shares() {
                     </div>
                   )}
                   <div className="mt-3 text-[12px] text-muted">
-                    {Object.entries(s.permissions).length === 0 ? tr("Read-only for all users") : Object.entries(s.permissions).map(([k, v]) => `${k === ALL_USERS ? tr("All StrataOS users") : k} (${v})`).join(", ")}
+                    {Object.entries(s.permissions).length === 0 ? tr("Read-only for all users") : Object.entries(s.permissions).map(([k, v]) => `${k === ALL_USERS ? tr("All StrataOS users") : k}: ${permWords(v)}`).join(" · ")}
                   </div>
-                  {s.smb && <div className="mono mt-3 rounded-lg bg-panel-2 px-2.5 py-1.5 text-[11.5px] text-muted">\\{host}\{s.name}</div>}
+                  {s.smb && <Button size="sm" variant="ghost" className="mt-2 !px-0" icon={<Monitor size={14} />} onClick={() => setConnect(s.name)}>{tr("Connect from…")}</Button>}
                 </div>
                 <div className="flex justify-end gap-1 border-t border-line bg-panel-2/50 px-4 py-2.5">
                   {s.encrypted && (s.locked
@@ -290,6 +338,7 @@ export default function Shares() {
       )}
       {edit !== undefined && <ShareModal initial={edit} onClose={() => setEdit(undefined)} />}
       {unlocking && <UnlockModal name={unlocking} onClose={() => setUnlocking(null)} />}
+      {connect && <ConnectModal name={connect} onClose={() => setConnect(null)} />}
     </div>
   );
 }

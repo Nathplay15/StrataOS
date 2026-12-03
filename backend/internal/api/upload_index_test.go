@@ -1,6 +1,7 @@
 package api
 
 import (
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -68,5 +69,18 @@ func TestPhotoImportFolders(t *testing.T) {
 	got = s.photoImportFolders("alice", false)
 	if len(got) != 1 || got[0]["path"] != "/srv/strata/v1/Photos/2024/Été" {
 		t.Errorf("alice: %v", got)
+	}
+}
+
+func TestShareNameRule(t *testing.T) {
+	for _, n := range []string{"Vidéos", "Photos de famille", "Música", "照片", "Docs-2024_v1.0", "A"} {
+		if !shareNameRe.MatchString(n) {
+			t.Errorf("%q refused", n)
+		}
+	}
+	for _, n := range []string{"", " lead", "-x", "a/b", "Mes photos!", "x$", strings.Repeat("a", 64)} {
+		if shareNameRe.MatchString(n) {
+			t.Errorf("%q accepted", n)
+		}
 	}
 }

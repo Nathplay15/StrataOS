@@ -4,7 +4,7 @@ import { ChevronRight, Folder, FolderOpen, FolderPlus, HardDrive, Share2 } from 
 import { api, q } from "../lib/api";
 import type { Me } from "../lib/types";
 import { bytes, cx } from "../lib/format";
-import { newShareDefaults } from "../lib/shares";
+import { newShareDefaults, shareNameOK, shareNameRule } from "../lib/shares";
 import { Button, ErrorBox, Field, Input, Modal, Select, Spinner, useUI } from "./ui";
 import { tr, srv } from "../lib/i18n";
 
@@ -96,7 +96,7 @@ export function FolderBrowser({ start, allowShare = true, onPick, onClose }: { s
     return () => window.removeEventListener("keydown", h, true);
   }, [mode, onClose]);
 
-  const nameErr = name ? validFolderName(name) : null;
+  const nameErr = name ? (mode === "share" ? (shareNameOK(name.trim()) ? null : shareNameRule()) : validFolderName(name)) : null;
   const go = (p: string) => { setPath(p); setMode(""); setErr(null); };
   const refresh = () => ["shares", "backup-sources", "locations", "folder-picker"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
 
@@ -118,7 +118,7 @@ export function FolderBrowser({ start, allowShare = true, onPick, onClose }: { s
     }
   };
   const mkshare = async () => {
-    if (validFolderName(name) || !base) return;
+    if (!shareNameOK(name.trim()) || !base) return;
     const sh = { ...newShareDefaults(name.trim(), base, me.data?.username), description: desc.trim() };
     setBusy(true);
     setErr(null);

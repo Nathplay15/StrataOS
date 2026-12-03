@@ -124,7 +124,7 @@ Limits: systems on LVM or encrypted, Raspberry Pi systems and systems spread ove
 ## 5. Users and shared folders
 
 1. **Users**: create one account per person and put them in **groups** (for example "family" or "accounting"). Turn on two-factor authentication for administrators.
-2. **Shared folders**: create one shared folder per purpose (Documents, Photos, Media…) on the volume of your choice, then set permissions per user or per group: read and write, read only, or no access. By default, the account that creates the folder can read and write and all other users can read.
+2. **Shared folders**: create one shared folder per purpose (Documents, Photos, Media…) on the volume of your choice, then choose **who can open it**, per person or per group: read and write, read only, or no access. A new folder opens only to the people you pick: its creator can read and write, nobody else until ticked (folders created before keep their rights). A name has up to 63 letters (accents allowed), digits, spaces, dots, - or _. The folder's path, the network protocols (SMB, NFS), guest access, Time Machine and the quota are under **Advanced options**. **Connect from…** on a folder shows the address to type on Windows (`\\nas\Photos`), on a Mac or a phone (`smb://nas/Photos`), with a copy button.
 3. Useful options: **network recycle bin** (deleted files are kept in `.recycle`, each user in their own folder; Files → **Recycle bin** lists each deleted file with its original folder and puts it back there, recreating the folders that are gone and never overwriting a file: a name taken again becomes "name (restored).ext"), a **quota** for the share (it can switch to read-only once full if you want), and **encryption** (see section 12).
 
 ## 6. Access your files

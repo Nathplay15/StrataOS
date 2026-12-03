@@ -25,3 +25,10 @@ B3OK=$(c POST /api/backups -d '{"name":"b3 other volume","kind":"rsync","sources
 check "backup onto another volume accepted" "$([ -n "$B3OK" ] && echo created)" "created"
 [ -n "$B3OK" ] && c DELETE "/api/backups/$B3OK" >/dev/null
 check "USB disks listed for the backup" "$(c GET /api/backups/sources | py 'print(type(d.get("usb")).__name__)')" "list"
+
+section "Shared folders"
+check "share name with an accent" "$(c POST /api/shares -d '{"name":"Vidéos b3","path":"/srv/strata/main/Vidéos b3","smb":true,"browseable":true,"recycleBin":true,"permissions":{"admin":"rw"}}' -o /dev/null -w '%{http_code}')" "200"
+check "accented share served by Samba" "$(vm 'sudo testparm -s 2>/dev/null | grep -c "^\[Vidéos b3\]"')" "1"
+check "share name rule said" "$(c POST /api/shares -d '{"name":"Mes photos!","path":"/srv/strata/main/x","smb":true,"permissions":{}}')" "up to 63 letters"
+check "only the people picked" "$(vm "sudo getfacl -p '/srv/strata/main/Vidéos b3' 2>/dev/null | grep -E '^(group|user:alice)' | tr '\n' ' '")" "group::---"
+c DELETE "/api/shares/$(python3 -c 'import urllib.parse;print(urllib.parse.quote("Vidéos b3"))')" >/dev/null

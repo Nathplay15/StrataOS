@@ -18,7 +18,11 @@ import (
 	"strataos/internal/sys"
 )
 
-var shareNameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9 _\-.]{0,62}$`)
+// shareNameRe: letters of any language ("Vidéos", "Fotos de família"),
+// digits, spaces, _ - and .; the client checks the same rule (lib/shares.ts).
+var shareNameRe = regexp.MustCompile(`^[\p{L}\p{N}][\p{L}\p{N} _\-.]{0,62}$`)
+
+const shareNameRule = "Invalid name: up to 63 letters, digits, spaces, dots, - or _, starting with a letter or a digit (global, homes and printers are reserved)."
 
 var reservedShares = map[string]bool{"global": true, "homes": true, "printers": true, "print$": true, "ipc$": true}
 
@@ -114,7 +118,7 @@ func (s *Server) shareRoutes() {
 			}
 		}
 		if !shareNameRe.MatchString(req.Name) || reservedShares[strings.ToLower(req.Name)] {
-			return nil, badRequest("invalid share name")
+			return nil, badRequest(shareNameRule)
 		}
 		p, err := shares.ValidatePath(req.Path)
 		if err != nil {
