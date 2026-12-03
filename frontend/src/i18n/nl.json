@@ -5734,5 +5734,11 @@
  "The getting-started list is back on the Overview": "De lijst 'Aan de slag' staat weer op het Overzicht",
  "To set up": "In te stellen",
  "Your NAS is ready": "Uw NAS is klaar",
- "{0} of {1} steps done": "{0} van {1} stappen klaar"
+ "{0} of {1} steps done": "{0} van {1} stappen klaar",
+ "Already on: security updates installed automatically at night, and addresses that keep guessing passwords blocked for an hour (never your local network).": "Al aan: beveiligingsupdates worden 's nachts automatisch geïnstalleerd, en adressen die wachtwoorden blijven raden worden een uur geblokkeerd (nooit uw lokale netwerk).",
+ "Automatic security updates and address blocking": "Automatische beveiligingsupdates en adresblokkering",
+ "To do to start well": "Te doen voor een goede start",
+ "To do to start well ({0})": "Te doen voor een goede start ({0})",
+ "Turns SSH off. The web interface and its terminal keep working. Computers that sign in over SSH (command line, or a backup that another computer sends to this NAS over SSH) can no longer connect. You can turn SSH back on in Services.": "Zet SSH uit. De webinterface en de terminal ervan blijven werken. Computers die via SSH inloggen (opdrachtregel, of een back-up die een andere computer via SSH naar deze NAS stuurt) kunnen geen verbinding meer maken. U kunt SSH weer aanzetten in Services.",
+ "and {0} more": "en nog {0}"
 }

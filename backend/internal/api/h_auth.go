@@ -15,6 +15,23 @@ import (
 	"strataos/internal/system"
 )
 
+// newNASDefaults: the protections a new NAS starts with (an upgraded NAS
+// keeps its own settings): automatic Debian security updates in the
+// maintenance window (3 AM), and address blocking (5 failed sign-ins in 10
+// minutes block an address for an hour, never the local network).
+func newNASDefaults(st *store.State) {
+	if st.Updates.Security == store.UpdateOff && st.Updates.Hour == 0 && len(st.Updates.Days) == 0 {
+		st.Updates.Hour = 3
+	}
+	st.Updates.Security = store.UpdateInstall
+	g := &st.Guard.Config
+	if !g.Enabled && g.MaxFailures == 0 {
+		g.NeverLAN = true
+	}
+	g.Enabled = true
+	g.Defaults()
+}
+
 func (s *Server) setupNeeded() bool {
 	var needed bool
 	s.store.Read(func(st *store.State) { needed = len(st.Users) == 0 })
@@ -152,6 +169,7 @@ func (s *Server) authRoutes() {
 			st.UI.Level = store.UILevelSimple
 			// …with the getting-started list on the Overview (h_start.go).
 			st.UI.Start = "show"
+			newNASDefaults(st)
 			return nil
 		})
 		if err != nil {
@@ -166,6 +184,16 @@ func (s *Server) authRoutes() {
 		}
 		s.store.Log("info", "system", req.Username, "Initial setup completed")
 		s.applyShares()
+		// Address blocking, on by default (newNASDefaults).
+		go func() {
+			select {
+			case guardWake <- struct{}{}:
+			default:
+			}
+			if err := s.applyGuard(); err != nil {
+				slog.Warn("address blocking", "err", err)
+			}
+		}()
 		ttl := s.sessionTTL()
 		s.setCookie(w, r, s.sessions.create(req.Username, "admin", clientIP(r), ttl), ttl)
 		ui := s.uiInfo(true)

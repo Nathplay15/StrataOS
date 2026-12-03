@@ -4046,5 +4046,8 @@
  "Attention : la balance ne s'est pas terminée : {0}": "Atenção: o balance não terminou: {0}",
  "niveau d'interface invalide": "nível de interface inválido",
  "Fonctions avancées affichées": "Funções avançadas mostradas",
- "Fonctions avancées masquées (mode simple)": "Funções avançadas ocultas (modo simples)"
+ "Fonctions avancées masquées (mode simple)": "Funções avançadas ocultas (modo simples)",
+ "le service de fichiers SFTP utilise SSH : désactivez-le d'abord dans Services de fichiers": "o serviço de arquivos SFTP usa SSH: desative-o primeiro em Serviços de arquivos",
+ "Un mot de passe peut être deviné par force brute via SSH, l'accès en ligne de commande pour les experts. Le service de fichiers SFTP en a besoin avec des mots de passe : gardez-le, le blocage d'adresses ralentit les essais.": "Senhas podem ser adivinhadas por força bruta pelo SSH, o acesso por linha de comando para especialistas. O serviço de arquivos SFTP precisa dele com senhas: mantenha-o, o bloqueio de endereços desacelera as tentativas.",
+ "Un mot de passe peut être deviné par force brute via SSH, l'accès en ligne de commande pour les experts. Si personne ne l'utilise, désactivez-le : l'interface web et son terminal continuent de marcher. Le blocage d'adresses ralentit les essais.": "Senhas podem ser adivinhadas por força bruta pelo SSH, o acesso por linha de comando para especialistas. Se ninguém o usa, desative-o: a interface web e o terminal dela continuam funcionando. O bloqueio de endereços desacelera as tentativas."
 }

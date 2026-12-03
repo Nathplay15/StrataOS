@@ -9,6 +9,7 @@ import { revealElement } from "../../lib/intent";
 import { Ring } from "../../components/charts";
 import { Badge, Button, Card, ErrorBox, PageHeader, Spinner, useUI } from "../../components/ui";
 import { srv, tr } from "../../lib/i18n";
+import { useStartList } from "../../components/GettingStarted";
 
 type Severity = "high" | "medium" | "low" | "info";
 type Item = { id: string; severity: Severity; title: string; detail: string; fix?: string; link?: string; ignored?: boolean };
@@ -29,12 +30,15 @@ const fixText: Record<string, string> = {
   guard: tr("Blocks for an hour any address that fails to sign in 5 times in 10 minutes; the local network is never blocked."),
   ransomware: tr("Watches SMB shares for mass renames and deletions and alerts you (the account is not blocked unless you choose so in Antivirus)."),
   ntp: tr("Turns on automatic time synchronization (NTP)."),
+  "ssh-off": tr("Turns SSH off. The web interface and its terminal keep working. Computers that sign in over SSH (command line, or a backup that another computer sends to this NAS over SSH) can no longer connect. You can turn SSH back on in Services."),
 };
 
 const scoreColor = (s: number) => (s >= 85 ? "var(--ok)" : s >= 60 ? "var(--warn)" : "var(--danger)");
 
 export default function SecurityAdvisor() {
   const { confirm } = useUI();
+  // A new NAS (getting-started list shown): what to do, not a grade.
+  const start = useStartList(true);
   const { data, isLoading, error } = useQuery({ queryKey: ["advisor"], queryFn: () => api.get<Run>("/api/security/advisor") });
   const run = useAction(() => api.post<Run>("/api/security/advisor/run"), { success: tr("Checks done") });
   const fix = useAction((id: string) => api.post<Run>(`/api/security/advisor/fix/${id}`), { success: tr("Fixed") });
@@ -84,7 +88,15 @@ export default function SecurityAdvisor() {
       <ErrorBox error={run.error || fix.error || ignore.error} />
       <div className="@container"><div className="mb-5 grid gap-5 @2xl:grid-cols-[auto_1fr]">
         <Card>
-          <Ring value={r.score} text={`${r.score}/100`} size={110} label={tr("Security score")} sub={tr("Checked {0}", dateTime(r.time))} color={scoreColor(r.score)} />
+          {start.data?.show ? (
+            <div className="flex h-full min-w-40 flex-col items-center justify-center gap-1 text-center">
+              <div className="text-[34px] font-semibold text-accent">{count("high") + count("medium")}</div>
+              <div className="text-[13px] font-medium">{tr("To do to start well")}</div>
+              <div className="text-muted text-[11.5px]">{tr("Checked {0}", dateTime(r.time))}</div>
+            </div>
+          ) : (
+            <Ring value={r.score} text={`${r.score}/100`} size={110} label={tr("Security score")} sub={tr("Checked {0}", dateTime(r.time))} color={scoreColor(r.score)} />
+          )}
         </Card>
         <Card>
           <div className="grid h-full grid-cols-2 gap-3 sm:grid-cols-4">

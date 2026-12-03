@@ -5734,5 +5734,11 @@
  "The getting-started list is back on the Overview": "La liste des premiers pas est de retour sur la Vue d'ensemble",
  "To set up": "À configurer",
  "Your NAS is ready": "Votre NAS est prêt",
- "{0} of {1} steps done": "Étapes faites : {0} sur {1}"
+ "{0} of {1} steps done": "Étapes faites : {0} sur {1}",
+ "Already on: security updates installed automatically at night, and addresses that keep guessing passwords blocked for an hour (never your local network).": "Déjà activé : les mises à jour de sécurité installées automatiquement la nuit, et les adresses qui essaient de deviner les mots de passe bloquées pendant une heure (jamais votre réseau local).",
+ "Automatic security updates and address blocking": "Mises à jour de sécurité automatiques et blocage d'adresses",
+ "To do to start well": "À faire pour bien démarrer",
+ "To do to start well ({0})": "À faire pour bien démarrer ({0})",
+ "Turns SSH off. The web interface and its terminal keep working. Computers that sign in over SSH (command line, or a backup that another computer sends to this NAS over SSH) can no longer connect. You can turn SSH back on in Services.": "Désactive SSH. L'interface web et son terminal continuent de marcher. Les ordinateurs qui se connectent en SSH (ligne de commande, ou une sauvegarde qu'un autre ordinateur envoie sur ce NAS en SSH) ne pourront plus se connecter. Vous pouvez réactiver SSH dans Services.",
+ "and {0} more": "et {0} de plus"
 }

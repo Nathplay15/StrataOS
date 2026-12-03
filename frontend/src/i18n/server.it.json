@@ -4046,5 +4046,8 @@
  "Attention : la balance ne s'est pas terminée : {0}": "Attenzione: il balance non è terminato: {0}",
  "niveau d'interface invalide": "livello di interfaccia non valido",
  "Fonctions avancées affichées": "Funzioni avanzate mostrate",
- "Fonctions avancées masquées (mode simple)": "Funzioni avanzate nascoste (modalità semplice)"
+ "Fonctions avancées masquées (mode simple)": "Funzioni avanzate nascoste (modalità semplice)",
+ "le service de fichiers SFTP utilise SSH : désactivez-le d'abord dans Services de fichiers": "il servizio file SFTP usa SSH: disattivalo prima in Servizi file",
+ "Un mot de passe peut être deviné par force brute via SSH, l'accès en ligne de commande pour les experts. Le service de fichiers SFTP en a besoin avec des mots de passe : gardez-le, le blocage d'adresses ralentit les essais.": "Le password possono essere indovinate per forza bruta tramite SSH, l'accesso a riga di comando per esperti. Il servizio file SFTP ne ha bisogno con le password: tienilo, il blocco degli indirizzi rallenta i tentativi.",
+ "Un mot de passe peut être deviné par force brute via SSH, l'accès en ligne de commande pour les experts. Si personne ne l'utilise, désactivez-le : l'interface web et son terminal continuent de marcher. Le blocage d'adresses ralentit les essais.": "Le password possono essere indovinate per forza bruta tramite SSH, l'accesso a riga di comando per esperti. Se nessuno lo usa, disattivalo: l'interfaccia web e il suo terminale continuano a funzionare. Il blocco degli indirizzi rallenta i tentativi."
 }

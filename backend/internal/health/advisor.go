@@ -19,6 +19,7 @@ type Facts struct {
 	SSHActive    bool
 	SSHPassword  bool   // PasswordAuthentication yes
 	SSHRootLogin string // PermitRootLogin value ("" = unknown)
+	SFTPOn       bool   // the SFTP file service (its users sign in over SSH)
 
 	SMBMinProto  string
 	GuestShares  []string // SMB shares open to guests (read and write)
@@ -143,8 +144,13 @@ func Advise(f Facts, ignored []string) []store.AdvisorItem {
 			"root is the first account attackers try. The fix keeps root sign-ins with a key only (PermitRootLogin prohibit-password); administrators still use their own account or the web terminal.", "ssh-root", "/system/services")
 	}
 	if f.SSHActive && f.SSHPassword {
-		add("ssh-password", "low", "SSH accepts passwords",
-			"Passwords can be guessed by brute force. Use SSH keys and set PasswordAuthentication no in /etc/ssh/sshd_config.d/ when no account needs a password (SFTP users do), or stop SSH in Services if you do not use it. Address blocking slows guessing down.", "", "/system/services")
+		if f.SFTPOn {
+			add("ssh-password", "low", "SSH accepts passwords",
+				"Passwords can be guessed by brute force over SSH, the command-line access for experts. The SFTP file service needs it with passwords: keep it, address blocking slows guessing down.", "", "/system/services")
+		} else {
+			add("ssh-password", "low", "SSH accepts passwords",
+				"Passwords can be guessed by brute force over SSH, the command-line access for experts. If nobody uses it, turn it off: the web interface and its terminal keep working. Address blocking slows guessing down.", "ssh-off", "/system/services")
+		}
 	}
 	if f.SMBMinProto == "SMB2" {
 		add("smb-proto", "low", "SMB accepts the old SMB 2.0 protocol",

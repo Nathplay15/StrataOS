@@ -4046,5 +4046,8 @@
  "Attention : la balance ne s'est pas terminée : {0}": "Warnung: Die Balance wurde nicht abgeschlossen: {0}",
  "niveau d'interface invalide": "ungültige Oberflächenstufe",
  "Fonctions avancées affichées": "Erweiterte Funktionen eingeblendet",
- "Fonctions avancées masquées (mode simple)": "Erweiterte Funktionen ausgeblendet (einfacher Modus)"
+ "Fonctions avancées masquées (mode simple)": "Erweiterte Funktionen ausgeblendet (einfacher Modus)",
+ "le service de fichiers SFTP utilise SSH : désactivez-le d'abord dans Services de fichiers": "der SFTP-Dateidienst verwendet SSH: Schalten Sie ihn zuerst unter Dateidienste aus",
+ "Un mot de passe peut être deviné par force brute via SSH, l'accès en ligne de commande pour les experts. Le service de fichiers SFTP en a besoin avec des mots de passe : gardez-le, le blocage d'adresses ralentit les essais.": "Passwörter können über SSH, den Kommandozeilenzugang für Experten, durch Ausprobieren erraten werden. Der SFTP-Dateidienst braucht ihn mit Passwörtern: Behalten Sie ihn, die Adresssperre bremst das Raten.",
+ "Un mot de passe peut être deviné par force brute via SSH, l'accès en ligne de commande pour les experts. Si personne ne l'utilise, désactivez-le : l'interface web et son terminal continuent de marcher. Le blocage d'adresses ralentit les essais.": "Passwörter können über SSH, den Kommandozeilenzugang für Experten, durch Ausprobieren erraten werden. Wenn niemand ihn nutzt, schalten Sie ihn aus: Die Weboberfläche und ihr Terminal funktionieren weiter. Die Adresssperre bremst das Raten."
 }

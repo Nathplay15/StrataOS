@@ -99,3 +99,21 @@ func TestTwoFactorPromptOldAdmin(t *testing.T) {
 		t.Fatalf("required policy delayed: %+v", p)
 	}
 }
+
+// The advisor's key follows the settings it reads, not the time.
+func TestAdvisorKey(t *testing.T) {
+	s := newTestServer(t)
+	k1 := s.advisorKey()
+	if k2 := s.advisorKey(); k1 != k2 {
+		t.Fatalf("key not stable: %s %s", k1, k2)
+	}
+	_ = s.store.Update(func(st *store.State) error { st.Guard.Config.Enabled = true; return nil })
+	k3 := s.advisorKey()
+	if k3 == k1 {
+		t.Error("address blocking change not seen")
+	}
+	_ = s.store.Update(func(st *store.State) error { st.Updates.Security = store.UpdateInstall; return nil })
+	if s.advisorKey() == k3 {
+		t.Error("security updates change not seen")
+	}
+}

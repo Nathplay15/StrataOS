@@ -14,6 +14,9 @@ type AdvisorRun struct {
 	Time  time.Time     `json:"time"`
 	Score int           `json:"score"`
 	Items []AdvisorItem `json:"items"`
+	// StateKey sums up the settings the checks read: a run whose key no
+	// longer matches is redone when the advisor is opened (api/h_health.go).
+	StateKey string `json:"stateKey,omitempty"`
 }
 
 // AdvisorItem is a finding of the security advisor. Title and Detail are

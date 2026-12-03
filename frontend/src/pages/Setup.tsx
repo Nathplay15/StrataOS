@@ -266,6 +266,7 @@ export function Setup({ hostname, onDone, resume, account }: { hostname: string;
             <>
               <Title icon={<Bell size={18} />} sub={tr("Everything can be changed later in Control Panel.")}>{tr("Services and alerts")}</Title>
               <div className="space-y-4">
+                <div className="flex items-start gap-2 rounded-xl bg-panel-2 px-4 py-3 text-[12.5px]"><ShieldCheck size={16} className="mt-0.5 shrink-0 text-ok" /><span>{tr("Already on: security updates installed automatically at night, and addresses that keep guessing passwords blocked for an hour (never your local network).")}</span></div>
                 <Switch checked={svc.maintenance} onChange={(v) => setSvc({ ...svc, maintenance: v })} label={tr("Recommended maintenance plan")} hint={tr("Monthly array and volume checks, SMART tests, daily snapshots")} />
                 <Switch checked={svc.webdav} onChange={(v) => setSvc({ ...svc, webdav: v })} label={tr("WebDAV")} hint={tr("Network drive over HTTPS, handy from outside your network or on a phone")} />
                 <Switch checked={svc.sftp} onChange={(v) => setSvc({ ...svc, sftp: v })} label="SFTP" hint={tr("Encrypted transfers with FileZilla, WinSCP, Cyberduck")} />
@@ -294,6 +295,7 @@ export function Setup({ hostname, onDone, resume, account }: { hostname: string;
               <Title icon={<CheckCircle2 size={18} />} sub={tr("Your NAS is ready.")}>{tr("All done!")}</Title>
               <ul className="space-y-2 text-[13px]">
                 <li className="flex items-center gap-2"><Check size={15} className="text-ok" />{tr("Administrator account {0}", me.username)}</li>
+                <li className="flex items-center gap-2"><Check size={15} className="text-ok" />{tr("Automatic security updates and address blocking")}</li>
                 {done.map((d) => <li key={d} className="flex items-center gap-2"><Check size={15} className="text-ok" />{d}</li>)}
               </ul>
               <div className="mt-4"><Notice>{tr("From a Windows PC, open \\\\{0} in File Explorer; on a Mac, Finder → Go → smb://{0}.", f.hostname)}</Notice></div>

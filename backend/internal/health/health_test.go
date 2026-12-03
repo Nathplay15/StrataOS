@@ -373,3 +373,25 @@ func TestAdviseSystemDisk(t *testing.T) {
 		}
 	}
 }
+
+// SSH with passwords: a button turns it off, except when the SFTP file
+// service needs it.
+func TestAdviseSSHPassword(t *testing.T) {
+	f := baseFacts()
+	f.SSHActive, f.SSHPassword = true, true
+	fix := func(f Facts) string {
+		for _, it := range Advise(f, nil) {
+			if it.ID == "ssh-password" {
+				return "item:" + it.Fix
+			}
+		}
+		return "none"
+	}
+	if got := fix(f); got != "item:ssh-off" {
+		t.Errorf("without SFTP: %s", got)
+	}
+	f.SFTPOn = true
+	if got := fix(f); got != "item:" {
+		t.Errorf("with SFTP: %s", got)
+	}
+}

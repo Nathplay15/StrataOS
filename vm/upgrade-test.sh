@@ -70,6 +70,7 @@ check "session kept" "$(c GET /api/me)" "\"username\":\"$ADMIN_USER\""
 check "no setup wizard after an upgrade" "$(c GET /api/me | py 'print("setup" in d)')" "False"
 check "every feature shown after an upgrade" "$(c GET /api/ui | py 'print(d["level"])')" "advanced"
 check "no getting-started list after an upgrade" "$(c GET /api/ui/start | py 'print(d["show"])')" "False"
+check "protections unchanged by the upgrade" "$(c GET /api/system/updates/auto | py 'print(repr(d["security"]))') $(c GET /api/guard | py 'print(d["config"]["enabled"])')" "'' False"
 check "user can still sign in" "$(u POST /api/login -d "{\"username\":\"$USER_NAME\",\"password\":\"$USER_PASS\"}")" '"username":"alice"'
 check "volumes mounted" "$(c GET /api/storage/volumes | py 'print(sorted(v["name"] for v in d if v["mounted"]))')" "['fast', 'main']"
 check "share and quota kept" "$(c GET /api/shares | py 'print([(s["name"], s.get("quotaGb")) for s in d])')" "('Docs', 5"

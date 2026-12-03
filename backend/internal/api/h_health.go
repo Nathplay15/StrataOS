@@ -7,6 +7,9 @@ package api
 import (
 	"cmp"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"math"
 	"net/http"
@@ -216,7 +219,9 @@ func (s *Server) healthRoutes() {
 	s.admin("GET /api/security/advisor", func(r *http.Request) (any, error) {
 		var last *store.AdvisorRun
 		s.store.Read(func(st *store.State) { last = st.Advisor.Last })
-		if last == nil {
+		// Redone when a setting it reads changed since (address blocking,
+		// updates, a backup task…): the page never shows a fixed item.
+		if last == nil || last.StateKey != s.advisorKey() {
 			run := s.runAdvisor(false)
 			return run, nil
 		}
@@ -339,16 +344,29 @@ func (s *Server) advisorFix(ctx context.Context, id string) error {
 		return s.applyShares()
 	case "ntp":
 		return system.SetNTP(true)
+	case "ssh-off":
+		// Offered when nothing of StrataOS needs SSH: the SFTP file
+		// service signs its users in through it.
+		if s.sftpOn() {
+			return badRequest("the SFTP file service uses SSH: turn it off first in File services")
+		}
+		if _, err := sys.Run("systemctl", "disable", "--now", "ssh.service"); err != nil {
+			return err
+		}
+		// Socket activation (when an administrator turned it on) would start it again.
+		_, _ = sys.Run("systemctl", "disable", "--now", "ssh.socket")
+		return nil
 	}
 	return badRequest("this item has no automatic fix")
 }
 
 // evalAdvisor evaluates the checks without saving the run.
 func (s *Server) evalAdvisor() store.AdvisorRun {
+	key := s.advisorKey()
 	f := s.advisorFacts()
 	var ignored []string
 	s.store.Read(func(st *store.State) { ignored = slices.Clone(st.Advisor.Ignored) })
-	run := store.AdvisorRun{Time: time.Now(), Items: health.Advise(f, ignored)}
+	run := store.AdvisorRun{Time: time.Now(), Items: health.Advise(f, ignored), StateKey: key}
 	run.Score = health.Score(run.Items)
 	if run.Items == nil {
 		run.Items = []store.AdvisorItem{}
@@ -379,84 +397,8 @@ func (s *Server) runAdvisor(notify bool) store.AdvisorRun {
 func (s *Server) advisorFacts() health.Facts {
 	f := health.Facts{Now: time.Now()}
 	var acmeDomain string
-	s.store.Read(func(st *store.State) {
-		for _, u := range st.Users {
-			if u.Role == "admin" && !u.Disabled && u.Source == "" && !hasSecondFactor(u) && len(u.Passkeys) == 0 {
-				f.AdminsNo2FA = append(f.AdminsNo2FA, u.Username)
-			}
-		}
-		set := st.Settings
-		f.SMBMinProto = cmp.Or(set.SMBMinProto, "SMB2_10")
-		for _, sh := range st.Shares {
-			if !sh.SMB {
-				continue
-			}
-			f.HasSMBShares = true
-			if sh.Guest {
-				f.GuestShares = append(f.GuestShares, sh.Name)
-			}
-			if sh.Permissions["@strata"] == "rw" {
-				f.EveryoneRW = append(f.EveryoneRW, sh.Name)
-			}
-		}
-		if p := st.Remote.Proxy; p.Enabled {
-			for _, d := range p.Domains {
-				if !d.LANOnly {
-					f.Exposure = append(f.Exposure, d.Host)
-					if d.CertError != "" {
-						f.CertProblems = append(f.CertProblems, d.Host)
-					}
-				}
-			}
-		}
-		if st.Remote.Tunnel.Enabled {
-			f.Exposure = append(f.Exposure, "Cloudflare Tunnel")
-		}
-		if st.DDNS.Provider != "" && st.DDNS.Hostname != "" {
-			f.Exposure = append(f.Exposure, "DDNS "+st.DDNS.Hostname)
-		}
-		if st.VPN.Enabled {
-			f.Exposure = append(f.Exposure, fmt.Sprintf("WireGuard UDP %d", st.VPN.Port))
-		}
-		acmeDomain = set.ACMEDomain
-		if acmeDomain != "" {
-			f.Exposure = append(f.Exposure, acmeDomain)
-		}
-		f.SecurityUpdates = st.Updates.Security == store.UpdateInstall
-		f.GuardOn = st.Guard.Config.Enabled
-		f.RansomOn = st.Ransom.Enabled
-		backup := func(name, cron string, hist []store.ScheduleRun) {
-			b := health.BackupFact{Name: name}
-			if len(hist) > 0 {
-				b.LastFailed = hist[0].Status != "success" // newest first
-			}
-			for _, h := range hist {
-				if h.Status == "success" {
-					b.LastOK = h.Started
-					break
-				}
-			}
-			if c, err := scheduler.ParseCron(cron); err == nil && cron != "" {
-				n1 := c.Next(f.Now)
-				b.Interval = c.Next(n1).Sub(n1)
-			}
-			f.Backups = append(f.Backups, b)
-		}
-		for _, b := range st.Backups {
-			if b.Enabled {
-				backup(b.Name, b.Cron, b.History)
-			} else {
-				f.DisabledBackups = append(f.DisabledBackups, b.Name)
-			}
-		}
-		for _, c := range st.Clouds {
-			if c.Enabled {
-				backup(c.Name, c.Cron, c.History)
-			} else {
-				f.DisabledBackups = append(f.DisabledBackups, c.Name)
-			}
-		}
-	})
+	s.store.Read(func(st *store.State) { acmeDomain = advisorStateFacts(st, &f) })
+	f.SFTPOn = s.sftpOn()
 	if len(f.Backups) > 0 {
 		r := protect.Assess(s.protectionCopies(f.Now))
 		f.Rule321 = &r
@@ -593,4 +535,104 @@ func (s *Server) advisorFacts() health.Facts {
 		}
 	}
 	return f
+}
+
+// advisorStateFacts fills the facts that come from the saved settings
+// (f.Now must be set); it returns the Let's Encrypt domain.
+func advisorStateFacts(st *store.State, f *health.Facts) (acmeDomain string) {
+	for _, u := range st.Users {
+		if u.Role == "admin" && !u.Disabled && u.Source == "" && !hasSecondFactor(u) && len(u.Passkeys) == 0 {
+			f.AdminsNo2FA = append(f.AdminsNo2FA, u.Username)
+		}
+	}
+	set := st.Settings
+	f.SMBMinProto = cmp.Or(set.SMBMinProto, "SMB2_10")
+	for _, sh := range st.Shares {
+		if !sh.SMB {
+			continue
+		}
+		f.HasSMBShares = true
+		if sh.Guest {
+			f.GuestShares = append(f.GuestShares, sh.Name)
+		}
+		if sh.Permissions["@strata"] == "rw" {
+			f.EveryoneRW = append(f.EveryoneRW, sh.Name)
+		}
+	}
+	if p := st.Remote.Proxy; p.Enabled {
+		for _, d := range p.Domains {
+			if !d.LANOnly {
+				f.Exposure = append(f.Exposure, d.Host)
+				if d.CertError != "" {
+					f.CertProblems = append(f.CertProblems, d.Host)
+				}
+			}
+		}
+	}
+	if st.Remote.Tunnel.Enabled {
+		f.Exposure = append(f.Exposure, "Cloudflare Tunnel")
+	}
+	if st.DDNS.Provider != "" && st.DDNS.Hostname != "" {
+		f.Exposure = append(f.Exposure, "DDNS "+st.DDNS.Hostname)
+	}
+	if st.VPN.Enabled {
+		f.Exposure = append(f.Exposure, fmt.Sprintf("WireGuard UDP %d", st.VPN.Port))
+	}
+	acmeDomain = set.ACMEDomain
+	if acmeDomain != "" {
+		f.Exposure = append(f.Exposure, acmeDomain)
+	}
+	f.SecurityUpdates = st.Updates.Security == store.UpdateInstall
+	f.GuardOn = st.Guard.Config.Enabled
+	f.RansomOn = st.Ransom.Enabled
+	backup := func(name, cron string, hist []store.ScheduleRun) {
+		b := health.BackupFact{Name: name}
+		if len(hist) > 0 {
+			b.LastFailed = hist[0].Status != "success" // newest first
+		}
+		for _, h := range hist {
+			if h.Status == "success" {
+				b.LastOK = h.Started
+				break
+			}
+		}
+		if c, err := scheduler.ParseCron(cron); err == nil && cron != "" {
+			n1 := c.Next(f.Now)
+			b.Interval = c.Next(n1).Sub(n1)
+		}
+		f.Backups = append(f.Backups, b)
+	}
+	for _, b := range st.Backups {
+		if b.Enabled {
+			backup(b.Name, b.Cron, b.History)
+		} else {
+			f.DisabledBackups = append(f.DisabledBackups, b.Name)
+		}
+	}
+	for _, c := range st.Clouds {
+		if c.Enabled {
+			backup(c.Name, c.Cron, c.History)
+		} else {
+			f.DisabledBackups = append(f.DisabledBackups, c.Name)
+		}
+	}
+	return acmeDomain
+}
+
+// advisorKey sums up the settings the checks read, to redo a run made
+// before they changed (a fix applied elsewhere, a backup task added…).
+func (s *Server) advisorKey() string {
+	var f health.Facts // Now stays zero: the key does not change with time
+	s.store.Read(func(st *store.State) { advisorStateFacts(st, &f) })
+	f.NotifyConfigured = s.notifyConfigured()
+	f.SFTPOn = s.sftpOn()
+	b, _ := json.Marshal(f)
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:12])
+}
+
+// sftpOn: the SFTP file service is on (its users need SSH).
+func (s *Server) sftpOn() (on bool) {
+	s.store.Read(func(st *store.State) { on = st.Files.SFTP })
+	return on
 }

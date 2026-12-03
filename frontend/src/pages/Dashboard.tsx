@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, AppWindow, Box, Container, Cpu, Database, HardDrive, Package, Share2, Sparkles, Thermometer, XCircle } from "lucide-react";
+import { AlertTriangle, AppWindow, Box, Container, Cpu, Database, HardDrive, Package, Share2, ShieldCheck, Sparkles, Thermometer, XCircle } from "lucide-react";
 import { AppLink } from "../components/AppLink";
 import { api } from "../lib/api";
 import type { Me, Overview, SetupState, Stack, SystemInfo } from "../lib/types";
@@ -185,17 +185,38 @@ export default function Dashboard({ me }: { me: Me }) {
   );
 }
 
-type AdvisorRun = { score: number; time: string; items: { severity: string; ignored?: boolean }[] };
+type AdvisorRun = { score: number; time: string; items: { id: string; title: string; severity: string; ignored?: boolean }[] };
 
 function SecurityCard() {
   const { data } = useQuery({
     queryKey: ["advisor"],
     queryFn: (): Promise<AdvisorRun> => api.get("/api/security/advisor"),
-    staleTime: 300000,
+    // The NAS redoes the checks when a setting they read changed.
+    staleTime: 30000,
   });
+  // A new NAS (getting-started list shown): a to-do list, not a grade.
+  const start = useStartList(true);
   if (!data) return null;
   const active = data.items.filter((i) => !i.ignored);
-  const gaps = active.filter((i) => i.severity === "high" || i.severity === "medium").length;
+  const todo = active.filter((i) => i.severity === "high" || i.severity === "medium");
+  const gaps = todo.length;
+  if (start.data?.show) {
+    return (
+      <Card title={tr("Security")} className="mt-5" actions={<AppLink to="/system/security" className="text-accent text-[13px]">{tr("Open the security advisor →")}</AppLink>}>
+        {gaps === 0 ? (
+          <div className="flex items-center gap-2 text-[13.5px] text-ok"><ShieldCheck size={18} />{tr("Nothing to improve: every check passes.")}</div>
+        ) : (
+          <AppLink to="/system/security" className="block">
+            <div className="text-[15px] font-medium">{tr("To do to start well ({0})", gaps)}</div>
+            <ul className="mt-2 space-y-1 text-[12.5px] text-muted">
+              {todo.slice(0, 3).map((i) => <li key={i.id} className="flex items-start gap-2"><span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />{srv(i.title)}</li>)}
+              {gaps > 3 && <li className="pl-3.5">{tr("and {0} more", gaps - 3)}</li>}
+            </ul>
+          </AppLink>
+        )}
+      </Card>
+    );
+  }
   const grade = data.score >= 90 ? "A" : data.score >= 80 ? "B" : data.score >= 65 ? "C" : data.score >= 50 ? "D" : "F";
   const tone = data.score >= 85 ? "text-ok" : data.score >= 60 ? "text-warn" : "text-danger";
   return (

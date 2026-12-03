@@ -18,3 +18,12 @@ check "steps ticked from the NAS" "$(c GET /api/ui/start | py 'print(d["storage"
 check "list for administrators only" "$(u GET /api/ui/start -o /dev/null -w '%{http_code}')" "403"
 check "list hidden" "$(c PUT /api/ui/start -d '{"hidden":true}' | py 'print(d["show"])')" "False"
 check "list shown again" "$(c PUT /api/ui/start -d '{"hidden":false}' | py 'print(d["show"])')" "True"
+
+section "Security advisor follows the settings"
+GUARD=$(c GET /api/guard | py 'print(json.dumps(d["config"]))')
+c PUT /api/guard -d '{"enabled":false,"maxFailures":5,"windowMin":10,"blockMin":60,"neverLan":true,"geo":{"enabled":false}}' >/dev/null
+check "advisor redone after address blocking off" "$(c GET /api/security/advisor | py 'print("guard" in [i["id"] for i in d["items"]])')" "True"
+c PUT /api/guard -d '{"enabled":true,"maxFailures":5,"windowMin":10,"blockMin":60,"neverLan":true,"geo":{"enabled":false}}' >/dev/null
+check "advisor redone after address blocking on" "$(c GET /api/security/advisor | py 'print("guard" in [i["id"] for i in d["items"]])')" "False"
+c PUT /api/guard -d "$GUARD" >/dev/null
+check "unknown fix refused" "$(c POST /api/security/advisor/fix/ssh-on)" "no automatic fix"

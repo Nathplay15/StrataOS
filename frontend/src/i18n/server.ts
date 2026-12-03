@@ -4122,4 +4122,7 @@ export const serverTexts: [string, string][] = [
   ["niveau d'interface invalide", "invalid interface level"],
   ["Fonctions avancées affichées", "Advanced features shown"],
   ["Fonctions avancées masquées (mode simple)", "Advanced features hidden (simple mode)"],
+  ["le service de fichiers SFTP utilise SSH : désactivez-le d'abord dans Services de fichiers", "the SFTP file service uses SSH: turn it off first in File services"],
+  ["Un mot de passe peut être deviné par force brute via SSH, l'accès en ligne de commande pour les experts. Le service de fichiers SFTP en a besoin avec des mots de passe : gardez-le, le blocage d'adresses ralentit les essais.", "Passwords can be guessed by brute force over SSH, the command-line access for experts. The SFTP file service needs it with passwords: keep it, address blocking slows guessing down."],
+  ["Un mot de passe peut être deviné par force brute via SSH, l'accès en ligne de commande pour les experts. Si personne ne l'utilise, désactivez-le : l'interface web et son terminal continuent de marcher. Le blocage d'adresses ralentit les essais.", "Passwords can be guessed by brute force over SSH, the command-line access for experts. If nobody uses it, turn it off: the web interface and its terminal keep working. Address blocking slows guessing down."],
 ];
