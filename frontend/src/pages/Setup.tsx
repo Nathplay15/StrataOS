@@ -2,36 +2,12 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, Bell, Check, CheckCircle2, FolderPlus, Globe, HardDrive, Loader2, Server, ShieldCheck, Sparkles } from "lucide-react";
 import logo from "../logo.svg";
 import { api } from "../lib/api";
-import { bytes, cx } from "../lib/format";
-import type { Disk, Job, Me, Settings, SetupState } from "../lib/types";
+import { cx } from "../lib/format";
+import type { Disk, Me, Settings, SetupState } from "../lib/types";
+import { createPlanned, freeDisks, plan, StorageChoice, type Layout } from "./storage/StorageAssistant";
 import { Button, Checkbox, ErrorBox, Field, Input, Notice, Select, Switch } from "../components/ui";
 import { useTheme } from "../components/Layout";
 import { lang, languages, setLang, tr } from "../lib/i18n";
-
-/** Waits for a background job started by the API and fails on its error. */
-async function waitJob(j: Job, onLog?: (l: string) => void): Promise<void> {
-  for (;;) {
-    const s = await api.get<Job & { log?: string }>(`/api/jobs/${j.id}`);
-    if (s.log && onLog) onLog(s.log.trim().split("\n").pop() ?? "");
-    if (s.status === "success") return;
-    if (s.status !== "running") throw new Error(s.error || tr("failed"));
-    await new Promise((r) => setTimeout(r, 1500));
-  }
-}
-
-type Layout = "protect" | "capacity" | "later";
-
-/** What StrataOS recommends for the free disks (like Synology SHR: redundancy first). */
-function plan(disks: Disk[], layout: Layout) {
-  const n = disks.length;
-  const smallest = Math.min(...disks.map((d) => d.size));
-  if (layout === "later" || n === 0) return null;
-  if (layout === "capacity" || n === 1) {
-    return { kind: "btrfs-single" as const, label: n === 1 ? tr("Btrfs volume on one disk (no redundancy)") : tr("Btrfs volume on {0} disks, no redundancy", n), size: disks.reduce((s, d) => s + d.size, 0), safe: false };
-  }
-  if (n === 2) return { kind: "btrfs-raid1" as const, label: tr("Btrfs RAID 1 mirror: every file is on both disks"), size: smallest, safe: true };
-  return { kind: "raid5" as const, label: tr("RAID 5 on {0} disks + Btrfs: one disk can fail", n), size: (n - 1) * smallest, safe: true };
-}
 
 const folders = [
   { name: "Documents", label: () => tr("Documents") },
@@ -96,7 +72,7 @@ export function Setup({ hostname, onDone, resume, account }: { hostname: string;
     if (step === 2 && me && !disks) {
       api.get<{ layout: { placement?: string; mirrored?: boolean } }>("/api/system/disk").then((r) => setSysNow(r.layout)).catch(() => setSysNow(null));
       api.get<Disk[]>("/api/storage/disks").then((d) => {
-        const free = d.filter((x) => x.usage === "free" && !x.system && !x.removable);
+        const free = freeDisks(d);
         setDisks(free);
         setChosen(free.map((x) => x.path));
         if (free.length === 0) setLayout("later");
@@ -144,19 +120,10 @@ export function Setup({ hostname, onDone, resume, account }: { hostname: string;
       setStep(3);
       return;
     }
-    const devs = selected.map((d) => d.path);
-    let target = devs;
-    if (p.kind === "raid5") {
-      setProgress(tr("Creating RAID 5 array…"));
-      await waitJob(await api.post<Job>("/api/storage/raid", { name: "volume1", level: "5", devices: devs }), setProgress);
-      target = ["/dev/md/volume1"];
-    }
-    setProgress(tr("Creating volume…"));
-    const profile = p.kind === "btrfs-raid1" ? "raid1" : "single";
-    await waitJob(await api.post<Job>("/api/storage/volumes", { name: "volume1", fsType: "btrfs", devices: target, dataProfile: profile, compression: true }), setProgress);
-    setVolumePath("/srv/strata/volume1");
+    const mp = await createPlanned(p, selected.map((d) => d.path), "volume1", setProgress);
+    setVolumePath(mp);
     setDone((d) => [...d, p.label]);
-    await saveProgress({ step: 3, volumePath: "/srv/strata/volume1" });
+    await saveProgress({ step: 3, volumePath: mp });
     setStep(3);
   });
 
@@ -252,31 +219,7 @@ export function Setup({ hostname, onDone, resume, account }: { hostname: string;
               {!disks ? <div className="text-muted flex items-center gap-2 text-[13px]"><Loader2 size={15} className="animate-spin" />{tr("Detecting disks…")}</div> : disks.length === 0 ? (
                 <Notice>{tr("No free disk detected. You can create your volumes later in Storage Manager.")}</Notice>
               ) : (
-                <div className="space-y-4">
-                  <div className="space-y-1.5">
-                    {disks.map((d) => (
-                      <label key={d.path} className="flex cursor-pointer items-center gap-3 rounded-xl border border-line px-3 py-2.5">
-                        <Checkbox checked={chosen.includes(d.path)} onChange={(v) => setChosen(v ? [...chosen, d.path] : chosen.filter((x) => x !== d.path))} />
-                        <HardDrive size={16} className="text-muted" />
-                        <span className="flex-1 text-[13px]"><b>{d.model || d.name}</b> <span className="text-muted">{d.rotational ? tr("hard disk") : "SSD"} · {d.path}</span></span>
-                        <span className="text-[13px]">{bytes(d.size)}</span>
-                      </label>
-                    ))}
-                  </div>
-                  <div className="grid gap-2 sm:grid-cols-3">
-                    {([["protect", tr("Protection"), tr("Survives a single disk failure")], ["capacity", tr("Capacity"), tr("All the space, no redundancy")], ["later", tr("Later"), tr("I'll configure it myself")]] as [Layout, string, string][]).map(([id, l, s]) => (
-                      <button key={id} type="button" disabled={id === "protect" && selected.length < 2} onClick={() => setLayout(id)} className={cx("rounded-xl border px-3 py-2.5 text-left transition disabled:opacity-40", layout === id ? "border-accent bg-accent-soft" : "border-line bg-panel-2 hover:border-accent/40")}>
-                        <div className="text-[13px] font-medium">{l}</div><div className="text-muted text-[11.5px]">{s}</div>
-                      </button>
-                    ))}
-                  </div>
-                  {p && (
-                    <Notice tone={p.safe ? "info" : "warn"}>
-                      <div className="flex items-center justify-between gap-3"><span>{p.label}</span><b className="whitespace-nowrap">{tr("≈ {0} usable", bytes(p.size))}</b></div>
-                    </Notice>
-                  )}
-                  {layout === "protect" && selected.length === 1 && <Notice tone="warn">{tr("With a single disk, there is no protection against failure: remember to back up.")}</Notice>}
-                </div>
+                <StorageChoice disks={disks} chosen={chosen} setChosen={setChosen} layout={layout} setLayout={setLayout} allowLater />
               )}
               {sysNow && (
                 <div className="mt-5 border-t border-line pt-4">

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, AppWindow, Box, Container, Cpu, Database, HardDrive, Package, Share2, Sparkles, Thermometer, XCircle } from "lucide-react";
 import { AppLink } from "../components/AppLink";
@@ -8,6 +9,7 @@ import { Button, Card, Empty, Health, PageHeader, Progress, Spinner, Stat, useUI
 import { AreaChart, Ring } from "../components/charts";
 import { tr, srv } from "../lib/i18n";
 import { ReplaceLink } from "./storage/ReplaceDisk";
+import { StorageAssistant } from "./storage/StorageAssistant";
 import { UpdateBadge, useDockerUpdates } from "./docker/updates";
 import { fetchStats } from "../lib/stats";
 
@@ -39,6 +41,7 @@ export default function Dashboard({ me }: { me: Me }) {
   const i = info.data;
   const o = ov.data;
   const hottest = i?.temps.reduce((m, t) => Math.max(m, t.value), 0) ?? 0;
+  const [guided, setGuided] = useState(false);
 
   return (
     <div>
@@ -57,6 +60,7 @@ export default function Dashboard({ me }: { me: Me }) {
       )}
 
       {me.role === "admin" && me.setup?.postponed && o && o.volumes.length === 0 && <FinishSetup />}
+      {guided && <StorageAssistant onClose={() => setGuided(false)} />}
 
       <div className="@container"><div className="mb-5 grid gap-4 @xl:grid-cols-2 @4xl:grid-cols-4">
         <Stat label={tr("Disks")} value={o?.disks ?? "—"} sub={tr("{0} RAID · {1} ZFS pool", o?.raids ?? 0, o?.pools ?? 0)} icon={<HardDrive size={20} />} />
@@ -108,7 +112,7 @@ export default function Dashboard({ me }: { me: Me }) {
         {!o ? (
           <Spinner />
         ) : o.volumes.length === 0 ? (
-          <Empty icon={<Database size={22} />} title={tr("No volumes")} text={tr("Create a RAID or a pool, then a volume to start storing data.")} action={me.role === "admin" && <AppLink to="/storage/volumes" className="text-accent">{tr("Create a volume →")}</AppLink>} />
+          <Empty icon={<Database size={22} />} title={tr("No storage yet")} text={tr("Choose the disks to use: StrataOS recommends protection against a disk failure and shows the usable space.")} action={me.role === "admin" && <div className="flex flex-wrap justify-center gap-2"><Button variant="primary" onClick={() => setGuided(true)}>{tr("Create storage")}</Button><AppLink to="/storage/volumes" className="text-accent self-center text-[13px]">{tr("Advanced options")}</AppLink></div>} />
         ) : (
           <div className="@container"><div className="grid gap-4 @2xl:grid-cols-2 @4xl:grid-cols-3">
             {o.volumes.map((v) => {
