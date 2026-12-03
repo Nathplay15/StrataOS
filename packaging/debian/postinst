@@ -50,6 +50,9 @@ case "$1" in
       [ -e /var/lib/strata/docker-dormant ] || systemctl start docker.service >/dev/null 2>&1 || true
       systemctl reload avahi-daemon.service >/dev/null 2>&1 || true
     fi
+    # The login prompt text StrataOS wrote in English at installation follows
+    # the system language (a text an administrator changed stays as it is).
+    /usr/lib/strata/scripts/issue --if-ours >/dev/null 2>&1 || true
     IP=$(hostname -I 2>/dev/null | awk '{print $1}')
     echo ""
     echo "  StrataOS is running: http://${IP:-<server-ip>}:7070  (HTTPS: port 7443)"

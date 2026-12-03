@@ -36,6 +36,8 @@ Tip: turn on **notifications** right away (Settings → Notifications: email, Te
 - **Restart or shut down**.
 - **Login prompt (administrators)**: a normal login on the second console (Alt+F2); Alt+F1 brings the StrataOS screen back.
 
+The screen and the login prompts speak the language chosen when installing (the system locale; Chinese stays in English, the Linux console cannot draw it). When the console font has no half blocks, the screen loads a Terminus font that has them, so the logo and the QR code are drawn properly.
+
 Settings → **Console screen** turns this screen off ("StrataOS screen on the NAS display"), or only the recovery codes ("Administrator recovery codes from the screen").
 
 ### Simple mode and advanced features

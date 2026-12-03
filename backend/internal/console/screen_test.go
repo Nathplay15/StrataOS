@@ -1,6 +1,7 @@
 package console
 
 import (
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -40,7 +41,7 @@ func TestMainScreen(t *testing.T) {
 	f := Render(m)
 	text := f.Text()
 	for _, want := range []string{"StrataOS 0.7.0", "nas", "http://192.168.1.20:7070", "https://192.168.1.20:7443", "http://10.0.0.5:7070", "https://10.0.0.5:7443",
-		"Open this address to set up your NAS", "1 alert", "Volume main is 91% full", "main", "91% of 1.0 KB", "fast", "0% of 2.0 TB (degraded)",
+		"Open this address to set up your NAS", "1 alert", "Volume main is 91% full", "main", "91% used of 1.0 KB", "fast", "0% used of 2.0 TB (degraded)",
 		"1  Network details", "3  Administrator recovery code (after setup)", "5  Login prompt", "Scan to open"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("missing %q in\n%s", want, text)
@@ -259,5 +260,75 @@ func TestAddresses(t *testing.T) {
 	}, "enp1s0")
 	if strings.Join(got, " ") != "192.168.1.20 192.168.1.21 10.0.0.5 192.168.2.1" {
 		t.Fatalf("got %v", got)
+	}
+}
+
+// The screen in the NAS's language: every line still fits, the labels
+// line up whatever their length.
+func TestMainScreenTranslated(t *testing.T) {
+	for _, lang := range []string{"fr", "de", "es", "it", "pt", "nl"} {
+		m := model(false)
+		m.Lang = lang
+		f := Render(m)
+		text := f.Text()
+		if strings.Contains(text, "Web interface") || strings.Contains(text, "Network details") || strings.Contains(text, "Scan to open") {
+			t.Errorf("%s: English left:\n%s", lang, text)
+		}
+		checkSize(t, f, 80, 25)
+		for _, p := range []page{pageNetwork, pageResetConfirm, pageRecoveryConfirm, pagePower, pagePowerConfirm} {
+			m.Page = p
+			checkSize(t, Render(m), 80, 25)
+		}
+	}
+	m := model(false)
+	m.Lang = "fr"
+	m.Height = 30 // the French sentences take more lines: the body gives way on 25
+	text := Render(m).Text()
+	for _, want := range []string{"Interface web", "Ouvrez cette adresse pour configurer votre", "Santé", "1 alerte", "91 % utilisés sur 1,0 Ko", "(dégradé)", "Détails du réseau", "Scannez pour ouvrir"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("fr: missing %q in\n%s", want, text)
+		}
+	}
+	m.Page = pageResetConfirm
+	if text := Render(m).Text(); !strings.Contains(text, "Réinitialiser la configuration réseau") || !strings.Contains(text, "[N] Annuler") {
+		t.Errorf("fr reset page:\n%s", text)
+	}
+}
+
+// Without half blocks in the console font: the logo in lines, the QR code
+// in full blocks on a tall screen, none on 80×25.
+func TestNoHalfBlocks(t *testing.T) {
+	m := model(true)
+	m.NoBlocks = true
+	text := Render(m).Text()
+	if strings.ContainsAny(text, "▀▄") || !strings.Contains(text, "━━━━") || strings.Contains(text, "Scan to open") {
+		t.Errorf("80x25 without half blocks:\n%s", text)
+	}
+	m.Width, m.Height = 128, 48
+	f := Render(m)
+	text = f.Text()
+	if strings.ContainsAny(text, "▀▄") || !strings.Contains(text, "██") || !strings.Contains(text, "Scan to open") {
+		t.Errorf("128x48 without half blocks:\n%s", text)
+	}
+	checkSize(t, f, 128, 48)
+}
+
+func TestSystemLang(t *testing.T) {
+	dir := t.TempDir()
+	for content, want := range map[string]string{
+		"LANG=fr_FR.UTF-8\n":                        "fr",
+		"LANG=\"de_DE.UTF-8\"\n":                    "de",
+		"LANG=pt_BR.UTF-8\nLC_MESSAGES=es_ES.UTF-8": "es",
+		"LANG=en_US.UTF-8\n":                        "",
+		"LANG=zh_CN.UTF-8\n":                        "", // no Chinese characters on the Linux console
+		"LANG=C.UTF-8\n":                            "",
+		"# nothing\n":                               "",
+	} {
+		p := dir + "/locale"
+		os.WriteFile(p, []byte(content), 0o644)
+		t.Setenv("LANG", "")
+		if got := systemLang(p); got != want {
+			t.Errorf("%q: %q, want %q", content, got, want)
+		}
 	}
 }

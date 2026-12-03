@@ -6,6 +6,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"strataos/internal/i18n"
 	"strataos/internal/qr"
 )
 
@@ -109,6 +110,37 @@ type Model struct {
 	Page    page
 	Sel     int
 	power   Action
+	// Lang: language of the screen (the NAS's system locale, lang.go); ""
+	// or "en" for English.
+	Lang string
+	// NoBlocks: the console font has no half blocks (▀ ▄): the logo is
+	// drawn with lines and the QR code with full blocks, when the screen is
+	// tall enough (font.go).
+	NoBlocks bool
+}
+
+// t renders a text of the screen (English, {0} {1}… for its values) in
+// the language of the NAS (frontend/src/i18n/server.ts).
+func (m *Model) t(key string, args ...any) string {
+	s := make([]string, len(args))
+	for i, a := range args {
+		s[i] = fmt.Sprint(a)
+	}
+	if m.Lang == "" || m.Lang == "en" {
+		for i, a := range s {
+			key = strings.ReplaceAll(key, fmt.Sprintf("{%d}", i), a)
+		}
+		return key
+	}
+	return i18n.Key(m.Lang, key, s...)
+}
+
+// tr translates a text the daemon sent (alerts, errors).
+func (m *Model) tr(text string) string {
+	if m.Lang == "" || m.Lang == "en" {
+		return text
+	}
+	return i18n.T(m.Lang, text)
 }
 
 type item struct {
@@ -227,7 +259,7 @@ func (m *Model) Key(k Key) Action {
 		// Any key hides the code (it stays valid until used or expired).
 		m.Code = nil
 		m.Page = pageMain
-		m.Msg = "Recovery code hidden: it stays valid until used or expired."
+		m.Msg = m.t("Recovery code hidden: it stays valid until used or expired.")
 	case pagePower:
 		switch {
 		case k == 'R':
@@ -251,7 +283,7 @@ func (m *Model) Key(k Key) Action {
 
 func (m *Model) open() Action {
 	if why := m.unavailable(m.Sel); why != "" {
-		m.Msg = menu[m.Sel].label + ": " + why + "."
+		m.Msg = m.t("{0} is not available: {1}.", m.t(menu[m.Sel].label), m.t(why))
 		return ActNone
 	}
 	switch m.Sel {
@@ -281,7 +313,7 @@ func (m *Model) Tick(now time.Time) {
 		m.Code = nil
 		if m.Page == pageRecovery {
 			m.Page = pageMain
-			m.Msg = "The recovery code expired."
+			m.Msg = m.t("The recovery code expired.")
 		}
 	}
 }
@@ -301,7 +333,7 @@ func (m *Model) SetStatus(st *Status) {
 		if m.Page == pageResetPending {
 			m.Page = pageMain
 		}
-		m.Msg = "The network change was not kept: the previous configuration is back."
+		m.Msg = m.t("The network change was not kept: the previous configuration is back.")
 	}
 }
 
@@ -317,8 +349,12 @@ func (m *Model) ShowPending(p *Pending) {
 	m.Page = pageResetPending
 }
 
-// frame builds a frame line by line.
-type frame struct{ lines []Line }
+// frame builds a frame line by line; w is the screen width, for the
+// paragraphs.
+type frame struct {
+	lines []Line
+	w     int
+}
 
 func (f *frame) add(segs ...Seg) { f.lines = append(f.lines, Line(segs)) }
 func (f *frame) blank()          { f.lines = append(f.lines, nil) }
@@ -328,8 +364,45 @@ func (f *frame) text(style Style, format string, a ...any) {
 
 func seg(s string, st Style) Seg { return Seg{s, st} }
 
-// The StrataOS mark: three layers.
-var logo = []string{"▄▄▄▄▄▄▄▄  ", "▀▀▀▀▀▀    ", "▄▄▄▄▄▄▄▄▄▄"}
+// para adds a paragraph cut into lines at the width of the screen, each
+// line indented by two spaces (translations are longer than English).
+func (f *frame) para(style Style, text string) {
+	w := max(20, f.w-3)
+	line := ""
+	for _, word := range strings.Fields(text) {
+		if line != "" && utf8.RuneCountInString(line)+1+utf8.RuneCountInString(word) > w {
+			f.add(Seg{"  " + line, style})
+			line = ""
+		}
+		if line != "" {
+			line += " "
+		}
+		line += word
+	}
+	if line != "" {
+		f.add(Seg{"  " + line, style})
+	}
+}
+
+// keys draws a row of choices: [Y] Reset    [N] Cancel.
+func (f *frame) keys(pairs ...string) {
+	var l Line
+	for i := 0; i+1 < len(pairs); i += 2 {
+		lead := "  ["
+		if i > 0 {
+			lead = "    ["
+		}
+		l = append(l, seg(lead+pairs[i]+"] ", Bold), seg(pairs[i+1], Plain))
+	}
+	f.add(l...)
+}
+
+// The StrataOS mark: three layers. lineLogo is drawn with box lines when
+// the console font has no half blocks.
+var (
+	logo     = []string{"▄▄▄▄▄▄▄▄  ", "▀▀▀▀▀▀    ", "▄▄▄▄▄▄▄▄▄▄"}
+	lineLogo = []string{"━━━━━━━━  ", "━━━━━━    ", "━━━━━━━━━━"}
+)
 
 // Render draws the model.
 func Render(m *Model) Frame {
@@ -340,7 +413,7 @@ func Render(m *Model) Frame {
 	if h <= 0 {
 		h = 25
 	}
-	var f frame
+	f := frame{w: w}
 	host, version := m.Hostname, ""
 	if m.Status != nil {
 		version = m.Status.Version
@@ -348,83 +421,81 @@ func Render(m *Model) Frame {
 			host = m.Status.Hostname
 		}
 	}
+	mark := logo
+	if m.NoBlocks {
+		mark = lineLogo
+	}
 	f.blank()
-	f.add(seg("  ", Plain), seg(logo[0], Accent), seg("  ", Plain), seg("Strata", Bold), seg("OS", Accent), seg(" "+version, Dim))
-	f.add(seg("  ", Plain), seg(logo[1], Accent), seg("  ", Plain), seg(host, Bold))
-	f.add(seg("  ", Plain), seg(logo[2], Accent))
+	f.add(seg("  ", Plain), seg(mark[0], Accent), seg("  ", Plain), seg("Strata", Bold), seg("OS", Accent), seg(" "+version, Dim))
+	f.add(seg("  ", Plain), seg(mark[1], Accent), seg("  ", Plain), seg(host, Bold))
+	f.add(seg("  ", Plain), seg(mark[2], Accent))
 	f.blank()
 
 	switch m.Page {
 	case pageNetwork:
 		m.renderNetwork(&f)
 	case pageResetConfirm:
-		f.text(Bold, "  Reset the network configuration")
+		f.para(Bold, m.t("Reset the network configuration"))
 		f.blank()
-		f.text(Plain, "  Every network interface goes back to automatic addressing (DHCP).")
-		f.text(Plain, "  Static addresses, bonds, bridges and VLANs set up in StrataOS are")
-		f.text(Plain, "  removed (virtual machines on a bridge lose their network).")
+		f.para(Plain, m.t("Every network interface goes back to automatic addressing (DHCP). Static addresses, bonds, bridges and VLANs set up in StrataOS are removed (virtual machines on a bridge lose their network)."))
 		f.blank()
-		f.text(Plain, "  You then have 3 minutes to keep the new configuration from this")
-		f.text(Plain, "  screen; otherwise the previous one comes back by itself.")
+		f.para(Plain, m.t("You then have 3 minutes to keep the new configuration from this screen; otherwise the previous one comes back by itself."))
 		f.blank()
-		f.add(seg("  [Y] ", Bold), seg("Reset the network", Plain), seg("    [N] ", Bold), seg("Cancel", Plain))
+		f.keys("Y", m.t("Reset the network"), "N", m.t("Cancel"))
 	case pageResetPending:
 		left := time.Duration(0)
 		if m.Pending != nil {
 			left = max(0, m.Pending.Deadline.Sub(m.Now))
 		}
-		f.text(Bold, "  Network reset to DHCP")
+		f.para(Bold, m.t("Network reset to DHCP"))
 		f.blank()
 		m.renderAddrs(&f)
 		f.blank()
-		f.text(Warn, "  Undone automatically in %s unless you keep it.", clock(left))
+		f.para(Warn, m.t("Undone automatically in {0} unless you keep it.", clock(left)))
 		f.blank()
-		f.add(seg("  [K] ", Bold), seg("Keep this configuration", Plain), seg("    [U] ", Bold), seg("Undo now", Plain), seg("    [Esc] ", Bold), seg("Back", Plain))
+		f.keys("K", m.t("Keep this configuration"), "U", m.t("Undo now"), "Esc", m.t("Back"))
 	case pageRecoveryConfirm:
-		f.text(Bold, "  Administrator recovery code")
+		f.para(Bold, m.t("Administrator recovery code"))
 		f.blank()
-		f.text(Plain, "  A one-time code, valid 15 minutes, lets someone reset the password")
-		f.text(Plain, "  of an administrator on the sign-in page of the web interface")
-		f.text(Plain, "  (\"Forgot password?\"). Administrators are notified.")
+		f.para(Plain, m.t("A one-time code, valid 15 minutes, lets someone reset the password of an administrator on the sign-in page of the web interface (\"Forgot password?\"). Administrators are notified."))
 		f.blank()
-		f.add(seg("  [Y] ", Bold), seg("Generate a code", Plain), seg("    [N] ", Bold), seg("Cancel", Plain))
+		f.keys("Y", m.t("Generate a code"), "N", m.t("Cancel"))
 	case pageRecovery:
 		if m.Code != nil {
-			f.text(Bold, "  Administrator recovery code")
+			f.para(Bold, m.t("Administrator recovery code"))
 			f.blank()
 			f.add(seg("      ", Plain), seg(" "+m.Code.Code+" ", Selected))
 			f.blank()
-			f.text(Plain, "  Valid until %s (%s left), for one use.", m.Code.Expires.Local().Format("15:04"), clock(max(0, m.Code.Expires.Sub(m.Now))))
+			f.para(Plain, m.t("Valid until {0} ({1} left), for one use.", m.Code.Expires.Local().Format("15:04"), clock(max(0, m.Code.Expires.Sub(m.Now)))))
 			f.blank()
 			if u := m.MainURL(); u != "" {
-				f.text(Plain, "  Open %s, choose \"Forgot password?\" on the sign-in", u)
-				f.text(Plain, "  page and enter this code.")
+				f.para(Plain, m.t("Open {0}, choose \"Forgot password?\" on the sign-in page and enter this code.", u))
 			} else {
-				f.text(Plain, "  On the sign-in page, choose \"Forgot password?\" and enter this code.")
+				f.para(Plain, m.t("On the sign-in page, choose \"Forgot password?\" and enter this code."))
 			}
 			f.blank()
-			f.text(Dim, "  Press any key to hide the code.")
+			f.para(Dim, m.t("Press any key to hide the code."))
 		}
 	case pagePower:
-		f.text(Bold, "  Restart or shut down")
+		f.para(Bold, m.t("Restart or shut down"))
 		f.blank()
-		f.add(seg("  [R] ", Bold), seg("Restart", Plain), seg("    [S] ", Bold), seg("Shut down", Plain), seg("    [Esc] ", Bold), seg("Cancel", Plain))
+		f.keys("R", m.t("Restart"), "S", m.t("Shut down"), "Esc", m.t("Cancel"))
 	case pagePowerConfirm:
-		what := "Restart"
+		what, ask := m.t("Restart"), m.t("Restart the NAS now?")
 		if m.power == ActPoweroff {
-			what = "Shut down"
+			what, ask = m.t("Shut down"), m.t("Shut down the NAS now?")
 		}
-		f.text(Bold, "  %s the NAS now?", what)
+		f.para(Bold, ask)
 		f.blank()
-		f.text(Plain, "  Users lose access to their files until it is back.")
+		f.para(Plain, m.t("Users lose access to their files until it is back."))
 		f.blank()
-		f.add(seg("  [Y] ", Bold), seg(what, Plain), seg("    [N] ", Bold), seg("Cancel", Plain))
+		f.keys("Y", what, "N", m.t("Cancel"))
 	default:
 		return m.renderMain(f, w, h)
 	}
 	if m.Msg != "" {
 		f.blank()
-		f.text(Warn, "  %s", m.Msg)
+		f.para(Warn, m.Msg)
 	}
 	return fit(f.lines, w, h)
 }
@@ -432,17 +503,17 @@ func Render(m *Model) Frame {
 func (m *Model) renderAddrs(f *frame) {
 	hp, sp := m.ports()
 	if len(m.Addrs) == 0 {
-		f.text(Warn, "  No network address yet: check the cable (waiting for DHCP).")
+		f.para(Warn, m.t("No network address yet: check the cable (waiting for DHCP)."))
 		return
 	}
-	f.text(Plain, "  Web interface")
+	f.para(Plain, m.t("Web interface"))
 	for i, a := range m.Addrs {
 		st := Plain
 		if i == 0 {
 			st = Accent
 		}
 		if i >= 3 {
-			f.text(Dim, "    ... and %d more", len(m.Addrs)-i)
+			f.text(Dim, "    %s", m.t("... and {0} more", len(m.Addrs)-i))
 			break
 		}
 		f.add(seg("    ", Plain), seg("http://"+a+":"+hp, st))
@@ -456,35 +527,53 @@ func (m *Model) renderMain(f frame, w, h int) Frame {
 	if u := m.MainURL(); u != "" {
 		// Level L: any http://IPv4:port fits a version 2 symbol (29 columns
 		// with its quiet zone), which leaves 50 columns of text on 80.
-		if c, err := qr.Encode([]byte(u), qr.L); err == nil && w >= 44+c.Size+4+1 {
-			code = HalfBlocks(c, 2)
-			code = append(code, Line{seg(center("Scan to open", c.Size+4), Dim)})
+		if c, err := qr.Encode([]byte(u), qr.L); err == nil {
+			scan := m.t("Scan to open")
+			if !m.NoBlocks && w >= 44+c.Size+4+1 {
+				code = HalfBlocks(c, 2)
+				code = append(code, Line{seg(center(scan, c.Size+4), Dim)})
+			} else if m.NoBlocks && w >= 44+2*(c.Size+4)+1 && h >= len(f.lines)+c.Size+4+1 {
+				// Without half blocks: one text line per row of modules,
+				// on a screen tall enough (a framebuffer console).
+				code = FullBlocks(c, 2)
+				code = append(code, Line{seg(center(scan, 2*(c.Size+4)), Dim)})
+			}
 		}
 	}
 	top := len(f.lines)
 	header := f.lines
 	f.lines = nil
+	// col: where the QR code starts; the text beside it wraps before.
+	col := w
+	if code != nil {
+		col = w - utf8.RuneCountInString(code[0][0].Text) - 1
+		f.w = col - 1
+	}
 	m.renderAddrs(&f)
 	f.blank()
 	switch {
 	case m.Status == nil:
-		f.text(Warn, "  The StrataOS service is not answering (starting?).")
+		f.para(Warn, m.t("The StrataOS service is not answering (starting?)."))
 	case !m.Status.SetupDone:
-		f.text(Warn, "  Open this address to set up your NAS.")
+		f.para(Warn, m.t("Open this address to set up your NAS."))
 	default:
-		f.text(Dim, "  Manage the NAS from your browser at this address.")
+		f.para(Dim, m.t("Manage the NAS from your browser at this address."))
 	}
 	if m.Pending != nil {
-		f.text(Warn, "  A network reset waits to be kept (%s left): menu 2.", clock(max(0, m.Pending.Deadline.Sub(m.Now))))
+		f.para(Warn, m.t("A network reset waits to be kept ({0} left): menu 2.", clock(max(0, m.Pending.Deadline.Sub(m.Now)))))
 	}
 	if m.Status != nil {
+		// The two labels on the left share one column, whatever their length.
+		health, vols := m.t("Health"), m.t("Volumes")
+		lw := max(utf8.RuneCountInString(health), utf8.RuneCountInString(vols)) + 2
+		pad := func(s string) string { return "  " + s + strings.Repeat(" ", lw-utf8.RuneCountInString(s)) }
 		f.blank()
 		if n := len(m.Status.Alerts); n == 0 {
-			f.add(seg("  Health    ", Plain), seg("■ OK", Good))
+			f.add(seg(pad(health), Plain), seg("■ "+m.t("OK"), Good))
 		} else {
-			label := "■ 1 alert"
+			label := "■ " + m.t("1 alert")
 			if n > 1 {
-				label = fmt.Sprintf("■ %d alerts", n)
+				label = "■ " + m.t("{0} alerts", n)
 			}
 			st := Warn
 			for _, a := range m.Status.Alerts {
@@ -492,44 +581,71 @@ func (m *Model) renderMain(f frame, w, h int) Frame {
 					st = Bad
 				}
 			}
-			f.add(seg("  Health    ", Plain), seg(label, st))
+			f.add(seg(pad(health), Plain), seg(label, st))
 			for i, a := range m.Status.Alerts {
 				if i == 2 {
 					break
 				}
-				f.text(Dim, "            %s", a.Message)
+				f.text(Dim, "%s%s", pad(""), m.tr(a.Message))
 			}
 		}
+		nw := 4 // the names share one column, as wide as the longest (10 at most)
+		for _, v := range m.Status.Volumes {
+			nw = max(nw, min(10, utf8.RuneCountInString(v.Name)))
+		}
 		for i, v := range m.Status.Volumes {
-			label := "          "
+			label := pad("")
 			if i == 0 {
-				label = "  Volumes "
+				label = pad(vols)
 			}
 			if i == 4 {
-				f.text(Dim, "%s  ... and %d more", label, len(m.Status.Volumes)-i)
+				f.text(Dim, "%s%s", label, m.t("... and {0} more", len(m.Status.Volumes)-i))
 				break
 			}
-			usage := "not mounted"
+			usage := m.t("not mounted")
 			if v.Total > 0 {
-				usage = fmt.Sprintf("%d%% of %s", v.Used*100/v.Total, size(v.Total))
+				usage = m.t("{0}% used of {1}", v.Used*100/v.Total, m.size(v.Total))
 			}
 			st := Plain
 			if v.Health != "" && v.Health != "healthy" {
 				st = Warn
-				usage += " (" + v.Health + ")"
+				usage += " (" + m.tr(v.Health) + ")"
 			}
-			f.add(seg(label+"  ", Plain), seg(fmt.Sprintf("%-10s ", v.Name), st), seg(usage, st))
+			f.add(seg(label, Plain), seg(fmt.Sprintf("%-*s ", nw, v.Name), st), seg(usage, st))
 		}
 	}
 	body := f.lines
 	f.lines = nil
+	f.w = w
+	// The menu comes after the body: its count is known before its rows.
+	foot := 1 + len(menu)
+	var tail frame
+	tail.w = w
+	if m.Msg != "" {
+		tail.para(Warn, m.Msg)
+	}
+	tail.para(Dim, m.t("Arrows or 1-5 to choose, Enter to open. Login prompt: Alt+F2."))
+	// On a small screen the body gives way, not the menu.
+	if extra := len(header) + len(body) + foot + len(tail.lines) - h; extra > 0 {
+		body = body[:max(0, len(body)-extra)]
+	}
+	start := len(header) + len(body) + 1 // first row of the menu
 	f.blank()
 	for i, it := range menu {
-		label := fmt.Sprintf(" %d  %s ", i+1, it.label)
+		label := fmt.Sprintf(" %d  %s ", i+1, m.t(it.label))
 		st := Plain
 		if why := m.unavailable(i); why != "" {
 			st = Dim
-			label += "(" + why + ") "
+			// The reason goes when it would run under the QR code (it is
+			// said again when the item is chosen).
+			full := label + "(" + m.t(why) + ") "
+			limit := w
+			if code != nil && start+i < top+len(code) {
+				limit = col - 1
+			}
+			if 2+utf8.RuneCountInString(full) <= limit {
+				label = full
+			}
 		}
 		if i == m.Sel {
 			f.add(seg("  ", Plain), seg(label, Selected))
@@ -537,18 +653,9 @@ func (m *Model) renderMain(f frame, w, h int) Frame {
 			f.add(seg("  ", Plain), seg(label, st))
 		}
 	}
-	if m.Msg != "" {
-		f.text(Warn, "  %s", m.Msg)
-	}
-	f.text(Dim, "  Arrows or 1-5 to choose, Enter to open.  Login prompt: Alt+F2.")
-
-	// On a small screen the body gives way, not the menu.
-	if extra := len(header) + len(body) + len(f.lines) - h; extra > 0 {
-		body = body[:max(0, len(body)-extra)]
-	}
+	f.lines = append(f.lines, tail.lines...)
 	lines := append(append(header, body...), f.lines...)
 	if code != nil {
-		col := w - len([]rune(code[0][0].Text)) - 1
 		for i, l := range code {
 			for top+i >= len(lines) {
 				lines = append(lines, nil)
@@ -605,6 +712,25 @@ func fit(lines []Line, w, h int) Frame {
 	return out
 }
 
+// FullBlocks draws a QR code one row of modules per text line, two cells
+// per module (fonts without half blocks still have █).
+func FullBlocks(c *qr.Code, quiet int) []Line {
+	n := c.Size + 2*quiet
+	var out []Line
+	for y := 0; y < n; y++ {
+		var b strings.Builder
+		for x := 0; x < n; x++ {
+			if c.Black(x-quiet, y-quiet) {
+				b.WriteString("██")
+			} else {
+				b.WriteString("  ")
+			}
+		}
+		out = append(out, Line{{b.String(), QR}})
+	}
+	return out
+}
+
 // HalfBlocks draws a QR code two modules per character cell, with a quiet
 // zone of the given width.
 func HalfBlocks(c *qr.Code, quiet int) []Line {
@@ -632,10 +758,10 @@ func HalfBlocks(c *qr.Code, quiet int) []Line {
 }
 
 func (m *Model) renderNetwork(f *frame) {
-	f.text(Bold, "  Network details")
+	f.para(Bold, m.t("Network details"))
 	f.blank()
 	if m.Net == nil {
-		f.text(Dim, "  (details unavailable: the StrataOS service is not answering)")
+		f.para(Dim, m.t("(details unavailable: the StrataOS service is not answering)"))
 		for _, a := range m.Addrs {
 			f.text(Plain, "  %s", a)
 		}
@@ -660,13 +786,15 @@ func (m *Model) renderNetwork(f *frame) {
 		f.blank()
 		gw := m.Net.Gateway
 		if gw == "" {
-			gw = "none"
+			gw = m.t("none")
 		}
-		f.text(Plain, "  Gateway        %s", gw)
-		f.text(Plain, "  DNS            %s", strings.Join(m.Net.DNS, ", "))
+		gwl := m.t("Gateway")
+		lw := max(utf8.RuneCountInString(gwl), 3) + 2
+		f.text(Plain, "  %s%s%s", gwl, strings.Repeat(" ", max(lw, 15)-utf8.RuneCountInString(gwl)), gw)
+		f.text(Plain, "  %s%s%s", "DNS", strings.Repeat(" ", max(lw, 15)-3), strings.Join(m.Net.DNS, ", "))
 	}
 	f.blank()
-	f.text(Dim, "  Press Enter or Esc to go back.")
+	f.para(Dim, m.t("Press Enter or Esc to go back."))
 }
 
 func clock(d time.Duration) string {
@@ -679,8 +807,21 @@ func center(s string, w int) string {
 	return strings.Repeat(" ", pad) + s
 }
 
-func size(b int64) string {
+// size writes a size in the screen's language: "2.0 TB", "2,0 To".
+func (m *Model) size(b int64) string {
+	s := size(b, m.Lang == "fr")
+	switch m.Lang {
+	case "fr", "de", "es", "it", "pt", "nl":
+		s = strings.Replace(s, ".", ",", 1)
+	}
+	return s
+}
+
+func size(b int64, octets bool) string {
 	units := []string{"B", "KB", "MB", "GB", "TB", "PB"}
+	if octets {
+		units = []string{"o", "Ko", "Mo", "Go", "To", "Po"}
+	}
 	f := float64(b)
 	i := 0
 	for f >= 1000 && i < len(units)-1 {

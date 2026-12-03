@@ -30,11 +30,13 @@ Conseil : activez tout de suite les **notifications** (Paramètres → Notificat
 
 **L'écran du NAS** : un écran ou un téléviseur branché sur le NAS affiche ses adresses web, un QR code pour ouvrir l'interface depuis un téléphone, son état de santé (alertes) et le remplissage de ses volumes. Avec un clavier, son menu (en anglais ; flèches ou 1 à 5, puis Entrée) propose :
 
-- **Network details** : les interfaces réseau et leurs adresses.
-- **Reset the network to DHCP** : toutes les interfaces repassent en adressage automatique (les adresses fixes, agrégations, ponts et VLAN sont supprimés). Vous avez ensuite 3 minutes pour garder la nouvelle configuration ; sinon, l'ancienne revient d'elle-même.
-- **Administrator recovery code** : un code à usage unique, valable 15 minutes, pour réinitialiser un mot de passe administrateur oublié (voir la section 21).
-- **Restart or shut down** : redémarrer ou éteindre.
-- **Login prompt (administrators)** : une connexion normale sur la deuxième console (Alt+F2) ; Alt+F1 ramène l'écran StrataOS.
+- **Détails du réseau** : les interfaces réseau et leurs adresses.
+- **Réinitialiser le réseau en DHCP** : toutes les interfaces repassent en adressage automatique (les adresses fixes, agrégations, ponts et VLAN sont supprimés). Vous avez ensuite 3 minutes pour garder la nouvelle configuration ; sinon, l'ancienne revient d'elle-même.
+- **Code de récupération administrateur** : un code à usage unique, valable 15 minutes, pour réinitialiser un mot de passe administrateur oublié (voir la section 21).
+- **Redémarrer ou éteindre** : redémarrer ou éteindre.
+- **Invite de connexion (administrateurs)** : une connexion normale sur la deuxième console (Alt+F2) ; Alt+F1 ramène l'écran StrataOS.
+
+L'écran et les invites de connexion parlent la langue choisie à l'installation (la langue du système ; le chinois reste en anglais, la console Linux ne sait pas l'afficher). Quand la police de la console n'a pas les demi-blocs, l'écran charge une police Terminus qui les a, pour que le logo et le QR code s'affichent correctement.
 
 Paramètres → **Écran console** désactive cet écran (« Écran StrataOS sur l'affichage du NAS »), ou seulement les codes de récupération (« Codes de récupération administrateur depuis l'écran »).
 
@@ -503,7 +505,7 @@ Mises à jour → « Mettre à jour ». Avant chaque mise à jour, un **point de
 - **Compte bloqué** : un administrateur le débloque dans Antivirus (rançongiciel) ; une adresse bloquée se débloque dans Blocage d'adresses.
 - **Pas de bouton de clé d'accès à la connexion** : ouvrez le NAS par son nom en HTTPS, pas par son adresse IP (voir 12).
 - **Aucune notification reçue** : vérifiez que le canal est activé et que son niveau n'est pas trop élevé (Paramètres → Notifications), et que vous n'êtes pas dans les heures calmes ; utilisez le bouton Tester.
-- **Mot de passe administrateur perdu** : sur la page de connexion, cliquez sur « Mot de passe oublié ? Utilisez un code de récupération affiché sur l'écran du NAS » et saisissez le code affiché par « Administrator recovery code » sur l'écran du NAS (section 2). Vous choisissez alors un nouveau mot de passe pour un administrateur, et pouvez « Supprimer aussi la double authentification et les clés d'accès (téléphone ou clé perdus) » ; les administrateurs sont prévenus. Sans écran, connectez-vous en console ou en SSH avec un autre administrateur ; sinon, démarrez sur une clé Debian et réinitialisez le mot de passe du compte Linux, puis changez-le dans l'interface.
+- **Mot de passe administrateur perdu** : sur la page de connexion, cliquez sur « Mot de passe oublié ? Utilisez un code de récupération affiché sur l'écran du NAS » et saisissez le code affiché par « Code de récupération administrateur » sur l'écran du NAS (section 2). Vous choisissez alors un nouveau mot de passe pour un administrateur, et pouvez « Supprimer aussi la double authentification et les clés d'accès (téléphone ou clé perdus) » ; les administrateurs sont prévenus. Sans écran, connectez-vous en console ou en SSH avec un autre administrateur ; sinon, démarrez sur une clé Debian et réinitialisez le mot de passe du compte Linux, puis changez-le dans l'interface.
 
 ## 22. L'application Android
 

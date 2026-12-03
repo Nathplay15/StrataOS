@@ -82,7 +82,7 @@ func Run(o Options) error {
 		o.Out = os.Stdout
 	}
 	cl := NewClient(o.Socket)
-	m := &Model{Now: time.Now(), Width: 80, Height: 25}
+	m := &Model{Now: time.Now(), Width: 80, Height: 25, Lang: systemLang(LocaleFile)}
 	refresh := func() *Status {
 		st, err := cl.Status()
 		if err != nil {
@@ -106,6 +106,7 @@ func Run(o Options) error {
 	if err != nil {
 		return fmt.Errorf("not a terminal: %w", err)
 	}
+	m.NoBlocks = !halfBlocks(fd)
 	raw := *old
 	raw.Lflag &^= unix.ICANON | unix.ECHO | unix.ISIG | unix.IEXTEN
 	raw.Iflag &^= unix.IXON | unix.ICRNL
@@ -166,9 +167,9 @@ func Run(o Options) error {
 		if a == ActLogin {
 			// logind starts a login prompt on the console switched to.
 			if err := unix.IoctlSetInt(fd, vtActivate, 2); err != nil {
-				m.Msg = "Cannot switch console: " + err.Error()
+				m.Msg = m.t("Cannot switch console: {0}", err.Error())
 			} else {
-				m.Msg = "Login prompt on console 2 (Alt+F2). Alt+F1 brings this screen back."
+				m.Msg = m.t("Login prompt on console 2 (Alt+F2). Alt+F1 brings this screen back.")
 			}
 			return
 		}
@@ -187,7 +188,7 @@ func Run(o Options) error {
 				p, err := cl.ResetNetwork()
 				f = func() {
 					if err != nil {
-						m.Msg = "Network reset failed: " + err.Error()
+						m.Msg = m.t("Network reset failed: {0}", err.Error())
 						return
 					}
 					m.ShowPending(p)
@@ -196,25 +197,25 @@ func Run(o Options) error {
 				err := cl.KeepNetwork()
 				f = func() {
 					if err != nil {
-						m.Msg = err.Error()
+						m.Msg = m.tr(err.Error())
 						return
 					}
-					m.Pending, m.Page, m.Msg = nil, pageMain, "Network configuration kept."
+					m.Pending, m.Page, m.Msg = nil, pageMain, m.t("Network configuration kept.")
 				}
 			case ActUndo:
 				err := cl.UndoNetwork()
 				f = func() {
 					if err != nil {
-						m.Msg = err.Error()
+						m.Msg = m.tr(err.Error())
 						return
 					}
-					m.Pending, m.Page, m.Msg = nil, pageMain, "Previous network configuration restored."
+					m.Pending, m.Page, m.Msg = nil, pageMain, m.t("Previous network configuration restored.")
 				}
 			case ActRecovery:
 				c, err := cl.RecoveryCode()
 				f = func() {
 					if err != nil {
-						m.Msg = "No recovery code: " + err.Error()
+						m.Msg = m.t("No recovery code: {0}", err.Error())
 						return
 					}
 					m.ShowCode(c)
@@ -227,11 +228,11 @@ func Run(o Options) error {
 				err := cl.Power(action)
 				f = func() {
 					if err != nil {
-						m.Msg = err.Error()
+						m.Msg = m.tr(err.Error())
 					} else if a == ActReboot {
-						m.Msg = "Restarting..."
+						m.Msg = m.t("Restarting...")
 					} else {
-						m.Msg = "Shutting down..."
+						m.Msg = m.t("Shutting down...")
 					}
 				}
 			}

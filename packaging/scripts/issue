@@ -1,0 +1,44 @@
+#!/bin/bash
+# Writes /etc/issue (and /etc/issue.net): the login prompts of the machine
+# (tty2-6, serial; tty1 shows the StrataOS screen, see strata-console.service)
+# say where to open the web interface, in the language of the system locale
+# (/etc/default/locale). agetty replaces \n with the host name and \4 with
+# the IPv4 address. Chinese stays in English: the Linux console has no
+# Chinese characters.
+#   issue [--if-ours]   --if-ours: only when /etc/issue is still the text
+#                       StrataOS wrote in English (upgrades; never a file an
+#                       administrator changed).
+set -eu
+ISSUE=${ISSUE:-/etc/issue}
+LOCALE_FILE=${LOCALE_FILE:-/etc/default/locale}
+english_marker='  The StrataOS screen (address, QR code, local actions) is on Alt+F1.'
+if [ "${1:-}" = --if-ours ]; then
+  [ -f "$ISSUE" ] && grep -qxF "$english_marker" "$ISSUE" || exit 0
+  [ "$(grep -c . "$ISSUE")" -eq 4 ] || exit 0
+fi
+lang=
+for v in LC_ALL LC_MESSAGES LANG; do
+  lang=$( (grep -E "^$v=" "$LOCALE_FILE" 2>/dev/null || true) | tail -1 | sed -E 's/^[A-Z_]+="?([a-z]{2}).*/\1/')
+  [ -n "$lang" ] && break
+done
+sep=":"
+case "$lang" in
+  fr) sep=" :"; web="Interface web"; https="HTTPS"; create="Créez le compte administrateur depuis votre navigateur."; screen="L'écran StrataOS (adresse, code QR, actions locales) est sur Alt+F1." ;;
+  es) web="Interfaz web"; https="HTTPS"; create="Cree la cuenta de administrador desde su navegador."; screen="La pantalla de StrataOS (dirección, código QR, acciones locales) está en Alt+F1." ;;
+  de) web="Weboberfläche"; https="HTTPS"; create="Legen Sie das Administratorkonto im Browser an."; screen="Der StrataOS-Bildschirm (Adresse, QR-Code, lokale Aktionen) liegt auf Alt+F1." ;;
+  it) web="Interfaccia web"; https="HTTPS"; create="Crea l'account amministratore dal browser."; screen="La schermata di StrataOS (indirizzo, codice QR, azioni locali) è su Alt+F1." ;;
+  pt) web="Interface web"; https="HTTPS"; create="Crie a conta de administrador pelo navegador."; screen="A tela do StrataOS (endereço, código QR, ações locais) fica em Alt+F1." ;;
+  nl) web="Webinterface"; https="HTTPS"; create="Maak het beheerdersaccount aan in uw browser."; screen="Het StrataOS-scherm (adres, QR-code, lokale acties) staat op Alt+F1." ;;
+  *)  web="Web interface"; https="HTTPS"; create="Create the administrator account from your browser."; screen="The StrataOS screen (address, QR code, local actions) is on Alt+F1." ;;
+esac
+{
+  printf '\n'
+  printf '  StrataOS — %s\n' '\n'
+  printf '\n'
+  printf '  %s%s %s   (%s%s %s)\n' "$web" "$sep" 'http://\4:7070' "$https" "$sep" 'https://\4:7443'
+  printf '  %s\n' "$create"
+  printf '  %s\n' "$screen"
+  printf '\n'
+} > "$ISSUE.tmp"
+mv "$ISSUE.tmp" "$ISSUE"
+cp "$ISSUE" "$ISSUE.net" 2>/dev/null || true
