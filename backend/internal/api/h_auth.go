@@ -84,6 +84,9 @@ type meResp struct {
 	// it is not finished (the interface reopens it at that step, or offers
 	// to finish it when postponed).
 	Setup *store.SetupState `json:"setup,omitempty"`
+	// UI: interface level and the advanced features in use (h_uilevel.go),
+	// so the first screen is built without waiting for GET /api/ui.
+	UI *uiInfo `json:"ui,omitempty"`
 }
 
 func (s *Server) authRoutes() {
@@ -144,6 +147,9 @@ func (s *Server) authRoutes() {
 			// The wizard goes on with the storage: a reload or a closed tab
 			// reopens it there (GET /api/me).
 			st.Setup = &store.SetupState{Step: store.SetupStepStorage, Updated: time.Now()}
+			// A new NAS starts in simple mode (an upgraded one has no
+			// record: advanced, nothing hidden).
+			st.UI.Level = store.UILevelSimple
 			return nil
 		})
 		if err != nil {
@@ -160,7 +166,8 @@ func (s *Server) authRoutes() {
 		s.applyShares()
 		ttl := s.sessionTTL()
 		s.setCookie(w, r, s.sessions.create(req.Username, "admin", clientIP(r), ttl), ttl)
-		writeJSON(w, http.StatusOK, meResp{Username: req.Username, FullName: req.FullName, Role: "admin", Setup: &store.SetupState{Step: store.SetupStepStorage}})
+		ui := s.uiInfo(true)
+		writeJSON(w, http.StatusOK, meResp{Username: req.Username, FullName: req.FullName, Role: "admin", Setup: &store.SetupState{Step: store.SetupStepStorage}, UI: &ui})
 	}))
 
 	// The wizard's progress after the account: the next step, the volume it
@@ -316,6 +323,8 @@ func (s *Server) authRoutes() {
 		})
 		if m.Username != "" {
 			m.TwoFactorPrompt = s.twoFactorPrompt(m.Username, true, sessionFrom(r.Context()).MFA)
+			ui := s.uiInfo(m.Role == "admin")
+			m.UI = &ui
 		}
 		return m, nil
 	})

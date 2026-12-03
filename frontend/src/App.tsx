@@ -165,7 +165,7 @@ function Root() {
             <Route path="system/updates" element={A(<Updates />)} />
             <Route path="system/logs" element={A(<Logs />)} />
             <Route path="system/terminal" element={A(<TerminalPage />)} />
-            <Route path="system/settings" element={A(<SettingsPage />)} />
+            <Route path="system/settings" element={A(<SettingsPage me={me} />)} />
             <Route path="system/schedules" element={A(<Schedules />)} />
             <Route path="system/routines" element={A(<Routines />)} />
             <Route path="backup" element={A(<Backups />)} />

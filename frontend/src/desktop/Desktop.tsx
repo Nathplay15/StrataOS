@@ -14,7 +14,9 @@ import { S3KeysModal } from "../components/S3Keys";
 import { MyAppsModal } from "../components/MyApps";
 import { TwoFactorPrompt } from "../components/TwoFactorPrompt";
 import { MobileDevicesModal } from "../components/MobileDevices";
-import { APPS, AppIcon, appById, type AppDef } from "./apps";
+import { AppIcon, appById, appsFor, type AppDef } from "./apps";
+import { useUILevel } from "../lib/uilevel";
+import { AdvancedSwitchItem } from "../components/AdvancedFeatures";
 import { AppContent } from "./AppContent";
 import { Window } from "./Window";
 import { TASKBAR, WindowManager, useWM } from "./wm";
@@ -155,6 +157,7 @@ function UserMenu({ me }: { me: Me }) {
             <>
               <button role="menuitem" className={item} onClick={() => power("reboot")}><RefreshCcw size={15} /> {" "}{tr("Restart")}</button>
               <button role="menuitem" className={item} onClick={() => power("poweroff")}><Power size={15} /> {" "}{tr("Shut down")}</button>
+              <AdvancedSwitchItem me={me} className={item} onDone={() => setOpen(false)} />
             </>
           )}
           <LangSwitch className={item} />
@@ -332,7 +335,8 @@ function DesktopInner({ me }: { me: Me }) {
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
   useDismiss(menuRef, !!menu, () => setMenu(null));
-  const apps = APPS.filter((a) => !a.admin || me.role === "admin");
+  const ui = useUILevel(me);
+  const apps = useMemo(() => appsFor(ui, me.role === "admin"), [ui, me.role]);
   const ov = useQuery({ queryKey: ["overview"], queryFn: () => api.get<Overview>("/api/system/overview"), refetchInterval: 15000 });
   const store = useQuery({ queryKey: ["apps"], queryFn: () => api.get<AppStoreData>("/api/apps"), enabled: me.role === "admin" });
 
@@ -373,6 +377,12 @@ function DesktopInner({ me }: { me: Me }) {
       const changed = next[k] !== layout[k];
       const c = changed || !saved[k] ? next[k] : saved[k];
       if (!c || taken.has(c.join())) continue;
+      merged[k] = c;
+      taken.add(c.join());
+    }
+    // Icons of apps not shown now (simple mode) keep their place for later.
+    for (const [k, c] of Object.entries(saved)) {
+      if (ids.includes(k) || taken.has(c.join())) continue;
       merged[k] = c;
       taken.add(c.join());
     }

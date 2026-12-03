@@ -4043,5 +4043,8 @@
  "btrfs balance start -dconvert={0},soft -mconvert={1},soft {2}": "btrfs balance start -dconvert={0},soft -mconvert={1},soft {2}",
  "btrfs filesystem resize {0}:max {1}": "btrfs filesystem resize {0}:max {1}",
  "btrfs replace start {0} {1} {2}": "btrfs replace start {0} {1} {2}",
- "Attention : la balance ne s'est pas terminée : {0}": "警告：balance 未完成：{0}"
+ "Attention : la balance ne s'est pas terminée : {0}": "警告：balance 未完成：{0}",
+ "niveau d'interface invalide": "无效的界面级别",
+ "Fonctions avancées affichées": "已显示高级功能",
+ "Fonctions avancées masquées (mode simple)": "已隐藏高级功能（简易模式）"
 }

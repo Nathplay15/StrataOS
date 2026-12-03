@@ -5704,5 +5704,10 @@
  "No free disk: connect a disk, or wipe one on the Disks page. Disks already in a volume are not offered.": "Geen vrije schijf: sluit een schijf aan of wis er een op de pagina Schijven. Schijven die al in een volume zitten, worden niet aangeboden.",
  "No storage yet": "Nog geen opslag",
  "These disks will be completely erased:": "Deze schijven worden volledig gewist:",
- "Volume {0} created": "Volume {0} aangemaakt"
+ "Volume {0} created": "Volume {0} aangemaakt",
+ "Advanced features shown": "Geavanceerde functies getoond",
+ "Show advanced features": "Geavanceerde functies tonen",
+ "Simple mode: advanced features hidden": "Eenvoudige modus: geavanceerde functies verborgen",
+ "This page is an advanced feature: simple mode keeps it out of the menus.": "Deze pagina is een geavanceerde functie: de eenvoudige modus houdt haar buiten de menu's.",
+ "Off, the menus keep to the essentials: files, photos, films, backups, shared folders and users. Docker, virtual machines, RAID, ZFS and the other expert tools stay hidden until you use them. Applies to everyone on this NAS.": "Uit houden de menu's het bij de basis: bestanden, foto's, films, back-ups, gedeelde mappen en gebruikers. Docker, virtuele machines, RAID, ZFS en de andere expertgereedschappen blijven verborgen tot u ze gebruikt. Geldt voor iedereen op deze NAS."
 }

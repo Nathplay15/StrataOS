@@ -304,9 +304,12 @@ type Schedule struct {
 	Action string `json:"action,omitempty"`
 	// Prompt (type "report", roadmap 0.15): what the assistant writes in its
 	// scheduled report (empty = the default summary of the NAS).
-	Prompt    string        `json:"prompt,omitempty"`
-	CreatedAt time.Time     `json:"createdAt"`
-	History   []ScheduleRun `json:"history"`
+	Prompt string `json:"prompt,omitempty"`
+	// Recommended: created by the recommended maintenance plan (wizard),
+	// not by hand (an expert's task keeps Scheduled tasks in simple mode).
+	Recommended bool          `json:"recommended,omitempty"`
+	CreatedAt   time.Time     `json:"createdAt"`
+	History     []ScheduleRun `json:"history"`
 }
 
 type ScheduleRun struct {
@@ -896,6 +899,9 @@ type State struct {
 
 	// Routines: automation rules "if → then" (h_routines.go).
 	Routines []*Routine `json:"routines,omitempty"`
+
+	// UI: interface level and getting-started list (store/ui.go).
+	UI UIState `json:"ui,omitzero"`
 }
 
 const maxEvents = 2000

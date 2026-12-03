@@ -11,6 +11,17 @@ export interface Me {
   noPassword?: boolean;
   /** Where the first-run wizard stands, for an administrator while it is not finished (store.SetupState). */
   setup?: SetupState;
+  /** Interface level and the advanced features in use (api/h_uilevel.go). */
+  ui?: UIInfo;
+}
+
+/** Interface level of the NAS: simple hides the expert features not in use. */
+export interface UIInfo {
+  level: "simple" | "advanced";
+  /** Advanced features in use on this NAS (shown in simple mode too); administrators only. */
+  inUse: string[];
+  /** An assistant provider is configured. */
+  assistant: boolean;
 }
 
 /** The first-run wizard after the account: next step (2 storage, 3 folders, 4 services, 5 summary). */

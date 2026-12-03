@@ -29,8 +29,10 @@ import { GlobalSearch } from "./GlobalSearch";
 import { AppearanceModal } from "./Appearance";
 import { useAccountDialog } from "../lib/intent";
 import { useAccent } from "../lib/appearance";
+import { assistantShown, shown, useUILevel, type Leveled } from "../lib/uilevel";
+import { AdvancedBanner, AdvancedSwitchItem } from "./AdvancedFeatures";
 
-type NavItem = { to: string; label: string; icon: ReactNode; admin?: boolean };
+type NavItem = Leveled & { to: string; label: string; icon: ReactNode; admin?: boolean };
 
 const nav: { title: string; items: NavItem[] }[] = [
   { title: "", items: [{ to: "/", label: tr("Dashboard"), icon: <LayoutDashboard size={17} /> }, { to: "/assistant", label: tr("Assistant"), icon: <Bot size={17} /> }, { to: "/help", label: tr("Help"), icon: <LifeBuoy size={17} /> }] },
@@ -38,19 +40,19 @@ const nav: { title: string; items: NavItem[] }[] = [
     title: tr("Storage"),
     items: [
       { to: "/storage/disks", label: tr("Disks"), icon: <HardDrive size={17} />, admin: true },
-      { to: "/storage/raid", label: "RAID", icon: <Layers size={17} />, admin: true },
+      { to: "/storage/raid", label: "RAID", icon: <Layers size={17} />, admin: true, level: "advanced", feature: "raid" },
       { to: "/storage/volumes", label: tr("Volumes"), icon: <Database size={17} />, admin: true },
-      { to: "/storage/zfs", label: "ZFS", icon: <Boxes size={17} />, admin: true },
-      { to: "/storage/lvm", label: "LVM", icon: <Server size={17} />, admin: true },
-      { to: "/storage/iscsi", label: "iSCSI", icon: <HardDriveUpload size={17} />, admin: true },
-      { to: "/storage/ceph", label: "Ceph", icon: <Network size={17} />, admin: true },
+      { to: "/storage/zfs", label: "ZFS", icon: <Boxes size={17} />, admin: true, level: "advanced", feature: "zfs" },
+      { to: "/storage/lvm", label: "LVM", icon: <Server size={17} />, admin: true, level: "advanced", feature: "lvm" },
+      { to: "/storage/iscsi", label: "iSCSI", icon: <HardDriveUpload size={17} />, admin: true, level: "advanced", feature: "iscsi" },
+      { to: "/storage/ceph", label: "Ceph", icon: <Network size={17} />, admin: true, level: "advanced", feature: "ceph" },
       { to: "/storage/analyzer", label: tr("Space analyzer"), icon: <PieChart size={17} />, admin: true },
       { to: "/storage/duplicates", label: tr("Duplicates"), icon: <Copy size={17} />, admin: true },
-      { to: "/storage/trends", label: tr("Trends"), icon: <TrendingUp size={17} />, admin: true },
-      { to: "/storage/media", label: tr("Video compression"), icon: <Film size={17} />, admin: true },
+      { to: "/storage/trends", label: tr("Trends"), icon: <TrendingUp size={17} />, admin: true, level: "advanced", feature: "trends" },
+      { to: "/storage/media", label: tr("Video compression"), icon: <Film size={17} />, admin: true, level: "advanced", feature: "videocompression" },
       { to: "/backup", label: tr("Backup"), icon: <DatabaseBackup size={17} />, admin: true },
-      { to: "/cloudsync", label: tr("Cloud sync"), icon: <CloudCog size={17} />, admin: true },
-      { to: "/migration", label: tr("Migration"), icon: <FolderInput size={17} />, admin: true },
+      { to: "/cloudsync", label: tr("Cloud sync"), icon: <CloudCog size={17} />, admin: true, level: "advanced", feature: "cloudsync" },
+      { to: "/migration", label: tr("Migration"), icon: <FolderInput size={17} />, admin: true, level: "advanced", feature: "migration" },
     ],
   },
   {
@@ -64,10 +66,10 @@ const nav: { title: string; items: NavItem[] }[] = [
       { to: "/activity", label: tr("My activity"), icon: <ScrollText size={17} /> },
       { to: "/shares", label: tr("Shared folders"), icon: <Share2 size={17} />, admin: true },
       { to: "/users", label: tr("Users"), icon: <Users size={17} />, admin: true },
-      { to: "/system/fileservices", label: tr("File services"), icon: <FolderTree size={17} />, admin: true },
-      { to: "/system/directory", label: tr("Domain / LDAP"), icon: <BookUser size={17} />, admin: true },
-      { to: "/system/antivirus", label: tr("Antivirus"), icon: <ShieldCheck size={17} />, admin: true },
-      { to: "/system/guard", label: tr("Address blocking"), icon: <ShieldBan size={17} />, admin: true },
+      { to: "/system/fileservices", label: tr("File services"), icon: <FolderTree size={17} />, admin: true, level: "advanced", feature: "fileservices" },
+      { to: "/system/directory", label: tr("Domain / LDAP"), icon: <BookUser size={17} />, admin: true, level: "advanced", feature: "directory" },
+      { to: "/system/antivirus", label: tr("Antivirus"), icon: <ShieldCheck size={17} />, admin: true, level: "advanced", feature: "antivirus" },
+      { to: "/system/guard", label: tr("Address blocking"), icon: <ShieldBan size={17} />, admin: true, level: "advanced", feature: "guard" },
       { to: "/system/security", label: tr("Security advisor"), icon: <ShieldCheck size={17} />, admin: true },
     ],
   },
@@ -75,31 +77,31 @@ const nav: { title: string; items: NavItem[] }[] = [
     title: tr("Applications"),
     items: [
       { to: "/apps", label: tr("App Center"), icon: <AppWindow size={17} />, admin: true },
-      { to: "/docker/containers", label: tr("Containers"), icon: <Container size={17} />, admin: true },
-      { to: "/docker/stacks", label: tr("Compose stacks"), icon: <Package size={17} />, admin: true },
-      { to: "/docker/images", label: tr("Images & networks"), icon: <Layers size={17} />, admin: true },
-      { to: "/vms", label: tr("Virtual machines"), icon: <Monitor size={17} />, admin: true },
-      { to: "/surveillance", label: tr("Surveillance"), icon: <Cctv size={17} />, admin: true },
+      { to: "/docker/containers", label: tr("Containers"), icon: <Container size={17} />, admin: true, level: "advanced", feature: "docker" },
+      { to: "/docker/stacks", label: tr("Compose stacks"), icon: <Package size={17} />, admin: true, level: "advanced", feature: "docker" },
+      { to: "/docker/images", label: tr("Images & networks"), icon: <Layers size={17} />, admin: true, level: "advanced", feature: "docker" },
+      { to: "/vms", label: tr("Virtual machines"), icon: <Monitor size={17} />, admin: true, level: "advanced", feature: "vms" },
+      { to: "/surveillance", label: tr("Surveillance"), icon: <Cctv size={17} />, admin: true, level: "advanced", feature: "surveillance" },
     ],
   },
   {
     title: tr("System"),
     items: [
       { to: "/system/monitor", label: tr("Monitor"), icon: <Activity size={17} />, admin: true },
-      { to: "/fleet", label: tr("Multi-NAS Console"), icon: <Network size={17} />, admin: true },
-      { to: "/system/schedules", label: tr("Scheduled tasks"), icon: <CalendarClock size={17} />, admin: true },
-      { to: "/system/routines", label: tr("Routines"), icon: <Workflow size={17} />, admin: true },
-      { to: "/system/services", label: tr("Services"), icon: <Cpu size={17} />, admin: true },
+      { to: "/fleet", label: tr("Multi-NAS Console"), icon: <Network size={17} />, admin: true, level: "advanced", feature: "fleet" },
+      { to: "/system/schedules", label: tr("Scheduled tasks"), icon: <CalendarClock size={17} />, admin: true, level: "advanced", feature: "schedules" },
+      { to: "/system/routines", label: tr("Routines"), icon: <Workflow size={17} />, admin: true, level: "advanced", feature: "routines" },
+      { to: "/system/services", label: tr("Services"), icon: <Cpu size={17} />, admin: true, level: "advanced", feature: "services" },
       { to: "/system/network", label: tr("Network"), icon: <Network size={17} />, admin: true },
       { to: "/system/remote", label: tr("Remote access"), icon: <Waypoints size={17} />, admin: true },
-      { to: "/system/sso", label: tr("Single sign-on"), icon: <KeySquare size={17} />, admin: true },
-      { to: "/system/ha", label: tr("High availability"), icon: <ServerCog size={17} />, admin: true },
-      { to: "/system/ups", label: tr("UPS"), icon: <BatteryCharging size={17} />, admin: true },
-      { to: "/system/energy", label: tr("Power"), icon: <Leaf size={17} />, admin: true },
-      { to: "/system/hardware", label: tr("Hardware"), icon: <Fan size={17} />, admin: true },
+      { to: "/system/sso", label: tr("Single sign-on"), icon: <KeySquare size={17} />, admin: true, level: "advanced", feature: "sso" },
+      { to: "/system/ha", label: tr("High availability"), icon: <ServerCog size={17} />, admin: true, level: "advanced", feature: "ha" },
+      { to: "/system/ups", label: tr("UPS"), icon: <BatteryCharging size={17} />, admin: true, level: "advanced", feature: "ups" },
+      { to: "/system/energy", label: tr("Power"), icon: <Leaf size={17} />, admin: true, level: "advanced", feature: "energy" },
+      { to: "/system/hardware", label: tr("Hardware"), icon: <Fan size={17} />, admin: true, level: "advanced", feature: "hardware" },
       { to: "/system/updates", label: tr("Updates"), icon: <RefreshCcw size={17} />, admin: true },
-      { to: "/system/logs", label: tr("Logs"), icon: <FileText size={17} />, admin: true },
-      { to: "/system/terminal", label: tr("Terminal"), icon: <SquareTerminal size={17} />, admin: true },
+      { to: "/system/logs", label: tr("Logs"), icon: <FileText size={17} />, admin: true, level: "advanced", feature: "logs" },
+      { to: "/system/terminal", label: tr("Terminal"), icon: <SquareTerminal size={17} />, admin: true, level: "advanced", feature: "terminal" },
       { to: "/system/settings", label: tr("Settings"), icon: <Settings size={17} />, admin: true },
     ],
   },
@@ -273,6 +275,9 @@ export function Layout({ me }: { me: Me }) {
   });
   const loc = useLocation();
   const nav_ = useNavigate();
+  const ui = useUILevel(me);
+  // An advanced page opened from a link in simple mode says why it is not in the menu.
+  const hiddenPage = nav.some((g) => g.items.some((i) => i.to === loc.pathname && !shown(ui, i)));
   const qc = useQueryClient();
   const { confirm } = useUI();
   const { data: info } = useQuery({ queryKey: ["setup"], queryFn: () => api.get<{ hostname: string; version: string }>("/api/setup"), staleTime: 60000 });
@@ -300,7 +305,7 @@ export function Layout({ me }: { me: Me }) {
       </div>
       <div className="flex-1 space-y-5 overflow-y-auto px-3 pb-6">
         {nav.map((g) => {
-          const items = g.items.filter((i) => !i.admin || me.role === "admin");
+          const items = g.items.filter((i) => (!i.admin || me.role === "admin") && shown(ui, i) && (i.to !== "/assistant" || assistantShown(ui, me.role === "admin")));
           if (!items.length) return null;
           return (
             <div key={g.title}>
@@ -368,6 +373,7 @@ export function Layout({ me }: { me: Me }) {
                       <button className="flex w-full items-center gap-2 rounded-lg px-3 py-2 hover:bg-panel-2" onClick={() => { setUserMenu(false); power("reboot"); }}><RefreshCcw size={15} /> {" "}{tr("Restart")}</button>
                       <button className="flex w-full items-center gap-2 rounded-lg px-3 py-2 hover:bg-panel-2" onClick={() => { setUserMenu(false); power("poweroff"); }}><Power size={15} /> {" "}{tr("Shut down")}</button>
                       <button className="flex w-full items-center gap-2 rounded-lg px-3 py-2 hover:bg-panel-2" onClick={() => { setUserMenu(false); nav_("/system/settings"); }}><Settings size={15} /> {" "}{tr("Settings")}</button>
+                      <AdvancedSwitchItem me={me} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 hover:bg-panel-2" onDone={() => setUserMenu(false)} />
                     </>
                   )}
                   <LangSwitch className="flex w-full items-center gap-2 rounded-lg px-3 py-2 hover:bg-panel-2" />
@@ -380,7 +386,7 @@ export function Layout({ me }: { me: Me }) {
         </header>
         <main className="flex-1 overflow-y-auto">
           <div className="mx-auto max-w-[1400px] px-4 py-6 sm:px-6 lg:px-8">
-            <div key={loc.pathname} className="shell-page"><PageBoundary><Outlet /></PageBoundary></div>
+            <div key={loc.pathname} className="shell-page">{hiddenPage && <AdvancedBanner me={me} />}<PageBoundary><Outlet /></PageBoundary></div>
             <div className="shell-tab-space lg:hidden" aria-hidden />
           </div>
         </main>

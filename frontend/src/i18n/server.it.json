@@ -4043,5 +4043,8 @@
  "btrfs balance start -dconvert={0},soft -mconvert={1},soft {2}": "btrfs balance start -dconvert={0},soft -mconvert={1},soft {2}",
  "btrfs filesystem resize {0}:max {1}": "btrfs filesystem resize {0}:max {1}",
  "btrfs replace start {0} {1} {2}": "btrfs replace start {0} {1} {2}",
- "Attention : la balance ne s'est pas terminée : {0}": "Attenzione: il balance non è terminato: {0}"
+ "Attention : la balance ne s'est pas terminée : {0}": "Attenzione: il balance non è terminato: {0}",
+ "niveau d'interface invalide": "livello di interfaccia non valido",
+ "Fonctions avancées affichées": "Funzioni avanzate mostrate",
+ "Fonctions avancées masquées (mode simple)": "Funzioni avanzate nascoste (modalità semplice)"
 }

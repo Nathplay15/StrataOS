@@ -5704,5 +5704,10 @@
  "No free disk: connect a disk, or wipe one on the Disks page. Disks already in a volume are not offered.": "Nessun disco libero: collega un disco o cancellane uno nella pagina Dischi. I dischi già in un volume non vengono proposti.",
  "No storage yet": "Nessuno spazio di archiviazione",
  "These disks will be completely erased:": "Questi dischi verranno cancellati completamente:",
- "Volume {0} created": "Volume {0} creato"
+ "Volume {0} created": "Volume {0} creato",
+ "Advanced features shown": "Funzioni avanzate mostrate",
+ "Show advanced features": "Mostra le funzioni avanzate",
+ "Simple mode: advanced features hidden": "Modalità semplice: funzioni avanzate nascoste",
+ "This page is an advanced feature: simple mode keeps it out of the menus.": "Questa pagina è una funzione avanzata: la modalità semplice la toglie dai menu.",
+ "Off, the menus keep to the essentials: files, photos, films, backups, shared folders and users. Docker, virtual machines, RAID, ZFS and the other expert tools stay hidden until you use them. Applies to everyone on this NAS.": "Disattivato, i menu si limitano all'essenziale: file, foto, film, backup, cartelle condivise e utenti. Docker, le macchine virtuali, RAID, ZFS e gli altri strumenti per esperti restano nascosti finché non li usi. Vale per tutti su questo NAS."
 }

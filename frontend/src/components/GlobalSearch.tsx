@@ -9,7 +9,8 @@ import { cx } from "../lib/format";
 import { english, tr } from "../lib/i18n";
 import { rank, type Searchable } from "../lib/searchRank";
 import { openAccountDialog, postIntent, revealElement, type AccountDialog } from "../lib/intent";
-import { APPS, AppIcon } from "../desktop/apps";
+import { AppIcon, appsFor } from "../desktop/apps";
+import { useUILevel } from "../lib/uilevel";
 
 // Global search (top bar, Ctrl+K / ⌘K, "/"): pages and settings are matched
 // in the browser; shared folders, files, machines, containers and users come
@@ -158,6 +159,8 @@ export function GlobalSearch({ me, openPage, dark }: { me: Me; openPage: (path: 
 
 function SearchPalette({ me, openPage, onClose, desktop }: { me: Me; openPage: (path: string) => void; onClose: () => void; desktop?: boolean }) {
   const admin = me.role === "admin";
+  // Simple mode: the advanced pages not in use are not offered (a link still opens them).
+  const ui = useUILevel(me);
   const [q, setQ] = useState("");
   const [sel, setSel] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
@@ -166,8 +169,7 @@ function SearchPalette({ me, openPage, onClose, desktop }: { me: Me; openPage: (
   // Static items: apps, Control Panel sections, settings, personal settings.
   const statics = useMemo(() => {
     const out: (Hit & { group: Group })[] = [];
-    for (const a of APPS) {
-      if (a.admin && !admin) continue;
+    for (const a of appsFor(ui, admin)) {
       const path = a.path ?? a.sections?.[0]?.path ?? "/";
       out.push({ group: "apps", key: "app-" + a.id, labels: both(a.title), keywords: words(a.id), icon: <AppIcon app={a} size={26} />, run: done(() => openPage(path)) });
       for (const s of a.sections ?? []) {
@@ -193,7 +195,7 @@ function SearchPalette({ me, openPage, onClose, desktop }: { me: Me; openPage: (
     personal("passkeys", tr("Passkeys"), tr("webauthn fingerprint security key"), <FingerprintPattern size={18} />);
     personal("devices", tr("Phones and computers"), tr("mobile app android sync devices"), <TabletSmartphone size={18} />);
     return out;
-  }, [admin, desktop]);
+  }, [admin, desktop, ui]);
 
   // Lists from the NAS, fetched once the search is open (shared with the pages' caches).
   const shares = useList<Share[]>("shares", "/api/shares", true);

@@ -12,6 +12,7 @@ import { ReplaceLink } from "./storage/ReplaceDisk";
 import { StorageAssistant } from "./storage/StorageAssistant";
 import { UpdateBadge, useDockerUpdates } from "./docker/updates";
 import { fetchStats } from "../lib/stats";
+import { shown, useUILevel } from "../lib/uilevel";
 
 /** The first-run wizard was postponed and there is no data volume yet:
  *  one button opens it again where it stopped. */
@@ -69,7 +70,7 @@ export default function Dashboard({ me }: { me: Me }) {
         <Stat label={tr("Max temperature")} value={hottest ? `${hottest.toFixed(0)} °C` : "—"} sub={i?.cpuModel} icon={<Thermometer size={20} />} tone={hottest > 80 ? "danger" : hottest > 65 ? "warn" : "ok"} />
       </div></div>
 
-      {me.role === "admin" && <AppsCard />}
+      {me.role === "admin" && <AppsCard me={me} />}
       {me.role === "admin" && <SecurityCard />}
 
       <div className="@container"><div className="grid gap-5 @4xl:grid-cols-3">
@@ -201,13 +202,15 @@ function SecurityCard() {
   );
 }
 
-function AppsCard() {
+function AppsCard({ me }: { me: Me }) {
+  // Simple mode without Docker in use: the App Center manages the applications.
+  const manage = shown(useUILevel(me), { level: "advanced", feature: "docker" }) ? "/docker/stacks" : "/apps";
   const info = useQuery({ queryKey: ["docker-info"], queryFn: () => api.get<{ available: boolean; error?: string }>("/api/docker/info"), staleTime: 30000, refetchInterval: 60000 });
   const stacks = useQuery({ queryKey: ["stacks"], queryFn: () => api.get<Stack[]>("/api/docker/stacks"), refetchInterval: 8000, enabled: !!info.data?.available });
   const upd = useDockerUpdates();
   const list = stacks.data ?? [];
   return (
-    <Card title={tr("Applications")} className="mt-5" actions={<AppLink to="/docker/stacks" className="text-accent text-[13px]">{tr("Manage")}</AppLink>}>
+    <Card title={tr("Applications")} className="mt-5" actions={<AppLink to={manage} className="text-accent text-[13px]">{tr("Manage")}</AppLink>}>
       {info.isLoading ? (
         <Spinner />
       ) : !info.data?.available ? (
@@ -219,7 +222,7 @@ function AppsCard() {
       ) : (
         <div className="@container"><div className="grid gap-3 @2xl:grid-cols-2 @4xl:grid-cols-3">
           {list.map((s) => (
-            <AppLink key={s.name} to="/docker/stacks" className="block rounded-xl border border-line bg-panel-2 p-3.5 transition-colors hover:border-accent/40">
+            <AppLink key={s.name} to={manage} className="block rounded-xl border border-line bg-panel-2 p-3.5 transition-colors hover:border-accent/40">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2.5">
                   <AppWindow size={17} className="shrink-0 text-accent" />

@@ -68,6 +68,7 @@ wait_api
 check "new version running" "$(curl -s $B/api/setup)" "\"version\":\"$VERSION\""
 check "session kept" "$(c GET /api/me)" "\"username\":\"$ADMIN_USER\""
 check "no setup wizard after an upgrade" "$(c GET /api/me | py 'print("setup" in d)')" "False"
+check "every feature shown after an upgrade" "$(c GET /api/ui | py 'print(d["level"])')" "advanced"
 check "user can still sign in" "$(u POST /api/login -d "{\"username\":\"$USER_NAME\",\"password\":\"$USER_PASS\"}")" '"username":"alice"'
 check "volumes mounted" "$(c GET /api/storage/volumes | py 'print(sorted(v["name"] for v in d if v["mounted"]))')" "['fast', 'main']"
 check "share and quota kept" "$(c GET /api/shares | py 'print([(s["name"], s.get("quotaGb")) for s in d])')" "('Docs', 5"

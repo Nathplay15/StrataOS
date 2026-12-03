@@ -5704,5 +5704,10 @@
  "No free disk: connect a disk, or wipe one on the Disks page. Disks already in a volume are not offered.": "没有空闲磁盘：请连接磁盘，或在“磁盘”页面擦除一块磁盘。已在卷中的磁盘不会列出。",
  "No storage yet": "尚无存储",
  "These disks will be completely erased:": "以下磁盘将被完全擦除：",
- "Volume {0} created": "卷 {0} 已创建"
+ "Volume {0} created": "卷 {0} 已创建",
+ "Advanced features shown": "已显示高级功能",
+ "Show advanced features": "显示高级功能",
+ "Simple mode: advanced features hidden": "简易模式：已隐藏高级功能",
+ "This page is an advanced feature: simple mode keeps it out of the menus.": "此页面是高级功能：简易模式不会在菜单中显示它。",
+ "Off, the menus keep to the essentials: files, photos, films, backups, shared folders and users. Docker, virtual machines, RAID, ZFS and the other expert tools stay hidden until you use them. Applies to everyone on this NAS.": "关闭时，菜单只保留基本功能：文件、照片、影片、备份、共享文件夹和用户。Docker、虚拟机、RAID、ZFS 及其他专家工具在您使用之前保持隐藏。对此 NAS 上的所有人生效。"
 }

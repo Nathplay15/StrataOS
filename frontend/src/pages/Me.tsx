@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router-dom";
+import { AdvancedSwitchItem } from "../components/AdvancedFeatures";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Database, FingerprintPattern, History, KeyRound, KeySquare, Link2, LogOut, Palette, RefreshCcw,
@@ -81,6 +82,7 @@ export default function MePage({ me }: { me: Me }) {
         <>
           <button className={row} onClick={() => nav("/system/settings")}><Settings size={16} /> {tr("Settings")}</button>
           <button className={row} onClick={() => nav("/system/updates")}><RefreshCcw size={16} /> {tr("Updates")}</button>
+          <AdvancedSwitchItem me={me} className={row} />
         </>
       ))}
       <button className={cx(row, "text-danger hover:text-danger")} onClick={logout}><LogOut size={16} /> {tr("Sign out")}</button>

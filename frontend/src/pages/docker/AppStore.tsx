@@ -10,6 +10,7 @@ import { Badge, Button, Card, ErrorBox, Field, Health, Input, Modal, Notice, Pag
 import { AppPathField, confirmSystemDisk, NoVolumeNotice, useAppPlaces } from "./appPaths";
 import { DockerGuard } from "./Containers";
 import { tr } from "../../lib/i18n";
+import { simpleMode, useUILevel } from "../../lib/uilevel";
 import { AppUninstallModal } from "../../components/Uninstall";
 import { AppSSOButton } from "../../components/AppSSO";
 import { AppGPUButton } from "../system/GPU";
@@ -141,6 +142,8 @@ export function CustomMetaModal({ stack, initial, onClose }: { stack: string; in
 }
 
 const MY_APPS = "__mine";
+/** Catalog categories kept for the advanced features (simple mode). */
+const EXPERT_CATEGORIES = ["Development", "Monitoring"];
 const COMMUNITY = "__community";
 
 export default function AppStore() {
@@ -155,12 +158,17 @@ export default function AppStore() {
   const [communityUpdate, setCommunityUpdate] = useState<CommunityInstalled | null>(null);
   const [sources, setSources] = useState(false);
   // Catalog texts are English in Go and translated here (custom apps keep their own text).
-  const cats = useMemo(() => [...new Set((data?.apps ?? []).map((a) => a.category))].sort((a, b) => tr(a).localeCompare(tr(b))), [data]);
+  // Simple mode: the App Center keeps to the everyday apps; the developer
+  // and monitoring tools (and the expert buttons) wait for the advanced
+  // features, installed apps always stay.
+  const simple = simpleMode(useUILevel());
+  const offered = (a: App) => !simple || !EXPERT_CATEGORIES.includes(a.category) || !!data?.installed[a.id];
+  const cats = useMemo(() => [...new Set((data?.apps ?? []).filter(offered).map((a) => a.category))].sort((a, b) => tr(a).localeCompare(tr(b))), [data, simple]);
   const q = search.toLowerCase();
   const match = (s: string) => !q || s.toLowerCase().includes(q);
   const custom = (data?.custom ?? []).filter((c) => (cat === "" || cat === MY_APPS) && match(c.name + (c.description ?? "")));
   const showCommunity = cat === "" || cat === MY_APPS || cat === COMMUNITY;
-  const apps = (data?.apps ?? []).filter((a) => cat !== COMMUNITY && (cat === "" || a.category === cat || (cat === MY_APPS && !!data?.installed[a.id])) && match([a.name, a.description, a.category, tr(a.description), tr(a.category)].join(" ")));
+  const apps = (data?.apps ?? []).filter((a) => offered(a) && cat !== COMMUNITY && (cat === "" || a.category === cat || (cat === MY_APPS && !!data?.installed[a.id])) && match([a.name, a.description, a.category, tr(a.description), tr(a.category)].join(" ")));
   const [removing, setRemoving] = useState<{ stack: string; name: string } | null>(null);
   const updates = useDockerUpdates();
   const update = useApplyUpdate();
@@ -184,8 +192,8 @@ export default function AppStore() {
     <div>
       <PageHeader title={tr("App Center")} subtitle={tr("Install self-hosted applications in one click")} icon={<AppWindow size={20} />} actions={<>
         <div className="relative"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" /><Input className="!w-60 !pl-9" placeholder={tr("Search for an app…")} value={search} onChange={(e) => setSearch(e.target.value)} /></div>
-        <Button icon={<Library size={15} />} onClick={() => setSources(true)}>{tr("Community catalogs")}</Button>
-        <Button icon={<Plus size={15} />} onClick={() => setAdding(true)}>{tr("Add a custom app")}</Button>
+        {(!simple || (community.data?.sources.length ?? 0) > 0) && <Button icon={<Library size={15} />} onClick={() => setSources(true)}>{tr("Community catalogs")}</Button>}
+        {(!simple || (data?.custom?.length ?? 0) > 0) && <Button icon={<Plus size={15} />} onClick={() => setAdding(true)}>{tr("Add a custom app")}</Button>}
       </>} />
       <DockerGuard>
         <UpdatesBar />

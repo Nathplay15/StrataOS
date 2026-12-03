@@ -4119,4 +4119,7 @@ export const serverTexts: [string, string][] = [
   ["btrfs filesystem resize {0}:max {1}", "btrfs filesystem resize {0}:max {1}"],
   ["btrfs replace start {0} {1} {2}", "btrfs replace start {0} {1} {2}"],
   ["Attention : la balance ne s'est pas terminée : {0}", "Warning: the balance did not finish: {0}"],
+  ["niveau d'interface invalide", "invalid interface level"],
+  ["Fonctions avancées affichées", "Advanced features shown"],
+  ["Fonctions avancées masquées (mode simple)", "Advanced features hidden (simple mode)"],
 ];

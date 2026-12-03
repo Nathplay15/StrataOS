@@ -34,6 +34,12 @@ Tip: turn on **notifications** right away (Settings → Notifications: email, Te
 
 Settings → **Console screen** turns this screen off ("StrataOS screen on the NAS display"), or only the recovery codes ("Administrator recovery codes from the screen").
 
+### Simple mode and advanced features
+
+A new NAS starts in **simple mode**: the desktop, the menus and the search keep to what a home NAS needs (Overview, Files, Photos, Media, shared links, Backup, App Center, shared folders, users, network, remote access, updates, settings, the security advisor, and in Storage Manager the volumes, disks, space analyzer and duplicates). The expert tools wait behind **Show advanced features** (account menu, or Settings, administrators only): Docker, virtual machines, the Multi-NAS console, high availability, RAID, ZFS, LVM, iSCSI, Ceph, storage trends, domain/LDAP, single sign-on, routines, scheduled tasks, antivirus, address blocking, services, file services (NFS, FTP, WebDAV, S3), UPS, power, hardware, surveillance, migration, cloud sync, video compression, logs and the terminal. In simple mode the App Center also leaves out its developer and monitoring apps (installed ones stay).
+
+Nothing you use disappears: a feature already in use (a virtual machine, a Docker container or stack you made yourself, an iSCSI target, a domain join, a cluster, a ZFS pool, a RAID array, a scheduled task you made, a routine…) stays in the menus in simple mode. A link or a bookmark to a hidden page still opens it, with a banner offering to show the advanced features. The setting is the same for everyone on the NAS. A NAS updated from an earlier version keeps every feature in sight.
+
 ### Finding things and personalizing the desktop
 
 **Desktop mode**: the address follows the window in front (for example `http://nas:7070/system/security` for the security advisor), so a reload, a bookmark or a link opens that window again at that page. Window sizes are remembered per app; a window made small on a small screen opens at its normal size on a much larger one. The desktop follows the light and dark themes (the sun or moon button of the taskbar). Large pages adapt their columns to the width of their window, not of the screen.

@@ -2,8 +2,9 @@ import { lazy, type ComponentType, type ReactNode } from "react";
 import {
   Bot, Activity, AppWindow, BookUser, ServerCog, ShieldCheck, CloudCog, FolderInput, FolderTree, BatteryCharging, DatabaseBackup, Boxes, CalendarClock, Container, Cpu, Database, FileText, FolderOpen, HardDrive, Layers, LayoutDashboard, Monitor as MonitorIcon, Network, Workflow, Package, RefreshCcw, Server, Settings, Share2, SlidersHorizontal, SquareTerminal, Users, Waypoints, Images as PhotosIcon, HardDriveUpload, Link2, Leaf, ShieldBan, LifeBuoy, PieChart, TrendingUp, Copy, Fan, Clapperboard, Cctv, Smartphone, KeySquare,
 } from "lucide-react";
-import type { Me } from "../lib/types";
+import type { Me, UIInfo } from "../lib/types";
 import { tr } from "../lib/i18n";
+import { assistantShown, shown, type Leveled } from "../lib/uilevel";
 
 const Dashboard = lazy(() => import("../pages/Dashboard"));
 const Disks = lazy(() => import("../pages/storage/Disks"));
@@ -58,7 +59,7 @@ const AssistantPage = lazy(() => import("../pages/Assistant"));
 
 type PageComponent = ComponentType<{ me: Me }>;
 
-export interface Section {
+export interface Section extends Leveled {
   id: string;
   label: string;
   icon: ReactNode;
@@ -67,7 +68,7 @@ export interface Section {
   path: string;
 }
 
-export interface AppDef {
+export interface AppDef extends Leveled {
   id: string;
   title: string;
   icon: ComponentType<{ size?: number; className?: string; strokeWidth?: number }>;
@@ -95,63 +96,76 @@ export const APPS: AppDef[] = [
     id: "storage", title: tr("Storage Manager"), icon: HardDrive, colors: ["#0ea5e9", "#2563eb"], admin: true, size: [1120, 760],
     sections: [
       { id: "volumes", label: tr("Volumes"), icon: <Database size={16} />, component: page(Volumes), path: "/storage/volumes" },
-      { id: "raid", label: "RAID", icon: <Layers size={16} />, component: page(Raid), path: "/storage/raid" },
-      { id: "zfs", label: "ZFS", icon: <Boxes size={16} />, component: page(Zfs), path: "/storage/zfs" },
-      { id: "lvm", label: "LVM", icon: <Server size={16} />, component: page(Lvm), path: "/storage/lvm" },
-      { id: "iscsi", label: "iSCSI", icon: <HardDriveUpload size={16} />, component: page(Iscsi), path: "/storage/iscsi" },
-      { id: "ceph", label: "Ceph", icon: <Network size={16} />, component: page(Ceph), path: "/storage/ceph" },
+      { id: "raid", label: "RAID", icon: <Layers size={16} />, component: page(Raid), path: "/storage/raid", level: "advanced" },
+      { id: "zfs", label: "ZFS", icon: <Boxes size={16} />, component: page(Zfs), path: "/storage/zfs", level: "advanced" },
+      { id: "lvm", label: "LVM", icon: <Server size={16} />, component: page(Lvm), path: "/storage/lvm", level: "advanced" },
+      { id: "iscsi", label: "iSCSI", icon: <HardDriveUpload size={16} />, component: page(Iscsi), path: "/storage/iscsi", level: "advanced" },
+      { id: "ceph", label: "Ceph", icon: <Network size={16} />, component: page(Ceph), path: "/storage/ceph", level: "advanced" },
       { id: "disks", label: tr("Disks"), icon: <HardDrive size={16} />, component: page(Disks), path: "/storage/disks" },
       { id: "analyzer", label: tr("Space analyzer"), icon: <PieChart size={16} />, component: page(SpaceAnalyzer), path: "/storage/analyzer" },
       { id: "duplicates", label: tr("Duplicates"), icon: <Copy size={16} />, component: page(Duplicates), path: "/storage/duplicates" },
-      { id: "trends", label: tr("Trends"), icon: <TrendingUp size={16} />, component: page(Trends), path: "/storage/trends" },
+      { id: "trends", label: tr("Trends"), icon: <TrendingUp size={16} />, component: page(Trends), path: "/storage/trends", level: "advanced" },
     ],
   },
   {
     id: "control", title: tr("Control Panel"), icon: SlidersHorizontal, colors: ["#64748b", "#334155"], admin: true, size: [1120, 760],
     sections: [
       { id: "shares", label: tr("Shared folders"), icon: <Share2 size={16} />, component: page(Shares), path: "/shares" },
-      { id: "fileservices", label: tr("File services"), icon: <FolderTree size={16} />, component: page(FileServicesPage), path: "/system/fileservices" },
+      { id: "fileservices", label: tr("File services"), icon: <FolderTree size={16} />, component: page(FileServicesPage), path: "/system/fileservices", level: "advanced" },
       { id: "users", label: tr("Users and groups"), icon: <Users size={16} />, component: UsersPage as PageComponent, path: "/users" },
-      { id: "directory", label: tr("Domain / LDAP"), icon: <BookUser size={16} />, component: page(DirectoryPage), path: "/system/directory" },
-      { id: "schedules", label: tr("Scheduled tasks"), icon: <CalendarClock size={16} />, component: page(Schedules), path: "/system/schedules" },
-      { id: "routines", label: tr("Routines"), icon: <Workflow size={16} />, component: page(Routines), path: "/system/routines" },
-      { id: "antivirus", label: tr("Antivirus"), icon: <ShieldCheck size={16} />, component: page(AntivirusPage), path: "/system/antivirus" },
-      { id: "guard", label: tr("Address blocking"), icon: <ShieldBan size={16} />, component: page(GuardPage), path: "/system/guard" },
+      { id: "directory", label: tr("Domain / LDAP"), icon: <BookUser size={16} />, component: page(DirectoryPage), path: "/system/directory", level: "advanced" },
+      { id: "schedules", label: tr("Scheduled tasks"), icon: <CalendarClock size={16} />, component: page(Schedules), path: "/system/schedules", level: "advanced" },
+      { id: "routines", label: tr("Routines"), icon: <Workflow size={16} />, component: page(Routines), path: "/system/routines", level: "advanced" },
+      { id: "antivirus", label: tr("Antivirus"), icon: <ShieldCheck size={16} />, component: page(AntivirusPage), path: "/system/antivirus", level: "advanced" },
+      { id: "guard", label: tr("Address blocking"), icon: <ShieldBan size={16} />, component: page(GuardPage), path: "/system/guard", level: "advanced" },
       { id: "security", label: tr("Security advisor"), icon: <ShieldCheck size={16} />, component: page(SecurityAdvisorPage), path: "/system/security" },
       { id: "network", label: tr("Network"), icon: <Network size={16} />, component: page(NetworkPage), path: "/system/network" },
       { id: "remote", label: tr("Remote access"), icon: <Waypoints size={16} />, component: page(RemotePage), path: "/system/remote" },
-      { id: "sso", label: tr("Single sign-on"), icon: <KeySquare size={16} />, component: page(SingleSignOn), path: "/system/sso" },
-      { id: "ha", label: tr("High availability"), icon: <ServerCog size={16} />, component: page(HAPage), path: "/system/ha" },
-      { id: "ups", label: tr("UPS"), icon: <BatteryCharging size={16} />, component: page(UPSPage), path: "/system/ups" },
-      { id: "energy", label: tr("Power"), icon: <Leaf size={16} />, component: page(EnergyPage), path: "/system/energy" },
-      { id: "hardware", label: tr("Hardware"), icon: <Fan size={16} />, component: page(HardwarePage), path: "/system/hardware" },
-      { id: "services", label: tr("Services"), icon: <Cpu size={16} />, component: page(Services), path: "/system/services" },
+      { id: "sso", label: tr("Single sign-on"), icon: <KeySquare size={16} />, component: page(SingleSignOn), path: "/system/sso", level: "advanced" },
+      { id: "ha", label: tr("High availability"), icon: <ServerCog size={16} />, component: page(HAPage), path: "/system/ha", level: "advanced" },
+      { id: "ups", label: tr("UPS"), icon: <BatteryCharging size={16} />, component: page(UPSPage), path: "/system/ups", level: "advanced" },
+      { id: "energy", label: tr("Power"), icon: <Leaf size={16} />, component: page(EnergyPage), path: "/system/energy", level: "advanced" },
+      { id: "hardware", label: tr("Hardware"), icon: <Fan size={16} />, component: page(HardwarePage), path: "/system/hardware", level: "advanced" },
+      { id: "services", label: tr("Services"), icon: <Cpu size={16} />, component: page(Services), path: "/system/services", level: "advanced" },
       { id: "updates", label: tr("Updates"), icon: <RefreshCcw size={16} />, component: page(Updates), path: "/system/updates" },
       { id: "settings", label: tr("Settings"), icon: <Settings size={16} />, component: page(SettingsPage), path: "/system/settings" },
     ],
   },
   { id: "backup", title: tr("Backup"), icon: DatabaseBackup, colors: ["#14b8a6", "#0d9488"], admin: true, size: [1040, 720], component: page(Backups), path: "/backup" },
-  { id: "migration", title: tr("Migration"), icon: FolderInput, colors: ["#6366f1", "#4f46e5"], admin: true, size: [1040, 720], component: page(Migration), path: "/migration" },
-  { id: "cloudsync", title: tr("Cloud sync"), icon: CloudCog, colors: ["#38bdf8", "#0ea5e9"], admin: true, size: [1040, 720], component: page(CloudSync), path: "/cloudsync" },
+  { id: "migration", title: tr("Migration"), icon: FolderInput, colors: ["#6366f1", "#4f46e5"], admin: true, size: [1040, 720], component: page(Migration), path: "/migration", level: "advanced" },
+  { id: "cloudsync", title: tr("Cloud sync"), icon: CloudCog, colors: ["#38bdf8", "#0ea5e9"], admin: true, size: [1040, 720], component: page(CloudSync), path: "/cloudsync", level: "advanced" },
   { id: "appcenter", title: tr("App Center"), icon: AppWindow, colors: ["#ec4899", "#f43f5e"], admin: true, size: [1120, 760], component: page(AppStore), path: "/apps" },
   {
-    id: "docker", title: tr("Docker"), icon: Container, colors: ["#06b6d4", "#0284c7"], admin: true, size: [1120, 720],
+    id: "docker", title: tr("Docker"), icon: Container, colors: ["#06b6d4", "#0284c7"], admin: true, size: [1120, 720], level: "advanced",
     sections: [
-      { id: "containers", label: tr("Containers"), icon: <Container size={16} />, component: page(Containers), path: "/docker/containers" },
-      { id: "stacks", label: tr("Compose stacks"), icon: <Package size={16} />, component: page(Stacks), path: "/docker/stacks" },
-      { id: "images", label: tr("Images and networks"), icon: <Layers size={16} />, component: page(Images), path: "/docker/images" },
+      { id: "containers", label: tr("Containers"), icon: <Container size={16} />, component: page(Containers), path: "/docker/containers", level: "advanced", feature: "docker" },
+      { id: "stacks", label: tr("Compose stacks"), icon: <Package size={16} />, component: page(Stacks), path: "/docker/stacks", level: "advanced", feature: "docker" },
+      { id: "images", label: tr("Images and networks"), icon: <Layers size={16} />, component: page(Images), path: "/docker/images", level: "advanced", feature: "docker" },
     ],
   },
-  { id: "surveillance", title: tr("Surveillance"), icon: Cctv, colors: ["#f87171", "#b91c1c"], admin: true, size: [1120, 760], component: page(SurveillancePage), path: "/surveillance" },
-  { id: "vms", title: tr("Virtual machines"), icon: MonitorIcon, colors: ["#8b5cf6", "#6d28d9"], admin: true, size: [1080, 720], component: page(VirtualMachines), path: "/vms" },
+  { id: "surveillance", title: tr("Surveillance"), icon: Cctv, colors: ["#f87171", "#b91c1c"], admin: true, size: [1120, 760], component: page(SurveillancePage), path: "/surveillance", level: "advanced" },
+  { id: "vms", title: tr("Virtual machines"), icon: MonitorIcon, colors: ["#8b5cf6", "#6d28d9"], admin: true, size: [1080, 720], component: page(VirtualMachines), path: "/vms", level: "advanced" },
   { id: "help", title: tr("Help"), icon: LifeBuoy, colors: ["#a3e635", "#16a34a"], admin: false, size: [900, 760], component: page(HelpPage), path: "/help" },
-  { id: "fleet", title: tr("Multi-NAS Console"), icon: Network, colors: ["#38bdf8", "#6366f1"], admin: true, size: [1120, 760], component: page(FleetPage), path: "/fleet" },
+  { id: "fleet", title: tr("Multi-NAS Console"), icon: Network, colors: ["#38bdf8", "#6366f1"], admin: true, size: [1120, 760], component: page(FleetPage), path: "/fleet", level: "advanced" },
   { id: "monitor", title: tr("Resource Monitor"), icon: Activity, colors: ["#22c55e", "#059669"], admin: true, size: [1040, 720], component: page(Monitor), path: "/system/monitor" },
-  { id: "logs", title: tr("Logs"), icon: FileText, colors: ["#a855f7", "#7c3aed"], admin: true, size: [1040, 680], component: page(Logs), path: "/system/logs" },
-  { id: "terminal", title: tr("Terminal"), icon: SquareTerminal, colors: ["#334155", "#0f172a"], admin: true, size: [900, 560], component: page(TerminalPage), path: "/system/terminal" },
+  { id: "logs", title: tr("Logs"), icon: FileText, colors: ["#a855f7", "#7c3aed"], admin: true, size: [1040, 680], component: page(Logs), path: "/system/logs", level: "advanced" },
+  { id: "terminal", title: tr("Terminal"), icon: SquareTerminal, colors: ["#334155", "#0f172a"], admin: true, size: [900, 560], component: page(TerminalPage), path: "/system/terminal", level: "advanced" },
 ];
 
 export const appById = (id: string) => APPS.find((a) => a.id === id);
+
+/** The apps shown to this user at the NAS's interface level, with their shown sections. */
+export function appsFor(ui: UIInfo, admin: boolean): AppDef[] {
+  return APPS.filter((a) => (!a.admin || admin) && (a.id !== "assistant" || assistantShown(ui, admin)) && shown(ui, a))
+    .map((a) => (a.sections ? { ...a, sections: a.sections.filter((x) => shown(ui, x)) } : a));
+}
+
+/** An app (or one of its sections) hidden by simple mode: opened from a link, it says so. */
+export function hiddenBySimpleMode(ui: UIInfo, app: AppDef, section?: string): boolean {
+  if (!shown(ui, app)) return true;
+  const sec = app.sections?.find((x) => x.id === section);
+  return !!sec && !shown(ui, sec);
+}
 
 /** Finds the app (and section) behind a classic route, to open links as windows. */
 export function appForPath(path: string): { app: AppDef; section?: string } | undefined {

@@ -426,7 +426,7 @@ func (s *Server) passkeyRoutes() {
 		s.setCookie(w, r, s.sessions.create(u.Username, u.Role, ip, ttl), ttl)
 		s.recordLogin(r, u.Username, true, "passkey")
 		s.store.Log("info", "auth", u.Username, "Signed in with a passkey from "+ip)
-		writeJSON(w, http.StatusOK, meResp{Username: u.Username, FullName: u.FullName, Role: u.Role, TwoFactor: hasSecondFactor(&u), Setup: s.setupFor(u.Role)})
+		writeJSON(w, http.StatusOK, meResp{Username: u.Username, FullName: u.FullName, Role: u.Role, TwoFactor: hasSecondFactor(&u), Setup: s.setupFor(u.Role), UI: s.uiFor(u.Role)})
 	}))
 
 	s.user("GET /api/me/passkeys", func(r *http.Request) (any, error) {

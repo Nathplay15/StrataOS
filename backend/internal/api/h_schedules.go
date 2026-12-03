@@ -358,7 +358,7 @@ func (s *Server) scheduleRoutes() {
 					continue
 				}
 				c := sc
-				c.ID, c.Enabled, c.CreatedAt, c.History = shortID(), true, time.Now(), []store.ScheduleRun{}
+				c.ID, c.Enabled, c.Recommended, c.CreatedAt, c.History = shortID(), true, true, time.Now(), []store.ScheduleRun{}
 				st.Schedules = append(st.Schedules, &c)
 				created++
 			}

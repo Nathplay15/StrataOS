@@ -53,6 +53,8 @@ check "wizard step kept" "$(c PUT /api/setup/progress -d '{"step":3,"volumePath"
 check "wizard postponed" "$(c PUT /api/setup/progress -d '{"postponed":true}' >/dev/null; c GET /api/me | py 'print(d["setup"].get("postponed"))')" "True"
 check "wizard progress is for administrators" "$(curl -s -X PUT -H 'X-Strata: 1' $B/api/setup/progress -d '{"done":true}' -o /dev/null -w '%{http_code}')" "401"
 check "wizard finished" "$(c PUT /api/setup/progress -d '{"postponed":false,"step":5,"done":true}' >/dev/null; c GET /api/me | py 'print("setup" in d)')" "False"
+# A new NAS starts in simple mode (an upgraded one keeps every feature: vm/upgrade-test.sh).
+check "new NAS in simple mode" "$(c GET /api/ui | py 'print(d["level"], d["assistant"])') $(c GET /api/me | py 'print(d["ui"]["level"])')" "simple False simple"
 check "bad password rejected" "$(curl -s -X POST -H 'X-Strata: 1' $B/api/login -d "{\"username\":\"$ADMIN_USER\",\"password\":\"wrong\"}")" "invalid"
 check "cross-origin write rejected" "$(curl -s -b "$J" -X POST -H 'Origin: http://evil.test' $B/api/groups -d '{"name":"x"}')" "cross-origin"
 check "disks detected" "$(c GET /api/storage/disks | py 'print(sum(1 for x in d if x["usage"]=="free" and not x["serial"].startswith("STRATA-VD-1")))')" "9"
@@ -675,6 +677,7 @@ check "back to DHCP" "$(netconfirm "$(netapply "{\"interfaces\":[{\"name\":\"$IF
 
 section "Scheduled tasks"
 check "recommended plan" "$(c POST /api/schedules/defaults)" '"created":'
+check "recommended plan marked" "$(c GET /api/schedules | py 'print([s.get("recommended") for s in d if s["name"] == "Short SMART test"])')" "[True]"
 VID=$(c GET /api/storage/volumes | py 'print([v["id"] for v in d if v["name"]=="fast"][0])')
 SID=$(c POST /api/schedules -d "{\"name\":\"t\",\"type\":\"snapshot\",\"cron\":\"0 * * * *\",\"enabled\":true,\"targetKind\":\"btrfs\",\"target\":\"$VID\",\"keepCount\":2}" | py 'print(d["id"])')
 for _ in 1 2 3; do job "$(c POST /api/schedules/$SID/run)" >/dev/null; sleep 1.1; done

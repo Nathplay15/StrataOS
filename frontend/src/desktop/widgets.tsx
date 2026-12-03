@@ -12,6 +12,7 @@ import { usePrefs, useSavePrefs } from "../lib/appearance";
 import { useWM } from "./wm";
 import { ADMIN_WIDGETS, WIDGET_IDS, dropWidget, moveWidget, shownWidgets, toggleWidget, type WidgetId } from "./widgetList";
 import { fetchStats } from "../lib/stats";
+import { shown, useUILevel } from "../lib/uilevel";
 
 // Side panel of the desktop mode: widgets chosen and ordered by each user
 // (kept on the NAS with the icon layout). A widget only polls while it is on
@@ -98,6 +99,8 @@ function WidgetBody({ id, me, ov, live }: { id: WidgetId; me: Me; ov?: Overview;
   const backups = useQuery({ queryKey: ["backups"], queryFn: () => api.get<BackupView[]>("/api/backups"), refetchInterval: poll(30000), enabled: live && admin && id === "backups", retry: false });
   const disks = useQuery({ queryKey: ["disks"], queryFn: () => api.get<Disk[]>("/api/storage/disks"), refetchInterval: poll(60000), enabled: live && admin && id === "temps", retry: false });
   const ovQ = { isLoading: !ov, error: null, data: ov };
+  // Simple mode without Docker in use: the applications are the App Center's.
+  const dockerShown = shown(useUILevel(me), { level: "advanced", feature: "docker" });
   const last = stats.data?.history.at(-1);
 
   switch (id) {
@@ -156,7 +159,7 @@ function WidgetBody({ id, me, ov, live }: { id: WidgetId; me: Me; ov?: Overview;
       );
     case "apps":
       return (
-        <Frame title={WIDGET_LABELS.apps} onClick={() => wm.open("docker", "containers")}>
+        <Frame title={WIDGET_LABELS.apps} onClick={() => (dockerShown ? wm.open("docker", "containers") : wm.open("appcenter"))}>
           <State q={ovQ}>{() => <div className="text-[13px]"><b className="text-[20px]">{ov!.containers.running}</b> <span className="text-dk-fg/70">/ {ov!.containers.total} {" "}{tr("active containers")}</span></div>}</State>
         </Frame>
       );
