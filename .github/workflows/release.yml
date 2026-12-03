@@ -31,7 +31,9 @@ env:
 
 jobs:
   release:
-    runs-on: ubuntu-26.04
+    # 24.04 for now: the Raspberry Pi image step failed on 26.04 (apt exit 100,
+    # 0.15.5); move once the image tools are checked there.
+    runs-on: ubuntu-24.04
     timeout-minutes: 120
     # The workflow's permissions plus the two the provenance attestation
     # needs (job permissions replace the workflow's, they do not add to them).
