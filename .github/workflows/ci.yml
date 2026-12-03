@@ -224,8 +224,10 @@ jobs:
             exit 0
           fi
           sed 's/\x1b\[[0-9;]*m//g' "$log" | grep -E "passed, [0-9]+ failed" | tail -1 | sed 's/^/::error title=Result::/'
-          # Each failed check with its section and the line after it (expected/got).
-          sed 's/\x1b\[[0-9;]*m//g' "$log" | awk '/^== /{sec=$0} /✘/{getline nxt; print sec " | " $0 " | " nxt}' | head -40 | while IFS= read -r l; do echo "::error title=Failed check::$l"; done
+          # Every failed check with its section and the line after it
+          # (expected/got), in one annotation: GitHub shows ten per step.
+          sed 's/\x1b\[[0-9;]*m//g' "$log" | awk '/^== /{sec=$0} /✘/{getline nxt; print sec " | " $0 " | " nxt}' | head -150 |
+            cut -c1-400 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}' | sed 's/^/::error title=Failed checks::/'; echo
 
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
