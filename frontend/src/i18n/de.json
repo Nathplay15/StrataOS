@@ -5658,5 +5658,18 @@
  "This address carries no sign-in code: copy it after signing in, from the page that does not load.": "Diese Adresse enthält keinen Anmeldecode: Kopieren Sie sie nach der Anmeldung von der Seite, die nicht lädt.",
  "This is not an address: copy the whole line of the address bar, starting with http://localhost:1455/": "Das ist keine Adresse: Kopieren Sie die ganze Zeile der Adressleiste, beginnend mit http://localhost:1455/",
  "Type this code there:": "Geben Sie dort diesen Code ein:",
- "Waiting for the approval…": "Warten auf die Zustimmung…"
+ "Waiting for the approval…": "Warten auf die Zustimmung…",
+ "Address of the app as typed in the browser": "Adresse der App, wie sie im Browser eingegeben wird",
+ "Administrator name": "Name des Administrators",
+ "Administrator password": "Passwort des Administrators",
+ "Handy tools for developers and admins in the browser: encoders, converters, generators.": "Praktische Werkzeuge für Entwickler und Admins im Browser: Encoder, Konverter, Generatoren.",
+ "Lightweight Git forge: repositories, issues, pull requests and CI, a community fork of Gitea.": "Leichtgewichtige Git-Plattform: Repositories, Issues, Pull-Requests und CI, ein Community-Fork von Gitea.",
+ "Media server for movies, series, music and live TV, with apps for every device.": "Medienserver für Filme, Serien, Musik und Live-TV, mit Apps für jedes Gerät.",
+ "Minimal bookmark manager with tags, search and browser extensions.": "Minimalistischer Lesezeichen-Manager mit Tags, Suche und Browser-Erweiterungen.",
+ "Personal finance manager: accounts, budgets, categories and reports.": "Verwaltung persönlicher Finanzen: Konten, Budgets, Kategorien und Berichte.",
+ "RSS and Atom feed reader, with mobile apps through its API.": "RSS- und Atom-Feedreader, mit mobilen Apps über seine API.",
+ "Requests for movies and series, for Plex.": "Wünsche für Filme und Serien, für Plex.",
+ "Save web articles to read them later, without distractions (first sign-in: wallabag / wallabag, to change).": "Webartikel speichern und später ohne Ablenkung lesen (erste Anmeldung: wallabag / wallabag, bitte ändern).",
+ "Add these lines to the environment of the Linkding service (Compose stacks → edit), then redeploy:": "Fügen Sie diese Zeilen der Umgebung des Linkding-Dienstes hinzu (Compose-Stacks → bearbeiten) und stellen Sie ihn neu bereit:",
+ "In Forgejo: Site administration → Identity & access → Authentication sources → Add authentication source:": "In Forgejo: Website-Administration → Identität & Zugriff → Authentifizierungsquellen → Authentifizierungsquelle hinzufügen:"
 }

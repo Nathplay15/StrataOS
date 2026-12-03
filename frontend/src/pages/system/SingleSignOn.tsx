@@ -107,6 +107,16 @@ function AppSteps({ app, s, secret }: { app: string; s: ManualSettings; secret?:
         <p>{tr("In Gitea: Site administration → Identity & access → Authentication sources → Add authentication source:")}</p>
         {pre(`Authentication type: OAuth2\nAuthentication name: StrataOS   (exactly: it is part of the return address)\nOAuth2 provider: OpenID Connect\nClient ID (key): ${s.clientId}\nClient secret: ${sec}\nOpenID Connect auto discovery URL: ${s.discovery}\nAdditional scopes: groups`)}
       </div>;
+    case "forgejo":
+      return <div className="space-y-2 text-[13px]">
+        <p>{tr("In Forgejo: Site administration → Identity & access → Authentication sources → Add authentication source:")}</p>
+        {pre(`Authentication type: OAuth2\nAuthentication name: StrataOS   (exactly: it is part of the return address)\nOAuth2 provider: OpenID Connect\nClient ID (key): ${s.clientId}\nClient secret: ${sec}\nOpenID Connect auto discovery URL: ${s.discovery}\nAdditional scopes: groups`)}
+      </div>;
+    case "linkding":
+      return <div className="space-y-2 text-[13px]">
+        <p>{tr("Add these lines to the environment of the Linkding service (Compose stacks → edit), then redeploy:")}</p>
+        {pre(`- LD_ENABLE_OIDC=True\n- OIDC_OP_AUTHORIZATION_ENDPOINT=${s.authorization}\n- OIDC_OP_TOKEN_ENDPOINT=${s.token}\n- OIDC_OP_USER_ENDPOINT=${s.userinfo}\n- OIDC_OP_JWKS_ENDPOINT=${s.jwks}\n- OIDC_RP_CLIENT_ID=${s.clientId}\n- OIDC_RP_CLIENT_SECRET=${sec}\n- OIDC_RP_SIGN_ALGO=RS256`)}
+      </div>;
     case "mealie":
       return <div className="space-y-2 text-[13px]">
         <p>{tr("Add these lines to the environment of the Mealie service (Compose stacks → edit), then redeploy:")}</p>

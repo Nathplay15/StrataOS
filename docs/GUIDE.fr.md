@@ -312,7 +312,7 @@ Tout ce qui est publié sur Internet est accessible à tous : gardez la connexio
 
 ## 14. Applications
 
-L'**App Center** installe en un clic des applications prêtes dans Docker : médias (Jellyfin, Audiobookshelf, Kavita…), photos (Immich), domotique (Home Assistant, Node-RED, Mosquitto, Zigbee2MQTT), productivité (Nextcloud, OnlyOffice Docs, Actual Budget, Memos, Linkwarden, Vikunja), IA locale (Ollama, Open WebUI), supervision (Netdata, Dozzle, Speedtest Tracker) et bien d'autres. Leurs mises à jour peuvent être programmées.
+L'**App Center** installe en un clic des applications prêtes dans Docker : médias (Jellyfin, Emby, Audiobookshelf, Kavita…), photos (Immich), domotique (Home Assistant, Node-RED, Mosquitto, Zigbee2MQTT), productivité (Nextcloud, OnlyOffice Docs, Actual Budget, Memos, Linkwarden, Vikunja, Firefly III, FreshRSS, Wallabag, Linkding), développement (Forgejo, Gitea, IT-Tools), IA locale (Ollama, Open WebUI), supervision (Netdata, Dozzle, Speedtest Tracker) et bien d'autres. Leurs mises à jour peuvent être programmées.
 
 **Mes apps** liste ce que vous avez installé. Vous pouvez aussi « Ajouter une app personnalisée » à partir de votre propre fichier compose, ou ajouter une stack Compose existante à Mes apps pour lui donner une icône et un bouton Ouvrir. N'utilisez que des fichiers compose de confiance : les conteneurs s'exécutent avec les droits que vous leur donnez.
 

@@ -91,6 +91,9 @@ var ssoCatalog = []ssoSupport{
 	{App: "nextcloud", Method: "oidc", Redirects: []string{"/apps/user_oidc/code", "/index.php/apps/user_oidc/code"}},
 	{App: "immich", Method: "oidc", Redirects: []string{"/auth/login", "/user-settings", "app.immich:///oauth-callback"}},
 	{App: "gitea", Method: "oidc", Redirects: []string{"/user/oauth2/StrataOS/callback"}},
+	{App: "forgejo", Method: "oidc", Redirects: []string{"/user/oauth2/StrataOS/callback"}},
+	// Linkding: LD_ENABLE_OIDC=True and the OIDC_* variables of its docs.
+	{App: "linkding", Method: "oidc", Redirects: []string{"/oidc/callback/"}},
 	{App: "mealie", Method: "oidc", Redirects: []string{"/login"}, PostLogout: "/login", PKCE: true},
 }
 

@@ -5658,5 +5658,18 @@
  "This address carries no sign-in code: copy it after signing in, from the page that does not load.": "此地址不含登录代码：请在登录后，从无法加载的页面复制。",
  "This is not an address: copy the whole line of the address bar, starting with http://localhost:1455/": "这不是地址：请复制地址栏的整行内容，以 http://localhost:1455/ 开头",
  "Type this code there:": "在那里输入此代码：",
- "Waiting for the approval…": "正在等待批准…"
+ "Waiting for the approval…": "正在等待批准…",
+ "Address of the app as typed in the browser": "在浏览器中输入的应用地址",
+ "Administrator name": "管理员名称",
+ "Administrator password": "管理员密码",
+ "Handy tools for developers and admins in the browser: encoders, converters, generators.": "浏览器中供开发者和管理员使用的实用工具：编码器、转换器、生成器。",
+ "Lightweight Git forge: repositories, issues, pull requests and CI, a community fork of Gitea.": "轻量级 Git 代码托管：仓库、问题、合并请求和 CI，Gitea 的社区分支。",
+ "Media server for movies, series, music and live TV, with apps for every device.": "适用于电影、剧集、音乐和直播电视的媒体服务器，各种设备均有应用。",
+ "Minimal bookmark manager with tags, search and browser extensions.": "极简书签管理器，支持标签、搜索和浏览器扩展。",
+ "Personal finance manager: accounts, budgets, categories and reports.": "个人财务管理：账户、预算、分类和报表。",
+ "RSS and Atom feed reader, with mobile apps through its API.": "RSS 和 Atom 订阅阅读器，可通过其 API 使用移动应用。",
+ "Requests for movies and series, for Plex.": "为 Plex 请求电影和剧集。",
+ "Save web articles to read them later, without distractions (first sign-in: wallabag / wallabag, to change).": "保存网页文章以便稍后无干扰地阅读（首次登录：wallabag / wallabag，请修改）。",
+ "Add these lines to the environment of the Linkding service (Compose stacks → edit), then redeploy:": "将以下几行添加到 Linkding 服务的环境中（Compose 堆栈 → 编辑），然后重新部署：",
+ "In Forgejo: Site administration → Identity & access → Authentication sources → Add authentication source:": "在 Forgejo 中：站点管理 → 身份与访问 → 认证源 → 添加认证源："
 }

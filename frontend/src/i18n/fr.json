@@ -5658,5 +5658,18 @@
  "This address carries no sign-in code: copy it after signing in, from the page that does not load.": "Cette adresse ne contient pas de code de connexion : copiez-la après la connexion, depuis la page qui ne se charge pas.",
  "This is not an address: copy the whole line of the address bar, starting with http://localhost:1455/": "Ce n'est pas une adresse : copiez toute la ligne de la barre d'adresse, qui commence par http://localhost:1455/",
  "Type this code there:": "Saisissez-y ce code :",
- "Waiting for the approval…": "En attente de l'approbation…"
+ "Waiting for the approval…": "En attente de l'approbation…",
+ "Address of the app as typed in the browser": "Adresse de l'application telle que tapée dans le navigateur",
+ "Administrator name": "Nom de l'administrateur",
+ "Administrator password": "Mot de passe de l'administrateur",
+ "Handy tools for developers and admins in the browser: encoders, converters, generators.": "Outils pratiques pour développeurs et administrateurs dans le navigateur : encodeurs, convertisseurs, générateurs.",
+ "Lightweight Git forge: repositories, issues, pull requests and CI, a community fork of Gitea.": "Forge Git légère : dépôts, tickets, demandes de fusion et CI, un fork communautaire de Gitea.",
+ "Media server for movies, series, music and live TV, with apps for every device.": "Serveur multimédia pour films, séries, musique et TV en direct, avec des applications pour chaque appareil.",
+ "Minimal bookmark manager with tags, search and browser extensions.": "Gestionnaire de favoris minimaliste avec étiquettes, recherche et extensions de navigateur.",
+ "Personal finance manager: accounts, budgets, categories and reports.": "Gestionnaire de finances personnelles : comptes, budgets, catégories et rapports.",
+ "RSS and Atom feed reader, with mobile apps through its API.": "Lecteur de flux RSS et Atom, avec des applications mobiles grâce à son API.",
+ "Requests for movies and series, for Plex.": "Demandes de films et de séries, pour Plex.",
+ "Save web articles to read them later, without distractions (first sign-in: wallabag / wallabag, to change).": "Enregistrez des articles web pour les lire plus tard, sans distractions (première connexion : wallabag / wallabag, à changer).",
+ "Add these lines to the environment of the Linkding service (Compose stacks → edit), then redeploy:": "Ajoutez ces lignes à l'environnement du service Linkding (Piles Compose → modifier), puis redéployez :",
+ "In Forgejo: Site administration → Identity & access → Authentication sources → Add authentication source:": "Dans Forgejo : Administration du site → Identité et accès → Sources d'authentification → Ajouter une source d'authentification :"
 }
