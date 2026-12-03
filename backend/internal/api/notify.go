@@ -131,6 +131,9 @@ func (s *Server) volumeSummaries(raids []storage.RaidArray, pools []storage.ZPoo
 		if len(devices) == 0 {
 			devices = v.Devices
 		}
+		if v.FSType == "btrfs" && btrfsMissingOf(v, btrfsList()) != nil {
+			vs.Health = "degraded"
+		}
 		for _, r := range raids {
 			for _, d := range devices {
 				if d == r.Device || strings.HasSuffix(d, "/"+r.Label) || strings.HasSuffix(d, "/"+r.Name) {
@@ -175,6 +178,7 @@ func (s *Server) alerts(raids []storage.RaidArray, pools []storage.ZPool, vols [
 		}
 	}
 	out = append(out, st...)
+	out = append(out, s.btrfsAlerts()...)
 	return append(out, s.resourceAlerts()...)
 }
 
@@ -346,6 +350,8 @@ func (s *Server) healthWatcher() {
 			}
 		}
 		s.diskAlerts.Store(&weak)
+		forgetBtrfsList()
+		s.rememberBtrfsMembers(btrfsList())
 		s.recordHealthHistory(vols)
 		s.recordShareUsage(asleep)
 		if w := energy.PowerNow(); w > 0 { // consumption history, when the hardware reports it
@@ -380,9 +386,10 @@ func (s *Server) healthWatcher() {
 		}
 	}
 	time.Sleep(30 * time.Second)
-	// First pass after boot: recover storage, then regenerate Samba/NFS config so an
-	// upgraded StrataOS applies its current templates.
-	s.recoverStorage()
+	// First pass after boot: recover storage (a Btrfs volume missing a disk is
+	// mounted degraded only here, right after the machine started), then
+	// regenerate Samba/NFS config so an upgraded StrataOS applies its current templates.
+	s.recoverStorageAt(true)
 	s.checkMissingAccounts()
 	s.reapplySharePermissions()
 	_ = s.applyShares()

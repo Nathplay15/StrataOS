@@ -26,6 +26,8 @@ type volumeView struct {
 	Usage   storage.Usage `json:"usage"`
 	Shares  []string      `json:"shares"`
 	Health  string        `json:"health"`
+	// Missing: a Btrfs volume on several disks with one of them gone.
+	Missing *volMissing `json:"missing,omitempty"`
 }
 
 func (s *Server) storageRoutes() {
@@ -267,7 +269,11 @@ func (s *Server) storageRoutes() {
 			}
 		})
 		out := []volumeView{}
+		var bl []storage.BtrfsFS
 		for _, v := range vols {
+			if v.FSType == "btrfs" && bl == nil {
+				bl = btrfsList()
+			}
 			if live := storage.DevicesByUUID(v.UUID); len(live) > 0 {
 				v.Devices = live
 			}
@@ -287,7 +293,21 @@ func (s *Server) storageRoutes() {
 					}
 				}
 			}
+			if vv.Missing = btrfsMissingOf(v, bl); vv.Missing != nil {
+				vv.Health = "degraded"
+			}
 			out = append(out, vv)
+		}
+		// A new multi-disk Btrfs volume: record its disks now (the health
+		// watcher does it every 5 minutes), to name one that goes missing.
+	remember:
+		for _, f := range bl {
+			for _, v := range vols {
+				if strings.EqualFold(f.UUID, v.UUID) && f.Total > 1 && f.Missing == 0 && len(v.Members) != f.Total {
+					s.rememberBtrfsMembers(bl)
+					break remember
+				}
+			}
 		}
 		return out, nil
 	})
@@ -387,6 +407,27 @@ func (s *Server) storageRoutes() {
 		}
 		if cv, ok := s.cephVolumeOf(v.ID); ok {
 			return nil, s.cephMountVolume(r.Context(), *v, cv)
+		}
+		var req struct {
+			// Degraded: mount a Btrfs volume with a missing disk.
+			Degraded bool `json:"degraded"`
+		}
+		if err := decode(r, &req); err != nil {
+			return nil, err
+		}
+		if v.FSType == "btrfs" {
+			forgetBtrfsList()
+			if m := btrfsMissingOf(*v, btrfsList()); m != nil {
+				if !req.Degraded || !m.CanMount {
+					return nil, btrfsMissingErr(*v, m)
+				}
+				if err := storage.BtrfsMountDegraded(v.UUID, v.MountPoint); err != nil {
+					return nil, err
+				}
+				forgetBtrfsList()
+				s.audit(r, "storage", fmt.Sprintf("Volume %s mounted in degraded mode (%s missing)", v.Name, missingNames(m)))
+				return nil, nil
+			}
 		}
 		_, _, _, err = storage.MountExisting(v.Name, storage.FindByUUID(v.UUID))
 		return nil, err

@@ -151,6 +151,23 @@ export interface Volume {
   usage: Usage;
   shares: string[];
   health: string;
+  /** A Btrfs volume on several disks with one of them gone (api/btrfs_missing.go). */
+  missing?: VolumeMissing;
+}
+
+export interface VolumeMissing {
+  missing: number;
+  total: number;
+  /** What is known of the missing disks (recorded while they were there). */
+  disks: { devid: number; serial?: string; model?: string; size?: number }[];
+  profile?: string;
+  /** Devices the profile can lose (-1: unknown). */
+  tolerates: number;
+  /** A degraded mount can work. */
+  canMount: boolean;
+  mounted: boolean;
+  /** Group of the replacement wizard. */
+  group: string;
 }
 
 export interface BtrfsInfo {

@@ -136,9 +136,20 @@ type Volume struct {
 	UUID       string   `json:"uuid"`
 	MountPoint string   `json:"mountPoint"`
 	Profile    string   `json:"profile,omitempty"` // btrfs data profile
+	// Members: the disks of a Btrfs volume on several devices, recorded
+	// while all are present, to name a missing one by its serial number.
+	Members []VolumeMember `json:"members,omitempty"`
 	// ManagedVG: the volume sits on an LVM group StrataOS made for it (SSD cache).
 	ManagedVG string    `json:"managedVg,omitempty"`
 	CreatedAt time.Time `json:"createdAt"`
+}
+
+// VolumeMember is a device of a Btrfs volume as last seen.
+type VolumeMember struct {
+	Devid  int    `json:"devid"`
+	Serial string `json:"serial,omitempty"`
+	Model  string `json:"model,omitempty"`
+	Size   int64  `json:"size,omitempty"`
 }
 
 type Event struct {

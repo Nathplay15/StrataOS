@@ -18,7 +18,11 @@ var recoverMu sync.Mutex
 // it starts inactive RAID arrays degraded when enough members remain, mounts
 // volumes whose filesystem is present but not mounted, and restarts NFS when it
 // failed because an exported folder was missing at boot.
-func (s *Server) recoverStorage() {
+func (s *Server) recoverStorage() { s.recoverStorageAt(false) }
+
+// recoverStorageAt is recoverStorage; boot: the first pass after the
+// daemon started, which may also mount a Btrfs volume degraded.
+func (s *Server) recoverStorageAt(boot bool) {
 	recoverMu.Lock()
 	defer recoverMu.Unlock()
 	changed := false
@@ -68,6 +72,12 @@ func (s *Server) recoverStorage() {
 			_, err = sys.Run("systemctl", "start", strings.TrimSpace(unit))
 		}
 		if err != nil {
+			// A Btrfs volume with a missing disk: mounted degraded at boot
+			// when its profile keeps a copy elsewhere (btrfs_missing.go).
+			if boot && v.FSType == "btrfs" && systemJustBooted() && s.mountDegradedAtBoot(v) {
+				changed = true
+				continue
+			}
 			slog.Warn("recovery mount failed", "volume", v.Name, "err", err)
 			continue
 		}

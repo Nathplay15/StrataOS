@@ -3,19 +3,20 @@ import { useQuery } from "@tanstack/react-query";
 import { Activity, Eraser, FlaskConical, HardDrive, Replace, Thermometer } from "lucide-react";
 import { api, q } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
-import type { Disk, SmartInfo } from "../../lib/types";
+import type { Disk, SmartInfo, Volume } from "../../lib/types";
 import { bytes } from "../../lib/format";
 import { useUI, Badge, Button, Card, Empty, ErrorBox, Modal, Notice, PageHeader, Spinner, Tabs } from "../../components/ui";
 import { SmartHistory, useSsdWear, WearLine } from "../../components/DiskHealth";
 import { tr, locale, srv } from "../../lib/i18n";
 import { BurnInBadge, BurnInModal, useBurnIns } from "./BurnIn";
 import { ReplaceBanner, ReplaceWizard, type ReplaceSel } from "./ReplaceDisk";
+import { missingDiskNames } from "./Volumes";
 import { useIntent } from "../../lib/intent";
 import { SystemDiskCard, useSysDisk } from "./SystemDisk";
 
 // Disks that belong to a redundancy group: the replacement wizard applies
 // (to a system disk only when the system is mirrored).
-const replaceable = (d: Disk, mirrored: boolean) => (d.system ? mirrored : ["raid", "zfs", "lvm"].includes(d.usage ?? ""));
+const replaceable = (d: Disk, mirrored: boolean) => (d.system ? mirrored : ["raid", "zfs", "lvm", "btrfs"].includes(d.usage ?? ""));
 
 const usageLabel: Record<string, [string, "neutral" | "ok" | "warn" | "danger" | "accent"]> = {
   free: [tr("Free"), "ok"],
@@ -138,6 +139,7 @@ export default function Disks() {
       <PageHeader title={tr("Disks")} subtitle={tr("Detected physical disks and their health status")} icon={<HardDrive size={20} />} />
       <ErrorBox error={error} />
       <ReplaceBanner onOpen={setReplaceId} />
+      <MissingDisks onReplace={setReplace} />
       <SystemDiskCard />
       {isLoading ? <Spinner /> : !data?.length ? <Empty icon={<HardDrive />} title={tr("No disks detected")} /> : (
         <div className="@container"><div className="grid gap-4 @2xl:grid-cols-2 @4xl:grid-cols-3">
@@ -219,6 +221,29 @@ export default function Disks() {
       <SmartModal disk={smart} onClose={() => setSmart(null)} onReplace={(d) => { setSmart(null); setReplace({ disk: d.path }); }} />
       <ReplaceWizard sel={replace} replacement={replaceId} onClose={() => { setReplace(null); setReplaceId(null); }} />
       <BurnInModal disk={burn} data={burnIns.data} onClose={() => setBurn(null)} />
+    </div>
+  );
+}
+
+/** The disks missing from Btrfs volumes: they are not in the list below
+ *  (they are gone), so they are named here, with the way to replace them. */
+function MissingDisks({ onReplace }: { onReplace: (s: ReplaceSel) => void }) {
+  const { data } = useQuery({ queryKey: ["volumes"], queryFn: () => api.get<Volume[]>("/api/storage/volumes"), refetchInterval: 15000 });
+  const vols = (data ?? []).filter((v) => v.missing);
+  if (!vols.length) return null;
+  return (
+    <div className="mb-4 space-y-2">
+      {vols.map((v) => (
+        <Notice key={v.id} tone="warn">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="min-w-0 flex-1">
+              <b>{tr("Missing disk of the volume {0}", v.name)}</b>{": "}{missingDiskNames(v.missing!)}.{" "}
+              {v.missing!.mounted ? tr("The volume works in degraded mode: replace the disk.") : v.missing!.canMount ? tr("Your data is intact: mount the volume in degraded mode (Volumes), then replace the disk.") : tr("The volume keeps no second copy of its data: reconnect that disk.")}
+            </span>
+            {v.missing!.mounted && <Button size="sm" icon={<Replace size={14} />} onClick={() => onReplace({ group: v.missing!.group })}>{tr("Replace the disk")}</Button>}
+          </div>
+        </Notice>
+      ))}
     </div>
   );
 }

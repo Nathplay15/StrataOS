@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Camera, Database, FolderPlus, Import, Plus, Plug, RefreshCw, ShieldCheck, Trash2, Lock } from "lucide-react";
+import { AlertTriangle, Camera, Database, FolderPlus, Import, Plus, Plug, RefreshCw, Replace, ShieldCheck, Trash2, Lock } from "lucide-react";
 import { api } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
-import type { BlockDevice, BtrfsInfo, QuotaTarget, Volume } from "../../lib/types";
+import type { BlockDevice, BtrfsInfo, QuotaTarget, Volume, VolumeMissing } from "../../lib/types";
+import { ReplaceLink } from "./ReplaceDisk";
+import { StorageAssistant } from "./StorageAssistant";
 import { bytes, cx, pct, dateTime } from "../../lib/format";
 import { Badge, Button, Card, Checkbox, Empty, ErrorBox, Field, Health, Input, Modal, Notice, PageHeader, Progress, Select, Spinner, Switch, useUI } from "../../components/ui";
 import { DiskPicker } from "../../components/DiskPicker";
@@ -219,11 +221,13 @@ function BtrfsPanel({ v }: { v: Volume }) {
 export default function Volumes() {
   const { confirm } = useUI();
   const [create, setCreate] = useState(false);
+  const [guided, setGuided] = useState(false);
   const [imp, setImp] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const { data, isLoading, error } = useQuery({ queryKey: ["volumes"], queryFn: () => api.get<Volume[]>("/api/storage/volumes"), refetchInterval: 10000 });
   const del = useAction((p: { id: string; wipe: boolean }) => api.del(`/api/storage/volumes/${p.id}${p.wipe ? "?wipe=1" : ""}`), { success: tr("Volume deleted") });
   const mount = useAction((id: string) => api.post(`/api/storage/volumes/${id}/mount`), { success: tr("Volume mounted") });
+  const mountDegraded = useAction((id: string) => api.post(`/api/storage/volumes/${id}/mount`, { degraded: true }), { success: tr("Volume mounted in degraded mode") });
   const quotas = useQuery({ queryKey: ["quota-targets"], queryFn: () => api.get<QuotaTarget[]>("/api/quotas/targets") });
   const enableQuota = useAction((id: string) => api.post(`/api/storage/volumes/${id}/quota`));
   const quotaOf = (v: Volume) => quotas.data?.find((q) => q.target === v.id && q.kind === v.fsType);
@@ -247,11 +251,11 @@ export default function Volumes() {
     <div>
       <PageHeader title={tr("Volumes")} subtitle={tr("File systems mounted in /srv/strata")} icon={<Database size={20} />} actions={<>
         <Button icon={<Import size={15} />} onClick={() => setImp(true)}>{tr("Import")}</Button>
-        <Button variant="primary" icon={<Plus size={15} />} onClick={() => setCreate(true)}>{tr("Create a volume")}</Button>
+        <Button variant="primary" icon={<Plus size={15} />} onClick={() => setGuided(true)}>{tr("Create storage")}</Button>
       </>} />
       <ErrorBox error={error} />
       {isLoading ? <Spinner /> : !data?.length ? (
-        <Card><Empty icon={<Database />} title={tr("No volumes")} text={tr("A volume is a file system (ext4, XFS or Btrfs) created on a disk, a RAID array or an LVM volume. ZFS pools are managed on the ZFS page.")} action={<Button variant="primary" onClick={() => setCreate(true)}>{tr("Create a volume")}</Button>} /></Card>
+        <Card><Empty icon={<Database />} title={tr("No volumes")} text={tr("A volume is a file system (ext4, XFS or Btrfs) created on a disk, a RAID array or an LVM volume. ZFS pools are managed on the ZFS page.")} action={<div className="flex flex-wrap justify-center gap-2"><Button variant="primary" icon={<Plus size={15} />} onClick={() => setGuided(true)}>{tr("Create storage")}</Button><Button variant="ghost" onClick={() => setCreate(true)}>{tr("Advanced options")}</Button></div>} /></Card>
       ) : (
         <div className="space-y-4">
           {data.map((v) => (
@@ -271,17 +275,19 @@ export default function Volumes() {
                   {quotaOf(v)?.supported && (quotaOf(v)!.enabled ? <span className="self-center"><Badge tone="ok">{tr("Quotas")}</Badge></span> : v.mounted && (
                     <Button size="sm" variant="ghost" onClick={async () => { if (await confirm({ title: tr("Enable quotas on {0}?", v.name), text: tr("The volume is unmounted for a few seconds: close open files and stop the applications using it. Shares resume automatically."), confirm: tr("Enable") })) enableQuota.mutate(v.id); }}>{tr("Enable quotas")}</Button>
                   ))}
-                  {!v.mounted && <Button size="sm" icon={<Plug size={14} />} onClick={() => mount.mutate(v.id)}>{tr("Mount")}</Button>}
+                  {!v.mounted && !v.missing && <Button size="sm" icon={<Plug size={14} />} onClick={() => mount.mutate(v.id)}>{tr("Mount")}</Button>}
                   {v.fsType === "btrfs" && v.mounted && <Button size="sm" variant="ghost" onClick={() => setOpen(open === v.id ? null : v.id)}>{open === v.id ? tr("Hide") : tr("Btrfs…")}</Button>}
                   <Button size="sm" variant="ghost" className="text-danger" icon={<Trash2 size={14} />} onClick={() => remove(v)} />
                 </div>
               </div>
+              {v.missing && <MissingDisk m={v.missing} busy={mountDegraded.isPending} onMount={() => mountDegraded.mutate(v.id)} />}
               {v.shares.length > 0 && <div className="mt-3 text-[12px] text-muted">{tr("Shares:")}{" "}{v.shares.join(", ")}</div>}
               {open === v.id && <BtrfsPanel v={v} />}
             </Card>
           ))}
         </div>
       )}
+      {guided && <StorageAssistant onClose={() => setGuided(false)} onAdvanced={() => { setGuided(false); setCreate(true); }} />}
       {create && <CreateModal onClose={() => setCreate(false)} />}
       {imp && <ImportModal onClose={() => setImp(false)} />}
       {del.error && <ErrorBox error={del.error} />}
@@ -294,4 +300,37 @@ const wipeRef = { current: false };
 function WipeToggle() {
   const [v, setV] = useState(false);
   return <Checkbox checked={v} onChange={(x) => { setV(x); wipeRef.current = x; }} label={tr("Also wipe filesystem signatures (irreversible)")} />;
+}
+
+/** "S/N X (model)" for each missing disk of a volume, or "1/2" when unknown. */
+export function missingDiskNames(m: VolumeMissing) {
+  const names = m.disks.map((d) => `${tr("S/N")} ${d.serial || "?"}${d.model ? ` (${d.model})` : ""}`);
+  if (names.length < m.missing) names.push(`${m.missing}/${m.total}`);
+  return names.join(", ");
+}
+
+/** A disk of the volume is gone: what it means, and what to do. */
+function MissingDisk({ m, busy, onMount }: { m: VolumeMissing; busy: boolean; onMount: () => void }) {
+  const safe = m.mounted || m.canMount;
+  return (
+    <div className={cx("mt-4 rounded-xl border px-4 py-3 text-[13px]", safe ? "border-warn/30 bg-warn/10" : "border-danger/30 bg-danger/10")}>
+      <div className="flex items-start gap-2">
+        <AlertTriangle size={16} className={cx("mt-0.5 shrink-0", safe ? "text-warn" : "text-danger")} />
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="font-medium">{m.missing > 1 ? tr("{0} disks of this volume are missing: {1}", m.missing, missingDiskNames(m)) : tr("A disk of this volume is missing: {0}", missingDiskNames(m))}</div>
+          <div className="text-muted">
+            {m.mounted
+              ? tr("Your data is intact. The volume works in degraded mode: new data has no second copy until the disk is replaced.")
+              : m.canMount
+                ? tr("Your data is intact on the other disks. Mount the volume in degraded mode to use it again, then replace the disk.")
+                : tr("The volume keeps no second copy of its data: reconnect that disk. Without it, the data can only come back from a backup.")}
+          </div>
+          <div className="flex flex-wrap gap-2 pt-1">
+            {!m.mounted && m.canMount && <Button size="sm" variant="primary" icon={<Plug size={14} />} loading={busy} onClick={onMount}>{tr("Mount in degraded mode")}</Button>}
+            {m.mounted && <ReplaceLink sel={{ group: m.group }}><Button size="sm" variant="primary" icon={<Replace size={14} />}>{tr("Replace the disk")}</Button></ReplaceLink>}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
 }

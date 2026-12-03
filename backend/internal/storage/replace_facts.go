@@ -212,7 +212,7 @@ func ReplaceGroups(disks []BlockDevice) []ReplaceGroup {
 			}
 		}
 	}
-	return out
+	return append(out, btrfsGroups(disks)...)
 }
 
 func firstOf(a, b string) string {

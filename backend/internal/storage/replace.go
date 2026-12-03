@@ -31,8 +31,8 @@ type ReplaceMember struct {
 // ReplaceGroup is a set of disks that hold the same data: an mdadm array, a
 // ZFS vdev or an LVM volume group (no redundancy).
 type ReplaceGroup struct {
-	ID     string `json:"id"`   // raid:<md name> | zfs:<pool>:<vdev> | lvm:<vg>
-	Kind   string `json:"kind"` // raid | zfs | lvm
+	ID     string `json:"id"`   // raid:<md name> | zfs:<pool>:<vdev> | lvm:<vg> | btrfs:<uuid>
+	Kind   string `json:"kind"` // raid | zfs | lvm | btrfs
 	Name   string `json:"name"` // array label, pool or volume group name
 	Device string `json:"device,omitempty"`
 	Level  string `json:"level"` // raid1, raid5…, mirror, raidz1…, stripe, linear
@@ -148,6 +148,8 @@ func levelName(g ReplaceGroup) string {
 		return "ZFS " + g.Level
 	case "system":
 		return "RAID 1"
+	case "btrfs":
+		return "Btrfs " + strings.ToUpper(strings.Replace(g.Level, "raid", "RAID ", 1))
 	}
 	return "LVM"
 }
@@ -292,6 +294,8 @@ func PlanReplace(f ReplaceFacts, sel ReplaceSel) ReplacePlan {
 		p.Refusal = "This disk is a hot spare: it holds no data. Remove it from the array and add the new disk as a spare instead."
 	case g.Rebuilding:
 		p.Refusal = fmt.Sprintf("A rebuild is already running on %s (%.1f %%): wait until it is finished.", g.Name, g.Progress)
+	case g.Kind == "btrfs" && !present && old.Name == "":
+		p.Refusal = "Btrfs does not say which of its devices is missing: check the volume in Storage Manager → Volumes, then try again."
 	case (g.Kind == "raid" || g.Kind == "system") && g.Tolerates == 0:
 		p.Refusal = fmt.Sprintf("%s has no redundancy: mdadm cannot rebuild one of its disks. Copy the data to another volume, then recreate the array with the new disk.", levelName(*g))
 	case p.Left < 0:
@@ -454,6 +458,17 @@ func needSize(g ReplaceGroup, old ReplaceMember) int64 {
 	case "lvm":
 		// The extents allocated on the old physical volume, plus its metadata.
 		return old.Used + 4<<20
+	case "btrfs":
+		if old.Size > 0 {
+			return old.Size
+		}
+		need := int64(0)
+		for _, m := range g.Members {
+			if m.Size > 0 && (need == 0 || m.Size < need) {
+				need = m.Size
+			}
+		}
+		return need
 	case "raid":
 		need := int64(0)
 		for _, m := range g.Members {
@@ -509,6 +524,10 @@ func replaceSteps(g ReplaceGroup, old ReplaceMember, mode string) []string {
 			s = append(s, "Remove the failed disk "+o+" from the array")
 		}
 		return append(s, "Add the new disk to "+g.Name+" and rebuild the missing data onto it")
+	case g.Kind == "btrfs" && mode == "add-first":
+		return []string{"Erase the new disk", "btrfs replace: Btrfs copies the data of " + o + " onto it, the volume stays usable", "Btrfs takes " + o + " out of the volume at the end"}
+	case g.Kind == "btrfs":
+		return []string{"Erase the new disk", "btrfs replace: Btrfs rebuilds the data of the missing disk onto it from the other copies, the volume stays usable", "Btrfs rewrites in the volume's profile what was written while the disk was missing (balance)"}
 	case g.Kind == "zfs" && mode == "add-first":
 		return []string{"Erase the new disk", "zpool replace: ZFS copies the data of " + o + " onto it (resilver), the pool stays usable", "ZFS detaches " + o + " at the end"}
 	case g.Kind == "zfs":

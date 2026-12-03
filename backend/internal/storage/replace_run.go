@@ -15,8 +15,8 @@ import (
 // the copy is done, Finish (take the old disk out). Device names are those of
 // the current boot: the caller finds them again by serial number after a restart.
 type ReplaceOp struct {
-	Kind    string // raid | zfs | lvm
-	Group   string // array label or name, pool, volume group
+	Kind    string // raid | zfs | lvm | btrfs
+	Group   string // array label or name, pool, volume group, Btrfs filesystem UUID
 	Mode    string // add-first | degraded
 	Old     string // member name as the tool knows it ("" = an empty RAID slot)
 	OldDisk string // whole disk of Old ("" when it is gone)
@@ -42,6 +42,8 @@ func (o ReplaceOp) Start(ctx context.Context, logf func(string, ...any)) error {
 	Lock.Lock()
 	defer Lock.Unlock()
 	switch o.Kind {
+	case "btrfs":
+		return o.btrfsStart(ctx, logf)
 	case "raid":
 		a, err := findArray(o.Group)
 		if err != nil {
@@ -137,6 +139,8 @@ func (o ReplaceOp) Resume() {
 func (o ReplaceOp) Poll() (ReplaceStatus, error) {
 	var st ReplaceStatus
 	switch o.Kind {
+	case "btrfs":
+		return o.btrfsPoll()
 	case "raid":
 		a, err := findArray(o.Group)
 		if err != nil {
@@ -237,6 +241,10 @@ func (o ReplaceOp) Poll() (ReplaceStatus, error) {
 
 // Finish takes the old disk out once the copy is done.
 func (o ReplaceOp) Finish(logf func(string, ...any)) error {
+	if o.Kind == "btrfs" {
+		// A balance can take hours: not under the storage lock.
+		return o.btrfsFinish(logf)
+	}
 	Lock.Lock()
 	defer Lock.Unlock()
 	switch o.Kind {

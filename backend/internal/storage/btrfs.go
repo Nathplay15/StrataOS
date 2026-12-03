@@ -53,7 +53,7 @@ func checkBtrfsMount(mp string) error {
 
 var (
 	btrfsDevRe     = regexp.MustCompile(`devid\s+(\d+)\s+size\s+(\d+)\s+used\s+(\d+)\s+path\s+(\S+)`)
-	btrfsProfileRe = regexp.MustCompile(`^(Data|Metadata),(\w+):`)
+	btrfsProfileRe = regexp.MustCompile(`^(Data|Metadata),\s*(\w+):`)
 )
 
 // BtrfsDetail describes a mounted btrfs volume.

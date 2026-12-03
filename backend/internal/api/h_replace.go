@@ -215,7 +215,11 @@ func (s *Server) runReplace(ctx context.Context, j *jobs.Job, id string, resume 
 	if rec.ID == "" {
 		return errors.New("replacement not found")
 	}
-	var op replacer = storage.ReplaceOp{Kind: rec.Kind, Group: rec.Name, Mode: rec.Mode, Old: rec.Old, OldDisk: rec.OldDisk, New: rec.New}
+	group := rec.Name
+	if rec.Kind == "btrfs" {
+		group = strings.TrimPrefix(rec.Group, "btrfs:") // the filesystem UUID
+	}
+	var op replacer = storage.ReplaceOp{Kind: rec.Kind, Group: group, Mode: rec.Mode, Old: rec.Old, OldDisk: rec.OldDisk, New: rec.New}
 	if rec.Kind == "system" {
 		op = sysdisk.MirrorReplace{Mode: rec.Mode, OldDisk: rec.OldDisk, New: rec.New}
 	}
@@ -324,6 +328,7 @@ func (s *Server) runReplace(ctx context.Context, j *jobs.Job, id string, resume 
 		}
 	}
 	rec = s.updateReplace(id, func(x *store.DiskReplacement) { x.Phase, x.Finished = "done", time.Now() })
+	forgetBtrfsList()
 	msg := replacePull(rec)
 	j.Logf("%s", msg)
 	s.store.Log("info", "storage", rec.User, msg)
