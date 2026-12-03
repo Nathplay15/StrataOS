@@ -17,6 +17,7 @@ import (
 	"io/fs"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -157,17 +158,52 @@ func httpClient(timeout time.Duration) *http.Client {
 // indexClient fetches the indexes and archives of https sources.
 var indexClient = netguard.Client(netguard.Options{Timeout: 2 * time.Minute, HTTPSOnly: true, MaxRedirects: 5})
 
+// lanIndexClient fetches a source an administrator hosts on the LAN (a
+// mirror on another server at home): private addresses are reachable, the
+// NAS itself, loopback and link-local (cloud metadata) stay refused.
+var lanIndexClient = netguard.Client(netguard.Options{Timeout: 2 * time.Minute, HTTPSOnly: true, MaxRedirects: 5, AllowPrivate: true})
+
+// lanHost reports whether every address of host is a private LAN address
+// that a LAN client may reach. A public source keeps the public-only client,
+// so it cannot redirect to a server of the LAN.
+func lanHost(ctx context.Context, host string) bool {
+	var addrs []netip.Addr
+	if ip, err := netip.ParseAddr(host); err == nil {
+		addrs = []netip.Addr{ip}
+	} else {
+		rctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		defer cancel()
+		addrs, _ = net.DefaultResolver.LookupNetIP(rctx, "ip", host)
+	}
+	for _, a := range addrs {
+		if a = a.Unmap(); !a.IsPrivate() || netguard.BlockedLAN(a) {
+			return false
+		}
+	}
+	return len(addrs) > 0
+}
+
+// guardedClient is the client for an https address: public-only, or the LAN
+// one for a source on the LAN.
+func guardedClient(ctx context.Context, u *url.URL, public, lan *http.Client) *http.Client {
+	if lanHost(ctx, u.Hostname()) {
+		return lan
+	}
+	return public
+}
+
 func get(ctx context.Context, u string, limit int64) ([]byte, int, error) {
 	req, err := http.NewRequestWithContext(ctx, "GET", u, nil)
 	if err != nil {
 		return nil, 0, err
 	}
 	req.Header.Set("User-Agent", "StrataOS-AppCenter")
-	// https: public addresses only, checked on the address connected to
-	// (netguard); plain http is only for the NAS itself (a local mirror).
+	// https: public addresses, or private ones for a source on the LAN,
+	// checked on the address connected to (netguard); plain http is only for
+	// the NAS itself (a local mirror).
 	client := httpClient(30 * time.Second)
 	if req.URL.Scheme == "https" {
-		client = indexClient
+		client = guardedClient(ctx, req.URL, indexClient, lanIndexClient)
 	}
 	resp, err := client.Do(req)
 	if err != nil {

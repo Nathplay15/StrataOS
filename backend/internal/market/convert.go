@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"net/http"
 	"net/url"
 	"os"
 	"regexp"
@@ -91,12 +92,26 @@ var DefaultStackFetcher StackFetcher = fetchStack
 // addresses only (checked on the address connected to, redirects included).
 var stackClient = netguard.Client(netguard.Options{Timeout: 30 * time.Second, HTTPSOnly: true, MaxRedirects: 5})
 
+// lanStackClient is stackClient for a compose file on a LAN server.
+var lanStackClient = netguard.Client(netguard.Options{Timeout: 30 * time.Second, HTTPSOnly: true, MaxRedirects: 5, AllowPrivate: true})
+
 // maxStackFile bounds one compose file of a stack template.
 const maxStackFile = 64 << 10
 
 // fetchStack downloads one compose file with stackClient.
 func fetchStack(ctx context.Context, u string) ([]byte, int, error) {
-	resp, err := netguard.Get(ctx, stackClient, u, true)
+	pu, err := url.Parse(u)
+	if err != nil {
+		return nil, 0, errors.New("invalid address")
+	}
+	if err := netguard.CheckURLLAN(pu, true, true); err != nil {
+		return nil, 0, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, pu.String(), nil)
+	if err != nil {
+		return nil, 0, err
+	}
+	resp, err := guardedClient(ctx, pu, stackClient, lanStackClient).Do(req)
 	if err != nil {
 		return nil, 0, err
 	}
