@@ -985,15 +985,22 @@ func (s *Server) llmChat(ctx context.Context, set store.Settings, messages []ass
 		return nil, llmDoError(err)
 	}
 	defer resp.Body.Close()
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+	if err != nil {
+		return nil, badRequest("the assistant endpoint stream failed")
+	}
+	if resp.StatusCode/100 != 2 {
+		if detail := providerMessage(raw); detail != "" {
+			return nil, badRequest(fmt.Sprintf("the assistant endpoint %s answered %d: %s", req.URL, resp.StatusCode, detail))
+		}
+		return nil, badRequest(fmt.Sprintf("the assistant endpoint %s answered %d", req.URL, resp.StatusCode))
+	}
 	var out llmResponse
-	if err := json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(&out); err != nil {
+	if err := json.Unmarshal(raw, &out); err != nil {
 		return nil, badRequest(fmt.Sprintf("the assistant endpoint %s answered %d with an invalid body", req.URL, resp.StatusCode))
 	}
 	if out.Error != nil {
 		return nil, badRequest(fmt.Sprintf("the assistant endpoint %s answered %d: %s", req.URL, resp.StatusCode, out.Error.Message))
-	}
-	if resp.StatusCode/100 != 2 {
-		return nil, badRequest(fmt.Sprintf("the assistant endpoint %s answered %d", req.URL, resp.StatusCode))
 	}
 	for i := range out.Choices {
 		out.Choices[i].Message.Content = stripThink(out.Choices[i].Message.Content)
@@ -1034,12 +1041,11 @@ func (s *Server) llmStream(ctx context.Context, set store.Settings, messages []a
 	if resp.StatusCode/100 != 2 {
 		// Surface the provider error message when there is one: it names the
 		// exact field the provider rejected (e.g. an invalid tool schema).
-		var out llmResponse
-		detail := ""
-		if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&out); err == nil && out.Error != nil {
-			detail = ": " + out.Error.Message
+		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+		if detail := providerMessage(raw); detail != "" {
+			return nil, badRequest(fmt.Sprintf("the assistant endpoint %s answered %d: %s", req.URL, resp.StatusCode, detail))
 		}
-		return nil, badRequest(fmt.Sprintf("the assistant endpoint %s answered %d%s", req.URL, resp.StatusCode, detail))
+		return nil, badRequest(fmt.Sprintf("the assistant endpoint %s answered %d", req.URL, resp.StatusCode))
 	}
 	msg := &assistantMessage{}
 	shown := "" // what onDelta has sent
@@ -1120,4 +1126,48 @@ func (s *Server) llmStream(ctx context.Context, set store.Settings, messages []a
 		onDelta(msg.Content[len(shown):]) // a held-back start that was not a think block
 	}
 	return msg, nil
+}
+
+// providerMessage extracts the provider's own words from an error answer,
+// whatever its shape: OpenAI-style {"error":{"message"}}, {"error":"..."}
+// (Ollama), FastAPI-style {"detail":"..."} or {"detail":{"message"}} (the
+// ChatGPT Codex backend), {"message":"..."}, or a short plain-text body. An
+// HTML page or an empty body gives "".
+func providerMessage(raw []byte) string {
+	var v struct {
+		Error   json.RawMessage `json:"error"`
+		Detail  json.RawMessage `json:"detail"`
+		Message string          `json:"message"`
+	}
+	text := ""
+	if json.Unmarshal(raw, &v) == nil {
+		for _, field := range []json.RawMessage{v.Error, v.Detail} {
+			if len(field) == 0 || text != "" {
+				continue
+			}
+			var str string
+			var obj struct {
+				Message string `json:"message"`
+				Msg     string `json:"msg"`
+			}
+			var list []struct {
+				Msg string `json:"msg"`
+			}
+			switch {
+			case json.Unmarshal(field, &str) == nil:
+				text = str
+			case json.Unmarshal(field, &obj) == nil:
+				text = firstNonEmpty(obj.Message, obj.Msg)
+			case json.Unmarshal(field, &list) == nil && len(list) > 0:
+				text = list[0].Msg
+			}
+		}
+		if text == "" {
+			text = v.Message
+		}
+	} else if t := strings.TrimSpace(string(raw)); !strings.HasPrefix(t, "<") && utf8.ValidString(t) {
+		text = t
+	}
+	text = strings.Join(strings.Fields(text), " ")
+	return truncateUTF8(text, 300)
 }

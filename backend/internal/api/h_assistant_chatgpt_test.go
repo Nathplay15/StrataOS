@@ -199,10 +199,13 @@ func TestChatGPTRefreshAndStream(t *testing.T) {
 			Stream       bool             `json:"stream"`
 		}
 		_ = json.NewDecoder(r.Body).Decode(&body)
-		if body.Model != "gpt-test" || !body.Stream || body.Instructions != assistantPrompt {
+		if body.Model != "gpt-test" || !body.Stream || body.Instructions != "" {
 			t.Errorf("body = %+v", body)
 		}
-		if len(body.Input) == 0 || body.Input[0]["role"] != "user" {
+		if r.Header.Get("originator") != "codex_cli_rs" || r.Header.Get("session_id") == "" {
+			t.Errorf("headers = %v", r.Header)
+		}
+		if len(body.Input) < 2 || body.Input[0]["role"] != "developer" || body.Input[1]["role"] != "user" {
 			t.Errorf("input = %+v", body.Input)
 		}
 		w.Header().Set("Content-Type", "text/event-stream")
@@ -379,5 +382,73 @@ func TestAssistantResumeWithChatGPT(t *testing.T) {
 	_, body := assistantDo(t, ts.URL, tok, "POST", "/api/assistant/resume", map[string]string{"token": "nope"})
 	if strings.Contains(string(body), "not configured") || !strings.Contains(string(body), "confirmation token") {
 		t.Fatalf("resume: %s", body)
+	}
+}
+
+// The Codex backend answers errors FastAPI-style ({"detail": "..."}) and
+// only streams: a whole answer (the Android app's plain endpoint) is read
+// from the stream, and a refusal shows the backend's own words.
+func TestChatGPTPlainAndErrors(t *testing.T) {
+	var calls []map[string]any
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		calls = append(calls, body)
+		switch {
+		case body["model"] == "gpt-bad":
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = io.WriteString(w, `{"detail":"The 'gpt-bad' model is not supported when using Codex with a ChatGPT account."}`)
+		case body["model"] == "gpt-noreason" && body["reasoning"] != nil:
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = io.WriteString(w, `{"error":{"message":"Unsupported parameter: 'reasoning.summary'"}}`)
+		case body["stream"] != true:
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = io.WriteString(w, `{"detail":"Stream must be set to true"}`)
+		default:
+			w.Header().Set("Content-Type", "text/event-stream")
+			_, _ = io.WriteString(w, "data: {\"type\":\"response.output_text.delta\",\"delta\":\"Bonjour\"}\n\n")
+		}
+	}))
+	t.Cleanup(api.Close)
+	overrideChatgptURLs(t, "http://127.0.0.1:1/token", api.URL)
+	s := newTestServer(t)
+	set := store.Settings{AssistantProvider: "chatgpt", AssistantModel: "gpt-ok", ChatGPTAccess: "at", ChatGPTRefresh: "rt", ChatGPTExpires: time.Now().Add(time.Hour)}
+	_ = s.store.Update(func(st *store.State) error { st.Settings = set; return nil })
+	conv := []assistantMessage{{Role: "system", Content: assistantPrompt}, {Role: "user", Content: "Test"}}
+	resp, err := s.chatgptChat(context.Background(), set, conv)
+	if err != nil || len(resp.Choices) != 1 || resp.Choices[0].Message.Content != "Bonjour" {
+		t.Fatalf("plain chat: %v %+v", err, resp)
+	}
+	in := calls[0]["input"].([]any)
+	if len(in) != 2 || in[0].(map[string]any)["role"] != "developer" {
+		t.Fatalf("input = %v", in)
+	}
+	set.AssistantModel = "gpt-bad"
+	_, err = s.chatgptChat(context.Background(), set, conv)
+	if err == nil || !strings.Contains(err.Error(), "answered 400: The 'gpt-bad' model is not supported") {
+		t.Fatalf("error = %v", err)
+	}
+	set.AssistantModel = "gpt-noreason"
+	calls = nil
+	if _, err := s.chatgptChat(context.Background(), set, conv); err != nil || len(calls) != 2 || calls[1]["reasoning"] != nil {
+		t.Fatalf("retry without reasoning: %v, %d calls", err, len(calls))
+	}
+}
+
+func TestProviderMessage(t *testing.T) {
+	for in, want := range map[string]string{
+		`{"error":{"message":"bad tool","type":"invalid_request_error"}}`: "bad tool",
+		`{"error":"model 'x' not found"}`:                                  "model 'x' not found",
+		`{"detail":"Stream must be set to true"}`:                          "Stream must be set to true",
+		`{"detail":{"message":"Unsupported model"}}`:                       "Unsupported model",
+		`{"detail":[{"msg":"field required"}]}`:                            "field required",
+		`{"message":"Forbidden"}`:                                          "Forbidden",
+		"Bad   request\n":                                                 "Bad request",
+		"<html><body>502</body></html>":                                    "",
+		"":                                                                 "",
+	} {
+		if got := providerMessage([]byte(in)); got != want {
+			t.Errorf("providerMessage(%q) = %q, want %q", in, got, want)
+		}
 	}
 }

@@ -229,13 +229,20 @@ func chatgptTokenRequest(payload map[string]any, out any) error {
 // chatgptDo posts one request to the chatgpt.com Responses endpoint with a
 // valid account token: a 401 triggers one renewal and a single retry.
 func (s *Server) chatgptDo(ctx context.Context, set store.Settings, body []byte) (*http.Response, error) {
+	session := chatgptSessionID()
 	send := func(token string) (*http.Response, error) {
 		req, err := http.NewRequestWithContext(ctx, http.MethodPost, chatgptAPIBase+"/responses", bytes.NewReader(body))
 		if err != nil {
 			return nil, badRequest("invalid assistant request")
 		}
 		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Accept", "text/event-stream")
 		req.Header.Set("Authorization", "Bearer "+token)
+		// The headers of OpenAI's own coding CLI: the backend serves the
+		// Codex clients and identifies them by their originator.
+		req.Header.Set("originator", "codex_cli_rs")
+		req.Header.Set("OpenAI-Beta", "responses=experimental")
+		req.Header.Set("session_id", session)
 		if set.ChatGPTAccount != "" {
 			req.Header.Set("chatgpt-account-id", set.ChatGPTAccount)
 		}
@@ -326,6 +333,10 @@ func chatgptInput(messages []assistantMessage) []map[string]any {
 	var out []map[string]any
 	for _, m := range messages {
 		switch {
+		case m.Role == "system":
+			// The backend refuses "system" messages: the instructions are
+			// a developer message, as the Codex CLI sends them.
+			out = append(out, map[string]any{"type": "message", "role": "developer", "content": []map[string]any{{"type": "input_text", "text": m.Content}}})
 		case m.Role == "tool":
 			out = append(out, map[string]any{"type": "function_call_output", "call_id": m.ToolCallID, "output": m.Content})
 		case m.Role == "assistant" && len(m.ToolCalls) > 0:
@@ -346,57 +357,39 @@ func chatgptInput(messages []assistantMessage) []map[string]any {
 	return out
 }
 
-// chatgptBody builds the request of the Responses endpoint.
-func chatgptBody(set store.Settings, messages []assistantMessage, stream bool) ([]byte, error) {
+// chatgptBody builds the request of the Responses endpoint, in the shape the
+// Codex CLI sends (codex-rs/codex-api ResponsesApiRequest): the backend only
+// streams (a request without "stream": true is refused with a 400), stores
+// nothing ("store": false, so the reasoning comes back encrypted) and takes
+// the instructions as the first input message, not as "instructions".
+func chatgptBody(set store.Settings, messages []assistantMessage, reasoning bool) ([]byte, error) {
+	if len(messages) == 0 || messages[0].Role != "system" {
+		messages = append([]assistantMessage{{Role: "system", Content: assistantPrompt}}, messages...)
+	}
 	payload := map[string]any{
 		"model":               set.AssistantModel,
-		"instructions":        assistantPrompt,
+		"stream":              true,
 		"input":               chatgptInput(messages),
 		"tools":               chatgptTools(),
 		"tool_choice":         "auto",
 		"parallel_tool_calls": false,
 		"store":               false,
-		"reasoning":           map[string]any{"summary": "auto"},
+		"include":             []string{},
 	}
-	if stream {
-		payload["stream"] = true
+	if reasoning {
+		payload["reasoning"] = map[string]any{"summary": "auto"}
+		payload["include"] = []string{"reasoning.encrypted_content"}
 	}
 	return json.Marshal(payload)
 }
 
-// chatgptChat calls the chatgpt.com Responses endpoint without streaming.
+// chatgptChat calls the chatgpt.com Responses endpoint for a whole answer:
+// the backend only streams, so the stream is read to its end.
 func (s *Server) chatgptChat(ctx context.Context, set store.Settings, messages []assistantMessage) (*llmResponse, error) {
-	body, err := chatgptBody(set, messages, false)
+	msg, err := s.chatgptStream(ctx, set, messages, func(string) {}, func(string) {})
 	if err != nil {
 		return nil, err
 	}
-	resp, err := s.chatgptDo(ctx, set, body)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-	var out struct {
-		Output []chatgptItem `json:"output"`
-		Error  *struct {
-			Message string `json:"message"`
-		} `json:"error,omitempty"`
-	}
-	if err := json.NewDecoder(io.LimitReader(resp.Body, 16<<20)).Decode(&out); err != nil {
-		return nil, badRequest(fmt.Sprintf("the assistant endpoint answered %d with an invalid body", resp.StatusCode))
-	}
-	if out.Error != nil {
-		return nil, badRequest(fmt.Sprintf("the assistant endpoint answered %d: %s", resp.StatusCode, out.Error.Message))
-	}
-	if resp.StatusCode/100 != 2 {
-		return nil, badRequest(fmt.Sprintf("the assistant endpoint answered %d", resp.StatusCode))
-	}
-	msg := &assistantMessage{}
-	for _, it := range out.Output {
-		if it.Type == "message" {
-			msg.Content += it.text()
-		}
-	}
-	msg.ToolCalls = chatgptCalls(out.Output)
 	return &llmResponse{Choices: []struct {
 		Message assistantMessage `json:"message"`
 	}{{*msg}}}, nil
@@ -407,28 +400,11 @@ func (s *Server) chatgptChat(ctx context.Context, set store.Settings, messages [
 // forwarded as they arrive, and the tool calls come from the completed
 // output items.
 func (s *Server) chatgptStream(ctx context.Context, set store.Settings, messages []assistantMessage, onDelta func(string), onReasoning func(string)) (*assistantMessage, error) {
-	body, err := chatgptBody(set, messages, true)
-	if err != nil {
-		return nil, err
-	}
-	resp, err := s.chatgptDo(ctx, set, body)
+	resp, err := s.chatgptOpen(ctx, set, messages)
 	if err != nil {
 		return nil, err
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode/100 != 2 {
-		// Surface the provider error message when there is one.
-		var out struct {
-			Error *struct {
-				Message string `json:"message"`
-			} `json:"error,omitempty"`
-		}
-		detail := ""
-		if json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&out) == nil && out.Error != nil {
-			detail = ": " + out.Error.Message
-		}
-		return nil, badRequest(fmt.Sprintf("the assistant endpoint answered %d%s", resp.StatusCode, detail))
-	}
 	msg := &assistantMessage{}
 	var calls []llmToolCall
 	fail := func(text string) error {
@@ -481,12 +457,16 @@ func (s *Server) chatgptStream(ctx context.Context, set store.Settings, messages
 				}{ev.Item.Name, ev.Item.Arguments}})
 		case ev.Type == "response.failed":
 			text := ""
-			if ev.Response != nil && ev.Response.Error != nil {
+			if ev.Response != nil && ev.Response.Error != nil && ev.Response.Error.Message != "" {
 				text = "the assistant endpoint answered: " + ev.Response.Error.Message
 			}
 			return nil, fail(text)
 		case ev.Type == "error":
-			return nil, fail(ev.Message)
+			text := ""
+			if ev.Message != "" {
+				text = "the assistant endpoint answered: " + ev.Message
+			}
+			return nil, fail(text)
 		}
 	}
 	if err := sc.Err(); err != nil {
@@ -494,6 +474,43 @@ func (s *Server) chatgptStream(ctx context.Context, set store.Settings, messages
 	}
 	msg.ToolCalls = calls
 	return msg, nil
+}
+
+// chatgptOpen sends one request and returns the open stream of a 2xx
+// answer. A refusal returns the provider's own message; one that names the
+// reasoning options (a model without reasoning summaries) is retried once
+// without them.
+func (s *Server) chatgptOpen(ctx context.Context, set store.Settings, messages []assistantMessage) (*http.Response, error) {
+	for _, reasoning := range []bool{true, false} {
+		body, err := chatgptBody(set, messages, reasoning)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := s.chatgptDo(ctx, set, body)
+		if err != nil {
+			return nil, err
+		}
+		if resp.StatusCode/100 == 2 {
+			return resp, nil
+		}
+		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+		resp.Body.Close()
+		detail := providerMessage(raw)
+		if reasoning && resp.StatusCode == http.StatusBadRequest && strings.Contains(strings.ToLower(detail), "reasoning") {
+			continue
+		}
+		if detail == "" {
+			return nil, badRequest(fmt.Sprintf("the assistant endpoint answered %d", resp.StatusCode))
+		}
+		return nil, badRequest(fmt.Sprintf("the assistant endpoint answered %d: %s", resp.StatusCode, detail))
+	}
+	return nil, badRequest("the assistant endpoint stream failed")
+}
+
+// chatgptSessionID is a random UUID-shaped id for the session_id header.
+func chatgptSessionID() string {
+	t := token()
+	return t[0:8] + "-" + t[8:12] + "-" + t[12:16] + "-" + t[16:20] + "-" + t[20:32]
 }
 
 // jwtClaims decodes the payload claims of a JWT (no signature check: the
