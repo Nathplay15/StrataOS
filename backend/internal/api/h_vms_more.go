@@ -171,7 +171,7 @@ func (s *Server) vmMoreRoutes() {
 	s.admin("GET /api/vms/{name}/snapshots", func(r *http.Request) (any, error) {
 		list, err := vms.Snapshots(r.PathValue("name"))
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		return list, nil
 	})
@@ -183,7 +183,7 @@ func (s *Server) vmMoreRoutes() {
 		name := r.PathValue("name")
 		kind, err := vms.CreateSnapshot(name, req.Name, req.Description)
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		s.audit(r, "vms", "Snapshot "+req.Name+" of VM "+name+" created")
 		return map[string]string{"kind": kind}, nil
@@ -191,7 +191,7 @@ func (s *Server) vmMoreRoutes() {
 	s.admin("POST /api/vms/{name}/snapshots/{snap}/revert", func(r *http.Request) (any, error) {
 		name, snap := r.PathValue("name"), r.PathValue("snap")
 		if err := vms.RevertSnapshot(name, snap); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		s.audit(r, "vms", "VM "+name+" reverted to snapshot "+snap)
 		return nil, nil
@@ -199,7 +199,7 @@ func (s *Server) vmMoreRoutes() {
 	s.admin("DELETE /api/vms/{name}/snapshots/{snap}", func(r *http.Request) (any, error) {
 		name, snap := r.PathValue("name"), r.PathValue("snap")
 		if err := vms.DeleteSnapshot(name, snap); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		s.audit(r, "vms", "Snapshot "+snap+" of VM "+name+" deleted")
 		return nil, nil
@@ -213,10 +213,10 @@ func (s *Server) vmMoreRoutes() {
 		}
 		src := r.PathValue("name")
 		if err := vms.ValidName(src); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		if err := vms.ValidName(req.Name); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		s.audit(r, "vms", "Cloning VM "+src+" into "+req.Name)
 		return s.jobs.Start("vm", "Cloning VM "+src+" into "+req.Name, userOf(r), func(ctx context.Context, j *jobs.Job) error {
@@ -232,7 +232,7 @@ func (s *Server) vmMoreRoutes() {
 		}
 		name := r.PathValue("name")
 		if err := vms.SetTemplate(name, req.Template); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		if req.Template {
 			_ = s.setVMAutostart(name, false, 0, 0)
@@ -267,7 +267,7 @@ func (s *Server) vmMoreRoutes() {
 			s.audit(r, "vms", fmt.Sprintf("Removed %d unused macOS images (%d MB)", len(removed), freed>>20))
 		}
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		if removed == nil {
 			removed = []string{}
@@ -280,7 +280,7 @@ func (s *Server) vmMoreRoutes() {
 			return nil, err
 		}
 		if err := vms.ValidName(req.Name); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		s.audit(r, "vms", "Creating macOS virtual machine "+req.Name)
 		return s.jobs.Start("vm", "Creating macOS VM "+req.Name, userOf(r), func(ctx context.Context, j *jobs.Job) error {
@@ -331,13 +331,13 @@ func (s *Server) vmMoreRoutes() {
 			return nil, err
 		}
 		if err := vms.ValidName(req.Name); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		if req.Cloud.Hostname == "" {
 			req.Cloud.Hostname = strings.ToLower(strings.NewReplacer("_", "-", ".", "-").Replace(req.Name))
 		}
 		if err := req.Cloud.Validate(); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		req.CPUModel = s.vmcNewCPU()
 		s.audit(r, "vms", "Creating virtual machine "+req.Name+" from cloud image "+req.Image)
@@ -354,7 +354,7 @@ func (s *Server) vmMoreRoutes() {
 	s.admin("GET /api/vms/{name}/console-log", func(r *http.Request) (any, error) {
 		log, err := vms.ConsoleLog(r.PathValue("name"))
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		return map[string]string{"log": log}, nil
 	})
@@ -370,7 +370,7 @@ func (s *Server) vmMoreRoutes() {
 		}
 		info, err := vms.InspectImport(req.Source)
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		return info, nil
 	})
@@ -380,7 +380,7 @@ func (s *Server) vmMoreRoutes() {
 			return nil, err
 		}
 		if err := vms.ValidName(req.Name); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		req.CPUModel = s.vmcNewCPU()
 		s.audit(r, "vms", "Importing "+req.Source+" as virtual machine "+req.Name)
@@ -413,7 +413,7 @@ func (s *Server) vmMoreRoutes() {
 		}
 		name := r.PathValue("name")
 		if err := vms.AttachUSB(name, req.Vendor, req.Product, req.Serial); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		s.audit(r, "vms", "USB device "+req.Vendor+":"+req.Product+" given to VM "+name)
 		return nil, nil
@@ -421,7 +421,7 @@ func (s *Server) vmMoreRoutes() {
 	s.admin("DELETE /api/vms/{name}/usb/{vendor}/{product}", func(r *http.Request) (any, error) {
 		name, v, p := r.PathValue("name"), r.PathValue("vendor"), r.PathValue("product")
 		if err := vms.DetachUSB(name, v, p); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		s.audit(r, "vms", "USB device "+v+":"+p+" taken back from VM "+name)
 		return nil, nil
@@ -483,7 +483,7 @@ func (s *Server) vmMoreRoutes() {
 	s.admin("POST /api/vms/iommu/enable", func(r *http.Request) (any, error) {
 		msg, err := vms.EnableIOMMU()
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		s.audit(r, "vms", "IOMMU kernel parameters added to GRUB")
 		return map[string]string{"message": msg}, nil
@@ -495,7 +495,7 @@ func (s *Server) vmMoreRoutes() {
 		}
 		name := r.PathValue("name")
 		if err := vms.AttachPCI(name, req.Address); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		s.audit(r, "vms", "PCI device "+req.Address+" given to VM "+name)
 		return nil, nil
@@ -503,7 +503,7 @@ func (s *Server) vmMoreRoutes() {
 	s.admin("DELETE /api/vms/{name}/pci/{address}", func(r *http.Request) (any, error) {
 		name, a := r.PathValue("name"), r.PathValue("address")
 		if err := vms.DetachPCI(name, a); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		s.audit(r, "vms", "PCI device "+a+" taken back from VM "+name)
 		return nil, nil
@@ -519,7 +519,7 @@ func (s *Server) vmMoreRoutes() {
 		}
 		name := r.PathValue("name")
 		if err := vms.AttachDisk(name, req.SizeGB); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		s.audit(r, "vms", fmt.Sprintf("VM %s: %d GB disk attached", name, req.SizeGB))
 		return nil, nil
@@ -527,7 +527,7 @@ func (s *Server) vmMoreRoutes() {
 	s.admin("DELETE /api/vms/{name}/disks/{target}", func(r *http.Request) (any, error) {
 		name, target := r.PathValue("name"), r.PathValue("target")
 		if err := vms.DetachDisk(name, target); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		s.audit(r, "vms", "VM "+name+": disk "+target+" detached (image kept)")
 		return nil, nil
@@ -553,7 +553,7 @@ func (s *Server) vmMoreRoutes() {
 			ha = vmcluster.Find(t, old) >= 0
 		}
 		if err := vms.Rename(old, req.Name); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		if ha {
 			x, err := vms.InactiveXML(req.Name)
@@ -626,7 +626,7 @@ func (s *Server) vmMoreRoutes() {
 			return nil, notFound("backup not found")
 		}
 		if err := vms.ValidName(req.Name); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		s.audit(r, "vms", "Restoring VM "+req.VM+" from backup "+t.Name+" as "+req.Name)
 		return s.jobs.Start("restore", "Restoring VM "+req.Name, userOf(r), func(ctx context.Context, j *jobs.Job) error {

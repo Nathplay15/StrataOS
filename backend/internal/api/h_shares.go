@@ -118,7 +118,7 @@ func (s *Server) shareRoutes() {
 		}
 		p, err := shares.ValidatePath(req.Path)
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		req.Path = p
 		if !s.pathOnVolume(p) {
@@ -135,7 +135,7 @@ func (s *Server) shareRoutes() {
 			return nil, err
 		}
 		if err := shares.ValidateNFS(req.NFSClients, req.NFSOptions); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		// Prepare (which refuses symlinked paths) must succeed before the share is
 		// stored: a share saved despite an error would be published to Samba/NFS by
@@ -171,10 +171,10 @@ func (s *Server) shareRoutes() {
 			}
 			cipher, err := crypt.CipherDir(storage.MountOf(req.Path), req.Path)
 			if err != nil {
-				return nil, badRequest(err.Error())
+				return nil, badErr(err)
 			}
 			if recovery, err = crypt.Init(cipher, body.Passphrase); err != nil {
-				return nil, badRequest(err.Error())
+				return nil, badErr(err)
 			}
 			if err := crypt.Unlock(cipher, req.Path, body.Passphrase, false); err != nil {
 				_ = os.RemoveAll(cipher)
@@ -189,7 +189,7 @@ func (s *Server) shareRoutes() {
 				_ = crypt.Lock(req.Path)
 				_ = os.RemoveAll(req.CipherDir)
 			}
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		var media mediaChange
 		err = s.store.Update(func(st *store.State) error {
@@ -299,7 +299,7 @@ func (s *Server) shareRoutes() {
 		}
 		if err := crypt.Unlock(sh.CipherDir, sh.Path, secret, recovery); err != nil {
 			s.audit(r, "shares", "Failed to unlock encrypted share "+sh.Name)
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		s.limiter.reset(ip)
 		s.audit(r, "shares", "Unlocked encrypted share "+sh.Name)
@@ -318,7 +318,7 @@ func (s *Server) shareRoutes() {
 		// Close the network sessions on the share, then unmount the clear view.
 		_, _ = sys.Run("smbcontrol", "smbd", "close-share", sh.Name)
 		if err := crypt.Lock(sh.Path); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		s.audit(r, "shares", "Locked encrypted share "+sh.Name)
 		return nil, s.applyShares()

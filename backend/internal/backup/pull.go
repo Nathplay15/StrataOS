@@ -383,7 +383,7 @@ func testPull(ctx context.Context, t *store.BackupTask) (string, error) {
 		out, err := sys.RunOpts(ctx, sys.Opts{Timeout: time.Minute}, "rsync", append(args, "--", spec)...)
 		if err != nil {
 			if t.SourceType == "ssh" {
-				return "", fmt.Errorf("SSH connection failed (is the StrataOS public key in ~/.ssh/authorized_keys of %s?): %w", t.User, err)
+				return "", sshFailed(t, err, "SSH connection failed (is the StrataOS public key in ~/.ssh/authorized_keys of %s?)")
 			}
 			return "", err
 		}

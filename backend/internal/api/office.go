@@ -279,7 +279,7 @@ func (s *Server) officeRoutes() {
 		var err error
 		for _, p := range []*string{&req.ServerURL, &req.InternalURL, &req.StrataURL} {
 			if *p, err = cleanBaseURL(*p); err != nil {
-				return nil, badRequest(err.Error())
+				return nil, badErr(err)
 			}
 		}
 		req.Secret = strings.TrimSpace(req.Secret)

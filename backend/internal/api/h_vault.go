@@ -409,7 +409,7 @@ func (s *Server) vaultRoutes() {
 		defer cancel()
 		fp, err := ha.CertFingerprint(ctx, host)
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		base := "https://" + bracketHost(host) + ":7443"
 		me, _ := hostname()
@@ -419,7 +419,7 @@ func (s *Server) vaultRoutes() {
 		hreq.Header.Set("X-Strata", "1")
 		resp, err := (&http.Client{Transport: backup.PinnedTransport(fp), Timeout: 30 * time.Second}).Do(hreq)
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		defer resp.Body.Close()
 		var res struct {

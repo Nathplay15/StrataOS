@@ -516,7 +516,7 @@ func (s *Server) updateRoutes() {
 			return nil, badRequest("invalid update channel")
 		}
 		if err := system.SetChannel(req.Channel); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		_ = s.store.Update(func(st *store.State) error {
 			st.Updates.Channel = req.Channel

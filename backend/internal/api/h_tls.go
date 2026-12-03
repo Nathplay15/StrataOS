@@ -25,11 +25,11 @@ func (s *Server) tlsRoutes() {
 		}
 		tgt, err := tlstrust.ParseTarget(req.URL)
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		in, err := tlstrust.Inspect(r.Context(), tgt)
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		return in, nil
 	})

@@ -155,14 +155,14 @@ func (s *Server) migrateRoutes() {
 			return nil, err
 		}
 		if err := migrate.Validate(&m); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		if _, err := s.migrationDest(m.Dest); err != nil {
 			return nil, err
 		}
 		if m.Cron != "" {
 			if _, err := scheduler.ParseCron(m.Cron); err != nil {
-				return nil, badRequest(err.Error())
+				return nil, badErr(err)
 			}
 		}
 		m.Enabled = true
@@ -183,14 +183,14 @@ func (s *Server) migrateRoutes() {
 			return nil, err
 		}
 		if err := migrate.Validate(&m); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		if _, err := s.migrationDest(m.Dest); err != nil {
 			return nil, err
 		}
 		if m.Cron != "" {
 			if _, err := scheduler.ParseCron(m.Cron); err != nil {
-				return nil, badRequest(err.Error())
+				return nil, badErr(err)
 			}
 		}
 		id := r.PathValue("id")

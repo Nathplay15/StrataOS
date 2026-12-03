@@ -15,8 +15,10 @@ import (
 	"syscall"
 	"time"
 
+	"strataos/internal/plainerr"
 	"strataos/internal/scheduler"
 	"strataos/internal/storage"
+	"strataos/internal/store"
 	"strataos/internal/sys"
 )
 
@@ -315,4 +317,35 @@ func sshHost(h string) string {
 		return "[" + h + "]"
 	}
 	return h
+}
+
+// sshFailed explains why the SSH connection of t failed: the server does
+// not answer, refuses the port, is unknown, or refuses the sign-in (only
+// then is the StrataOS key, or the password, the cause). Other failures
+// keep keyMsg, the message of the caller (with %s for the user), followed
+// by the raw text.
+func sshFailed(t *store.BackupTask, err error, keyMsg string) error {
+	// The command name is prefixed to ssh's own "ssh: …" message.
+	raw := strings.Replace(err.Error(), "ssh: ssh: ", "ssh: ", 1)
+	host, port := t.Host, portOr(t.Port, 22)
+	pe := plainerr.Explain(raw)
+	if pe == nil {
+		return fmt.Errorf(keyMsg+": %s", t.User, raw)
+	}
+	switch pe.Code {
+	case "timeout":
+		return plainerr.New(pe.Code, fmt.Sprintf("The SSH server %s does not answer on port %s: check the address and the port, that the server is switched on, and that no firewall blocks the connection.", host, port), raw)
+	case "refused":
+		return plainerr.New(pe.Code, fmt.Sprintf("The SSH server %s refuses connections on port %s: check the port and that SSH runs on that server.", host, port), raw)
+	case "unreachable":
+		return plainerr.New(pe.Code, fmt.Sprintf("The SSH server %s cannot be reached: check the address and the network.", host), raw)
+	case "unknown-host":
+		return plainerr.New(pe.Code, fmt.Sprintf("The name %s is unknown: check the address of the SSH server.", host), raw)
+	case "auth":
+		if t.SSHPassword != "" {
+			return plainerr.New(pe.Code, fmt.Sprintf("The SSH server %s refused the sign-in of %s: check the user name and the password.", host, t.User), raw)
+		}
+		return plainerr.New(pe.Code, fmt.Sprintf("The SSH server %s refused the StrataOS key: add the StrataOS public key to ~/.ssh/authorized_keys of %s on that server.", host, t.User), raw)
+	}
+	return pe
 }

@@ -201,7 +201,7 @@ func (s *Server) syncE2ERoutes() {
 			return nil, err
 		}
 		if err := req.Header.validate(); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		t, err := s.locate(r, req.Folder)
 		if err != nil {

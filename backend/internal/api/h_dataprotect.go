@@ -125,7 +125,7 @@ func (s *Server) restoreSource(id string) (restore.Source, error) {
 		if t != nil {
 			src, err := restore.BackupSource(*t)
 			if err != nil {
-				return nil, badRequest(err.Error())
+				return nil, badErr(err)
 			}
 			return src, nil
 		}
@@ -142,7 +142,7 @@ func (s *Server) restoreSource(id string) (restore.Source, error) {
 		if t != nil {
 			src, err := restore.CloudSource(*t)
 			if err != nil {
-				return nil, badRequest(err.Error())
+				return nil, badErr(err)
 			}
 			return src, nil
 		}
@@ -218,7 +218,7 @@ func (s *Server) planRestore(ctx context.Context, req restoreRequest) (*restoreP
 	case "folder":
 		t, err := shares.ValidatePath(req.Target)
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		if strings.Contains(t+"/", "/.snapshots/") || strings.Contains(t+"/", "/.zfs/") {
 			return nil, badRequest("choose a folder outside the snapshots")
@@ -512,7 +512,7 @@ func (s *Server) dataProtectRoutes() {
 		defer cancel()
 		pts, err := src.Points(ctx)
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		return pts, nil
 	})
@@ -530,7 +530,7 @@ func (s *Server) dataProtectRoutes() {
 		if rs, ok := src.(restore.Rooted); ok && dir == "" {
 			roots, err := rs.Roots(q.Get("point"))
 			if err != nil {
-				return nil, badRequest(err.Error())
+				return nil, badErr(err)
 			}
 			out := []protect.Entry{}
 			for _, root := range roots {
@@ -541,7 +541,7 @@ func (s *Server) dataProtectRoutes() {
 		if dir == "" {
 			pts, err := src.Points(ctx)
 			if err != nil {
-				return nil, badRequest(err.Error())
+				return nil, badErr(err)
 			}
 			for _, p := range pts {
 				if p.ID == q.Get("point") {
@@ -559,7 +559,7 @@ func (s *Server) dataProtectRoutes() {
 		}
 		list, _, err := src.List(ctx, q.Get("point"), dir, false)
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		if list == nil {
 			list = []protect.Entry{}
@@ -589,7 +589,7 @@ func (s *Server) dataProtectRoutes() {
 		}
 		listing, truncated, err := p.listing(ctx)
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		pv := restore.Preview(p.items, listing, p.dest)
 		pv.Truncated = truncated
@@ -740,7 +740,7 @@ func (s *Server) dataProtectRoutes() {
 		}
 		doc, err := confbackup.Parse(data)
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		return json.RawMessage(mustJSON(doc)), nil
 	})
@@ -824,7 +824,7 @@ func (s *Server) dataProtectRoutes() {
 		}
 		list, err := scheduler.TaskSnapshots(*sc, s.resolveVolume)
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		return list, nil
 	})
@@ -843,7 +843,7 @@ func (s *Server) dataProtectRoutes() {
 		}
 		src, err := s.scheduleSnapshotSource(sc)
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		from, to := r.URL.Query().Get("from"), r.URL.Query().Get("to")
 		if from == "" || to == "" {
@@ -851,7 +851,7 @@ func (s *Server) dataProtectRoutes() {
 		}
 		changes, truncated, err := restore.Diff(r.Context(), src, from, to, 5000)
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		return map[string]any{"changes": changes, "truncated": truncated}, nil
 	})

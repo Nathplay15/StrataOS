@@ -386,13 +386,13 @@ func (s *Server) haRoutes() {
 		c := req.HA
 		c.Extra, c.Peers, c.Priority = nil, []string{c.PeerHost}, 0
 		if err := validPathMap(c.PathMap); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		if !ha.Installed() {
 			return nil, badRequest("install the high availability component first")
 		}
 		if err := ha.Validate(&c); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		self := ha.SelfIP(c.Interface, c.VIP)
 		if self == "" {
@@ -402,7 +402,7 @@ func (s *Server) haRoutes() {
 		defer cancel()
 		fp, err := ha.CertFingerprint(ctx, c.PeerHost)
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		pub, err := backup.PublicKey()
 		if err != nil {
@@ -648,7 +648,7 @@ func (s *Server) haRoutes() {
 			return nil, badRequest("invalid pairing data")
 		}
 		if err := validPathMap(req.PathMap); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		for _, to := range req.PathMap {
 			if !s.pathOnVolume(to) {
@@ -667,17 +667,17 @@ func (s *Server) haRoutes() {
 			return nil, badRequest("this NAS has no interface in the network of " + c.VIP)
 		}
 		if err := ha.Validate(&c); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 		defer cancel()
 		fp, err := ha.CertFingerprint(ctx, c.PeerHost)
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		c.PeerCert = fp
 		if err := ha.AuthorizeKey(req.PublicKey); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		pub, err := backup.PublicKey()
 		if err != nil {
@@ -892,7 +892,7 @@ func validPathMap(m map[string]string) error {
 // addSecondary pairs one more secondary with the active primary.
 func (s *Server) addSecondary(r *http.Request, c store.HA, host, code string, pathMap map[string]string) (any, error) {
 	if err := validPathMap(pathMap); err != nil {
-		return nil, badRequest(err.Error())
+		return nil, badErr(err)
 	}
 	targets := haTargets(c)
 	if len(targets) >= 8 {
@@ -908,7 +908,7 @@ func (s *Server) addSecondary(r *http.Request, c store.HA, host, code string, pa
 	defer cancel()
 	fp, err := ha.CertFingerprint(ctx, host)
 	if err != nil {
-		return nil, badRequest(err.Error())
+		return nil, badErr(err)
 	}
 	pub, err := backup.PublicKey()
 	if err != nil {

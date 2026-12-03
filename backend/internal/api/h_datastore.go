@@ -405,12 +405,12 @@ func (s *Server) datastoreRoutes() {
 		}
 		s.unmaskDatastore(&req, id)
 		if err := backup.ValidateDatastore(&req); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		for _, c := range []string{req.Verify.Cron, req.PruneCron} {
 			if c != "" {
 				if _, err := scheduler.ParseCron(c); err != nil {
-					return nil, badRequest(err.Error())
+					return nil, badErr(err)
 				}
 			}
 		}
@@ -420,7 +420,7 @@ func (s *Server) datastoreRoutes() {
 		err := backup.TestDatastore(ctx, &req)
 		cancel()
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		err = s.store.Update(func(st *store.State) error {
 			if id == "" {
@@ -454,12 +454,12 @@ func (s *Server) datastoreRoutes() {
 		}
 		s.unmaskDatastore(&req, req.ID)
 		if err := backup.ValidateDatastore(&req); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Minute)
 		defer cancel()
 		if err := backup.TestDatastore(ctx, &req); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		return map[string]string{"message": "restic repository reachable"}, nil
 	})
@@ -517,7 +517,7 @@ func (s *Server) datastoreRoutes() {
 		defer cancel()
 		items, err := backup.Contents(ctx, &d)
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		names := map[string]string{}
 		s.store.Read(func(st *store.State) {

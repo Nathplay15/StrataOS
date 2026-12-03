@@ -398,7 +398,7 @@ func (s *Server) fleetHealthRoutes() {
 		}
 		for _, mac := range m.MACs {
 			if err := energy.Wake(mac); err != nil {
-				return nil, badRequest(err.Error())
+				return nil, badErr(err)
 			}
 		}
 		s.audit(r, "fleet", "Wake-on-LAN packet sent to "+m.Name)

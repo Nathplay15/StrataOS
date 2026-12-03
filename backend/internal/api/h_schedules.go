@@ -172,7 +172,7 @@ func (s *Server) scheduleRoutes() {
 	s.admin("GET /api/schedules/preview", func(r *http.Request) (any, error) {
 		c, err := scheduler.ParseCron(r.URL.Query().Get("cron"))
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		var next []time.Time
 		t := time.Now()
@@ -265,7 +265,7 @@ func (s *Server) scheduleRoutes() {
 			return nil, err
 		}
 		if err := scheduler.Validate(&req, s.resolveVolume); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		err := s.store.Update(func(st *store.State) error {
 			if id == "" {

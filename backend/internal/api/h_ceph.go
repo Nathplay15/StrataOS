@@ -234,7 +234,7 @@ func (s *Server) cephNodeOps() map[string]func(ctx context.Context, raw json.Raw
 				id = *req.ID
 			}
 			if err := storage.SetBusy(d.Path, "creating a Ceph OSD"); err != nil {
-				return nil, badRequest(err.Error())
+				return nil, badErr(err)
 			}
 			defer storage.ClearBusy(d.Path)
 			var log strings.Builder
@@ -1228,7 +1228,7 @@ func (s *Server) cephRoutes() {
 			return nil, badRequest("this NAS is not a Ceph node")
 		}
 		if err := ceph.ValidPool(req.Name); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		if req.Kind != "rbd" && req.Kind != "cephfs" {
 			return nil, badRequest("unknown pool kind")
@@ -1242,7 +1242,7 @@ func (s *Server) cephRoutes() {
 	s.admin("DELETE /api/ceph/pools/{name}", func(r *http.Request) (any, error) {
 		name := r.PathValue("name")
 		if err := ceph.ValidPool(name); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		if r.URL.Query().Get("confirm") != name {
 			return nil, badRequest("type the name of the pool to confirm")
@@ -1260,7 +1260,7 @@ func (s *Server) cephRoutes() {
 	s.admin("DELETE /api/ceph/filesystems/{name}", func(r *http.Request) (any, error) {
 		name := r.PathValue("name")
 		if err := ceph.ValidPool(name); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		if r.URL.Query().Get("confirm") != name {
 			return nil, badRequest("type the name of the filesystem to confirm")
@@ -1313,7 +1313,7 @@ func (s *Server) cephRoutes() {
 		}
 		caps, err := ceph.ClientCaps(req.Pool, req.FS)
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		if _, err := ceph.Local.Ceph(r.Context(), "auth", "get", "client."+req.Name); err == nil {
 			return nil, badRequest("this user already exists")

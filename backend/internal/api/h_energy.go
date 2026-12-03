@@ -412,7 +412,7 @@ func (s *Server) energyRoutes() {
 			}
 		}
 		if err := req.Schedule.Validate(); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		if req.Night != nil {
 			if err := req.Night.Validate(); err != nil {
@@ -427,10 +427,10 @@ func (s *Server) energyRoutes() {
 		}
 		req.Schedule = energy.Schedule{}
 		if err := energy.ValidateRules(req.Rules); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		if err := req.Guard.Validate(); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		for i := range req.Rules {
 			slices.Sort(req.Rules[i].Days)
@@ -451,7 +451,7 @@ func (s *Server) energyRoutes() {
 		for i, d := range req.Devices {
 			hw, err := energy.ParseMAC(d.MAC)
 			if err != nil {
-				return nil, badRequest(err.Error())
+				return nil, badErr(err)
 			}
 			name := strings.TrimSpace(d.Name)
 			if name == "" || len(name) > 60 || strings.ContainsAny(name, "\n\r") {
@@ -494,7 +494,7 @@ func (s *Server) energyRoutes() {
 			return nil, err
 		}
 		if err := energy.Wake(req.MAC); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		s.audit(r, "energy", "Wake-on-LAN packet sent to "+req.MAC)
 		return nil, nil

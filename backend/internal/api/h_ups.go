@@ -108,10 +108,10 @@ func (s *Server) upsRoutes() {
 		}
 		req.LocalPassword = old.LocalPassword
 		if err := ups.Validate(&req); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		if err := ups.Apply(req); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		_ = s.store.Update(func(st *store.State) error {
 			c := req

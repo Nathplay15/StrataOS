@@ -264,7 +264,7 @@ func (s *Server) hardwareRoutes() {
 		}
 		if req.Mode != "" {
 			if err := hardware.SetLED(name, req.Mode); err != nil {
-				return nil, badRequest(err.Error())
+				return nil, badErr(err)
 			}
 		}
 		s.audit(r, "hardware", "LED "+name+": "+req.Mode)

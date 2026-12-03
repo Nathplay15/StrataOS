@@ -44,7 +44,7 @@ type migrateReq struct {
 
 func (q migrateReq) validate() error {
 	if err := vms.ValidName(q.Name); err != nil {
-		return badRequest(err.Error())
+		return badErr(err)
 	}
 	if len(q.Bridges) > 16 {
 		return badRequest("too many bridges")
@@ -811,7 +811,7 @@ func (s *Server) vmcMigratePeerRoutes() {
 			return nil, err
 		}
 		if err := lxc.ValidName(req.Name); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		tm, ok := cluster.Member(s.clusterState(), req.Target)
 		if !ok {
@@ -867,7 +867,7 @@ func (s *Server) vmcMigratePeerRoutes() {
 			return nil, badRequest("invalid disks")
 		}
 		if err := vms.PrepareDisks(req.Dir, req.Disks); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		return nil, nil
 	})
@@ -893,7 +893,7 @@ func (s *Server) vmcMigratePeerRoutes() {
 			}
 		}
 		if err := vms.DefineDoc(req.XML); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		return nil, nil
 	})
@@ -923,7 +923,7 @@ func (s *Server) vmcMigratePeerRoutes() {
 		dst := filepath.Join(dir, file)
 		f, err := os.OpenFile(dst, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 		if err != nil {
-			writeErr(w, badRequest(err.Error()))
+			writeErr(w, badErr(err))
 			return
 		}
 		_, err = io.Copy(f, r.Body)
@@ -957,7 +957,7 @@ func (s *Server) vmcMigratePeerRoutes() {
 			return nil, badRequest("invalid archive")
 		}
 		if err := lxc.ValidName(req.Name); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		if _, err := lxc.CheckLocation(req.Location, req.Backend); err != nil {
 			req.Backend = "dir" // the volume here has another file system

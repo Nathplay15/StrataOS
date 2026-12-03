@@ -4001,5 +4001,22 @@
  "l'index de la boutique n'a pas d'adresse de base https": "der Index des Stores hat keine https-Basisadresse",
  "aucune application de la boutique n'a pu être lue": "keine App des Stores konnte gelesen werden",
  "pas d'adresse https de son fichier compose": "keine https-Adresse seiner Compose-Datei",
- "son fichier compose n'a pas pu être lu": "seine Compose-Datei konnte nicht gelesen werden"
+ "son fichier compose n'a pas pu être lu": "seine Compose-Datei konnte nicht gelesen werden",
+ "L'identité de l'autre machine a changé depuis la dernière connexion. Si elle a été réinstallée, oubliez son ancienne clé ; sinon, quelqu'un intercepte peut-être la connexion.": "Die Identität des anderen Geräts hat sich seit der letzten Verbindung geändert. Wurde es neu installiert, vergessen Sie seinen alten Schlüssel; andernfalls fängt womöglich jemand die Verbindung ab.",
+ "L'autre machine a refusé la connexion du compte : vérifiez le nom d'utilisateur et le mot de passe ou la clé.": "Das andere Gerät hat die Anmeldung abgelehnt: Prüfen Sie den Benutzernamen und das Passwort oder den Schlüssel.",
+ "Le nom de l'autre machine est inconnu : vérifiez l'adresse.": "Der Name des anderen Geräts ist unbekannt: Prüfen Sie die Adresse.",
+ "L'autre machine ne répond pas : vérifiez son adresse et son port, qu'elle est allumée et qu'aucun pare-feu ne bloque la connexion.": "Das andere Gerät antwortet nicht: Prüfen Sie Adresse und Port, ob es eingeschaltet ist und ob keine Firewall die Verbindung blockiert.",
+ "L'autre machine a refusé la connexion : rien ne répond sur ce port. Vérifiez le port et que le service y fonctionne.": "Das andere Gerät hat die Verbindung abgelehnt: Auf diesem Port antwortet nichts. Prüfen Sie den Port und ob der Dienst dort läuft.",
+ "L'autre machine est injoignable : vérifiez son adresse et le réseau.": "Das andere Gerät ist nicht erreichbar: Prüfen Sie seine Adresse und das Netzwerk.",
+ "Le disque est plein : libérez de la place ou choisissez un autre volume.": "Der Datenträger ist voll: Geben Sie Speicherplatz frei oder wählen Sie ein anderes Volume.",
+ "Le volume est en lecture seule : il a peut-être été passé en lecture seule après une erreur de disque. Regardez les disques dans le Gestionnaire de stockage.": "Das Volume ist schreibgeschützt: Es wurde möglicherweise nach einem Datenträgerfehler auf schreibgeschützt umgestellt. Sehen Sie sich die Datenträger im Speicher-Manager an.",
+ "Le disque ou le volume est utilisé (par un dossier partagé, une application ou un fichier ouvert). Arrêtez ce qui l'utilise et réessayez.": "Der Datenträger oder das Volume wird verwendet (von einem freigegebenen Ordner, einer App oder einer geöffneten Datei). Beenden Sie, was es verwendet, und versuchen Sie es erneut.",
+ "Un disque ou un fichier nécessaire à cette opération est introuvable : il a peut-être été débranché, renommé ou supprimé.": "Ein für diesen Vorgang benötigter Datenträger oder eine Datei wurde nicht gefunden: Er oder sie wurde möglicherweise getrennt, umbenannt oder gelöscht.",
+ "L'opération a pris trop de temps et a été arrêtée.": "Der Vorgang hat zu lange gedauert und wurde abgebrochen.",
+ "Le serveur SSH {0} ne répond pas sur le port {1} : vérifiez l'adresse et le port, que le serveur est allumé et qu'aucun pare-feu ne bloque la connexion.": "Der SSH-Server {0} antwortet nicht auf Port {1}: Prüfen Sie Adresse und Port, ob der Server eingeschaltet ist und ob keine Firewall die Verbindung blockiert.",
+ "Le serveur SSH {0} refuse les connexions sur le port {1} : vérifiez le port et que SSH fonctionne sur ce serveur.": "Der SSH-Server {0} lehnt Verbindungen auf Port {1} ab: Prüfen Sie den Port und ob SSH auf diesem Server läuft.",
+ "Le serveur SSH {0} est injoignable : vérifiez l'adresse et le réseau.": "Der SSH-Server {0} ist nicht erreichbar: Prüfen Sie die Adresse und das Netzwerk.",
+ "Le nom {0} est inconnu : vérifiez l'adresse du serveur SSH.": "Der Name {0} ist unbekannt: Prüfen Sie die Adresse des SSH-Servers.",
+ "Le serveur SSH {0} a refusé la connexion de {1} : vérifiez le nom d'utilisateur et le mot de passe.": "Der SSH-Server {0} hat die Anmeldung von {1} abgelehnt: Prüfen Sie den Benutzernamen und das Passwort.",
+ "Le serveur SSH {0} a refusé la clé de StrataOS : ajoutez la clé publique de StrataOS à ~/.ssh/authorized_keys de {1} sur ce serveur.": "Der SSH-Server {0} hat den StrataOS-Schlüssel abgelehnt: Fügen Sie den öffentlichen Schlüssel von StrataOS zu ~/.ssh/authorized_keys von {1} auf diesem Server hinzu."
 }

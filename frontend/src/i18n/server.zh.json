@@ -4001,5 +4001,22 @@
  "l'index de la boutique n'a pas d'adresse de base https": "商店索引没有 https 基础地址",
  "aucune application de la boutique n'a pu être lue": "无法读取商店中的任何应用",
  "pas d'adresse https de son fichier compose": "其 compose 文件没有 https 地址",
- "son fichier compose n'a pas pu être lu": "无法读取其 compose 文件"
+ "son fichier compose n'a pas pu être lu": "无法读取其 compose 文件",
+ "L'identité de l'autre machine a changé depuis la dernière connexion. Si elle a été réinstallée, oubliez son ancienne clé ; sinon, quelqu'un intercepte peut-être la connexion.": "另一台机器的身份自上次连接以来已更改。如果它已重新安装，请忘记其旧密钥；否则可能有人正在拦截连接。",
+ "L'autre machine a refusé la connexion du compte : vérifiez le nom d'utilisateur et le mot de passe ou la clé.": "另一台机器拒绝了登录：请检查用户名以及密码或密钥。",
+ "Le nom de l'autre machine est inconnu : vérifiez l'adresse.": "另一台机器的名称未知：请检查地址。",
+ "L'autre machine ne répond pas : vérifiez son adresse et son port, qu'elle est allumée et qu'aucun pare-feu ne bloque la connexion.": "另一台机器没有响应：请检查其地址和端口、它是否已开机，以及是否有防火墙阻止连接。",
+ "L'autre machine a refusé la connexion : rien ne répond sur ce port. Vérifiez le port et que le service y fonctionne.": "另一台机器拒绝了连接：该端口上没有任何响应。请检查端口以及服务是否在那里运行。",
+ "L'autre machine est injoignable : vérifiez son adresse et le réseau.": "无法访问另一台机器：请检查其地址和网络。",
+ "Le disque est plein : libérez de la place ou choisissez un autre volume.": "磁盘已满：请释放一些空间或选择其他卷。",
+ "Le volume est en lecture seule : il a peut-être été passé en lecture seule après une erreur de disque. Regardez les disques dans le Gestionnaire de stockage.": "该卷为只读：可能在磁盘出错后被切换为只读。请在存储管理器中查看磁盘。",
+ "Le disque ou le volume est utilisé (par un dossier partagé, une application ou un fichier ouvert). Arrêtez ce qui l'utilise et réessayez.": "磁盘或卷正在使用中（被共享文件夹、应用或打开的文件占用）。请停止占用它的程序后重试。",
+ "Un disque ou un fichier nécessaire à cette opération est introuvable : il a peut-être été débranché, renommé ou supprimé.": "未找到此操作所需的磁盘或文件：它可能已被拔出、重命名或删除。",
+ "L'opération a pris trop de temps et a été arrêtée.": "操作耗时过长，已被停止。",
+ "Le serveur SSH {0} ne répond pas sur le port {1} : vérifiez l'adresse et le port, que le serveur est allumé et qu'aucun pare-feu ne bloque la connexion.": "SSH 服务器 {0} 在端口 {1} 上没有响应：请检查地址和端口、服务器是否已开机，以及是否有防火墙阻止连接。",
+ "Le serveur SSH {0} refuse les connexions sur le port {1} : vérifiez le port et que SSH fonctionne sur ce serveur.": "SSH 服务器 {0} 拒绝端口 {1} 上的连接：请检查端口以及该服务器上是否运行着 SSH。",
+ "Le serveur SSH {0} est injoignable : vérifiez l'adresse et le réseau.": "无法访问 SSH 服务器 {0}：请检查地址和网络。",
+ "Le nom {0} est inconnu : vérifiez l'adresse du serveur SSH.": "名称 {0} 未知：请检查 SSH 服务器的地址。",
+ "Le serveur SSH {0} a refusé la connexion de {1} : vérifiez le nom d'utilisateur et le mot de passe.": "SSH 服务器 {0} 拒绝了 {1} 的登录：请检查用户名和密码。",
+ "Le serveur SSH {0} a refusé la clé de StrataOS : ajoutez la clé publique de StrataOS à ~/.ssh/authorized_keys de {1} sur ce serveur.": "SSH 服务器 {0} 拒绝了 StrataOS 密钥：请将 StrataOS 公钥添加到该服务器上 {1} 的 ~/.ssh/authorized_keys 中。"
 }

@@ -305,7 +305,7 @@ func (s *Server) vpnClientRoutes() {
 			if strings.TrimSpace(req.Conf) != "" {
 				parsed, w, err := vpn.ParseClientConf(req.Conf)
 				if err != nil {
-					return badRequest(err.Error())
+					return badErr(err)
 				}
 				warn = w
 				cl.PrivateKey, cl.Addresses, cl.DNS, cl.MTU = parsed.PrivateKey, parsed.Addresses, parsed.DNS, parsed.MTU
@@ -314,7 +314,7 @@ func (s *Server) vpnClientRoutes() {
 			cl.Enabled, cl.Name, cl.Scope, cl.Apps, cl.AppsSubnet, cl.CheckURL = req.Enabled, req.Name, req.Scope, req.Apps, req.AppsSubnet, req.CheckURL
 			cl.AllowUpdates = req.AllowUpdates
 			if err := vpn.ValidateClient(st.VPN, &cl); err != nil {
-				return badRequest(err.Error())
+				return badErr(err)
 			}
 			if cl.Enabled && !vpn.Installed() {
 				return badRequest("install WireGuard first")
@@ -362,7 +362,7 @@ func (s *Server) vpnClientRoutes() {
 		defer vpnMu.Unlock()
 		res, err := vpn.TestKillSwitch(c.Client)
 		if err != nil && res.TunnelRoute == "" {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		s.audit(r, "vpn", "Kill switch of the outgoing VPN tested")
 		return res, nil

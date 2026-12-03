@@ -156,11 +156,11 @@ func (s *Server) cloudRoutes() {
 		}
 		s.unmaskCloud(&req, id)
 		if err := cloudsync.Validate(&req); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		if req.Cron != "" {
 			if _, err := scheduler.ParseCron(req.Cron); err != nil {
-				return nil, badRequest(err.Error())
+				return nil, badErr(err)
 			}
 		}
 		err := s.store.Update(func(st *store.State) error {
@@ -246,7 +246,7 @@ func (s *Server) cloudRoutes() {
 		}
 		rp := req.RemotePath
 		if err := cloudsync.Validate(&req); err != nil && !(rp == "" && err.Error() == "the remote folder must start with the bucket name (bucket/folder)") {
-			return req, badRequest(err.Error())
+			return req, badErr(err)
 		}
 		return req, nil
 	}
@@ -260,7 +260,7 @@ func (s *Server) cloudRoutes() {
 		defer cancel()
 		msg, err := cloudsync.Test(ctx, t)
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		return map[string]string{"message": msg}, nil
 	})
@@ -275,7 +275,7 @@ func (s *Server) cloudRoutes() {
 		defer cancel()
 		dirs, err := cloudsync.Browse(ctx, t, path)
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		return dirs, nil
 	})

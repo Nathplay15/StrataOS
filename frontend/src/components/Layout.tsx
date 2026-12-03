@@ -15,7 +15,7 @@ import { MyAppsModal } from "./MyApps";
 import { TwoFactorPrompt } from "./TwoFactorPrompt";
 import { MobileDevicesModal } from "./MobileDevices";
 import { SessionsModal } from "./Sessions";
-import { api } from "../lib/api";
+import { api, errorDetail } from "../lib/api";
 import { useJobs } from "../lib/jobs";
 import type { Me, Overview } from "../lib/types";
 import { NotificationCenter } from "./NotificationCenter";
@@ -204,7 +204,7 @@ export function PasswordModal({ open, onClose }: { open: boolean; onClose: () =>
       toast(tr("Password changed"));
       onClose();
     } catch (e) {
-      toast((e as Error).message, "error");
+      toast((e as Error).message, "error", errorDetail(e));
     } finally {
       setBusy(false);
     }

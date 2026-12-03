@@ -191,7 +191,7 @@ func (s *Server) serveConsole() {
 		}
 		consoleNet.token = ""
 		if err := network.Rollback("manual"); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		return nil, nil
 	})
@@ -314,12 +314,12 @@ func (s *Server) consoleResetNetwork() (*console.Pending, error) {
 	if err := network.Validate(&next, physical); err != nil {
 		next.Virtual = nil
 		if err := network.Validate(&next, physical); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 	}
 	p, err := network.Apply(next, prev, 3*time.Minute)
 	if err != nil {
-		return nil, badRequest(err.Error())
+		return nil, badErr(err)
 	}
 	consoleNet.token = p.Token
 	s.store.Log("warning", "network", "", "Network reset to DHCP from the NAS console, on trial")
@@ -337,7 +337,7 @@ func (s *Server) consoleKeepNetwork() error {
 		return &Error{Status: http.StatusConflict, Msg: err.Error()}
 	}
 	if err != nil {
-		return badRequest(err.Error())
+		return badErr(err)
 	}
 	consoleNet.token = ""
 	_ = s.store.Update(func(st *store.State) error {
@@ -475,7 +475,7 @@ func (s *Server) consoleRoutes() {
 		// Mistakes in the form do not use the code up.
 		req.Username = strings.ToLower(strings.TrimSpace(req.Username))
 		if err := accounts.ValidPassword(req.Password); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		admins := s.recoveryAdmins()
 		if req.Create {
@@ -483,7 +483,7 @@ func (s *Server) consoleRoutes() {
 				return nil, badRequest("an administrator account exists: reset its password instead")
 			}
 			if err := accounts.ValidName(req.Username); err != nil {
-				return nil, badRequest(err.Error())
+				return nil, badErr(err)
 			}
 			var exists bool
 			s.store.Read(func(st *store.State) { exists = st.User(req.Username) != nil })

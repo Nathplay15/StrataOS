@@ -36,7 +36,7 @@ func (s *Server) editPhoto(t target, e photos.Edit) error {
 	}
 	out, err := photos.EditJPEG(src, e)
 	if err != nil {
-		return badRequest(err.Error())
+		return badErr(err)
 	}
 	owner, perm, ok := rootio.OwnerOf(rt, t.rel)
 	if !ok {

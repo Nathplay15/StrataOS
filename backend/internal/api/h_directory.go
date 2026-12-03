@@ -48,7 +48,7 @@ func (s *Server) directoryRoutes() {
 			c.BindPassword = current.BindPassword
 		}
 		if err := directory.Validate(&c); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		if c.Type == "ad" && !directory.ADInstalled() || c.Type == "ldap" && !directory.LDAPInstalled() {
 			return nil, badRequest("install the directory components first")
@@ -150,7 +150,7 @@ func (s *Server) directoryRoutes() {
 				c.CACert = *req.CACert
 			}
 			if err := directory.ValidCACert(&c); err != nil {
-				return nil, badRequest(err.Error())
+				return nil, badErr(err)
 			}
 		}
 		tlsChanged := c.TLSVerify != before.TLSVerify || c.CACert != before.CACert
@@ -159,7 +159,7 @@ func (s *Server) directoryRoutes() {
 			defer cancel()
 			if err := directory.TestLDAP(ctx, c); err != nil {
 				_ = directory.ApplyLDAP(before, true) // put the CA file back
-				return nil, badRequest(err.Error())
+				return nil, badErr(err)
 			}
 		}
 		err := s.store.Update(func(st *store.State) error {

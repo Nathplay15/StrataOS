@@ -256,7 +256,7 @@ func (s *Server) vmAction(name, action string) error {
 		return notFound("unknown action")
 	}
 	if err := vms.Action(name, action); err != nil {
-		return badRequest(err.Error())
+		return badErr(err)
 	}
 	return nil
 }
@@ -276,7 +276,7 @@ func lxcAction(ctx context.Context, name, action string) error {
 		return notFound("unknown action")
 	}
 	if err != nil {
-		return badRequest(err.Error())
+		return badErr(err)
 	}
 	return nil
 }
@@ -360,7 +360,7 @@ func (s *Server) vmClusterRoutes() {
 		}
 		name, action := r.PathValue("name"), r.PathValue("action")
 		if err := vms.ValidName(name); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		if action == "cpu" {
 			var req struct {
@@ -379,7 +379,7 @@ func (s *Server) vmClusterRoutes() {
 			}
 			if err := s.vmcOn(r.Context(), m, "vmc/vm-cpu", map[string]string{"name": name, "model": req.Model}, func() error {
 				if err := vms.SetCPUModel(name, req.Model); err != nil {
-					return badRequest(err.Error())
+					return badErr(err)
 				}
 				return nil
 			}); err != nil {
@@ -402,7 +402,7 @@ func (s *Server) vmClusterRoutes() {
 		}
 		name, action := r.PathValue("name"), r.PathValue("action")
 		if err := lxc.ValidName(name); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		if action == "migrate" {
 			return s.lxcMigrateStart(r, m, name)
@@ -422,7 +422,7 @@ func (s *Server) vmClusterRoutes() {
 		}
 		name := r.PathValue("name")
 		if err := vms.ValidName(name); err != nil {
-			writeErr(w, badRequest(err.Error()))
+			writeErr(w, badErr(err))
 			return
 		}
 		if m.ID == c.Self {
@@ -443,7 +443,7 @@ func (s *Server) vmClusterRoutes() {
 		}
 		name := r.PathValue("name")
 		if err := vms.ValidName(name); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		if !req.On {
 			err := s.vmcCommit(r.Context(), func(t *store.VMCluster) error {
@@ -646,7 +646,7 @@ func (s *Server) vmClusterPeerRoutes() {
 			return nil, err
 		}
 		if err := vms.ValidName(req.Name); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		if err := s.vmAction(req.Name, req.Action); err != nil {
 			return nil, err
@@ -663,7 +663,7 @@ func (s *Server) vmClusterPeerRoutes() {
 			return nil, badRequest("invalid CPU model")
 		}
 		if err := vms.SetCPUModel(req.Name, req.Model); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		return nil, nil
 	})
@@ -673,7 +673,7 @@ func (s *Server) vmClusterPeerRoutes() {
 			return nil, err
 		}
 		if err := lxc.ValidName(req.Name); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		if err := lxcAction(r.Context(), req.Name, req.Action); err != nil {
 			return nil, err
@@ -684,7 +684,7 @@ func (s *Server) vmClusterPeerRoutes() {
 	s.clusterPeerRaw("GET /api/cluster/peer/vmc/vnc", func(w http.ResponseWriter, r *http.Request) {
 		name := r.URL.Query().Get("name")
 		if err := vms.ValidName(name); err != nil {
-			writeErr(w, badRequest(err.Error()))
+			writeErr(w, badErr(err))
 			return
 		}
 		s.vncRelay(w, r, name)

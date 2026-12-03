@@ -221,11 +221,11 @@ func (s *Server) backupRoutes() {
 		}
 		s.unmaskBackup(&req, id)
 		if err := backup.Validate(&req); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		if req.Cron != "" {
 			if _, err := scheduler.ParseCron(req.Cron); err != nil {
-				return nil, badRequest(err.Error())
+				return nil, badErr(err)
 			}
 		}
 		var dropped []string // VMs no longer in the task
@@ -324,14 +324,14 @@ func (s *Server) backupRoutes() {
 		}
 		s.unmaskBackup(&req, req.ID)
 		if err := backup.Validate(&req); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		s.store.Read(func(st *store.State) { req = resolveTask(st, &req) })
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Minute)
 		defer cancel()
 		msg, err := backup.Test(ctx, req)
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		return map[string]string{"message": msg}, nil
 	})

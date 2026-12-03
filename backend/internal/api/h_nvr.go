@@ -475,7 +475,7 @@ func (req cameraReq) apply(c, old *store.Camera) error {
 	}
 	main, user, pass, err := nvr.ParseURL(req.URL)
 	if err != nil {
-		return badRequest(err.Error())
+		return badErr(err)
 	}
 	sub := ""
 	if strings.TrimSpace(req.SubURL) != "" {
@@ -494,10 +494,10 @@ func (req cameraReq) apply(c, old *store.Camera) error {
 		}
 	}
 	if err := nvr.ValidCredential(req.Username); err != nil {
-		return badRequest(err.Error())
+		return badErr(err)
 	}
 	if err := nvr.ValidCredential(req.Password); err != nil {
-		return badRequest(err.Error())
+		return badErr(err)
 	}
 	switch req.Engine {
 	case "", "builtin":
@@ -518,7 +518,7 @@ func (req cameraReq) apply(c, old *store.Camera) error {
 		c.Motion = req.Motion
 		zones, err := nvr.ParseZones(req.Zones)
 		if err != nil {
-			return badRequest(err.Error())
+			return badErr(err)
 		}
 		if len(zones) == 0 {
 			c.Zones = ""

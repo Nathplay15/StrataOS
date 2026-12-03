@@ -170,7 +170,7 @@ func testZFSPull(ctx context.Context, t *store.BackupTask) (string, error) {
 	}
 	out, err := sshZFS(ctx, t, "list", "-H", "-o", "name,used", t.Sources[0])
 	if err != nil {
-		return "", fmt.Errorf("SSH connection or dataset failed (is the StrataOS public key in ~/.ssh/authorized_keys of %s?): %w", t.User, err)
+		return "", sshFailed(t, err, "SSH connection or dataset failed (is the StrataOS public key in ~/.ssh/authorized_keys of %s?)")
 	}
 	f := strings.Fields(out)
 	used := ""

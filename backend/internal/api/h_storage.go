@@ -96,7 +96,7 @@ func (s *Server) storageRoutes() {
 		err := storage.Wipe(req.Device)
 		storage.Lock.Unlock()
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		s.audit(r, "storage", "Wiped disk "+req.Device)
 		return nil, nil
@@ -110,10 +110,10 @@ func (s *Server) storageRoutes() {
 			return nil, err
 		}
 		if err := storage.ValidName(req.Name); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		if err := storage.ValidateFreeDisks(append(append([]string{}, req.Devices...), req.Spares...), false); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		s.audit(r, "storage", fmt.Sprintf("Creating RAID %s (level %s) on %s", req.Name, req.Level, strings.Join(req.Devices, ", ")))
 		return s.jobs.Start("raid", "Create RAID "+req.Name, userOf(r), func(ctx context.Context, j *jobs.Job) error {
@@ -302,13 +302,13 @@ func (s *Server) storageRoutes() {
 		}
 		req := body.CreateFSReq
 		if err := storage.ValidName(req.Name); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		if s.volumeNameTaken(req.Name) {
 			return nil, badRequest("a volume with this name already exists")
 		}
 		if err := storage.ValidateFreeDisks(req.Devices, false); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		managed := ""
 		if body.CacheDevice != "" {
@@ -322,11 +322,11 @@ func (s *Server) storageRoutes() {
 				return nil, badRequest("invalid cache mode")
 			}
 			if err := storage.ValidateFreeDisks([]string{body.CacheDevice}, false); err != nil {
-				return nil, badRequest(err.Error())
+				return nil, badErr(err)
 			}
 			managed = "vol_" + req.Name
 			if err := storage.ValidName(managed); err != nil {
-				return nil, badRequest(err.Error())
+				return nil, badErr(err)
 			}
 		}
 		s.audit(r, "storage", fmt.Sprintf("Creating %s volume %s on %s", req.FSType, req.Name, strings.Join(req.Devices, ", ")))
@@ -546,7 +546,7 @@ func (s *Server) storageRoutes() {
 			return nil, err
 		}
 		if err := storage.ValidName(req.Name); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		s.audit(r, "storage", "Creating ZFS pool "+req.Name)
 		return s.jobs.Start("zfs", "Create ZFS pool "+req.Name, userOf(r), func(ctx context.Context, j *jobs.Job) error {

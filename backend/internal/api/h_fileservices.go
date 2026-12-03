@@ -51,7 +51,7 @@ func (s *Server) fileServiceRoutes() {
 			return nil, err
 		}
 		if err := fileservices.Validate(&c); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		if c.FTP && !fileservices.FTPInstalled() {
 			return nil, badRequest("install the FTP server first")

@@ -4001,5 +4001,22 @@
  "l'index de la boutique n'a pas d'adresse de base https": "el índice de la tienda no tiene dirección base https",
  "aucune application de la boutique n'a pu être lue": "no se pudo leer ninguna aplicación de la tienda",
  "pas d'adresse https de son fichier compose": "sin dirección https de su archivo compose",
- "son fichier compose n'a pas pu être lu": "no se pudo leer su archivo compose"
+ "son fichier compose n'a pas pu être lu": "no se pudo leer su archivo compose",
+ "L'identité de l'autre machine a changé depuis la dernière connexion. Si elle a été réinstallée, oubliez son ancienne clé ; sinon, quelqu'un intercepte peut-être la connexion.": "La identidad de la otra máquina ha cambiado desde la última conexión. Si se ha reinstalado, olvide su clave antigua; si no, puede que alguien esté interceptando la conexión.",
+ "L'autre machine a refusé la connexion du compte : vérifiez le nom d'utilisateur et le mot de passe ou la clé.": "La otra máquina rechazó el inicio de sesión: compruebe el nombre de usuario y la contraseña o la clave.",
+ "Le nom de l'autre machine est inconnu : vérifiez l'adresse.": "El nombre de la otra máquina es desconocido: compruebe la dirección.",
+ "L'autre machine ne répond pas : vérifiez son adresse et son port, qu'elle est allumée et qu'aucun pare-feu ne bloque la connexion.": "La otra máquina no responde: compruebe su dirección y su puerto, que esté encendida y que ningún cortafuegos bloquee la conexión.",
+ "L'autre machine a refusé la connexion : rien ne répond sur ce port. Vérifiez le port et que le service y fonctionne.": "La otra máquina rechazó la conexión: nada responde en ese puerto. Compruebe el puerto y que el servicio funcione allí.",
+ "L'autre machine est injoignable : vérifiez son adresse et le réseau.": "No se puede alcanzar la otra máquina: compruebe su dirección y la red.",
+ "Le disque est plein : libérez de la place ou choisissez un autre volume.": "El disco está lleno: libere espacio o elija otro volumen.",
+ "Le volume est en lecture seule : il a peut-être été passé en lecture seule après une erreur de disque. Regardez les disques dans le Gestionnaire de stockage.": "El volumen es de solo lectura: puede que haya pasado a solo lectura tras un error de disco. Revise los discos en el Administrador de almacenamiento.",
+ "Le disque ou le volume est utilisé (par un dossier partagé, une application ou un fichier ouvert). Arrêtez ce qui l'utilise et réessayez.": "El disco o el volumen está en uso (por una carpeta compartida, una aplicación o un archivo abierto). Detenga lo que lo usa y vuelva a intentarlo.",
+ "Un disque ou un fichier nécessaire à cette opération est introuvable : il a peut-être été débranché, renommé ou supprimé.": "No se encontró un disco o archivo necesario para esta operación: puede que se haya desconectado, renombrado o eliminado.",
+ "L'opération a pris trop de temps et a été arrêtée.": "La operación tardó demasiado y se detuvo.",
+ "Le serveur SSH {0} ne répond pas sur le port {1} : vérifiez l'adresse et le port, que le serveur est allumé et qu'aucun pare-feu ne bloque la connexion.": "El servidor SSH {0} no responde en el puerto {1}: compruebe la dirección y el puerto, que el servidor esté encendido y que ningún cortafuegos bloquee la conexión.",
+ "Le serveur SSH {0} refuse les connexions sur le port {1} : vérifiez le port et que SSH fonctionne sur ce serveur.": "El servidor SSH {0} rechaza las conexiones en el puerto {1}: compruebe el puerto y que SSH funcione en ese servidor.",
+ "Le serveur SSH {0} est injoignable : vérifiez l'adresse et le réseau.": "No se puede alcanzar el servidor SSH {0}: compruebe la dirección y la red.",
+ "Le nom {0} est inconnu : vérifiez l'adresse du serveur SSH.": "El nombre {0} es desconocido: compruebe la dirección del servidor SSH.",
+ "Le serveur SSH {0} a refusé la connexion de {1} : vérifiez le nom d'utilisateur et le mot de passe.": "El servidor SSH {0} rechazó el inicio de sesión de {1}: compruebe el nombre de usuario y la contraseña.",
+ "Le serveur SSH {0} a refusé la clé de StrataOS : ajoutez la clé publique de StrataOS à ~/.ssh/authorized_keys de {1} sur ce serveur.": "El servidor SSH {0} rechazó la clave de StrataOS: añada la clave pública de StrataOS a ~/.ssh/authorized_keys de {1} en ese servidor."
 }

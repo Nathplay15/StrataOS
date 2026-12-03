@@ -164,7 +164,7 @@ func (s *Server) lxcRoutes() {
 	s.admin("GET /api/lxc/templates", func(r *http.Request) (any, error) {
 		list, at, err := lxc.Images(r.Context(), r.URL.Query().Get("refresh") == "1")
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		return map[string]any{"images": list, "updated": at, "server": lxc.ImageServer}, nil
 	})
@@ -220,7 +220,7 @@ func (s *Server) lxcRoutes() {
 			return nil, err
 		}
 		if err := lxc.ValidName(req.Name); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		if lxc.Exists(req.Name) {
 			return nil, badRequest("a container named " + req.Name + " already exists")
@@ -239,7 +239,7 @@ func (s *Server) lxcRoutes() {
 			return nil, err
 		}
 		if _, err := lxc.CheckLocation(req.Location, req.Backend); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		msg := "Creating container " + req.Name + " (" + req.Image.Distro + " " + req.Image.Release + ")"
 		if req.Privileged {
@@ -258,7 +258,7 @@ func (s *Server) lxcRoutes() {
 		}
 		if req.Name != "" {
 			if err := lxc.ValidName(req.Name); err != nil {
-				return nil, badRequest(err.Error())
+				return nil, badErr(err)
 			}
 		}
 		s.audit(r, "vms", "Importing container from "+req.Source)
@@ -294,7 +294,7 @@ func (s *Server) lxcRoutes() {
 		}
 		restart, err := lxc.Update(r.Context(), name, req.Settings)
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		s.audit(r, "vms", "Container "+name+" settings changed")
 		return map[string]bool{"restart": restart}, nil
@@ -303,7 +303,7 @@ func (s *Server) lxcRoutes() {
 	s.admin("DELETE /api/lxc/{name}", func(r *http.Request) (any, error) {
 		name := r.PathValue("name")
 		if err := lxc.Delete(r.Context(), name); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		s.dropContainerFromBackups(name)
 		s.audit(r, "vms", "Deleted container "+name)
@@ -326,7 +326,7 @@ func (s *Server) lxcRoutes() {
 			return nil, notFound("unknown action")
 		}
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		s.audit(r, "vms", fmt.Sprintf("Container %s: %s", name, action))
 		return nil, nil
@@ -341,7 +341,7 @@ func (s *Server) lxcRoutes() {
 			return nil, err
 		}
 		if err := lxc.ValidName(req.Name); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		if _, err := lxc.Load(src); err != nil {
 			return nil, notFound(err.Error())
@@ -361,7 +361,7 @@ func (s *Server) lxcRoutes() {
 			return nil, err
 		}
 		if err := lxc.Rename(r.Context(), name, req.Name); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		s.renameContainerInBackups(name, req.Name)
 		s.audit(r, "vms", "Container "+name+" renamed to "+req.Name)
@@ -392,7 +392,7 @@ func (s *Server) lxcRoutes() {
 		s.audit(r, "vms", "Command run in container "+name+": "+strings.Join(req.Command, " "))
 		out, errOut, code, err := lxc.Exec(r.Context(), name, req.Command, req.Stdin, time.Duration(min(req.Timeout, 3600))*time.Second)
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		return map[string]any{"exitCode": code, "stdout": out, "stderr": errOut}, nil
 	})
@@ -433,7 +433,7 @@ func (s *Server) lxcRoutes() {
 	s.admin("DELETE /api/lxc/{name}/snapshots/{snap}", func(r *http.Request) (any, error) {
 		name, snap := r.PathValue("name"), r.PathValue("snap")
 		if err := lxc.DeleteSnapshot(r.Context(), name, snap); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		s.audit(r, "vms", "Snapshot "+snap+" of container "+name+" deleted")
 		return nil, nil
@@ -442,7 +442,7 @@ func (s *Server) lxcRoutes() {
 	s.admin("GET /api/lxc/{name}/backups", func(r *http.Request) (any, error) {
 		name := r.PathValue("name")
 		if err := lxc.ValidName(name); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		dir := r.URL.Query().Get("dir")
 		out := []lxc.Archive{}

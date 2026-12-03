@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { KeySquare, Trash2 } from "lucide-react";
-import { api } from "../lib/api";
+import { api, errorDetail } from "../lib/api";
 import { dateTime } from "../lib/format";
 import { srv, tr } from "../lib/i18n";
 import { Button, Empty, ErrorBox, Modal, Spinner, useUI } from "./ui";
@@ -26,7 +26,7 @@ export function MyAppsModal({ open, onClose }: { open: boolean; onClose: () => v
       await api.del(`/api/me/sso/${encodeURIComponent(a.client)}`);
       toast(tr("Access revoked"));
     } catch (e) {
-      toast(srv((e as Error).message), "error");
+      toast(srv((e as Error).message), "error", errorDetail(e));
     }
     qc.invalidateQueries({ queryKey: ["my-sso"] });
   };

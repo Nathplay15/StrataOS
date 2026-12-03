@@ -301,7 +301,7 @@ func (s *Server) cephStorageRoutes() {
 		}
 		mons, user, err := cephExternalCheck(req.Mons, req.User, req.Key)
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		if !ceph.ClientInstalled() {
 			return nil, badRequest("install the Ceph component first (Settings → Components)")
@@ -333,7 +333,7 @@ func (s *Server) cephStorageRoutes() {
 		}
 		mons, user, err := cephExternalCheck(req.Mons, req.User, req.Key)
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		if !ceph.ClientInstalled() {
 			return nil, badRequest("install the Ceph component first (Settings → Components)")
@@ -412,7 +412,7 @@ func (s *Server) cephStorageRoutes() {
 		defer cancel()
 		if pool := r.URL.Query().Get("images"); pool != "" {
 			if err := ceph.ValidPool(pool); err != nil {
-				return nil, badRequest(err.Error())
+				return nil, badErr(err)
 			}
 			return src.conn.Images(ctx, pool)
 		}
@@ -425,7 +425,7 @@ func (s *Server) cephStorageRoutes() {
 			return nil, err
 		}
 		if err := storage.ValidName(req.Name); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		if s.volumeNameTaken(req.Name) {
 			return nil, badRequest("a volume with this name already exists")
@@ -434,22 +434,22 @@ func (s *Server) cephStorageRoutes() {
 			return nil, badRequest("install the Ceph component first (Settings → Components)")
 		}
 		if _, err := s.cephSource(req.Source); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		switch req.Kind {
 		case "cephfs":
 			if err := ceph.ValidPool(req.FS); err != nil {
-				return nil, badRequest(err.Error())
+				return nil, badErr(err)
 			}
 			if _, err := ceph.CleanSubPath(req.Path); err != nil {
-				return nil, badRequest(err.Error())
+				return nil, badErr(err)
 			}
 		case "rbd":
 			if err := ceph.ValidPool(req.Pool); err != nil {
-				return nil, badRequest(err.Error())
+				return nil, badErr(err)
 			}
 			if err := ceph.ValidImage(req.Image); err != nil {
-				return nil, badRequest(err.Error())
+				return nil, badErr(err)
 			}
 			if req.Create {
 				if req.SizeGB < 1 || req.SizeGB > 1<<20 {
@@ -502,15 +502,15 @@ func (s *Server) cephStorageRoutes() {
 			return nil, badRequest("install the Virtual machines component first")
 		}
 		if err := ceph.ValidPool(req.Pool); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		src, err := s.cephSource(req.Source)
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		name := "ceph-" + strings.TrimPrefix(src.ID, "ext-") + "-" + req.Pool
 		if err := vms.ValidPoolName(name); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), time.Minute)
 		defer cancel()
@@ -540,7 +540,7 @@ func (s *Server) cephStorageRoutes() {
 		uuid := ceph.NewFSID()
 		poolXML := ceph.LibvirtPoolXML(name, req.Pool, user, uuid, src.Mons)
 		if err := vms.DefineRBDPool(name, poolXML, ceph.LibvirtSecretXML(uuid, "client."+user+" "+name), uuid, keyFile); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		p := store.CephVMPool{Name: name, Cluster: src.ID, Pool: req.Pool, User: user, Secret: uuid}
 		_ = s.store.Update(func(st *store.State) error {
@@ -567,7 +567,7 @@ func (s *Server) cephStorageRoutes() {
 		}
 		if vms.Installed() {
 			if err := vms.RemoveRBDPool(p.Name, p.Secret); err != nil {
-				return nil, badRequest(err.Error())
+				return nil, badErr(err)
 			}
 		}
 		_ = s.store.Update(func(st *store.State) error {

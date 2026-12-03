@@ -197,7 +197,7 @@ func (s *Server) refreshSource(ctx context.Context, id string) (sourceView, erro
 	}
 	loc, err := market.ParseLocation(src.URL)
 	if err != nil {
-		return sourceView{}, badRequest(err.Error())
+		return sourceView{}, badErr(err)
 	}
 	f, cat, _, ferr := fetchVerified(ctx, loc, src.PublicKey)
 	marketState.mu.Lock()
@@ -257,7 +257,7 @@ func (s *Server) communityApp(sourceID, appID string) (store.CatalogSource, *mar
 	}
 	cat, _, err := s.loadCatalog(src)
 	if err != nil {
-		return src, nil, badRequest(err.Error())
+		return src, nil, badErr(err)
 	}
 	a := cat.Find(appID)
 	if a == nil {
@@ -328,12 +328,12 @@ type communityCheck struct {
 func analyzeCommunity(a *market.App, values map[string]string, stack string) (*communityCheck, string, []string, error) {
 	env, final, dirs, err := communityEnv(a, values)
 	if err != nil {
-		return nil, "", nil, badRequest(err.Error())
+		return nil, "", nil, badErr(err)
 	}
 	stackDir := filepath.Join(docker.StacksDir, stack)
 	g, err := market.Analyze(a.Compose, final, stackDir, true)
 	if err != nil {
-		return nil, "", nil, badRequest(err.Error())
+		return nil, "", nil, badErr(err)
 	}
 	hostCheck(g, stackDir)
 	return &communityCheck{Grants: g, Required: g.Required(), Version: a.Version}, env, dirs, nil
@@ -429,13 +429,13 @@ func (s *Server) marketRoutes() {
 		}
 		loc, err := market.ParseLocation(req.URL)
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		key := ""
 		if strings.TrimSpace(req.PublicKey) != "" {
 			pk, err := market.ParsePublicKey(req.PublicKey)
 			if err != nil {
-				return nil, badRequest(err.Error())
+				return nil, badErr(err)
 			}
 			key = market.FormatPublicKey(pk)
 		}
@@ -451,7 +451,7 @@ func (s *Server) marketRoutes() {
 		defer cancel()
 		f, cat, invalid, err := fetchVerified(ctx, loc, key)
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		if invalid == nil {
 			invalid = []market.Invalid{}
@@ -524,7 +524,7 @@ func (s *Server) marketRoutes() {
 		}
 		marketState.mu.Unlock()
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		cat, _, _ := market.ParseAny(b)
 		_ = s.store.Update(func(st *store.State) error {
@@ -641,7 +641,7 @@ func (s *Server) marketRoutes() {
 			req.Name = a.ID
 		}
 		if err := docker.ValidStack(req.Name); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		c, _, _, err := analyzeCommunity(a, req.Values, req.Name)
 		return c, err
@@ -667,7 +667,7 @@ func (s *Server) marketRoutes() {
 			req.Name = a.ID
 		}
 		if err := docker.ValidStack(req.Name); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		if _, err := os.Stat(filepath.Join(docker.StacksDir, req.Name)); err == nil {
 			return nil, badRequest("an app or stack named " + req.Name + " already exists")
@@ -677,7 +677,7 @@ func (s *Server) marketRoutes() {
 			return nil, err
 		}
 		if err := req.Approve.Covers(c.Required); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		app := *a
 		meta := communityMeta{Source: src.ID, SourceName: src.Name, App: a.ID, Name: a.Name, Version: a.Version, Icon: a.Icon,
@@ -730,7 +730,7 @@ func (s *Server) marketRoutes() {
 			return nil, err
 		}
 		if err := req.Approve.Covers(c.Required); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		app := *a
 		meta := *m

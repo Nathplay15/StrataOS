@@ -277,7 +277,7 @@ func (s *Server) guardRoutes() {
 			req.Geo.Countries[i] = strings.ToLower(strings.TrimSpace(cc))
 		}
 		if err := req.Validate(); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		prev := s.guardConfig()
 		req.Geo.Updated, req.Geo.Error = prev.Geo.Updated, prev.Geo.Error
@@ -290,7 +290,7 @@ func (s *Server) guardRoutes() {
 			if err := s.loadGeo(ctx, !slices.Equal(prev.Geo.Countries, req.Geo.Countries)); err != nil {
 				_ = s.store.Update(func(st *store.State) error { st.Guard.Config.Geo.Enabled = false; return nil })
 				_ = s.applyGuard()
-				return nil, badRequest(err.Error())
+				return nil, badErr(err)
 			}
 			// Never lock out the administrator who is making the change.
 			if me, ok := guard.ParseIP(clientIP(r)); ok && !guard.Exempt(req, me) && !guard.Private(me) && !inCountries(me) {

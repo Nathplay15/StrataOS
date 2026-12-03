@@ -732,7 +732,7 @@ func (s *Server) assistantRoutes() {
 		}
 		p, err := s.assistantConf.consumeAny(userOf(r), req.Token)
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		inner := s.assistantReq(r)
 		if assistantWebTools[p.tool] {

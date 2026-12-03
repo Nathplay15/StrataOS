@@ -314,7 +314,7 @@ func (s *Server) linkUpload(w http.ResponseWriter, r *http.Request) {
 			guestChecked = true
 			if l.AskGuest != "" {
 				if guest, err = gate.CleanGuest(guestName, guestEmail, l.AskGuest == "required"); err != nil {
-					fail(badRequest(err.Error()))
+					fail(badErr(err))
 					return
 				}
 			}

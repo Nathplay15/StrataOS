@@ -574,7 +574,7 @@ func (s *Server) firewallRoutes() {
 			return nil, err
 		}
 		if err := req.Config.Validate(); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		fwState.Lock()
 		onTrial := fwState.trial != nil
@@ -691,7 +691,7 @@ func (s *Server) firewallRoutes() {
 		c := s.fwConfig()
 		c.SetGuest(g)
 		if err := c.Validate(); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		if err := s.fwSave(r.Context(), c); err != nil {
 			return nil, &Error{Status: http.StatusUnprocessableEntity, Msg: err.Error()}

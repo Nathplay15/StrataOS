@@ -573,11 +573,11 @@ func (s *Server) mediaRoutes() {
 		req.Name = strings.TrimSpace(req.Name)
 		if req.Name != "" {
 			if err := media.ValidName(req.Name); err != nil {
-				return nil, badRequest(err.Error())
+				return nil, badErr(err)
 			}
 		}
 		if err := media.ValidInterface(req.Interface); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		if req.Interface != "" {
 			if _, err := net.InterfaceByName(req.Interface); err != nil {
@@ -595,7 +595,7 @@ func (s *Server) mediaRoutes() {
 			}
 			seen[f.Share] = true
 			if err := media.ValidFolderType(f.Type); err != nil {
-				return nil, badRequest(err.Error())
+				return nil, badErr(err)
 			}
 		}
 		if req.Enabled && !media.DLNAInstalled() {

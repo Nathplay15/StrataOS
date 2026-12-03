@@ -381,7 +381,7 @@ func (s *Server) mobileUploadRoutes() {
 		f, err := rt.OpenFile(path.Join(t.rel, u.temp()), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o664)
 		if err != nil {
 			uploads.mu.Unlock()
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		f.Close()
 		if !u.Admin {
@@ -620,7 +620,7 @@ func (s *Server) mkdirsFor(r *http.Request, p string) error {
 			continue
 		}
 		if err := rt.Mkdir(rel, 0o775); err != nil && !errors.Is(err, os.ErrExist) {
-			return badRequest(err.Error())
+			return badErr(err)
 		}
 		s.chownForUser(r, rt, rel)
 	}

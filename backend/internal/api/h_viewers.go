@@ -276,11 +276,11 @@ func (s *Server) viewerRoutes() {
 		}
 		info, err := mediaplay.Probe(r.Context(), f)
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		plan, err := mediaplay.Decide(info, t.abs, mediaplay.CapsFrom(r), qInt(r, "audio", -1))
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		plan = mediaplay.WithHeight(plan, mediaplay.HeightFrom(r)) // quality chosen in the mobile app
 		subs := info.Subtitles()
@@ -463,7 +463,7 @@ func (s *Server) viewerRoutes() {
 			hash, err = subs.MovieHash(f, fi.Size())
 			f.Close()
 			if err != nil {
-				return nil, badRequest(err.Error())
+				return nil, badErr(err)
 			}
 		}
 		cl := &subs.Client{APIKey: set.OSApiKey, User: set.OSUser, Password: set.OSPass}
@@ -529,7 +529,7 @@ func (s *Server) viewerRoutes() {
 		defer f.Close()
 		l, err := archive.List(r.Context(), f, t.abs)
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		return l, nil
 	})

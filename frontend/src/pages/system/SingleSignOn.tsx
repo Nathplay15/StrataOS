@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, KeySquare, LogOut, Pencil, Plus, RefreshCcw, Settings2, Trash2 } from "lucide-react";
-import { api } from "../../lib/api";
+import { api, errorDetail } from "../../lib/api";
 import { useJobs } from "../../lib/jobs";
 import { dateTime } from "../../lib/format";
 import { srv, tr } from "../../lib/i18n";
@@ -264,7 +264,7 @@ export default function SingleSignOn() {
   }, [data]);
   const run = async (key: string, fn: () => Promise<void>) => {
     setBusy(key);
-    try { await fn(); } catch (e) { toast(srv((e as Error).message), "error"); } finally { setBusy(""); qc.invalidateQueries({ queryKey: ssoKey }); }
+    try { await fn(); } catch (e) { toast(srv((e as Error).message), "error", errorDetail(e)); } finally { setBusy(""); qc.invalidateQueries({ queryKey: ssoKey }); }
   };
   if (isLoading || !data) return <div><PageHeader title={tr("Single sign-on")} icon={<KeySquare size={20} />} /><ErrorBox error={error} /><Spinner /></div>;
   const appOf = (c: SSOClient) => data.apps.find((a) => a.client === c.id);

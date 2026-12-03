@@ -332,7 +332,7 @@ func (s *Server) iscsiPrepareLUN(req iscsiLUNReq, n int) (*store.ISCSILUN, func(
 	}
 	probe.Size &^= 511
 	if err := iscsi.ValidLUN(&probe); err != nil {
-		return nil, undo, badRequest(err.Error())
+		return nil, undo, badErr(err)
 	}
 	l.WriteCache = probe.WriteCache
 	if other := s.iscsiUsing(func(x store.ISCSILUN) bool { return x.Kind == l.Kind && x.Path == l.Path }); other != "" {
@@ -342,7 +342,7 @@ func (s *Server) iscsiPrepareLUN(req iscsiLUNReq, n int) (*store.ISCSILUN, func(
 	case "fileio":
 		created, err := s.iscsiFile(l)
 		if err != nil {
-			return nil, undo, badRequest(err.Error())
+			return nil, undo, badErr(err)
 		}
 		if created {
 			l.Created = true
@@ -643,7 +643,7 @@ func (s *Server) iscsiRoutes() {
 				return nil, badRequest("install the iSCSI target component first")
 			}
 			if err := iscsi.Load(); err != nil {
-				return nil, badRequest(err.Error())
+				return nil, badErr(err)
 			}
 			_, _ = sys.Run("systemctl", "enable", iscsi.Service)
 		} else {
@@ -698,7 +698,7 @@ func (s *Server) iscsiRoutes() {
 		}
 		_, others := s.iscsiState()
 		if err := iscsi.Validate(t, others); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		if len(req.LUNs) == 0 {
 			return nil, badRequest("add at least one LUN")
@@ -720,7 +720,7 @@ func (s *Server) iscsiRoutes() {
 		}
 		if err := iscsi.Validate(t, others); err != nil {
 			rollback()
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		if err := s.iscsiReplace(nil, t); err != nil {
 			rollback()
@@ -754,7 +754,7 @@ func (s *Server) iscsiRoutes() {
 		}
 		_, others := s.iscsiState()
 		if err := iscsi.Validate(t, others); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		if err := s.iscsiReplace(old, t); err != nil {
 			return nil, err
@@ -819,7 +819,7 @@ func (s *Server) iscsiRoutes() {
 		_, others := s.iscsiState()
 		if err := iscsi.Validate(t, others); err != nil {
 			undo()
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		if err := s.iscsiReplace(old, t); err != nil {
 			undo()
@@ -864,7 +864,7 @@ func (s *Server) iscsiRoutes() {
 		l.WriteCache, l.ReadOnly = req.WriteCache, req.ReadOnly
 		_, others := s.iscsiState()
 		if err := iscsi.Validate(t, others); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		if err := s.iscsiReplace(old, t); err != nil {
 			return nil, err

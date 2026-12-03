@@ -348,7 +348,7 @@ func (s *Server) remoteCheckRoutes() {
 		}
 		host, err := proxy.ValidHost(req.Host)
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		req.Host = host
 		if req.Port == 0 {

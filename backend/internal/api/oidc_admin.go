@@ -45,12 +45,12 @@ func validProvider(p *store.OIDCProvider) error {
 		return badRequest("invalid acr_values")
 	}
 	if _, err := oidc.CheckURL(p.Issuer, p.AllowHTTP); err != nil {
-		return badRequest(err.Error())
+		return badErr(err)
 	}
 	// Sign-in only trusts a certificate the administrator checked: never
 	// "ignore certificate errors", whose ID tokens anyone could forge.
 	if err := normalizeTLS(&p.TLSTrust, p.Issuer, false); err != nil {
-		return badRequest(err.Error())
+		return badErr(err)
 	}
 	for _, c := range []string{p.UsernameClaim, p.EmailClaim, p.GroupsClaim} {
 		if c != "" && !claimRe.MatchString(c) {
@@ -77,7 +77,7 @@ func validProvider(p *store.OIDCProvider) error {
 			return badRequest("invalid provider group " + from)
 		}
 		if err := accounts.ValidMemberGroup(to); err != nil {
-			return badRequest(err.Error())
+			return badErr(err)
 		}
 	}
 	return nil
@@ -204,10 +204,10 @@ func (s *Server) oidcAdminRoutes() {
 		}
 		req.Issuer = oidc.NormalizeIssuer(req.Issuer)
 		if _, err := oidc.CheckURL(req.Issuer, req.AllowHTTP); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		if err := normalizeTLS(&req.TLSTrust, req.Issuer, false); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		oidcClient.Forget(req.Issuer)
 		// The certificate typed in the form, saved or not.

@@ -149,7 +149,7 @@ func (s *Server) vpnRoutes() {
 			return nil, err
 		}
 		if err := vpn.Validate(&req); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		if req.Enabled && !vpn.Installed() {
 			return nil, badRequest("install WireGuard first")
@@ -207,11 +207,11 @@ func (s *Server) vpnRoutes() {
 			}
 			var err error
 			if p, err = vpn.NewPeer(st.VPN, req.Owner, req.Name, req.Mode); err != nil {
-				return badRequest(err.Error())
+				return badErr(err)
 			}
 			p.Kind = req.Kind
 			if err := vpn.SetPolicy(st.VPN, &p, req.Policy); err != nil {
-				return badRequest(err.Error())
+				return badErr(err)
 			}
 			st.VPN.Peers = append(st.VPN.Peers, p)
 			c = st.VPN
@@ -255,7 +255,7 @@ func (s *Server) vpnRoutes() {
 			p := st.VPN.Peers[i]
 			if n := strings.TrimSpace(req.Name); n != "" && n != p.Name {
 				if err := vpn.CheckName(st.VPN, p.Owner, n, p.ID); err != nil {
-					return badRequest(err.Error())
+					return badErr(err)
 				}
 				p.Name = n
 			}
@@ -266,7 +266,7 @@ func (s *Server) vpnRoutes() {
 				p.Owner = req.Owner
 			}
 			if err := vpn.SetPolicy(st.VPN, &p, req.Policy); err != nil {
-				return badRequest(err.Error())
+				return badErr(err)
 			}
 			if !req.Disabled && p.Expired {
 				return badRequest("the expiry date has passed: change it to enable the device again")
@@ -302,7 +302,7 @@ func (s *Server) vpnRoutes() {
 			if r.URL.Query().Get("format") == "strataos" {
 				code, err := vpn.PairingCode(c, p, host)
 				if err != nil {
-					return nil, badRequest(err.Error())
+					return nil, badErr(err)
 				}
 				return map[string]string{"config": code, "name": p.Name}, nil
 			}
@@ -343,7 +343,7 @@ func (s *Server) vpnRoutes() {
 			req.Token = cur.Token
 		}
 		if err := vpn.ValidateDDNS(&req); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		req.LastIP, req.LastUpdate, req.LastResult = "", time.Time{}, ""
 		if err := s.store.Update(func(st *store.State) error {

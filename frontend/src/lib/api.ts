@@ -4,11 +4,19 @@ import { lang } from "./i18n";
 export class ApiError extends Error {
   status: number;
   data: Record<string, unknown>;
+  /** The raw technical text behind a plain message (a command's output), shown on demand. */
+  detail?: string;
   constructor(status: number, message: string, data: Record<string, unknown> = {}) {
     super(message);
     this.status = status;
     this.data = data;
+    if (typeof data.detail === "string" && data.detail) this.detail = data.detail;
   }
+}
+
+/** The technical detail of an error from the API, if it has one. */
+export function errorDetail(e: unknown): string | undefined {
+  return e instanceof ApiError ? e.detail : undefined;
 }
 
 // Bearer token for the kiosk page (/hdmi#token): set once from the URL

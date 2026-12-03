@@ -38,7 +38,7 @@ export function JobsProvider({ children }: { children: ReactNode }) {
         finished = true;
         if (j.status === "success") toast(tr("{0}: completed", srv(j.title)));
         else if (j.status === "cancelled") toast(tr("{0}: stopped", srv(j.title)), "info");
-        else toast(tr("{0}: {1}", srv(j.title), j.error ?? tr("failed")), "error");
+        else toast(tr("{0}: {1}", srv(j.title), j.error ?? tr("failed")), "error", j.errorDetail);
       }
       seen.current.set(j.id, j.status);
     }

@@ -192,7 +192,7 @@ func testSync(ctx context.Context, t *store.BackupTask) (string, error) {
 		if strings.Contains(err.Error(), "directory not found") {
 			return "Connection successful (the remote folder will be created)", nil
 		}
-		return "", fmt.Errorf("SFTP connection failed (is the StrataOS public key in ~/.ssh/authorized_keys of %s?): %w", t.User, err)
+		return "", sshFailed(t, err, "SFTP connection failed (is the StrataOS public key in ~/.ssh/authorized_keys of %s?)")
 	}
 	return fmt.Sprintf("Connection successful (%d item(s) in the remote folder)", countLines(out)), nil
 }

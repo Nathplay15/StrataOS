@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, CircleStop, Square, XCircle } from "lucide-react";
 import { cx } from "../lib/format";
-import { api } from "../lib/api";
+import { api, errorDetail } from "../lib/api";
 import { useJobs } from "../lib/jobs";
 import type { Job } from "../lib/types";
 import { tr, srv } from "../lib/i18n";
@@ -30,7 +30,7 @@ export function StopJobButton({ id, job, size = "sm", variant = "ghost", classNa
       setState("sent");
       qc.invalidateQueries();
     } catch (e) {
-      toast(srv((e as Error).message), "error");
+      toast(srv((e as Error).message), "error", errorDetail(e));
       setState("");
     }
   };

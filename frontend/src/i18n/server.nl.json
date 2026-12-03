@@ -4001,5 +4001,22 @@
  "l'index de la boutique n'a pas d'adresse de base https": "de index van de store heeft geen https-basisadres",
  "aucune application de la boutique n'a pu être lue": "geen enkele app van de store kon worden gelezen",
  "pas d'adresse https de son fichier compose": "geen https-adres van het compose-bestand",
- "son fichier compose n'a pas pu être lu": "het compose-bestand kon niet worden gelezen"
+ "son fichier compose n'a pas pu être lu": "het compose-bestand kon niet worden gelezen",
+ "L'identité de l'autre machine a changé depuis la dernière connexion. Si elle a été réinstallée, oubliez son ancienne clé ; sinon, quelqu'un intercepte peut-être la connexion.": "De identiteit van de andere machine is sinds de vorige verbinding veranderd. Is ze opnieuw geïnstalleerd, vergeet dan haar oude sleutel; anders onderschept iemand misschien de verbinding.",
+ "L'autre machine a refusé la connexion du compte : vérifiez le nom d'utilisateur et le mot de passe ou la clé.": "De andere machine weigerde de aanmelding: controleer de gebruikersnaam en het wachtwoord of de sleutel.",
+ "Le nom de l'autre machine est inconnu : vérifiez l'adresse.": "De naam van de andere machine is onbekend: controleer het adres.",
+ "L'autre machine ne répond pas : vérifiez son adresse et son port, qu'elle est allumée et qu'aucun pare-feu ne bloque la connexion.": "De andere machine antwoordt niet: controleer het adres en de poort, of ze aanstaat en of geen firewall de verbinding blokkeert.",
+ "L'autre machine a refusé la connexion : rien ne répond sur ce port. Vérifiez le port et que le service y fonctionne.": "De andere machine weigerde de verbinding: niets antwoordt op die poort. Controleer de poort en of de dienst daar draait.",
+ "L'autre machine est injoignable : vérifiez son adresse et le réseau.": "De andere machine is onbereikbaar: controleer haar adres en het netwerk.",
+ "Le disque est plein : libérez de la place ou choisissez un autre volume.": "De schijf is vol: maak ruimte vrij of kies een ander volume.",
+ "Le volume est en lecture seule : il a peut-être été passé en lecture seule après une erreur de disque. Regardez les disques dans le Gestionnaire de stockage.": "Het volume is alleen-lezen: het is misschien na een schijffout op alleen-lezen gezet. Bekijk de schijven in Opslagbeheer.",
+ "Le disque ou le volume est utilisé (par un dossier partagé, une application ou un fichier ouvert). Arrêtez ce qui l'utilise et réessayez.": "De schijf of het volume is in gebruik (door een gedeelde map, een app of een geopend bestand). Stop wat het gebruikt en probeer opnieuw.",
+ "Un disque ou un fichier nécessaire à cette opération est introuvable : il a peut-être été débranché, renommé ou supprimé.": "Een schijf of bestand dat nodig is voor deze bewerking is niet gevonden: het is misschien losgekoppeld, hernoemd of verwijderd.",
+ "L'opération a pris trop de temps et a été arrêtée.": "De bewerking duurde te lang en is gestopt.",
+ "Le serveur SSH {0} ne répond pas sur le port {1} : vérifiez l'adresse et le port, que le serveur est allumé et qu'aucun pare-feu ne bloque la connexion.": "De SSH-server {0} antwoordt niet op poort {1}: controleer het adres en de poort, of de server aanstaat en of geen firewall de verbinding blokkeert.",
+ "Le serveur SSH {0} refuse les connexions sur le port {1} : vérifiez le port et que SSH fonctionne sur ce serveur.": "De SSH-server {0} weigert verbindingen op poort {1}: controleer de poort en of SSH op die server draait.",
+ "Le serveur SSH {0} est injoignable : vérifiez l'adresse et le réseau.": "De SSH-server {0} is onbereikbaar: controleer het adres en het netwerk.",
+ "Le nom {0} est inconnu : vérifiez l'adresse du serveur SSH.": "De naam {0} is onbekend: controleer het adres van de SSH-server.",
+ "Le serveur SSH {0} a refusé la connexion de {1} : vérifiez le nom d'utilisateur et le mot de passe.": "De SSH-server {0} weigerde de aanmelding van {1}: controleer de gebruikersnaam en het wachtwoord.",
+ "Le serveur SSH {0} a refusé la clé de StrataOS : ajoutez la clé publique de StrataOS à ~/.ssh/authorized_keys de {1} sur ce serveur.": "De SSH-server {0} weigerde de StrataOS-sleutel: voeg de publieke sleutel van StrataOS toe aan ~/.ssh/authorized_keys van {1} op die server."
 }

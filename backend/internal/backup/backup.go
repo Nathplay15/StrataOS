@@ -839,7 +839,7 @@ func Test(ctx context.Context, t store.BackupTask) (string, error) {
 		c := sshCmd(&t)
 		out, err := sys.RunCtx(ctx, c[0], append(c[1:], t.User+"@"+t.Host, cmd)...)
 		if err != nil {
-			return "", fmt.Errorf("SSH connection failed (is the StrataOS public key in ~/.ssh/authorized_keys of %s?): %w", t.User, err)
+			return "", sshFailed(&t, err, "SSH connection failed (is the StrataOS public key in ~/.ssh/authorized_keys of %s?)")
 		}
 		return "SSH connection successful: " + strings.TrimSpace(out), nil
 	case t.Kind == "zfs":

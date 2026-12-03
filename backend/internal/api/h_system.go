@@ -76,7 +76,7 @@ func (s *Server) systemRoutes() {
 	s.admin("POST /api/system/services/{unit}/{action}", func(r *http.Request) (any, error) {
 		unit, action := r.PathValue("unit"), r.PathValue("action")
 		if err := system.ServiceAction(unit, action); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		s.audit(r, "system", "Service "+unit+": "+action)
 		return nil, nil
@@ -184,10 +184,10 @@ func (s *Server) systemRoutes() {
 		}
 		prev, physical := s.netConfigAndLinks()
 		if err := network.Validate(&req.Config, physical); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		if err := network.ValidateWiFi(&req.Config, network.Wireless()); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		// A masked WiFi password means "keep the saved one".
 		restoreMaskedWiFiPSK(&req.Config, prev)
@@ -197,7 +197,7 @@ func (s *Server) systemRoutes() {
 		}
 		p, err := network.Apply(req.Config, prev, timeout)
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		s.audit(r, "network", "Network configuration applied on trial")
 		return p, nil
@@ -218,7 +218,7 @@ func (s *Server) systemRoutes() {
 			return nil, &Error{Status: http.StatusConflict, Msg: err.Error()}
 		}
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		_ = s.store.Update(func(st *store.State) error {
 			st.Network = cfg
@@ -232,7 +232,7 @@ func (s *Server) systemRoutes() {
 
 	s.admin("POST /api/system/network/rollback", func(r *http.Request) (any, error) {
 		if err := network.Rollback("manual"); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		return nil, nil
 	})
@@ -267,7 +267,7 @@ func (s *Server) systemRoutes() {
 			return nil, err
 		}
 		if err := system.SetHostname(req.Hostname); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		s.audit(r, "system", "Hostname set to "+req.Hostname)
 		return nil, nil
@@ -284,7 +284,7 @@ func (s *Server) systemRoutes() {
 		}
 		if req.Timezone != "" {
 			if err := system.SetTimezone(req.Timezone); err != nil {
-				return nil, badRequest(err.Error())
+				return nil, badErr(err)
 			}
 		}
 		if req.NTP != nil {
@@ -298,7 +298,7 @@ func (s *Server) systemRoutes() {
 	s.admin("POST /api/system/power/{action}", func(r *http.Request) (any, error) {
 		a := r.PathValue("action")
 		if err := system.Power(a); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		s.audit(r, "system", "Power action: "+a)
 		return nil, nil
@@ -358,7 +358,7 @@ func (s *Server) systemRoutes() {
 		}
 		for t, addr := range map[*store.TLSTrust]string{&req.WebhookTLS: req.WebhookURL, &req.NtfyTLS: req.NtfyURL, &req.SMTPTLS: smtpAddr} {
 			if err := normalizeTLS(t, addr, true); err != nil {
-				return nil, badRequest(err.Error())
+				return nil, badErr(err)
 			}
 		}
 		switch req.SMBMinProto {
@@ -457,7 +457,7 @@ func (s *Server) systemRoutes() {
 		}
 		chats, err := telegramChats(strings.TrimSpace(req.Token))
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		return chats, nil
 	})

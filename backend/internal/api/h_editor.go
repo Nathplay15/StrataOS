@@ -235,7 +235,7 @@ func (s *Server) saveFile(t target, src io.Reader, o saveOpts) (savedFile, error
 	tmp := path.Join(path.Dir(t.rel), "."+name+".strata-"+hex.EncodeToString(rnd)+".tmp")
 	f, err := rt.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o664)
 	if err != nil {
-		return savedFile{}, badRequest(err.Error())
+		return savedFile{}, badErr(err)
 	}
 	done := false
 	defer func() {

@@ -66,10 +66,10 @@ func (s *Server) customAppRoutes() {
 			return nil, err
 		}
 		if err := docker.ValidStack(req.Stack); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		if err := req.CustomApp.Validate(); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		if len(req.Compose) > 256<<10 || len(req.Env) > 64<<10 {
 			return nil, badRequest("the compose file is too large")
@@ -79,11 +79,11 @@ func (s *Server) customAppRoutes() {
 		}
 		// Same validation as the stacks (docker compose config).
 		if err := docker.SaveStack(r.Context(), req.Stack, req.Compose, req.Env, ""); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		if err := docker.WriteCustom(req.Stack, req.CustomApp); err != nil {
 			_ = docker.DeleteStack(r.Context(), req.Stack, false)
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		s.audit(r, "apps", "Added custom app "+req.Name+" ("+req.Stack+")")
 		return s.jobs.Start("app", "Install "+req.Name, userOf(r), func(ctx context.Context, j *jobs.Job) error {
@@ -98,7 +98,7 @@ func (s *Server) customAppRoutes() {
 			return nil, err
 		}
 		if err := docker.WriteCustom(stack, req); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		s.audit(r, "apps", "Saved custom app "+req.Name+" ("+stack+")")
 		return nil, nil
@@ -107,7 +107,7 @@ func (s *Server) customAppRoutes() {
 	s.admin("DELETE /api/apps/custom/{stack}", func(r *http.Request) (any, error) {
 		stack := r.PathValue("stack")
 		if err := docker.RemoveCustom(stack); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		s.audit(r, "apps", "Removed "+stack+" from My apps")
 		return nil, nil

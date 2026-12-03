@@ -226,11 +226,11 @@ func (s *Server) applyVNets(r *http.Request, next network.Config, what string) (
 		return nil, badRequest("NetworkManager manages this machine: virtual networks need systemd-networkd")
 	}
 	if err := network.Validate(&next, physical); err != nil {
-		return nil, badRequest(err.Error())
+		return nil, badErr(err)
 	}
 	pending, err := network.Apply(next, prev, 120*time.Second)
 	if err != nil {
-		return nil, badRequest(err.Error())
+		return nil, badErr(err)
 	}
 	s.audit(r, "network", what+" (on trial)")
 	return map[string]any{"deadline": pending.Deadline, "links": pending.Links, "token": pending.Token}, nil
@@ -315,7 +315,7 @@ func (s *Server) vnetRoutes() {
 		v.Origin, v.OriginKey, v.WG = "", "", nil
 		next.Virtual = append(next.Virtual, v)
 		if err := network.CheckVNetAddrs(v, otherAddrs(v.Bridge)); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		return s.applyVNets(r, next, "Virtual network "+v.ID+" created")
 	})
@@ -342,7 +342,7 @@ func (s *Server) vnetRoutes() {
 		}
 		next.Virtual[i] = v
 		if err := network.CheckVNetAddrs(v, otherAddrs(v.Bridge)); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		return s.applyVNets(r, next, "Virtual network "+v.ID+" changed")
 	})
@@ -395,7 +395,7 @@ func (s *Server) vnetRoutes() {
 			body["EndpointConfig"] = map[string]any{"IPAMConfig": map[string]string{"IPv4Address": req.Address}}
 		}
 		if err := s.docker.Call(r.Context(), "POST", "/networks/"+url.PathEscape(name)+"/connect", nil, body, nil); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		s.audit(r, "network", "Container "+req.Container+" connected to the virtual network "+r.PathValue("id"))
 		fwKick()

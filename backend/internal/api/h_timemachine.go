@@ -95,7 +95,7 @@ func (s *Server) timeMachineRoutes() {
 		}
 		p, err := shares.ValidatePath(req.Path)
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		sh.Path = p
 		if !s.pathOnVolume(p) {
@@ -119,7 +119,7 @@ func (s *Server) timeMachineRoutes() {
 			return nil, conflict
 		}
 		if err := shares.Prepare(&sh); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		err = s.store.Update(func(st *store.State) error {
 			if err := shareConflict(st, sh.Name, true); err != nil {

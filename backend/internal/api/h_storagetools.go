@@ -383,7 +383,7 @@ func (s *Server) storageToolsRoutes() {
 		}
 		plan, err := storagetools.PlanDeletion(rep, req.Paths)
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		user := userOf(r)
 		deleted := map[string]bool{}
@@ -553,7 +553,7 @@ func (s *Server) storageToolsRoutes() {
 		}
 		// Same rules as creating a volume: a whole, unused disk only.
 		if err := storage.ValidateFreeDisks([]string{req.Device}, false); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		disks, err := storage.ListDisks()
 		if err != nil {
@@ -578,7 +578,7 @@ func (s *Server) storageToolsRoutes() {
 			return nil, badRequest("invalid block range")
 		}
 		if err := storage.SetBusy(disk.Path, "burn-in test"); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		o := storagetools.BurnInOpts{Device: disk.Path, Write: req.Mode == "write", ShortTest: req.ShortTest, LongTest: req.LongTest, Blocks: req.Blocks, Passes: req.Passes, Size: disk.Size}
 		rep := &store.BurnInReport{ID: shortID(), Device: disk.Path, Serial: disk.Serial, Model: disk.Model, Size: disk.Size, Mode: req.Mode, Blocks: req.Blocks, User: userOf(r)}

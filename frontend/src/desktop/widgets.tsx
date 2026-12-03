@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, GripVertical, Settings2, XCircle } from "lucide-react";
-import { api } from "../lib/api";
+import { api, errorDetail } from "../lib/api";
 import type { Container, Disk, Me, Overview, ScheduleRun, SystemInfo } from "../lib/types";
 import type { VMData } from "../pages/vms/types";
 import type { LXCData } from "../pages/vms/containers/types";
@@ -299,7 +299,7 @@ export function WidgetsModal({ me, open, onClose }: { me: Me; open: boolean; onC
   }, [open, prefs.data, admin]);
   if (!list) return null;
   const others = WIDGET_IDS.filter((id) => !list.includes(id) && (admin || !ADMIN_WIDGETS.has(id)));
-  const submit = () => save({ widgets: list }).then(onClose, (e) => toast(srv((e as Error).message), "error"));
+  const submit = () => save({ widgets: list }).then(onClose, (e) => toast(srv((e as Error).message), "error", errorDetail(e)));
   const row = "flex items-center gap-2 rounded-lg border border-line bg-panel-2 px-2.5 py-2 text-[13px]";
   return (
     <Modal open={open} onClose={onClose} title={tr("Desktop widgets")} footer={<>

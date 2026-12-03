@@ -4001,5 +4001,22 @@
  "l'index de la boutique n'a pas d'adresse de base https": "o índice da loja não tem endereço base https",
  "aucune application de la boutique n'a pu être lue": "nenhum app da loja pôde ser lido",
  "pas d'adresse https de son fichier compose": "sem endereço https do seu arquivo compose",
- "son fichier compose n'a pas pu être lu": "não foi possível ler o seu arquivo compose"
+ "son fichier compose n'a pas pu être lu": "não foi possível ler o seu arquivo compose",
+ "L'identité de l'autre machine a changé depuis la dernière connexion. Si elle a été réinstallée, oubliez son ancienne clé ; sinon, quelqu'un intercepte peut-être la connexion.": "A identidade da outra máquina mudou desde a última conexão. Se ela foi reinstalada, esqueça a chave antiga; caso contrário, alguém pode estar interceptando a conexão.",
+ "L'autre machine a refusé la connexion du compte : vérifiez le nom d'utilisateur et le mot de passe ou la clé.": "A outra máquina recusou o login: verifique o nome de usuário e a senha ou a chave.",
+ "Le nom de l'autre machine est inconnu : vérifiez l'adresse.": "O nome da outra máquina é desconhecido: verifique o endereço.",
+ "L'autre machine ne répond pas : vérifiez son adresse et son port, qu'elle est allumée et qu'aucun pare-feu ne bloque la connexion.": "A outra máquina não responde: verifique o endereço e a porta, se ela está ligada e se nenhum firewall bloqueia a conexão.",
+ "L'autre machine a refusé la connexion : rien ne répond sur ce port. Vérifiez le port et que le service y fonctionne.": "A outra máquina recusou a conexão: nada responde nessa porta. Verifique a porta e se o serviço está em execução lá.",
+ "L'autre machine est injoignable : vérifiez son adresse et le réseau.": "Não é possível alcançar a outra máquina: verifique o endereço e a rede.",
+ "Le disque est plein : libérez de la place ou choisissez un autre volume.": "O disco está cheio: libere espaço ou escolha outro volume.",
+ "Le volume est en lecture seule : il a peut-être été passé en lecture seule après une erreur de disque. Regardez les disques dans le Gestionnaire de stockage.": "O volume está somente leitura: ele pode ter passado para somente leitura após um erro de disco. Verifique os discos no Gerenciador de Armazenamento.",
+ "Le disque ou le volume est utilisé (par un dossier partagé, une application ou un fichier ouvert). Arrêtez ce qui l'utilise et réessayez.": "O disco ou volume está em uso (por uma pasta compartilhada, um app ou um arquivo aberto). Pare o que o está usando e tente novamente.",
+ "Un disque ou un fichier nécessaire à cette opération est introuvable : il a peut-être été débranché, renommé ou supprimé.": "Um disco ou arquivo necessário para esta operação não foi encontrado: ele pode ter sido desconectado, renomeado ou excluído.",
+ "L'opération a pris trop de temps et a été arrêtée.": "A operação demorou demais e foi interrompida.",
+ "Le serveur SSH {0} ne répond pas sur le port {1} : vérifiez l'adresse et le port, que le serveur est allumé et qu'aucun pare-feu ne bloque la connexion.": "O servidor SSH {0} não responde na porta {1}: verifique o endereço e a porta, se o servidor está ligado e se nenhum firewall bloqueia a conexão.",
+ "Le serveur SSH {0} refuse les connexions sur le port {1} : vérifiez le port et que SSH fonctionne sur ce serveur.": "O servidor SSH {0} recusa conexões na porta {1}: verifique a porta e se o SSH está em execução nesse servidor.",
+ "Le serveur SSH {0} est injoignable : vérifiez l'adresse et le réseau.": "Não é possível alcançar o servidor SSH {0}: verifique o endereço e a rede.",
+ "Le nom {0} est inconnu : vérifiez l'adresse du serveur SSH.": "O nome {0} é desconhecido: verifique o endereço do servidor SSH.",
+ "Le serveur SSH {0} a refusé la connexion de {1} : vérifiez le nom d'utilisateur et le mot de passe.": "O servidor SSH {0} recusou o login de {1}: verifique o nome de usuário e a senha.",
+ "Le serveur SSH {0} a refusé la clé de StrataOS : ajoutez la clé publique de StrataOS à ~/.ssh/authorized_keys de {1} sur ce serveur.": "O servidor SSH {0} recusou a chave do StrataOS: adicione a chave pública do StrataOS a ~/.ssh/authorized_keys de {1} nesse servidor."
 }

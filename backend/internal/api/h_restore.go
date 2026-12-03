@@ -39,14 +39,14 @@ func (s *Server) restoreRoutes() {
 	s.admin("POST /api/system/restore-points", func(r *http.Request) (any, error) {
 		name, err := system.CreateRestorePoint("manual")
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		s.audit(r, "system", "Created restore point "+name)
 		return map[string]string{"name": name}, nil
 	})
 	s.admin("DELETE /api/system/restore-points/{name}", func(r *http.Request) (any, error) {
 		if err := system.DeleteRestorePoint(r.PathValue("name")); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		s.audit(r, "system", "Deleted restore point "+r.PathValue("name"))
 		return nil, nil
@@ -55,7 +55,7 @@ func (s *Server) restoreRoutes() {
 	s.admin("POST /api/system/restore-points/{name}/rollback", func(r *http.Request) (any, error) {
 		name := r.PathValue("name")
 		if err := system.RollbackTo(name); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		s.audit(r, "system", "Rolled the system back to "+name+", rebooting")
 		s.store.Log("warning", "system", userOf(r), "Back to restore point "+name+": rebooting")

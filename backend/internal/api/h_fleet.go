@@ -80,7 +80,7 @@ func validFleetHost(host string) (string, error) {
 func fleetJoin(ctx context.Context, host, code string) (name, token, cert string, err error) {
 	fp, err := ha.CertFingerprint(ctx, host)
 	if err != nil {
-		return "", "", "", badRequest(err.Error())
+		return "", "", "", badErr(err)
 	}
 	me, _ := hostname()
 	body, _ := json.Marshal(map[string]string{"code": code, "name": me})
@@ -89,7 +89,7 @@ func fleetJoin(ctx context.Context, host, code string) (name, token, cert string
 	hreq.Header.Set("X-Strata", "1")
 	resp, err := (&http.Client{Transport: backup.PinnedTransport(fp)}).Do(hreq)
 	if err != nil {
-		return "", "", "", badRequest(err.Error())
+		return "", "", "", badErr(err)
 	}
 	defer resp.Body.Close()
 	var res struct {

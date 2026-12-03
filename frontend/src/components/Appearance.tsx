@@ -8,6 +8,7 @@ import { ACCENT_PRESETS, DEFAULT_ACCENT, accentVars } from "../lib/accent";
 import { usePrefs, useSavePrefs } from "../lib/appearance";
 import { setReduceTransparency, setUIStyle, useUIStyle, type UIStyle } from "../lib/uistyle";
 import { WALLPAPERS, DEFAULT_WALLPAPER, legacyWallpaper, wallpaperCSS } from "../desktop/wallpapers";
+import { errorDetail } from "../lib/api";
 
 const MAX_UPLOAD = 5 << 20;
 
@@ -98,7 +99,7 @@ export function AppearanceModal({ open, onClose }: { open: boolean; onClose: () 
   const p = prefs.data;
   const wall = p?.wallpaper || legacyWallpaper() || DEFAULT_WALLPAPER;
   const accent = p?.accent ?? "";
-  const fail = (e: unknown) => toast(srv((e as Error).message), "error");
+  const fail = (e: unknown) => toast(srv((e as Error).message), "error", errorDetail(e));
   const pick = (patch: { wallpaper?: string; accent?: string }) => save(patch).catch(fail);
   // The colour picker sends a value per mouse move: save once it settles.
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);

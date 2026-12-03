@@ -458,7 +458,7 @@ func (s *Server) remoteRoutes() {
 			return nil, err
 		}
 		if err := remote.ValidateTailscale(&req); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		if !remote.TailscaleInstalled() {
 			return nil, badRequest("install Tailscale first")
@@ -533,7 +533,7 @@ func (s *Server) remoteRoutes() {
 		} else if req.Token != "" {
 			tok, id, err := remote.ParseTunnelToken(req.Token)
 			if err != nil {
-				return nil, badRequest(err.Error())
+				return nil, badErr(err)
 			}
 			req.Token, req.TunnelID = tok, id
 		} else {
@@ -631,7 +631,7 @@ func (s *Server) remoteRoutes() {
 		}
 		if req.Enabled {
 			if err := s.startProxy(r.Context()); err != nil {
-				return nil, badRequest(err.Error())
+				return nil, badErr(err)
 			}
 		}
 		if err := s.store.Update(func(st *store.State) error {
@@ -659,15 +659,15 @@ func (s *Server) remoteRoutes() {
 		}
 		host, err := proxy.ValidHost(req.Host)
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		req.Host = host
 		if err := s.checkTarget(&req); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		ps, err := proxy.ParsePrefixes(req.AllowedIPs)
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		req.AllowedIPs = nil
 		for _, p := range ps {

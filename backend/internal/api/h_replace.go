@@ -456,7 +456,7 @@ func (s *Server) replaceRoutes() {
 			return nil, badRequest("a replacement is already running on " + g.Name)
 		}
 		if err := storage.SetBusy(nd.Path, "disk replacement"); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		rec := &store.DiskReplacement{ID: shortID(), Kind: g.Kind, Group: g.ID, Name: g.Name, Level: g.Level, Mode: p.Mode,
 			Old: old.Name, OldDisk: old.Disk, OldSerial: old.Serial, OldModel: old.Model,
@@ -504,7 +504,7 @@ func (s *Server) replaceRoutes() {
 			return nil, badRequest("the old disk is no longer detected: it may already be unplugged")
 		}
 		if err := storage.Locate(p, req.On); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		return map[string]string{"device": p}, nil
 	})

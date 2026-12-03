@@ -35,7 +35,7 @@ func (s *Server) exportConfig(withSecrets bool, passphrase string) (*confbackup.
 	if withSecrets {
 		sealed, err := confbackup.Seal(sec, passphrase)
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		d.Secrets = sealed
 	}
@@ -197,7 +197,7 @@ type importPlan struct {
 func (s *Server) planImport(req importRequest, self string) (*importPlan, error) {
 	doc, err := confbackup.Parse(req.Document)
 	if err != nil {
-		return nil, badRequest(err.Error())
+		return nil, badErr(err)
 	}
 	p := &importPlan{doc: doc, pathMapped: req.PathMap}
 	// The volume IDs of this NAS are needed before the plan (btrfs tasks).
@@ -205,10 +205,10 @@ func (s *Server) planImport(req importRequest, self string) (*importPlan, error)
 	p.plain, p.full, p.secrets, err = doc.Prepare(req.Passphrase, req.PathMap, env.VolumeID)
 	if errors.Is(err, confbackup.ErrPassphrase) {
 		s.store.Log("warning", "config", self, "Configuration import: wrong passphrase")
-		return nil, badRequest(err.Error())
+		return nil, badErr(err)
 	}
 	if err != nil {
-		return nil, badRequest(err.Error())
+		return nil, badErr(err)
 	}
 	env.Secrets = p.secrets != nil
 	p.env = env

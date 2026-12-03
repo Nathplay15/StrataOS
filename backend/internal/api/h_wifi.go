@@ -88,7 +88,7 @@ func (s *Server) wifiRoutes() {
 		defer cancel()
 		res, err := network.Scan(ctx, req.Iface)
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		s.audit(r, "network", "WiFi scan on "+req.Iface)
 		return map[string]any{"networks": res}, nil

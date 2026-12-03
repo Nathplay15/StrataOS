@@ -5,7 +5,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Columns2, Crop, Eye, Folder, Maximize, Minus, Moon, Plus, RefreshCw, RotateCcw, RotateCw, Save, Sun, SunMedium, X } from "lucide-react";
-import { ApiError, api, q } from "../../lib/api";
+import { ApiError, api, q, errorDetail } from "../../lib/api";
 import { cx } from "../../lib/format";
 import { tr, srv, lang as uiLang } from "../../lib/i18n";
 import { editorLang, imageNeedsConversion, type OfficeStatus } from "../../lib/filetypes";
@@ -179,7 +179,7 @@ function TextPanel({ tab, setDirty, onReplace }: { tab: OpenTab; setDirty: (v: b
       toast(tr("Saved"));
       qc.invalidateQueries({ queryKey: ["files"] });
     } catch (e) {
-      toast(srv((e as Error).message), "error");
+      toast(srv((e as Error).message), "error", errorDetail(e));
     } finally {
       setSaving(false);
     }

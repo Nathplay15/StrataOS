@@ -31,6 +31,8 @@ export interface Job {
   status: "running" | "success" | "failed" | "cancelled";
   progress: number;
   error?: string;
+  /** The raw technical text behind a plain error, shown under "Technical details". */
+  errorDetail?: string;
   started: string;
   finished?: string;
   log?: string;

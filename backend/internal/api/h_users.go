@@ -89,10 +89,10 @@ func (s *Server) userRoutes() {
 			return nil, err
 		}
 		if err := accounts.ValidName(req.Username); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		if err := accounts.ValidPassword(req.Password); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		if req.Role != "admin" {
 			req.Role = "user"
@@ -200,7 +200,7 @@ func (s *Server) userRoutes() {
 			groups = append(groups, "docker")
 		}
 		if err := accounts.SetUserGroups(name, groups); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		if prev.Disabled != req.Disabled {
 			if err := accounts.SetEnabled(name, !req.Disabled); err != nil {
@@ -281,7 +281,7 @@ func (s *Server) userRoutes() {
 			return nil, err
 		}
 		if err := accounts.CreateGroup(req.Name); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		if len(req.Members) > 0 {
 			if err := accounts.SetGroupMembers(req.Name, req.Members); err != nil {

@@ -46,7 +46,7 @@ func (s *Server) vmRoutes() {
 			return nil, err
 		}
 		if err := vms.ValidName(req.Name); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		req.CPUModel = s.vmcNewCPU()
 		s.audit(r, "vms", "Creating virtual machine "+req.Name)
@@ -86,7 +86,7 @@ func (s *Server) vmRoutes() {
 			err = vms.Action(name, action)
 		}
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		s.audit(r, "vms", fmt.Sprintf("VM %s: %s", name, action))
 		return nil, nil
@@ -95,7 +95,7 @@ func (s *Server) vmRoutes() {
 	s.admin("DELETE /api/vms/{name}", func(r *http.Request) (any, error) {
 		name := r.PathValue("name")
 		if err := vms.Delete(name, r.URL.Query().Get("disks") == "1"); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		_ = s.setVMAutostart(name, false, 0, 0)
 		s.audit(r, "vms", "Deleted virtual machine "+name)

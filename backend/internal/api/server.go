@@ -22,6 +22,7 @@ import (
 	"strataos/internal/i18n"
 	"strataos/internal/jobs"
 	"strataos/internal/network"
+	"strataos/internal/plainerr"
 	"strataos/internal/sso"
 	"strataos/internal/store"
 	"strataos/internal/sys"
@@ -31,12 +32,21 @@ import (
 type Error struct {
 	Status int
 	Msg    string
+	// Err, when set, is the error Msg comes from (a plain error keeps its
+	// technical detail through it).
+	Err error
 }
 
 func (e *Error) Error() string { return e.Msg }
+func (e *Error) Unwrap() error { return e.Err }
 
 func badRequest(msg string) error { return &Error{Status: http.StatusBadRequest, Msg: msg} }
-func notFound(msg string) error   { return &Error{Status: http.StatusNotFound, Msg: msg} }
+
+// badErr is badErr(err) keeping err (and its detail).
+func badErr(err error) error {
+	return &Error{Status: http.StatusBadRequest, Msg: err.Error(), Err: err}
+}
+func notFound(msg string) error { return &Error{Status: http.StatusNotFound, Msg: msg} }
 
 type Server struct {
 	// bg tracks notifications being sent (tests wait for them before their data folder goes).
@@ -257,10 +267,21 @@ func writeErrLang(w http.ResponseWriter, err error, lang string) {
 		slog.Error("request failed", "err", err)
 	}
 	msg := err.Error()
+	body := map[string]string{}
+	// A known failure (timeout, refused connection, full disk, busy
+	// device…) is said in plain words; the raw text is kept as its detail.
+	if pe := plainerr.Of(err); pe != nil {
+		msg = pe.Msg
+		body["code"] = pe.Code
+		if pe.Detail != "" && pe.Detail != pe.Msg {
+			body["detail"] = pe.Detail
+		}
+	}
 	if lang != "" && lang != "en" {
 		msg = i18n.T(lang, msg)
 	}
-	writeJSON(w, status, map[string]string{"error": msg})
+	body["error"] = msg
+	writeJSON(w, status, body)
 }
 
 func decode(r *http.Request, v any) error {

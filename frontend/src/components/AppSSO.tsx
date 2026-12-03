@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { KeySquare } from "lucide-react";
-import { api } from "../lib/api";
+import { api, errorDetail } from "../lib/api";
 import { useJobs } from "../lib/jobs";
 import { srv, tr } from "../lib/i18n";
 import { AppLink } from "./AppLink";
@@ -35,7 +35,7 @@ function AppSSOModal({ app, enabled, onClose }: { app: SSOAppView; enabled: bool
       if (r?.job) track(r.job);
       if (r?.settings && r.client) setShown({ client: r.client, settings: r.settings, secret: r.secret });
     } catch (e) {
-      toast(srv((e as Error).message), "error");
+      toast(srv((e as Error).message), "error", errorDetail(e));
     } finally {
       setBusy(false);
       qc.invalidateQueries({ queryKey: ["sso"] });

@@ -90,11 +90,11 @@ func (s *Server) authRoutes() {
 			return
 		}
 		if err := accounts.ValidName(req.Username); err != nil {
-			writeErr(w, badRequest(err.Error()))
+			writeErr(w, badErr(err))
 			return
 		}
 		if err := accounts.ValidPassword(req.Password); err != nil {
-			writeErr(w, badRequest(err.Error()))
+			writeErr(w, badErr(err))
 			return
 		}
 		if err := accounts.Create(req.Username, req.FullName, req.Password, nil, true); err != nil {
@@ -300,7 +300,7 @@ func (s *Server) authRoutes() {
 
 func (s *Server) changePassword(name, pw string) error {
 	if err := accounts.ValidPassword(pw); err != nil {
-		return badRequest(err.Error())
+		return badErr(err)
 	}
 	// After a system restore point, accounts created later exist in StrataOS
 	// but not in the system: setting the password recreates them.

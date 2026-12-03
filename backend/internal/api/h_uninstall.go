@@ -594,7 +594,7 @@ type appPlan struct {
 
 func (s *Server) appPlan(ctx context.Context, stack string) (*appPlan, error) {
 	if err := docker.ValidStack(stack); err != nil {
-		return nil, badRequest(err.Error())
+		return nil, badErr(err)
 	}
 	stacks, _ := docker.ListStacks(ctx, s.docker)
 	i := slices.IndexFunc(stacks, func(x docker.Stack) bool { return x.Name == stack })

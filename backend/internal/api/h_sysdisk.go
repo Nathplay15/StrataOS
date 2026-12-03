@@ -425,7 +425,7 @@ func (s *Server) sysDiskRoutes() {
 				for _, b := range busy {
 					storage.ClearBusy(b)
 				}
-				return nil, badRequest(err.Error())
+				return nil, badErr(err)
 			}
 			busy = append(busy, t.Path)
 		}
@@ -565,7 +565,7 @@ func (s *Server) sysDiskRoutes() {
 		}
 		run := &sysdisk.Run{Ctx: r.Context(), Logf: func(f string, a ...any) { s.store.Log("info", "storage", userOf(r), fmt.Sprintf(f, a...)) }, Op: o, Save: func() {}}
 		if err := run.GoBack(l); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		o.Phase, o.BootID = "rebooting", system.BootID()
 		o.Message = "Restarting from the old disk…"
@@ -638,7 +638,7 @@ func (s *Server) sysDiskRoutes() {
 		}
 		folder, err := sysdisk.CheckBackupFolder(l, req.Folder)
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		user := userOf(r)
 		j := s.jobs.Start("sysbackup", "System backup", user, func(ctx context.Context, j *jobs.Job) error {

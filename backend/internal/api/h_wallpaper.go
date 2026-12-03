@@ -77,7 +77,7 @@ func (s *Server) wallpaperRoutes() {
 		}
 		img, err := normalizeWallpaper(data)
 		if err != nil {
-			writeErr(w, badRequest(err.Error()))
+			writeErr(w, badErr(err))
 			return
 		}
 		p := s.wallpaperPath(userOf(r))

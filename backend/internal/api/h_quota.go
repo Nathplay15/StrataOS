@@ -113,7 +113,7 @@ func (s *Server) quotaRoutes() {
 			return nil, err
 		}
 		if err := storage.SetUserQuota(t, name, req.Limit); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		s.audit(r, "users", "Quota of "+name+" on "+t.Name+" set")
 		return nil, nil

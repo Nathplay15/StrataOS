@@ -184,7 +184,7 @@ func (s *Server) bridgeRoutes() {
 		})
 		pending, err := network.Apply(next, prev, 120*time.Second)
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		s.audit(r, "network", "Bridge "+p.Bridge+" created on "+p.Link+" (on trial)")
 		return map[string]any{"bridge": p.Bridge, "deadline": pending.Deadline, "links": pending.Links, "token": pending.Token}, nil

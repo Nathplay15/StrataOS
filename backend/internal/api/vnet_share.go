@@ -541,7 +541,7 @@ func (s *Server) vnetReceive(r *http.Request, originKey string, sp vnetSpec) err
 		}
 	}
 	if err := network.CheckVNetAddrs(v, otherAddrs(v.Bridge)); err != nil {
-		return badRequest(err.Error())
+		return badErr(err)
 	}
 	if cur != nil {
 		x, _ := json.Marshal(*cur)
@@ -558,7 +558,7 @@ func (s *Server) vnetReceive(r *http.Request, originKey string, sp vnetSpec) err
 		what = "Virtual network " + v.ID + " updated by " + v.Origin
 	}
 	if err := s.applyVNetAuto(next, what); err != nil {
-		return badRequest(err.Error())
+		return badErr(err)
 	}
 	return nil
 }

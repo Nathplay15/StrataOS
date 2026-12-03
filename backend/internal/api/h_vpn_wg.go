@@ -231,7 +231,7 @@ func (s *Server) vpnSiteRoutes() {
 		}
 		pr, err := vpn.ParsePairing(req.Code)
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		var l store.VPNLink
 		err = s.store.Update(func(st *store.State) error {
@@ -241,7 +241,7 @@ func (s *Server) vpnSiteRoutes() {
 			}
 			var err error
 			if l, err = vpn.NewLink(c, pr, req.Name); err != nil {
-				return badRequest(err.Error())
+				return badErr(err)
 			}
 			st.VPN.Links = append(st.VPN.Links, l)
 			return nil
@@ -358,7 +358,7 @@ func (s *Server) vpnUserRoutes() {
 			}
 			var err error
 			if p, err = vpn.NewPeer(st.VPN, me, req.Name, ""); err != nil {
-				return badRequest(err.Error())
+				return badErr(err)
 			}
 			st.VPN.Peers = append(st.VPN.Peers, p)
 			c = st.VPN

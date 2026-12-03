@@ -5,6 +5,7 @@ import { cx } from "../lib/format";
 import { InWindow } from "../desktop/context";
 import { srv, tr } from "../lib/i18n";
 import { reportError } from "../lib/errlog";
+import { errorDetail } from "../lib/api";
 
 /* ---------- Page error boundary ---------- */
 
@@ -207,10 +208,25 @@ export function Empty({ icon, title, text, action }: { icon?: ReactNode; title: 
 
 export function ErrorBox({ error }: { error: unknown }) {
   if (!error) return null;
+  const detail = errorDetail(error);
   return (
     <div className="flex items-start gap-2 rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-danger text-[13px]">
-      <XCircle size={16} className="mt-0.5 shrink-0" /> <span className="break-words">{srv(error instanceof Error ? error.message : String(error))}</span>
+      <XCircle size={16} className="mt-0.5 shrink-0" />
+      <div className="min-w-0">
+        <span className="break-words">{srv(error instanceof Error ? error.message : String(error))}</span>
+        {detail && <TechnicalDetails text={detail} />}
+      </div>
     </div>
+  );
+}
+
+/** The raw text behind a plain error message, folded: for the curious and for support. */
+export function TechnicalDetails({ text }: { text: string }) {
+  return (
+    <details className="mt-1.5 text-[12px] text-muted">
+      <summary className="cursor-pointer select-none">{tr("Technical details")}</summary>
+      <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap break-all font-mono text-[11.5px]">{text}</pre>
+    </details>
   );
 }
 
@@ -335,11 +351,12 @@ export function Modal({ open, onClose, title, children, footer, wide }: { open: 
 
 /* ---------- Toasts & confirmations ---------- */
 
-type Toast = { id: number; tone: "ok" | "error" | "info"; text: string };
+type Toast = { id: number; tone: "ok" | "error" | "info"; text: string; detail?: string };
 type ConfirmOpts = { title: string; text: ReactNode; confirm?: string; danger?: boolean; typeToConfirm?: string };
 
 interface UICtx {
-  toast: (text: string, tone?: Toast["tone"]) => void;
+  /** detail: the technical text behind an error, folded under "Technical details". */
+  toast: (text: string, tone?: Toast["tone"], detail?: string) => void;
   confirm: (o: ConfirmOpts) => Promise<boolean>;
 }
 
@@ -352,10 +369,10 @@ export function UIProvider({ children }: { children: ReactNode }) {
   const [typed, setTyped] = useState("");
   const idRef = useRef(0);
 
-  const toast = useCallback((text: string, tone: Toast["tone"] = "ok") => {
+  const toast = useCallback((text: string, tone: Toast["tone"] = "ok", detail?: string) => {
     const id = ++idRef.current;
-    setToasts((t) => [...t, { id, tone, text }]);
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), tone === "error" ? 8000 : 4000);
+    setToasts((t) => [...t, { id, tone, text, detail }]);
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), detail ? 20000 : tone === "error" ? 8000 : 4000);
   }, []);
 
   const confirm = useCallback((o: ConfirmOpts) => new Promise<boolean>((resolve) => {
@@ -375,7 +392,11 @@ export function UIProvider({ children }: { children: ReactNode }) {
         {toasts.map((t) => (
           <div key={t.id} className="card card-raised flex items-start gap-2.5 px-4 py-3 text-[13px] animate-[fadeIn_.2s]">
             {t.tone === "ok" ? <CheckCircle2 size={17} className="mt-0.5 shrink-0 text-ok" /> : t.tone === "error" ? <XCircle size={17} className="mt-0.5 shrink-0 text-danger" /> : <Info size={17} className="mt-0.5 shrink-0 text-accent" />}
-            <span className="break-words">{t.text}</span>
+            <div className="min-w-0 flex-1">
+              <span className="break-words">{t.text}</span>
+              {t.detail && <TechnicalDetails text={t.detail} />}
+            </div>
+            {t.detail && <button type="button" aria-label={tr("Close")} className="shrink-0 text-muted hover:text-fg" onClick={() => setToasts((l) => l.filter((x) => x.id !== t.id))}><X size={14} /></button>}
           </div>
         ))}
       </div>

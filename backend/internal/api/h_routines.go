@@ -326,7 +326,7 @@ func (s *Server) validRoutineAction(a store.RoutineAction) error {
 		}
 	case "vm":
 		if err := vms.ValidName(a.Target); err != nil {
-			return badRequest(err.Error())
+			return badErr(err)
 		}
 		if vm, err := vms.Get(a.Target); err != nil {
 			return badRequest("unknown virtual machine")

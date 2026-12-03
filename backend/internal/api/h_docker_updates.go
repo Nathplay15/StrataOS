@@ -529,7 +529,7 @@ func (s *Server) stackContainers(ctx context.Context, stack string) (ids []strin
 // and the stack goes up again on them.
 func (s *Server) updateStack(ctx context.Context, stack string, j *jobs.Job) error {
 	if err := docker.ValidStack(stack); err != nil {
-		return badRequest(err.Error())
+		return badErr(err)
 	}
 	ids, before, err := s.stackContainers(ctx, stack)
 	if err != nil {

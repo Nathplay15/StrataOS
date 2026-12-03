@@ -303,7 +303,7 @@ func (s *Server) syncRoutes() {
 			ch := j.Wait()
 			p, err := j.Changes(f.rel, q.Get("cursor"), limit)
 			if err != nil {
-				return nil, badRequest(err.Error())
+				return nil, badErr(err)
 			}
 			if len(p.Changes) > 0 || p.Reset || p.More || wait == 0 {
 				out := make([]syncEntry, len(p.Changes))
@@ -433,7 +433,7 @@ func (s *Server) syncRoutes() {
 				continue
 			}
 			if err := rt.Mkdir(p, 0o775); err != nil && !errors.Is(err, os.ErrExist) {
-				return nil, badRequest(err.Error())
+				return nil, badErr(err)
 			}
 			s.chownForUser(r, rt, p)
 		}
@@ -492,7 +492,7 @@ func (s *Server) syncRoutes() {
 			return nil, notFound("destination folder not found")
 		}
 		if err := rt.Rename(from.rel, to.rel); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		s.ransomObserve(userOf(r), clientIP(r), f.share.Name, f.shareRel(strings.Trim(req.To, "/")))
 		s.syncRefresh(f, strings.Trim(req.From, "/"))
@@ -556,7 +556,7 @@ func (s *Server) syncRoutes() {
 				_ = rt.Remove(path.Join(t.rel, e.Name()))
 			}
 			if err := rt.Remove(t.rel); err != nil {
-				return nil, badRequest(err.Error())
+				return nil, badErr(err)
 			}
 		} else {
 			if req.IfMatch != "*" && syncjournal.StatVersion(fi) != req.IfMatch {

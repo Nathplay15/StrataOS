@@ -389,7 +389,7 @@ func (s *Server) xferExportStart(owner, console string, q xferReq) (any, error) 
 	switch q.Kind {
 	case "vm":
 		if err := vms.ValidName(q.Name); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		vm, err := vms.Get(q.Name)
 		if err != nil {
@@ -409,7 +409,7 @@ func (s *Server) xferExportStart(owner, console string, q xferReq) (any, error) 
 		}
 	case "lxc":
 		if err := lxc.ValidName(q.Name); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		spec, err := lxc.Load(q.Name)
 		if err != nil {
@@ -419,7 +419,7 @@ func (s *Server) xferExportStart(owner, console string, q xferReq) (any, error) 
 	}
 	dir, err := stagingDir(where, q.ID)
 	if err != nil {
-		return nil, badRequest(err.Error())
+		return nil, badErr(err)
 	}
 	if err := os.MkdirAll(filepath.Join(dir, "data"), 0o700); err != nil {
 		return nil, err
@@ -613,7 +613,7 @@ func (s *Server) xferCheckDest(q xferReq) (string, error) {
 			return "", badRequest("virtual machines are not installed on this NAS")
 		}
 		if err := vms.ValidName(q.NewName); err != nil {
-			return "", badRequest(err.Error())
+			return "", badErr(err)
 		}
 		if _, err := vms.Get(q.NewName); err == nil {
 			return "", badRequest(fmt.Sprintf("a VM named %s already exists on this NAS", q.NewName))
@@ -623,7 +623,7 @@ func (s *Server) xferCheckDest(q xferReq) (string, error) {
 			return "", badRequest("containers (LXC) are not installed on this NAS")
 		}
 		if err := lxc.ValidName(q.NewName); err != nil {
-			return "", badRequest(err.Error())
+			return "", badErr(err)
 		}
 		if lxc.Exists(q.NewName) {
 			return "", badRequest(fmt.Sprintf("a container named %s already exists on this NAS", q.NewName))
@@ -637,7 +637,7 @@ func (s *Server) xferCheckDest(q xferReq) (string, error) {
 	}
 	dir, err := stagingDir(q.Storage, q.ID)
 	if err != nil {
-		return "", badRequest(err.Error())
+		return "", badErr(err)
 	}
 	return dir, nil
 }

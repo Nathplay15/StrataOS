@@ -219,17 +219,17 @@ func (s *Server) clusterRoutes() {
 		}
 		req.Name = strings.TrimSpace(req.Name)
 		if err := cluster.ValidName(req.Name); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		if err := cluster.ValidNet(req.PublicNet, false); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		if err := cluster.ValidNet(req.PrivateNet, true); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		host := sysHostname()
 		if err := cluster.ValidDaemonName(host); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		addrs := cluster.LocalAddrs()
 		addr := cluster.AddrIn(addrs, req.PublicNet)
@@ -271,7 +271,7 @@ func (s *Server) clusterRoutes() {
 		}
 		host := sysHostname()
 		if err := cluster.ValidDaemonName(host); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		clusterPairing.Lock()
 		defer clusterPairing.Unlock()
@@ -292,7 +292,7 @@ func (s *Server) clusterRoutes() {
 		}
 		req.Host = strings.TrimSpace(req.Host)
 		if err := cluster.ValidHost(req.Host); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		c := s.clusterState()
 		if c.ID == "" {
@@ -310,7 +310,7 @@ func (s *Server) clusterRoutes() {
 		defer cancel()
 		fp, err := ha.CertFingerprint(ctx, req.Host)
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		var res struct {
 			ID       string `json:"id"`
@@ -467,7 +467,7 @@ func (s *Server) clusterPeerRoutes() {
 		}
 		host := sysHostname()
 		if err := cluster.ValidDaemonName(host); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		for _, m := range c.Members {
 			if m.Name == host {
@@ -490,7 +490,7 @@ func (s *Server) clusterPeerRoutes() {
 		defer cancel()
 		fp, err := ha.CertFingerprint(ctx, adder.Host)
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		if fp != adder.Cert {
 			return nil, badRequest("the certificate of " + adder.Host + " does not match the one it announces")

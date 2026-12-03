@@ -182,7 +182,7 @@ func (s *Server) vmcHAPeerRoutes() {
 			return nil, err
 		}
 		if err := vmcValidTable(req.Table); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		return map[string]bool{"accepted": s.vmcStore(req.Table)}, nil
 	})

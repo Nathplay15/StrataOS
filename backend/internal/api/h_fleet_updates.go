@@ -977,7 +977,7 @@ func (s *Server) fleetUpdateRoutes() {
 		}
 		wg.Wait()
 		if err := errors.Join(errs...); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		groups := fleetGroups(nodes)
 		run := store.FleetUpdateRun{ID: newLinkID()[:12], Kind: req.Kind, Strategy: req.Strategy, Reboot: req.Reboot, DryRun: req.DryRun,

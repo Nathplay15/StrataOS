@@ -13,6 +13,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"strataos/internal/plainerr"
 )
 
 type Status string
@@ -32,15 +34,17 @@ const logfRoom = 32 * 1024
 
 type Job struct {
 	mu       sync.Mutex
-	ID       string     `json:"id"`
-	Type     string     `json:"type"`
-	Title    string     `json:"title"`
-	User     string     `json:"user"`
-	Status   Status     `json:"status"`
-	Progress float64    `json:"progress"` // 0..100, -1 = indeterminate
-	Error    string     `json:"error,omitempty"`
-	Started  time.Time  `json:"started"`
-	Finished *time.Time `json:"finished,omitempty"`
+	ID       string  `json:"id"`
+	Type     string  `json:"type"`
+	Title    string  `json:"title"`
+	User     string  `json:"user"`
+	Status   Status  `json:"status"`
+	Progress float64 `json:"progress"` // 0..100, -1 = indeterminate
+	Error    string  `json:"error,omitempty"`
+	// ErrorDetail: the raw technical text behind a plain Error.
+	ErrorDetail string     `json:"errorDetail,omitempty"`
+	Started     time.Time  `json:"started"`
+	Finished    *time.Time `json:"finished,omitempty"`
 	// Cancellable says whether an administrator may stop the job now;
 	// CancelReason explains why not (English, translated by the UI).
 	Cancellable  bool   `json:"cancellable"`
@@ -57,16 +61,18 @@ type Job struct {
 
 // Snapshot is a lock-free copy suitable for JSON encoding.
 type Snapshot struct {
-	ID       string     `json:"id"`
-	Type     string     `json:"type"`
-	Title    string     `json:"title"`
-	User     string     `json:"user"`
-	Status   Status     `json:"status"`
-	Progress float64    `json:"progress"`
-	Error    string     `json:"error,omitempty"`
-	Started  time.Time  `json:"started"`
-	Finished *time.Time `json:"finished,omitempty"`
-	Log      string     `json:"log,omitempty"`
+	ID       string  `json:"id"`
+	Type     string  `json:"type"`
+	Title    string  `json:"title"`
+	User     string  `json:"user"`
+	Status   Status  `json:"status"`
+	Progress float64 `json:"progress"`
+	Error    string  `json:"error,omitempty"`
+	// ErrorDetail: the raw technical text behind a plain Error.
+	ErrorDetail string     `json:"errorDetail,omitempty"`
+	Started     time.Time  `json:"started"`
+	Finished    *time.Time `json:"finished,omitempty"`
+	Log         string     `json:"log,omitempty"`
 	// LogKeys: the lines of Log written by Logf, to translate.
 	LogKeys []LogKey `json:"logKeys,omitempty"`
 
@@ -147,7 +153,7 @@ func (j *Job) Cancelled() (string, bool) {
 func (j *Job) snapshot(withLog bool) Snapshot {
 	j.mu.Lock()
 	defer j.mu.Unlock()
-	s := Snapshot{ID: j.ID, Type: j.Type, Title: j.Title, User: j.User, Status: j.Status, Progress: j.Progress, Error: j.Error, Started: j.Started, Finished: j.Finished,
+	s := Snapshot{ID: j.ID, Type: j.Type, Title: j.Title, User: j.User, Status: j.Status, Progress: j.Progress, Error: j.Error, ErrorDetail: j.ErrorDetail, Started: j.Started, Finished: j.Finished,
 		Cancellable: j.Cancellable && j.Status == Running, CancelReason: j.CancelReason, CancelledBy: j.CancelledBy}
 	if withLog {
 		s.Log = j.log.String()
@@ -222,6 +228,10 @@ func (m *Manager) Start(typ, title, user string, fn func(ctx context.Context, j 
 		} else if err != nil {
 			j.Status = Failed
 			j.Error = err.Error()
+			// Raw command output becomes a plain sentence, kept as detail.
+			if pe := plainerr.Of(err); pe != nil {
+				j.Error, j.ErrorDetail = pe.Msg, pe.Detail
+			}
 		} else {
 			j.Status = Success
 			j.Progress = 100

@@ -362,7 +362,7 @@ func (s *Server) s3Routes() {
 			return nil, badRequest("choose a port between 1024 and 65535, other than those of the web interface")
 		}
 		if err := s3gw.ValidDomain(req.Domain); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		if len(req.Buckets) > 200 {
 			return nil, badRequest("200 buckets at most")
@@ -397,7 +397,7 @@ func (s *Server) s3Routes() {
 					b.Name = s3gw.BucketName(b.Share)
 				}
 				if err := s3gw.ValidBucketName(b.Name); err != nil {
-					return badRequest(err.Error())
+					return badErr(err)
 				}
 				sh := st.Share(b.Share)
 				switch {

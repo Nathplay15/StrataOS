@@ -55,7 +55,7 @@ func (s *Server) certRoutes() {
 			return nil, err
 		}
 		if err := s.certs.SetCustom(strings.TrimSpace(req.Cert)+"\n", strings.TrimSpace(req.Key)+"\n"); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		s.audit(r, "system", "HTTPS certificate imported")
 		return nil, nil
@@ -144,7 +144,7 @@ func (s *Server) certRoutes() {
 			}), nil
 		}
 		if err := s.certs.SetACME(req.Domain, req.Email); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		s.certs.ClearACMEDNS()
 		_ = s.store.Update(func(st *store.State) error {

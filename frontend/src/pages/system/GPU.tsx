@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Clapperboard, MonitorPlay, RefreshCw } from "lucide-react";
-import { api } from "../../lib/api";
+import { api, errorDetail } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
 import { useJobs } from "../../lib/jobs";
 import { dateTime } from "../../lib/format";
@@ -117,7 +117,7 @@ function AppGPUModal({ data, app, onClose }: { data: GPUData; app: GPUData["apps
       const r = await api.put<{ job?: unknown }>(`/api/hardware/gpu/apps/${app.stack}`, { enabled: on });
       if (r?.job) track(r.job);
     } catch (e) {
-      toast(srv((e as Error).message), "error");
+      toast(srv((e as Error).message), "error", errorDetail(e));
     } finally {
       setBusy(false);
       qc.invalidateQueries({ queryKey: ["gpu"] });

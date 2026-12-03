@@ -179,7 +179,7 @@ func (s *Server) filePropsRoutes() {
 		}
 		defer rt.Close()
 		if err := rt.Chmod(t.rel, os.FileMode(perm)); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		s.audit(r, "files", fmt.Sprintf("Permissions of %s changed to %04o", t.abs, perm))
 		return nil, nil

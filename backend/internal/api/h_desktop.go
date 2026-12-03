@@ -123,7 +123,7 @@ func (s *Server) desktopRoutes() {
 		}
 		if req.Icons != nil {
 			if err := validDesktopIcons(*req.Icons); err != nil {
-				return nil, badRequest(err.Error())
+				return nil, badErr(err)
 			}
 		}
 		var widgets *[]string
@@ -133,13 +133,13 @@ func (s *Server) desktopRoutes() {
 			}
 			if widgets != nil {
 				if err := validDesktopWidgets(*widgets); err != nil {
-					return nil, badRequest(err.Error())
+					return nil, badErr(err)
 				}
 			}
 		}
 		_, err := os.Stat(s.wallpaperPath(userOf(r)))
 		if err := validAppearance(deref(req.Wallpaper), deref(req.Accent), err == nil); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		return nil, s.store.Update(func(st *store.State) error {
 			u := st.User(userOf(r))

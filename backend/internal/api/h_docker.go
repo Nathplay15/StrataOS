@@ -323,7 +323,7 @@ func (s *Server) dockerRoutes() {
 			}
 		}
 		if err := docker.SaveStack(r.Context(), name, req.Compose, req.Env, ""); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		s.audit(r, "docker", "Saved stack "+name)
 		if !req.Deploy {
@@ -338,7 +338,7 @@ func (s *Server) dockerRoutes() {
 	s.admin("POST /api/docker/stacks/{name}/{action}", func(r *http.Request) (any, error) {
 		name, action := r.PathValue("name"), r.PathValue("action")
 		if err := docker.ValidStack(name); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		s.audit(r, "docker", fmt.Sprintf("Stack %s: %s", name, action))
 		return s.jobs.Start("stack", fmt.Sprintf("Stack %s: %s", name, action), userOf(r), func(ctx context.Context, j *jobs.Job) error {
@@ -403,7 +403,7 @@ func (s *Server) dockerRoutes() {
 			req.Name = app.ID
 		}
 		if err := docker.ValidStack(req.Name); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		if _, err := os.Stat(docker.StacksDir + "/" + req.Name); err == nil {
 			return nil, badRequest("an app or stack named " + req.Name + " already exists")
@@ -419,7 +419,7 @@ func (s *Server) dockerRoutes() {
 		}
 		env, dirs, err := app.RenderEnv(req.Values)
 		if err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		s.audit(r, "apps", "Installing "+app.Name)
 		return s.jobs.Start("app", "Install "+app.Name, userOf(r), func(ctx context.Context, j *jobs.Job) error {

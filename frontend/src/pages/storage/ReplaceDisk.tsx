@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, ArrowRight, CheckCircle2, HardDrive, Lightbulb, LightbulbOff, Replace, XCircle } from "lucide-react";
-import { api, q } from "../../lib/api";
+import { api, q, errorDetail } from "../../lib/api";
 import { useJobs } from "../../lib/jobs";
 import type { Disk, Job } from "../../lib/types";
 import { bytes, cx, dateTime, duration } from "../../lib/format";
@@ -126,7 +126,7 @@ function RunView({ item, ledctl }: { item: ReplaceItem; ledctl: boolean }) {
   const locate = useMutation({
     mutationFn: (on: boolean) => api.post(`/api/storage/replace/${item.id}/locate`, { on }),
     onSuccess: (_r, on) => toast(on ? tr("The LED of the bay is blinking") : tr("LED off")),
-    onError: (e: Error) => toast(srv(e.message), "error"),
+    onError: (e: Error) => toast(srv(e.message), "error", errorDetail(e)),
   });
   const order: ReplaceItem["phase"][] = ["check", "add", "rebuild", "remove", "done"];
   const cur = order.indexOf(item.phase);

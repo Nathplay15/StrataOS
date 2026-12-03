@@ -319,7 +319,7 @@ func (s *Server) fileRoutes() {
 		}
 		defer rt.Close()
 		if err := rt.Mkdir(t.rel, 0o775); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		s.chownForUser(r, rt, t.rel)
 		return nil, nil
@@ -353,7 +353,7 @@ func (s *Server) fileRoutes() {
 			return nil, badRequest("destination already exists")
 		}
 		if err := rt.Rename(from.rel, to.rel); err != nil {
-			return nil, badRequest(err.Error())
+			return nil, badErr(err)
 		}
 		return nil, nil
 	})
@@ -414,7 +414,7 @@ func (s *Server) fileRoutes() {
 				break
 			}
 			if err != nil {
-				writeErr(w, badRequest(err.Error()))
+				writeErr(w, badErr(err))
 				return
 			}
 			// part.FileName() drops directories; folder uploads need the relative path,
@@ -430,7 +430,7 @@ func (s *Server) fileRoutes() {
 				continue
 			}
 			if err := rt.MkdirAll(path.Dir(rel), 0o775); err != nil {
-				writeErr(w, badRequest(err.Error()))
+				writeErr(w, badErr(err))
 				return
 			}
 			if keep {
@@ -451,7 +451,7 @@ func (s *Server) fileRoutes() {
 			}
 			f, err := rt.OpenFile(rel, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o664)
 			if err != nil {
-				writeErr(w, badRequest(err.Error()))
+				writeErr(w, badErr(err))
 				return
 			}
 			_, err = io.Copy(f, part)
@@ -579,7 +579,7 @@ func uploadKeep(rt *os.Root, rel string, src io.Reader) (string, bool, error) {
 	tmp := path.Join(dir, "."+base+".upload-"+newLinkID()[:8])
 	f, err := rt.OpenFile(tmp, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o664)
 	if err != nil {
-		return "", false, badRequest(err.Error())
+		return "", false, badErr(err)
 	}
 	h := sha256.New()
 	size, err := io.Copy(io.MultiWriter(f, h), src)
