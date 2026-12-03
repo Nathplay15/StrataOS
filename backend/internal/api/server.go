@@ -52,6 +52,9 @@ type Server struct {
 	// bg tracks notifications being sent (tests wait for them before their data folder goes).
 	bg sync.WaitGroup
 
+	// Scans started a little after uploads (upload_index.go).
+	cinemaSoon soon
+
 	store    *store.Store
 	jobs     *jobs.Manager
 	monitor  *system.Monitor

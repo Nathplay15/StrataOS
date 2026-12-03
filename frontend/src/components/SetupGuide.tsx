@@ -20,8 +20,8 @@ export function SetupSteps({ steps }: { steps: ReactNode[] }) {
   );
 }
 
-export function SetupGuide({ configured, benefit, steps, label, children }: { configured: boolean; benefit: ReactNode; steps: ReactNode[]; label?: string; children: ReactNode }) {
-  const [open, setOpen] = useState(false);
+export function SetupGuide({ configured, benefit, steps, label, initiallyOpen, children }: { configured: boolean; benefit: ReactNode; steps: ReactNode[]; label?: string; initiallyOpen?: boolean; children: ReactNode }) {
+  const [open, setOpen] = useState(!!initiallyOpen);
   if (configured) return <>{children}</>;
   if (!open) {
     return (

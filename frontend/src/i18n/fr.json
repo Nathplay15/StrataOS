@@ -5793,5 +5793,12 @@
  "Send any message to your new bot (or add it to a group).": "Envoyez un message quelconque à votre nouveau bot (ou ajoutez-le à un groupe).",
  "Shows the poster, the summary, the rating and the cast of your films and series.": "Montre l'affiche, le résumé, la note et la distribution de vos films et séries.",
  "The alerts arrive as Telegram messages on your phone, free of charge.": "Les alertes arrivent en messages Telegram sur votre téléphone, gratuitement.",
- "The assistant is not set up yet: an administrator can turn it on in Settings.": "L'assistant n'est pas encore configuré : un administrateur peut l'activer dans les Paramètres."
+ "The assistant is not set up yet: an administrator can turn it on in Settings.": "L'assistant n'est pas encore configuré : un administrateur peut l'activer dans les Paramètres.",
+ "Key saved: the library is being scanned for posters": "Clé enregistrée : la bibliothèque est analysée pour trouver les affiches",
+ "Video library settings": "Réglages de la bibliothèque vidéo",
+ "Posters and summaries (TMDB)": "Affiches et résumés (TMDB)",
+ "The TMDB key is saved: the library shows posters, summaries and ratings.": "La clé TMDB est enregistrée : la bibliothèque affiche les affiches, les résumés et les notes.",
+ "Replace the key": "Remplacer la clé",
+ "Videos added from Files are picked up within a minute.": "Les vidéos ajoutées depuis Fichiers apparaissent en moins d'une minute.",
+ "No video yet. Films uploaded in Files appear here within a minute; for videos copied from a computer, press \"Scan the library\".": "Aucune vidéo pour l'instant. Les films envoyés dans Fichiers apparaissent ici en moins d'une minute ; pour des vidéos copiées depuis un ordinateur, appuyez sur « Analyser la bibliothèque »."
 }

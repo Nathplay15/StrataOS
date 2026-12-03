@@ -15,7 +15,7 @@ type Tab = "cinema" | "dlna" | "music" | "cast";
 
 export default function Media({ me }: { me: Me }) {
   const admin = me.role === "admin";
-  const [tab, setTab] = useState<Tab>(admin ? "dlna" : "music");
+  const [tab, setTab] = useState<Tab>("cinema");
   const tabs: { id: Tab; label: string }[] = [
     { id: "cinema", label: tr("Video library") },
     ...(admin ? [{ id: "dlna" as Tab, label: tr("DLNA server") }] : []),

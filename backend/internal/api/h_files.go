@@ -408,6 +408,8 @@ func (s *Server) fileRoutes() {
 		}
 		keep := r.URL.Query().Get("keep") == "1"
 		n, skipped := 0, 0
+		var done []string // absolute paths, for the video library and Photos
+		defer func() { s.afterUpload(done) }()
 		for {
 			part, err := mr.NextPart()
 			if errors.Is(err, io.EOF) {
@@ -446,6 +448,7 @@ func (s *Server) fileRoutes() {
 					continue
 				}
 				s.chownForUser(r, rt, final)
+				done = append(done, filepath.Join(t.root, filepath.FromSlash(final)))
 				n++
 				continue
 			}
@@ -462,6 +465,7 @@ func (s *Server) fileRoutes() {
 				return
 			}
 			s.chownForUser(r, rt, rel)
+			done = append(done, filepath.Join(t.root, filepath.FromSlash(rel)))
 			n++
 		}
 		writeJSON(w, http.StatusOK, map[string]int{"uploaded": n, "skipped": skipped})

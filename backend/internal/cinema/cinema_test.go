@@ -268,6 +268,32 @@ func TestBuildLibrary(t *testing.T) {
 	}
 }
 
+// The automatic scan keeps the matches it already knows: a file matched
+// before is not asked again (an unreachable TMDB still gives its match).
+func TestBuildLibraryKnown(t *testing.T) {
+	root := t.TempDir()
+	os.WriteFile(filepath.Join(root, "The.Matrix.1999.1080p.mkv"), []byte("x"), 0o644)
+	os.WriteFile(filepath.Join(root, "New Film (2020).mkv"), []byte("x"), 0o644)
+	p := "/srv/strata/videos/The.Matrix.1999.1080p.mkv"
+	known := map[string]Item{p: {Path: p, Title: "The Matrix", Year: 1999, Kind: "movie", TMDB: 603, Overview: "known"}}
+	old := TMDBBase
+	TMDBBase = "http://127.0.0.1:1" // nothing listens: any request fails
+	t.Cleanup(func() { TMDBBase = old })
+	cl := &Client{Key: "k"}
+	items := BuildLibraryKnown(context.Background(), []Root{{Abs: root, API: "/srv/strata/videos"}}, cl, t.TempDir(), 6, known, func(string, ...any) {})
+	var matrix, other int
+	for _, it := range items {
+		if it.TMDB == 603 && it.Overview == "known" && it.Title == "The Matrix" {
+			matrix++
+		} else if it.TMDB == 0 {
+			other++
+		}
+	}
+	if matrix != 1 || other != 1 {
+		t.Fatalf("known match not kept: %+v", items)
+	}
+}
+
 func TestBuildLibraryNestedShares(t *testing.T) {
 	vol := t.TempDir()
 	os.MkdirAll(filepath.Join(vol, "Videos", "Films"), 0o755)

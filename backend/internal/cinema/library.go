@@ -29,6 +29,13 @@ type Root struct {
 // set) and downloads the posters into posterDir. Files of one work share
 // its match. logf receives progress lines.
 func BuildLibrary(ctx context.Context, roots []Root, cl *Client, posterDir string, maxDepth int, logf func(string, ...any)) []Item {
+	return BuildLibraryKnown(ctx, roots, cl, posterDir, maxDepth, nil, logf)
+}
+
+// BuildLibraryKnown is BuildLibrary keeping the TMDB match of the files
+// already in known (keyed by path): the automatic scan after an upload asks
+// TMDB only about the new works.
+func BuildLibraryKnown(ctx context.Context, roots []Root, cl *Client, posterDir string, maxDepth int, known map[string]Item, logf func(string, ...any)) []Item {
 	var items []Item
 	seen := map[string]bool{} // a share inside another one: each video once
 	for _, root := range roots {
@@ -59,6 +66,11 @@ func BuildLibrary(ctx context.Context, roots []Root, cl *Client, posterDir strin
 		}
 		if cl == nil || cl.Key == "" {
 			matched[k] = nil
+			continue
+		}
+		if prev, ok := known[items[i].Path]; ok && prev.TMDB != 0 {
+			det := prev
+			matched[k] = &det
 			continue
 		}
 		res, err := cl.Search(ctx, kind, items[i].Title, items[i].Year)

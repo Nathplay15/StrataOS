@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { SetupGuide } from "../../components/SetupGuide";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Clapperboard, KeyRound, ListPlus, Moon, Play, RefreshCw, Search, Star, Trash2, Tv, Users } from "lucide-react";
+import { Clapperboard, KeyRound, ListPlus, Moon, Play, RefreshCw, Search, Settings, Star, Trash2, Tv, Users } from "lucide-react";
 import { api, q } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
 import { ago, bytes, cx } from "../../lib/format";
@@ -30,10 +30,28 @@ function Poster({ w, className }: { w: Work; className?: string }) {
 // PosterCard: 10-foot card — big poster that zooms on hover, the YouTube
 // trailer plays over it (hover, fine pointers only), and a ring when the
 // keyboard/gamepad selection sits on it.
+// TmdbOn: a TMDB key is set. Without one, no video is matched and saying
+// so on every card is noise.
+const TmdbOn = createContext(false);
+
+// A part of the settings dialog.
+function SettingsSection({ title, actions, children }: { title: ReactNode; actions?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="border-b border-line pb-5 last:border-0 last:pb-0">
+      <div className="mb-2 flex items-center justify-between gap-3">
+        <h4 className="flex items-center gap-2 text-[14px] font-semibold">{title}</h4>
+        {actions}
+      </div>
+      {children}
+    </section>
+  );
+}
+
 function PosterCard({ w, onClick, selected, cardRef, aspect = "aspect-[2/3]", overlay, footer }: {
   w: Work; onClick: () => void; selected?: boolean; cardRef?: (el: HTMLButtonElement | null) => void;
   aspect?: string; overlay?: ReactNode; footer?: ReactNode;
 }) {
+  const tmdbOn = useContext(TmdbOn);
   const [trailer, setTrailer] = useState<string | null>(null);
   const known = useRef<string | null>(null); // null = not asked yet, "" = no trailer
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -74,7 +92,7 @@ function PosterCard({ w, onClick, selected, cardRef, aspect = "aspect-[2/3]", ov
             </div>
           </>
         )}
-        {!w.tmdbId && <Badge tone="neutral">{tr("not matched with TMDB")}</Badge>}
+        {!w.tmdbId && tmdbOn && <Badge tone="neutral">{tr("not matched with TMDB")}</Badge>}
       </div>
     </button>
   );
@@ -265,7 +283,10 @@ export function CinemaTab({ admin }: { admin: boolean }) {
   const lib = useQuery({ queryKey: ["cinema"], queryFn: () => api.get<CinemaData>("/api/cinema"), refetchInterval: (qq) => (qq.state.data?.running ? 5000 : 60000) });
   const scan = useAction(() => api.post("/api/cinema/scan", {}), { onDone: () => qc.invalidateQueries({ queryKey: ["cinema"] }) });
   const [key, setKey] = useState("");
-  const saveKey = useAction(() => api.put("/api/cinema/settings", { tmdbKey: key }), { success: tr("Key saved"), onDone: () => { setKey(""); qc.invalidateQueries({ queryKey: ["cinema"] }); } });
+  const [replaceKey, setReplaceKey] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  // A new key: scan at once, so the posters arrive without another click.
+  const saveKey = useAction(() => api.put("/api/cinema/settings", { tmdbKey: key }), { success: tr("Key saved: the library is being scanned for posters"), onDone: () => { setKey(""); setReplaceKey(false); qc.invalidateQueries({ queryKey: ["cinema"] }); scan.mutate(); } });
   const [filter, setFilter] = useState("");
   // Family profiles: age limits applied by the server to the accounts an
   // administrator chose; anyone may also pick a profile here for a stricter view.
@@ -338,10 +359,11 @@ export function CinemaTab({ admin }: { admin: boolean }) {
   if (movies.length) rows.push({ key: "movies", works: movies, pick: (w) => setSel(w) });
   if (series.length) rows.push({ key: "series", works: series, pick: (w) => setSel(w) });
   const rowOf = (key: string) => rows.findIndex((r) => r.key === key);
-  const modalOpen = !!(sel || play || listSel || newList !== null);
+  const modalOpen = !!(sel || play || listSel || newList !== null || settingsOpen);
   const { sel: navSel, register } = useShelfNav(rows, modalOpen);
 
   return (
+    <TmdbOn.Provider value={!!d?.keySet}>
     <div className="space-y-4">
       <TvRemoteModal open={tvRemote} onClose={() => setTvRemote(false)} />
       <Card>
@@ -357,99 +379,113 @@ export function CinemaTab({ admin }: { admin: boolean }) {
           {!!d?.maxAge && <Badge>{tr("Age limit: {0}", ageLabel(d.maxAge))}</Badge>}
           {d?.remote && <Button icon={<Tv size={14} />} onClick={() => setTvRemote(true)}>{tr("TV remote")}</Button>}
           {admin && <Button icon={<RefreshCw size={14} />} loading={scan.isPending || d?.running} disabled={d?.running} onClick={() => scan.mutate()}>{d?.running ? tr("Scanning…") : tr("Scan the library")}</Button>}
+          {admin && <IconButton title={tr("Video library settings")} onClick={() => setSettingsOpen(true)}><Settings size={17} /></IconButton>}
         </div>
-        {d && <div className="mt-2 text-[12px] text-muted">{tr("Scanned {0} videos", d.scanned)}{d.checked && ` · ${tr("Last scan {0}", ago(d.checked))}`}</div>}
+        {admin && d && !d.keySet && (
+          <div className="mt-3 flex flex-wrap items-center gap-3 rounded-lg bg-panel-2 px-3 py-2">
+            <p className="min-w-0 flex-1 text-[12.5px]">{tr("Shows the poster, the summary, the rating and the cast of your films and series.")}</p>
+            <Button size="sm" onClick={() => setSettingsOpen(true)}>{tr("Set up")}</Button>
+          </div>
+        )}
+        {d && <div className="mt-2 text-[12px] text-muted">{tr("Scanned {0} videos", d.scanned)}{d.checked && ` · ${tr("Last scan {0}", ago(d.checked))}`}{admin && ` · ${tr("Videos added from Files are picked up within a minute.")}`}</div>}
         <p className="mt-1 text-[11.5px] text-muted">{tr("Navigate with the arrow keys (Enter to open, L/R for the shelves); a gamepad works too (A = ok, B = back, L/R = shelves).")}</p>
         <ErrorBox error={lib.error || scan.error} />
       </Card>
 
       {admin && (
-        <Card title={<span className="flex items-center gap-2"><Users size={16} />{tr("Family profiles")}</span>}
-          actions={<Button size="sm" variant="ghost" icon={<ListPlus size={14} />} onClick={() => setNewProf({ name: "", maxAge: 12, accounts: [] })}>{tr("New profile")}</Button>}>
-          <p className="text-muted text-[12.5px]">{tr("A profile hides, for the accounts it applies to, the videos certified for older viewers and those without a certification (TMDB age ratings). These accounts cannot change it.")}</p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {(profiles.data ?? []).map((p) => (
-              <span key={p.id} className="flex items-center gap-1.5 rounded-lg border border-line bg-panel-2 px-2.5 py-1.5 text-[12.5px]">
-                <button type="button" className="hover:underline" onClick={() => setNewProf({ id: p.id, name: p.name, maxAge: p.maxAge ?? 0, accounts: p.accounts ?? [] })}>
-                  {p.name}{p.maxAge ? ` (${ageLabel(p.maxAge)})` : ""}{p.accounts?.length ? ` · ${p.accounts.join(", ")}` : ""}
-                </button>
-                <IconButton title={tr("Delete")} onClick={() => { delProf.mutate(p.id); if (profileId === p.id) setProfileId(null); }}><Trash2 size={13} /></IconButton>
-              </span>
-            ))}
-            {!profiles.data?.length && !newProf && <span className="text-[12.5px] text-muted">{tr("No profile yet")}</span>}
-          </div>
-          {newProf && (
-            <div className="mt-3 space-y-3">
-              <div className="flex flex-wrap items-end gap-3">
-                <Field label={tr("Profile name")}><Input className="w-44" value={newProf.name} onChange={(e) => setNewProf({ ...newProf, name: e.target.value })} /></Field>
-                <Field label={tr("Age limit")}>
-                  <Select className="w-32" value={String(newProf.maxAge)} onChange={(e) => setNewProf({ ...newProf, maxAge: parseInt(e.target.value) || 0 })}>
-                    {[0, 3, 6, 7, 10, 12, 13, 14, 16, 18].map((a) => <option key={a} value={a}>{a ? ageLabel(a) : tr("No limit")}</option>)}
-                  </Select>
-                </Field>
+        <Modal open={settingsOpen} wide onClose={() => setSettingsOpen(false)} title={tr("Video library settings")}>
+          <div className="space-y-5">
+            <SettingsSection title={<><Users size={16} />{tr("Family profiles")}</>}
+              actions={<Button size="sm" variant="ghost" icon={<ListPlus size={14} />} onClick={() => setNewProf({ name: "", maxAge: 12, accounts: [] })}>{tr("New profile")}</Button>}>
+              <p className="text-muted text-[12.5px]">{tr("A profile hides, for the accounts it applies to, the videos certified for older viewers and those without a certification (TMDB age ratings). These accounts cannot change it.")}</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {(profiles.data ?? []).map((p) => (
+                  <span key={p.id} className="flex items-center gap-1.5 rounded-lg border border-line bg-panel-2 px-2.5 py-1.5 text-[12.5px]">
+                    <button type="button" className="hover:underline" onClick={() => setNewProf({ id: p.id, name: p.name, maxAge: p.maxAge ?? 0, accounts: p.accounts ?? [] })}>
+                      {p.name}{p.maxAge ? ` (${ageLabel(p.maxAge)})` : ""}{p.accounts?.length ? ` · ${p.accounts.join(", ")}` : ""}
+                    </button>
+                    <IconButton title={tr("Delete")} onClick={() => { delProf.mutate(p.id); if (profileId === p.id) setProfileId(null); }}><Trash2 size={13} /></IconButton>
+                  </span>
+                ))}
+                {!profiles.data?.length && !newProf && <span className="text-[12.5px] text-muted">{tr("No profile yet")}</span>}
               </div>
-              <div>
-                <div className="text-[12.5px] font-medium">{tr("Accounts it applies to")}</div>
-                <div className="mt-1.5 flex flex-wrap gap-3">
-                  {(users.data ?? []).map((u) => (
-                    <label key={u.username} className="flex items-center gap-1.5 text-[12.5px]">
-                      <input type="checkbox" checked={newProf.accounts.includes(u.username)} onChange={(e) => setNewProf({ ...newProf, accounts: e.target.checked ? [...newProf.accounts, u.username] : newProf.accounts.filter((x) => x !== u.username) })} />
-                      {u.username}
-                    </label>
-                  ))}
+              {newProf && (
+                <div className="mt-3 space-y-3">
+                  <div className="flex flex-wrap items-end gap-3">
+                    <Field label={tr("Profile name")}><Input className="w-44" value={newProf.name} onChange={(e) => setNewProf({ ...newProf, name: e.target.value })} /></Field>
+                    <Field label={tr("Age limit")}>
+                      <Select className="w-32" value={String(newProf.maxAge)} onChange={(e) => setNewProf({ ...newProf, maxAge: parseInt(e.target.value) || 0 })}>
+                        {[0, 3, 6, 7, 10, 12, 13, 14, 16, 18].map((a) => <option key={a} value={a}>{a ? ageLabel(a) : tr("No limit")}</option>)}
+                      </Select>
+                    </Field>
+                  </div>
+                  <div>
+                    <div className="text-[12.5px] font-medium">{tr("Accounts it applies to")}</div>
+                    <div className="mt-1.5 flex flex-wrap gap-3">
+                      {(users.data ?? []).map((u) => (
+                        <label key={u.username} className="flex items-center gap-1.5 text-[12.5px]">
+                          <input type="checkbox" checked={newProf.accounts.includes(u.username)} onChange={(e) => setNewProf({ ...newProf, accounts: e.target.checked ? [...newProf.accounts, u.username] : newProf.accounts.filter((x) => x !== u.username) })} />
+                          {u.username}
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button size="sm" variant="primary" loading={mkProf.isPending} disabled={!newProf.name.trim()} onClick={() => mkProf.mutate()}>{tr("Save")}</Button>
+                    <Button size="sm" variant="ghost" onClick={() => setNewProf(null)}>{tr("Cancel")}</Button>
+                  </div>
                 </div>
-              </div>
-              <div className="flex gap-2">
-                <Button size="sm" variant="primary" loading={mkProf.isPending} disabled={!newProf.name.trim()} onClick={() => mkProf.mutate()}>{tr("Save")}</Button>
-                <Button size="sm" variant="ghost" onClick={() => setNewProf(null)}>{tr("Cancel")}</Button>
-              </div>
-            </div>
-          )}
-          <ErrorBox error={mkProf.error || delProf.error} />
-        </Card>
-      )}
+              )}
+              <ErrorBox error={mkProf.error || delProf.error} />
+            </SettingsSection>
 
-      {admin && (
-        <Card title={<span className="flex items-center gap-2"><Moon size={16} />{tr("Night mode")}</span>}
-          actions={nightForm ? <Button size="sm" variant="primary" loading={saveNight.isPending} onClick={() => saveNight.mutate()}>{tr("Save")}</Button> : <Button size="sm" variant="ghost" onClick={() => setNightForm({ enabled: !!night.data?.enabled, from: String(night.data?.from ?? 22), to: String(night.data?.to ?? 6), maxVolume: String(night.data?.maxVolume ?? 30), brightness: String(night.data?.brightness ?? 80) })}>{tr("Edit")}</Button>}>
-          <p className="text-muted text-[12.5px]">{tr("Limits the brightness and the volume of the players during these hours.")}</p>
-          {nightForm ? (
-            <div className="mt-3 space-y-3">
-              <Switch checked={nightForm.enabled} onChange={(v) => setNightForm({ ...nightForm, enabled: v })} label={tr("Enabled")} />
-              <div className="flex flex-wrap items-end gap-3">
-                <Field label={tr("From (hour)")}><Input className="w-20" type="number" min={0} max={23} value={nightForm.from} onChange={(e) => setNightForm({ ...nightForm, from: e.target.value })} /></Field>
-                <Field label={tr("To (hour)")}><Input className="w-20" type="number" min={0} max={23} value={nightForm.to} onChange={(e) => setNightForm({ ...nightForm, to: e.target.value })} /></Field>
-                <Field label={tr("Maximum volume (%)")}><Input className="w-24" type="number" min={1} max={100} value={nightForm.maxVolume} onChange={(e) => setNightForm({ ...nightForm, maxVolume: e.target.value })} /></Field>
-                <Field label={tr("Brightness (%)")}><Input className="w-24" type="number" min={20} max={100} value={nightForm.brightness} onChange={(e) => setNightForm({ ...nightForm, brightness: e.target.value })} /></Field>
-              </div>
-              <ErrorBox error={saveNight.error} />
-            </div>
-          ) : night.data?.enabled ? (
-            <div className="mt-2 text-[12.5px] text-muted">{night.data.from}:00 – {night.data.to}:00 · {tr("Maximum volume (%)")} {night.data.maxVolume} · {tr("Brightness (%)")} {night.data.brightness}</div>
-          ) : null}
-        </Card>
-      )}
+            <SettingsSection title={<><Moon size={16} />{tr("Night mode")}</>}
+              actions={nightForm ? <Button size="sm" variant="primary" loading={saveNight.isPending} onClick={() => saveNight.mutate()}>{tr("Save")}</Button> : <Button size="sm" variant="ghost" onClick={() => setNightForm({ enabled: !!night.data?.enabled, from: String(night.data?.from ?? 22), to: String(night.data?.to ?? 6), maxVolume: String(night.data?.maxVolume ?? 30), brightness: String(night.data?.brightness ?? 80) })}>{tr("Edit")}</Button>}>
+              <p className="text-muted text-[12.5px]">{tr("Limits the brightness and the volume of the players during these hours.")}</p>
+              {nightForm ? (
+                <div className="mt-3 space-y-3">
+                  <Switch checked={nightForm.enabled} onChange={(v) => setNightForm({ ...nightForm, enabled: v })} label={tr("Enabled")} />
+                  <div className="flex flex-wrap items-end gap-3">
+                    <Field label={tr("From (hour)")}><Input className="w-20" type="number" min={0} max={23} value={nightForm.from} onChange={(e) => setNightForm({ ...nightForm, from: e.target.value })} /></Field>
+                    <Field label={tr("To (hour)")}><Input className="w-20" type="number" min={0} max={23} value={nightForm.to} onChange={(e) => setNightForm({ ...nightForm, to: e.target.value })} /></Field>
+                    <Field label={tr("Maximum volume (%)")}><Input className="w-24" type="number" min={1} max={100} value={nightForm.maxVolume} onChange={(e) => setNightForm({ ...nightForm, maxVolume: e.target.value })} /></Field>
+                    <Field label={tr("Brightness (%)")}><Input className="w-24" type="number" min={20} max={100} value={nightForm.brightness} onChange={(e) => setNightForm({ ...nightForm, brightness: e.target.value })} /></Field>
+                  </div>
+                  <ErrorBox error={saveNight.error} />
+                </div>
+              ) : night.data?.enabled ? (
+                <div className="mt-2 text-[12.5px] text-muted">{night.data.from}:00 – {night.data.to}:00 · {tr("Maximum volume (%)")} {night.data.maxVolume} · {tr("Brightness (%)")} {night.data.brightness}</div>
+              ) : null}
+            </SettingsSection>
 
-      {admin && !d?.keySet && (
-        <Card title={<span className="flex items-center gap-2"><KeyRound size={16} />{tr("TMDB API key")}</span>}>
-          <SetupGuide configured={false} benefit={tr("Shows the poster, the summary, the rating and the cast of your films and series.")} steps={[
-            tr("Create a free account on themoviedb.org."),
-            tr("In your account settings, open API and ask for a key (personal use)."),
-            tr("Copy the \"API Key\" (the short one, not the long read access token) and paste it below."),
-          ]}>
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-end gap-3">
-                <Field label={tr("TMDB API key")} className="min-w-72"><Input className="mono" value={key} onChange={(e) => setKey(e.target.value)} /></Field>
-                <Button variant="primary" loading={saveKey.isPending} disabled={!key.trim()} onClick={() => saveKey.mutate()}>{tr("Save")}</Button>
-              </div>
-              <ErrorBox error={saveKey.error} />
-            </div>
-          </SetupGuide>
-        </Card>
+            <SettingsSection title={<><KeyRound size={16} />{tr("Posters and summaries (TMDB)")}</>}>
+              {d?.keySet && !replaceKey ? (
+                <div className="flex flex-wrap items-center gap-3">
+                  <p className="min-w-0 flex-1 text-[13px]">{tr("The TMDB key is saved: the library shows posters, summaries and ratings.")}</p>
+                  <Button size="sm" variant="ghost" onClick={() => setReplaceKey(true)}>{tr("Replace the key")}</Button>
+                </div>
+              ) : (
+              <SetupGuide configured={!!d?.keySet} initiallyOpen benefit={tr("Shows the poster, the summary, the rating and the cast of your films and series.")} steps={[
+                tr("Create a free account on themoviedb.org."),
+                tr("In your account settings, open API and ask for a key (personal use)."),
+                tr("Copy the \"API Key\" (the short one, not the long read access token) and paste it below."),
+              ]}>
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-end gap-3">
+                    <Field label={tr("TMDB API key")} className="min-w-72"><Input className="mono" value={key} onChange={(e) => setKey(e.target.value)} /></Field>
+                    <Button variant="primary" loading={saveKey.isPending} disabled={!key.trim()} onClick={() => saveKey.mutate()}>{tr("Save")}</Button>
+                  </div>
+                  <ErrorBox error={saveKey.error} />
+                </div>
+              </SetupGuide>
+              )}
+            </SettingsSection>
+          </div>
+        </Modal>
       )}
 
       {lib.isLoading ? <Spinner /> : !items.length ? (
-        <Card><Empty icon={<Clapperboard />} title={tr("Video library")} text={tr("No video found on the shares: add videos to a shared folder, then scan.")} /></Card>
+        <Card><Empty icon={<Clapperboard />} title={tr("Video library")} text={admin ? tr("No video yet. Films uploaded in Files appear here within a minute; for videos copied from a computer, press \"Scan the library\".") : tr("No video found on the shares: add videos to a shared folder, then scan.")} /></Card>
       ) : (
         <>
           {!!cw.length && (
@@ -560,5 +596,6 @@ export function CinemaTab({ admin }: { admin: boolean }) {
         )}
       </Modal>
     </div>
+    </TmdbOn.Provider>
   );
 }

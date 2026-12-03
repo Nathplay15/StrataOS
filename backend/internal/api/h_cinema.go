@@ -81,10 +81,12 @@ func (s *Server) cinemaScanState(f func(*cinema.State)) {
 }
 
 // cinemaScan runs in the background: scan the shares, match TMDB, cache the
-// posters, save the library.
-func (s *Server) cinemaScan() {
+// posters, save the library. It reports false when a scan was already
+// running. auto (the scan after an upload) keeps the TMDB matches already
+// known, so only the new works are looked up.
+func (s *Server) cinemaScan(auto bool) bool {
 	if !cinemaScanMu.TryLock() {
-		return // one scan at a time
+		return false // one scan at a time
 	}
 	defer cinemaScanMu.Unlock()
 	cinemaRunning.Store(true)
@@ -93,10 +95,20 @@ func (s *Server) cinemaScan() {
 	s.cinemaScanState(func(st *cinema.State) { st.Running = true })
 	defer s.cinemaScanState(func(st *cinema.State) { st.Running = false; st.Checked = time.Now() })
 	cl := &cinema.Client{Key: cinema.LoadKey(keyPath)}
-	items := cinema.BuildLibrary(context.Background(), s.cinemaShares(), cl, posterDir, 6, func(f string, a ...any) {
+	var known map[string]cinema.Item
+	if auto {
+		statePath, _, _ := s.cinemaPaths()
+		prev := cinema.LoadState(statePath)
+		known = make(map[string]cinema.Item, len(prev.Items))
+		for _, it := range prev.Items {
+			known[it.Path] = it
+		}
+	}
+	items := cinema.BuildLibraryKnown(context.Background(), s.cinemaShares(), cl, posterDir, 6, known, func(f string, a ...any) {
 		s.store.Log("info", "cinema", "", fmt.Sprintf(f, a...))
 	})
 	s.cinemaScanState(func(st *cinema.State) { st.Scanned = len(items); st.Items = items })
+	return true
 }
 
 // cinemaMaxAge is the age limit of an account: the strictest family profile
@@ -492,7 +504,7 @@ func (s *Server) cinemaRoutes() {
 		if cinemaRunning.Load() {
 			return map[string]any{"started": false, "running": true}, nil
 		}
-		go s.cinemaScan()
+		go s.cinemaScan(false)
 		return map[string]any{"started": true}, nil
 	})
 
