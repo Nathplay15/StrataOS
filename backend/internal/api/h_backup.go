@@ -181,9 +181,13 @@ func (s *Server) backupRoutes() {
 
 	// What can be backed up: share and volume folders, ZFS datasets.
 	s.admin("GET /api/backups/sources", func(r *http.Request) (any, error) {
+		// Label is kept for the apps ("Share Photos"); the web interface
+		// writes the folder in its language from Kind and Name.
 		type src struct {
 			Path  string `json:"path"`
 			Label string `json:"label"`
+			Kind  string `json:"kind"` // share | volume | zfs
+			Name  string `json:"name"`
 		}
 		folders, datasets := []src{}, []src{}
 		seen := map[string]bool{}
@@ -191,23 +195,23 @@ func (s *Server) backupRoutes() {
 			for _, sh := range st.Shares {
 				if !seen[sh.Path] {
 					seen[sh.Path] = true
-					folders = append(folders, src{sh.Path, "Share " + sh.Name})
+					folders = append(folders, src{sh.Path, "Share " + sh.Name, "share", sh.Name})
 				}
 			}
 			for _, v := range st.Volumes {
 				if !seen[v.MountPoint] {
 					seen[v.MountPoint] = true
-					folders = append(folders, src{v.MountPoint, "Volume " + v.Name})
+					folders = append(folders, src{v.MountPoint, "Volume " + v.Name, "volume", v.Name})
 				}
 			}
 		})
 		if storage.ZFSAvailable() {
 			ds, _ := storage.ListZDatasets("", "filesystem")
 			for _, d := range ds {
-				datasets = append(datasets, src{d.Name, d.Name})
+				datasets = append(datasets, src{d.Name, d.Name, "dataset", d.Name})
 				if strings.HasPrefix(d.Mountpoint, storage.MountRoot+"/") && !seen[d.Mountpoint] {
 					seen[d.Mountpoint] = true
-					folders = append(folders, src{d.Mountpoint, "ZFS " + d.Name})
+					folders = append(folders, src{d.Mountpoint, "ZFS " + d.Name, "zfs", d.Name})
 				}
 			}
 		}

@@ -5904,5 +5904,15 @@
  "{0} packages updated": "{0} Pakete aktualisiert",
  "{0} was already there": "{0} bereits vorhanden",
  "{0} were already there": "{0} bereits vorhanden",
- "Arrow keys move between the icons, Enter opens. Alt+Shift+T goes to the taskbar, Ctrl+{0} switches between windows.": "Die Pfeiltasten wechseln zwischen den Symbolen, Eingabe öffnet. Alt+Umschalt+T geht zur Taskleiste, Strg+{0} wechselt zwischen den Fenstern."
+ "Arrow keys move between the icons, Enter opens. Alt+Shift+T goes to the taskbar, Ctrl+{0} switches between windows.": "Die Pfeiltasten wechseln zwischen den Symbolen, Eingabe öffnet. Alt+Umschalt+T geht zur Taskleiste, Strg+{0} wechselt zwischen den Fenstern.",
+ "Volume {0}": "Volume {0}",
+ "ZFS dataset {0}": "ZFS-Dataset {0}",
+ "anyone can change it": "jeder kann es ändern",
+ "anyone can read it": "jeder kann es lesen",
+ "{0} volume": "{0} Volume",
+ "{0} volumes": "{0} Volumes",
+ "{0} RAID array": "{0} RAID-Verbund",
+ "{0} RAID arrays": "{0} RAID-Verbünde",
+ "{0} ZFS pool": "{0} ZFS-Pool",
+ "{0} ZFS pools": "{0} ZFS-Pools"
 }

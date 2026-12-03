@@ -18,9 +18,10 @@ import { DatastoresCard, useDatastores } from "./Datastores";
 import { RunIcon, runTone, StopJobButton } from "../../components/StopJob";
 import { FolderPicker } from "../../components/FolderPicker";
 import { AdvancedOptions } from "../../components/AdvancedOptions";
+import { sourceLabel, type SourceFolder } from "../../lib/shares";
 
 type UsbDisk = { path?: string; device?: string; name: string; model: string; size: number; fsType?: string };
-type Sources = { folders: { path: string; label: string }[]; datasets: { path: string; label: string }[]; usb?: UsbDisk[] };
+type Sources = { folders: SourceFolder[]; datasets: { path: string; label: string }[]; usb?: UsbDisk[] };
 
 // The shared folders among the sources (the guided backups offer these).
 const shareFolders = (s: Sources) => s.folders.filter((f) => f.label.startsWith("Share"));
@@ -86,14 +87,15 @@ const kinds = {
 type CardKind = keyof typeof kinds;
 const cardOf = (b: BackupTask): CardKind => (b.kind === "rsync" && b.sourceType ? "pull" : b.kind);
 
-function srcLabel(b: BackupTask) {
+function srcLabel(b: BackupTask, src?: Sources) {
   if (b.kind === "zfs" && b.sourceType) return `${b.user}@${b.host}:${b.sources[0] ?? ""}`;
   switch (b.kind === "rsync" ? b.sourceType : "") {
     case "ssh": return b.sources.map((s) => `${b.user}@${b.host}:${s}`).join(", ");
     case "rsyncd": return b.sources.map((s) => `rsync://${b.host}/${s}`).join(", ");
     case "smb": return b.sources.map((s) => `//${b.host}/${s}`).join(", ");
   }
-  return b.sources.join(", ");
+  // Folders of this NAS by their name ("Photos de famille"), the path when unknown.
+  return b.sources.map((p) => { const f = src?.folders.find((x) => x.path === p); return f ? sourceLabel(f) : p; }).join(", ");
 }
 
 const blank: BackupTask = { id: "", name: "", kind: "rsync", sources: [], destType: "local", destPath: "", port: 22, cron: "0 1 * * *", enabled: true, history: [], keepDaily: 7, keepWeekly: 4, keepMonthly: 12, keepLast: 7 };
@@ -408,7 +410,7 @@ function Editor({ initial, preset, sources, onClose }: { initial: BackupTask | n
                 ) : (
                   <div className="grid gap-2 sm:grid-cols-2">
                     {(guided ? shareFolders(sources) : sources.folders).map((f) => (
-                      <Checkbox key={f.path} checked={b.sources.includes(f.path)} onChange={(v) => set({ sources: v ? [...b.sources, f.path] : b.sources.filter((x) => x !== f.path) })} label={<span><span className="text-[13px]">{srv(f.label)}</span> <span className="mono text-muted text-[11px]">{f.path}</span></span>} />
+                      <Checkbox key={f.path} checked={b.sources.includes(f.path)} onChange={(v) => set({ sources: v ? [...b.sources, f.path] : b.sources.filter((x) => x !== f.path) })} label={<span><span className="text-[13px]">{sourceLabel(f)}</span> <span className="mono text-muted text-[11px]">{f.path}</span></span>} />
                     ))}
                   </div>
                 )}
@@ -580,7 +582,7 @@ export default function Backups() {
                     <Switch aria-label={tr("Enabled")} checked={b.enabled} onChange={() => toggle.mutate(b)} />
                   </div>
                   <div className="mt-3 space-y-1 text-[12.5px]">
-                    <div className="truncate"><span className="text-muted">{tr("From")}{" "}</span><span className="mono">{srcLabel(b)}</span></div>
+                    <div className="truncate"><span className="text-muted">{tr("From")}{" "}</span><span title={b.sources.join(", ")}>{srcLabel(b, sources.data)}</span></div>
                     <div className="truncate"><span className="text-muted">{b.kind === "sync" ? tr("With") : tr("To")}{" "}</span><span className="mono">{destLabel(b, stores.data)}</span></div>
                     <div className="text-muted">{b.cron ? describeCron(b.cron) : tr("On demand")}{b.enabled && b.nextRun ? tr(" · next {0}", dateTime(b.nextRun)) : ""}</div>
                   </div>

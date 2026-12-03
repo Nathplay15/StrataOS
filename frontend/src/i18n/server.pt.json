@@ -3299,7 +3299,7 @@
  "{0} est déjà un nœud Ceph": "{0} já é um nó Ceph",
  "{0} est déjà un pont": "{0} já é uma bridge",
  "{0} est déjà un port du pont {1}": "{0} já é uma porta da bridge {1}",
- "{0} est déjà une application du Centre d'applications": "{0} já é um app do App Center",
+ "{0} est déjà une application du Centre d'applications": "{0} já é um app da Central de aplicativos",
  "{0} est en cours d'utilisation ({1})": "{0} está em uso ({1})",
  "{0} est incomplet : reprenez le transfert": "{0} está incompleto: retome a transferência",
  "{0} est injoignable : {1}": "não foi possível alcançar {0}: {1}",
@@ -3513,7 +3513,7 @@
  "Tous les comptes du NAS peuvent utiliser ce périphérique : ses droits devraient être 0660, groupe render.": "Todas as contas do NAS podem usar este dispositivo: suas permissões devem ser 0660, grupo render.",
  "Les cartes graphiques NVIDIA n'encodent la vidéo qu'avec le pilote propriétaire de NVIDIA, que StrataOS n'installe pas (non-free, compilé pour chaque noyau). Le pilote libre nouveau n'a pas d'encodeur vidéo utilisable.": "As placas gráficas NVIDIA só codificam vídeo com o driver proprietário da NVIDIA, que o StrataOS não instala (non-free, compilado para cada kernel). O driver livre nouveau não tem um codificador de vídeo utilizável.",
  "Le pilote NVIDIA est chargé, mais ffmpeg n'a pas d'encodeur NVENC ou /dev/nvidiactl est absent.": "O driver da NVIDIA está carregado, mas o ffmpeg não tem codificador NVENC ou /dev/nvidiactl não existe.",
- "Les applications de l'App Center n'obtiennent que les cartes graphiques Intel et AMD : NVIDIA nécessite le NVIDIA container toolkit, que StrataOS ne configure pas.": "Os apps do App Center só recebem gráficos Intel e AMD: a NVIDIA precisa do NVIDIA container toolkit, que o StrataOS não configura.",
+ "Les applications du Centre d'applications n'obtiennent que les cartes graphiques Intel et AMD : NVIDIA nécessite le NVIDIA container toolkit, que StrataOS ne configure pas.": "Os apps da Central de aplicativos só recebem gráficos Intel e AMD: a NVIDIA precisa do NVIDIA container toolkit, que o StrataOS não configura.",
  "Aucune accélération vidéo sur ce périphérique (carte graphique virtuelle ou d'affichage seul).": "Sem aceleração de vídeo neste dispositivo (gráficos virtuais ou somente de exibição).",
  "Installez les outils multimédias (vainfo et les pilotes vidéo) pour voir ce que ce processeur graphique décode et encode.": "Instale as ferramentas de multimídia (vainfo e os drivers de vídeo) para ver o que este processador gráfico decodifica e codifica.",
  "Aucun pilote vidéo fonctionnel : installez intel-media-va-driver-non-free (processeurs de 2015 et après) ou i965-va-driver (plus anciens).": "Nenhum driver de vídeo funcionando: instale intel-media-va-driver-non-free (processadores de 2015 em diante) ou i965-va-driver (mais antigos).",
@@ -4117,5 +4117,11 @@
  "reconstruction": "reconstruindo",
  "en panne": "com falha",
  "{0} % utilisés sur {1}": "{0}% usado de {1}",
- "Installation : {0}": "Instalação de {0}"
+ "Installation : {0}": "Instalação de {0}",
+ "Le compte {0} s'est connecté depuis un nouvel appareil ({1}, {2})": "A conta {0} entrou a partir de um novo dispositivo ({1}, {2})",
+ "avec le mot de passe": "com a senha",
+ "avec le mot de passe et un code de double authentification": "com a senha e um código de autenticação em dois fatores",
+ "avec une clé d'accès": "com uma chave de acesso",
+ "avec une clé de sécurité": "com uma chave de segurança",
+ "avec l'authentification unique": "com o login único"
 }

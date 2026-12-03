@@ -9,7 +9,12 @@ const keys = new Set();
 function walk(d) { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); if (fs.statSync(p).isDirectory()) walk(p); else if (/\.tsx?$/.test(f) && !f.endsWith(".d.ts")) scan(p); } }
 function scan(f) {
   const sf = ts.createSourceFile(f, fs.readFileSync(f, "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-  (function v(n) { if (ts.isCallExpression(n) && n.expression.getText() === "tr" && n.arguments[0] && ts.isStringLiteralLike(n.arguments[0])) keys.add(n.arguments[0].text); ts.forEachChild(n, v); })(sf);
+  (function v(n) {
+    if (ts.isCallExpression(n) && n.expression.getText() === "tr" && n.arguments[0] && ts.isStringLiteralLike(n.arguments[0])) keys.add(n.arguments[0].text);
+    // trn(count, "{0} item", "{0} items", …): both forms.
+    if (ts.isCallExpression(n) && n.expression.getText() === "trn") for (const a of n.arguments.slice(1, 3)) if (ts.isStringLiteralLike(a)) keys.add(a.text);
+    ts.forEachChild(n, v);
+  })(sf);
 }
 walk(path.join(__dirname, "../src"));
 console.error(`${keys.size} texts`);

@@ -4,16 +4,16 @@ import { ChevronRight, Folder, FolderOpen, FolderPlus, HardDrive, Share2 } from 
 import { api, q } from "../lib/api";
 import type { Me } from "../lib/types";
 import { bytes, cx } from "../lib/format";
-import { newShareDefaults, shareNameOK, shareNameRule } from "../lib/shares";
+import { newShareDefaults, shareNameOK, shareNameRule, sourceLabel, type SourceFolder } from "../lib/shares";
 import { Button, ErrorBox, Field, Input, Modal, Select, Spinner, useUI } from "./ui";
-import { tr, srv } from "../lib/i18n";
+import { tr } from "../lib/i18n";
 
 const ROOT = "/srv/strata";
 
 type Entry = { name: string; path: string; dir: boolean; link?: boolean };
 type Listing = { path: string; entries: Entry[] };
 type Location = { path: string; label: string; free: number };
-type Sources = { folders: { path: string; label: string }[] };
+type Sources = { folders: SourceFolder[] };
 
 /** A folder name typed by the administrator: one path component. */
 export function validFolderName(n: string): string | null {
@@ -35,7 +35,7 @@ export function FolderPicker({ value, onChange, quick, quickLabel, suffix, allow
   value: string;
   onChange: (v: string) => void;
   /** Quick choices; suffix is appended to the chosen one (e.g. "backups"). */
-  quick?: { path: string; label: string }[];
+  quick?: SourceFolder[];
   suffix?: string;
   /** First entry of the quick choices (default "Volume…"). */
   quickLabel?: string;
@@ -51,7 +51,7 @@ export function FolderPicker({ value, onChange, quick, quickLabel, suffix, allow
       {quick && quick.length > 0 && (
         <Select aria-label={tr("Quick choice")} className="sm:!w-56 shrink-0" value="" onChange={(e) => e.target.value && onChange(suffix ? `${e.target.value}/${suffix}` : e.target.value)}>
           <option value="">{quickLabel ?? tr("Volume…")}</option>
-          {quick.map((f) => <option key={f.path} value={f.path}>{srv(f.label)}</option>)}
+          {quick.map((f) => <option key={f.path} value={f.path}>{sourceLabel(f)}</option>)}
         </Select>
       )}
       <Input aria-label={label ?? tr("Folder")} className="mono min-w-0 flex-1" value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />

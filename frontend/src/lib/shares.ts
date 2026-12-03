@@ -1,5 +1,5 @@
 import type { Share } from "./types";
-import { tr } from "./i18n";
+import { srv, tr } from "./i18n";
 
 // The Linux group every StrataOS user belongs to (accounts.BaseGroup).
 export const ALL_USERS = "@strata";
@@ -22,3 +22,20 @@ export const shareNameRule = () => tr("Up to 63 letters, digits, spaces, dots, -
 
 /** A right in words. */
 export const permWords = (p?: string) => (p === "rw" ? tr("read and write") : p === "ro" ? tr("read only") : p === "none" ? tr("no access") : "");
+
+/** A folder offered by GET /api/backups/sources, in the interface language
+ * (the server's own label, "Share Photos", is kept for the apps). */
+export type SourceFolder = { path: string; label: string; kind?: string; name?: string };
+export const sourceLabel = (f: SourceFolder) =>
+  f.kind === "share" && f.name ? f.name : f.kind === "volume" && f.name ? tr("Volume {0}", f.name) : f.kind === "zfs" && f.name ? tr("ZFS dataset {0}", f.name) : srv(f.label);
+
+/** A Unix mode ("drwxr-xr-x") in words: what the owner may do, and what
+ * anyone may (the raw mode goes in a tooltip; rights given to people on a
+ * shared folder are in Shared folders). */
+export function modeWords(mode?: string): string {
+  if (!mode || mode.length < 10) return mode ?? "";
+  const u = mode.slice(1, 4), o = mode.slice(7, 10);
+  const own = u[1] === "w" ? tr("Read and write") : u[0] === "r" ? tr("Read only") : tr("No access");
+  const all = o[1] === "w" ? tr("anyone can change it") : o[0] === "r" ? tr("anyone can read it") : "";
+  return all ? `${own} · ${all}` : own;
+}

@@ -17,10 +17,28 @@ func (s *Server) recordLogin(r *http.Request, user string, ok bool, how string) 
 	}
 	l := s.store.LoginDevice(user, clientIP(r), r.UserAgent(), dev, ok, how)
 	if l.OK && l.NewDevice {
-		msg := fmt.Sprintf("Account %s signed in from a new device (%s, method %s)", l.User, l.IP, l.How)
+		msg := fmt.Sprintf("Account %s signed in from a new device (%s, %s)", l.User, l.IP, signInWords(l.How))
 		s.store.Log("warning", "auth", l.User, "New device sign-in from "+l.IP)
 		s.notify("warning", "Sign-in from a new device", msg)
 	}
+}
+
+// signInWords says how someone signed in, in words (the notification is
+// translated with them; an unknown method stays as it is).
+func signInWords(how string) string {
+	switch how {
+	case "password":
+		return "with the password"
+	case "twofactor":
+		return "with the password and a two-factor code"
+	case "passkey":
+		return "with a passkey"
+	case "key":
+		return "with a security key"
+	case "oidc":
+		return "with single sign-on"
+	}
+	return how
 }
 
 // sessionRoutes: the live web sessions and the sign-in history. Every user

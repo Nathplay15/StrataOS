@@ -35,3 +35,4 @@ c DELETE "/api/shares/$(python3 -c 'import urllib.parse;print(urllib.parse.quote
 
 section "Users"
 check "login name rule said" "$(c POST /api/users -d '{"username":"alice martin","fullName":"Alice Martin","password":"Alice-Pass-1","role":"user","groups":[]}')" "no spaces"
+check "backup sources named by kind and name" "$(c GET /api/backups/sources | py 'print([(f["kind"], f["name"]) for f in d["folders"] if f["path"]=="/srv/strata/main/Photos"])')" "('share', 'Photos')"

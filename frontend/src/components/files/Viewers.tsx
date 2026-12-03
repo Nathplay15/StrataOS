@@ -1,3 +1,4 @@
+import { modeWords } from "../../lib/shares";
 // Viewers that need no heavy library: file details, archive contents,
 // documents converted to PDF by the NAS, the end of large logs.
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
@@ -74,7 +75,7 @@ export function Details({ entry, note }: { entry: FileEntry; note?: string }) {
           <dt className="text-muted">{tr("Modified")}</dt><dd>{dateTime(entry.modTime)}</dd>
           {i?.changed && <><dt className="text-muted">{tr("Changed")}</dt><dd>{dateTime(i.changed)}</dd></>}
           {i?.owner && <><dt className="text-muted">{tr("Owner")}</dt><dd className="mono">{i.owner}:{i.group}</dd></>}
-          <dt className="text-muted">{tr("Permissions")}</dt><dd className="mono">{i?.mode ?? entry.mode}</dd>
+          <dt className="text-muted">{tr("Permissions")}</dt><dd title={i?.mode ?? entry.mode}>{modeWords(i?.mode ?? entry.mode)}</dd>
           <dt className="text-muted">{tr("Location")}</dt><dd className="mono break-all">{entry.path}</dd>
           <dt className="text-muted">SHA-256</dt>
           <dd>{hash ? <span className="mono text-[11.5px] break-all select-all">{hash}</span> : <Button size="sm" variant="ghost" icon={<Hash size={13} />} loading={sum.isPending} onClick={() => sum.mutate()}>{tr("Compute")}</Button>}</dd>

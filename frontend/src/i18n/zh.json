@@ -5904,5 +5904,15 @@
  "{0} packages updated": "已更新 {0} 个软件包",
  "{0} was already there": "{0} 个已存在",
  "{0} were already there": "{0} 个已存在",
- "Arrow keys move between the icons, Enter opens. Alt+Shift+T goes to the taskbar, Ctrl+{0} switches between windows.": "方向键在图标之间移动，回车打开。Alt+Shift+T 转到任务栏，Ctrl+{0} 在窗口之间切换。"
+ "Arrow keys move between the icons, Enter opens. Alt+Shift+T goes to the taskbar, Ctrl+{0} switches between windows.": "方向键在图标之间移动，回车打开。Alt+Shift+T 转到任务栏，Ctrl+{0} 在窗口之间切换。",
+ "Volume {0}": "卷 {0}",
+ "ZFS dataset {0}": "ZFS 数据集 {0}",
+ "anyone can change it": "任何人都可以修改",
+ "anyone can read it": "任何人都可以读取",
+ "{0} volume": "{0} 个卷",
+ "{0} volumes": "{0} 个卷",
+ "{0} RAID array": "{0} 个 RAID 阵列",
+ "{0} RAID arrays": "{0} 个 RAID 阵列",
+ "{0} ZFS pool": "{0} 个 ZFS 存储池",
+ "{0} ZFS pools": "{0} 个 ZFS 存储池"
 }

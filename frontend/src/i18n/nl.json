@@ -5904,5 +5904,15 @@
  "{0} packages updated": "{0} pakketten bijgewerkt",
  "{0} was already there": "{0} al aanwezig",
  "{0} were already there": "{0} al aanwezig",
- "Arrow keys move between the icons, Enter opens. Alt+Shift+T goes to the taskbar, Ctrl+{0} switches between windows.": "De pijltjestoetsen gaan van pictogram naar pictogram, Enter opent. Alt+Shift+T gaat naar de taakbalk, Ctrl+{0} wisselt tussen vensters."
+ "Arrow keys move between the icons, Enter opens. Alt+Shift+T goes to the taskbar, Ctrl+{0} switches between windows.": "De pijltjestoetsen gaan van pictogram naar pictogram, Enter opent. Alt+Shift+T gaat naar de taakbalk, Ctrl+{0} wisselt tussen vensters.",
+ "Volume {0}": "Volume {0}",
+ "ZFS dataset {0}": "ZFS-dataset {0}",
+ "anyone can change it": "iedereen kan het wijzigen",
+ "anyone can read it": "iedereen kan het lezen",
+ "{0} volume": "{0} volume",
+ "{0} volumes": "{0} volumes",
+ "{0} RAID array": "{0} RAID-array",
+ "{0} RAID arrays": "{0} RAID-arrays",
+ "{0} ZFS pool": "{0} ZFS-pool",
+ "{0} ZFS pools": "{0} ZFS-pools"
 }

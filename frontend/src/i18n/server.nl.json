@@ -3513,7 +3513,7 @@
  "Tous les comptes du NAS peuvent utiliser ce périphérique : ses droits devraient être 0660, groupe render.": "Alle accounts van de NAS mogen dit apparaat gebruiken: de rechten zouden 0660 moeten zijn, groep render.",
  "Les cartes graphiques NVIDIA n'encodent la vidéo qu'avec le pilote propriétaire de NVIDIA, que StrataOS n'installe pas (non-free, compilé pour chaque noyau). Le pilote libre nouveau n'a pas d'encodeur vidéo utilisable.": "NVIDIA-videokaarten coderen video alleen met het eigen stuurprogramma van NVIDIA, dat StrataOS niet installeert (non-free, voor elke kernel gebouwd). Het open stuurprogramma nouveau heeft geen bruikbare videocodering.",
  "Le pilote NVIDIA est chargé, mais ffmpeg n'a pas d'encodeur NVENC ou /dev/nvidiactl est absent.": "Het NVIDIA-stuurprogramma is geladen, maar ffmpeg heeft geen NVENC-encoder of /dev/nvidiactl ontbreekt.",
- "Les applications de l'App Center n'obtiennent que les cartes graphiques Intel et AMD : NVIDIA nécessite le NVIDIA container toolkit, que StrataOS ne configure pas.": "Apps uit het App Center krijgen alleen Intel- en AMD-graphics: NVIDIA heeft de NVIDIA container toolkit nodig, die StrataOS niet instelt.",
+ "Les applications du Centre d'applications n'obtiennent que les cartes graphiques Intel et AMD : NVIDIA nécessite le NVIDIA container toolkit, que StrataOS ne configure pas.": "Apps uit het App Center krijgen alleen Intel- en AMD-graphics: NVIDIA heeft de NVIDIA container toolkit nodig, die StrataOS niet instelt.",
  "Aucune accélération vidéo sur ce périphérique (carte graphique virtuelle ou d'affichage seul).": "Geen videoversnelling op dit apparaat (virtuele graphics of graphics alleen voor weergave).",
  "Installez les outils multimédias (vainfo et les pilotes vidéo) pour voir ce que ce processeur graphique décode et encode.": "Installeer de mediatools (vainfo en de videostuurprogramma's) om te zien wat deze grafische processor decodeert en codeert.",
  "Aucun pilote vidéo fonctionnel : installez intel-media-va-driver-non-free (processeurs de 2015 et après) ou i965-va-driver (plus anciens).": "Geen werkend videostuurprogramma: installeer intel-media-va-driver-non-free (processors vanaf 2015) of i965-va-driver (oudere).",
@@ -4117,5 +4117,11 @@
  "reconstruction": "herbouw",
  "en panne": "defect",
  "{0} % utilisés sur {1}": "{0}% gebruikt van {1}",
- "Installation : {0}": "{0} installeren"
+ "Installation : {0}": "{0} installeren",
+ "Le compte {0} s'est connecté depuis un nouvel appareil ({1}, {2})": "Account {0} heeft zich aangemeld vanaf een nieuw apparaat ({1}, {2})",
+ "avec le mot de passe": "met het wachtwoord",
+ "avec le mot de passe et un code de double authentification": "met het wachtwoord en een tweestapscode",
+ "avec une clé d'accès": "met een toegangssleutel",
+ "avec une clé de sécurité": "met een beveiligingssleutel",
+ "avec l'authentification unique": "met eenmalige aanmelding"
 }

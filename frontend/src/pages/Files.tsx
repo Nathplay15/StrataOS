@@ -19,6 +19,7 @@ import { OpenWith } from "../components/files/common";
 import { fileKind, officeType, type OfficeStatus } from "../lib/filetypes";
 import { InWindow } from "../desktop/context";
 import { tr, trn } from "../lib/i18n";
+import { modeWords } from "../lib/shares";
 import { useIntent } from "../lib/intent";
 
 const ROOT = "/srv/strata";
@@ -275,7 +276,7 @@ export default function Files() {
                     </td>
                     <td className="text-muted">{e.dir ? "—" : bytes(e.size)}</td>
                     <td className="text-muted text-[12.5px]">{dateTime(e.modTime)}</td>
-                    <td className="mono hidden text-muted md:table-cell">{e.mode}</td>
+                    <td className="hidden text-muted md:table-cell" title={e.mode}>{modeWords(e.mode)}</td>
                     <td className="text-right whitespace-nowrap">
                       {!e.dir && !data?.encrypted && <OpenWith entry={e} office={office.data} onOpen={openTab} />}
                       <Button size="sm" variant="ghost" icon={<Download size={14} />} onClick={() => download(e.path)} title={tr("Download")} />

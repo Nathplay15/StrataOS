@@ -35,7 +35,7 @@ import { AdvancedBanner, AdvancedSwitchItem } from "./AdvancedFeatures";
 type NavItem = Leveled & { to: string; label: string; icon: ReactNode; admin?: boolean };
 
 const nav: { title: string; items: NavItem[] }[] = [
-  { title: "", items: [{ to: "/", label: tr("Dashboard"), icon: <LayoutDashboard size={17} /> }, { to: "/assistant", label: tr("Assistant"), icon: <Bot size={17} /> }, { to: "/help", label: tr("Help"), icon: <LifeBuoy size={17} /> }] },
+  { title: "", items: [{ to: "/", label: tr("Overview"), icon: <LayoutDashboard size={17} /> }, { to: "/assistant", label: tr("Assistant"), icon: <Bot size={17} /> }, { to: "/help", label: tr("Help"), icon: <LifeBuoy size={17} /> }] },
   {
     title: tr("Storage"),
     items: [

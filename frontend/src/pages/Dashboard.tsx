@@ -73,7 +73,7 @@ export default function Dashboard({ me }: { me: Me }) {
       {guided && <StorageAssistant onClose={() => setGuided(false)} />}
 
       <div className="@container"><div className="mb-5 grid gap-4 @xl:grid-cols-2 @4xl:grid-cols-4">
-        <Stat label={tr("Disks")} value={o?.disks ?? "—"} sub={tr("{0} RAID · {1} ZFS pool", o?.raids ?? 0, o?.pools ?? 0)} icon={<HardDrive size={20} />} />
+        <Stat label={tr("Disks")} value={o?.disks ?? "—"} sub={o ? [trn(o.volumes.length, "{0} volume", "{0} volumes"), o.raids ? trn(o.raids, "{0} RAID array", "{0} RAID arrays") : "", o.pools ? trn(o.pools, "{0} ZFS pool", "{0} ZFS pools") : ""].filter(Boolean).join(" · ") : undefined} icon={<HardDrive size={20} />} />
         <Stat label={tr("Shares")} value={o?.shares ?? "—"} sub={trn(o?.users ?? 0, "{0} user", "{0} users")} icon={<Share2 size={20} />} tone="ok" />
         <Stat label={tr("Containers")} value={o ? `${o.containers.running}/${o.containers.total}` : "—"} sub={tr("running")} icon={<Container size={20} />} tone="accent" />
         <Stat label={tr("Max temperature")} value={hottest ? `${hottest.toFixed(0)} °C` : "—"} sub={i?.cpuModel} icon={<Thermometer size={20} />} tone={hottest > 80 ? "danger" : hottest > 65 ? "warn" : "ok"} />

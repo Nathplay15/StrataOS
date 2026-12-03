@@ -3585,7 +3585,7 @@ export const serverTexts: [string, string][] = [
   ["Tous les comptes du NAS peuvent utiliser ce périphérique : ses droits devraient être 0660, groupe render.", "Every account of the NAS may use this device: its permissions should be 0660, group render."],
   ["Les cartes graphiques NVIDIA n'encodent la vidéo qu'avec le pilote propriétaire de NVIDIA, que StrataOS n'installe pas (non-free, compilé pour chaque noyau). Le pilote libre nouveau n'a pas d'encodeur vidéo utilisable.", "NVIDIA graphics cards encode video only with NVIDIA's proprietary driver, which StrataOS does not install (non-free, built for each kernel). The open nouveau driver has no usable video encoder."],
   ["Le pilote NVIDIA est chargé, mais ffmpeg n'a pas d'encodeur NVENC ou /dev/nvidiactl est absent.", "NVIDIA's driver is loaded, but ffmpeg has no NVENC encoder or /dev/nvidiactl is missing."],
-  ["Les applications de l'App Center n'obtiennent que les cartes graphiques Intel et AMD : NVIDIA nécessite le NVIDIA container toolkit, que StrataOS ne configure pas.", "Apps of the App Center get Intel and AMD graphics only: NVIDIA needs the NVIDIA container toolkit, which StrataOS does not set up."],
+  ["Les applications du Centre d'applications n'obtiennent que les cartes graphiques Intel et AMD : NVIDIA nécessite le NVIDIA container toolkit, que StrataOS ne configure pas.", "Apps of the App Center get Intel and AMD graphics only: NVIDIA needs the NVIDIA container toolkit, which StrataOS does not set up."],
   ["Aucune accélération vidéo sur ce périphérique (carte graphique virtuelle ou d'affichage seul).", "No video acceleration on this device (virtual or display-only graphics)."],
   ["Installez les outils multimédias (vainfo et les pilotes vidéo) pour voir ce que ce processeur graphique décode et encode.", "Install the media tools (vainfo and the video drivers) to see what this graphics processor decodes and encodes."],
   ["Aucun pilote vidéo fonctionnel : installez intel-media-va-driver-non-free (processeurs de 2015 et après) ou i965-va-driver (plus anciens).", "No working video driver: install intel-media-va-driver-non-free (processors from 2015 on) or i965-va-driver (older ones)."],
@@ -4195,4 +4195,10 @@ export const serverTexts: [string, string][] = [
   ["en panne", "faulted"],
   // Older job titles, written "Installation de Outils…" before.
   ["Installation de {0}", "Install {0}"],
+  ["Le compte {0} s'est connecté depuis un nouvel appareil ({1}, {2})", "Account {0} signed in from a new device ({1}, {2})"],
+  ["avec le mot de passe", "with the password"],
+  ["avec le mot de passe et un code de double authentification", "with the password and a two-factor code"],
+  ["avec une clé d'accès", "with a passkey"],
+  ["avec une clé de sécurité", "with a security key"],
+  ["avec l'authentification unique", "with single sign-on"],
 ];

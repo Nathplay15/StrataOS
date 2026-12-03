@@ -3513,7 +3513,7 @@
  "Tous les comptes du NAS peuvent utiliser ce périphérique : ses droits devraient être 0660, groupe render.": "NAS 的所有账户都可以使用此设备：其权限应为 0660，组为 render。",
  "Les cartes graphiques NVIDIA n'encodent la vidéo qu'avec le pilote propriétaire de NVIDIA, que StrataOS n'installe pas (non-free, compilé pour chaque noyau). Le pilote libre nouveau n'a pas d'encodeur vidéo utilisable.": "NVIDIA 显卡只能通过 NVIDIA 专有驱动程序编码视频，而 StrataOS 不安装该驱动（non-free，需针对每个内核编译）。开源的 nouveau 驱动没有可用的视频编码器。",
  "Le pilote NVIDIA est chargé, mais ffmpeg n'a pas d'encodeur NVENC ou /dev/nvidiactl est absent.": "NVIDIA 驱动程序已加载，但 ffmpeg 没有 NVENC 编码器，或缺少 /dev/nvidiactl。",
- "Les applications de l'App Center n'obtiennent que les cartes graphiques Intel et AMD : NVIDIA nécessite le NVIDIA container toolkit, que StrataOS ne configure pas.": "应用中心的应用只能使用 Intel 和 AMD 显卡：NVIDIA 需要 NVIDIA container toolkit，而 StrataOS 不会设置它。",
+ "Les applications du Centre d'applications n'obtiennent que les cartes graphiques Intel et AMD : NVIDIA nécessite le NVIDIA container toolkit, que StrataOS ne configure pas.": "应用中心的应用只能使用 Intel 和 AMD 显卡：NVIDIA 需要 NVIDIA container toolkit，而 StrataOS 不会设置它。",
  "Aucune accélération vidéo sur ce périphérique (carte graphique virtuelle ou d'affichage seul).": "此设备不支持视频加速（虚拟显卡或仅用于显示的显卡）。",
  "Installez les outils multimédias (vainfo et les pilotes vidéo) pour voir ce que ce processeur graphique décode et encode.": "请安装多媒体工具（vainfo 和视频驱动程序），以查看此图形处理器可解码和编码的内容。",
  "Aucun pilote vidéo fonctionnel : installez intel-media-va-driver-non-free (processeurs de 2015 et après) ou i965-va-driver (plus anciens).": "没有可用的视频驱动程序：请安装 intel-media-va-driver-non-free（2015 年起的处理器）或 i965-va-driver（更早的处理器）。",
@@ -4117,5 +4117,11 @@
  "reconstruction": "重建中",
  "en panne": "故障",
  "{0} % utilisés sur {1}": "已用 {1} 的 {0}%",
- "Installation : {0}": "安装 {0}"
+ "Installation : {0}": "安装 {0}",
+ "Le compte {0} s'est connecté depuis un nouvel appareil ({1}, {2})": "账户 {0} 从新设备登录（{1}，{2}）",
+ "avec le mot de passe": "使用密码",
+ "avec le mot de passe et un code de double authentification": "使用密码和双重验证码",
+ "avec une clé d'accès": "使用通行密钥",
+ "avec une clé de sécurité": "使用安全密钥",
+ "avec l'authentification unique": "使用单点登录"
 }

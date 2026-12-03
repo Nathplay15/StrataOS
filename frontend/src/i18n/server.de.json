@@ -3513,7 +3513,7 @@
  "Tous les comptes du NAS peuvent utiliser ce périphérique : ses droits devraient être 0660, groupe render.": "Alle Konten des NAS dürfen dieses Gerät verwenden: Seine Berechtigungen sollten 0660 sein, Gruppe render.",
  "Les cartes graphiques NVIDIA n'encodent la vidéo qu'avec le pilote propriétaire de NVIDIA, que StrataOS n'installe pas (non-free, compilé pour chaque noyau). Le pilote libre nouveau n'a pas d'encodeur vidéo utilisable.": "NVIDIA-Grafikkarten kodieren Video nur mit dem proprietären NVIDIA-Treiber, den StrataOS nicht installiert (non-free, für jeden Kernel neu gebaut). Der freie Treiber nouveau hat keinen brauchbaren Videoencoder.",
  "Le pilote NVIDIA est chargé, mais ffmpeg n'a pas d'encodeur NVENC ou /dev/nvidiactl est absent.": "Der NVIDIA-Treiber ist geladen, aber ffmpeg hat keinen NVENC-Encoder oder /dev/nvidiactl fehlt.",
- "Les applications de l'App Center n'obtiennent que les cartes graphiques Intel et AMD : NVIDIA nécessite le NVIDIA container toolkit, que StrataOS ne configure pas.": "Apps aus dem App Center erhalten nur Intel- und AMD-Grafik: NVIDIA benötigt das NVIDIA Container Toolkit, das StrataOS nicht einrichtet.",
+ "Les applications du Centre d'applications n'obtiennent que les cartes graphiques Intel et AMD : NVIDIA nécessite le NVIDIA container toolkit, que StrataOS ne configure pas.": "Apps aus dem App Center erhalten nur Intel- und AMD-Grafik: NVIDIA benötigt das NVIDIA Container Toolkit, das StrataOS nicht einrichtet.",
  "Aucune accélération vidéo sur ce périphérique (carte graphique virtuelle ou d'affichage seul).": "Keine Videobeschleunigung auf diesem Gerät (virtuelle oder reine Anzeigegrafik).",
  "Installez les outils multimédias (vainfo et les pilotes vidéo) pour voir ce que ce processeur graphique décode et encode.": "Installieren Sie die Multimedia-Tools (vainfo und die Videotreiber), um zu sehen, was dieser Grafikprozessor dekodiert und kodiert.",
  "Aucun pilote vidéo fonctionnel : installez intel-media-va-driver-non-free (processeurs de 2015 et après) ou i965-va-driver (plus anciens).": "Kein funktionierender Videotreiber: Installieren Sie intel-media-va-driver-non-free (Prozessoren ab 2015) oder i965-va-driver (ältere).",
@@ -4117,5 +4117,11 @@
  "reconstruction": "Wiederaufbau",
  "en panne": "fehlerhaft",
  "{0} % utilisés sur {1}": "{0} % belegt von {1}",
- "Installation : {0}": "{0} wird installiert"
+ "Installation : {0}": "{0} wird installiert",
+ "Le compte {0} s'est connecté depuis un nouvel appareil ({1}, {2})": "Das Konto {0} hat sich von einem neuen Gerät angemeldet ({1}, {2})",
+ "avec le mot de passe": "mit dem Passwort",
+ "avec le mot de passe et un code de double authentification": "mit dem Passwort und einem Zwei-Faktor-Code",
+ "avec une clé d'accès": "mit einem Passkey",
+ "avec une clé de sécurité": "mit einem Sicherheitsschlüssel",
+ "avec l'authentification unique": "mit Single Sign-on"
 }
