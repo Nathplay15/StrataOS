@@ -12,24 +12,24 @@ smb "mkdir e2e-docs; cd e2e-docs; put /tmp/a.txt a.txt; put /tmp/b.txt b.txt; mk
 smb "cd e2e-docs; del a.txt; cd sub; del c.txt; cd ..; rmdir sub" >/dev/null
 check "SMB deletions listed one by one at their place" "$(bin 'print(sorted(i["origin"].split("/Photos/")[1] for i in d["items"] if "e2e-docs" in i["origin"]))')" "['e2e-docs/a.txt', 'e2e-docs/sub/c.txt']"
 check "deletion date of today" "$(bin 'import time; print(all(time.time()-time.mktime(time.strptime(i["deleted"][:19],"%Y-%m-%dT%H:%M:%S"))<86400*2 for i in d["items"]))')" "True"
-P=$(bin 'print([i["path"] for i in d["items"] if i["origin"].endswith("e2e-docs/a.txt")][0])')
-check "restored into the existing folder" "$(u POST /api/files/recycle/restore -d "{\"paths\":[\"$P\"]}")" "$SP/e2e-docs/a.txt"
+RP=$(bin 'print([i["path"] for i in d["items"] if i["origin"].endswith("e2e-docs/a.txt")][0])')
+check "restored into the existing folder" "$(u POST /api/files/recycle/restore -d "{\"paths\":[\"$RP\"]}")" "$SP/e2e-docs/a.txt"
 check "no copy of the folder made" "$(vm "sudo ls $SP | grep -c '^e2e-docs'; sudo cat $SP/e2e-docs/a.txt $SP/e2e-docs/b.txt")" "1
 onetwo"
-P=$(bin 'print([i["path"] for i in d["items"] if i["origin"].endswith("e2e-docs/sub/c.txt")][0])')
-check "deleted subfolder recreated on restore" "$(u POST /api/files/recycle/restore -d "{\"paths\":[\"$P\"]}" >/dev/null; vm "sudo cat $SP/e2e-docs/sub/c.txt")" "one"
+RP=$(bin 'print([i["path"] for i in d["items"] if i["origin"].endswith("e2e-docs/sub/c.txt")][0])')
+check "deleted subfolder recreated on restore" "$(u POST /api/files/recycle/restore -d "{\"paths\":[\"$RP\"]}" >/dev/null; vm "sudo cat $SP/e2e-docs/sub/c.txt")" "one"
 smb "cd e2e-docs; del b.txt" >/dev/null
 vm "printf live | sudo tee $SP/e2e-docs/b.txt >/dev/null"
-P=$(bin 'print([i["path"] for i in d["items"] if i["origin"].endswith("e2e-docs/b.txt")][0])')
-check "a name taken again gets a new one" "$(u POST /api/files/recycle/restore -d "{\"paths\":[\"$P\"]}")" "e2e-docs/b (restored).txt"
+RP=$(bin 'print([i["path"] for i in d["items"] if i["origin"].endswith("e2e-docs/b.txt")][0])')
+check "a name taken again gets a new one" "$(u POST /api/files/recycle/restore -d "{\"paths\":[\"$RP\"]}")" "e2e-docs/b (restored).txt"
 check "the live file is kept" "$(vm "sudo cat $SP/e2e-docs/b.txt")" "live"
 
 # A folder deleted from the web: its old files are dated by the deletion.
 vm "sudo mkdir -p $SP/e2e-old && printf x | sudo tee $SP/e2e-old/old.txt >/dev/null && sudo touch -d 2020-01-01 $SP/e2e-old/old.txt && sudo chown -R $USER_NAME $SP/e2e-old"
 u POST /api/files/trash -d "{\"paths\":[\"$SP/e2e-old\"]}" >/dev/null
 check "files of a deleted folder dated by the deletion" "$(bin 'import time; print([time.time()-time.mktime(time.strptime(i["deleted"][:19],"%Y-%m-%dT%H:%M:%S"))<86400*2 for i in d["items"] if i["origin"].endswith("e2e-old/old.txt")])')" "[True]"
-P=$(bin 'print([i["path"] for i in d["items"] if i["origin"].endswith("e2e-old/old.txt")][0])')
-check "its own date kept on restore" "$(u POST /api/files/recycle/restore -d "{\"paths\":[\"$P\"]}" >/dev/null; vm "sudo date -r $SP/e2e-old/old.txt +%Y")" "2020"
+RP=$(bin 'print([i["path"] for i in d["items"] if i["origin"].endswith("e2e-old/old.txt")][0])')
+check "its own date kept on restore" "$(u POST /api/files/recycle/restore -d "{\"paths\":[\"$RP\"]}" >/dev/null; vm "sudo date -r $SP/e2e-old/old.txt +%Y")" "2020"
 
 # Another account's bin: neither listed nor reachable.
 vm "printf adm | sudo tee $SP/e2e-adm.txt >/dev/null"
