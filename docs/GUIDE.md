@@ -22,6 +22,8 @@ Open the address in a browser: the setup wizard asks for the language, the NAS n
 
 **Getting started**: on a new NAS, the top of the Overview (and the first widget of the desktop) lists five steps: create the storage, a shared folder, the accounts of the people at home, a backup, and a way to be told when something goes wrong. Each step is ticked from what the NAS really has, and its button opens the right page. Once everything is done, **Hide this list** removes it (it can also be hidden earlier; Settings → General → Interface shows it again). Until there is storage, the system status says **To set up** rather than Healthy. A NAS updated from an earlier version does not show this list.
 
+**Features that need an account elsewhere** (alerts by e-mail or Telegram, film posters from TMDB, subtitles from OpenSubtitles, an identity provider, a copy in the cloud on Backblaze B2 or S3, the AI assistant) first say in one sentence what they bring; **Set up** then shows the steps, numbered, above the fields. The **Assistant** only appears to users once an administrator has set it up.
+
 Tip: turn on **notifications** right away (Settings → Notifications: email, Telegram, ntfy or webhook) so you hear about a failing disk. Notifications and reports are written in the language of the first administrator's interface; you can choose another one in the same place (Language of the messages sent by the NAS). Section 19 explains how to choose what each channel receives.
 
 **Tasks** (the icon at the top right) show what the NAS is doing: creating an array, a backup, an update… Their log is shown in the language of the interface; what the commands themselves print stays as they wrote it.

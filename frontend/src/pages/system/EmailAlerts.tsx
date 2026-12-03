@@ -125,7 +125,7 @@ export function EmailCard({ s, update, saved, onSave }: { s: Settings; update: (
             </Step>
             <Step n={2} title={tr("The address that sends the alerts")}>
               <div className="grid gap-3 sm:grid-cols-2">
-                {provider !== "other" && <Field label={tr("E-mail address")}><Input type="email" autoComplete="off" value={s.smtpUser} onChange={(e) => setAddress(e.target.value)} placeholder="nom@exemple.fr" /></Field>}
+                {provider !== "other" && <Field label={tr("E-mail address")}><Input type="email" autoComplete="off" value={s.smtpUser} onChange={(e) => setAddress(e.target.value)} placeholder="name@example.com" /></Field>}
                 <Field label={tr("Password")} hint={p?.appPassword ? tr("{0} asks for an app password: create one in the security settings of your account (two-step verification must be on), then paste it here.", p.name) : undefined}>
                   <Input type="password" autoComplete="new-password" value={s.smtpPassword} onChange={(e) => update({ smtpPassword: e.target.value })} />
                 </Field>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { SetupGuide } from "../../components/SetupGuide";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Clapperboard, KeyRound, ListPlus, Moon, Play, RefreshCw, Search, Star, Trash2, Tv, Users } from "lucide-react";
 import { api, q } from "../../lib/api";
@@ -431,14 +432,19 @@ export function CinemaTab({ admin }: { admin: boolean }) {
 
       {admin && !d?.keySet && (
         <Card title={<span className="flex items-center gap-2"><KeyRound size={16} />{tr("TMDB API key")}</span>}>
-          <div className="space-y-3">
-            <div className="text-muted text-[12.5px]">{tr("Get a free API key at themoviedb.org, then paste it here to fetch the posters, synopses and ratings automatically.")}</div>
-            <div className="flex flex-wrap items-end gap-3">
-              <Field label={tr("TMDB API key")} className="min-w-72"><Input className="mono" value={key} onChange={(e) => setKey(e.target.value)} /></Field>
-              <Button variant="primary" loading={saveKey.isPending} disabled={!key.trim()} onClick={() => saveKey.mutate()}>{tr("Save")}</Button>
+          <SetupGuide configured={false} benefit={tr("Shows the poster, the summary, the rating and the cast of your films and series.")} steps={[
+            tr("Create a free account on themoviedb.org."),
+            tr("In your account settings, open API and ask for a key (personal use)."),
+            tr("Copy the \"API Key\" (the short one, not the long read access token) and paste it below."),
+          ]}>
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-end gap-3">
+                <Field label={tr("TMDB API key")} className="min-w-72"><Input className="mono" value={key} onChange={(e) => setKey(e.target.value)} /></Field>
+                <Button variant="primary" loading={saveKey.isPending} disabled={!key.trim()} onClick={() => saveKey.mutate()}>{tr("Save")}</Button>
+              </div>
+              <ErrorBox error={saveKey.error} />
             </div>
-            <ErrorBox error={saveKey.error} />
-          </div>
+          </SetupGuide>
         </Card>
       )}
 

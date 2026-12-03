@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { SetupSteps } from "../../components/SetupGuide";
 import { useQuery } from "@tanstack/react-query";
 import { ArchiveRestore, ArrowLeftRight, Cloud, Download, Copy, DatabaseBackup, Edit3, FolderSync, History, Layers, Play, Plus, RefreshCw, RotateCcw, Trash2, Vault as VaultIcon } from "lucide-react";
 import { api } from "../../lib/api";
@@ -353,6 +354,7 @@ function Editor({ initial, preset, sources, onClose }: { initial: BackupTask | n
             )}
             {b.destType === "datastore" && ((b.vms?.length ?? 0) > 0 || (b.containers?.length ?? 0) > 0) && <Notice>{tr("VM disks and containers are stored as images cut into blocks: blocks already in the repository (other VMs, earlier runs, other NAS) are not stored again. A VM disk backup can be opened in Restore… to bring back single files.")}</Notice>}
             {b.destType === "strataos" && <VaultPair b={b} set={set} />}
+            {b.destType === "s3" && <S3Steps open={!b.accessKey} />}
             {b.destType === "s3" && (
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label={tr("Endpoint")} className="sm:col-span-2" hint={tr("e.g. https://s3.eu-west-3.amazonaws.com, https://s3.us-west-002.backblazeb2.com, http://minio:9000")}><Input value={b.s3Endpoint ?? ""} onChange={(e) => set({ s3Endpoint: e.target.value })} /></Field>
@@ -508,6 +510,22 @@ export default function Backups() {
       {edit !== undefined && sources.data && <Editor initial={edit} preset={edit ? undefined : preset} sources={sources.data} onClose={() => setEdit(undefined)} />}
       {restore && <RestoreWizard initialSource={restore.source} onClose={() => setRestore(null)} />}
       {hist && <HistoryModal b={data?.find((x) => x.id === hist.id) ?? hist} onClose={() => setHist(null)} />}
+    </div>
+  );
+}
+
+/** How to get the cloud storage details (Backblaze B2, S3…), step by step. */
+function S3Steps({ open: initial }: { open: boolean }) {
+  const [open, setOpen] = useState(initial);
+  return (
+    <div className="rounded-xl border border-line bg-panel-2/50 p-4">
+      <button type="button" className="text-[13px] font-medium text-accent" aria-expanded={open} onClick={() => setOpen(!open)}>{tr("A copy in the cloud, step by step")}</button>
+      {open && <div className="mt-3"><SetupSteps steps={[
+        tr("At your cloud storage provider (Backblaze B2, Amazon S3, Wasabi, Scaleway…), create a private bucket."),
+        tr("Create an access key allowed to use this bucket only: Backblaze calls it an application key (keyID and applicationKey)."),
+        tr("Copy the endpoint shown with the bucket (for Backblaze, on the bucket page: s3.<region>.backblazeb2.com) and write https:// in front."),
+        tr("Fill in the fields below, with the bucket name as the folder, and choose the repository password: keep it outside the NAS, without it the backup cannot be restored."),
+      ]} /></div>}
     </div>
   );
 }

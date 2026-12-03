@@ -18,6 +18,8 @@ import { AssistantProvidersCard } from "../../components/AssistantProviders";
 import { recentReveal, revealElement } from "../../lib/intent";
 import { AppLink } from "../../components/AppLink";
 import { EmailCard } from "./EmailAlerts";
+import { SetupGuide } from "../../components/SetupGuide";
+import { useUILevel } from "../../lib/uilevel";
 import { bytes } from "../../lib/format";
 
 type CertInfo = { source: "self-signed" | "custom" | "letsencrypt" | "letsencrypt-dns"; subject: string; issuer: string; dnsNames: string[] | null; notAfter: string; active: boolean };
@@ -187,6 +189,8 @@ export default function SettingsPage({ me }: { me?: Me }) {
   const tz = useQuery({ queryKey: ["timezones"], queryFn: () => api.get<string[]>("/api/system/timezones"), staleTime: Infinity });
   const comps = useQuery({ queryKey: ["components"], queryFn: () => api.get<Record<string, boolean>>("/api/system/components") });
   const [s, setS] = useState<Settings | null>(null);
+  // An assistant provider is ready (api/h_uilevel.go).
+  const assistantReady = useUILevel(me).assistant;
   const [zone, setZone] = useState("");
   useEffect(() => { if (data) setS(data); }, [data]);
   useEffect(() => { if (info.data) setZone(info.data.timezone); }, [info.data]);
@@ -244,7 +248,7 @@ export default function SettingsPage({ me }: { me?: Me }) {
           <EmailCard s={s} update={(x) => setS({ ...s, ...x })} saved={data!} onSave={() => api.put("/api/settings", s)} />
           <Card id="settings-notifications" className="@4xl:col-span-2" title={<span className="flex items-center gap-2"><Bell size={16} /> {" "}{tr("Other channels and delivery")}</span>} actions={<Button size="sm" loading={test.isPending} onClick={() => test.mutate()}>{tr("Test")}</Button>}>
             <div className="grid gap-4 sm:grid-cols-2">
-              <TelegramFields s={s} set={set} />
+              <TelegramFields s={s} set={set} saved={data} />
               <Field label={tr("Push notifications (ntfy)")} className="sm:col-span-2" hint={tr("Install the ntfy app (Android, iPhone) and subscribe to this topic. A long, unguessable name protects your alerts on the public ntfy.sh server.")}>
                 <div className="flex gap-2">
                   <Input className="mono" value={s.ntfyUrl ?? ""} onChange={(e) => set("ntfyUrl", e.target.value)} placeholder="https://ntfy.sh/…" />
@@ -318,11 +322,22 @@ export default function SettingsPage({ me }: { me?: Me }) {
                 <Button loading={oauthDisconnect.isPending} onClick={() => { oauthDisconnect.mutate(); set("assistantProvider", ""); }}>{tr("Disconnect")}</Button>
               </div>
             )}
-            <AssistantProvidersCard />
+            <SetupGuide configured={assistantReady} benefit={tr("Answers questions about this NAS in plain words and helps with the settings.")} steps={[
+              tr("Choose where the answers come from: a local model (no account, slower on a small NAS), your ChatGPT account, or a service with an API key (Mistral, OpenAI…)."),
+              tr("Add it with one of the buttons below, then choose its model."),
+              tr("Save the providers, then open the Assistant."),
+            ]}>
+              <AssistantProvidersCard />
+            </SetupGuide>
             <p className="mt-3 text-[12.5px] text-muted">{tr("The assistant answers questions about this NAS in the interface. It only sees what the signed-in user can, and every modifying action requires an explicit confirmation.")}</p>
             <p className="mt-3 text-[12.5px] text-muted">{tr("Local models need no key. The provider and the model can also be chosen for each conversation on the assistant page.")}</p>
           </Card>
           <Card id="settings-subtitles" title={<span className="flex items-center gap-2"><Captions size={16} /> {" "}{tr("Subtitles (OpenSubtitles)")}</span>}>
+            <SetupGuide configured={!!data?.osApiKey} benefit={tr("Finds subtitles for your films in your language: a Fetch subtitles button in the video player.")} steps={[
+              tr("Create a free account on opensubtitles.com."),
+              tr("In your profile, open API consumers and create one: it gives an API key."),
+              tr("Paste the key, your user name and your password below, choose your languages, then Save."),
+            ]}>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label={tr("API key")} className="sm:col-span-2" hint={tr("Your OpenSubtitles API key (opensubtitles.com): it enables the Fetch subtitles button in the video player.")}>
                 <Input type="password" autoComplete="off" value={s.osApiKey ?? ""} onChange={(e) => set("osApiKey", e.target.value)} />
@@ -334,6 +349,7 @@ export default function SettingsPage({ me }: { me?: Me }) {
               </Field>
             </div>
             <p className="mt-3 text-[12.5px] text-muted">{tr("Used by the Fetch subtitles button in the video player: the best match is downloaded next to the video as a .srt file.")}</p>
+            </SetupGuide>
           </Card>
           <OfficeSettingsCard />
           <Card id="settings-components" title={<span className="flex items-center gap-2"><Wrench size={16} /> {" "}{tr("Components")}</span>} className="@4xl:col-span-2">
@@ -353,12 +369,17 @@ export default function SettingsPage({ me }: { me?: Me }) {
   );
 }
 
-function TelegramFields({ s, set }: { s: Settings; set: <K extends keyof Settings>(k: K, v: Settings[K]) => void }) {
+function TelegramFields({ s, set, saved }: { s: Settings; set: <K extends keyof Settings>(k: K, v: Settings[K]) => void; saved?: Settings }) {
   const chats = useAction(() => api.post<{ id: string; name: string; type: string }[]>("/api/settings/telegram-chats", { token: s.telegramToken }));
   return (
     <div className="space-y-3 rounded-xl border border-line p-4 sm:col-span-2">
       <div className="font-medium text-[13px]">{tr("Telegram bot")}</div>
-      <div className="text-muted text-[12.5px]">{tr("1. In Telegram, message @BotFather, send /newbot and copy the token. 2. Send a message to your bot (or add it to a group). 3. Click \"Find the chat\".")}</div>
+      <SetupGuide configured={!!saved?.telegramToken && !!saved?.telegramChatId} benefit={tr("The alerts arrive as Telegram messages on your phone, free of charge.")} steps={[
+        tr("In Telegram, open a chat with @BotFather, send /newbot and answer its two questions: it gives you a token."),
+        tr("Paste the token below."),
+        tr("Send any message to your new bot (or add it to a group)."),
+        tr("Click \"Find the chat\", choose it, then Save and click Test."),
+      ]}>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label={tr("Bot token")}><Input type="password" autoComplete="off" value={s.telegramToken ?? ""} onChange={(e) => set("telegramToken", e.target.value)} placeholder="123456789:AA…" /></Field>
         <Field label={tr("Chat ID")}>
@@ -373,6 +394,7 @@ function TelegramFields({ s, set }: { s: Settings; set: <K extends keyof Setting
           {chats.data.map((c) => <Button key={c.id} size="sm" variant={s.telegramChatId === c.id ? "primary" : "secondary"} onClick={() => set("telegramChatId", c.id)}>{c.name || c.id} <span className="text-muted">({c.type})</span></Button>)}
         </div>
       ))}
+      </SetupGuide>
     </div>
   );
 }

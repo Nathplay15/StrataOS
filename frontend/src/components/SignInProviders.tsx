@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { SetupGuide } from "./SetupGuide";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, Edit3, LogIn, Plus, Trash2 } from "lucide-react";
 import { api } from "../lib/api";
@@ -87,6 +88,12 @@ export function SignInProviders() {
     <Card id="settings-sso" className="xl:col-span-2" title={<span className="flex items-center gap-2"><LogIn size={16} /> {" "}{tr("Sign-in with an identity provider (OpenID Connect)")}</span>}
       actions={<Button size="sm" icon={<Plus size={14} />} onClick={() => open(empty, true)}>{tr("Add")}</Button>}>
       {!data ? <><ErrorBox error={error} /><Spinner /></> : (
+        <SetupGuide configured={data.providers.length > 0} benefit={tr("People sign in with the account of your organisation (Authentik, Keycloak, Google Workspace, Microsoft Entra…) instead of a password of the NAS.")} steps={[
+          tr("At the provider, create an application of the OpenID Connect kind (a confidential client)."),
+          tr("Give it the redirect address shown below."),
+          tr("Click Add and copy in the issuer URL, the client ID and the secret the provider shows; Test checks the issuer."),
+          tr("Save: a \"Sign in with\" button appears on the sign-in page."),
+        ]}>
         <div className="space-y-3">
           <p className="text-[13px] text-muted">{tr("Authentik, Keycloak, Authelia, Google, Microsoft Entra… add a \"Sign in with\" button to the sign-in page. The password sign-in of local accounts always stays, as a way in if the provider is down.")}</p>
           <Field label={tr("Redirect URI to register at the provider")} hint={tr("One per address you open the NAS with (name, domain, port).")}>
@@ -110,6 +117,7 @@ export function SignInProviders() {
             </div>
           )}
         </div>
+        </SetupGuide>
       )}
       <Modal open={!!edit} onClose={() => setEdit(null)} title={edit?.isNew ? tr("New identity provider") : edit?.p.name ?? ""} wide
         footer={<><Button onClick={() => setEdit(null)}>{tr("Cancel")}</Button><Button variant="primary" loading={busy} onClick={save}>{tr("Save")}</Button></>}>

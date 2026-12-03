@@ -7,7 +7,8 @@ import { ModelPicker, useProviderModels } from "../components/AssistantProviders
 import type { Me } from "../lib/types";
 import { Badge, Button, ErrorBox, Input, Notice, PageHeader, Select, Spinner, useUI } from "../components/ui";
 import { tr } from "../lib/i18n";
-import { postIntent } from "../lib/intent";
+import { postIntent, revealElement } from "../lib/intent";
+import { AppLink } from "../components/AppLink";
 
 type ChatMessage = { role: "user" | "assistant"; content: string };
 
@@ -263,7 +264,12 @@ export default function Assistant() {
         </div>
       )}
       {!current ? (
-        <Notice tone="warn">{tr("The assistant is not configured: an administrator must set an API endpoint in Settings.")}</Notice>
+        admin ? (
+          <div className="card flex flex-wrap items-center gap-3 p-5">
+            <p className="min-w-0 flex-1 text-[13px]">{tr("Answers questions about this NAS in plain words and helps with the settings.")}</p>
+            <span onClick={() => revealElement("settings-assistant")}><AppLink to="/system/settings" className="btn inline-flex items-center rounded-[9px] bg-accent px-3.5 py-2 text-[13.5px] font-medium text-white">{tr("Set up")}</AppLink></span>
+          </div>
+        ) : <Notice>{tr("The assistant is not set up yet: an administrator can turn it on in Settings.")}</Notice>
       ) : (
         <div className="flex min-h-64 flex-1 flex-col rounded-2xl border border-line bg-panel">
           {convs.data && convs.data.length > 0 && (
