@@ -73,15 +73,16 @@ export function GettingStartedCard({ onStorage }: { onStorage?: () => void }) {
           return (
             <li key={s.id} className={cx("flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3", ok ? "border-line bg-panel-2/40" : "border-line bg-panel-2")}>
               <span className={cx("flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[12.5px] font-semibold", ok ? "bg-ok/20 text-ok" : "bg-accent-soft text-accent")} aria-hidden>{ok ? <Check size={15} strokeWidth={3} /> : i + 1}</span>
-              <div className="min-w-0 flex-1">
+              {/* At least 12rem of text: on a phone the button goes under it. */}
+              <div className="min-w-[12rem] flex-1">
                 <div className={cx("flex items-center gap-2 text-[13.5px] font-medium", ok && "text-muted")}>{s.icon}{s.title}{ok && <span className="sr-only">{tr("(done)")}</span>}</div>
                 {!ok && <div className="mt-0.5 text-muted text-[12.5px]">{s.text}</div>}
               </div>
-              {!ok && (s.id === "storage" && onStorage ? (
+              {!ok && <div className="ml-auto">{s.id === "storage" && onStorage ? (
                 <Button size="sm" variant="primary" onClick={onStorage}>{s.action}</Button>
               ) : (
                 <span onClick={() => s.hash && revealElement(s.hash)}><AppLink to={s.to} className="btn inline-flex items-center rounded-[9px] border border-line bg-panel px-3 py-1.5 text-[12.5px] font-medium hover:border-accent/50">{s.action}</AppLink></span>
-              ))}
+              )}</div>}
             </li>
           );
         })}

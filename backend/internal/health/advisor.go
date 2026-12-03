@@ -154,7 +154,7 @@ func Advise(f Facts, ignored []string) []store.AdvisorItem {
 	}
 	if f.SMBMinProto == "SMB2" {
 		add("smb-proto", "low", "SMB accepts the old SMB 2.0 protocol",
-			"SMB 2.0 lacks the protections of later versions. Every system since Windows 7 and macOS 10.9 speaks SMB 2.1 or newer: the fix sets the minimum to SMB 2.1.", "smb-proto", "/system/settings")
+			"SMB 2.0 lacks the protections of later versions. Every system since Windows 7 and macOS 10.9 speaks SMB 2.1 or newer: the fix sets the minimum to SMB 2.1.", "smb-proto", "/system/settings#settings-smb")
 	}
 	if len(f.GuestShares) > 0 {
 		add("smb-guest", "high", sub("Shared folders open to guests: {0}", list(f.GuestShares)),
@@ -286,11 +286,11 @@ func Advise(f Facts, ignored []string) []store.AdvisorItem {
 	}
 	if f.NTP != nil && !*f.NTP {
 		add("ntp", "low", "Time synchronization is off",
-			"A wrong clock breaks certificates, two-factor codes and the order of the logs. The fix turns NTP synchronization on.", "ntp", "/system/settings")
+			"A wrong clock breaks certificates, two-factor codes and the order of the logs. The fix turns NTP synchronization on.", "ntp", "/system/settings#settings-time")
 	}
 	if !f.NotifyConfigured {
 		add("notify", "medium", "No notification channel",
-			"Nobody is told when a disk fails or a backup stops. Set up e-mail, Telegram, ntfy or the mobile app in Settings.", "", "/system/settings")
+			"Nobody is told when a disk fails or a backup stops. Set up e-mail, Telegram, ntfy or the mobile app in Settings.", "", "/system/settings#settings-email")
 	}
 	if len(f.Privileged) > 0 {
 		add("docker-privileged", "info", sub("Privileged containers: {0}", list(f.Privileged)),

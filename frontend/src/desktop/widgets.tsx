@@ -185,7 +185,7 @@ function WidgetBody({ id, me, ov, live }: { id: WidgetId; me: Me; ov?: Overview;
     case "apps":
       return (
         <Frame title={WIDGET_LABELS.apps} onClick={() => (dockerShown ? wm.open("docker", "containers") : wm.open("appcenter"))}>
-          <State q={ovQ}>{() => <div className="text-[13px]"><b className="text-[20px]">{ov!.containers.running}</b> <span className="text-dk-fg/70">/ {ov!.containers.total} {" "}{tr("active containers")}</span></div>}</State>
+          <State q={ovQ} empty={!dockerShown && ov?.containers.total === 0 && tr("No app installed yet.")}>{() => <div className="text-[13px]"><b className="text-[20px]">{ov!.containers.running}</b> <span className="text-dk-fg/70">/ {ov!.containers.total} {" "}{tr("active containers")}</span></div>}</State>
         </Frame>
       );
     case "docker": {

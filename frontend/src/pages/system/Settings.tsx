@@ -176,11 +176,11 @@ type SettingsTab = "general" | "notifications" | "security" | "advanced";
 
 /** The tab of each card (search results, links with #id). */
 const TAB_OF: Record<string, SettingsTab> = {
-  "settings-advanced-features": "general", "settings-time": "general", "settings-console": "general", "settings-hdmi": "general", "settings-configbackup": "general",
+  "settings-advanced-features": "general", "settings-time": "general", "settings-console": "general", "settings-configbackup": "general",
   "settings-email": "notifications", "settings-notifications": "notifications",
   "settings-security": "security", "settings-2fa": "security",
   "settings-smb": "advanced", "settings-performance": "advanced", "settings-https": "advanced", "settings-sso": "advanced", "settings-monitoring": "advanced",
-  "settings-assistant": "advanced", "settings-subtitles": "advanced", "settings-office": "advanced", "settings-components": "advanced",
+  "settings-assistant": "advanced", "settings-subtitles": "advanced", "settings-hdmi": "advanced", "settings-office": "advanced", "settings-components": "advanced",
 };
 
 export default function SettingsPage({ me }: { me?: Me }) {
@@ -241,7 +241,6 @@ export default function SettingsPage({ me }: { me?: Me }) {
             <p className="mt-3 text-[12.5px] text-muted">{tr("NTP synchronization enabled automatically.")}</p>
           </Card>
           <ApplianceConsoleCard />
-          <HDMIOutputCard />
           <ConfigBackupCard />
         </>}
         {tab === "notifications" && <>
@@ -351,6 +350,7 @@ export default function SettingsPage({ me }: { me?: Me }) {
             <p className="mt-3 text-[12.5px] text-muted">{tr("Used by the Fetch subtitles button in the video player: the best match is downloaded next to the video as a .srt file.")}</p>
             </SetupGuide>
           </Card>
+          <HDMIOutputCard />
           <OfficeSettingsCard />
           <Card id="settings-components" title={<span className="flex items-center gap-2"><Wrench size={16} /> {" "}{tr("Components")}</span>} className="@4xl:col-span-2">
             <div className="@container"><div className="grid gap-2 @xl:grid-cols-2 @3xl:grid-cols-5">
