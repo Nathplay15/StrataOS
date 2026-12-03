@@ -6,7 +6,7 @@ import { useAction } from "../../lib/hooks";
 import type { Schedule, ScheduleTarget } from "../../lib/types";
 import { ago, bytes, cx, dateTime } from "../../lib/format";
 import { Badge, Button, Card, Checkbox, Empty, ErrorBox, Field, IconButton, Input, Modal, Notice, PageHeader, Select, Spinner, Switch, useUI } from "../../components/ui";
-import { tr, srv } from "../../lib/i18n";
+import { locale, tr, srv } from "../../lib/i18n";
 import { RestoreWizard } from "../../components/RestoreWizard";
 
 type ShareTarget = { share: string; kind: Schedule["targetKind"]; value: string; subvolume?: string; whole?: boolean };
@@ -23,7 +23,8 @@ const typeInfo = {
   report: { label: tr("AI report"), icon: <Bot size={15} />, tone: "accent" as const },
 };
 
-const days = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
+// Weekday names in the interface language, Sunday first (cron numbering).
+const days = Array.from({ length: 7 }, (_, i) => new Intl.DateTimeFormat(locale, { weekday: "long" }).format(new Date(2024, 0, 7 + i)));
 
 /* ---------- Schedule <-> cron ---------- */
 
@@ -85,7 +86,7 @@ export function ScheduleEditor({ plan, onChange }: { plan: Plan; onChange: (p: P
       <div className="flex flex-wrap gap-1">
         {(["hourly", "daily", "weekly", "monthly", "custom"] as Freq[]).map((f) => (
           <button key={f} type="button" onClick={() => set(f === "custom" ? { freq: f, cron } : { freq: f })} className={cx("rounded-lg px-3 py-1.5 text-[12.5px]", plan.freq === f ? "bg-accent text-white" : "bg-panel-2 text-muted hover:text-fg")}>
-            {{ hourly: "Horaire", daily: "Quotidien", weekly: "Hebdomadaire", monthly: "Mensuel", custom: "Cron" }[f]}
+            {{ hourly: tr("Hourly"), daily: tr("Daily"), weekly: tr("Weekly"), monthly: tr("Monthly"), custom: tr("Custom (cron)") }[f]}
           </button>
         ))}
       </div>

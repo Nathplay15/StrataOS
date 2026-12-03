@@ -208,7 +208,12 @@ The player picks up `.srt` and `.vtt` files next to a video (`Film.srt`, `Film.f
 
 ## 9. Back up
 
-Always keep at least one copy of your data somewhere other than the NAS (the 3-2-1 rule: 3 copies, on 2 different media, 1 off site). In **Backup**, "Create a backup" offers:
+Always keep at least one copy of your data somewhere other than the NAS (the 3-2-1 rule: 3 copies, on 2 different media, 1 off site). In **Backup**, "Create a backup" first asks where the copy goes:
+
+- **To a USB disk**: tick the shared folders, choose the disk plugged into the NAS (a disk that already has files can be used as it is, with **Use this disk**: nothing is erased). The copy goes into a "NAS backup" folder of the disk and stays readable on any computer; on a disk formatted for Windows or Mac (FAT, exFAT, NTFS), files and dates are copied, not the owners and rights. Nothing is ever erased from the copy unless you turn on "Exact mirror".
+- **To the cloud or another NAS**: a versioned, encrypted backup (restic) to a cloud storage (Backblaze B2, S3…), another StrataOS NAS (vault) or another NAS or server over SFTP. Choose a repository password and keep it outside the NAS.
+
+The schedule (every day at 1:00 by default), the exclusions and the bandwidth limit are under **Advanced options**. A copy onto the disks of the folders it protects is refused, with the reason: if those disks fail, the copy would be lost with them (backup tasks saved before keep running). **Other types** offers every kind of task:
 
 - **File copy**: an rsync mirror to a USB disk, a volume or an SSH server.
 - **Back up another NAS**: this NAS fetches folders from another NAS or server, by **rsync over SSH**, an **rsync daemon** (offered by Synology, QNAP and TrueNAS) or an **SMB share** (Windows, any NAS). With "Keep versions (snapshots)", a read-only snapshot of the destination is taken after each run (Btrfs or ZFS), so earlier states stay recoverable even if files were deleted or encrypted on the other NAS.

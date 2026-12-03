@@ -30,7 +30,7 @@ jc_stop() {
 }
 
 # restic, local repository.
-JCR=$(c POST /api/backups -d "{\"name\":\"e2e-cancel-restic\",\"kind\":\"restic\",\"sources\":[\"$JCSRC\"],\"destType\":\"local\",\"destPath\":\"$JCREPO\",\"password\":\"$JCPASS\",\"cron\":\"\",\"enabled\":true}" | py 'print(d["id"])')
+JCR=$(c POST "/api/backups?sameDisk=ok" -d "{\"name\":\"e2e-cancel-restic\",\"kind\":\"restic\",\"sources\":[\"$JCSRC\"],\"destType\":\"local\",\"destPath\":\"$JCREPO\",\"password\":\"$JCPASS\",\"cron\":\"\",\"enabled\":true}" | py 'print(d["id"])')
 JCJ=$(c POST /api/backups/$JCR/run)
 check "running backup exposes its job" "$(sleep 1; c GET /api/backups | py "print([b.get('jobId','') for b in d if b['id']=='$JCR'][0] == '$(echo "$JCJ" | py 'print(d["id"])')')")" "True"
 jc_stop "$JCJ" "restic.*backup" "restic backup"
@@ -40,7 +40,7 @@ check "restic repository still usable" "$(job "$(c POST /api/backups/$JCR/run)")
 c DELETE /api/backups/$JCR >/dev/null
 
 # rsync, throttled.
-JCY=$(c POST /api/backups -d "{\"name\":\"e2e-cancel-rsync\",\"kind\":\"rsync\",\"sources\":[\"$JCSRC\"],\"destType\":\"local\",\"destPath\":\"/srv/strata/main/e2e-cancel-copy\",\"bwLimit\":\"2M\",\"cron\":\"\",\"enabled\":true}" | py 'print(d["id"])')
+JCY=$(c POST "/api/backups?sameDisk=ok" -d "{\"name\":\"e2e-cancel-rsync\",\"kind\":\"rsync\",\"sources\":[\"$JCSRC\"],\"destType\":\"local\",\"destPath\":\"/srv/strata/main/e2e-cancel-copy\",\"bwLimit\":\"2M\",\"cron\":\"\",\"enabled\":true}" | py 'print(d["id"])')
 jc_stop "$(c POST /api/backups/$JCY/run)" "rsync .*e2e-cancel" "rsync copy"
 check "rsync copy: history says stopped" "$(c GET /api/backups | py "print([b['history'][0]['status'] for b in d if b['id']=='$JCY'][0])")" "stopped"
 c DELETE /api/backups/$JCY >/dev/null

@@ -357,6 +357,9 @@ func runRsync(ctx context.Context, t *store.BackupTask, p Progress) (string, err
 			if err := os.MkdirAll(t.DestPath, 0o755); err != nil {
 				return "", err
 			}
+			if m := foreignFSMode(destFSType(t.DestPath)); m != nil {
+				args = rsyncCommonArgs(t, m)
+			}
 			dest = filepath.Join(t.DestPath, name) + "/"
 		} else {
 			if _, err := PublicKey(); err != nil {
@@ -384,6 +387,30 @@ func runRsync(ctx context.Context, t *store.BackupTask, p Progress) (string, err
 		}
 	}
 	return fmt.Sprintf("Copy of %d folder(s) finished in %s", len(t.Sources), time.Since(start).Round(time.Second)), nil
+}
+
+// destFSType is the file system type of a local destination ("" unknown).
+var destFSType = func(p string) string {
+	out, err := sys.Run("findmnt", "-n", "-o", "FSTYPE", "-T", p)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(strings.Split(out, "\n")[0])
+}
+
+// foreignFSMode is the rsync mode for a USB disk formatted for Windows or
+// Mac (FAT, exFAT, NTFS): they hold no Linux owners, rights, hard links,
+// ACLs or extended attributes, and -a fails on every file there (rsync
+// code 23, the copy never succeeds). Files, folders and dates are copied
+// (symbolic links are skipped); FAT keeps times to 2 seconds.
+func foreignFSMode(fstype string) []string {
+	switch fstype {
+	case "vfat", "msdos":
+		return []string{"-rt", "--modify-window=1"}
+	case "exfat", "ntfs", "ntfs3", "fuseblk":
+		return []string{"-rt"}
+	}
+	return nil
 }
 
 // resticEnv builds the repository location and credentials for restic.

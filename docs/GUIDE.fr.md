@@ -208,7 +208,12 @@ Le lecteur prend en compte les fichiers `.srt` et `.vtt` placés à côté d'une
 
 ## 9. Sauvegarder
 
-Gardez au moins une copie de vos données ailleurs que sur le NAS (règle 3-2-1 : 3 copies, 2 supports, 1 hors site). Dans **Sauvegarde**, « Créer une sauvegarde » propose :
+Gardez au moins une copie de vos données ailleurs que sur le NAS (règle 3-2-1 : 3 copies, 2 supports, 1 hors site). Dans **Sauvegarde**, « Créer une sauvegarde » demande d'abord où va la copie :
+
+- **Vers un disque USB** : cochez les dossiers partagés, choisissez le disque branché sur le NAS (un disque qui contient déjà des fichiers peut servir tel quel avec **Utiliser ce disque** : rien n'est effacé). La copie va dans un dossier « Sauvegarde du NAS » du disque et reste lisible sur n'importe quel ordinateur ; sur un disque formaté pour Windows ou Mac (FAT, exFAT, NTFS), les fichiers et les dates sont copiés, pas les propriétaires ni les droits. Rien n'est jamais effacé de la copie, sauf si vous activez « Miroir exact ».
+- **Vers le cloud ou un autre NAS** : une sauvegarde versionnée et chiffrée (restic) vers un stockage cloud (Backblaze B2, S3…), un autre NAS StrataOS (coffre) ou un autre NAS ou serveur en SFTP. Choisissez un mot de passe de dépôt et gardez-le hors du NAS.
+
+L'horaire (tous les jours à 1 h par défaut), les exclusions et la limite de débit sont dans **Options avancées**. Une copie sur les disques des dossiers qu'elle protège est refusée, avec la raison : si ces disques tombent en panne, la copie serait perdue avec eux (les tâches enregistrées avant continuent de tourner). **Autres types** propose toutes les sortes de tâches :
 
 - **Copie** : un miroir rsync vers un disque USB, un volume ou un serveur SSH.
 - **Sauvegarder un autre NAS** : ce NAS récupère des dossiers d'un autre NAS ou serveur, par **rsync via SSH**, un **démon rsync** (proposé par Synology, QNAP et TrueNAS) ou un **partage SMB** (Windows, tout NAS). Avec « Conserver des versions (snapshots) », un snapshot en lecture seule de la destination est pris après chaque exécution (Btrfs ou ZFS) : les états antérieurs restent récupérables même si des fichiers ont été supprimés ou chiffrés sur l'autre NAS.

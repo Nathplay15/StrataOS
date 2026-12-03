@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { SetupSteps } from "../../components/SetupGuide";
-import { useQuery } from "@tanstack/react-query";
-import { ArchiveRestore, ArrowLeftRight, Cloud, Download, Copy, DatabaseBackup, Edit3, FolderSync, History, Layers, Play, Plus, RefreshCw, RotateCcw, Trash2, Vault as VaultIcon } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArchiveRestore, ArrowLeftRight, Cloud, Download, Copy, DatabaseBackup, Edit3, FolderSync, HardDrive, History, Layers, Play, Plus, RefreshCw, RotateCcw, Trash2, Vault as VaultIcon } from "lucide-react";
 import { api } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
 import type { BackupTask } from "../../lib/types";
@@ -17,8 +17,64 @@ import { RestoreWizard } from "../../components/RestoreWizard";
 import { DatastoresCard, useDatastores } from "./Datastores";
 import { RunIcon, runTone, StopJobButton } from "../../components/StopJob";
 import { FolderPicker } from "../../components/FolderPicker";
+import { AdvancedOptions } from "../../components/AdvancedOptions";
 
-type Sources = { folders: { path: string; label: string }[]; datasets: { path: string; label: string }[] };
+type UsbDisk = { path?: string; device?: string; name: string; model: string; size: number; fsType?: string };
+type Sources = { folders: { path: string; label: string }[]; datasets: { path: string; label: string }[]; usb?: UsbDisk[] };
+
+// The shared folders among the sources (the guided backups offer these).
+const shareFolders = (s: Sources) => s.folders.filter((f) => f.label.startsWith("Share"));
+
+// A volume name for a USB disk used as it is (letters, digits, - and _),
+// not taken yet.
+function usbVolumeName(d: UsbDisk, s: Sources) {
+  const base = "usb-" + ((d.name || d.model || "disk").normalize("NFD").replace(/[^A-Za-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").toLowerCase().slice(0, 24) || "disk");
+  const taken = new Set(s.folders.filter((f) => f.label.startsWith("Volume ")).map((f) => f.label.slice(7)));
+  let n = base;
+  for (let i = 2; taken.has(n); i++) n = `${base}-${i}`;
+  return n;
+}
+
+// "To a USB disk": the disks plugged into the NAS, already in use or found
+// with their own file system (used as they are, without formatting).
+function UsbPicker({ sources, value, onPick }: { sources: Sources; value: string; onPick: (mount: string) => void }) {
+  const qc = useQueryClient();
+  const [pending, setPending] = useState("");
+  const refresh = () => qc.invalidateQueries({ queryKey: ["backup-sources"] });
+  const use = useAction((d: UsbDisk) => { const name = usbVolumeName(d, sources); setPending(name); return api.post("/api/storage/volumes/import", { name, device: d.device }); }, { onDone: refresh });
+  const disks = sources.usb ?? [];
+  useEffect(() => {
+    const d = pending && disks.find((x) => x.path && x.name === pending);
+    if (d) { setPending(""); onPick(d.path!); }
+  }, [pending, disks, onPick]);
+  const foreign = (f?: string) => !!f && ["vfat", "exfat", "ntfs"].includes(f);
+  return (
+    <div className="space-y-2">
+      {!disks.length && (
+        <Notice>{tr("No USB disk found. Plug the disk into the NAS, wait a few seconds, then click \"Search again\".")} <span className="text-muted">{tr("A new disk without any file system must first be prepared in Storage Manager → Disks (this erases it).")}</span></Notice>
+      )}
+      {disks.map((d) => {
+        const on = !!d.path && value.startsWith(d.path + "/");
+        return (
+          <div key={d.path ?? d.device} className={cx("flex flex-wrap items-center gap-3 rounded-xl border px-3 py-2.5", on ? "border-accent bg-accent-soft" : "border-line bg-panel-2")}>
+            <HardDrive size={18} className="shrink-0 text-accent" />
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-[13px] font-medium">{d.model || d.name || tr("USB disk")}{d.name && d.model ? ` · ${d.name}` : ""}</div>
+              <div className="text-[11.5px] text-muted">{bytes(d.size)}{foreign(d.fsType) ? ` · ${tr("formatted for Windows and Mac: files and dates are copied, not the owners and rights")}` : ""}</div>
+            </div>
+            {d.path ? (
+              <Button size="sm" variant={on ? "primary" : "secondary"} onClick={() => onPick(d.path!)}>{on ? tr("Chosen") : tr("Choose")}</Button>
+            ) : (
+              <Button size="sm" loading={use.isPending} onClick={() => use.mutate(d)}>{tr("Use this disk")}</Button>
+            )}
+          </div>
+        );
+      })}
+      <Button size="sm" variant="ghost" icon={<RefreshCw size={14} />} onClick={refresh}>{tr("Search again")}</Button>
+      <ErrorBox error={use.error} />
+    </div>
+  );
+}
 
 const kinds = {
   rsync: { label: tr("File copy"), sub: tr("Mirror files (rsync) to a disk, a volume or an SSH server"), icon: <FolderSync size={18} /> },
@@ -208,6 +264,10 @@ function LocalFolder({ value, onChange, sources, suffix }: { value: string; onCh
 function Editor({ initial, preset, sources, onClose }: { initial: BackupTask | null; preset?: Partial<BackupTask>; sources: Sources; onClose: () => void }) {
   const editing = !!initial;
   const [b, setB] = useState<BackupTask>(initial ?? { ...blank, ...preset });
+  // A new backup starts with two plain choices; editing a task, a preset or
+  // "Other types" show every kind.
+  const [mode, setMode] = useState<"choose" | "usb" | "cloud" | "full">(initial || preset ? "full" : "choose");
+  const guided = mode === "usb" || mode === "cloud";
   const [scheduled, setScheduled] = useState(!!(initial ?? blank).cron);
   const [plan, setPlan] = useState<Plan>(fromCron((initial ?? blank).cron || "0 1 * * *"));
   const [excludes, setExcludes] = useState((initial?.excludes ?? []).join("\n"));
@@ -233,24 +293,47 @@ function Editor({ initial, preset, sources, onClose }: { initial: BackupTask | n
     else set({ ...reset, kind: k, destType: "local", keepLast: 7 });
     setRemoteSources("");
   };
+  const startGuided = (m: "usb" | "cloud") => {
+    const shares = shareFolders(sources).map((f) => f.path);
+    if (m === "usb") set({ kind: "rsync", sourceType: "", destType: "local", destPath: "", sources: shares, versions: false, keepLast: 7, name: tr("Copy to the USB disk") });
+    else set({ kind: "restic", sourceType: "", destType: "s3", destPath: "", sources: shares, keepLast: 7, keepDaily: 7, keepWeekly: 4, keepMonthly: 12, name: tr("Copy in the cloud") });
+    setMode(m);
+  };
   const hasDest = card === "sync" || b.destType === "strataos" ? true : b.destType === "datastore" ? !!b.datastore : !!b.destPath;
   const hasSources = card === "pull" ? !!remoteSources.trim() : b.sources.length + (b.vms?.length ?? 0) + (b.containers?.length ?? 0) > 0;
 
   return (
-    <Modal open onClose={onClose} title={editing ? tr("Edit \"{0}\"", b.name) : tr("New backup")} wide footer={<>
+    <Modal open onClose={onClose} title={editing ? tr("Edit \"{0}\"", b.name) : tr("New backup")} wide footer={mode === "choose" ? <Button onClick={onClose}>{tr("Cancel")}</Button> : <>
       <Button className="mr-auto" loading={test.isPending} onClick={() => test.mutate()}>{pull || card === "sync" ? tr("Test connection") : tr("Test destination")}</Button>
       <Button onClick={onClose}>{tr("Cancel")}</Button>
       <Button variant="primary" loading={save.isPending} disabled={!b.name || !hasSources || !hasDest || (card === "sync" && !b.destPath)} onClick={() => save.mutate()}>{editing ? tr("Save") : tr("Create")}</Button>
     </>}>
+      {mode === "choose" ? (
+        <div className="space-y-4">
+          <p className="text-[13px]">{tr("Where should the copy of your folders go? Keep it on other disks than the NAS's own: a USB disk, the cloud or another NAS.")}</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <button type="button" onClick={() => startGuided("usb")} className="flex items-start gap-3 rounded-2xl border border-line bg-panel-2 p-4 text-left transition hover:border-accent/50">
+              <HardDrive size={26} className="mt-0.5 shrink-0 text-accent" />
+              <span><span className="block text-[15px] font-semibold">{tr("To a USB disk")}</span><span className="mt-1 block text-[12.5px] text-muted">{tr("A disk plugged into the NAS. The files stay readable on any computer.")}</span></span>
+            </button>
+            <button type="button" onClick={() => startGuided("cloud")} className="flex items-start gap-3 rounded-2xl border border-line bg-panel-2 p-4 text-left transition hover:border-accent/50">
+              <Cloud size={26} className="mt-0.5 shrink-0 text-accent" />
+              <span><span className="block text-[15px] font-semibold">{tr("To the cloud or another NAS")}</span><span className="mt-1 block text-[12.5px] text-muted">{tr("Away from home, safe from a fire or a theft. Encrypted, with earlier versions kept.")}</span></span>
+            </button>
+          </div>
+          <button type="button" className="text-[13px] text-accent" onClick={() => setMode("full")}>{tr("Other types")} →</button>
+        </div>
+      ) : (
       <div className="space-y-5">
-        <div className="grid gap-2 sm:grid-cols-3">
+        {mode === "full" && <div className="grid gap-2 sm:grid-cols-3">
           {(Object.keys(kinds) as CardKind[]).map((k) => (
             <button key={k} type="button" disabled={editing} onClick={() => pickKind(k)} className={cx("flex items-start gap-2.5 rounded-xl border px-3 py-2.5 text-left transition disabled:opacity-60", card === k ? "border-accent bg-accent-soft" : "border-line bg-panel-2 hover:border-accent/40")}>
               <span className="mt-0.5 text-accent">{kinds[k].icon}</span>
               <span><span className="block text-[13px] font-medium">{kinds[k].label}</span><span className="block text-muted text-[11.5px]">{kinds[k].sub}</span></span>
             </button>
           ))}
-        </div>
+        </div>}
+        {guided && !editing && <button type="button" className="text-[12.5px] text-accent" onClick={() => setMode("choose")}>← {tr("Back")}</button>}
         <Field label={tr("Name")}><Input value={b.name} onChange={(e) => set({ name: e.target.value })} placeholder={card === "pull" ? tr("e.g. Office NAS to this NAS") : tr("e.g. Photos to USB disk")} /></Field>
 
         {card === "pull" && (
@@ -290,7 +373,7 @@ function Editor({ initial, preset, sources, onClose }: { initial: BackupTask | n
             <p className="text-muted text-[12px]">{tr("The first run merges both folders without deleting anything. A file changed on both sides is kept twice (both versions, renamed). Two-way sync works on files, on any file system.")}</p>
           </div>
         )}
-        {card !== "pull" && card !== "sync" && b.kind !== "zfs" && <BackupVMPicker b={b} set={set} />}
+        {card !== "pull" && card !== "sync" && b.kind !== "zfs" && !guided && <BackupVMPicker b={b} set={set} />}
 
         {card !== "pull" && card !== "sync" && (
           <div>
@@ -314,6 +397,7 @@ function Editor({ initial, preset, sources, onClose }: { initial: BackupTask | n
             ) : (
               <>
                 <div className="mb-2 text-[12.5px] font-medium text-muted">{b.kind === "zfs" ? tr("Dataset to replicate") : tr("Folders to back up")}</div>
+                {guided && !shareFolders(sources).length && <Notice tone="warn">{tr("No shared folder yet: create one in Shared folders first.")}</Notice>}
                 {b.kind === "zfs" ? (
                   sources.datasets.length === 0 ? <Notice tone="warn">{tr("No ZFS datasets.")}</Notice> : (
                     <Select value={b.sources[0] ?? ""} onChange={(e) => set({ sources: e.target.value ? [e.target.value] : [] })}>
@@ -323,7 +407,7 @@ function Editor({ initial, preset, sources, onClose }: { initial: BackupTask | n
                   )
                 ) : (
                   <div className="grid gap-2 sm:grid-cols-2">
-                    {sources.folders.map((f) => (
+                    {(guided ? shareFolders(sources) : sources.folders).map((f) => (
                       <Checkbox key={f.path} checked={b.sources.includes(f.path)} onChange={(v) => set({ sources: v ? [...b.sources, f.path] : b.sources.filter((x) => x !== f.path) })} label={<span><span className="text-[13px]">{srv(f.label)}</span> <span className="mono text-muted text-[11px]">{f.path}</span></span>} />
                     ))}
                   </div>
@@ -333,10 +417,25 @@ function Editor({ initial, preset, sources, onClose }: { initial: BackupTask | n
           </div>
         )}
 
-        {card !== "sync" && (
+        {mode === "usb" && (
+          <div className="space-y-3 rounded-xl border border-line p-4">
+            <div className="font-medium text-[13px]">{tr("USB disk")}</div>
+            <UsbPicker sources={sources} value={b.destPath} onPick={(m) => set({ destPath: `${m}/${tr("NAS backup")}` })} />
+          </div>
+        )}
+        {mode === "cloud" && (
+          <div className="grid gap-2 sm:grid-cols-3">
+            {([["s3", tr("A cloud storage"), tr("Backblaze B2, Amazon S3, Wasabi…")], ["strataos", tr("Another StrataOS NAS"), tr("At a friend's or family's home")], ["sftp", tr("Another NAS or server"), tr("Synology, QNAP, a Linux server… (SFTP)")]] as const).map(([v, l, sub]) => (
+              <button key={v} type="button" onClick={() => set({ destType: v, destPath: "", port: 22 })} className={cx("rounded-xl border px-3 py-2.5 text-left", b.destType === v ? "border-accent bg-accent-soft" : "border-line bg-panel-2 hover:border-accent/40")}>
+                <span className="block text-[13px] font-medium">{l}</span><span className="block text-[11.5px] text-muted">{sub}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        {card !== "sync" && mode !== "usb" && (
           <div className="space-y-4 rounded-xl border border-line p-4">
             <div className="font-medium text-[13px]">{tr("Destination")}{pull ? ` ${tr("(this NAS)")}` : ""}</div>
-            {!pull && (
+            {!pull && !guided && (
               <Field label={tr("Type")}>
                 <Select value={b.destType} onChange={(e) => set({ destType: e.target.value as BackupTask["destType"], destPath: "" })}>
                   {destTypes.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
@@ -376,24 +475,23 @@ function Editor({ initial, preset, sources, onClose }: { initial: BackupTask | n
 
         {b.kind === "rsync" && (
           <div className="space-y-3">
-            <Switch checked={!!b.delete} onChange={(v) => set({ delete: v })} label={tr("Exact mirror")} hint={pull ? tr("Deletes from the copy the files deleted on the other NAS (snapshots still keep them). Without this option, nothing is ever erased from the copy.") : tr("Deletes from the destination the files deleted at the source. Without this option, nothing is ever erased from the copy.")} />
-            <Field label={tr("Exclusions (one per line)")} hint={tr("e.g. *.tmp, Thumbs.db, cache/")}><textarea className="input mono h-20" value={excludes} onChange={(e) => setExcludes(e.target.value)} /></Field>
-            <Field label={tr("Bandwidth limit")} hint={tr("e.g. 10M (per second); empty: no limit")}><Input className="!w-40" value={b.bwLimit ?? ""} onChange={(e) => set({ bwLimit: e.target.value.trim() })} placeholder={tr("None")} /></Field>
+            {mode !== "usb" && <Switch checked={!!b.delete} onChange={(v) => set({ delete: v })} label={tr("Exact mirror")} hint={pull ? tr("Deletes from the copy the files deleted on the other NAS (snapshots still keep them). Without this option, nothing is ever erased from the copy.") : tr("Deletes from the destination the files deleted at the source. Without this option, nothing is ever erased from the copy.")} />}
             {pull && <VersionsFields b={b} set={set} />}
           </div>
         )}
         {card === "sync" && (
           <div className="space-y-3">
-            <Field label={tr("Exclusions (one per line)")} hint={tr("e.g. *.tmp, Thumbs.db, cache/**")}><textarea className="input mono h-16" value={excludes} onChange={(e) => setExcludes(e.target.value)} /></Field>
-            <Field label={tr("Bandwidth limit")} hint={tr("e.g. 10M (per second); empty: no limit")}><Input className="!w-40" value={b.bwLimit ?? ""} onChange={(e) => set({ bwLimit: e.target.value.trim() })} placeholder={tr("None")} /></Field>
             <div className="text-[12.5px] font-medium text-muted">{tr("Snapshots of the local folder before each run")}</div>
             <VersionsFields b={b} set={set} always />
           </div>
         )}
-        {b.kind === "restic" && (
+        {b.kind === "restic" && b.destType !== "datastore" && (
           <div className="space-y-3 rounded-xl border border-line p-4">
-            {b.destType !== "datastore" && <Field label={tr("Repository password")} hint={tr("Encrypts all data. Without it, the backup is unrecoverable: keep it outside the NAS.")}><Input type="password" value={b.password ?? ""} onChange={(e) => set({ password: e.target.value })} /></Field>}
-            <div className="text-[12.5px] font-medium text-muted">{tr("Keep")}</div>
+            {<Field label={tr("Repository password")} hint={tr("Encrypts all data. Without it, the backup is unrecoverable: keep it outside the NAS.")}><Input type="password" value={b.password ?? ""} onChange={(e) => set({ password: e.target.value })} /></Field>}
+          </div>
+        )}
+        {b.kind === "restic" && (
+          <AdvancedOptions label={tr("Versions kept")} open={!guided} summary={tr("{0} daily, {1} weekly, {2} monthly", b.keepDaily ?? 0, b.keepWeekly ?? 0, b.keepMonthly ?? 0)}>
             <div className="grid grid-cols-3 gap-3 sm:grid-cols-6">
               <Field label={tr("Latest")}><Input type="number" min={0} value={b.keepLast ?? 0} onChange={(e) => set({ keepLast: +e.target.value })} /></Field>
               <Field label={tr("Hourly")}><Input type="number" min={0} value={b.keepHourly ?? 0} onChange={(e) => set({ keepHourly: +e.target.value })} /></Field>
@@ -403,8 +501,7 @@ function Editor({ initial, preset, sources, onClose }: { initial: BackupTask | n
               <Field label={tr("Yearly")}><Input type="number" min={0} value={b.keepYearly ?? 0} onChange={(e) => set({ keepYearly: +e.target.value })} /></Field>
             </div>
             {b.destType === "datastore" && <p className="text-muted text-[12px]">{tr("Each VM, container and the folders keep their own versions by these rules; the data no version uses any more is removed by the repository's daily cleanup.")}</p>}
-            <Field label={tr("Exclusions (one per line)")}><textarea className="input mono h-16" value={excludes} onChange={(e) => setExcludes(e.target.value)} /></Field>
-          </div>
+          </AdvancedOptions>
         )}
         {b.kind === "zfs" && (
           <div className="grid gap-4 sm:grid-cols-2">
@@ -413,13 +510,18 @@ function Editor({ initial, preset, sources, onClose }: { initial: BackupTask | n
           </div>
         )}
 
-        <div className="space-y-3">
-          <Switch checked={scheduled} onChange={setScheduled} label={tr("Run automatically")} hint={tr("Otherwise, only on demand")} />
+        <Switch checked={scheduled} onChange={setScheduled} label={tr("Run automatically")} hint={scheduled ? describeCron(toCron(plan)) : tr("Otherwise, only on demand")} />
+        <AdvancedOptions open={editing && (!!excludes.trim() || !!b.bwLimit || !!b.offsite || (scheduled && plan.freq !== "daily"))} summary={tr("Schedule, exclusions, bandwidth")}>
           {scheduled && <ScheduleEditor plan={plan} onChange={setPlan} />}
-        </div>
-        <Switch checked={b.enabled} onChange={(v) => set({ enabled: v })} label={tr("Backup active")} />
+          {mode === "usb" && <Switch checked={!!b.delete} onChange={(v) => set({ delete: v })} label={tr("Exact mirror")} hint={tr("Deletes from the destination the files deleted at the source. Without this option, nothing is ever erased from the copy.")} />}
+          {(b.kind === "rsync" || b.kind === "sync" || b.kind === "restic") && <Field label={tr("Exclusions (one per line)")} hint={b.kind === "sync" ? tr("e.g. *.tmp, Thumbs.db, cache/**") : tr("e.g. *.tmp, Thumbs.db, cache/")}><textarea className="input mono h-16" value={excludes} onChange={(e) => setExcludes(e.target.value)} /></Field>}
+          {(b.kind === "rsync" || b.kind === "sync") && <Field label={tr("Bandwidth limit")} hint={tr("e.g. 10M (per second); empty: no limit")}><Input className="!w-40" value={b.bwLimit ?? ""} onChange={(e) => set({ bwLimit: e.target.value.trim() })} placeholder={tr("None")} /></Field>}
+          {mode === "usb" && <Switch checked={!!b.offsite} onChange={(v) => set({ offsite: v })} label={tr("Kept off-site")} hint={tr("A USB disk you take away from the NAS between backups: it then counts as the off-site copy of the 3-2-1 rule.")} />}
+        </AdvancedOptions>
+        {!guided && <Switch checked={b.enabled} onChange={(v) => set({ enabled: v })} label={tr("Backup active")} />}
         <ErrorBox error={save.error || test.error} />
       </div>
+      )}
     </Modal>
   );
 }

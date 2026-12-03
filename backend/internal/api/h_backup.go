@@ -211,7 +211,7 @@ func (s *Server) backupRoutes() {
 				}
 			}
 		}
-		return map[string]any{"folders": folders, "datasets": datasets}, nil
+		return map[string]any{"folders": folders, "datasets": datasets, "usb": s.usbDisks()}, nil
 	})
 
 	save := func(r *http.Request, id string) (any, error) {
@@ -227,6 +227,9 @@ func (s *Server) backupRoutes() {
 			if _, err := scheduler.ParseCron(req.Cron); err != nil {
 				return nil, badErr(err)
 			}
+		}
+		if err := s.sameDiskCheck(r, req, id); err != nil {
+			return nil, err
 		}
 		var dropped []string // VMs no longer in the task
 		err := s.store.Update(func(st *store.State) error {
@@ -325,6 +328,9 @@ func (s *Server) backupRoutes() {
 		s.unmaskBackup(&req, req.ID)
 		if err := backup.Validate(&req); err != nil {
 			return nil, badErr(err)
+		}
+		if err := s.sameDiskCheck(r, req, req.ID); err != nil {
+			return nil, err
 		}
 		s.store.Read(func(st *store.State) { req = resolveTask(st, &req) })
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Minute)

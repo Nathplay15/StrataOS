@@ -11,7 +11,7 @@ check "unknown action refused" "$(c POST /api/routines -d '{"name":"x","trigger"
 SNAP=$(c POST /api/schedules -d '{"name":"E2E routine snapshots","type":"snapshot","targetKind":"zfs","target":"tank/media","cron":"0 3 1 1 *","enabled":false,"keepCount":3}' | py 'print(d.get("id",""))')
 check "snapshot task for the routine" "$([ -n "$SNAP" ] && echo created)" "created"
 vm "sudo mkdir -p /srv/strata/main/Photos/e2e-rt-src /srv/strata/main/e2e-rt-dst && echo hello | sudo tee /srv/strata/main/Photos/e2e-rt-src/f >/dev/null"
-BK=$(c POST /api/backups -d '{"name":"E2E routine backup","kind":"rsync","sources":["/srv/strata/main/Photos/e2e-rt-src"],"destType":"local","destPath":"/srv/strata/main/e2e-rt-dst","cron":"","enabled":true}' | py 'print(d.get("id",""))')
+BK=$(c POST "/api/backups?sameDisk=ok" -d '{"name":"E2E routine backup","kind":"rsync","sources":["/srv/strata/main/Photos/e2e-rt-src"],"destType":"local","destPath":"/srv/strata/main/e2e-rt-dst","cron":"","enabled":true}' | py 'print(d.get("id",""))')
 check "backup task for the routine" "$([ -n "$BK" ] && echo created)" "created"
 vm "sudo docker rm -f e2e-rt >/dev/null 2>&1; sudo docker run -d --name e2e-rt --restart=no alpine:3 sleep 3600 >/dev/null 2>&1 || sudo docker run -d --name e2e-rt busybox sleep 3600 >/dev/null"
 vm "sudo docker stop -t 1 e2e-rt >/dev/null"

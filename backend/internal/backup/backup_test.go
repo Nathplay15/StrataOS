@@ -139,3 +139,15 @@ func TestResticStopsOnCertError(t *testing.T) {
 		t.Fatalf("restic was not stopped at the first certificate error (%s)", time.Since(start))
 	}
 }
+
+func TestForeignFSMode(t *testing.T) {
+	if foreignFSMode("ext4") != nil || foreignFSMode("btrfs") != nil || foreignFSMode("") != nil {
+		t.Error("Linux file systems keep -aHAX")
+	}
+	for _, f := range []string{"vfat", "exfat", "ntfs3", "fuseblk"} {
+		m := foreignFSMode(f)
+		if len(m) == 0 || m[0] != "-rt" {
+			t.Errorf("%s: %v", f, m)
+		}
+	}
+}

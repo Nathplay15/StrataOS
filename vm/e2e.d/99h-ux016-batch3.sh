@@ -17,3 +17,11 @@ check "upload left the file as sent" "$(vm "sudo cat '$P/E2E Upload Film (2001).
 check "import folders named by their share" "$(c GET /api/photos | py 'print([f["name"] for f in d["importTo"]], any(f["name"].startswith("/") for f in d["importTo"]))')" "False"
 check "user import folders" "$(u GET /api/photos | py 'print("importTo" in d)')" "True"
 c POST /api/files/delete -d "{\"paths\":[\"$P/e2e-upload-b3.jpg\",\"$P/E2E Upload Film (2001).mkv\"]}" >/dev/null
+
+section "First backup"
+check "backup onto its own disks refused" "$(c POST /api/backups -d '{"name":"b3 same","kind":"rsync","sources":["/srv/strata/main/Photos"],"destType":"local","destPath":"/srv/strata/main/b3-copy","cron":"","enabled":true}')" "same disks as Photos"
+check "same disks also refused by the test" "$(c POST /api/backups/test -d '{"name":"b3 same","kind":"rsync","sources":["/srv/strata/main/Photos"],"destType":"local","destPath":"/srv/strata/main/b3-copy"}')" "same disks"
+B3OK=$(c POST /api/backups -d '{"name":"b3 other volume","kind":"rsync","sources":["/srv/strata/main/Photos"],"destType":"local","destPath":"/srv/strata/fast/b3-copy","cron":"","enabled":false}' | py 'print(d.get("id",""))')
+check "backup onto another volume accepted" "$([ -n "$B3OK" ] && echo created)" "created"
+[ -n "$B3OK" ] && c DELETE "/api/backups/$B3OK" >/dev/null
+check "USB disks listed for the backup" "$(c GET /api/backups/sources | py 'print(type(d.get("usb")).__name__)')" "list"

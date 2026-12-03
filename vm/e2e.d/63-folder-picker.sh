@@ -18,7 +18,7 @@ check "new share offered as a backup source" "$(c GET /api/backups/sources | py 
 
 # A backup whose destination is a folder of the new share.
 vm "sudo mkdir -p /srv/strata/main/picker-e2e/sub && echo picked | sudo tee /srv/strata/main/picker-e2e/sub/p.txt >/dev/null"
-FPB=$(c POST /api/backups -d '{"name":"picker-backup","kind":"rsync","sources":["/srv/strata/main/picker-e2e"],"destType":"local","destPath":"/srv/strata/main/PickerBk/backups","cron":"","enabled":true}' | py 'print(d.get("id",d))')
+FPB=$(c POST "/api/backups?sameDisk=ok" -d '{"name":"picker-backup","kind":"rsync","sources":["/srv/strata/main/picker-e2e"],"destType":"local","destPath":"/srv/strata/main/PickerBk/backups","cron":"","enabled":true}' | py 'print(d.get("id",d))')
 check "backup into the new share" "$(job "$(c POST /api/backups/$FPB/run)")" "success"
 check "backed-up file in the share" "$(vm "sudo cat /srv/strata/main/PickerBk/backups/picker-e2e/sub/p.txt")" "picked"
 c DELETE /api/backups/$FPB >/dev/null

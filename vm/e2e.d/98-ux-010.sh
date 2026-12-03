@@ -48,7 +48,7 @@ ENABLED=$(c GET /api/backups | py 'print(" ".join(b["id"] for b in d if b["enabl
 for id in $ENABLED; do
   c PUT "/api/backups/$id" -d "$(c GET /api/backups | py "print(json.dumps(dict([b for b in d if b['id']=='$id'][0], enabled=False)))")" >/dev/null
 done
-UXB=$(c POST /api/backups -d '{"name":"ux-off","kind":"rsync","sources":["/srv/strata/main/Photos"],"destType":"local","destPath":"/srv/strata/main/ux-off","enabled":false}' | py 'print(d.get("id",""))')
+UXB=$(c POST "/api/backups?sameDisk=ok" -d '{"name":"ux-off","kind":"rsync","sources":["/srv/strata/main/Photos"],"destType":"local","destPath":"/srv/strata/main/ux-off","enabled":false}' | py 'print(d.get("id",""))')
 CLOUDS=$(c GET /api/cloudsync | py 'print(sum(1 for x in d if x.get("enabled")))' 2>/dev/null)
 if [ -n "$UXB" ] && [ "${CLOUDS:-0}" = 0 ]; then
   ITEM=$(c POST /api/security/advisor/run | py 'x=[i for i in d["items"] if i["id"]=="backup-none"]; print(x[0]["title"], "|", x[0]["detail"]) if x else print("none")')
