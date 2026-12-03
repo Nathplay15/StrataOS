@@ -174,7 +174,11 @@
     <string name="a_pick_devices">Disks</string>
     <string name="a_pip">Picture-in-picture</string>
     <string name="a_play">Play</string>
-    <string name="a_play_error">Playback failed: %1$s</string>
+    <string name="a_play_error_audio">The sound of this file cannot be played on this phone. If the NAS is not up to date, updating it often solves this.</string>
+    <string name="a_play_error_video">The picture of this file cannot be played on this phone.</string>
+    <string name="a_play_error_network">The NAS cannot be reached. Check the connection and try again.</string>
+    <string name="a_play_error_other">This file cannot be played.</string>
+    <string name="a_play_error_details">Details</string>
     <string name="a_play_settings">Playback settings</string>
     <string name="a_ports">Ports</string>
     <string name="a_power_cycles">Power cycles</string>

@@ -173,7 +173,11 @@
     <string name="a_pick_devices">磁盘</string>
     <string name="a_pip">画中画</string>
     <string name="a_play">播放</string>
-    <string name="a_play_error">播放失败：%1$s</string>
+    <string name="a_play_error_audio">此手机无法播放该文件的声音。如果 NAS 不是最新版本，更新它通常可以解决。</string>
+    <string name="a_play_error_video">此手机无法播放该文件的画面。</string>
+    <string name="a_play_error_network">无法连接到 NAS。请检查连接后重试。</string>
+    <string name="a_play_error_other">无法播放此文件。</string>
+    <string name="a_play_error_details">详细信息</string>
     <string name="a_play_settings">播放设置</string>
     <string name="a_ports">端口</string>
     <string name="a_power_cycles">启动次数</string>

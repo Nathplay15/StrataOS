@@ -173,7 +173,11 @@
     <string name="a_pick_devices">Schijven</string>
     <string name="a_pip">Beeld-in-beeld</string>
     <string name="a_play">Afspelen</string>
-    <string name="a_play_error">Afspelen mislukt: %1$s</string>
+    <string name="a_play_error_audio">Het geluid van dit bestand kan niet worden afgespeeld op deze telefoon. Is de NAS niet bijgewerkt, dan lost bijwerken dit vaak op.</string>
+    <string name="a_play_error_video">Het beeld van dit bestand kan niet worden afgespeeld op deze telefoon.</string>
+    <string name="a_play_error_network">De NAS is niet bereikbaar. Controleer de verbinding en probeer het opnieuw.</string>
+    <string name="a_play_error_other">Dit bestand kan niet worden afgespeeld.</string>
+    <string name="a_play_error_details">Details</string>
     <string name="a_play_settings">Afspeelinstellingen</string>
     <string name="a_ports">Poorten</string>
     <string name="a_power_cycles">Aantal keer opgestart</string>

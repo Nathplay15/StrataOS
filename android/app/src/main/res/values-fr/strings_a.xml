@@ -174,7 +174,11 @@
     <string name="a_pick_devices">Disques</string>
     <string name="a_pip">Image dans l\'image</string>
     <string name="a_play">Lire</string>
-    <string name="a_play_error">Échec de la lecture : %1$s</string>
+    <string name="a_play_error_audio">Le son de ce fichier ne peut pas être lu sur ce téléphone. Si le NAS n\'est pas à jour, le mettre à jour règle souvent le problème.</string>
+    <string name="a_play_error_video">L\'image de ce fichier ne peut pas être lue sur ce téléphone.</string>
+    <string name="a_play_error_network">Le NAS est injoignable. Vérifiez la connexion et réessayez.</string>
+    <string name="a_play_error_other">Ce fichier ne peut pas être lu.</string>
+    <string name="a_play_error_details">Détails</string>
     <string name="a_play_settings">Réglages de lecture</string>
     <string name="a_ports">Ports</string>
     <string name="a_power_cycles">Démarrages</string>

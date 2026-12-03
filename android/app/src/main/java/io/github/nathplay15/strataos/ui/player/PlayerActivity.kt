@@ -261,8 +261,17 @@ private fun PlayerScreen(inPip: Boolean, onClose: () -> Unit, onPip: () -> Unit)
         }
         Playback.error?.let { err ->
             if (!inPip) Column(Modifier.align(Alignment.Center).background(Color(0xCC000000)).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(stringResource(R.string.a_play_error, err), color = Color.White)
+                var details by remember(err) { mutableStateOf(false) }
+                val message = when (Playback.errorKind) {
+                    ErrorKind.Audio -> R.string.a_play_error_audio
+                    ErrorKind.Video -> R.string.a_play_error_video
+                    ErrorKind.Network -> R.string.a_play_error_network
+                    ErrorKind.Other -> R.string.a_play_error_other
+                }
+                Text(stringResource(message), color = Color.White, style = MaterialTheme.typography.titleMedium)
+                if (details) Text(err, color = Color(0xB3FFFFFF), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
                 Button(onClick = { Playback.error = null; Playback.seekTo(pos) }, modifier = Modifier.padding(top = 12.dp)) { Text(stringResource(R.string.retry)) }
+                if (!details) TextButton(onClick = { details = true }) { Text(stringResource(R.string.a_play_error_details), color = Color(0xB3FFFFFF)) }
             }
         }
 

@@ -38,6 +38,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.Call
 
+/** What went wrong, in the words of the error screen. */
+enum class ErrorKind { Audio, Video, Network, Other }
+
 /** A file of the play queue. */
 data class QueueItem(val path: String, val name: String, val video: Boolean)
 
@@ -60,7 +63,8 @@ object Playback {
         private set
     var subtitle by mutableStateOf<Int?>(null) // NAS subtitle track (streams only)
         private set
-    var error by mutableStateOf<String?>(null)
+    var error by mutableStateOf<String?>(null) // the player's own words, shown on demand
+    var errorKind by mutableStateOf(ErrorKind.Other) // what the error screen says
     private var offsetSec = 0.0
     private var currentPath = ""
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -109,6 +113,12 @@ object Playback {
                         error = null
                         changeOptions(options.copy(aac = true, original = false))
                         return
+                    }
+                    errorKind = when {
+                        ex?.type == ExoPlaybackException.TYPE_RENDERER && MimeTypes.isAudio(ex.rendererFormat?.sampleMimeType) -> ErrorKind.Audio
+                        ex?.type == ExoPlaybackException.TYPE_RENDERER -> ErrorKind.Video
+                        e.errorCode in 2000..2999 -> ErrorKind.Network
+                        else -> ErrorKind.Other
                     }
                     error = e.message ?: e.errorCodeName
                 }

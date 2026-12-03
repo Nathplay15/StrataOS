@@ -173,7 +173,11 @@
     <string name="a_pick_devices">Festplatten</string>
     <string name="a_pip">Bild-in-Bild</string>
     <string name="a_play">Wiedergabe</string>
-    <string name="a_play_error">Wiedergabe fehlgeschlagen: %1$s</string>
+    <string name="a_play_error_audio">Der Ton dieser Datei kann auf diesem Telefon nicht abgespielt werden. Ist das NAS nicht aktuell, behebt ein Update das oft.</string>
+    <string name="a_play_error_video">Das Bild dieser Datei kann auf diesem Telefon nicht abgespielt werden.</string>
+    <string name="a_play_error_network">Das NAS ist nicht erreichbar. Prüfen Sie die Verbindung und versuchen Sie es erneut.</string>
+    <string name="a_play_error_other">Diese Datei kann nicht abgespielt werden.</string>
+    <string name="a_play_error_details">Details</string>
     <string name="a_play_settings">Wiedergabeeinstellungen</string>
     <string name="a_ports">Ports</string>
     <string name="a_power_cycles">Einschaltvorgänge</string>

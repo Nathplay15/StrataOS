@@ -5,3 +5,4 @@ StrataOS Android 0.13.3: several AI providers and the ChatGPT sign-in with a cod
 - **Assistant**: when the NAS has several providers, a switch picks the one of the conversation; administrators can also pick the model. A reopened conversation keeps its choice.
 - **Errors**: the assistant now shows the provider's own message when it refuses a request (with a NAS on 0.15.6).
 - **Films**: when the phone's audio decoder fails (for example after seeking in a film whose sound is MP3), the app tries the phone's next decoder, then asks the NAS for AAC sound and goes on at the same place instead of showing "Playback failed" (the AAC sound needs a NAS on 0.15.6).
+- **Plain playback errors**: instead of the player's technical words, the error screen says what failed (the sound, the picture, the connection to the NAS) and what may help; **Details** still shows the technical message.

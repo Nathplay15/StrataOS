@@ -173,7 +173,11 @@
     <string name="a_pick_devices">Discos</string>
     <string name="a_pip">Imagen en imagen</string>
     <string name="a_play">Reproducir</string>
-    <string name="a_play_error">Error de reproducción: %1$s</string>
+    <string name="a_play_error_audio">El sonido de este archivo no se puede reproducir en este teléfono. Si el NAS no está actualizado, actualizarlo suele resolverlo.</string>
+    <string name="a_play_error_video">La imagen de este archivo no se puede reproducir en este teléfono.</string>
+    <string name="a_play_error_network">No se puede conectar con el NAS. Compruebe la conexión e inténtelo de nuevo.</string>
+    <string name="a_play_error_other">Este archivo no se puede reproducir.</string>
+    <string name="a_play_error_details">Detalles</string>
     <string name="a_play_settings">Ajustes de reproducción</string>
     <string name="a_ports">Puertos</string>
     <string name="a_power_cycles">Arranques</string>
