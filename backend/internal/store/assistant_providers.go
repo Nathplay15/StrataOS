@@ -104,6 +104,22 @@ func (s *Settings) MigrateAssistant() bool {
 	return true
 }
 
+// WithLegacyAssistant returns the settings with the default provider copied
+// into the single-provider fields, as 0.15.5 and before read them. A removed
+// OAuth sign-in ("oauth:…") is left as it is.
+func (s Settings) WithLegacyAssistant() Settings {
+	if len(s.AssistantProvider) > 6 && s.AssistantProvider[:6] == "oauth:" {
+		return s
+	}
+	p := s.AssistantProviderByID("")
+	if p == nil {
+		return s
+	}
+	s = s.ProjectAssistant(p)
+	s.AssistantProviderID = ""
+	return s
+}
+
 func (s *Settings) clearLegacyAssistant() {
 	if len(s.AssistantProvider) > 6 && s.AssistantProvider[:6] == "oauth:" {
 		return

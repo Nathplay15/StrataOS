@@ -968,7 +968,12 @@ func Open(dir string) (*Store, error) {
 }
 
 func (s *Store) saveLocked() error {
-	data, err := json.MarshalIndent(&s.st, "", "  ")
+	// On disk, the default assistant provider is also written in the
+	// single-provider fields of 0.15.5, so a downgrade keeps the assistant
+	// (Open clears them again: the providers are the reference).
+	st := s.st
+	st.Settings = st.Settings.WithLegacyAssistant()
+	data, err := json.MarshalIndent(&st, "", "  ")
 	if err != nil {
 		return err
 	}
