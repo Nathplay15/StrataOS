@@ -4069,4 +4069,12 @@ export const serverTexts: [string, string][] = [
   ["Fournisseurs de l'assistant mis à jour", "Assistant providers updated"],
   ["Fournisseur d'assistant invalide", "invalid assistant provider"],
   ["Nom de fournisseur d'assistant invalide", "invalid assistant provider name"],
+  ["l'archive dépasse {0} Mio : donnez plutôt l'adresse du dépôt (…/nom.git)", "the archive is larger than {0} MiB: give the address of the repository (…/name.git) instead"],
+  ["l'adresse ne donne pas une archive .zip", "the address does not give a .zip archive"],
+  ["l'archive n'a ni catalog.json ni dossier Apps/ de CasaOS", "the archive has no catalog.json nor CasaOS Apps/ folder"],
+  ["l'adresse donne une page web, pas une liste d'applications : donnez l'adresse du fichier lui-même (raw.githubusercontent.com/…), du dépôt (…/nom.git) ou de son archive .zip", "the address gives a web page, not a list of apps: give the address of the file itself (raw.githubusercontent.com/…), of the repository (…/name.git) or of its .zip archive"],
+  ["l'index de la boutique n'a pas d'adresse de base https", "the store index has no https base address"],
+  ["aucune application de la boutique n'a pu être lue", "no app of the store could be read"],
+  ["pas d'adresse https de son fichier compose", "no https address of its compose file"],
+  ["son fichier compose n'a pas pu être lu", "its compose file could not be read"],
 ];

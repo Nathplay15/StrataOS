@@ -1,0 +1,120 @@
+{
+ "version": "3",
+ "templates": [
+  {
+   "id": 5,
+   "type": 1,
+   "title": "Nginx",
+   "description": "High performance web server",
+   "categories": [
+    "webserver"
+   ],
+   "platform": "linux",
+   "logo": "https://portainer-io-assets.sfo2.digitaloceanspaces.com/logos/nginx.png",
+   "image": "nginx:latest",
+   "ports": [
+    "80/tcp",
+    "443/tcp"
+   ],
+   "volumes": [
+    {
+     "container": "/etc/nginx"
+    },
+    {
+     "container": "/usr/share/nginx/html"
+    }
+   ]
+  },
+  {
+   "id": 21,
+   "type": 1,
+   "title": "Redis",
+   "description": "Open-source in-memory data structure store",
+   "categories": [
+    "database"
+   ],
+   "platform": "linux",
+   "logo": "https://portainer-io-assets.sfo2.digitaloceanspaces.com/logos/redis.png",
+   "image": "redis:latest",
+   "ports": [
+    "6379/tcp"
+   ],
+   "volumes": [
+    {
+     "container": "/data"
+    }
+   ]
+  },
+  {
+   "id": 43,
+   "type": 2,
+   "title": "WordPress",
+   "description": "WordPress setup with a MySQL database",
+   "note": "Deploys a WordPress instance connected to a MySQL database.",
+   "categories": [
+    "CMS"
+   ],
+   "platform": "linux",
+   "logo": "https://portainer-io-assets.sfo2.digitaloceanspaces.com/logos/wordpress.png",
+   "repository": {
+    "url": "https://github.com/portainer/templates",
+    "stackfile": "stacks/wordpress/docker-stack.yml"
+   },
+   "env": [
+    {
+     "name": "MYSQL_DATABASE_PASSWORD",
+     "label": "Database root password",
+     "description": "Password used by the MySQL root user."
+    }
+   ]
+  },
+  {
+   "id": 44,
+   "type": 3,
+   "title": "WordPress",
+   "description": "WordPress setup with a MySQL database",
+   "note": "Deploys a WordPress instance connected to a MySQL database.",
+   "categories": [
+    "CMS"
+   ],
+   "platform": "linux",
+   "logo": "https://portainer-io-assets.sfo2.digitaloceanspaces.com/logos/wordpress.png",
+   "repository": {
+    "url": "https://github.com/portainer/templates",
+    "stackfile": "stacks/wordpress/docker-compose.yml"
+   },
+   "env": [
+    {
+     "name": "MYSQL_DATABASE_PASSWORD",
+     "label": "Database root password",
+     "description": "Password used by the MySQL root user."
+    }
+   ]
+  },
+  {
+   "id": 60,
+   "type": 3,
+   "title": "Grafana Dashboard",
+   "description": "Multi-platform open-source interactive visualization web application",
+   "categories": [
+    "edge"
+   ],
+   "platform": "linux",
+   "logo": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a1/Grafana_logo.svg/1200px-Grafana_logo.svg.png",
+   "repository": {
+    "url": "https://github.com/portainer/templates",
+    "stackfile": "edge/grafana/docker-compose.yml"
+   },
+   "env": [
+    {
+     "name": "grafana_admin",
+     "label": "Grafana Dashboard Username"
+    },
+    {
+     "name": "grafana_password",
+     "label": "Grafana Dashboard Password"
+    }
+   ]
+  }
+ ]
+}

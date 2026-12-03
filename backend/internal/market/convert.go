@@ -12,9 +12,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/url"
 	"os"
-	"path/filepath"
 	"regexp"
 	"sort"
 	"strconv"
@@ -56,10 +56,19 @@ func Convert(ctx context.Context, b []byte, fetch StackFetcher) ([]byte, error) 
 	if fetch == nil {
 		fetch = DefaultStackFetcher
 	}
-	cat, bad, err := parsePortainer(ctx, b, fetch)
+	cat, bad, err := parseZimaStore(ctx, b, fetch)
+	if errors.Is(err, errNotZima) {
+		cat, bad, err = parsePortainer(ctx, b, fetch)
+	}
 	if err != nil {
-		_, _, perr := Parse(b)
-		return nil, perr
+		if looksHTML(b) {
+			return nil, errors.New("the address gives a web page, not a list of apps: give the address of the file itself (raw.githubusercontent.com/…), of the repository (…/name.git) or of its .zip archive")
+		}
+		if errors.Is(err, errNotPortainer) {
+			_, _, perr := Parse(b)
+			return nil, perr
+		}
+		return nil, err
 	}
 	cat.Skipped = bad
 	out, err := json.Marshal(cat)
@@ -270,9 +279,12 @@ var portainerEnvKey = regexp.MustCompile(`^[A-Z_][A-Z0-9_]*$`)
 // with a "templates" key). Compose stack templates fetch their compose file
 // with fetch; without one (nil) they are left out until the catalog is
 // fetched again.
+// errNotPortainer: the list is not in Portainer's format.
+var errNotPortainer = errors.New("not a Portainer template list")
+
 func parsePortainer(ctx context.Context, b []byte, fetch StackFetcher) (*Catalog, []Invalid, error) {
 	if !json.Valid(b) {
-		return nil, nil, errors.New("not json")
+		return nil, nil, errNotPortainer
 	}
 	var tpls []portainerTmpl
 	wrapper := struct {
@@ -283,7 +295,7 @@ func parsePortainer(ctx context.Context, b []byte, fetch StackFetcher) (*Catalog
 		tpls = wrapper.Templates
 	default:
 		if json.Unmarshal(b, &tpls) != nil || len(tpls) == 0 {
-			return nil, nil, errors.New("not a Portainer template list")
+			return nil, nil, errNotPortainer
 		}
 	}
 	if len(tpls) > 500 {
@@ -303,6 +315,13 @@ func parsePortainer(ctx context.Context, b []byte, fetch StackFetcher) (*Catalog
 			}
 		}
 		a, err := t.app(ctx, fetch)
+		// Two templates of the same title (two variants): the second gets
+		// a suffix.
+		for n := 2; err == nil && seen[a.ID] && n < 10; n++ {
+			if alt := cut(strings.TrimRight(cut(a.ID, 37), "-")+"-"+strconv.Itoa(n), 40); !seen[alt] {
+				a.ID = alt
+			}
+		}
 		if err == nil && seen[a.ID] {
 			err = errors.New("duplicate app id")
 		}
@@ -314,7 +333,7 @@ func parsePortainer(ctx context.Context, b []byte, fetch StackFetcher) (*Catalog
 		cat.Apps = append(cat.Apps, *a)
 	}
 	if len(tpls) > 0 && len(cat.Apps) == 0 && len(bad) == 0 {
-		return nil, nil, errors.New("not a Portainer template list")
+		return nil, nil, errNotPortainer
 	}
 	return cat, bad, nil
 }
@@ -541,6 +560,26 @@ func (t portainerTmpl) envVars(fixed func(key, value string)) []docker.AppVar {
 	return vars
 }
 
+// renameRefs rewrites the compose references to the template's variables
+// whose names become others in the catalog (grafana_admin → GRAFANA_ADMIN,
+// the format's variables being upper case).
+func (t portainerTmpl) renameRefs(compose string) string {
+	for _, e := range t.Env {
+		key := strings.ToUpper(strings.NewReplacer("-", "_", " ", "_").Replace(e.Name))
+		if key == e.Name || !portainerEnvKey.MatchString(key) || !regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`).MatchString(e.Name) {
+			continue
+		}
+		re := regexp.MustCompile(`\$\{` + regexp.QuoteMeta(e.Name) + `([}:?-])|\$` + regexp.QuoteMeta(e.Name) + `\b`)
+		compose = re.ReplaceAllStringFunc(compose, func(m string) string {
+			if strings.HasPrefix(m, "${") {
+				return "${" + key + m[len(m)-1:]
+			}
+			return "$" + key
+		})
+	}
+	return compose
+}
+
 // stackCompose fetches the compose file of a compose stack template from
 // its repository (https only); the variables of the template are declared
 // for the compose file to use them.
@@ -576,6 +615,7 @@ func (t portainerTmpl) stackCompose(ctx context.Context, fetch StackFetcher) (st
 						return "", nil, err
 					}
 					vars := t.envVars(nil)
+					out = []byte(t.renameRefs(string(out)))
 					if len(vars) > 30 {
 						return "", nil, errors.New("too many variables (30 at most)")
 					}
@@ -597,20 +637,52 @@ func (t portainerTmpl) stackCompose(ctx context.Context, fetch StackFetcher) (st
 // casaosCatalog reads a CasaOS AppStore checkout (Apps/<name>/docker-compose.yml
 // with an x-casaos block) and turns it into a catalog.
 func casaosCatalog(dir, repoName, rawBase string) (*Catalog, error) {
-	entries, err := os.ReadDir(filepath.Join(dir, "Apps"))
+	return casaosCatalogFS(os.DirFS(dir), repoName, rawBase)
+}
+
+// maxCasaOSCompose bounds one compose file of a CasaOS app.
+const maxCasaOSCompose = 256 << 10
+
+// casaosCatalogFS reads Apps/<name>/docker-compose.yml from a checkout or an
+// archive (fsys rooted at the repository's top folder). Only regular files
+// are read.
+func casaosCatalogFS(fsys fs.FS, repoName, rawBase string) (*Catalog, error) {
+	entries, err := fs.ReadDir(fsys, "Apps")
 	if err != nil {
 		return nil, errors.New("the repository has no catalog.json or Apps/ folder")
 	}
+	regular := func(name string) bool {
+		st, err := fs.Stat(fsys, name)
+		return err == nil && st.Mode().IsRegular()
+	}
 	cat := &Catalog{Format: FormatVersion, Name: cut(repoName, 64), Maintainer: "imported from CasaOS"}
+	seen := map[string]bool{}
 	for _, e := range entries {
-		if !e.IsDir() || len(cat.Apps) >= 500 {
+		if !e.IsDir() || len(cat.Apps) >= maxForeignApps {
 			continue
 		}
-		b, err := os.ReadFile(filepath.Join(dir, "Apps", e.Name(), "docker-compose.yml"))
+		p := "Apps/" + e.Name() + "/docker-compose.yml"
+		if !regular(p) {
+			continue
+		}
+		if st, err := fs.Stat(fsys, p); err != nil || st.Size() > maxCasaOSCompose {
+			continue
+		}
+		b, err := fs.ReadFile(fsys, p)
 		if err != nil {
 			continue
 		}
-		if a := casaosApp(e.Name(), b, casaosIcon(dir, rawBase, e.Name())); a != nil {
+		icon := ""
+		if rawBase != "" {
+			for _, name := range []string{"icon.svg", "icon.png", "thumbnail.png"} {
+				if regular("Apps/" + e.Name() + "/" + name) {
+					icon = rawBase + "/" + e.Name() + "/" + name
+					break
+				}
+			}
+		}
+		if a := casaosApp(e.Name(), b, icon); a != nil && !seen[a.ID] {
+			seen[a.ID] = true
 			cat.Apps = append(cat.Apps, *a)
 		}
 	}
@@ -619,6 +691,9 @@ func casaosCatalog(dir, repoName, rawBase string) (*Catalog, error) {
 	}
 	return cat, nil
 }
+
+// maxForeignApps bounds the apps converted from a foreign list.
+const maxForeignApps = 500
 
 // casaosApp converts one CasaOS app folder. The compose keeps its x-casaos
 // blocks (allowed as x-* extensions); the CasaOS data folder becomes a
@@ -655,8 +730,13 @@ func casaosApp(folder string, b []byte, icon string) *App {
 	for _, svc := range services {
 		if m, ok := svc.(map[string]any); ok {
 			casaosRewriteVolumes(m, "DATA_DIR")
+			// The x-casaos blocks hold texts in a dozen languages: the
+			// metadata is read above, the compose file does not need them
+			// (a whole store would not fit the catalog size otherwise).
+			delete(m, "x-casaos")
 		}
 	}
+	delete(doc, "x-casaos")
 	vars := []docker.AppVar{
 		{Key: "DATA_DIR", Label: "Data folder", Type: "path", Default: "/srv/strata/apps/" + id},
 	}
@@ -682,7 +762,7 @@ func casaosApp(folder string, b []byte, icon string) *App {
 		Name:        cut(casaosText(meta, "title", folder), 64),
 		Version:     imageTag(image),
 		Maintainer:  cut("imported from CasaOS — "+casaosText(meta, "author", "IceWhale"), 100),
-		Description: cut(firstNonEmpty(casaosText(meta, "description", ""), casaosText(meta, "tagline", "")), 500),
+		Description: cut(joinLines(firstNonEmpty(casaosText(meta, "description", ""), casaosText(meta, "tagline", ""))), 500),
 		Category:    cut(casaosText(meta, "category", ""), 32),
 		Icon:        icon,
 		Compose:     compose,
@@ -690,6 +770,9 @@ func casaosApp(folder string, b []byte, icon string) *App {
 		WebPort:     webPortKey,
 	}
 }
+
+// joinLines joins a multi-line description (Markdown paragraphs) into one line.
+func joinLines(s string) string { return strings.Join(strings.Fields(s), " ") }
 
 // casaosAppID matches the $AppID references of a CasaOS compose file.
 var casaosAppID = regexp.MustCompile(`\$\{AppID\}|\$AppID\b`)
@@ -699,19 +782,6 @@ var casaosSystemVars = []docker.AppVar{
 	{Key: "PUID", Label: "User ID of the files", Default: "1000", Type: "text"},
 	{Key: "PGID", Label: "Group ID of the files", Default: "1000", Type: "text"},
 	{Key: "TZ", Label: "Time zone", Default: "Etc/UTC", Type: "text"},
-}
-
-// casaosIcon builds the raw URL of the app icon when the folder has one.
-func casaosIcon(dir, rawBase, folder string) string {
-	if rawBase == "" {
-		return ""
-	}
-	for _, name := range []string{"icon.svg", "icon.png", "thumbnail.png"} {
-		if st, err := os.Stat(filepath.Join(dir, "Apps", folder, name)); err == nil && st.Mode().IsRegular() {
-			return rawBase + "/" + folder + "/" + name
-		}
-	}
-	return ""
 }
 
 // casaosRewritePorts turns the first published TCP port of the service into
@@ -781,8 +851,21 @@ func casaosDataPath(src, dataVar string) string {
 	if !strings.HasPrefix(src, prefix) {
 		return ""
 	}
-	rest := strings.TrimPrefix(src[len(prefix):], "$AppID")
-	return "${" + dataVar + "}" + rest
+	rest := src[len(prefix):]
+	for _, id := range []string{"${AppID}", "$AppID"} {
+		if r, ok := strings.CutPrefix(rest, id); ok && (r == "" || r[0] == '/') {
+			return "${" + dataVar + "}" + r
+		}
+	}
+	// A folder named after the app (/DATA/AppData/bentopdf/…): the app's
+	// data folder too.
+	if rest == "" || strings.Contains(rest, "..") {
+		return ""
+	}
+	if _, r, ok := strings.Cut(rest, "/"); ok {
+		return "${" + dataVar + "}/" + r
+	}
+	return "${" + dataVar + "}"
 }
 
 // casaosText extracts a metadata string that may be a plain string or a

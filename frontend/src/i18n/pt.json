@@ -4991,7 +4991,6 @@
  "host:port, when the NAS should connect to it": "host:porta, quando o NAS deve se conectar a ele",
  "house": "casa",
  "http:// or https:// (self-signed certificates accepted), on this NAS or the local network": "http:// ou https:// (certificados autoassinados aceitos), neste NAS ou na rede local",
- "https://…/catalog.json, a Git repository (https://…/repo.git, git+https://…#branch), a Portainer template list (templates.json) or a CasaOS AppStore repository.": "https://…/catalog.json, um repositório Git (https://…/repo.git, git+https://…#branch), uma lista de modelos Portainer (templates.json) ou um repositório CasaOS AppStore.",
  "iSCSI service updated": "Serviço iSCSI atualizado",
  "if the timeout is reached.": "se o prazo for atingido.",
  "imported from another StrataOS": "importado de outro StrataOS",
@@ -5671,5 +5670,6 @@
  "Requests for movies and series, for Plex.": "Pedidos de filmes e séries, para o Plex.",
  "Save web articles to read them later, without distractions (first sign-in: wallabag / wallabag, to change).": "Salve artigos da web para ler depois, sem distrações (primeiro login: wallabag / wallabag, a alterar).",
  "Add these lines to the environment of the Linkding service (Compose stacks → edit), then redeploy:": "Adicione estas linhas ao ambiente do serviço Linkding (Pilhas Compose → editar) e reimplante:",
- "In Forgejo: Site administration → Identity & access → Authentication sources → Add authentication source:": "No Forgejo: Administração do site → Identidade e acesso → Fontes de autenticação → Adicionar fonte de autenticação:"
+ "In Forgejo: Site administration → Identity & access → Authentication sources → Add authentication source:": "No Forgejo: Administração do site → Identidade e acesso → Fontes de autenticação → Adicionar fonte de autenticação:",
+ "https://…/catalog.json, a Git repository (https://…/repo.git, git+https://…#branch, or its GitHub page), a Portainer template list (templates.json, its raw file or GitHub page), a CasaOS AppStore repository or its .zip archive, or a ZimaOS store (the folder of its index.json).": "https://…/catalog.json, um repositório Git (https://…/repo.git, git+https://…#branch, ou sua página no GitHub), uma lista de modelos do Portainer (templates.json, seu arquivo bruto ou página no GitHub), um repositório AppStore do CasaOS ou seu arquivo .zip, ou uma loja ZimaOS (a pasta do seu index.json)."
 }

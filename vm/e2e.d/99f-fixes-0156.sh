@@ -1,8 +1,9 @@
 # shellcheck shell=bash
 # 0.15.6: several AI providers for the assistant (migration of the single
 # setting, masked keys, model lists, a provider and a model per
-# conversation), the provider's own error words, MP3 audio in MP4 re-encoded.
-section "0.15.6 fixes (assistant providers, model lists, MP3 audio of films)"
+# conversation), the provider's own error words, MP3 audio in MP4 re-encoded,
+# community stores as .zip archives.
+section "0.15.6 fixes (assistant providers, model lists, MP3 audio of films, app stores)"
 
 # ---- A fake OpenAI-compatible endpoint on the NAS (127.0.0.1:18456) ----
 cat > "$TMP/e2e-llm.py" <<'EOF'
@@ -78,6 +79,45 @@ if vm "command -v ffmpeg" >/dev/null; then
   done
   vm "sudo rm -rf $MV"
 fi
+
+# ---- Community stores: a CasaOS store as a .zip archive ----
+cat > "$TMP/e2e-store.py" <<'EOF'
+import zipfile
+compose = """name: e2e-hello
+services:
+  web:
+    image: traefik/whoami:v1.10
+    ports:
+      - target: 80
+        published: "8198"
+        protocol: tcp
+    volumes:
+      - /DATA/AppData/$AppID/data:/data
+x-casaos:
+  main: web
+  title:
+    en_US: E2E Hello
+  description:
+    en_US: |
+      First line.
+      Second line.
+"""
+with zipfile.ZipFile("/tmp/e2e-store/store.zip", "w") as z:
+    z.writestr("e2e-store-main/Apps/e2e-hello/docker-compose.yml", compose)
+EOF
+vm "rm -rf /tmp/e2e-store; mkdir -p /tmp/e2e-store"
+./vm/vm.sh ssh 'cat > /tmp/e2e-store/make.py' < "$TMP/e2e-store.py" 2>/dev/null
+vm "cd /tmp/e2e-store && python3 make.py && (setsid nohup python3 -m http.server 18457 --bind 127.0.0.1 >/dev/null 2>&1 &)"
+sleep 1
+ZCONF=$(c POST /api/apps/sources -d '{"url":"http://127.0.0.1:18457/store.zip"}')
+check "a .zip store is read" "$(echo "$ZCONF" | py 'c=d["confirm"]; print(c["apps"], c.get("invalid") or [])')" "1 []"
+ZSHA=$(echo "$ZCONF" | py 'print(d["confirm"]["sha256"])')
+ZSRC=$(c POST /api/apps/sources -d "{\"url\":\"http://127.0.0.1:18457/store.zip\",\"sha256\":\"$ZSHA\"}" | py 'print(d["id"])')
+check "its app: title, one-line description, data folder" "$(c GET /api/apps/community | py 'a=[x for x in d["apps"] if x["id"]=="e2e-hello"][0]; print(a["name"], "|", a["description"], "|", "DATA_DIR" in a["compose"], "x-casaos" in a["compose"])')" "E2E Hello | First line. Second line. | True False"
+check "it needs no approval" "$(c POST "/api/apps/community/$ZSRC/e2e-hello/check" -d '{}' | py 'print(d["required"])')" "{}"
+check "a web page instead of a list is explained" "$(c POST /api/apps/sources -d '{"url":"http://127.0.0.1:7070/"}')" "web page"
+c DELETE "/api/apps/sources/$ZSRC" >/dev/null
+vm "pkill -f 'http.server 18457'; rm -rf /tmp/e2e-store"
 
 # ---- Clean up ----
 c DELETE /api/assistant/conversations/$CONV >/dev/null

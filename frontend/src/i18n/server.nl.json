@@ -3993,5 +3993,13 @@
  "OpenAI ne propose pas ici la connexion par code : utilisez la connexion dans le navigateur": "OpenAI biedt hier geen aanmelding met code aan: gebruik de aanmelding in de browser",
  "Fournisseurs de l'assistant mis à jour": "Assistentproviders bijgewerkt",
  "Fournisseur d'assistant invalide": "Ongeldige assistentprovider",
- "Nom de fournisseur d'assistant invalide": "Ongeldige naam van assistentprovider"
+ "Nom de fournisseur d'assistant invalide": "Ongeldige naam van assistentprovider",
+ "l'archive dépasse {0} Mio : donnez plutôt l'adresse du dépôt (…/nom.git)": "het archief is groter dan {0} MiB: geef in plaats daarvan het adres van de repository (…/naam.git)",
+ "l'adresse ne donne pas une archive .zip": "het adres geeft geen .zip-archief",
+ "l'archive n'a ni catalog.json ni dossier Apps/ de CasaOS": "het archief heeft geen catalog.json en geen CasaOS-map Apps/",
+ "l'adresse donne une page web, pas une liste d'applications : donnez l'adresse du fichier lui-même (raw.githubusercontent.com/…), du dépôt (…/nom.git) ou de son archive .zip": "het adres geeft een webpagina, geen lijst met apps: geef het adres van het bestand zelf (raw.githubusercontent.com/…), van de repository (…/naam.git) of van het .zip-archief",
+ "l'index de la boutique n'a pas d'adresse de base https": "de index van de store heeft geen https-basisadres",
+ "aucune application de la boutique n'a pu être lue": "geen enkele app van de store kon worden gelezen",
+ "pas d'adresse https de son fichier compose": "geen https-adres van het compose-bestand",
+ "son fichier compose n'a pas pu être lu": "het compose-bestand kon niet worden gelezen"
 }

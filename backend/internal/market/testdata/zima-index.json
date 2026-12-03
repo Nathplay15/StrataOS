@@ -1,0 +1,50 @@
+{
+ "version": 2,
+ "updated_at": "2026-11-06T10:05:15Z",
+ "app_count": 2,
+ "base_url": "https://cdn.jsdelivr.net/gh/IceWhaleTech/CasaOS-AppStore@gh-pages",
+ "apps": [
+  {
+   "id": "com.icewhale.bentopdf",
+   "title": "BentoPDF",
+   "tagline": "Privacy-first, self-hosted PDF toolkit",
+   "category": "Productivity",
+   "categories": [
+    "productivity"
+   ],
+   "author": "CasaOS Team",
+   "developer": "BentoPDF",
+   "architectures": [
+    "amd64",
+    "arm64"
+   ],
+   "icon": "/apps/com.icewhale.bentopdf/assets/icon.svg",
+   "thumbnail": "/apps/com.icewhale.bentopdf/assets/thumbnail.webp",
+   "compose_url": "/apps/com.icewhale.bentopdf/docker-compose.yml",
+   "meta_url": "/apps/com.icewhale.bentopdf/meta.json",
+   "content_hash": "35496bda",
+   "version": "2.8.8"
+  },
+  {
+   "id": "org.icewhale.jellyfin",
+   "title": "Jellyfin",
+   "tagline": "The personal Media System",
+   "category": "Media",
+   "categories": [
+    "media"
+   ],
+   "author": "ZimaOS Team",
+   "developer": "Jellyfin",
+   "architectures": [
+    "amd64",
+    "arm64"
+   ],
+   "icon": "/apps/org.icewhale.jellyfin/assets/icon.svg",
+   "thumbnail": "/apps/org.icewhale.jellyfin/assets/thumbnail.webp",
+   "compose_url": "/apps/org.icewhale.jellyfin/docker-compose.yml",
+   "meta_url": "/apps/org.icewhale.jellyfin/meta.json",
+   "content_hash": "4591dd4d",
+   "version": "12.2.0"
+  }
+ ]
+}

@@ -3993,5 +3993,13 @@
  "OpenAI ne propose pas ici la connexion par code : utilisez la connexion dans le navigateur": "OpenAI 在此不提供代码登录：请使用浏览器登录",
  "Fournisseurs de l'assistant mis à jour": "助手提供商已更新",
  "Fournisseur d'assistant invalide": "无效的助手提供商",
- "Nom de fournisseur d'assistant invalide": "无效的助手提供商名称"
+ "Nom de fournisseur d'assistant invalide": "无效的助手提供商名称",
+ "l'archive dépasse {0} Mio : donnez plutôt l'adresse du dépôt (…/nom.git)": "压缩包超过 {0} MiB：请改为提供仓库地址（…/name.git）",
+ "l'adresse ne donne pas une archive .zip": "该地址未提供 .zip 压缩包",
+ "l'archive n'a ni catalog.json ni dossier Apps/ de CasaOS": "压缩包中既没有 catalog.json，也没有 CasaOS 的 Apps/ 文件夹",
+ "l'adresse donne une page web, pas une liste d'applications : donnez l'adresse du fichier lui-même (raw.githubusercontent.com/…), du dépôt (…/nom.git) ou de son archive .zip": "该地址返回的是网页而不是应用列表：请提供文件本身的地址（raw.githubusercontent.com/…）、仓库地址（…/name.git）或其 .zip 压缩包地址",
+ "l'index de la boutique n'a pas d'adresse de base https": "商店索引没有 https 基础地址",
+ "aucune application de la boutique n'a pu être lue": "无法读取商店中的任何应用",
+ "pas d'adresse https de son fichier compose": "其 compose 文件没有 https 地址",
+ "son fichier compose n'a pas pu être lu": "无法读取其 compose 文件"
 }

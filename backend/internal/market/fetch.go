@@ -1,6 +1,8 @@
 package market
 
 import (
+	"archive/zip"
+	"bytes"
 	"context"
 	"crypto/ed25519"
 	"crypto/sha256"
@@ -12,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net"
 	"net/http"
 	"net/url"
@@ -21,6 +24,7 @@ import (
 	"strings"
 	"time"
 
+	"strataos/internal/netguard"
 	"strataos/internal/sys"
 )
 
@@ -28,7 +32,11 @@ import (
 const (
 	KindHTTPS = "https" // the address of catalog.json
 	KindGit   = "git"   // a Git repository with catalog.json at its root
+	KindZip   = "zip"   // a .zip archive of such a repository (CasaOS AppStore)
 )
+
+// MaxArchiveSize bounds a downloaded .zip archive of an app store.
+const MaxArchiveSize = 48 << 20
 
 // Location is a parsed source address.
 type Location struct {
@@ -76,6 +84,23 @@ func ParseLocation(raw string) (Location, error) {
 	}
 	if strings.HasSuffix(u.Path, ".git") {
 		kind = KindGit
+	}
+	// The addresses people copy from GitHub: a file page (…/blob/<ref>/x)
+	// is its raw file, a repository page (…/owner/repo or …/tree/<ref>)
+	// the repository itself.
+	if u.Scheme == "https" && u.Host == "github.com" && kind == KindHTTPS && u.RawQuery == "" {
+		parts := strings.Split(strings.Trim(u.Path, "/"), "/")
+		switch {
+		case len(parts) >= 5 && (parts[2] == "blob" || parts[2] == "raw"):
+			u = &url.URL{Scheme: "https", Host: "raw.githubusercontent.com", Path: "/" + strings.Join(append(parts[:2:2], parts[3:]...), "/")}
+		case len(parts) == 2 && parts[0] != "" && parts[1] != "":
+			kind, u.Path = KindGit, "/"+parts[0]+"/"+parts[1]+".git"
+		case len(parts) == 4 && parts[2] == "tree" && ref == "":
+			kind, u.Path, ref = KindGit, "/"+parts[0]+"/"+parts[1]+".git", parts[3]
+		}
+	}
+	if kind == KindHTTPS && strings.HasSuffix(strings.ToLower(u.Path), ".zip") {
+		kind = KindZip
 	}
 	switch {
 	case u.Scheme == "https":
@@ -129,13 +154,22 @@ func httpClient(timeout time.Duration) *http.Client {
 	}
 }
 
+// indexClient fetches the indexes and archives of https sources.
+var indexClient = netguard.Client(netguard.Options{Timeout: 2 * time.Minute, HTTPSOnly: true, MaxRedirects: 5})
+
 func get(ctx context.Context, u string, limit int64) ([]byte, int, error) {
 	req, err := http.NewRequestWithContext(ctx, "GET", u, nil)
 	if err != nil {
 		return nil, 0, err
 	}
 	req.Header.Set("User-Agent", "StrataOS-AppCenter")
-	resp, err := httpClient(30 * time.Second).Do(req)
+	// https: public addresses only, checked on the address connected to
+	// (netguard); plain http is only for the NAS itself (a local mirror).
+	client := httpClient(30 * time.Second)
+	if req.URL.Scheme == "https" {
+		client = indexClient
+	}
+	resp, err := client.Do(req)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -159,21 +193,41 @@ func Fetch(ctx context.Context, l Location) (*Fetched, error) {
 	var f Fetched
 	switch l.Kind {
 	case KindHTTPS:
-		b, _, err := get(ctx, l.URL, MaxCatalogSize)
+		index := l.URL
+		b, code, err := get(ctx, index, MaxCatalogSize)
+		// The address of a ZimaOS store (its folder, not its index.json):
+		// the index is next to it.
+		if base := strings.TrimSuffix(l.URL, "/"); !strings.HasSuffix(strings.ToLower(base), ".json") &&
+			(err != nil && (code == 400 || code == 404) || err == nil && looksHTML(b)) {
+			if b2, _, err2 := get(ctx, base+"/index.json", MaxCatalogSize); err2 == nil && !looksHTML(b2) {
+				b, err, index = b2, nil, base+"/index.json"
+			}
+		}
 		if err != nil {
 			return nil, err
 		}
 		f.Index = b
-		sig, code, err := get(ctx, l.URL+".sig", 4096)
+		sig, code, err := get(ctx, index+".sig", 4096)
 		switch {
 		case err == nil:
 			f.Sig = sig
-		case code == 404 || code == 403 || code == 410:
+		case code == 404 || code == 403 || code == 410 || code == 400:
 		default:
 			return nil, fmt.Errorf("signature: %v", err)
 		}
 	case KindGit:
 		if err := fetchGit(ctx, l, &f); err != nil {
+			return nil, err
+		}
+	case KindZip:
+		b, _, err := get(ctx, l.URL, MaxArchiveSize)
+		if err != nil {
+			if strings.HasSuffix(err.Error(), "is too large") {
+				return nil, fmt.Errorf("the archive is larger than %d MiB: give the address of the repository (…/name.git) instead", MaxArchiveSize>>20)
+			}
+			return nil, err
+		}
+		if f.Index, err = zipCatalog(b, l.URL); err != nil {
 			return nil, err
 		}
 	default:
@@ -343,3 +397,68 @@ func Verify(k ed25519.PublicKey, index, sig []byte) error {
 }
 
 var refRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/-]{0,99}$`)
+
+// looksHTML tells a web page from a JSON list.
+func looksHTML(b []byte) bool {
+	t := bytes.TrimLeft(b, " \t\r\n\ufeff")
+	return len(t) > 0 && t[0] == '<'
+}
+
+// zipCatalog reads a downloaded .zip archive of an app store repository: its
+// catalog.json, or its CasaOS Apps/ folder converted, from the archive's
+// top folder (GitHub archives put everything in <repo>-<ref>/). Nothing is
+// written to disk; only regular files are read.
+func zipCatalog(b []byte, u string) ([]byte, error) {
+	zr, err := zip.NewReader(bytes.NewReader(b), int64(len(b)))
+	if err != nil {
+		return nil, errors.New("the address does not give a .zip archive")
+	}
+	var root fs.FS = zr
+	if entries, err := fs.ReadDir(zr, "."); err == nil && len(entries) == 1 && entries[0].IsDir() {
+		if sub, err := fs.Sub(zr, entries[0].Name()); err == nil {
+			root = sub
+		}
+	}
+	if st, err := fs.Stat(root, "catalog.json"); err == nil && st.Mode().IsRegular() && st.Size() <= MaxCatalogSize {
+		return fs.ReadFile(root, "catalog.json")
+	}
+	cat, err := casaosCatalogFS(root, zipRepoName(u), zipRawBase(u))
+	if err != nil {
+		return nil, errors.New("the archive has no catalog.json nor CasaOS Apps/ folder")
+	}
+	return json.Marshal(cat)
+}
+
+// zipRepoName names a source from its archive address
+// (github.com/<owner>/<repo>/archive/…zip → repo, else the file name).
+func zipRepoName(u string) string {
+	if p, err := url.Parse(u); err == nil {
+		parts := strings.Split(strings.Trim(p.Path, "/"), "/")
+		if p.Host == "github.com" && len(parts) >= 3 && parts[2] == "archive" {
+			return parts[1]
+		}
+		return strings.TrimSuffix(parts[len(parts)-1], ".zip")
+	}
+	return "archive"
+}
+
+// zipRawBase is the raw file base of the Apps folder of a GitHub archive
+// (…/archive/refs/heads/<ref>.zip or …/archive/<ref>.zip), for the icons.
+func zipRawBase(u string) string {
+	p, err := url.Parse(u)
+	if err != nil || p.Host != "github.com" {
+		return ""
+	}
+	parts := strings.Split(strings.Trim(p.Path, "/"), "/")
+	if len(parts) < 4 || parts[2] != "archive" {
+		return ""
+	}
+	ref := strings.TrimSuffix(parts[len(parts)-1], ".zip")
+	if len(parts) == 6 && parts[3] == "refs" && (parts[4] == "heads" || parts[4] == "tags") {
+		ref = strings.TrimSuffix(parts[5], ".zip")
+	}
+	if !refRe.MatchString(ref) {
+		return ""
+	}
+	return "https://raw.githubusercontent.com/" + parts[0] + "/" + parts[1] + "/" + ref + "/Apps"
+}

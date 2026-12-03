@@ -4991,7 +4991,6 @@
  "host:port, when the NAS should connect to it": "host:port，当 NAS 需要连接到它时",
  "house": "房屋",
  "http:// or https:// (self-signed certificates accepted), on this NAS or the local network": "http:// 或 https://（接受自签名证书），位于此 NAS 或本地网络",
- "https://…/catalog.json, a Git repository (https://…/repo.git, git+https://…#branch), a Portainer template list (templates.json) or a CasaOS AppStore repository.": "https://…/catalog.json、Git 仓库（https://…/repo.git、git+https://…#分支）、Portainer 模板列表（templates.json）或 CasaOS AppStore 仓库。",
  "iSCSI service updated": "iSCSI 服务已更新",
  "if the timeout is reached.": "如果超时。",
  "imported from another StrataOS": "从另一台 StrataOS 导入",
@@ -5671,5 +5670,6 @@
  "Requests for movies and series, for Plex.": "为 Plex 请求电影和剧集。",
  "Save web articles to read them later, without distractions (first sign-in: wallabag / wallabag, to change).": "保存网页文章以便稍后无干扰地阅读（首次登录：wallabag / wallabag，请修改）。",
  "Add these lines to the environment of the Linkding service (Compose stacks → edit), then redeploy:": "将以下几行添加到 Linkding 服务的环境中（Compose 堆栈 → 编辑），然后重新部署：",
- "In Forgejo: Site administration → Identity & access → Authentication sources → Add authentication source:": "在 Forgejo 中：站点管理 → 身份与访问 → 认证源 → 添加认证源："
+ "In Forgejo: Site administration → Identity & access → Authentication sources → Add authentication source:": "在 Forgejo 中：站点管理 → 身份与访问 → 认证源 → 添加认证源：",
+ "https://…/catalog.json, a Git repository (https://…/repo.git, git+https://…#branch, or its GitHub page), a Portainer template list (templates.json, its raw file or GitHub page), a CasaOS AppStore repository or its .zip archive, or a ZimaOS store (the folder of its index.json).": "https://…/catalog.json、Git 仓库（https://…/repo.git、git+https://…#branch 或其 GitHub 页面）、Portainer 模板列表（templates.json、其原始文件或 GitHub 页面）、CasaOS AppStore 仓库或其 .zip 压缩包，或 ZimaOS 商店（其 index.json 所在文件夹）。"
 }
