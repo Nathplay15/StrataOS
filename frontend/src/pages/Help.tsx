@@ -51,7 +51,9 @@ function Markdown({ src }: { src: string }) {
     if (!line) continue;
     if (line.startsWith("# ")) continue; // the page header shows the title
     if (line.startsWith("![")) continue; // screenshots: shown on GitHub and the website only
-    if (line.startsWith("## ")) blocks.push(<h2 key={blocks.length} className="mt-6 text-[16px] font-semibold">{inline(line.slice(3))}</h2>);
+    if (line.startsWith("#### ")) blocks.push(<h4 key={blocks.length} className="mt-3 text-[13.5px] font-semibold">{inline(line.slice(5))}</h4>);
+    else if (line.startsWith("### ")) blocks.push(<h3 key={blocks.length} className="mt-4 text-[14.5px] font-semibold">{inline(line.slice(4))}</h3>);
+    else if (line.startsWith("## ")) blocks.push(<h2 key={blocks.length} className="mt-6 text-[16px] font-semibold">{inline(line.slice(3))}</h2>);
     else blocks.push(<p key={blocks.length}>{inline(line)}</p>);
   }
   flush();

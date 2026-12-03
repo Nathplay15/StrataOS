@@ -52,7 +52,7 @@ Nothing you use disappears: a feature already in use (a virtual machine, a Docke
 
 ![The desktop in the light theme](screenshots/desktop-light.png)
 
-**Keyboard**: on the desktop, the arrow keys move between icons and Enter opens; **Alt+Shift+T** goes to the taskbar and **Alt+Shift+D** back to the icons; **Ctrl+`** (the key under Esc) switches windows like Alt+Tab: keep Ctrl down, press it again to go further (with Shift: backwards), release Ctrl to bring the chosen window to the front. Esc closes menus. **Shift+F10** (or the menu key) opens the desktop menu. Icons, windows, the taskbar and widgets are labelled for screen readers.
+**Keyboard**: on the desktop, the arrow keys move between icons and Enter opens; **Alt+Shift+T** goes to the taskbar and **Alt+Shift+D** back to the icons; **Ctrl+`** (the key under Esc, ² on a French keyboard) switches windows like Alt+Tab: keep Ctrl down, press it again to go further (with Shift: backwards), release Ctrl to bring the chosen window to the front. Esc closes menus. **Shift+F10** (or the menu key) opens the desktop menu. Icons, windows, the taskbar and widgets are labelled for screen readers.
 
 ![The notification centre](screenshots/notifications.png)
 

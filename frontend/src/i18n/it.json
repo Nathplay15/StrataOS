@@ -456,7 +456,6 @@
  "Are my disks healthy?": "I miei dischi sono sani?",
  "Array deleted": "Array eliminato",
  "Array name": "Nome dell'array",
- "Arrow keys move between the icons, Enter opens. Alt+Shift+T goes to the taskbar, Ctrl+` switches between windows.": "I tasti freccia spostano tra le icone, Invio apre. Alt+Maiusc+T va alla barra delle applicazioni, Ctrl+` passa da una finestra all'altra.",
  "Artists": "Artisti",
  "As installed": "Come installato",
  "Ask an administrator to install it.": "Chiedi a un amministratore di installarla.",
@@ -5904,5 +5903,6 @@
  "{0} package updated": "{0} pacchetto aggiornato",
  "{0} packages updated": "{0} pacchetti aggiornati",
  "{0} was already there": "{0} già presente",
- "{0} were already there": "{0} già presenti"
+ "{0} were already there": "{0} già presenti",
+ "Arrow keys move between the icons, Enter opens. Alt+Shift+T goes to the taskbar, Ctrl+{0} switches between windows.": "Le frecce passano da un'icona all'altra, Invio apre. Alt+Maiusc+T va alla barra delle applicazioni, Ctrl+{0} passa da una finestra all'altra."
 }

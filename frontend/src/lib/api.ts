@@ -1,5 +1,5 @@
 // Thin fetch wrapper around the StrataOS REST API.
-import { lang } from "./i18n";
+import { lang, tr } from "./i18n";
 
 export class ApiError extends Error {
   status: number;
@@ -45,7 +45,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     }
   }
   if (!res.ok) {
-    const msg = (data && typeof data === "object" && "error" in data ? String((data as { error: string }).error) : res.statusText) || "Erreur";
+    const msg = (data && typeof data === "object" && "error" in data ? String((data as { error: string }).error) : res.statusText) || tr("Error");
     if (res.status === 401 && !path.startsWith("/api/login") && !path.startsWith("/api/me") && !path.startsWith("/api/s/")) {
       window.dispatchEvent(new Event("strata:unauthorized"));
     }

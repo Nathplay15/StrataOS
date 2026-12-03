@@ -456,7 +456,6 @@
  "Are my disks healthy?": "Mes disques sont-ils en bonne santé ?",
  "Array deleted": "Grappe supprimée",
  "Array name": "Nom de la grappe",
- "Arrow keys move between the icons, Enter opens. Alt+Shift+T goes to the taskbar, Ctrl+` switches between windows.": "Les touches fléchées déplacent entre les icônes, Entrée ouvre. Alt+Maj+T va à la barre des tâches, Ctrl+` passe d'une fenêtre à l'autre.",
  "Artists": "Artistes",
  "As installed": "Tel qu'installé",
  "Ask an administrator to install it.": "Demandez à un administrateur de l'installer.",
@@ -5904,5 +5903,6 @@
  "{0} package updated": "{0} paquet mis à jour",
  "{0} packages updated": "{0} paquets mis à jour",
  "{0} was already there": "{0} déjà présente",
- "{0} were already there": "{0} déjà présentes"
+ "{0} were already there": "{0} déjà présentes",
+ "Arrow keys move between the icons, Enter opens. Alt+Shift+T goes to the taskbar, Ctrl+{0} switches between windows.": "Les flèches passent d'une icône à l'autre, Entrée ouvre. Alt+Maj+T va à la barre des tâches, Ctrl+{0} passe d'une fenêtre à l'autre."
 }

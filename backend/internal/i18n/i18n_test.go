@@ -39,7 +39,7 @@ func TestNoPartialTranslation(t *testing.T) {
 		{"error: could not reach the server", "error: could not reach the server"},
 		{"a, b", "a, b"},
 		{"Backup: night: finished", "Sauvegarde : night : terminé"},
-		{"Install Nextcloud", "Installation de Nextcloud"},
+		{"Install Nextcloud", "Installation : Nextcloud"},
 	} {
 		if got := T("fr", c.in); got != c.want {
 			t.Errorf("T(fr, %q) = %q, want %q", c.in, got, c.want)

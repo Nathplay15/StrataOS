@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { tr } from "../lib/i18n";
+import { lang, tr } from "../lib/i18n";
 import { cx } from "../lib/format";
 import { AppIcon, appById } from "./apps";
 import { useWM } from "./wm";
@@ -8,6 +8,18 @@ import { useWM } from "./wm";
 // windows like Alt+Tab, which the system keeps for itself: hold Ctrl, press
 // ` again to go further (Shift: backwards), release Ctrl to bring the chosen
 // window to the front. Escape cancels.
+
+/** The label of the key under Escape on this keyboard: "²" on a French
+ * one, "`" on a US one (the browser tells when it can; French otherwise
+ * guesses an AZERTY keyboard). */
+export function useSwitchKey(): string {
+  const [k, setK] = useState(lang === "fr" ? "²" : "`");
+  useEffect(() => {
+    const kb = (navigator as unknown as { keyboard?: { getLayoutMap?: () => Promise<Map<string, string>> } }).keyboard;
+    kb?.getLayoutMap?.().then((m) => { const v = m.get("Backquote"); if (v) setK(v); }).catch(() => {});
+  }, []);
+  return k;
+}
 
 export function WindowSwitcher() {
   const wm = useWM()!;

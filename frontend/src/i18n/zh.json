@@ -456,7 +456,6 @@
  "Are my disks healthy?": "我的硬盘健康吗？",
  "Array deleted": "阵列已删除",
  "Array name": "阵列名称",
- "Arrow keys move between the icons, Enter opens. Alt+Shift+T goes to the taskbar, Ctrl+` switches between windows.": "方向键在图标间移动，Enter 打开。Alt+Shift+T 前往任务栏，Ctrl+` 在窗口间切换。",
  "Artists": "艺术家",
  "As installed": "保持安装时状态",
  "Ask an administrator to install it.": "请联系管理员安装。",
@@ -5904,5 +5903,6 @@
  "{0} package updated": "已更新 {0} 个软件包",
  "{0} packages updated": "已更新 {0} 个软件包",
  "{0} was already there": "{0} 个已存在",
- "{0} were already there": "{0} 个已存在"
+ "{0} were already there": "{0} 个已存在",
+ "Arrow keys move between the icons, Enter opens. Alt+Shift+T goes to the taskbar, Ctrl+{0} switches between windows.": "方向键在图标之间移动，回车打开。Alt+Shift+T 转到任务栏，Ctrl+{0} 在窗口之间切换。"
 }

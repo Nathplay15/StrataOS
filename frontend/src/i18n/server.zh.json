@@ -4116,5 +4116,6 @@
  "dégradé": "降级",
  "reconstruction": "重建中",
  "en panne": "故障",
- "{0} % utilisés sur {1}": "已用 {1} 的 {0}%"
+ "{0} % utilisés sur {1}": "已用 {1} 的 {0}%",
+ "Installation : {0}": "安装 {0}"
 }

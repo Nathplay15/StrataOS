@@ -29,7 +29,7 @@ import { GlobalSearch } from "../components/GlobalSearch";
 import { Splash } from "../components/Splash";
 import { NotificationCenter } from "../components/NotificationCenter";
 import { focusFirstItem, menuKeys, useDismiss } from "../lib/a11y";
-import { WindowSwitcher } from "./WindowSwitcher";
+import { WindowSwitcher, useSwitchKey } from "./WindowSwitcher";
 import { AppearanceModal } from "../components/Appearance";
 import { openAccountDialog, useAccountDialog } from "../lib/intent";
 import { useAccent, usePrefs, useSavePrefs } from "../lib/appearance";
@@ -324,6 +324,7 @@ function useSize(ref: React.RefObject<HTMLElement | null>) {
 }
 
 function DesktopInner({ me }: { me: Me }) {
+  const switchKey = useSwitchKey();
   const wm = useWM()!;
   const prefs = usePrefs();
   const savePrefs = useSavePrefs();
@@ -426,7 +427,7 @@ function DesktopInner({ me }: { me: Me }) {
       <main ref={mainRef} className="relative flex-1" onMouseDown={() => setMenu(null)}>
         {/* Icons wait for the saved layout, so they do not jump once it arrives. */}
         <div role="group" aria-label={tr("Desktop icons")} aria-describedby="strata-desktop-keys" className={cx("absolute inset-0", prefs.isLoading && "invisible")}>
-          <p id="strata-desktop-keys" className="sr-only">{tr("Arrow keys move between the icons, Enter opens. Alt+Shift+T goes to the taskbar, Ctrl+` switches between windows.")}</p>
+          <p id="strata-desktop-keys" className="sr-only">{tr("Arrow keys move between the icons, Enter opens. Alt+Shift+T goes to the taskbar, Ctrl+{0} switches between windows.", switchKey)}</p>
           {apps.map((a) => (
             <DesktopIcon key={a.id} label={a.title} onOpen={() => wm.open(a.id)} {...iconProps(a.id)}>
               <AppIcon app={a} size={56} />

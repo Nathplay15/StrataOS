@@ -456,7 +456,6 @@
  "Are my disks healthy?": "Zijn mijn schijven gezond?",
  "Array deleted": "Array verwijderd",
  "Array name": "Naam van de array",
- "Arrow keys move between the icons, Enter opens. Alt+Shift+T goes to the taskbar, Ctrl+` switches between windows.": "Met de pijltjestoetsen gaat u tussen de pictogrammen, Enter opent. Alt+Shift+T gaat naar de taakbalk, Ctrl+` wisselt tussen vensters.",
  "Artists": "Artiesten",
  "As installed": "Zoals geïnstalleerd",
  "Ask an administrator to install it.": "Vraag een beheerder om het te installeren.",
@@ -5904,5 +5903,6 @@
  "{0} package updated": "{0} pakket bijgewerkt",
  "{0} packages updated": "{0} pakketten bijgewerkt",
  "{0} was already there": "{0} al aanwezig",
- "{0} were already there": "{0} al aanwezig"
+ "{0} were already there": "{0} al aanwezig",
+ "Arrow keys move between the icons, Enter opens. Alt+Shift+T goes to the taskbar, Ctrl+{0} switches between windows.": "De pijltjestoetsen gaan van pictogram naar pictogram, Enter opent. Alt+Shift+T gaat naar de taakbalk, Ctrl+{0} wisselt tussen vensters."
 }

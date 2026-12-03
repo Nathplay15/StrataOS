@@ -4116,5 +4116,6 @@
  "dégradé": "gedegradeerd",
  "reconstruction": "herbouw",
  "en panne": "defect",
- "{0} % utilisés sur {1}": "{0}% gebruikt van {1}"
+ "{0} % utilisés sur {1}": "{0}% gebruikt van {1}",
+ "Installation : {0}": "{0} installeren"
 }

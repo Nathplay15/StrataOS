@@ -15,7 +15,7 @@ export const serverTexts: [string, string][] = [
   ["Restauration : {0}", "Restore: {0}"],
   ["Tâche planifiée : {0}", "Scheduled task: {0}"],
   ["Création de la VM {0}", "Creating VM {0}"],
-  ["Installation de {0}", "Install {0}"],
+  ["Installation : {0}", "Install {0}"],
   ["Création du conteneur {0}", "Create container {0}"],
   ["Conteneur {0} : {1}…", "Container {0}: {1}…"],
   ["VM {0} : {1}…", "VM {0}: {1}…"],
@@ -3730,7 +3730,7 @@ export const serverTexts: [string, string][] = [
   ["Ressources Docker inutilisées nettoyées", "Pruned unused Docker resources"],
   ["Stack {0} enregistrée", "Saved stack {0}"],
   ["Stack {0} supprimée", "Deleted stack {0}"],
-  ["Installation de {0}", "Installing {0}"],
+  ["Installation : {0}", "Installing {0}"],
   ["Shell ouvert dans le conteneur {0}", "Opened shell in container {0}"],
   ["plan de nuit : {0}", "night plan: {0}"],
   ["{0} ne prend pas en charge Wake-on-LAN", "{0} does not support Wake-on-LAN"],
@@ -4193,4 +4193,6 @@ export const serverTexts: [string, string][] = [
   ["non monté", "unmounted"],
   ["reconstruction", "rebuilding"],
   ["en panne", "faulted"],
+  // Older job titles, written "Installation de Outils…" before.
+  ["Installation de {0}", "Install {0}"],
 ];

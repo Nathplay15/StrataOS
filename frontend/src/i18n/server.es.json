@@ -4116,5 +4116,6 @@
  "dégradé": "degradado",
  "reconstruction": "reconstruyendo",
  "en panne": "averiado",
- "{0} % utilisés sur {1}": "{0} % usado de {1}"
+ "{0} % utilisés sur {1}": "{0} % usado de {1}",
+ "Installation : {0}": "Instalación de {0}"
 }

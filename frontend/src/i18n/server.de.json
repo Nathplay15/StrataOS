@@ -4116,5 +4116,6 @@
  "dégradé": "herabgestuft",
  "reconstruction": "Wiederaufbau",
  "en panne": "fehlerhaft",
- "{0} % utilisés sur {1}": "{0} % belegt von {1}"
+ "{0} % utilisés sur {1}": "{0} % belegt von {1}",
+ "Installation : {0}": "{0} wird installiert"
 }

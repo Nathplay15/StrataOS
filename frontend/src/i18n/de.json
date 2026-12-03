@@ -456,7 +456,6 @@
  "Are my disks healthy?": "Sind meine Festplatten gesund?",
  "Array deleted": "Array gelöscht",
  "Array name": "Name des Arrays",
- "Arrow keys move between the icons, Enter opens. Alt+Shift+T goes to the taskbar, Ctrl+` switches between windows.": "Mit den Pfeiltasten wechseln Sie zwischen den Symbolen, Enter öffnet. Alt+Umschalt+T springt zur Taskleiste, Strg+` wechselt zwischen Fenstern.",
  "Artists": "Interpreten",
  "As installed": "Wie installiert",
  "Ask an administrator to install it.": "Bitten Sie einen Administrator, sie zu installieren.",
@@ -5904,5 +5903,6 @@
  "{0} package updated": "{0} Paket aktualisiert",
  "{0} packages updated": "{0} Pakete aktualisiert",
  "{0} was already there": "{0} bereits vorhanden",
- "{0} were already there": "{0} bereits vorhanden"
+ "{0} were already there": "{0} bereits vorhanden",
+ "Arrow keys move between the icons, Enter opens. Alt+Shift+T goes to the taskbar, Ctrl+{0} switches between windows.": "Die Pfeiltasten wechseln zwischen den Symbolen, Eingabe öffnet. Alt+Umschalt+T geht zur Taskleiste, Strg+{0} wechselt zwischen den Fenstern."
 }
