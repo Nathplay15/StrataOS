@@ -36,7 +36,7 @@ LLM=http://127.0.0.1:18456/v1
 SET=$(c GET /api/settings | py 'd["assistantUrl"]="'$LLM'"; d["assistantKey"]="sk-e2e"; d["assistantModel"]="e2e-small"; print(json.dumps(d))')
 check "older settings form accepted" "$(c PUT /api/settings -d "$SET" -o /dev/null -w '%{http_code}')" "200"
 check "it became the default provider" "$(c GET /api/assistant/providers | py 'p=d["providers"][0]; print(len(d["providers"]), p["kind"], p["url"], p["key"], p["model"], d["default"]==p["id"])')" "1 endpoint $LLM ******** e2e-small True"
-check "no key in state outside the provider" "$(vm "sudo python3 -c 'import json; s=json.load(open(\"/var/lib/strata/state.json\"))[\"settings\"]; print(repr(s.get(\"assistantKey\",\"\")), s[\"assistantProviders\"][0][\"key\"])'")" "'' sk-e2e"
+check "default provider also saved in the 0.15.5 fields (downgrade)" "$(vm "sudo python3 -c 'import json; s=json.load(open(\"/var/lib/strata/state.json\"))[\"settings\"]; print(repr(s.get(\"assistantKey\",\"\")), s[\"assistantProviders\"][0][\"key\"])'")" "'sk-e2e' sk-e2e"
 P1=$(c GET /api/assistant/providers | py 'print(d["providers"][0]["id"])')
 
 # ---- A second provider, masked keys, the model list ----

@@ -186,7 +186,7 @@ for _ in $(seq 1 15); do vm "curl -sk -o /dev/null https://localhost:7380/" && b
 check "running over HTTPS" "$(c GET /api/s3 | py 'print(d["running"], d["endpoint"].startswith("https://"))')" "True True"
 AK=$(u POST /api/me/s3/keys -d '{"name":"e2e"}')
 ALICE_A=$(echo "$AK" | py 'print(d["access"])') ALICE_S=$(echo "$AK" | py 'print(d["secret"])')
-check "secret shown once" "$(u GET /api/me/s3 | grep -c "$ALICE_S")" "0"
+check "secret shown once" "$(u GET /api/me/s3 | grep -cF -- "$ALICE_S")" "0"
 check "the user sees the bucket read-write" "$(u GET /api/me/s3 | py 'print([(b["name"], b["perm"]) for b in d["buckets"]])')" "[('photos', 'rw')]"
 AD=$(c POST /api/me/s3/keys -d '{"name":"admin e2e"}')
 ADMIN_A=$(echo "$AD" | py 'print(d["access"])') ADMIN_S=$(echo "$AD" | py 'print(d["secret"])')
