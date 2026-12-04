@@ -9,12 +9,14 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
 	"strataos/internal/ftsearch"
 	"strataos/internal/jobs"
 	"strataos/internal/store"
+	"strataos/internal/stt"
 )
 
 func (s *Server) fulltextRoutes() {
@@ -47,8 +49,15 @@ func (s *Server) fulltextRoutes() {
 			if !under(roots, h.Path) {
 				continue
 			}
+			size, mtime := h.Size, time.Unix(h.Mtime, 0)
+			if stt.IsMedia(filepath.Ext(h.Path)) {
+				// Indexed with its transcript: show the media's own size and date.
+				if fi, err := os.Stat(h.Path); err == nil {
+					size, mtime = fi.Size(), fi.ModTime()
+				}
+			}
 			out = append(out, fulltextHit{
-				Path: h.Path, Name: h.Name, Size: h.Size, ModTime: time.Unix(h.Mtime, 0),
+				Path: h.Path, Name: h.Name, Size: size, ModTime: mtime,
 				Score: h.Score, Snippet: ftsearch.Default.Snippet(h, terms),
 			})
 			if len(out) >= limit {
