@@ -26,8 +26,9 @@ export function plan(disks: Disk[], layout: Layout): StoragePlan | null {
   return { kind: "raid5", label: tr("RAID 5 on {0} disks + Btrfs: one disk can fail", n), size: (n - 1) * smallest, safe: true };
 }
 
-/** The disks the assistant may erase: free, not the system's, not removable. */
-export const freeDisks = (d: Disk[]) => d.filter((x) => x.usage === "free" && !x.system && !x.removable).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+/** The disks the assistant may erase: free, not the system's, not removable;
+ *  in the order people read them (model, serial), not the kernel's sdX. */
+export const freeDisks = (d: Disk[]) => d.filter((x) => x.usage === "free" && !x.system && !x.removable).sort((a, b) => `${a.model || a.name} ${a.serial ?? ""} ${a.name}`.localeCompare(`${b.model || b.name} ${b.serial ?? ""} ${b.name}`, undefined, { numeric: true }));
 
 /** Volume names the server accepts (storage.ValidName). */
 export const validVolumeName = (n: string) => /^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/.test(n);
