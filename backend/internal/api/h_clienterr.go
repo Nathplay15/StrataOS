@@ -7,6 +7,8 @@ import (
 	"sync"
 	"time"
 	"unicode/utf8"
+
+	"strataos/internal/sys"
 )
 
 // clientErrors limits the error reports of the interface: a page that fails
@@ -67,8 +69,8 @@ func (s *Server) clientErrorRoutes() {
 		// The path only: no query string or fragment (they may hold names).
 		page, _, _ := strings.Cut(req.Page, "?")
 		page, _, _ = strings.Cut(page, "#")
-		page = clip(page, 200)
-		msg := clip(strings.TrimSpace(req.Message), 500)
+		page = sys.OneLine(clip(page, 200))
+		msg := sys.OneLine(clip(strings.TrimSpace(req.Message), 500))
 		kind := map[string]string{"render": "render", "error": "error", "rejection": "rejection"}[req.Kind]
 		slog.Error("interface error", "user", user, "page", page, "kind", kind, "message", msg, "stack", clip(req.Stack, 4000))
 		s.store.Log("error", "interface", user, "Interface error on "+page+": "+msg)
