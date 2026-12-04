@@ -245,18 +245,25 @@ type Peer struct {
 }
 
 func (p Peer) client() *http.Client {
-	fp := p.CertFP
-	cfg := &tls.Config{InsecureSkipVerify: true, VerifyPeerCertificate: func(raw [][]byte, _ [][]*x509.Certificate) error {
+	// The NAS use self-signed certificates: the chain is not checked, the
+	// fingerprint pinned at pairing is (every pairing records one).
+	cfg := &tls.Config{InsecureSkipVerify: true, VerifyPeerCertificate: pinCheck(p.CertFP)}
+	return &http.Client{Timeout: 2 * time.Minute, Transport: &http.Transport{TLSClientConfig: cfg}}
+}
+
+// pinCheck accepts only the certificate whose SHA-256 is fp. An empty fp
+// (no pairing) accepts nothing: a token is never sent unpinned.
+func pinCheck(fp string) func([][]byte, [][]*x509.Certificate) error {
+	return func(raw [][]byte, _ [][]*x509.Certificate) error {
 		if len(raw) == 0 {
 			return fmt.Errorf("no certificate")
 		}
 		sum := sha256.Sum256(raw[0])
-		if fp != "" && subtle.ConstantTimeCompare([]byte(hex.EncodeToString(sum[:])), []byte(fp)) != 1 {
+		if fp == "" || subtle.ConstantTimeCompare([]byte(hex.EncodeToString(sum[:])), []byte(strings.ToLower(fp))) != 1 {
 			return fmt.Errorf("the other NAS presented an unexpected certificate (pair again if it was replaced)")
 		}
 		return nil
-	}}
-	return &http.Client{Timeout: 2 * time.Minute, Transport: &http.Transport{TLSClientConfig: cfg}}
+	}
 }
 
 // Call sends a JSON request to https://peer:7443/api/ha/peer/<path>.
