@@ -3,6 +3,7 @@ package plainerr
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 
 	"strataos/internal/i18n"
@@ -56,5 +57,25 @@ func TestTranslated(t *testing.T) {
 		if i18n.T("fr", m) == m {
 			t.Errorf("not translated to French: %q", m)
 		}
+	}
+}
+
+func TestOfKeepsContext(t *testing.T) {
+	raw := errors.New("open /var/lib/x: no such file or directory")
+	err := fmt.Errorf("update failed, previous version restored: %w", raw)
+	pe := Of(err)
+	if pe == nil || !strings.HasPrefix(pe.Msg, "update failed, previous version restored: A disk or file") {
+		t.Fatalf("context lost: %+v", pe)
+	}
+	if pe.Detail != err.Error() {
+		t.Fatalf("detail: %q", pe.Detail)
+	}
+	// A bare raw error is replaced whole, as before.
+	if pe := Of(raw); pe == nil || strings.Contains(pe.Msg, "/var/lib") {
+		t.Fatalf("bare: %+v", pe)
+	}
+	// %v (no wrapping): the whole text is explained, as before.
+	if pe := Of(fmt.Errorf("x: %v", raw)); pe == nil || strings.HasPrefix(pe.Msg, "x:") {
+		t.Fatalf("unwrapped: %+v", pe)
 	}
 }

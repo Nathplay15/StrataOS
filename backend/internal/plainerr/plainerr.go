@@ -93,7 +93,29 @@ func Of(err error) *Error {
 		}
 		return e
 	}
-	return Explain(err.Error())
+	pe := Explain(err.Error())
+	if pe == nil {
+		return nil
+	}
+	// Keep what StrataOS itself says before the raw failure ("update
+	// failed, previous version restored: …"): only the raw part becomes
+	// the plain sentence. The raw core is the deepest wrapped error that
+	// is still explained; its wrappers' own words are the context.
+	core := err
+	for {
+		in := errors.Unwrap(core)
+		if in == nil || Explain(in.Error()) == nil || !strings.HasSuffix(core.Error(), in.Error()) {
+			break
+		}
+		core = in
+	}
+	if core != err {
+		ctx := strings.TrimSpace(strings.TrimSuffix(strings.TrimSuffix(err.Error(), core.Error()), ": "))
+		if ctx != "" && Explain(ctx) == nil {
+			pe.Msg = ctx + ": " + pe.Msg
+		}
+	}
+	return pe
 }
 
 // Messages lists the plain sentences (tests check they are translated).
