@@ -1,6 +1,8 @@
 package sys
 
 import (
+	"fmt"
+	"math"
 	"os"
 	"os/user"
 	"strconv"
@@ -33,14 +35,17 @@ var sandbox = sync.OnceValue(func() sandboxIDs {
 	if err != nil {
 		return sandboxIDs{uid: 65534, gid: 65534, ok: true}
 	}
-	uid, _ := strconv.Atoi(u.Uid)
-	gid, _ := strconv.Atoi(u.Gid)
-	ids := sandboxIDs{uid: uint32(uid), gid: uint32(gid), ok: true}
+	uid, gid, err := AccountIDs(u)
+	if err != nil {
+		// Never root by accident: an unreadable entry falls back to nobody.
+		return sandboxIDs{uid: 65534, gid: 65534, ok: true}
+	}
+	ids := sandboxIDs{uid: uid, gid: gid, ok: true}
 	// Video acceleration: the render nodes belong to these groups.
 	for _, g := range []string{"render", "video"} {
 		if gr, err := user.LookupGroup(g); err == nil {
-			if n, err := strconv.Atoi(gr.Gid); err == nil {
-				ids.groups = append(ids.groups, uint32(n))
+			if n, err := ParseID(gr.Gid); err == nil {
+				ids.groups = append(ids.groups, n)
 			}
 		}
 	}
@@ -64,4 +69,30 @@ func SandboxOwner() (int, int) {
 		return int(ids.uid), int(ids.gid)
 	}
 	return -1, -1
+}
+
+// ParseID reads a numeric user or group id (0 to 2^32-2; 4294967295 is the
+// "no id" value of the kernel).
+func ParseID(s string) (uint32, error) {
+	n, err := strconv.ParseUint(s, 10, 32)
+	if err != nil || n == math.MaxUint32 {
+		return 0, fmt.Errorf("invalid id %q", s)
+	}
+	return uint32(n), nil
+}
+
+// AccountIDs returns the uid and gid of an unprivileged account: an id that
+// does not parse, or root's, is an error (a command meant to drop its
+// privileges must never run as root instead).
+func AccountIDs(u *user.User) (uid, gid uint32, err error) {
+	if uid, err = ParseID(u.Uid); err != nil {
+		return 0, 0, err
+	}
+	if gid, err = ParseID(u.Gid); err != nil {
+		return 0, 0, err
+	}
+	if uid == 0 || gid == 0 {
+		return 0, 0, fmt.Errorf("the account %s is privileged", u.Username)
+	}
+	return uid, gid, nil
 }

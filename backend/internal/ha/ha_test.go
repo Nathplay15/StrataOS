@@ -1,6 +1,8 @@
 package ha
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"strings"
 	"testing"
 
@@ -44,5 +46,27 @@ func TestMapPath(t *testing.T) {
 	}
 	if MapPath(MapPath("/srv/strata/volume1/Docs", m), Reverse(m)) != "/srv/strata/volume1/Docs" {
 		t.Error("reverse mapping")
+	}
+}
+
+func TestPinCheck(t *testing.T) {
+	raw := []byte("certificate bytes")
+	sum := sha256.Sum256(raw)
+	fp := hex.EncodeToString(sum[:])
+	if err := pinCheck(fp)([][]byte{raw}, nil); err != nil {
+		t.Fatalf("pinned certificate refused: %v", err)
+	}
+	if err := pinCheck(strings.ToUpper(fp))([][]byte{raw}, nil); err != nil {
+		t.Fatalf("pinned certificate (upper case) refused: %v", err)
+	}
+	if pinCheck(fp)([][]byte{[]byte("another certificate")}, nil) == nil {
+		t.Fatal("another certificate accepted")
+	}
+	// No pinned fingerprint: nothing is trusted (it used to accept anything).
+	if pinCheck("")([][]byte{raw}, nil) == nil {
+		t.Fatal("certificate accepted without a pin")
+	}
+	if pinCheck(fp)(nil, nil) == nil {
+		t.Fatal("empty chain accepted")
 	}
 }

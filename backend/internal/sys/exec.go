@@ -119,6 +119,18 @@ func RunOpts(ctx context.Context, o Opts, name string, args ...string) (string, 
 	return stdout.String(), nil
 }
 
+// OneLine makes a value typed by someone else safe to put in a log line:
+// line breaks and other control characters become spaces, so it cannot
+// start a forged entry.
+func OneLine(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r < 0x20 || r == 0x7f || r == '\u2028' || r == '\u2029' || (r >= 0x80 && r < 0xa0) {
+			return ' '
+		}
+		return r
+	}, s)
+}
+
 // Has reports whether a binary is present in PATH.
 func Has(name string) bool {
 	_, err := exec.LookPath(name)

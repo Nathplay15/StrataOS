@@ -13,6 +13,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"flag"
@@ -421,5 +422,28 @@ func setupLog(file string) {
 	if err != nil {
 		return
 	}
-	log.SetOutput(io.MultiWriter(f, os.Stderr))
+	log.SetOutput(oneLine{io.MultiWriter(f, os.Stderr)})
+}
+
+// oneLine keeps each log record on one line: a line break inside it (a file
+// name, a message from the NAS) is written as \n, so it cannot forge an entry.
+// log.Logger writes a record in a single call, ending with its own newline.
+type oneLine struct{ w io.Writer }
+
+func (o oneLine) Write(p []byte) (int, error) {
+	body, nl := p, false
+	if n := len(body); n > 0 && body[n-1] == '\n' {
+		body, nl = body[:n-1], true
+	}
+	if !bytes.ContainsAny(body, "\r\n") {
+		return o.w.Write(p)
+	}
+	out := bytes.ReplaceAll(bytes.ReplaceAll(body, []byte("\r"), []byte(`\r`)), []byte("\n"), []byte(`\n`))
+	if nl {
+		out = append(out, '\n')
+	}
+	if _, err := o.w.Write(out); err != nil {
+		return 0, err
+	}
+	return len(p), nil
 }

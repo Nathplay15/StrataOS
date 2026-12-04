@@ -339,10 +339,24 @@ func (s *Server) oidcRoutes() {
 	s.oidcAdminRoutes()
 }
 
+// clearOIDCCookie removes the flow cookie, with the attributes it was set
+// with (Secure over HTTPS).
+func clearOIDCCookie(w http.ResponseWriter, r *http.Request) {
+	http.SetCookie(w, &http.Cookie{Name: oidcCookie, Value: "", Path: "/api/login/oidc", HttpOnly: true, SameSite: http.SameSiteLaxMode,
+		Secure: cookieSecure(r), MaxAge: -1})
+}
+
+// cookieSecure tells whether the browser reached the NAS over HTTPS
+// (directly, or through the local reverse proxy), as requestOrigin does.
+func cookieSecure(r *http.Request) bool {
+	origin, err := requestOrigin(r)
+	return r.TLS != nil || err == nil && strings.HasPrefix(origin, "https:")
+}
+
 // oidcFail ends a sign-in on the sign-in page, with its message kept on
 // the server.
 func (s *Server) oidcFail(w http.ResponseWriter, r *http.Request, msg string) {
-	http.SetCookie(w, &http.Cookie{Name: oidcCookie, Value: "", Path: "/api/login/oidc", HttpOnly: true, MaxAge: -1})
+	clearOIDCCookie(w, r)
 	w.Header().Set("Cache-Control", "no-store")
 	target := "/"
 	if id := pendingOIDC.putErr(msg, time.Now()); id != "" {
@@ -408,7 +422,7 @@ func (s *Server) oidcCallback(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		s.store.Log("info", "auth", fl.linkUser, "Linked the "+p.Name+" sign-in")
-		http.SetCookie(w, &http.Cookie{Name: oidcCookie, Value: "", Path: "/api/login/oidc", HttpOnly: true, MaxAge: -1})
+		clearOIDCCookie(w, r)
 		http.Redirect(w, r, fl.next, http.StatusSeeOther)
 		return
 	}
@@ -418,7 +432,7 @@ func (s *Server) oidcCallback(w http.ResponseWriter, r *http.Request) {
 		s.guardFail(ip, "web", id.Username)
 		return
 	}
-	http.SetCookie(w, &http.Cookie{Name: oidcCookie, Value: "", Path: "/api/login/oidc", HttpOnly: true, MaxAge: -1})
+	clearOIDCCookie(w, r)
 	var blocked, idpOK bool
 	s.store.Read(func(st *store.State) {
 		if x := st.User(u.Username); x != nil {
