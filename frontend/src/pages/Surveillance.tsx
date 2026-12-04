@@ -336,16 +336,16 @@ const hm = (s: string) => new Date(s).toLocaleTimeString([], { hour: "2-digit", 
 // Plays a segment: as it is when the browser can (H.264 in MP4), else
 // converted on the fly by the NAS (H.265, MJPEG…), started at the chosen second.
 function SegmentPlayer({ base, seg }: { base: string; seg: Segment }) {
-  const info = useQuery({ queryKey: ["nvr-seg", base, seg.name], queryFn: () => api.get<SegInfo>(`${base}/${seg.name}/info${q(caps)}`), staleTime: Infinity, retry: false });
+  const info = useQuery({ queryKey: ["nvr-seg", base, seg.name], queryFn: () => api.get<SegInfo>(`${base}/${encodeURIComponent(seg.name)}/info${q(caps)}`), staleTime: Infinity, retry: false });
   const [start, setStart] = useState(0);
   const [from, setFrom] = useState(0);
   if (info.isLoading) return <Spinner />;
   const i = info.data;
-  if (!i || i.direct) return <video key={seg.name} controls autoPlay className="w-full rounded-lg bg-black" src={`${base}/${seg.name}`} />;
+  if (!i || i.direct) return <video key={seg.name} controls autoPlay className="w-full rounded-lg bg-black" src={`${base}/${encodeURIComponent(seg.name)}`} />;
   const dur = Math.max(1, Math.floor(i.duration || 0));
   return (
     <div className="space-y-2">
-      <video key={`${seg.name}-${from}`} controls autoPlay className="w-full rounded-lg bg-black" src={`${base}/${seg.name}/play${q({ ...caps, start: from ? String(from) : "" })}`} />
+      <video key={`${seg.name}-${from}`} controls autoPlay className="w-full rounded-lg bg-black" src={`${base}/${encodeURIComponent(seg.name)}/play${q({ ...caps, start: from ? String(from) : "" })}`} />
       <div className="flex flex-wrap items-center gap-3 text-[12.5px]">
         <span className="text-muted">{tr("Start at")}</span>
         <input type="range" min={0} max={dur} value={start} onChange={(e) => setStart(parseInt(e.target.value))} onMouseUp={() => setFrom(start)} onTouchEnd={() => setFrom(start)} onKeyUp={() => setFrom(start)} className="min-w-48 flex-1" />
@@ -538,10 +538,10 @@ function Recordings({ data }: { data: Data }) {
         <Card title={<span>{cam?.name} · {hm(play.start)} – {hm(play.end)}</span>} actions={<Button size="sm" variant="ghost" onClick={() => setPlay(null)}>{tr("Close")}</Button>}>
           <SegmentPlayer key={play.name} base={base} seg={play} />
           <div className="mt-3 flex flex-wrap items-end gap-3">
-            <a href={`${base}/${play.name}?download=1`}><Button size="sm" icon={<Download size={14} />}>{tr("Download the segment")}</Button></a>
+            <a href={`${base}/${encodeURIComponent(play.name)}?download=1`}><Button size="sm" icon={<Download size={14} />}>{tr("Download the segment")}</Button></a>
             <Field label={tr("Clip from (s)")}><Input className="w-24" type="number" min={0} value={clip.from} onChange={(e) => setClip({ ...clip, from: e.target.value })} /></Field>
             <Field label={tr("to (s)")}><Input className="w-24" type="number" min={1} value={clip.to} onChange={(e) => setClip({ ...clip, to: e.target.value })} /></Field>
-            <a href={`${base}/${play.name}/clip${q({ from: clip.from, to: clip.to })}`}><Button size="sm" icon={<Scissors size={14} />}>{tr("Download the clip")}</Button></a>
+            <a href={`${base}/${encodeURIComponent(play.name)}/clip${q({ from: clip.from, to: clip.to })}`}><Button size="sm" icon={<Scissors size={14} />}>{tr("Download the clip")}</Button></a>
           </div>
         </Card>
       )}
@@ -558,7 +558,7 @@ function Recordings({ data }: { data: Data }) {
                     <td>{bytes(s.size)}</td>
                     <td className="text-right whitespace-nowrap">
                       {!s.open && <IconButton title={tr("Play")} onClick={() => setPlay(s)}><Play size={14} /></IconButton>}
-                      {!s.open && <a href={`${base}/${s.name}?download=1`}><IconButton title={tr("Download")}><Download size={14} /></IconButton></a>}
+                      {!s.open && <a href={`${base}/${encodeURIComponent(s.name)}?download=1`}><IconButton title={tr("Download")}><Download size={14} /></IconButton></a>}
                     </td>
                   </tr>
                 ))}

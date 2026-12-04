@@ -935,6 +935,8 @@ func (s *Server) vmcMigratePeerRoutes() {
 			writeErr(w, err)
 			return
 		}
+		// The path, as plain text for the other NAS (ServeHTTP adds nosniff).
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		w.WriteHeader(http.StatusOK)
 		_, _ = io.WriteString(w, dst)
 	})
