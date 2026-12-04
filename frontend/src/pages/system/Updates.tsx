@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarClock, CheckCircle2, ChevronRight, Download, LifeBuoy, FlaskConical, History, Plus, RefreshCcw, Trash2, Undo2 } from "lucide-react";
 import { api } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
@@ -191,7 +191,10 @@ function ChannelCard() {
   const { confirm } = useUI();
   const { data } = useAutoUpdates();
   const ui = useUILevel();
-  const setChannel = useAction((channel: string) => api.put("/api/system/updates/channel", { channel }), { success: tr("Update channel changed") });
+  const qc = useQueryClient();
+  // The channel is saved at once; the package lists are refreshed by a task
+  // after it: the card shows the new channel without waiting for that task.
+  const setChannel = useAction((channel: string) => api.put("/api/system/updates/channel", { channel }), { success: tr("Update channel changed"), onDone: () => qc.invalidateQueries({ queryKey: ["updates-auto"] }) });
   const downgrade = useAction((version: string) => api.post("/api/system/updates/downgrade", { version }));
   if (!data || (simpleMode(ui) && data.channel === "stable" && !data.beta)) return null;
   const choose = async (ch: "stable" | "beta") => {
