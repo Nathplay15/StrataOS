@@ -377,7 +377,6 @@
  "Also its host name": "同时修改其主机名",
  "Also remove two-factor authentication (lost phone)": "同时移除双重验证（手机丢失）",
  "Also remove two-factor authentication and passkeys (lost phone or key)": "同时移除双重验证和通行密钥（手机或密钥丢失）",
- "Also the beta and release-candidate versions": "同时包括测试版和候选发布版",
  "Also wait while someone uses the NAS": "有人使用 NAS 时也等待",
  "Also wipe filesystem signatures (irreversible)": "同时擦除文件系统签名（不可恢复）",
  "Always": "始终",
@@ -558,7 +557,6 @@
  "Besides openid; default: profile, email": "除 openid 外；默认：profile、email",
  "Best matches": "最佳匹配",
  "Beta": "测试版",
- "Beta channel: pre-release versions are installed as soon as they are published. They may have bugs; keep backups.": "测试版通道：预发布版本一经发布就会安装。它们可能存在缺陷，请保留备份。",
  "Beta versions bring new features before everyone else, but they may have bugs, and an update may need a manual fix. Keep backups of your data, and don't use the beta channel on a NAS you can't afford to lose for a while.": "测试版会比所有人更早获得新功能，但可能存在缺陷，更新时也可能需要手动修复。请备份您的数据，并且不要在一段时间内离不开的 NAS 上使用测试版通道。",
  "Bidirectional (beta)": "双向（测试版）",
  "BitTorrent client with a web interface.": "带网页界面的 BitTorrent 客户端。",
@@ -1553,7 +1551,6 @@
  "Filter the traffic reaching the NAS": "过滤到达 NAS 的流量",
  "Filter…": "筛选…",
  "Final copy and boot loader — do not power off": "最终复制和引导加载程序——请勿关闭 NAS 电源",
- "Final versions only (recommended)": "仅正式版（推荐）",
  "Find identical files and free the space they waste": "查找相同的文件并释放它们浪费的空间",
  "Find the chat": "查找会话",
  "Finish": "完成",
@@ -5914,5 +5911,9 @@
  "{0} RAID array": "{0} 个 RAID 阵列",
  "{0} RAID arrays": "{0} 个 RAID 阵列",
  "{0} ZFS pool": "{0} 个 ZFS 存储池",
- "{0} ZFS pools": "{0} 个 ZFS 存储池"
+ "{0} ZFS pools": "{0} 个 ZFS 存储池",
+ "Stable (recommended)": "稳定版（推荐）",
+ "Beta (early versions, may have bugs)": "测试版（抢先体验，可能有错误）",
+ "Which versions of StrataOS this NAS installs.": "此 NAS 安装哪些 StrataOS 版本。",
+ "You get early versions as soon as they are published. They may have bugs: keep backups. If you go back to Stable later, the NAS keeps its beta version until a newer stable version comes out.": "新版本一发布您就会收到。它们可能有错误：请保留备份。如果以后改回稳定版，NAS 会保留其测试版，直到更新的稳定版发布。"
 }

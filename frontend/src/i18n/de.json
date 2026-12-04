@@ -377,7 +377,6 @@
  "Also its host name": "Auch sein Hostname",
  "Also remove two-factor authentication (lost phone)": "Auch die Zwei-Faktor-Authentifizierung entfernen (Telefon verloren)",
  "Also remove two-factor authentication and passkeys (lost phone or key)": "Zusätzlich Zwei-Faktor-Authentifizierung und Passkeys entfernen (Smartphone oder Schlüssel verloren)",
- "Also the beta and release-candidate versions": "Auch die Beta- und Release-Candidate-Versionen",
  "Also wait while someone uses the NAS": "Auch warten, während jemand das NAS nutzt",
  "Also wipe filesystem signatures (irreversible)": "Auch Dateisystemsignaturen löschen (nicht umkehrbar)",
  "Always": "Immer",
@@ -558,7 +557,6 @@
  "Besides openid; default: profile, email": "Zusätzlich zu openid; Standard: profile, email",
  "Best matches": "Beste Treffer",
  "Beta": "Beta",
- "Beta channel: pre-release versions are installed as soon as they are published. They may have bugs; keep backups.": "Beta-Kanal: Vorabversionen werden installiert, sobald sie veröffentlicht werden. Sie können Fehler enthalten; behalten Sie Sicherungen.",
  "Beta versions bring new features before everyone else, but they may have bugs, and an update may need a manual fix. Keep backups of your data, and don't use the beta channel on a NAS you can't afford to lose for a while.": "Beta-Versionen bringen neue Funktionen vor allen anderen, können aber Fehler enthalten, und ein Update kann eine manuelle Korrektur erfordern. Behalten Sie Sicherungen Ihrer Daten und verwenden Sie den Beta-Kanal nicht auf einem NAS, auf das Sie eine Zeit lang nicht verzichten können.",
  "Bidirectional (beta)": "Bidirektional (Beta)",
  "BitTorrent client with a web interface.": "BitTorrent-Client mit Weboberfläche.",
@@ -1553,7 +1551,6 @@
  "Filter the traffic reaching the NAS": "Datenverkehr zum NAS filtern",
  "Filter…": "Filtern…",
  "Final copy and boot loader — do not power off": "Letzte Kopie und Bootloader – NAS nicht ausschalten",
- "Final versions only (recommended)": "Nur finale Versionen (empfohlen)",
  "Find identical files and free the space they waste": "Identische Dateien finden und den verschwendeten Speicherplatz freigeben",
  "Find the chat": "Chat suchen",
  "Finish": "Fertigstellen",
@@ -5914,5 +5911,9 @@
  "{0} RAID array": "{0} RAID-Verbund",
  "{0} RAID arrays": "{0} RAID-Verbünde",
  "{0} ZFS pool": "{0} ZFS-Pool",
- "{0} ZFS pools": "{0} ZFS-Pools"
+ "{0} ZFS pools": "{0} ZFS-Pools",
+ "Stable (recommended)": "Stabil (empfohlen)",
+ "Beta (early versions, may have bugs)": "Beta (frühe Versionen, kann Fehler enthalten)",
+ "Which versions of StrataOS this NAS installs.": "Welche StrataOS-Versionen dieses NAS installiert.",
+ "You get early versions as soon as they are published. They may have bugs: keep backups. If you go back to Stable later, the NAS keeps its beta version until a newer stable version comes out.": "Sie erhalten neue Versionen, sobald sie veröffentlicht werden. Sie können Fehler enthalten: Behalten Sie Sicherungen. Wenn Sie später zu Stabil zurückkehren, behält das NAS seine Beta-Version, bis eine neuere stabile Version erscheint."
 }

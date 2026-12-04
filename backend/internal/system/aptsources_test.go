@@ -1,6 +1,8 @@
 package system
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -35,6 +37,71 @@ func TestBetaSources(t *testing.T) {
 		if out, err := BetaSourcesFor(bad); err == nil {
 			t.Errorf("accepted %q:\n%s", bad, out)
 		}
+	}
+}
+
+// Switching to beta and back: the beta file is written beside the package's
+// own sources (same repository, same signing key, suite testing) and
+// removed again; the package's file, a dpkg conffile, is never changed.
+func TestSetChannelRoundTrip(t *testing.T) {
+	dir := t.TempDir()
+	oldMain, oldBeta := StrataSources, BetaSources
+	StrataSources, BetaSources = filepath.Join(dir, "strataos.sources"), filepath.Join(dir, "strataos-beta.sources")
+	defer func() { StrataSources, BetaSources = oldMain, oldBeta }()
+
+	if err := SetChannel("beta"); err == nil || !strings.Contains(err.Error(), "no StrataOS update repository") {
+		t.Fatalf("beta without the package's sources: %v", err)
+	}
+	if err := os.WriteFile(StrataSources, []byte(strataSources), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if Channel() != "stable" {
+		t.Fatalf("channel %q at first", Channel())
+	}
+	if err := SetChannel("beta"); err != nil {
+		t.Fatal(err)
+	}
+	if Channel() != "beta" {
+		t.Fatalf("channel %q after beta", Channel())
+	}
+	b, err := os.ReadFile(BetaSources)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Suites: testing\n", "Signed-By: /usr/share/keyrings/strataos-archive.gpg\n", "URIs: https://nathplay15.github.io/StrataOS/apt\n"} {
+		if !strings.Contains(string(b), want) {
+			t.Errorf("beta sources lack %q:\n%s", want, b)
+		}
+	}
+	if fi, _ := os.Stat(BetaSources); fi.Mode().Perm() != 0o644 {
+		t.Errorf("beta sources mode %v (apt reads them as _apt)", fi.Mode().Perm())
+	}
+	// Choosing beta again rewrites the same file.
+	if err := SetChannel("beta"); err != nil {
+		t.Fatal(err)
+	}
+	if err := SetChannel("stable"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(BetaSources); !os.IsNotExist(err) {
+		t.Errorf("beta sources still there: %v", err)
+	}
+	if Channel() != "stable" {
+		t.Fatalf("channel %q after stable", Channel())
+	}
+	// Stable twice is fine; the package's sources are untouched.
+	if err := SetChannel("stable"); err != nil {
+		t.Fatal(err)
+	}
+	if m, _ := os.ReadFile(StrataSources); string(m) != strataSources {
+		t.Errorf("package sources changed:\n%s", m)
+	}
+	if err := SetChannel("nightly"); err == nil {
+		t.Error("unknown channel accepted")
+	}
+	matches, _ := filepath.Glob(filepath.Join(dir, "*"))
+	if len(matches) != 1 {
+		t.Errorf("files left: %v", matches)
 	}
 }
 

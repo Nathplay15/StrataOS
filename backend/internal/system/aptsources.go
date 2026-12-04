@@ -14,14 +14,21 @@ import (
 	"strataos/internal/sys"
 )
 
-const (
+// Variables for the tests only.
+var (
 	// StrataSources is the repository of the package (a dpkg conffile, never
-	// edited: dpkg would ask about it at each update).
+	// edited: dpkg would ask about it at each update, and an unattended
+	// update would keep the old file and miss a changed repository).
 	StrataSources = "/etc/apt/sources.list.d/strataos.sources"
-	// BetaSources adds the "testing" suite of the same repository. StrataOS
-	// writes and removes it (Updates → Update channel); with both files, apt
-	// takes the newest version of either suite, and testing holds every release.
+	// BetaSources adds the "testing" suite of the same repository, with the
+	// same signing key. StrataOS writes and removes it (Updates → Update
+	// channel); with both files, apt takes the newest version of either
+	// suite, and testing holds every release. Removing it never downgrades:
+	// apt keeps an installed beta until stable has a newer version.
 	BetaSources = "/etc/apt/sources.list.d/strataos-beta.sources"
+)
+
+const (
 	// SecurityDir holds the sources and package lists of the security-only
 	// updates, apart from the system ones (readable by apt's _apt user).
 	SecurityDir = "/var/cache/strata-apt-security"

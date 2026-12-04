@@ -37,6 +37,8 @@ check "channel change audited" "$(c GET /api/system/events | py 'print(any(e["me
 
 check "back to the stable channel" "$(job "$(c PUT /api/system/updates/channel -d '{"channel":"stable"}')")" "success"
 check "beta sources removed" "$(vm "test -e /etc/apt/sources.list.d/strataos-beta.sources && echo present || echo gone")" "gone"
+check "package sources as before (stable, same key)" "$(vm "grep -E '^(Suites|Signed-By):' $SRC | tr '\n' ' '")" "Suites: stable Signed-By: $R/packaging/keys/strataos-archive.gpg"
+check "channel back to stable" "$(c GET /api/system/updates/auto | py 'print(d["channel"])')" "stable"
 check "stable offers the final release again" "$(c GET /api/system/updates/strata | py 'print(d["candidate"])')" "98.0.0"
 check "no downgrade from a final release" "$(c POST /api/system/updates/downgrade -d '{"version":"98.0.0"}')" "not the latest stable version older"
 check "downgrade only to a final version" "$(c POST /api/system/updates/downgrade -d '{"version":"1.0.0;id"}')" "invalid version"

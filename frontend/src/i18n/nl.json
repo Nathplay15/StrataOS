@@ -377,7 +377,6 @@
  "Also its host name": "Ook de hostnaam",
  "Also remove two-factor authentication (lost phone)": "Ook de tweestapsverificatie verwijderen (telefoon kwijt)",
  "Also remove two-factor authentication and passkeys (lost phone or key)": "Ook tweestapsverificatie en passkeys verwijderen (telefoon of sleutel kwijt)",
- "Also the beta and release-candidate versions": "Ook de bèta- en release-candidate-versies",
  "Also wait while someone uses the NAS": "Ook wachten als iemand de NAS gebruikt",
  "Also wipe filesystem signatures (irreversible)": "Ook de bestandssysteemsignaturen wissen (onomkeerbaar)",
  "Always": "Altijd",
@@ -558,7 +557,6 @@
  "Besides openid; default: profile, email": "Naast openid; standaard: profile, email",
  "Best matches": "Beste overeenkomsten",
  "Beta": "Bèta",
- "Beta channel: pre-release versions are installed as soon as they are published. They may have bugs; keep backups.": "Bètakanaal: voorlopige versies worden geïnstalleerd zodra ze zijn gepubliceerd. Ze kunnen bugs bevatten; bewaar back-ups.",
  "Beta versions bring new features before everyone else, but they may have bugs, and an update may need a manual fix. Keep backups of your data, and don't use the beta channel on a NAS you can't afford to lose for a while.": "Bètaversies brengen nieuwe functies vóór iedereen, maar ze kunnen bugs bevatten en een update kan een handmatige correctie vereisen. Bewaar back-ups van uw gegevens en gebruik het bètakanaal niet op een NAS die u een tijd niet kunt missen.",
  "Bidirectional (beta)": "Bidirectioneel (bèta)",
  "BitTorrent client with a web interface.": "BitTorrent-client met een webinterface.",
@@ -1553,7 +1551,6 @@
  "Filter the traffic reaching the NAS": "Het verkeer naar de NAS filteren",
  "Filter…": "Filteren…",
  "Final copy and boot loader — do not power off": "Laatste kopie en bootloader — schakel de NAS niet uit",
- "Final versions only (recommended)": "Alleen definitieve versies (aanbevolen)",
  "Find identical files and free the space they waste": "Identieke bestanden zoeken en de verspilde ruimte vrijmaken",
  "Find the chat": "Gesprek zoeken",
  "Finish": "Voltooien",
@@ -5914,5 +5911,9 @@
  "{0} RAID array": "{0} RAID-array",
  "{0} RAID arrays": "{0} RAID-arrays",
  "{0} ZFS pool": "{0} ZFS-pool",
- "{0} ZFS pools": "{0} ZFS-pools"
+ "{0} ZFS pools": "{0} ZFS-pools",
+ "Stable (recommended)": "Stabiel (aanbevolen)",
+ "Beta (early versions, may have bugs)": "Bèta (vroege versies, kunnen fouten bevatten)",
+ "Which versions of StrataOS this NAS installs.": "Welke StrataOS-versies deze NAS installeert.",
+ "You get early versions as soon as they are published. They may have bugs: keep backups. If you go back to Stable later, the NAS keeps its beta version until a newer stable version comes out.": "U krijgt nieuwe versies zodra ze verschijnen. Ze kunnen fouten bevatten: bewaar back-ups. Als u later teruggaat naar Stabiel, houdt de NAS zijn bètaversie tot er een nieuwere stabiele versie uitkomt."
 }

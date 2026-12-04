@@ -5,7 +5,7 @@ import { api } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
 import { Badge, Button, Card, Empty, ErrorBox, Field, Notice, PageHeader, Select, Spinner, Switch, useUI } from "../../components/ui";
 import { cx, dateTime } from "../../lib/format";
-import { useUILevel } from "../../lib/uilevel";
+import { simpleMode, useUILevel } from "../../lib/uilevel";
 import { locale, tr, trn } from "../../lib/i18n";
 import { RPiKernelCard } from "./RPiKernel";
 import { DistUpgradeCard } from "./DistUpgrade";
@@ -185,12 +185,15 @@ function useAutoUpdates() {
   return useQuery({ queryKey: ["updates-auto"], queryFn: () => api.get<AutoData>("/api/system/updates/auto") });
 }
 
+/** Stable or beta versions of StrataOS. An expert choice: hidden in simple
+ *  mode, unless this NAS already uses or runs a beta version. */
 function ChannelCard() {
   const { confirm } = useUI();
   const { data } = useAutoUpdates();
+  const ui = useUILevel();
   const setChannel = useAction((channel: string) => api.put("/api/system/updates/channel", { channel }), { success: tr("Update channel changed") });
   const downgrade = useAction((version: string) => api.post("/api/system/updates/downgrade", { version }));
-  if (!data) return null;
+  if (!data || (simpleMode(ui) && data.channel === "stable" && !data.beta)) return null;
   const choose = async (ch: "stable" | "beta") => {
     if (ch === data.channel) return;
     if (ch === "beta" && !(await confirm({ title: tr("Switch to the beta channel?"), text: tr("Beta versions bring new features before everyone else, but they may have bugs, and an update may need a manual fix. Keep backups of your data, and don't use the beta channel on a NAS you can't afford to lose for a while."), confirm: tr("Use beta versions"), danger: true }))) return;
@@ -203,15 +206,15 @@ function ChannelCard() {
         <div className="text-muted text-[13px]">{tr("No StrataOS repository configured: updates are installed by uploading a new .deb package.")}</div>
       ) : (
         <div className="space-y-3">
-          <div className="flex gap-2">
+          <div className="text-muted text-[13px]">{tr("Which versions of StrataOS this NAS installs.")}</div>
+          <div className="flex gap-2" role="radiogroup" aria-label={tr("Update channel")}>
             {(["stable", "beta"] as const).map((ch) => (
-              <button key={ch} disabled={setChannel.isPending} onClick={() => choose(ch)} className={`flex-1 rounded-xl border px-3 py-2 text-left text-[13px] ${data.channel === ch ? "border-accent bg-accent-soft" : "border-line"}`}>
-                <div className="font-semibold">{ch === "stable" ? tr("Stable") : tr("Beta")}</div>
-                <div className="text-muted text-[12px]">{ch === "stable" ? tr("Final versions only (recommended)") : tr("Also the beta and release-candidate versions")}</div>
+              <button key={ch} type="button" role="radio" aria-checked={data.channel === ch} disabled={setChannel.isPending} onClick={() => choose(ch)} className={`flex-1 rounded-xl border px-3 py-2 text-left text-[13px] ${data.channel === ch ? "border-accent bg-accent-soft" : "border-line"}`}>
+                <div className="font-semibold">{ch === "stable" ? tr("Stable (recommended)") : tr("Beta (early versions, may have bugs)")}</div>
               </button>
             ))}
           </div>
-          {data.channel === "beta" && <Notice tone="warn">{tr("Beta channel: pre-release versions are installed as soon as they are published. They may have bugs; keep backups.")}</Notice>}
+          {data.channel === "beta" && <Notice tone="warn">{tr("You get early versions as soon as they are published. They may have bugs: keep backups. If you go back to Stable later, the NAS keeps its beta version until a newer stable version comes out.")}</Notice>}
           {data.channel === "stable" && data.beta && (
             <Notice>
               <div>{tr("StrataOS {0} is a beta version. It stays installed until a stable version newer than it is published.", data.installed)}</div>
