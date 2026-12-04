@@ -772,16 +772,16 @@ type CloudSync struct {
 	Direction  string            `json:"direction"`  // upload | download | bisync
 	// Encrypted turns on client-side encryption (rclone crypt): nothing leaves
 	// the NAS readable, the cloud never sees file names or contents.
-	Encrypted bool     `json:"encrypted,omitempty"`
-	Mirror    bool     `json:"mirror"` // one-way: also delete what was deleted at the source
+	Encrypted bool `json:"encrypted,omitempty"`
+	Mirror    bool `json:"mirror"` // one-way: also delete what was deleted at the source
 	// Import: a copy from the cloud made by the migration assistant (0.16,
 	// Dropbox): download only, files already on the NAS are never replaced,
 	// nothing is deleted, and running it again resumes where it stopped.
-	Import bool `json:"import,omitempty"`
-	Excludes  []string `json:"excludes,omitempty"`
-	BWLimit   string   `json:"bwLimit,omitempty"` // e.g. 10M
-	Cron      string   `json:"cron"`
-	Enabled   bool     `json:"enabled"`
+	Import   bool     `json:"import,omitempty"`
+	Excludes []string `json:"excludes,omitempty"`
+	BWLimit  string   `json:"bwLimit,omitempty"` // e.g. 10M
+	Cron     string   `json:"cron"`
+	Enabled  bool     `json:"enabled"`
 	// Synced is set once a two-way sync has been initialised (rclone bisync --resync).
 	Synced    bool          `json:"synced,omitempty"`
 	CreatedAt time.Time     `json:"createdAt"`
