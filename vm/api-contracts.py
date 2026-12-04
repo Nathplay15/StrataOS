@@ -23,8 +23,8 @@ import os
 import re
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
-from http.cookiejar import MozillaCookieJar
 
 # Answered by another program behind the NAS, not by StrataOS.
 FOREIGN = ("/api/media/music/proxy/",)
@@ -180,15 +180,30 @@ def main():
     with open(contracts) as f:
         c = json.load(f)
     checker = Checker(c["defs"])
-    jar = MozillaCookieJar(jar_path)
+    # The cookies of curl's jar sent as they are (http.cookiejar would not
+    # send a cookie of "localhost", for which it wants a dotted domain).
+    cookies = []
     try:
-        jar.load(ignore_discard=True, ignore_expires=True)
-    except (OSError, ValueError):
+        with open(jar_path) as f:
+            for line in f:
+                if line.startswith("#HttpOnly_"):
+                    line = line[len("#HttpOnly_"):]
+                elif line.startswith("#") or not line.strip():
+                    continue
+                parts = line.rstrip("\n").split("\t")
+                if len(parts) == 7:
+                    cookies.append(f"{parts[5]}={parts[6]}")
+    except OSError:
         pass  # no session: the routes for visitors only
-    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
+    headers = {"X-Strata": "1", "Accept": "application/json"}
+    if cookies:
+        headers["Cookie"] = "; ".join(cookies)
+    opener = urllib.request.build_opener()
 
     def get(url):
-        req = urllib.request.Request(base + url, headers={"X-Strata": "1", "Accept": "application/json"})
+        # A sample may hold spaces or other characters a URL cannot.
+        safe = urllib.parse.quote(url, safe="/?=&:%+,;@!*'()~")
+        req = urllib.request.Request(base + safe, headers=headers)
         try:
             with opener.open(req, timeout=60) as r:
                 return r.status, r.read()

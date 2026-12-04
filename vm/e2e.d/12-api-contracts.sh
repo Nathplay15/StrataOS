@@ -8,7 +8,7 @@
 # through the samples below, taken from what the suite created.
 section "API contracts (NAS with data)"
 P=/srv/strata/main/Photos
-FILE=$(c GET "/api/files?path=$P" | py 'print([e["path"] for e in d.get("entries", d if isinstance(d, list) else []) if not e.get("dir") and not e.get("isDir")][0])' 2>/dev/null)
+FILE=$(c GET "/api/files?path=$P" | py 'f = [e["path"] for e in d["entries"] if not e["dir"]]; print(([x for x in f if x.endswith(".txt")] + f)[0])' 2>/dev/null)
 first() { c GET "$1" | py "x = d if isinstance(d, list) else d.get('$2', []); print(x[0]['$3'] if x else '')" 2>/dev/null; }
 VOL=$(c GET /api/storage/volumes | py 'print([v["id"] for v in d if v["name"]=="fast"][0])' 2>/dev/null)
 DISK=$(c GET /api/storage/disks | py 'print([x["path"] for x in d if x["serial"]=="STRATA-HDD-1"][0])' 2>/dev/null)
