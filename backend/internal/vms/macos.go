@@ -29,6 +29,8 @@ import (
 type MacOSVersion struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
+	// Supported: this NAS can run it (x86-64 with KVM).
+	Supported bool `json:"supported"`
 	// osrecovery.apple.com parameters and the QEMU CPU that macOS accepts.
 	bid    string // board-id of a real Mac shipped with that release
 	osType string // default (oldest for the board) or latest
@@ -62,6 +64,7 @@ func MacOSVersions() []MacOSVersion {
 	list := macosVersions()
 	supported := runtime.GOARCH == "amd64" && KVM()
 	for i := range list {
+		list[i].Supported = supported
 		if !supported {
 			list[i].Name += " (unavailable on this NAS)"
 		}

@@ -63,8 +63,12 @@ func (s *Server) dockerRoutes() {
 			return map[string]any{"available": false, "error": err.Error()}, nil
 		}
 		_ = s.docker.Call(ctx, "GET", "/version", nil, nil, &version)
-		_ = s.docker.Call(ctx, "GET", "/system/df", nil, nil, &df)
-		return map[string]any{"available": true, "info": info, "version": version, "df": df, "compose": composeAvailable()}, nil
+		out := map[string]any{"available": true, "info": info, "version": version, "compose": composeAvailable()}
+		// The disk usage only when Docker gave it (not its error message).
+		if err := s.docker.Call(ctx, "GET", "/system/df", nil, nil, &df); err == nil {
+			out["df"] = df
+		}
+		return out, nil
 	})
 
 	// ---- Containers ----

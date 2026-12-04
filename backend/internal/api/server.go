@@ -287,6 +287,15 @@ func writeErrLang(w http.ResponseWriter, err error, lang string) {
 	writeJSON(w, status, body)
 }
 
+// nonNil sends an empty list instead of null: the pages read the lists of an
+// answer without checking (vm/e2e.d/12-api-contracts.sh checks them).
+func nonNil[T any](s []T) []T {
+	if s == nil {
+		return []T{}
+	}
+	return s
+}
+
 func decode(r *http.Request, v any) error {
 	if err := json.NewDecoder(r.Body).Decode(v); err != nil && err != io.EOF {
 		return badRequest("invalid JSON body: " + err.Error())

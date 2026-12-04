@@ -543,6 +543,13 @@ func (s *Server) mediaRoutes() {
 	s.user("GET /api/media/night", func(r *http.Request) (any, error) {
 		var n store.NightMode
 		s.store.Read(func(st *store.State) { n = st.Media.Night })
+		// Never set: the values a first save would take.
+		if n.MaxVolume == 0 {
+			n.MaxVolume = 30
+		}
+		if n.Brightness == 0 {
+			n.Brightness = 80
+		}
 		return n, nil
 	})
 	s.admin("PUT /api/media/night", func(r *http.Request) (any, error) {

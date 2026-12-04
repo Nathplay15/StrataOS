@@ -317,7 +317,7 @@ func (s *Server) energyRoutes() {
 				}
 			}
 		}
-		return map[string]any{"now": now, "history": s.hist.Power()}, nil
+		return map[string]any{"now": now, "history": nonNil(s.hist.Power())}, nil
 	})
 
 	s.admin("GET /api/energy", func(r *http.Request) (any, error) {
@@ -346,8 +346,14 @@ func (s *Server) energyRoutes() {
 		if nics == nil {
 			nics = []energy.NIC{}
 		}
+		// The lists always sent (the stored settings leave them out when empty).
+		view := struct {
+			store.Energy
+			Devices []store.WakeDevice `json:"devices"`
+			Rules   []energy.PowerRule `json:"rules"`
+		}{c, c.Devices, c.Rules}
 		out := map[string]any{
-			"config": c, "disks": disks, "hdparm": sys.Has("hdparm"),
+			"config": view, "disks": disks, "hdparm": sys.Has("hdparm"),
 			"governor": gov, "governors": govs, "rtcWake": energy.RTCWakeSupported(),
 			"nics": nics,
 		}

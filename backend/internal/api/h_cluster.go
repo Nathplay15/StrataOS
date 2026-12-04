@@ -167,7 +167,7 @@ func (s *Server) clusterRoutes() {
 			Error  string           `json:"error,omitempty"`
 			Info   *clusterPeerInfo `json:"info,omitempty"`
 		}
-		out := map[string]any{"hostname": host, "networks": cluster.Networks(addrs), "addresses": addrs, "cephInstalled": ceph.Installed()}
+		out := map[string]any{"hostname": host, "networks": nonNil(cluster.Networks(addrs)), "addresses": nonNil(addrs), "cephInstalled": ceph.Installed()}
 		if err := cluster.ValidDaemonName(host); err != nil {
 			out["nameProblem"] = err.Error()
 		}

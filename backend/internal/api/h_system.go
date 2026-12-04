@@ -162,11 +162,13 @@ func (s *Server) systemRoutes() {
 		var cfg *network.Config
 		s.store.Read(func(st *store.State) { cfg = st.Network })
 		if cfg == nil {
-			cfg = &network.Config{Interfaces: []network.Iface{}, Bonds: []network.Bond{}, VLANs: []network.VLAN{}}
+			cfg = &network.Config{Interfaces: []network.Iface{}, Bonds: []network.Bond{}, VLANs: []network.VLAN{}, Bridges: []network.Bridge{}}
 		} else {
 			// A copy: the WiFi passwords are secrets and are masked here.
 			cp := *cfg
 			cp.WiFi = slices.Clone(cfg.WiFi)
+			// A configuration saved before a kind of link existed lacks its list.
+			cp.Interfaces, cp.Bonds, cp.Bridges, cp.VLANs = nonNil(cp.Interfaces), nonNil(cp.Bonds), nonNil(cp.Bridges), nonNil(cp.VLANs)
 			maskWiFi(&cp)
 			cfg = &cp
 		}
@@ -323,8 +325,10 @@ func (s *Server) systemRoutes() {
 		s.store.Read(func(st *store.State) { auto = st.AdminLang() })
 		return struct {
 			store.Settings
+			// Always sent (the form's field), masked when set.
+			SMTPPassword   string `json:"smtpPassword"`
 			NotifyLangAuto string `json:"notifyLangAuto"`
-		}{set, auto}, nil
+		}{set, set.SMTPPassword, auto}, nil
 	})
 	s.admin("PUT /api/settings", func(r *http.Request) (any, error) {
 		var req store.Settings

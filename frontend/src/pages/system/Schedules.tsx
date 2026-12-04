@@ -136,11 +136,12 @@ function TaskModal({ initial, targets, onClose }: { initial: Schedule | null; ta
   const shares = useQuery({ queryKey: ["shares"], queryFn: () => api.get<{ name: string; path: string }[]>("/api/shares"), enabled: s.type === "antivirus" });
   const pathOptions: ScheduleTarget[] = [{ kind: "path", value: "all", label: tr("All storage") }, ...(shares.data ?? []).map((x) => ({ kind: "path" as const, value: x.path, label: tr("Share {0}", x.name) }))];
   // Action targets: the VMs, LXC containers and Docker containers of the NAS.
-  const vms = useQuery({ queryKey: ["vms"], queryFn: () => api.get<{ name: string }[]>("/api/vms"), enabled: s.type === "action" && s.targetKind === "vm" });
-  const lxcs = useQuery({ queryKey: ["lxc"], queryFn: () => api.get<{ name: string }[]>("/api/lxc"), enabled: s.type === "action" && s.targetKind === "lxc" });
+  // The same answers (and cache keys) as the Routines page: lists inside an object.
+  const vms = useQuery({ queryKey: ["vms"], queryFn: () => api.get<{ vms: { name: string }[] }>("/api/vms"), enabled: s.type === "action" && s.targetKind === "vm" });
+  const lxcs = useQuery({ queryKey: ["lxc"], queryFn: () => api.get<{ containers: { name: string }[] }>("/api/lxc"), enabled: s.type === "action" && s.targetKind === "lxc" });
   const containers = useQuery({ queryKey: ["docker-containers"], queryFn: () => api.get<{ Names: string[]; Id: string }[]>("/api/docker/containers"), enabled: s.type === "action" && s.targetKind === "docker" });
-  const actionOptions: string[] = s.targetKind === "vm" ? (vms.data ?? []).map((v) => v.name)
-    : s.targetKind === "lxc" ? (lxcs.data ?? []).map((x) => x.name)
+  const actionOptions: string[] = s.targetKind === "vm" ? (vms.data?.vms ?? []).map((v) => v.name)
+    : s.targetKind === "lxc" ? (lxcs.data?.containers ?? []).map((x) => x.name)
     : (containers.data ?? []).map((c) => c.Names[0]?.replace(/^\//, "") ?? c.Id.slice(0, 12));
   const options = s.type === "snapshot" ? targets.snapshot : s.type === "scrub" ? targets.scrub : s.type === "appupdate" ? stackOptions : s.type === "antivirus" ? pathOptions : [];
   const current = options.find((o) => o.kind === s.targetKind && o.value === s.target);

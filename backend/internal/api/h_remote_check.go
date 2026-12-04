@@ -329,7 +329,7 @@ func (s *Server) remoteCheckRoutes() {
 	})))
 
 	s.admin("GET /api/remote/assistant", func(r *http.Request) (any, error) {
-		var goals []string
+		goals := []string{}
 		for _, g := range strings.Split(r.URL.Query().Get("goals"), ",") {
 			for _, k := range gate.Goals {
 				if g == k {

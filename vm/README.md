@@ -51,6 +51,8 @@ Variables: `VM_MEM` (4096 MiB), `VM_CPUS` (4), `VM_CPU` (QEMU CPU, `host`), `VM_
 
 The output is written to `vm/last-test.log`. The test credentials (administrator `admin`) are defined at the top of the script.
 
+**API contracts.** `frontend/scripts/api-contracts.mjs` reads, with the TypeScript checker, the type every page reads each GET answer with (`make frontend` writes it to `dist/api-contracts.json`); `vm/api-contracts.py` checks live answers against it: required fields present, lists and objects never `null`, the right primitive types. The suite walks every GET route as an administrator and as a plain user on the fresh NAS (right after the setup) and on the NAS with data (`vm/e2e.d/12-api-contracts.sh`, also in the smoke subset). Without a VM, `vm/api-contracts-local.sh <strata binary> dist/api-contracts.json` runs the server as the current user in its own network namespace and walks a fresh NAS in about 10 seconds (CI's checks job). `CONTRACTS_VERBOSE=1` also lists the routes that did not answer 200.
+
 Handy options for manual testing: `VM_DETACH="2 5" ./vm/vm.sh start` boots without disks 2 and 5; `./vm/vm.sh replace-disk 2` (VM stopped) replaces disk 2 with a blank one.
 
 ## Testing the installation ISO

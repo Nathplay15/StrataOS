@@ -13,17 +13,17 @@ type Remote struct {
 // Tailscale holds the options StrataOS applies with "tailscale set" (the
 // sign-in itself lives in tailscaled).
 type Tailscale struct {
-	AdvertiseLAN bool   `json:"advertiseLan,omitempty"`
-	Routes       string `json:"routes,omitempty"` // comma-separated networks offered to the tailnet
-	ExitNode     bool   `json:"exitNode,omitempty"`
-	AcceptRoutes bool   `json:"acceptRoutes,omitempty"`
-	SSH          bool   `json:"ssh,omitempty"`
+	AdvertiseLAN bool   `json:"advertiseLan"`
+	Routes       string `json:"routes"` // comma-separated networks offered to the tailnet
+	ExitNode     bool   `json:"exitNode"`
+	AcceptRoutes bool   `json:"acceptRoutes"`
+	SSH          bool   `json:"ssh"`
 }
 
 // CloudflareTunnel runs cloudflared with the token of a tunnel created in the
 // Cloudflare dashboard.
 type CloudflareTunnel struct {
-	Enabled  bool   `json:"enabled,omitempty"`
+	Enabled  bool   `json:"enabled"`
 	Token    string `json:"token,omitempty"`
 	TunnelID string `json:"tunnelId,omitempty"`
 }

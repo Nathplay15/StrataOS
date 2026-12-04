@@ -285,7 +285,8 @@ func (s *Server) vmClusterRoutes() {
 	s.admin("GET /api/vmcluster", func(r *http.Request) (any, error) {
 		c := s.clusterState()
 		if c.ID == "" {
-			return map[string]any{"cluster": nil}, nil
+			// The same fields as with a cluster: the page reads them all.
+			return map[string]any{"cluster": nil, "members": []any{}, "ha": []any{}, "cpuModel": "", "quorum": false, "haPossible": false}, nil
 		}
 		t := s.vmcTable()
 		invs := s.vmcInventories(r.Context())

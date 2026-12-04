@@ -12,7 +12,7 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 B=${STRATA_URL:-http://localhost:${VM_WEB_PORT:-7070}}
 SMOKE=${E2E_SMOKE:-}
-SMOKE_SECTIONS="62-job-cancel 63-folder-picker 73-system-disk 89-passkeys 91-health 91b-routines 91c-storage-trends 91d-power-gpu 97b-desktop-prefs 98-access"
+SMOKE_SECTIONS="12-api-contracts 62-job-cancel 63-folder-picker 73-system-disk 89-passkeys 91-health 91b-routines 91c-storage-trends 91d-power-gpu 97b-desktop-prefs 98-access"
 SECTIONS=${E2E_SECTIONS:-$([ -n "$SMOKE" ] && echo "$SMOKE_SECTIONS")}
 HTTPS_PORT=${VM_HTTPS_PORT:-7443}
 ADMIN_USER=admin ADMIN_PASS=Strata-Test-2026
@@ -52,6 +52,34 @@ wait_reboot() { # wait_reboot <boot id before>
   wait_api
 }
 section() { printf '\n\033[1;36m== %s\033[0m\n' "$1"; }
+# API contracts: every GET route the web interface reads, checked against the
+# TypeScript type it reads it with (frontend/scripts/api-contracts.mjs, run
+# by vm/api-contracts.py). The contracts are made from the sources when the
+# frontend's packages are installed, else taken from dist/ (CI: built by the
+# checks job beside the package).
+contracts_file() {
+  [ -s "$TMP/api-contracts.json" ] && { echo "$TMP/api-contracts.json"; return; }
+  if [ -d frontend/node_modules/typescript ] && command -v node >/dev/null &&
+    (cd frontend && node scripts/api-contracts.mjs "$TMP/api-contracts.json" 2>/dev/null); then
+    echo "$TMP/api-contracts.json"
+  elif [ -s dist/api-contracts.json ]; then
+    echo dist/api-contracts.json
+  fi
+}
+# contracts <label> <cookie jar> <least routes checked> [sample URL…]: one
+# failed check per answer that does not fit, one passed check for the walk.
+contracts() {
+  local label=$1 jar=$2 least=$3 f out n
+  shift 3
+  f=$(contracts_file)
+  [ -n "$f" ] || { ko "API contracts ($label)" "no contracts: run make deb (or npm ci in frontend/)"; return; }
+  out=$(python3 -I vm/api-contracts.py "$f" "$B" "$jar" "$label" "$@" 2>&1)
+  while IFS= read -r l; do case "$l" in FAIL*) ko "API contract ($label)" "${l#FAIL }" ;; esac; done <<< "$out"
+  n=$(echo "$out" | sed -n 's/^contracts .*: \([0-9]*\) routes checked, 0 failing.*/\1/p')
+  if [ -n "$n" ] && [ "$n" -ge "$least" ]; then ok "API contracts ($label): $(echo "$out" | tail -1 | sed 's/^contracts [^:]*: //')"
+  elif [ -n "$n" ]; then ko "API contracts ($label)" "only $n routes answered (at least $least expected): $(echo "$out" | tail -1)"
+  else echo "$out" | grep -q '^FAIL' || ko "API contracts ($label)" "$(echo "$out" | tail -3)"; fi
+}
 
 section "Setup & auth"
 check "setup wizard" "$(c POST /api/setup -d "{\"username\":\"$ADMIN_USER\",\"password\":\"$ADMIN_PASS\",\"fullName\":\"Test\",\"hostname\":\"strata-vm\"}")" '"role":"admin"'
@@ -73,6 +101,13 @@ check "new NAS: updates installed automatically, address blocking on" "$(c GET /
 c PUT /api/system/updates/auto -d '{}' >/dev/null
 check "bad password rejected" "$(curl -s -X POST -H 'X-Strata: 1' $B/api/login -d "{\"username\":\"$ADMIN_USER\",\"password\":\"wrong\"}")" "invalid"
 check "cross-origin write rejected" "$(curl -s -b "$J" -X POST -H 'Origin: http://evil.test' $B/api/groups -d '{"name":"x"}')" "cross-origin"
+# A fresh NAS (no storage, no share, no app): every page must still get the
+# fields it reads. A plain account for the user's view, removed after.
+check "plain account for the contract walk" "$(c POST /api/users -d '{"username":"e2eapi","password":"E2e-Api-Pass-1","role":"user"}')" '"ok":true'
+JA=$(mktemp); curl -s -c "$JA" -X POST -H 'X-Strata: 1' "$B/api/login" -d '{"username":"e2eapi","password":"E2e-Api-Pass-1"}' >/dev/null
+contracts "fresh NAS, administrator" "$J" 120
+contracts "fresh NAS, plain user" "$JA" 30
+rm -f "$JA"; c DELETE /api/users/e2eapi >/dev/null
 check "disks detected" "$(c GET /api/storage/disks | py 'print(sum(1 for x in d if x["usage"]=="free" and not x["serial"].startswith("STRATA-VD-1")))')" "9"
 
 section "Storage"

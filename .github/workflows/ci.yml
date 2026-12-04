@@ -98,6 +98,21 @@ jobs:
           node scripts/server-i18n.cjs ../backend/internal/i18n/texts.json --check
           (cd ../backend && go run ./cmd/server-texts .)
           node scripts/docs-site.mjs ../build/site
+          # The API contracts (the type every page reads each GET answer
+          # with), checked against a live NAS by the e2e job; the checker's
+          # own test here.
+          mkdir -p ../dist && node scripts/api-contracts.mjs ../dist/api-contracts.json
+          python3 -I ../vm/api-contracts.py --self-test
+
+      # Every GET answer of a fresh NAS against the type its page reads it
+      # with, without a VM: the server as a plain user in its own network
+      # namespace (vm/api-contracts-local.sh). Ubuntu restricts unprivileged
+      # user namespaces with AppArmor: lifted for this runner.
+      - name: API contracts (fresh NAS, no VM)
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          (cd backend && go build -o ../build/strata-contracts ./cmd/strata)
+          vm/api-contracts-local.sh build/strata-contracts dist/api-contracts.json
 
       - name: Frontend dependency audit (npm)
         run: |
@@ -115,7 +130,9 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: packages
-          path: dist/*.deb
+          path: |
+            dist/*.deb
+            dist/api-contracts.json
           retention-days: 7
 
   # The amd64 package installed in Debian containers: trixie (Debian 13, the
