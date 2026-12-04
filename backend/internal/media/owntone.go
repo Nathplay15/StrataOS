@@ -116,12 +116,16 @@ func OwnToneAllowed(method, path string, admin bool) bool {
 	if !strings.HasPrefix(path, "api/") && !strings.HasPrefix(path, "artwork/") {
 		return false
 	}
-	if strings.Contains(path, "..") {
+	// Only plain paths: OwnTone could normalize "//", "/./", an escape or
+	// the case, and reach a reserved function under another spelling.
+	if strings.Contains(path, "..") || strings.Contains(path, "//") || strings.Contains(path, "/./") ||
+		strings.HasSuffix(path, "/.") || strings.ContainsAny(path, "\\%\x00") {
 		return false
 	}
 	if admin {
 		return true
 	}
+	path = strings.ToLower(path)
 	for _, p := range []string{"api/spotify", "api/lastfm", "api/pairing", "api/verification", "api/library/backup", "api/update", "api/rescan"} {
 		if path == p || strings.HasPrefix(path, p+"/") {
 			return false

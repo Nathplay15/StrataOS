@@ -174,6 +174,14 @@ func TestOwnToneAllowed(t *testing.T) {
 		{"POST", "api/pairing", false, false},
 		{"GET", "index.html", true, false},
 		{"GET", "api/../admin.html", true, false},
+		// Other spellings of a reserved function.
+		{"PUT", "api//update", false, false},
+		{"PUT", "api/./update", false, false},
+		{"POST", "api/Spotify-login", false, true}, // not a reserved prefix
+		{"POST", "api/SPOTIFY/login", false, false},
+		{"POST", "api/%70airing", false, false},
+		{"PUT", "api\\update", false, false},
+		{"GET", "api/outputs/.", false, false},
 	} {
 		if got := OwnToneAllowed(c.method, c.path, c.admin); got != c.want {
 			t.Errorf("%s %s admin=%v: %v", c.method, c.path, c.admin, got)
