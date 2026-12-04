@@ -1,10 +1,10 @@
 // Stands in for frontend/src/lib/api.ts in the NAS web interface files the
 // app shares (see vite.config.ts): the same calls, sent to the NAS of the
 // current account through the agent.
-import { ApiError } from "@nas/lib/api";
+import { ApiError, errorDetail } from "@nas/lib/api";
 import { call } from "./agent";
 
-export { ApiError };
+export { ApiError, errorDetail };
 
 let account = "main";
 
