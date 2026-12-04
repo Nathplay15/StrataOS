@@ -370,6 +370,11 @@ func (s *Server) storageRoutes() {
 			if req.FSType == "btrfs" {
 				profile = req.DataProfile
 			}
+			if req.FSType == "btrfs" {
+				// The list of Btrfs filesystems is kept 10 s: a fresh one
+				// includes the new volume, to record its disks right away.
+				defer forgetBtrfsList()
+			}
 			return s.store.Update(func(st *store.State) error {
 				st.Volumes = append(st.Volumes, &store.Volume{ID: shortID(), Name: req.Name, Devices: req.Devices, FSType: req.FSType, UUID: uuid, MountPoint: mp, Profile: profile, ManagedVG: managed, CreatedAt: time.Now()})
 				return nil
@@ -392,6 +397,9 @@ func (s *Server) storageRoutes() {
 			return nil, err
 		}
 		s.audit(r, "storage", "Imported volume "+req.Name+" from "+req.Device)
+		if fstype == "btrfs" {
+			defer forgetBtrfsList()
+		}
 		return nil, s.store.Update(func(st *store.State) error {
 			st.Volumes = append(st.Volumes, &store.Volume{ID: shortID(), Name: req.Name, Devices: []string{req.Device}, FSType: fstype, UUID: uuid, MountPoint: mp, CreatedAt: time.Now()})
 			return nil
