@@ -29,8 +29,9 @@ job() { # waits for a job returned by the API and prints its final status
   c GET "/api/jobs/$id" | py 'print(d["status"], d.get("error",""))'
 }
 raid_health() { c GET /api/storage/raid | py 'print(d[0]["health"] if d else "none")' 2>/dev/null; }
-wait_api() { for _ in $(seq 1 90); do curl -sf "$B/api/setup" >/dev/null && return; sleep 2; done; }
+wait_api() { for _ in $(seq 1 300); do curl -sf -m 5 "$B/api/setup" >/dev/null && return; sleep 2; done; }
 section() { printf '\n\033[1;36m== %s\033[0m\n' "$1"; }
+. vm/e2e-contracts.sh
 
 P=/srv/strata/main/Photos
 c POST /api/login -d "{\"username\":\"$ADMIN_USER\",\"password\":\"$ADMIN_PASS\"}" >/dev/null
