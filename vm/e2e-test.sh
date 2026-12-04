@@ -38,7 +38,9 @@ job() { # waits for a job returned by the API and prints its final status
   done
   c GET "/api/jobs/$id" | py 'print(d["status"], d.get("error",""))'
 }
-raid_health() { c GET /api/storage/raid | py 'print(d[0]["health"] if d else "none")' 2>/dev/null; }
+# The health of the first RAID array; the raw answer when it is not a list
+# (an error, an API still starting), to see why in the log.
+raid_health() { local r; r=$(c GET /api/storage/raid); echo "$r" | py 'print(d[0]["health"] if d else "none")' 2>/dev/null || echo "raw: ${r:0:200}"; }
 wait_api() { for _ in $(seq 1 90); do curl -sf "$B/api/setup" >/dev/null && return; sleep 2; done; }
 section() { printf '\n\033[1;36m== %s\033[0m\n' "$1"; }
 
@@ -757,10 +759,13 @@ section "Boot with a RAID disk and a ZFS disk missing"
 ./vm/vm.sh stop >/dev/null
 VM_DETACH="2 8" ./vm/vm.sh start >/dev/null
 wait_api
-for _ in $(seq 1 40); do [ "$(raid_health)" = degraded ] && break; sleep 3; done
+# A boot with missing disks can be slow on a busy runner (the arrays wait
+# for their disks first): wait for the signed-in API, up to 5 minutes.
+for _ in $(seq 1 100); do c GET /api/me | grep -q "\"username\":\"$ADMIN_USER\"" && break; sleep 3; done
+for _ in $(seq 1 60); do [ "$(raid_health)" = degraded ] && break; sleep 3; done
 check "RAID started degraded" "$(raid_health)" "degraded"
 for _ in $(seq 1 40); do c GET /api/storage/volumes | py 'print([v["mounted"] for v in d if v["name"]=="main"])' | grep -q True && break; sleep 3; done
-check "volume on degraded RAID mounted" "$(c GET /api/storage/volumes | py 'print([v["mounted"] for v in d if v["name"]=="main"])')" "True"
+check "volume on degraded RAID mounted" "$(r=$(c GET /api/storage/volumes); echo "$r" | py 'print([v["mounted"] for v in d if v["name"]=="main"])' 2>/dev/null || echo "raw: ${r:0:200}")" "True"
 for _ in $(seq 1 20); do [ "$(vm "systemctl is-active nfs-server")" = active ] && break; sleep 3; done
 check "NFS running" "$(vm "systemctl is-active nfs-server")" "active"
 check "alert raised" "$(c GET /api/system/overview | py 'print(d["alerts"])')" "is degraded"
