@@ -72,7 +72,11 @@ func (s *Server) storageRoutes() {
 	})
 	s.admin("GET /api/storage/block", func(r *http.Request) (any, error) { return storage.ListBlock() })
 	s.admin("GET /api/storage/disks/smart", func(r *http.Request) (any, error) {
-		info, err := storage.Smart(r.URL.Query().Get("device"))
+		dev := r.URL.Query().Get("device")
+		if dev == "" {
+			return nil, badRequest("device missing")
+		}
+		info, err := storage.Smart(dev)
 		if err == nil {
 			s.recordSmartPath(info.Device, info)
 		}
