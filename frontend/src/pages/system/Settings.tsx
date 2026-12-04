@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Activity, Bell, Bot, Captions, Clock, Download, Gauge, Settings as Cog, Lock, Share2, Shield, Wrench } from "lucide-react";
+import { Activity, Bell, Bot, Captions, Clock, Download, Gauge, Settings as Cog, Lock, Mic, Share2, Shield, Wrench } from "lucide-react";
+import { SpeechToTextCard } from "../../components/SpeechToText";
 import { api } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
 import type { Me, NotifyChannel, NotifyChannelId, NotifyLevel, Settings, SystemInfo } from "../../lib/types";
@@ -167,7 +168,7 @@ function MetricsCard({ enabled }: { enabled: boolean }) {
 }
 
 // Components whose key is not self-explanatory.
-const componentLabel: Record<string, string> = { lxc: tr("Containers (LXC)"), docpreview: tr("Document previews (≈ 400 MB)"), photos: tr("Media tools (ffmpeg, libvips)"), ocr: tr("Text recognition (OCR)") };
+const componentLabel: Record<string, string> = { lxc: tr("Containers (LXC)"), docpreview: tr("Document previews (≈ 400 MB)"), stt: tr("Speech to text"), photos: tr("Media tools (ffmpeg, libvips)"), ocr: tr("Text recognition (OCR)") };
 
 // Period of the health report; before 0.9.1 only the monthly switch existed.
 const reportPeriod = (s: Settings) => (s.report === "weekly" || s.report === "monthly" ? s.report : s.report === "off" ? "" : s.monthlyReport ? "monthly" : "");
@@ -176,7 +177,7 @@ type SettingsTab = "general" | "notifications" | "security" | "advanced";
 
 /** The tab of each card (search results, links with #id). */
 const TAB_OF: Record<string, SettingsTab> = {
-  "settings-advanced-features": "general", "settings-time": "general", "settings-console": "general", "settings-configbackup": "general",
+  "settings-advanced-features": "general", "settings-time": "general", "settings-console": "general", "settings-configbackup": "general", "settings-stt": "general",
   "settings-email": "notifications", "settings-notifications": "notifications",
   "settings-security": "security", "settings-2fa": "security",
   "settings-smb": "advanced", "settings-performance": "advanced", "settings-https": "advanced", "settings-sso": "advanced", "settings-monitoring": "advanced",
@@ -242,6 +243,9 @@ export default function SettingsPage({ me }: { me?: Me }) {
           </Card>
           <ApplianceConsoleCard />
           <ConfigBackupCard />
+          <Card id="settings-stt" title={<span className="flex items-center gap-2"><Mic size={16} /> {" "}{tr("Speech to text")}</span>}>
+            <SpeechToTextCard />
+          </Card>
         </>}
         {tab === "notifications" && <>
           <EmailCard s={s} update={(x) => setS({ ...s, ...x })} saved={data!} onSave={() => api.put("/api/settings", s)} />
@@ -323,7 +327,7 @@ export default function SettingsPage({ me }: { me?: Me }) {
             )}
             <SetupGuide configured={assistantReady} benefit={tr("Answers questions about this NAS in plain words and helps with the settings.")} steps={[
               tr("Choose where the answers come from: a local model (no account, slower on a small NAS), your ChatGPT account, or a service with an API key (Mistral, OpenAI…)."),
-              tr("Add it with one of the buttons below, then choose its model."),
+              tr("Click its name below and paste its API key: the address and the model are filled in for you."),
               tr("Save the providers, then open the Assistant."),
             ]}>
               <AssistantProvidersCard />
@@ -357,7 +361,7 @@ export default function SettingsPage({ me }: { me?: Me }) {
               {Object.entries(comps.data ?? {}).map(([k, v]) => (
                 <div key={k} className="flex items-center justify-between rounded-xl bg-panel-2 px-3 py-2.5">
                   <span className="font-medium capitalize">{componentLabel[k] ?? k}</span>
-                  {v ? <span className="flex items-center gap-1.5"><Badge tone="ok" dot>{tr("Installed")}</Badge>{uninstallable.includes(k) && <Button size="sm" variant="ghost" className="text-danger" onClick={() => setUninstall(k)}>{tr("Uninstall")}</Button>}</span> : (k === "zfs" || k === "docker" || k === "docpreview" || k === "photos" || k === "ocr") ? <Button size="sm" loading={install.isPending} onClick={() => install.mutate(k)}>{tr("Install")}</Button> : <Badge tone="warn">{tr("Absent")}</Badge>}
+                  {v ? <span className="flex items-center gap-1.5"><Badge tone="ok" dot>{tr("Installed")}</Badge>{uninstallable.includes(k) && <Button size="sm" variant="ghost" className="text-danger" onClick={() => setUninstall(k)}>{tr("Uninstall")}</Button>}</span> : (k === "zfs" || k === "docker" || k === "docpreview" || k === "photos" || k === "ocr" || k === "stt") ? <Button size="sm" loading={install.isPending} onClick={() => install.mutate(k)}>{tr("Install")}</Button> : <Badge tone="warn">{tr("Absent")}</Badge>}
                 </div>
               ))}
             </div></div>

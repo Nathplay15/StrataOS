@@ -1,45 +1,289 @@
 // Package stt transcribes the audio of a video or voice note with a local
-// speech-to-text model (whisper.cpp) when its binary is installed, like
-// ffmpeg for the recorders. It writes the result next to the media as a
-// subtitle file (movie.srt) and a text transcript (movie.transcript.txt):
-// the player picks the subtitles up as a sidecar track, and the transcript
-// is an ordinary text file the file search reads.
+// speech-to-text model (whisper.cpp). Since 0.16 it is an optional component
+// installed from the interface: packaging/scripts/install-stt.sh puts a
+// pinned whisper.cpp build (SHA-256 checked) in BinDir, and DownloadModel
+// fetches one of the Models, pinned by its SHA-256 as well. Everything runs
+// on the NAS, at low priority, one transcription at a time (the caller holds
+// the lock). The callers write the outputs next to the media: subtitles
+// (<name>.<lang>.srt, never over an existing file) and a transcript
+// (<name>.transcript.txt) that the full-text search indexes with the media.
 package stt
 
 import (
+	"bufio"
+	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
+	"runtime"
+	"strconv"
 	"strings"
 	"time"
 
 	"strataos/internal/sys"
 )
 
-// Run executes one command and returns its combined output; replaced in
-// tests.
-var Run = func(ctx context.Context, name string, args ...string) ([]byte, error) {
+// Run executes one command; onLine receives each line of its output as it
+// comes (progress), and the combined output is returned. Replaced in tests.
+var Run = func(ctx context.Context, onLine func(string), name string, args ...string) ([]byte, error) {
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.WaitDelay = 5 * time.Second
-	return cmd.CombinedOutput()
+	pr, pw := io.Pipe()
+	cmd.Stdout, cmd.Stderr = pw, pw
+	var out bytes.Buffer
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		sc := bufio.NewScanner(pr)
+		sc.Buffer(make([]byte, 0, 64*1024), 1024*1024)
+		for sc.Scan() {
+			line := sc.Text()
+			if out.Len() < 1<<20 {
+				out.WriteString(line)
+				out.WriteByte('\n')
+			}
+			if onLine != nil {
+				onLine(line)
+			}
+		}
+		_, _ = io.Copy(io.Discard, pr)
+	}()
+	err := cmd.Start()
+	if err == nil {
+		err = cmd.Wait()
+	}
+	pw.Close()
+	<-done
+	return out.Bytes(), err
 }
 
-// ModelPath is the whisper.cpp model StrataOS uses. Nothing installs it:
-// the feature stays hidden until an administrator puts whisper.cpp
-// ("whisper-cli") and this model on the NAS (see the user guide).
-var ModelPath = "/var/lib/strata/stt/ggml-base.bin"
+// Where the component lives.
+var (
+	// BinDir holds the whisper.cpp build installed by install-stt.sh (its
+	// libraries next to it, found through its $ORIGIN run path).
+	BinDir = "/usr/local/lib/strata/whisper"
+	// ModelDir holds the downloaded models and the choice (model.json).
+	ModelDir = "/var/lib/strata/stt"
+)
 
-// Binary is the whisper.cpp command-line program.
-var Binary = "whisper-cli"
+// Model is a whisper.cpp model StrataOS can download.
+type Model struct {
+	ID     string `json:"id"`
+	File   string `json:"file"`
+	URL    string `json:"-"`
+	SHA256 string `json:"-"`
+	Size   int64  `json:"size"`
+}
 
-// Installed reports whether ffmpeg, whisper.cpp and its model are present.
-var Installed = func() bool {
-	if !sys.Has("ffmpeg") || !sys.Has(Binary) {
-		return false
+// hfBase: the whisper.cpp models of ggerganov on Hugging Face, at a fixed
+// revision (multilingual, 5-bit quantized).
+const hfBase = "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/"
+
+// Models: "fast" (base, the default and the only sensible one on a
+// Raspberry Pi) and "better" (small: clearly better words, about three
+// times slower).
+var Models = []Model{
+	{ID: "fast", File: "ggml-base-q5_1.bin", URL: hfBase + "ggml-base-q5_1.bin", Size: 59707625,
+		SHA256: "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898"},
+	{ID: "better", File: "ggml-small-q5_1.bin", URL: hfBase + "ggml-small-q5_1.bin", Size: 190085487,
+		SHA256: "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb"},
+}
+
+// legacyModel: the model an administrator could put by hand before 0.16.
+const legacyModel = "ggml-base.bin"
+
+// FindModel returns the model with this id.
+func FindModel(id string) *Model {
+	for i := range Models {
+		if Models[i].ID == id {
+			return &Models[i]
+		}
 	}
-	st, err := os.Stat(ModelPath)
+	return nil
+}
+
+// Binary returns the whisper.cpp program: the installed build, else one in
+// the PATH (Debian's package in later releases, or a hand install).
+func Binary() string {
+	p := filepath.Join(BinDir, "whisper-cli")
+	if st, err := os.Stat(p); err == nil && st.Mode().IsRegular() && st.Mode()&0o111 != 0 {
+		return p
+	}
+	if p, err := exec.LookPath("whisper-cli"); err == nil {
+		return p
+	}
+	return ""
+}
+
+func modelOK(path string) bool {
+	st, err := os.Stat(path)
 	return err == nil && st.Mode().IsRegular() && st.Size() > 1<<20
+}
+
+// Chosen returns the id of the model chosen at installation ("" if none).
+func Chosen() string {
+	var c struct {
+		Model string `json:"model"`
+	}
+	if b, err := os.ReadFile(filepath.Join(ModelDir, "model.json")); err == nil && json.Unmarshal(b, &c) == nil && FindModel(c.Model) != nil {
+		return c.Model
+	}
+	return ""
+}
+
+// SetChosen records the model to use.
+func SetChosen(id string) error {
+	if FindModel(id) == nil {
+		return fmt.Errorf("unknown model %q", id)
+	}
+	if err := os.MkdirAll(ModelDir, 0o755); err != nil {
+		return err
+	}
+	b, _ := json.Marshal(map[string]string{"model": id})
+	return sys.WriteFileAtomic(filepath.Join(ModelDir, "model.json"), b, 0o644)
+}
+
+// ModelPath returns the model to use: the chosen one, else any downloaded
+// one, else a hand-installed ggml-base.bin; "" when there is none.
+func ModelPath() string {
+	if m := FindModel(Chosen()); m != nil && modelOK(filepath.Join(ModelDir, m.File)) {
+		return filepath.Join(ModelDir, m.File)
+	}
+	for _, m := range Models {
+		if p := filepath.Join(ModelDir, m.File); modelOK(p) {
+			return p
+		}
+	}
+	if p := filepath.Join(ModelDir, legacyModel); modelOK(p) {
+		return p
+	}
+	return ""
+}
+
+// InUse returns the id of the model in use ("custom" for a hand-installed
+// one, "" when none).
+func InUse() string {
+	p := ModelPath()
+	for _, m := range Models {
+		if p == filepath.Join(ModelDir, m.File) {
+			return m.ID
+		}
+	}
+	if p != "" {
+		return "custom"
+	}
+	return ""
+}
+
+// Downloaded tells which models are on the NAS.
+func Downloaded() map[string]bool {
+	out := map[string]bool{}
+	for _, m := range Models {
+		out[m.ID] = modelOK(filepath.Join(ModelDir, m.File))
+	}
+	return out
+}
+
+// Installed reports whether ffmpeg, whisper.cpp and a model are present.
+var Installed = func() bool {
+	return sys.Has("ffmpeg") && Binary() != "" && ModelPath() != ""
+}
+
+// Slow reports a processor on which transcription takes about as long as
+// the media itself or more (ARM boards such as the Raspberry Pi).
+func Slow() bool { return runtime.GOARCH == "arm64" || runtime.GOARCH == "arm" }
+
+// modelClient downloads the models (no overall deadline: 190 MB on a slow
+// line; the job can be stopped).
+var modelClient = &http.Client{Transport: &http.Transport{Proxy: http.ProxyFromEnvironment, ResponseHeaderTimeout: time.Minute}}
+
+// DownloadModel fetches model m into dir, checks its size and SHA-256 and
+// only then moves it into place: a corrupted or altered download is
+// refused and removed. progress receives the fraction done (0..1).
+func DownloadModel(ctx context.Context, m Model, dir string, progress func(float64)) error {
+	dst := filepath.Join(dir, m.File)
+	if ok, _ := FileMatches(dst, m.SHA256); ok {
+		return nil
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, m.URL, nil)
+	if err != nil {
+		return err
+	}
+	resp, err := modelClient.Do(req)
+	if err != nil {
+		return &Error{"the model could not be downloaded: " + err.Error()}
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return &Error{fmt.Sprintf("the model could not be downloaded (HTTP %d)", resp.StatusCode)}
+	}
+	tmp, err := os.CreateTemp(dir, ".download-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	defer tmp.Close()
+	h := sha256.New()
+	var got int64
+	buf := make([]byte, 256*1024)
+	body := io.LimitReader(resp.Body, m.Size+1)
+	for {
+		n, rerr := body.Read(buf)
+		if n > 0 {
+			if _, err := tmp.Write(buf[:n]); err != nil {
+				return err
+			}
+			h.Write(buf[:n])
+			got += int64(n)
+			if progress != nil && m.Size > 0 {
+				progress(min(1, float64(got)/float64(m.Size)))
+			}
+		}
+		if rerr == io.EOF {
+			break
+		}
+		if rerr != nil {
+			return &Error{"the model could not be downloaded: " + rerr.Error()}
+		}
+	}
+	if got != m.Size || hex.EncodeToString(h.Sum(nil)) != m.SHA256 {
+		return &Error{"the downloaded model does not match its checksum: refused"}
+	}
+	if err := tmp.Chmod(0o644); err != nil {
+		return err
+	}
+	if err := tmp.Sync(); err != nil {
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), dst)
+}
+
+// FileMatches reports whether the file at path has this SHA-256.
+func FileMatches(path, sum string) (bool, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return false, err
+	}
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return false, err
+	}
+	return hex.EncodeToString(h.Sum(nil)) == sum, nil
 }
 
 // ExtractAudioArgs builds the ffmpeg command that turns a media file into a
@@ -49,46 +293,124 @@ func ExtractAudioArgs(in, out string) []string {
 		"-i", in, "-vn", "-ac", "1", "-ar", "16000", "-f", "wav", out}
 }
 
-// WhisperArgs builds the whisper.cpp command: it writes <prefix>.srt and
-// <prefix>.txt next to the audio.
-func WhisperArgs(model, audio, prefix string) []string {
-	return []string{"-m", model, "-f", audio, "-osrt", "-otxt", "-of", prefix, "-np"}
+// Options of a transcription.
+type Options struct {
+	Model string // model file ("" = ModelPath())
+	// Translate: English subtitles whatever the spoken language (the only
+	// translation whisper does).
+	Translate bool
+	// Progress receives the fraction done (0..1).
+	Progress func(float64)
 }
 
-// SidecarNames are the files Transcribe writes next to mediaPath.
-func SidecarNames(mediaPath string) (srt, txt string) {
-	base := strings.TrimSuffix(mediaPath, filepath.Ext(mediaPath))
-	return base + ".srt", base + ".transcript.txt"
+// threads: whisper.cpp threads, leaving a core to the rest of the NAS.
+func threads() int {
+	return max(1, min(4, runtime.NumCPU()-1))
+}
+
+// WhisperArgs builds the whisper.cpp command: it writes <prefix>.srt and
+// <prefix>.txt, detects the spoken language and prints its progress.
+func WhisperArgs(model, audio, prefix string, translate bool) []string {
+	a := []string{"-m", model, "-f", audio, "-osrt", "-otxt", "-of", prefix, "-l", "auto", "-pp", "-t", strconv.Itoa(threads())}
+	if translate {
+		a = append(a, "-tr")
+	}
+	return a
+}
+
+// lowPriority prefixes a command so it runs after everything else of the
+// NAS (CPU and disk).
+func lowPriority(name string, args ...string) (string, []string) {
+	if !sys.Has("nice") {
+		return name, args
+	}
+	pre := []string{"-n", "19"}
+	if sys.Has("ionice") {
+		pre = append(pre, "ionice", "-c", "3")
+	}
+	return "nice", append(append(pre, name), args...)
+}
+
+var (
+	progressRe = regexp.MustCompile(`progress\s*=\s*(\d+)%`)
+	langRe     = regexp.MustCompile(`auto-detected language:\s*([a-z]{2,3})\b`)
+)
+
+// ParseProgress reads a whisper.cpp progress line (-pp).
+func ParseProgress(line string) (float64, bool) {
+	m := progressRe.FindStringSubmatch(line)
+	if m == nil {
+		return 0, false
+	}
+	n, _ := strconv.Atoi(m[1])
+	return min(1, float64(n)/100), true
+}
+
+// ParseLanguage finds the language whisper.cpp detected in its output.
+func ParseLanguage(out []byte) string {
+	if m := langRe.FindSubmatch(out); m != nil {
+		return string(m[1])
+	}
+	return ""
+}
+
+// Result of a transcription.
+type Result struct {
+	SRT  []byte
+	Text []byte
+	Lang string // spoken language (or "en" when translated), "" if unknown
 }
 
 // Transcribe extracts the audio of mediaPath and transcribes it in a new
-// private folder under workDir; it returns the SubRip and text outputs. The
-// caller writes them next to the media itself (through the share's root).
-func Transcribe(ctx context.Context, mediaPath, workDir, model string) (srt, txt []byte, err error) {
+// private folder under workDir. The caller writes the outputs next to the
+// media itself (through the share's root).
+func Transcribe(ctx context.Context, mediaPath, workDir string, o Options) (*Result, error) {
+	model := o.Model
 	if model == "" {
-		model = ModelPath
+		model = ModelPath()
+	}
+	bin := Binary()
+	if model == "" || bin == "" {
+		return nil, &Error{"speech-to-text is not installed: install it in Settings (Speech to text)"}
 	}
 	if err := os.MkdirAll(workDir, 0o700); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	dir, err := os.MkdirTemp(workDir, "job-")
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	defer os.RemoveAll(dir)
 	audio := filepath.Join(dir, "audio.wav")
-	if out, err := Run(ctx, "ffmpeg", ExtractAudioArgs(mediaPath, audio)...); err != nil {
-		return nil, nil, &Error{"audio extraction failed: " + tail(out)}
+	name, args := lowPriority("ffmpeg", ExtractAudioArgs(mediaPath, audio)...)
+	if out, err := Run(ctx, nil, name, args...); err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		return nil, &Error{"audio extraction failed: " + tail(out)}
 	}
 	prefix := filepath.Join(dir, "out")
-	if out, err := Run(ctx, Binary, WhisperArgs(model, audio, prefix)...); err != nil {
-		return nil, nil, &Error{"transcription failed: " + tail(out)}
+	name, args = lowPriority(bin, WhisperArgs(model, audio, prefix, o.Translate)...)
+	out, err := Run(ctx, func(line string) {
+		if p, ok := ParseProgress(line); ok && o.Progress != nil {
+			o.Progress(p)
+		}
+	}, name, args...)
+	if err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		return nil, &Error{"transcription failed: " + tail(out)}
 	}
-	if srt, err = os.ReadFile(prefix + ".srt"); err != nil {
-		return nil, nil, &Error{"transcription failed: no subtitles written"}
+	res := &Result{Lang: ParseLanguage(out)}
+	if o.Translate {
+		res.Lang = "en"
 	}
-	txt, _ = os.ReadFile(prefix + ".txt")
-	return srt, txt, nil
+	if res.SRT, err = os.ReadFile(prefix + ".srt"); err != nil {
+		return nil, &Error{"transcription failed: no subtitles written"}
+	}
+	res.Text, _ = os.ReadFile(prefix + ".txt")
+	return res, nil
 }
 
 var mediaExts = map[string]bool{
@@ -100,6 +422,20 @@ var mediaExts = map[string]bool{
 // IsMedia reports whether the extension is a video or audio file.
 func IsMedia(ext string) bool { return mediaExts[strings.ToLower(ext)] }
 
+// TranscriptName is the transcript written next to a media file.
+func TranscriptName(mediaPath string) string {
+	return strings.TrimSuffix(mediaPath, filepath.Ext(mediaPath)) + ".transcript.txt"
+}
+
+// SubtitleName is the subtitle file for a language ("" = no language part).
+func SubtitleName(mediaPath, lang string) string {
+	base := strings.TrimSuffix(mediaPath, filepath.Ext(mediaPath))
+	if lang == "" {
+		return base + ".srt"
+	}
+	return base + "." + lang + ".srt"
+}
+
 // Error is a user-readable transcription failure.
 type Error struct{ Msg string }
 
@@ -108,7 +444,7 @@ func (e *Error) Error() string { return e.Msg }
 func tail(b []byte) string {
 	s := strings.TrimSpace(string(b))
 	if len(s) > 300 {
-		return s[len(s)-300:]
+		s = s[len(s)-300:]
 	}
 	return s
 }

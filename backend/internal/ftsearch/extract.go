@@ -41,6 +41,16 @@ var plainExt = map[string]bool{
 	".srt": true, ".vtt": true, ".nfo": true,
 }
 
+// mediaExt: videos and voice notes, indexed with their transcript.
+var mediaExt = map[string]bool{
+	".mp4": true, ".m4v": true, ".mov": true, ".mkv": true, ".avi": true, ".webm": true,
+	".ts": true, ".m2ts": true, ".wmv": true, ".mpg": true, ".mpeg": true, ".3gp": true,
+	".mp3": true, ".m4a": true, ".aac": true, ".flac": true, ".ogg": true, ".oga": true, ".opus": true, ".wav": true, ".wma": true,
+}
+
+// transcriptSuffix: the transcript speech to text writes next to a media.
+const transcriptSuffix = ".transcript.txt"
+
 // officeExt: zip archives whose text lives in XML parts.
 var officeExt = map[string]bool{
 	".docx": true, ".pptx": true, ".odt": true, ".ods": true, ".odp": true,

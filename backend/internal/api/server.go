@@ -472,6 +472,7 @@ func (s *Server) routes() {
 	s.mobileRoutes()
 	s.browserPushRoutes()
 	s.badgeRoutes()
+	s.sttRoutes()
 	s.mobileUploadRoutes()
 	s.syncRoutes()
 	s.marketRoutes()

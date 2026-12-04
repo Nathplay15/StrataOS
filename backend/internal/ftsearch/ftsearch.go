@@ -440,13 +440,30 @@ func (x *Index) scan(ctx context.Context, roots []string, logf func(string, ...a
 				return nil
 			}
 			ext := strings.ToLower(filepath.Ext(d.Name()))
-			if !supported(ext) {
+			// A video or voice note is indexed with its transcript (speech
+			// to text writes <name>.transcript.txt): the search finds the
+			// media itself. Its size and date are the transcript's, so a
+			// new transcript is picked up.
+			var transcript string
+			if mediaExt[ext] {
+				transcript = strings.TrimSuffix(d.Name(), filepath.Ext(d.Name())) + transcriptSuffix
+			}
+			if !supported(ext) && transcript == "" {
 				return nil
 			}
 			if imageExt[ext] && !ocrAvailable() {
 				return nil // OCR is optional: images stay out of the index
 			}
 			info, err := d.Info()
+			if transcript != "" {
+				rel, rerr := filepath.Rel(root, filepath.Join(filepath.Dir(p), transcript))
+				if rerr != nil {
+					return nil
+				}
+				if info, err = rt.Lstat(rel); err != nil || !info.Mode().IsRegular() {
+					return nil // no transcript: the media stays out of the index
+				}
+			}
 			if err != nil || info.Size() == 0 || info.Size() > maxFileBytes {
 				return nil
 			}
@@ -465,7 +482,12 @@ func (x *Index) scan(ctx context.Context, roots []string, logf func(string, ...a
 			if full {
 				return nil // keep walking: seen files must not be dropped
 			}
-			text, err := extractAt(rt, root, p, ext, info)
+			var text string
+			if transcript != "" {
+				text, err = extractAt(rt, root, filepath.Join(filepath.Dir(p), transcript), ".txt", info)
+			} else {
+				text, err = extractAt(rt, root, p, ext, info)
+			}
 			if err != nil {
 				logf("skipped", "path", p, "err", err)
 				if !errors.Is(err, errChanged) {

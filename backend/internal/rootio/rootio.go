@@ -131,3 +131,47 @@ func WriteFile(rt *os.Root, rel string, data []byte, perm fs.FileMode, owner Own
 		return err
 	})
 }
+
+// ErrExists: WriteNew found a file (or link) already at the name.
+var ErrExists = fs.ErrExist
+
+// WriteNew writes rel only if nothing exists at that name: the content is
+// prepared in a temporary file, then hard-linked to rel, which fails when
+// rel exists (even a file created meanwhile). An existing file is never
+// replaced.
+func WriteNew(rt *os.Root, rel string, data []byte, perm fs.FileMode, owner Owner) error {
+	if _, err := rt.Lstat(rel); err == nil {
+		return ErrExists
+	}
+	var rnd [6]byte
+	_, _ = rand.Read(rnd[:])
+	tmp := path.Join(path.Dir(rel), fmt.Sprintf(".%s.strata-tmp-%s", path.Base(rel), hex.EncodeToString(rnd[:])))
+	f, err := rt.OpenFile(tmp, os.O_CREATE|os.O_EXCL|os.O_WRONLY|syscall.O_NOFOLLOW, 0o600)
+	if err != nil {
+		return err
+	}
+	defer rt.Remove(tmp)
+	_, err = f.Write(data)
+	if err == nil {
+		err = f.Chmod(perm)
+	}
+	if err == nil && (owner.UID >= 0 || owner.GID >= 0) {
+		err = f.Chown(owner.UID, owner.GID)
+	}
+	if err == nil {
+		err = f.Sync()
+	}
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		return err
+	}
+	if err := rt.Link(tmp, rel); err != nil {
+		if errors.Is(err, fs.ErrExist) {
+			return ErrExists
+		}
+		return err
+	}
+	return nil
+}

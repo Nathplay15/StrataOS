@@ -39,6 +39,7 @@ import (
 	"strataos/internal/remote"
 	"strataos/internal/storage"
 	"strataos/internal/store"
+	"strataos/internal/stt"
 	"strataos/internal/sys"
 	"strataos/internal/system"
 )
@@ -493,6 +494,11 @@ func (s *Server) systemRoutes() {
 	})
 	s.admin("POST /api/system/components/{name}/install", func(r *http.Request) (any, error) {
 		name := r.PathValue("name")
+		if name == "stt" {
+			// whisper.cpp and the fast model (POST /api/stt/install picks one).
+			s.audit(r, "system", "Installing component stt (fast)")
+			return s.jobs.Start("install", "Install speech to text", userOf(r), s.sttInstallJob(*stt.FindModel("fast"))), nil
+		}
 		script := map[string]string{"zfs": "install-zfs.sh", "docker": "install-docker.sh", "nut": "install-nut.sh", "vms": "install-vms.sh", "lxc": "install-lxc.sh", "rclone": "install-rclone.sh", "ftp": "install-ftp.sh", "directory": "install-directory.sh", "antivirus": "install-antivirus.sh", "ha": "install-ha.sh", "vpn": "install-vpn.sh", "photos": "install-photos.sh", "tailscale": "install-tailscale.sh", "tunnel": "install-cloudflared.sh", "iscsi": "install-iscsi.sh", "dlna": "install-dlna.sh", "nvr": "install-surveillance.sh", "docpreview": "install-docpreview.sh", "ocr": "install-ocr.sh", "photoml": "install-photoml.sh", "ceph": "install-ceph.sh", "s3": "install-s3.sh"}[name]
 		if script == "" {
 			return nil, badRequest("unknown component")
@@ -552,6 +558,7 @@ func componentsInstalled() map[string]bool {
 		"dlna":       media.DLNAInstalled(),
 		"docpreview": preview.OfficeInstalled(),
 		"ocr":        sys.Has("tesseract"),
+		"stt":        stt.Installed(),
 		"ceph":       ceph.Installed(),
 	}
 }

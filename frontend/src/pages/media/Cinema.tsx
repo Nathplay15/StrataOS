@@ -6,9 +6,10 @@ import { api, q } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
 import { ago, bytes, cx, num } from "../../lib/format";
 import { Badge, Button, Card, Empty, ErrorBox, Field, IconButton, Input, Modal, Select, Spinner, Switch } from "../../components/ui";
-import { locale, tr, trn } from "../../lib/i18n";
+import { lang, locale, tr, trn } from "../../lib/i18n";
 import { caps } from "../../components/files/MediaPlayer";
 import { TvRemoteModal } from "../../components/ApplianceConsole";
+import { GenerateSubtitles } from "../../components/SpeechToText";
 
 export type CinemaItem = {
   path: string; title: string; year?: number; kind: string; season?: number; episode?: number; size: number; mod?: string;
@@ -577,25 +578,66 @@ export function CinemaTab({ admin }: { admin: boolean }) {
       <ListModal list={listSel} items={items} onClose={() => setListSel(null)} onSave={(id, body) => saveList.mutate({ id, body })} onDelete={(id) => delList.mutate(id)} onPlay={(i) => setPlay({ item: i, start: 0 })} saving={saveList.isPending} error={saveList.error || delList.error} />
 
       <Modal open={!!play} wide onClose={() => setPlay(null)} title={play ? `${play.item.title}${play.item.kind === "episode" ? ` · ${epLabel(play.item)}` : ""}` : ""}>
-        {play && (
-          <video key={play.item.path} controls autoPlay className="w-full rounded-lg bg-black"
-            src={`/api/files/play${q({ path: play.item.path, start: play.start || undefined, ...caps })}`}
-            onTimeUpdate={(e) => {
-              const v = e.currentTarget;
-              const now = Date.now();
-              if (now - lastSave.current > 5000) {
-                lastSave.current = now;
-                api.put("/api/cinema/position", { path: play.item.path, at: Math.floor(v.currentTime), duration: v.duration || 0 }).catch(() => {});
-              }
-            }}
-            onEnded={(e) => {
-              const v = e.currentTarget;
-              api.put("/api/cinema/position", { path: play.item.path, at: v.duration || 0, duration: v.duration || 0 }).catch(() => {});
-              qc.invalidateQueries({ queryKey: ["cinema"] });
-            }} />
-        )}
+        {play && <CinemaPlayer key={play.item.path} item={play.item} start={play.start} admin={admin}
+          onTime={(at, duration) => {
+            const now = Date.now();
+            if (now - lastSave.current > 5000) {
+              lastSave.current = now;
+              api.put("/api/cinema/position", { path: play.item.path, at: Math.floor(at), duration }).catch(() => {});
+            }
+          }}
+          onEnded={(duration) => {
+            api.put("/api/cinema/position", { path: play.item.path, at: duration, duration }).catch(() => {});
+            qc.invalidateQueries({ queryKey: ["cinema"] });
+          }} />}
       </Modal>
     </div>
     </TmdbOn.Provider>
+  );
+}
+
+// Language codes a subtitle track may carry for each interface language
+// (ISO 639-1 in file names, 639-2 in containers).
+const LANG_CODES: Record<string, string[]> = {
+  en: ["en", "eng"], fr: ["fr", "fre", "fra"], es: ["es", "spa"], de: ["de", "ger", "deu"], it: ["it", "ita"],
+  pt: ["pt", "por"], nl: ["nl", "dut", "nld"], zh: ["zh", "chi", "zho"],
+};
+export const inLanguage = (code: string | undefined, l: string) => !!code && (LANG_CODES[l] ?? [l]).includes(code.toLowerCase().split("-")[0]);
+
+type SubTrack = { index: number; codec: string; lang?: string; title?: string };
+
+/** The film player of the video library: subtitles (tracks of the file and
+ * .srt/.vtt files next to it) and, when none is in the viewer's language,
+ * "Generate subtitles" with speech to text. */
+function CinemaPlayer({ item, start, admin, onTime, onEnded }: { item: CinemaItem; start: number; admin: boolean; onTime: (at: number, duration: number) => void; onEnded: (duration: number) => void }) {
+  const probe = useQuery({
+    queryKey: ["probe", item.path, "cinema"],
+    queryFn: () => api.get<{ installed: boolean; subtitles?: SubTrack[] }>(`/api/files/probe${q({ path: item.path, ...caps })}`),
+    retry: false, staleTime: 60000,
+  });
+  const subs = probe.data?.subtitles ?? [];
+  const mine = subs.find((t) => inLanguage(t.lang, lang));
+  const [sub, setSub] = useState<number | null>(null);
+  useEffect(() => { if (sub === null && mine) setSub(mine.index); }, [mine, sub]);
+  const subURL = sub === null ? "" : `/api/files/subtitle${q({ path: item.path, index: sub, start: start || undefined })}`;
+  return (
+    <div className="space-y-2">
+      <video controls autoPlay className="w-full rounded-lg bg-black"
+        src={`/api/files/play${q({ path: item.path, start: start || undefined, ...caps })}`}
+        onTimeUpdate={(e) => onTime(e.currentTarget.currentTime, e.currentTarget.duration || 0)}
+        onEnded={(e) => onEnded(e.currentTarget.duration || 0)}>
+        {subURL && <track key={subURL} kind="subtitles" src={subURL} default label={tr("Subtitles")} />}
+      </video>
+      {subs.length > 0 && (
+        <div className="flex items-center gap-2 text-[12.5px]">
+          <span className="text-muted">{tr("Subtitles")}</span>
+          <Select value={sub ?? ""} onChange={(e) => setSub(e.target.value === "" ? null : +e.target.value)} className="!h-8 max-w-[220px] text-[12.5px]" aria-label={tr("Subtitles")}>
+            <option value="">{tr("No subtitles")}</option>
+            {subs.map((t) => <option key={t.index} value={t.index}>{[t.title, t.lang?.toUpperCase()].filter(Boolean).join(" · ") || t.codec}</option>)}
+          </Select>
+        </div>
+      )}
+      {probe.isSuccess && !mine && <GenerateSubtitles path={item.path} admin={admin} />}
+    </div>
   );
 }

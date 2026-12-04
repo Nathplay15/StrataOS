@@ -64,44 +64,65 @@ func TestSubtitleSidecarServed(t *testing.T) {
 	}
 }
 
-func TestTranscribeRoute(t *testing.T) {
-	s, admin := sttTestServer(t)
-	// Without the binaries: 409.
-	if w := admin.req("POST", "/api/files/transcribe", map[string]string{"path": "/srv/strata/main/movie.mkv"}); w.Code != 409 {
-		t.Fatalf("no whisper: %d %s", w.Code, w.Body.String())
-	}
-	// Fake the binaries.
-	oldInst, oldRun := stt.Installed, stt.Run
-	t.Cleanup(func() { stt.Installed, stt.Run = oldInst, oldRun })
+// fakeSTT makes speech to text "installed" with a fake whisper that speaks
+// lang; restored when the test ends.
+func fakeSTT(t *testing.T, lang *string) {
+	t.Helper()
+	oldInst, oldRun, oldBin, oldModel := stt.Installed, stt.Run, stt.BinDir, stt.ModelDir
+	t.Cleanup(func() { stt.Installed, stt.Run, stt.BinDir, stt.ModelDir = oldInst, oldRun, oldBin, oldModel })
+	dir := t.TempDir()
+	stt.BinDir, stt.ModelDir = filepath.Join(dir, "bin"), filepath.Join(dir, "models")
+	os.MkdirAll(stt.BinDir, 0o755)
+	os.MkdirAll(stt.ModelDir, 0o755)
+	os.WriteFile(filepath.Join(stt.BinDir, "whisper-cli"), []byte("#!/bin/sh\n"), 0o755)
+	os.WriteFile(filepath.Join(stt.ModelDir, stt.Models[0].File), make([]byte, 2<<20), 0o644)
 	stt.Installed = func() bool { return true }
-	// A planted link where the transcript goes is replaced, never followed.
-	victim := filepath.Join(t.TempDir(), "victim")
-	os.WriteFile(victim, []byte("keep"), 0o644)
-	os.Symlink(victim, "/srv/strata/main/movie.transcript.txt")
-	stt.Run = func(ctx context.Context, name string, args ...string) ([]byte, error) {
-		if name == stt.Binary {
-			for i, a := range args {
-				if a == "-of" && i+1 < len(args) {
-					prefix := args[i+1]
-					os.WriteFile(prefix+".srt", []byte("1\n00:00:01,000 --> 00:00:02,000\nhi\n"), 0o644)
-					os.WriteFile(prefix+".txt", []byte("hi there"), 0o644)
+	stt.Run = func(ctx context.Context, onLine func(string), name string, args ...string) ([]byte, error) {
+		for i, a := range args {
+			if a == "-of" && i+1 < len(args) {
+				prefix := args[i+1]
+				os.WriteFile(prefix+".srt", []byte("1\n00:00:01,000 --> 00:00:02,000\nhi\n"), 0o644)
+				os.WriteFile(prefix+".txt", []byte("hi there"), 0o644)
+				if onLine != nil {
+					onLine("whisper_print_progress_callback: progress = 50%")
 				}
+				return []byte("auto-detected language: " + *lang + " (p = 0.9)\n"), nil
 			}
 		}
 		return []byte("ok"), nil
 	}
+}
+
+func TestTranscribeRoute(t *testing.T) {
+	s, admin := sttTestServer(t)
+	// Without the component: 409 and a clear message.
+	if w := admin.req("POST", "/api/files/transcribe", map[string]string{"path": "/srv/strata/main/movie.mkv"}); w.Code != 409 || !strings.Contains(w.Body.String(), "not installed") {
+		t.Fatalf("no whisper: %d %s", w.Code, w.Body.String())
+	}
+	lang := "en"
+	fakeSTT(t, &lang)
+	// A planted link where the transcript goes is left alone, never followed.
+	victim := filepath.Join(t.TempDir(), "victim")
+	os.WriteFile(victim, []byte("keep"), 0o644)
+	os.Symlink(victim, "/srv/strata/main/movie.transcript.txt")
 	w := admin.req("POST", "/api/files/transcribe", map[string]string{"path": "/srv/strata/main/movie.mkv"})
-	if w.Code != 200 || !strings.Contains(w.Body.String(), `"text":"hi there"`) {
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"text":"hi there"`) || !strings.Contains(w.Body.String(), `"subtitles":"movie.en.srt"`) {
 		t.Fatalf("transcribe: %d %s", w.Code, w.Body.String())
 	}
-	if _, err := os.Stat("/srv/strata/main/movie.srt"); err != nil {
+	if _, err := os.Stat("/srv/strata/main/movie.en.srt"); err != nil {
 		t.Errorf("srt sidecar not written: %v", err)
-	}
-	if st, err := os.Lstat("/srv/strata/main/movie.transcript.txt"); err != nil || !st.Mode().IsRegular() {
-		t.Errorf("transcript not written as a regular file: %v", err)
 	}
 	if b, _ := os.ReadFile(victim); string(b) != "keep" {
 		t.Errorf("transcript written through a planted link")
+	}
+	// French: movie.fr.srt exists and is never replaced.
+	lang = "fr"
+	w = admin.req("POST", "/api/files/transcribe", map[string]string{"path": "/srv/strata/main/movie.mkv"})
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"kept":"movie.fr.srt"`) {
+		t.Fatalf("existing srt: %d %s", w.Code, w.Body.String())
+	}
+	if b, _ := os.ReadFile("/srv/strata/main/movie.fr.srt"); !strings.Contains(string(b), "Bonjour") {
+		t.Errorf("existing subtitles replaced: %q", b)
 	}
 	// Not a media file: 400.
 	if w := admin.req("POST", "/api/files/transcribe", map[string]string{"path": "/srv/strata/main/movie.fr.srt"}); w.Code != 400 {
@@ -112,4 +133,29 @@ func TestTranscribeRoute(t *testing.T) {
 		t.Errorf("missing file: %d", w.Code)
 	}
 	_ = s
+}
+
+// Subtitles as a task: the job ends with <name>.<lang>.srt written.
+func TestSubtitlesJob(t *testing.T) {
+	s, admin := sttTestServer(t)
+	s.sttRoutes()
+	lang := "de"
+	fakeSTT(t, &lang)
+	w := admin.req("POST", "/api/stt/subtitles", map[string]any{"path": "/srv/strata/main/movie.mkv"})
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"status":"running"`) {
+		t.Fatalf("start: %d %s", w.Code, w.Body.String())
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		if _, err := os.Stat("/srv/strata/main/movie.de.srt"); err == nil {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if b, err := os.ReadFile("/srv/strata/main/movie.de.srt"); err != nil || !strings.Contains(string(b), "hi") {
+		t.Fatalf("subtitles not written: %v", err)
+	}
+	if w := admin.req("GET", "/api/stt", nil); w.Code != 200 || !strings.Contains(w.Body.String(), `"model":"fast"`) {
+		t.Fatalf("state: %d %s", w.Code, w.Body.String())
+	}
 }

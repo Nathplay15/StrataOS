@@ -351,9 +351,9 @@ func (s *Server) viewerRoutes() {
 	})
 
 	// Transcribe the audio of a video or voice note with the local model
-	// (whisper.cpp when installed): writes <name>.srt (picked up as a
-	// subtitle sidecar) and <name>.transcript.txt next to the file.
-	var transcribeMu sync.Mutex
+	// (speech to text, h_stt.go) and wait for it: writes <name>.<lang>.srt
+	// (picked up as a subtitle sidecar) and <name>.transcript.txt next to
+	// the file, never over an existing file.
 	s.user("POST /api/files/transcribe", func(r *http.Request) (any, error) {
 		var req struct {
 			Path string `json:"path"`
@@ -362,47 +362,28 @@ func (s *Server) viewerRoutes() {
 			return nil, err
 		}
 		if !stt.Installed() {
-			return nil, &Error{Status: http.StatusConflict, Msg: "local speech-to-text is not installed (whisper.cpp + ffmpeg)"}
+			return nil, errSTTMissing
 		}
-		t, err := s.locate(r, req.Path)
+		t, err := s.sttTarget(r, req.Path)
 		if err != nil {
 			return nil, err
 		}
-		if !t.acc.write || t.protected() || t.rel == "." {
-			return nil, errForbidden
+		if !sttMu.TryLock() {
+			return nil, &Error{Status: http.StatusConflict, Msg: "another transcription is in progress: try again in a moment"}
 		}
-		if !stt.IsMedia(filepath.Ext(t.abs)) {
-			return nil, badRequest("not a video or audio file")
-		}
-		// The media must be a regular file inside the share (no link out of it).
-		if rt, err := t.open(); err != nil {
-			return nil, err
-		} else {
-			f, _, err := rootio.OpenRegular(rt, t.rel)
-			rt.Close()
-			if err != nil {
-				return nil, notFound("file not found")
-			}
-			f.Close()
-		}
-		transcribeMu.Lock()
-		defer transcribeMu.Unlock()
-		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Minute)
+		defer sttMu.Unlock()
+		ctx, cancel := context.WithTimeout(r.Context(), 30*time.Minute)
 		defer cancel()
-		work := filepath.Join(s.dataDir, "tmp", "stt")
-		srt, text, err := stt.Transcribe(ctx, t.abs, work, "")
+		res, err := stt.Transcribe(ctx, t.abs, filepath.Join(s.dataDir, "tmp", "stt"), stt.Options{})
 		if err != nil {
 			return nil, &Error{Status: http.StatusBadGateway, Msg: err.Error()}
 		}
-		stem := strings.TrimSuffix(t.rel, path.Ext(t.rel))
-		if err := s.writeSidecar(r, t, stem+".srt", srt); err != nil {
-			return nil, err
-		}
-		if err := s.writeSidecar(r, t, stem+".transcript.txt", text); err != nil {
+		out, err := s.sttWrite(r, t, res)
+		if err != nil {
 			return nil, err
 		}
 		s.audit(r, "stt", "transcribed: "+req.Path)
-		return map[string]any{"text": string(text), "srt": true}, nil
+		return out, nil
 	})
 
 	// Fetch subtitles for a video from OpenSubtitles with the account stored
