@@ -5997,5 +5997,7 @@
  "Where do I get a key?": "Dove trovo una chiave?",
  "You can close this window: the import goes on.": "Puoi chiudere questa finestra: l'importazione continua.",
  "download {0}": "download {0}",
- "your own model": "il tuo modello"
+ "your own model": "il tuo modello",
+ "Coming from Google Photos?": "Arrivi da Google Foto?",
+ "Bring your whole library with its dates from a Google Takeout archive.": "Porta tutta la tua libreria con le sue date da un archivio Google Takeout."
 }

@@ -5997,5 +5997,7 @@
  "Where do I get a key?": "在哪里获取密钥？",
  "You can close this window: the import goes on.": "您可以关闭此窗口：导入会继续进行。",
  "download {0}": "下载 {0}",
- "your own model": "您自己的模型"
+ "your own model": "您自己的模型",
+ "Coming from Google Photos?": "从 Google 相册迁移过来？",
+ "Bring your whole library with its dates from a Google Takeout archive.": "从 Google Takeout 压缩包带上整个图库及其日期。"
 }

@@ -13,6 +13,7 @@ import { CastButton } from "../components/Cast";
 import { locale, tr, trn } from "../lib/i18n";
 import { tagLabel, tagOf } from "../lib/photoTags";
 import { Memories, PeopleView, PersonTools, PlacesView, Recaps, SmartProgress, SmartSettings, ThingsView, placeLabel, useSmart, type Filter, type Memory, type Person, type Recap } from "./photos/Smart";
+import { TakeoutModal } from "./system/CloudImport";
 
 type Item = { path: string; date: number; mtime: number; size: number; video?: boolean };
 type Album = { id: string; name: string; count: number; cover?: string; created: string; shared: boolean; from?: string; with?: string[] };
@@ -81,7 +82,7 @@ function FoldersModal({ current, onClose }: { current: string[]; onClose: () => 
 // them into a photo folder. A file already there is skipped, another file
 // with the same name is renamed (never overwritten); the photos appear in
 // the timeline a little later (the server indexes after the upload).
-function ImportPhotos({ folders, onClose }: { folders: ImportFolder[]; onClose: () => void }) {
+function ImportPhotos({ folders, onClose, onTakeout }: { folders: ImportFolder[]; onClose: () => void; onTakeout?: (dest: string) => void }) {
   const qc = useQueryClient();
   const [target, setTarget] = useState(folders[0]?.path ?? "");
   const [pct, setPct] = useState<number | null>(null);
@@ -125,6 +126,13 @@ function ImportPhotos({ folders, onClose }: { folders: ImportFolder[]; onClose: 
         <p className="text-[12.5px] text-muted">{tr("Photos already on the NAS are skipped; nothing is overwritten.")}</p>
         {pct !== null ? <div className="text-[13px]">{tr("Sending… {0}%", pct)}</div> : (
           <Button variant="primary" icon={<Upload size={15} />} onClick={() => fileRef.current?.click()}>{done ? tr("Import more photos") : tr("Choose photos…")}</Button>
+        )}
+        {onTakeout && pct === null && (
+          <div className="rounded-xl border border-line p-3 text-[12.5px]">
+            <div className="font-medium">{tr("Coming from Google Photos?")}</div>
+            <p className="text-muted">{tr("Bring your whole library with its dates from a Google Takeout archive.")}</p>
+            <Button className="mt-2" size="sm" onClick={() => onTakeout(target)}>{tr("Import from Google Photos")}</Button>
+          </div>
         )}
         {done && <Notice tone="info">{trn(done.sent, "{0} new photo or video sent", "{0} new photos and videos sent")}{done.skipped ? ` · ${trn(done.skipped, "{0} was already there", "{0} were already there")}` : ""}. {tr("They appear in the timeline in a minute or so.")}</Notice>}
         <ErrorBox error={err} />
@@ -321,6 +329,7 @@ export default function Photos({ me }: { me: Me }) {
   const reindex = useAction(() => api.post("/api/photos/reindex"));
   const [folders, setFolders] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [takeout, setTakeout] = useState<string | null>(null);
   // The picture tools are missing (an older NAS, or the first time): the
   // indexing installs them first, started once by itself.
   const tl = timeline.data;
@@ -440,7 +449,8 @@ export default function Photos({ me }: { me: Me }) {
       {open !== null && <Viewer items={items} index={open} onIndex={onIndex} onClose={() => setOpen(null)} />}
       {smartSettings && <SmartSettings onClose={() => setSmartSettings(false)} />}
       {folders && <FoldersModal current={data?.folders ?? []} onClose={() => setFolders(false)} />}
-      {importing && tl?.importTo && <ImportPhotos folders={tl.importTo} onClose={() => setImporting(false)} />}
+      {importing && tl?.importTo && <ImportPhotos folders={tl.importTo} onClose={() => setImporting(false)} onTakeout={admin ? (d) => { setImporting(false); setTakeout(d); } : undefined} />}
+      {takeout !== null && <TakeoutModal initialDest={takeout} onClose={() => setTakeout(null)} />}
       {adding && selected && <AddToAlbum items={selected} onClose={() => { setAdding(false); setSelected(null); }} />}
       {sharing && album && <ShareLinkModal album={album.id} name={album.name} onClose={() => setSharing(false)} />}
       <Modal open={renaming !== null} onClose={() => setRenaming(null)} title={tr("Rename album")} footer={<><Button onClick={() => setRenaming(null)}>{tr("Cancel")}</Button><Button variant="primary" disabled={!renaming?.trim()} loading={rename.isPending} onClick={() => rename.mutate()}>{tr("Rename")}</Button></>}>

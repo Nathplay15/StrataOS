@@ -150,7 +150,7 @@ function PresetSetup({ onAdd }: { onAdd: (p: Omit<AssistantProvider, "id">) => v
               <Field label={tr("API key of {0}", sel.name)} hint={tr("The key stays on the NAS and is never shown again after saving.")}>
                 <Input type="password" autoComplete="off" value={key} onChange={(e) => { setKey(e.target.value); setChecked(null); }} placeholder={tr("Paste the key here")} />
               </Field>
-              {sel.keyUrl && <a className="inline-flex items-center gap-1 text-[12.5px] text-accent hover:underline" href={sel.keyUrl} target="_blank" rel="noreferrer noopener"><ExternalLink size={13} />{tr("Where do I get a key?")}</a>}
+              {sel.keyUrl && <div><a className="inline-flex items-center gap-1 text-[12.5px] text-accent hover:underline" href={sel.keyUrl} target="_blank" rel="noreferrer noopener"><ExternalLink size={13} />{tr("Where do I get a key?")}</a></div>}
             </>
           ) : <p className="text-[12.5px] text-muted">{tr("A local model needs no key: Ollama must run on the NAS (install it from the App Center, then download a model below).")}</p>}
           <ErrorBox error={check.error} />

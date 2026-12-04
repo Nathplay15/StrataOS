@@ -41,9 +41,9 @@ function JobStatus({ id }: { id: string | null }) {
   );
 }
 
-function TakeoutModal({ onClose }: { onClose: () => void }) {
+export function TakeoutModal({ onClose, initialDest = "" }: { onClose: () => void; initialDest?: string }) {
   const [folder, setFolder] = useState("");
-  const [dest, setDest] = useState("");
+  const [dest, setDest] = useState(initialDest);
   const [picked, setPicked] = useState<Record<string, boolean>>({});
   const [job, setJob] = useState<string | null>(null);
   const list = useQuery({ queryKey: ["takeout-files", folder], queryFn: () => api.get<{ entries: Entry[] }>(`/api/files${q({ path: folder })}`), enabled: folder.startsWith("/srv/strata/"), retry: false });
