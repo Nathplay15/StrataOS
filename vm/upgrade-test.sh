@@ -69,6 +69,15 @@ shares_state() { c GET /api/shares | py 'print(json.dumps(sorted([{k: s.get(k) f
 files_state() { vm "cd /srv/strata/main && sudo find Docs Films -printf '%p %y %s %T@ %m %u %g\n' | sort; sudo getfacl -R -p Docs Films 2>/dev/null | sort | md5sum; sudo find Docs Films -type f -exec sha256sum {} + | sort"; }
 backup_state() { c GET /api/backups | py 'print(json.dumps([{k: b.get(k) for k in ("id", "name", "kind", "sources", "destType", "destPath", "cron", "enabled", "excludes", "delete")} for b in d], sort_keys=True))'; }
 users_state() { c GET /api/users | py 'print(json.dumps(sorted([{k: u.get(k) for k in ("username", "role", "groups", "ssh", "docker", "disabled")} for u in d], key=lambda x: x["username"]), sort_keys=True))'; }
+# What the first-run experience looks like before the upgrade: a version
+# before 0.15.6 had no setup wizard, simple mode or getting-started list
+# (an upgrade from it shows every feature, no wizard, no list); from 0.15.6
+# on, the upgrade must leave them as they were.
+setup_state() { c GET /api/me | py 'print("setup" in d)'; }
+level_state() { c GET /api/ui | py 'print(d["level"])' 2>/dev/null || echo advanced; }
+start_state() { c GET /api/ui/start | py 'print(d["show"])' 2>/dev/null || echo False; }
+protect_state() { echo "$(c GET /api/system/updates/auto | py 'print(repr(d["strata"]), repr(d["security"]), repr(d["system"]))') $(c GET /api/guard | py 'print(d["config"]["enabled"])')"; }
+SETUP0=$(setup_state) LEVEL0=$(level_state) START0=$(start_state) PROTECT0=$(protect_state)
 SHARES0=$(shares_state) FILES0=$(files_state) BACKUPS0=$(backup_state) USERS0=$(users_state) ISSUE0=$(vm "md5sum /etc/issue")
 check "state recorded before the upgrade" "$(echo "$SHARES0" | grep -c Films) $(echo "$FILES0" | grep -c 'Heat (1995).mkv')" "1 2"
 BEFORE=$(date +%s)
@@ -78,10 +87,10 @@ check "package upgraded" "$(./vm/vm.sh deploy "$NEW" 2>&1 | tail -3)" "StrataOS 
 wait_api
 check "new version running" "$(curl -s $B/api/setup)" "\"version\":\"$VERSION\""
 check "session kept" "$(c GET /api/me)" "\"username\":\"$ADMIN_USER\""
-check "no setup wizard after an upgrade" "$(c GET /api/me | py 'print("setup" in d)')" "False"
-check "every feature shown after an upgrade" "$(c GET /api/ui | py 'print(d["level"])')" "advanced"
-check "no getting-started list after an upgrade" "$(c GET /api/ui/start | py 'print(d["show"])')" "False"
-check "protections unchanged by the upgrade" "$(c GET /api/system/updates/auto | py 'print(repr(d["strata"]), repr(d["security"]), repr(d["system"]))') $(c GET /api/guard | py 'print(d["config"]["enabled"])')" "'' '' '' False"
+check "setup wizard state unchanged by the upgrade" "$(setup_state)" "$SETUP0"
+check "interface level unchanged by the upgrade ($LEVEL0)" "$(level_state)" "$LEVEL0"
+check "getting-started list unchanged by the upgrade" "$(start_state)" "$START0"
+check "protections unchanged by the upgrade ($PROTECT0)" "$(protect_state)" "$PROTECT0"
 check "user can still sign in" "$(u POST /api/login -d "{\"username\":\"$USER_NAME\",\"password\":\"$USER_PASS\"}")" '"username":"alice"'
 check "volumes mounted" "$(c GET /api/storage/volumes | py 'print(sorted(v["name"] for v in d if v["mounted"]))')" "['fast', 'main']"
 check "share and quota kept" "$(c GET /api/shares | py 'print([(s["name"], s.get("quotaGb")) for s in d])')" "('Docs', 5"
