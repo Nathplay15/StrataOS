@@ -114,6 +114,10 @@ func Validate(t *store.CloudSync) error {
 	if p == nil {
 		return fmt.Errorf("unknown cloud provider")
 	}
+	if t.Import {
+		// An import only brings files in, and never over a file of the NAS.
+		t.Direction, t.Mirror, t.Encrypted = "download", false, false
+	}
 	known := map[string]bool{}
 	// The encryption keys travel in Secrets too, outside the provider fields.
 	known["crypt_pass"], known["crypt_salt"] = true, true
@@ -421,6 +425,11 @@ func commonArgs(conf string, t *store.CloudSync) []string {
 	args = append(args, "--exclude", ".recycle/**", "--exclude", "#recycle/**", "--exclude", ".DS_Store", "--exclude", "@eaDir/**")
 	if t.Provider == "s3" || t.Provider == "b2" {
 		args = append(args, "--fast-list")
+	}
+	if t.Import {
+		// Files already on the NAS (a previous run, or the user's own) are
+		// skipped, never replaced: a second run resumes the import.
+		args = append(args, "--ignore-existing")
 	}
 	return args
 }

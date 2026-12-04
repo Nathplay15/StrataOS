@@ -398,6 +398,7 @@ func (s *Server) routes() {
 	s.fileRoutes()
 	s.fileVersionsRoutes()
 	s.migrateRoutes()
+	s.takeoutRoutes()
 	s.recycleRoutes()
 	s.fulltextRoutes()
 	s.editorRoutes()

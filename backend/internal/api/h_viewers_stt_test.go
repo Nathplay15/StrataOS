@@ -1,6 +1,7 @@
 package api
 
 import (
+	"archive/zip"
 	"context"
 	"os"
 	"path/filepath"
@@ -158,4 +159,41 @@ func TestSubtitlesJob(t *testing.T) {
 	if w := admin.req("GET", "/api/stt", nil); w.Code != 200 || !strings.Contains(w.Body.String(), `"model":"fast"`) {
 		t.Fatalf("state: %d %s", w.Code, w.Body.String())
 	}
+}
+
+// The Takeout import through the API: a crafted archive on the share lands
+// in Photos/<year>/<month>; a non-archive is refused.
+func TestTakeoutImportRoute(t *testing.T) {
+	s, admin := sttTestServer(t)
+	s.takeoutRoutes()
+	root := "/srv/strata/main"
+	os.MkdirAll(filepath.Join(root, "Photos"), 0o755)
+	f, _ := os.Create(filepath.Join(root, "takeout-001.zip"))
+	zw := zip.NewWriter(f)
+	for name, body := range map[string]string{
+		"Takeout/Google Photos/Photos from 2020/IMG_9.jpg":      "nine",
+		"Takeout/Google Photos/Photos from 2020/IMG_9.jpg.json": `{"title":"IMG_9.jpg","photoTakenTime":{"timestamp":"1590000000"}}`,
+		"../evil.jpg": "x",
+	} {
+		w, _ := zw.Create(name)
+		w.Write([]byte(body))
+	}
+	zw.Close()
+	f.Close()
+	if w := admin.req("POST", "/api/migrations/takeout", map[string]any{"archives": []string{root + "/movie.mkv"}, "dest": root + "/Photos"}); w.Code != 400 {
+		t.Fatalf("not an archive: %d %s", w.Code, w.Body.String())
+	}
+	w := admin.req("POST", "/api/migrations/takeout", map[string]any{"archives": []string{root + "/takeout-001.zip"}, "dest": root + "/Photos"})
+	if w.Code != 200 {
+		t.Fatalf("start: %d %s", w.Code, w.Body.String())
+	}
+	want := filepath.Join(root, "Photos", "2020", "05", "IMG_9.jpg")
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		if st, err := os.Stat(want); err == nil && st.ModTime().Unix() == 1590000000 {
+			return
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Fatalf("photo not imported with its date")
 }

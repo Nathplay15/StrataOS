@@ -7,6 +7,7 @@ import type { Migration } from "../../lib/types";
 import { ago, bytes, dateTime } from "../../lib/format";
 import { Badge, Button, Card, Checkbox, Empty, ErrorBox, Field, IconButton, Input, Modal, PageHeader, Select, Spinner, Switch, useUI } from "../../components/ui";
 import { srv, tr } from "../../lib/i18n";
+import { CloudImport } from "./CloudImport";
 
 // Migration assistant (roadmap 0.15): copy the data of another NAS (SMB, NFS
 // or rsync daemon) into a shared folder of this NAS, once or on a schedule.
@@ -117,8 +118,9 @@ export default function Migration() {
 
   return (
     <div>
-      <PageHeader title={tr("Migration")} subtitle={tr("Import from another NAS")} icon={<ArrowDownToLine size={20} />} actions={<Button variant="primary" icon={<Plus size={15} />} disabled={!shares.data} onClick={() => setEdit(null)}>{tr("New import")}</Button>} />
+      <PageHeader title={tr("Migration")} subtitle={tr("Import from another NAS or a cloud")} icon={<ArrowDownToLine size={20} />} actions={<Button variant="primary" icon={<Plus size={15} />} disabled={!shares.data} onClick={() => setEdit(null)}>{tr("New import")}</Button>} />
       <ErrorBox error={error || shares.error} />
+      <CloudImport />
       {isLoading ? <Spinner /> : !data?.length ? (
         <Card>
           <Empty icon={<ArrowDownToLine />} title={tr("No imports yet")} text={tr("Copy the data of another NAS (SMB, NFS or rsync) into a shared folder of this one.")}

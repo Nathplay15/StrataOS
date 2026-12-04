@@ -774,6 +774,10 @@ type CloudSync struct {
 	// the NAS readable, the cloud never sees file names or contents.
 	Encrypted bool     `json:"encrypted,omitempty"`
 	Mirror    bool     `json:"mirror"` // one-way: also delete what was deleted at the source
+	// Import: a copy from the cloud made by the migration assistant (0.16,
+	// Dropbox): download only, files already on the NAS are never replaced,
+	// nothing is deleted, and running it again resumes where it stopped.
+	Import bool `json:"import,omitempty"`
 	Excludes  []string `json:"excludes,omitempty"`
 	BWLimit   string   `json:"bwLimit,omitempty"` // e.g. 10M
 	Cron      string   `json:"cron"`
