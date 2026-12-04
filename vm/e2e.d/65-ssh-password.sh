@@ -18,7 +18,7 @@ SPT=$(c POST /api/backups -d "{\"name\":\"e2e-sshpass\",\"kind\":\"rsync\",\"sou
 check "SSH password masked in the task list" "$(c GET /api/backups | py "print([b.get('sshPassword') for b in d if b['id']=='$SPT'][0])")" "********"
 check "SSH password test" "$(c POST /api/backups/test -d "$(c GET /api/backups | py "import json as j; print(j.dumps([b for b in d if b['id']=='$SPT'][0]))")")" "SSH connection successful"
 SPJ=$(c POST /api/backups/$SPT/run)
-sleep 2
+for _ in $(seq 1 30); do vm "ps -C sshpass -o args=" | grep -q '^sshpass -f' && break; sleep 1; done
 SPPS=$(vm "ps -C sshpass,ssh,rsync -o args=")
 check "sshpass running during the copy" "$(echo "$SPPS" | grep -c '^sshpass -f')" "1"
 check "password never on a command line" "$(echo "$SPPS" | grep -c -- "$SPPASS")" "0"

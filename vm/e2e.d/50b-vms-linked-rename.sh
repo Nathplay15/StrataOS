@@ -24,7 +24,7 @@ check "its folder moved with it" "$(vm "sudo ls $VMDIR/e2e-lc2; sudo test -e $VM
 check "its disk path rewritten" "$(vmjson e2e-lc2 'print(v["disks"][0]["source"])')" "$VMDIR/e2e-lc2/disk0.qcow2"
 check "start order follows the name" "$(c GET /api/vms/autostart | py 'print([e["name"] for e in d])')" "['e2e-lc2']"
 check "backup task follows the name" "$(c GET /api/backups | py "print([b.get('vms') for b in d if b.get('id')=='$BK'])")" "[['e2e-lc2']]"
-check "renamed clone starts" "$(c POST /api/vms/e2e-lc2/start >/dev/null; sleep 3; vmjson e2e-lc2 'print(v.get("state"))')" "running"
+check "renamed clone starts" "$(c POST /api/vms/e2e-lc2/start >/dev/null; for _ in $(seq 1 30); do [ "$(vmjson e2e-lc2 'print(v.get("state"))')" = running ] && break; sleep 2; done; vmjson e2e-lc2 'print(v.get("state"))')" "running"
 c POST /api/vms/e2e-lc2/destroy >/dev/null
 c PUT /api/vms/autostart -d '[]' >/dev/null
 c DELETE "/api/backups/$BK" >/dev/null

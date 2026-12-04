@@ -41,7 +41,16 @@ job() { # waits for a job returned by the API and prints its final status
 # The health of the first RAID array; the raw answer when it is not a list
 # (an error, an API still starting), to see why in the log.
 raid_health() { local r; r=$(c GET /api/storage/raid); echo "$r" | py 'print(d[0]["health"] if d else "none")' 2>/dev/null || echo "raw: ${r:0:200}"; }
-wait_api() { for _ in $(seq 1 90); do curl -sf "$B/api/setup" >/dev/null && return; sleep 2; done; }
+# Waits for the API; up to 10 minutes (a boot on a busy CI runner with
+# nested virtualisation can take several).
+wait_api() { for _ in $(seq 1 300); do curl -sf -m 5 "$B/api/setup" >/dev/null && return; sleep 2; done; }
+# The VM's boot ID; after a reboot, waits until SSH answers with another one
+# (a fixed pause could see the old system still shutting down), then the API.
+boot_id() { vm "cat /proc/sys/kernel/random/boot_id"; }
+wait_reboot() { # wait_reboot <boot id before>
+  for _ in $(seq 1 200); do b=$(boot_id); [ -n "$b" ] && [ "$b" != "$1" ] && break; sleep 3; done
+  wait_api
+}
 section() { printf '\n\033[1;36m== %s\033[0m\n' "$1"; }
 
 section "Setup & auth"
@@ -419,7 +428,7 @@ check "handshake seen by the NAS" "$(c GET /api/vpn | py 'print([v["handshake"] 
 PEER=$(c GET /api/vpn | py 'print(d["config"]["peers"][0]["id"])')
 check "private keys never listed" "$(c GET /api/vpn | py 'print("privateKey" in json.dumps(d))')" "False"
 c DELETE /api/vpn/peers/$PEER >/dev/null
-sleep 3
+for _ in $(seq 1 15); do vm "sudo docker exec wgc ping -c1 -W2 10.8.0.1 >/dev/null 2>&1" || break; sleep 2; done
 check "removed device cut off" "$(vm "sudo docker exec wgc ping -c1 -W2 10.8.0.1 >/dev/null 2>&1 && echo up || echo down")" "down"
 c PUT /api/vpn -d '{"enabled":false,"port":51820,"subnet":"10.8.0.0/24","endpoint":"172.17.0.1","lan":"10.0.2.0/24"}' >/dev/null
 vm "sudo docker rm -f wgc >/dev/null"
@@ -675,9 +684,10 @@ check "early confirmation refused" "$(T=$(netapply "{\"interfaces\":[{\"name\":\
 check "static address + VLAN confirmed" "$(netconfirm "$(cat "$TMP/tok")")" "confirmed"
 check "VLAN interface up" "$(vm "ip -br addr show $IFACE.20")" "192.168.20.2/24"
 T=$(netapply "{\"interfaces\":[{\"name\":\"$IFACE\",\"mode\":\"static\",\"addresses\":[\"10.9.9.9/24\"],\"gateway\":\"10.9.9.1\"}],\"bonds\":[],\"vlans\":[]}" 30)
-sleep 8
+# The cut is seen within the 30-second trial (before the rollback).
+for _ in $(seq 1 20); do [ "$(curl -s -m 2 -o /dev/null -w '%{http_code}' $B/api/setup)" = 000 ] && break; sleep 1; done
 check "wrong address cuts access" "$(curl -s -m 3 -o /dev/null -w '%{http_code}' $B/api/setup)" "000"
-for _ in $(seq 1 30); do [ "$(curl -s -m 3 -o /dev/null -w '%{http_code}' $B/api/setup)" = 200 ] && break; sleep 3; done
+for _ in $(seq 1 60); do [ "$(curl -s -m 3 -o /dev/null -w '%{http_code}' $B/api/setup)" = 200 ] && break; sleep 3; done
 check "rolled back automatically" "$(curl -s -m 3 -o /dev/null -w '%{http_code}' $B/api/setup)" "200"
 check "previous config kept" "$(c GET /api/system/network | py 'print(d["config"]["vlans"][0]["id"], d["pending"])')" "20 None"
 check "back to DHCP" "$(netconfirm "$(netapply "{\"interfaces\":[{\"name\":\"$IFACE\",\"mode\":\"dhcp\"}],\"bonds\":[],\"vlans\":[]}")")" "confirmed"
@@ -711,9 +721,8 @@ done
 
 if [ -n "$SMOKE" ]; then
   section "Reboot (smoke)"
-  vm "sudo systemctl reboot"; sleep 8
-  for _ in $(seq 1 60); do vm true && break; sleep 3; done
-  wait_api
+  BOOT=$(boot_id); vm "sudo systemctl reboot"
+  wait_reboot "$BOOT"
   check "session survives reboot" "$(c GET /api/me)" "\"username\":\"$ADMIN_USER\""
   check "RAID assembled" "$(raid_health)" "healthy"
   check "volumes remounted" "$(c GET /api/storage/volumes | py 'print(sorted(v["name"] for v in d if v["mounted"]))')" "['fast', 'main']"
@@ -735,18 +744,16 @@ rm -rf "$TMP/deb" && dpkg-deb -R dist/strataos_${OLDV}_amd64.deb "$TMP/deb" && s
 wait_api
 check "newer version installed" "$(vm "dpkg-query -W -f '\${Version}' strataos")" "${OLDV}+test1"
 c POST /api/login -d "{\"username\":\"$ADMIN_USER\",\"password\":\"$ADMIN_PASS\"}" >/dev/null
+BOOT=$(boot_id)
 check "rollback started" "$(c POST /api/system/restore-points/$RP/rollback)" '"ok":true'
-sleep 20
-for _ in $(seq 1 60); do vm true && break; sleep 3; done
-wait_api
+wait_reboot "$BOOT"
 check "previous version back after the reboot" "$(vm "dpkg-query -W -f '\${Version}' strataos")" "$OLDV"
 c POST /api/login -d "{\"username\":\"$ADMIN_USER\",\"password\":\"$ADMIN_PASS\"}" >/dev/null
 check "settings kept by the rollback" "$(c GET /api/shares | py 'print(any(s["name"]=="Photos" for s in d))')" "True"
 
 section "Reboot"
-vm "sudo systemctl reboot"; sleep 8
-for _ in $(seq 1 60); do vm true && break; sleep 3; done
-wait_api
+BOOT=$(boot_id); vm "sudo systemctl reboot"
+wait_reboot "$BOOT"
 check "session survives reboot" "$(c GET /api/me)" "\"username\":\"$ADMIN_USER\""
 check "RAID assembled" "$(raid_health)" "healthy"
 check "volumes remounted" "$(c GET /api/storage/volumes | py 'print(sorted(v["name"] for v in d if v["mounted"]))')" "['fast', 'main']"

@@ -223,7 +223,8 @@ cmd_start() {
   running && { log "already running"; return; }
   [ -f "$SYSDISK" ] || die "no VM, run: vm.sh create"
   qemu_start
-  if [ "$VM_ARCH" = arm64 ]; then wait_ssh 1800; else wait_ssh 180; fi
+  # A boot with missing disks on a busy CI runner (nested KVM) can take a few minutes.
+  if [ "$VM_ARCH" = arm64 ]; then wait_ssh 1800; else wait_ssh 600; fi
   log "VM started — SSH: vm.sh ssh — web UI: http://localhost:$VM_WEB_PORT"
 }
 
@@ -235,7 +236,9 @@ cmd_stop() {
   else
     ssh "${SSH_OPTS[@]}" debian@127.0.0.1 "sudo systemctl poweroff" || true
   fi
-  for _ in $(seq 1 60); do running || { log "stopped"; return; }; sleep 1; done
+  # A clean shutdown (Docker, ZFS, RAID) can be slow on a busy runner: a
+  # forced stop leaves arrays to resync and slows the next boot.
+  for _ in $(seq 1 "${VM_STOP_TIMEOUT:-180}"); do running || { log "stopped"; return; }; sleep 1; done
   log "forcing stop"; kill "$(cat "$PIDFILE")"
 }
 

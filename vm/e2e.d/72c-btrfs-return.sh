@@ -52,5 +52,5 @@ else
   R1=$(sdev STRATA-VD-10)
   c DELETE "/api/storage/volumes/$RID?wipe=1" >/dev/null
   for d in "$R1" "$(sdev STRATA-VD-11)"; do [ -n "$d" ] && c POST /api/storage/disks/wipe -d "{\"device\":\"$d\"}" >/dev/null; done
-  check "extra disks free again" "$(sleep 3; c GET /api/storage/disks | py "print(sorted(set(x['usage'] for x in d if x['serial'] in ('STRATA-VD-10','STRATA-VD-11'))))")" "['free']"
+  check "extra disks free again" "$(for _ in $(seq 1 30); do f=$(c GET /api/storage/disks | py "print(sorted(set(x['usage'] for x in d if x['serial'] in ('STRATA-VD-10','STRATA-VD-11'))))"); [ "$f" = "['free']" ] && break; sleep 2; done; echo "$f")" "['free']"
 fi

@@ -97,7 +97,7 @@ check "live video is fragmented MP4" "$(boxes "$TMP/live1.mp4")" "ftyp moov moof
 check "live video keeps coming (several fragments)" "$(boxes "$TMP/live1.mp4" | awk '{print ($NF>=3)?"yes":"no: "$NF}')" "yes"
 check "second viewer gets its own header" "$(boxes "$TMP/live2.mp4")" "ftyp moov moof"
 check "stream copied (H.264 track, not transcoded)" "$(python3 -I -c 'import sys; print(b"avc1" in open(sys.argv[1], "rb").read(4096))' "$TMP/live1.mp4")" "True"
-sleep 8
+for _ in $(seq 1 30); do [ "$(vm "pgrep -fc '[/]run/strata/nvr/$CID/stream-' || true")" = 0 ] && break; sleep 2; done
 check "ffmpeg stopped after the last viewer" "$(vm "pgrep -fc '[/]run/strata/nvr/$CID/stream-' || true")" "0"
 check "credentials not on the command line" "$(curl -s -b "$J" --max-time 3 "$B/api/nvr/cameras/$CID/live.mp4" -o /dev/null; vm "ps -eo args | grep stream-main | grep -v grep | grep -c 'rtsp://\|w/rd' || true")" "0"
 check "user cannot watch" "$(code -b "$J2" "$B/api/nvr/cameras/$CID/live.mp4")" "403"

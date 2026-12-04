@@ -61,7 +61,7 @@ check "password not in the API at all" "$(c GET /api/nvr | grep -c 'w/rd')" "0"
 camst() { c GET /api/nvr | py "print([(c['status']['state'], c['segments']) for c in d['cameras'] if c['id']=='$CID'][0])"; }
 for _ in $(seq 1 30); do camst | grep -q "'recording', [1-9]" && break; sleep 2; done
 check "recording within a minute" "$(camst)" "('recording',"
-sleep 22
+for _ in $(seq 1 45); do [ "$(vm "ls $NV/$CID | grep -cE '^[0-9]{8}-[0-9]{6}\.mp4$'")" -ge 2 ] 2>/dev/null && break; sleep 2; done
 check "segments written (10 s each)" "$(vm "ls $NV/$CID | grep -cE '^[0-9]{8}-[0-9]{6}\.mp4$'" | awk '{print ($1>=2)?"several":"few: "$1}')" "several"
 check "stream copied, not transcoded (H.264)" "$(vm "sudo ffprobe -v error -show_entries stream=codec_name -of csv=p=0 \$(ls $NV/$CID/*.mp4 | head -1)")" "h264"
 check "credentials not in the process list" "$(vm "ps -eo args | grep ffconcat | grep -v grep | grep -c 'rtsp://\|w/rd\|w%2Frd' || true")" "0"
@@ -126,13 +126,13 @@ if [ "${E2E_FRIGATE:-}" = 1 ]; then
   check "Frigate secrets root-only" "$(vm "sudo stat -c %a /var/lib/strata/nvr/frigate-secrets/FRIGATE_E2E_GARDEN_PASS")" "600"
   for _ in $(seq 1 90); do vm "curl -sf http://127.0.0.1:5005/api/version" >/dev/null && break; sleep 5; done
   check "Frigate API answers" "$(vm "curl -s http://127.0.0.1:5005/api/config" | py 'print(list(d["cameras"]))')" "['e2e_garden']"
-  check "Frigate reads the camera" "$(sleep 30; vm "curl -s http://127.0.0.1:5005/api/stats" | py 'print(d["cameras"]["e2e_garden"]["camera_fps"] > 0)')" "True"
+  check "Frigate reads the camera" "$(for _ in $(seq 1 60); do f=$(vm "curl -s http://127.0.0.1:5005/api/stats" | py 'print(d["cameras"]["e2e_garden"]["camera_fps"] > 0)' 2>/dev/null); [ "$f" = True ] && break; sleep 3; done; echo "$f")" "True"
   check "Frigate removed" "$(c DELETE '/api/docker/stacks/frigate?volumes=1')" '"ok":true'
 fi
 
 # Removal stops the recorder and removes its files.
 check "camera deleted with its recordings" "$(c DELETE "/api/nvr/cameras/$CID?recordings=1")" '"ok":true'
-sleep 3
+for _ in $(seq 1 15); do [ "$(vm "pgrep -fc '[/]run/strata/nvr/$CID/' || true")" = 0 ] && break; sleep 2; done
 check "recorder process stopped" "$(vm "pgrep -fc '[/]run/strata/nvr/$CID/' || true")" "0"
 check "runtime files removed" "$(vm "sudo test -e /run/strata/nvr/$CID && echo left || echo removed")" "removed"
 check "recordings removed" "$(vm "test -e $NV/$CID && echo left || echo removed")" "removed"

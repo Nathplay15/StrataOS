@@ -120,7 +120,7 @@ c PUT /api/remote/domains/$DOM -d "$APPDOM" >/dev/null
 # Address blocking applies to proxied visitors.
 c PUT /api/guard -d '{"enabled":true,"maxFailures":5,"windowMin":10,"blockMin":5,"neverLan":true,"allow":["10.0.2.2/32"],"geo":{"enabled":false}}' >/dev/null
 c POST /api/guard/block -d '{"ip":"203.0.113.6","minutes":5}' >/dev/null
-sleep 6
+for _ in $(seq 1 30); do [ "$(R kuma.strata.test -o /dev/null -w '%{http_code}' -H 'Cf-Connecting-IP: 203.0.113.6' https://kuma.strata.test/)" = 403 ] && break; sleep 2; done
 check "blocked visitor refused" "$(R kuma.strata.test -o /dev/null -w '%{http_code}' -H 'Cf-Connecting-IP: 203.0.113.6' https://kuma.strata.test/)" "403"
 check "other visitor served" "$(R kuma.strata.test -L -o /dev/null -w '%{http_code}' -H 'Cf-Connecting-IP: 203.0.113.7' https://kuma.strata.test/)" "200"
 c POST /api/guard/unblock -d '{"ip":"203.0.113.6"}' >/dev/null

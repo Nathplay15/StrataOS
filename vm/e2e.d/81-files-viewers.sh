@@ -91,7 +91,7 @@ curl -s -m 60 -b "$J2" -H 'X-Strata: 1' -o "$TMP/full0.mp4" "$B/api/files/play?p
 curl -s -m 60 -b "$J2" -H 'X-Strata: 1' -o "$TMP/full6.mp4" "$B/api/files/play?path=$CLIP&start=6"
 check "seek with ?start: shorter stream from 6 s" "$(python3 -c "import os,sys; a,b=os.path.getsize(sys.argv[1]),os.path.getsize(sys.argv[2]); print('seek-ok' if 0 < b < a * 0.6 else f'{a} {b}')" "$TMP/full0.mp4" "$TMP/full6.mp4")" "seek-ok"
 check "seek: still MP4" "$(mp4ok "$TMP/full6.mp4")" "ftyp moof True"
-sleep 2
+for _ in $(seq 1 15); do [ "$(vm "pgrep -c -x -u strata-preview ffmpeg || true")" = 0 ] && break; sleep 2; done
 check "ffmpeg stopped when the client left, ran unprivileged" "$(vm "pgrep -c -x -u strata-preview ffmpeg || true")" "0"
 if [ "${CLIP##*.}" = mkv ]; then
   check "HEVC browser: remux only (stream copy)" "$(u GET "/api/files/probe?path=$CLIP&hevc=1" | py 'p=d["plan"]; print(p["mode"], p["copyVideo"])')" "transcode True"

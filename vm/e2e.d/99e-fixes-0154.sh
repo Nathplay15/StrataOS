@@ -42,6 +42,6 @@ check "a healthy update confirms itself" "$(vm "sudo test -f /var/lib/strata/upd
 check "self-check logged" "$(c GET /api/system/events | py 'print(any("checked: the interface and the services answer" in e["message"] for e in d))')" "True"
 vm "printf 'FROM=$V\nTO=9.9.9\nSERVICES=\nROLLEDBACK=1\n' | sudo tee /var/lib/strata/update-check.env >/dev/null; sudo systemctl restart strata"
 wait_api
-sleep 3
+for _ in $(seq 1 30); do c GET /api/system/events | grep -q "did not pass its checks" && break; sleep 2; done
 check "a rollback is reported" "$(c GET /api/system/events | py 'print(any("did not pass its checks" in e["message"] for e in d))')" "True"
 check "rollback marker removed" "$(vm "sudo test -f /var/lib/strata/update-check.env && echo still || echo removed")" "removed"
