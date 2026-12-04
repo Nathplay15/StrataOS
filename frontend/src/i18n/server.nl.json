@@ -4130,5 +4130,6 @@
  "La deuxième copie des données écrites sur {0} pendant l'absence d'un disque n'a pas pu être rétablie : {1}. Nouvel essai dans quelques heures.": "De tweede kopie van de gegevens die op {0} zijn geschreven terwijl er een schijf ontbrak, kon niet worden hersteld: {1}. Over enkele uren wordt het opnieuw geprobeerd.",
  "Deuxième copie non rétablie": "Tweede kopie niet hersteld",
  "Deuxième copie rétablie": "Tweede kopie hersteld",
- "btrfs scrub start -B {0}": "btrfs scrub start -B {0}"
+ "btrfs scrub start -B {0}": "btrfs scrub start -B {0}",
+ "aucun disque indiqué": "geen schijf opgegeven"
 }

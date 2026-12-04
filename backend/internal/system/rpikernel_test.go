@@ -145,8 +145,13 @@ func TestMergeCmdline(t *testing.T) {
 	if got, added := MergeCmdline(base, oldCmdline, ""); got != base || len(added) != 0 {
 		t.Errorf("plain Debian cmdline: %q %v, want the image's %q", got, added, base)
 	}
-	got, added := MergeCmdline(base, oldCmdline+" quiet\n", "usbcore.autosuspend=-1\n")
-	if got != strings.TrimSpace(base)+" quiet usbcore.autosuspend=-1\n" || !slices.Equal(added, []string{"quiet", "usbcore.autosuspend=-1"}) {
+	got, added := MergeCmdline(base, oldCmdline+" consoleblank=0\n", "usbcore.autosuspend=-1\n")
+	if got != strings.TrimSpace(base)+" consoleblank=0 usbcore.autosuspend=-1\n" || !slices.Equal(added, []string{"consoleblank=0", "usbcore.autosuspend=-1"}) {
+		t.Errorf("additions: %q %v", got, added)
+	}
+	// The image already boots quiet: the same flag on the old system is not
+	// added twice.
+	if got, added := MergeCmdline(base, oldCmdline+" quiet\n", ""); got != base || len(added) != 0 {
 		t.Errorf("additions: %q %v", got, added)
 	}
 	// A system moved to a Btrfs SSD: its root and flags, no rootfstype=ext4.

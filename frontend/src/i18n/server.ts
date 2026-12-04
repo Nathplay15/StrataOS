@@ -1665,6 +1665,7 @@ export const serverTexts: [string, string][] = [
   ["mode de mise à jour automatique invalide", "invalid automatic update mode"],
   ["fenêtre de maintenance invalide", "invalid maintenance window"],
   ["canal de mise à jour invalide", "invalid update channel"],
+  ["aucun disque indiqué", "no disk given"],
   ["aucun dépôt de mises à jour StrataOS n'est configuré sur ce NAS", "no StrataOS update repository is configured on this NAS"],
   ["version invalide", "invalid version"],
   ["choisissez d'abord le canal stable", "choose the stable channel first"],

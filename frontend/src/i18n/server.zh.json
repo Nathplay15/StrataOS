@@ -4130,5 +4130,6 @@
  "La deuxième copie des données écrites sur {0} pendant l'absence d'un disque n'a pas pu être rétablie : {1}. Nouvel essai dans quelques heures.": "无法恢复缺盘期间写入 {0} 的数据的第二份副本：{1}。几小时后将重试。",
  "Deuxième copie non rétablie": "未能恢复第二份副本",
  "Deuxième copie rétablie": "第二份副本已恢复",
- "btrfs scrub start -B {0}": "btrfs scrub start -B {0}"
+ "btrfs scrub start -B {0}": "btrfs scrub start -B {0}",
+ "aucun disque indiqué": "未指定磁盘"
 }

@@ -4130,5 +4130,6 @@
  "La deuxième copie des données écrites sur {0} pendant l'absence d'un disque n'a pas pu être rétablie : {1}. Nouvel essai dans quelques heures.": "Die zweite Kopie der Daten, die auf {0} während des Fehlens einer Festplatte geschrieben wurden, konnte nicht wiederhergestellt werden: {1}. Neuer Versuch in einigen Stunden.",
  "Deuxième copie non rétablie": "Zweite Kopie nicht wiederhergestellt",
  "Deuxième copie rétablie": "Zweite Kopie wiederhergestellt",
- "btrfs scrub start -B {0}": "btrfs scrub start -B {0}"
+ "btrfs scrub start -B {0}": "btrfs scrub start -B {0}",
+ "aucun disque indiqué": "kein Laufwerk angegeben"
 }

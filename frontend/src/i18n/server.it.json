@@ -4130,5 +4130,6 @@
  "La deuxième copie des données écrites sur {0} pendant l'absence d'un disque n'a pas pu être rétablie : {1}. Nouvel essai dans quelques heures.": "Non è stato possibile ripristinare la seconda copia dei dati scritti su {0} mentre mancava un disco: {1}. Nuovo tentativo tra qualche ora.",
  "Deuxième copie non rétablie": "Seconda copia non ripristinata",
  "Deuxième copie rétablie": "Seconda copia ripristinata",
- "btrfs scrub start -B {0}": "btrfs scrub start -B {0}"
+ "btrfs scrub start -B {0}": "btrfs scrub start -B {0}",
+ "aucun disque indiqué": "nessun disco indicato"
 }

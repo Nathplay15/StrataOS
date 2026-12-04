@@ -74,7 +74,7 @@ func (s *Server) storageRoutes() {
 	s.admin("GET /api/storage/disks/smart", func(r *http.Request) (any, error) {
 		dev := r.URL.Query().Get("device")
 		if dev == "" {
-			return nil, badRequest("device missing")
+			return nil, badRequest("no disk given")
 		}
 		info, err := storage.Smart(dev)
 		if err == nil {
