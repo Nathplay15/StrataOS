@@ -46,6 +46,9 @@ type assistantMessage struct {
 	ReasoningContent string        `json:"reasoning_content,omitempty"` // same field, DeepSeek-style servers
 	ToolCalls        []llmToolCall `json:"tool_calls,omitempty"`
 	ToolCallID       string        `json:"tool_call_id,omitempty"`
+	// Native: the content blocks of an Anthropic answer, sent back as they
+	// came (thinking blocks must accompany the tool results).
+	Native json.RawMessage `json:"-"`
 }
 
 type llmToolCall struct {
@@ -419,7 +422,7 @@ func (s *Server) assistantLoop(ctx context.Context, t *assistantTurn) error {
 		if len(msg.ToolCalls) == 0 {
 			return nil
 		}
-		t.conv = append(t.conv, assistantMessage{Role: "assistant", Content: msg.Content, ToolCalls: msg.ToolCalls})
+		t.conv = append(t.conv, assistantMessage{Role: "assistant", Content: msg.Content, ToolCalls: msg.ToolCalls, Native: msg.Native})
 		stop := false
 		type webCall struct {
 			action int
@@ -1032,6 +1035,9 @@ func thinkPending(s string) bool {
 
 // llmChat calls the configured OpenAI-compatible chat endpoint.
 func (s *Server) llmChat(ctx context.Context, set store.Settings, messages []assistantMessage) (*llmResponse, error) {
+	if isAnthropicEndpoint(set.AssistantURL) {
+		return s.anthropicChat(ctx, set, messages)
+	}
 	body, err := json.Marshal(llmBody(set, messages, false))
 	if err != nil {
 		return nil, err
@@ -1082,6 +1088,9 @@ func (s *Server) llmChat(ctx context.Context, set store.Settings, messages []ass
 // accumulates the tool calls (their arguments arrive in small chunks). It
 // returns the complete message of the answer.
 func (s *Server) llmStream(ctx context.Context, set store.Settings, messages []assistantMessage, onDelta func(string), onReasoning func(string)) (*assistantMessage, error) {
+	if isAnthropicEndpoint(set.AssistantURL) {
+		return s.anthropicStream(ctx, set, messages, onDelta, onReasoning)
+	}
 	body, err := json.Marshal(llmBody(set, messages, true))
 	if err != nil {
 		return nil, err

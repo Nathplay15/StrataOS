@@ -471,6 +471,7 @@ func (s *Server) routes() {
 	s.hdmiRoutes()
 	s.mobileRoutes()
 	s.browserPushRoutes()
+	s.badgeRoutes()
 	s.mobileUploadRoutes()
 	s.syncRoutes()
 	s.marketRoutes()
@@ -482,6 +483,7 @@ func (s *Server) routes() {
 	s.chatgptRoutes()
 	s.assistantProviderRoutes()
 	s.assistantCatalogRoutes()
+	s.assistantPresetRoutes()
 	s.assistantOAuthRoutes()
 	s.assistantModelRoutes()
 	// Android app v2 (part A): file manager additions, container updates.

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Cloud, HardDrive, RefreshCw, Sparkles, Star, Trash2 } from "lucide-react";
+import { Check, Cloud, ExternalLink, HardDrive, RefreshCw, Sparkles, Star, Trash2 } from "lucide-react";
 import { api } from "../lib/api";
 import { useAction } from "../lib/hooks";
 import type { AssistantProvider } from "../lib/types";
@@ -74,7 +74,7 @@ export function AssistantProvidersCard() {
     });
     setDef((cur) => cur || d.default);
   }, [data.data]);
-  const save = useAction(() => api.put<ProviderList>("/api/assistant/providers", { providers: list, default: def }), {
+  const save = useAction((next?: { providers: AssistantProvider[]; default: string }) => api.put<ProviderList>("/api/assistant/providers", next ?? { providers: list, default: def }), {
     success: tr("Assistant providers saved"),
     onDone: (r) => { setList(r.providers); setDef(r.default); },
   });
@@ -94,18 +94,79 @@ export function AssistantProvidersCard() {
     <div className="space-y-4">
       <ErrorBox error={data.error} />
       {list.length === 0 && <Notice tone="warn">{tr("No AI provider yet: add one below (a local model on the NAS, an API key or a ChatGPT account).")}</Notice>}
+      <PresetSetup onAdd={(p) => {
+        const id = newID();
+        const providers = [...list, { ...p, id }];
+        const d = def || id;
+        setList(providers); setDef(d);
+        save.mutate({ providers, default: d });
+      }} />
       {list.map((p) => (
         <ProviderEditor key={p.id} p={p} isDefault={def === p.id} onDefault={() => setDef(p.id)} onChange={(patch) => update(p.id, patch)} onRemove={() => remove(p.id)} saved={data.data?.providers.find((x) => x.id === p.id)} />
       ))}
       <div className="flex flex-wrap gap-2">
         <Button size="sm" icon={<HardDrive size={14} />} onClick={() => add({ name: tr("Local (Ollama)"), kind: "endpoint", url: OLLAMA, model: "" })}>{tr("Add a local model (Ollama)")}</Button>
         <Button size="sm" icon={<Sparkles size={14} />} onClick={() => add({ name: "ChatGPT", kind: "chatgpt", model: "" })}>{tr("Add a ChatGPT account")}</Button>
-        <Button size="sm" icon={<Cloud size={14} />} onClick={() => add({ name: "OpenAI", kind: "endpoint", url: "https://api.openai.com/v1", model: "" })}>{tr("Add an API key (OpenAI-compatible)")}</Button>
+        <Button size="sm" icon={<Cloud size={14} />} onClick={() => add({ name: "OpenAI", kind: "endpoint", url: "https://api.openai.com/v1", model: "" })}>{tr("Add another address by hand")}</Button>
       </div>
       <LocalModels current={ollama?.model} key={ollama?.model} onUse={(name) => (ollama ? update(ollama.id, { model: name }) : add({ name: tr("Local (Ollama)"), kind: "endpoint", url: OLLAMA, model: name }))} />
       <div className="flex justify-end">
-        <Button variant="primary" loading={save.isPending} onClick={() => save.mutate()}>{tr("Save the providers")}</Button>
+        <Button variant="primary" loading={save.isPending} onClick={() => save.mutate(undefined)}>{tr("Save the providers")}</Button>
       </div>
+    </div>
+  );
+}
+
+type Preset = { id: string; name: string; url: string; keyUrl?: string; needsKey: boolean; prefer: string[]; native?: string };
+type PresetCheck = { ok: boolean; url: string; models: ModelInfo[]; model: string };
+
+/** One click: choose the provider, paste its key; the NAS fills in the
+ * address, tests the key by reading the model list and picks a model. */
+function PresetSetup({ onAdd }: { onAdd: (p: Omit<AssistantProvider, "id">) => void }) {
+  const presets = useQuery({ queryKey: ["assistant-presets"], queryFn: () => api.get<{ presets: Preset[] }>("/api/assistant/presets"), staleTime: Infinity });
+  const [sel, setSel] = useState<Preset | null>(null);
+  const [key, setKey] = useState("");
+  const [checked, setChecked] = useState<PresetCheck | null>(null);
+  const [model, setModel] = useState("");
+  const check = useAction(() => api.post<PresetCheck>("/api/assistant/presets/check", { preset: sel?.id, key }), {
+    onDone: (r) => { setChecked(r); setModel(r.model); },
+  });
+  const pick = (p: Preset) => { setSel(p); setKey(""); setChecked(null); setModel(""); check.reset(); };
+  return (
+    <div className="space-y-3 rounded-xl border border-accent/40 bg-accent/5 p-4">
+      <div>
+        <div className="font-medium">{tr("Add a provider in one click")}</div>
+        <p className="text-[12.5px] text-muted">{tr("Choose the provider, paste its API key: the address, the test of the key and the model are done for you.")}</p>
+      </div>
+      <div className="flex flex-wrap gap-2" role="group" aria-label={tr("Providers")}>
+        {(presets.data?.presets ?? []).map((p) => (
+          <Button key={p.id} size="sm" variant={sel?.id === p.id ? "primary" : "secondary"} onClick={() => pick(p)}>{p.id === "ollama" ? tr("Local (Ollama)") : p.name}</Button>
+        ))}
+      </div>
+      {sel && (
+        <div className="space-y-3">
+          {sel.needsKey ? (
+            <>
+              <Field label={tr("API key of {0}", sel.name)} hint={tr("The key stays on the NAS and is never shown again after saving.")}>
+                <Input type="password" autoComplete="off" value={key} onChange={(e) => { setKey(e.target.value); setChecked(null); }} placeholder={tr("Paste the key here")} />
+              </Field>
+              {sel.keyUrl && <a className="inline-flex items-center gap-1 text-[12.5px] text-accent hover:underline" href={sel.keyUrl} target="_blank" rel="noreferrer noopener"><ExternalLink size={13} />{tr("Where do I get a key?")}</a>}
+            </>
+          ) : <p className="text-[12.5px] text-muted">{tr("A local model needs no key: Ollama must run on the NAS (install it from the App Center, then download a model below).")}</p>}
+          <ErrorBox error={check.error} />
+          {checked ? (
+            <div className="space-y-3">
+              <Notice tone="info"><Check size={14} className="mr-1 inline" />{tr("The key works: {0} models available.", checked.models.length)}</Notice>
+              <Field label={tr("Model")}>
+                <ModelPicker models={checked.models} value={model} onChange={setModel} ariaLabel={tr("Model")} />
+              </Field>
+              <Button variant="primary" disabled={!model} onClick={() => { onAdd({ name: sel.id === "ollama" ? tr("Local (Ollama)") : sel.name, kind: "endpoint", url: checked.url, key, model }); setSel(null); setKey(""); setChecked(null); }}>{tr("Add and save")}</Button>
+            </div>
+          ) : (
+            <Button variant="primary" loading={check.isPending} disabled={sel.needsKey && !key.trim()} onClick={() => check.mutate()}>{sel.needsKey ? tr("Test the key") : tr("Look for the models")}</Button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

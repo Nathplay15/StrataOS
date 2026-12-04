@@ -52,6 +52,10 @@ func (s *Server) providerModels(ctx context.Context, set store.Settings) (models
 	if set.AssistantURL == "" {
 		return nil, false, badRequest("the assistant is not configured: set it up in Settings")
 	}
+	if isAnthropicEndpoint(set.AssistantURL) {
+		models, err = anthropicModels(ctx, set)
+		return models, err == nil, err
+	}
 	if isOllamaEndpoint(set.AssistantURL) {
 		if models, err = ollamaModelsAt(ctx, set.AssistantURL); err == nil {
 			return models, true, nil
@@ -102,14 +106,20 @@ func openaiModels(ctx context.Context, set store.Settings) ([]providerModel, err
 	if set.AssistantKey != "" {
 		h.Set("Authorization", "Bearer "+set.AssistantKey)
 	}
-	var out struct {
-		Data []struct {
-			ID   string `json:"id"`
-			Name string `json:"name"`
-		} `json:"data"`
+	type entry struct {
+		ID   string `json:"id"`
+		Name string `json:"name"`
 	}
-	if err := getJSON(ctx, base+"/models", h, &out); err != nil {
+	var out struct {
+		Data []entry `json:"data"`
+	}
+	var raw json.RawMessage
+	if err := getJSON(ctx, base+"/models", h, &raw); err != nil {
 		return nil, err
+	}
+	// {"data":[…]} for most providers; some document a bare list.
+	if json.Unmarshal(raw, &out) != nil {
+		_ = json.Unmarshal(raw, &out.Data)
 	}
 	var models []providerModel
 	for _, m := range out.Data {
