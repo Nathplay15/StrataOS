@@ -14,6 +14,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"strataos/internal/sys"
 )
 
 // Run keeps a kiosk browser on the TV plugged to the HDMI output
@@ -73,8 +75,12 @@ func (k *kiosk) start(d Display) {
 		slog.Warn("hdmi: no kiosk account", "user", KioskUser, "err", err)
 		return
 	}
-	uid, _ := strconv.Atoi(u.Uid)
-	gid, _ := strconv.Atoi(u.Gid)
+	uid32, gid32, err := sys.AccountIDs(u)
+	if err != nil {
+		slog.Warn("hdmi: kiosk account", "user", KioskUser, "err", err)
+		return
+	}
+	uid, gid := int(uid32), int(gid32)
 	if err := k.ensureDisplayServer(d, uid, gid); err != nil {
 		slog.Warn("hdmi: no display server", "err", err)
 		return
@@ -88,7 +94,7 @@ func (k *kiosk) start(d Display) {
 	cmd.Env = []string{"HOME=" + home, "USER=" + KioskUser, "DISPLAY=" + k.display, "XAUTHORITY=" + filepath.Join(home, ".Xauthority"),
 		"PATH=/usr/local/bin:/usr/bin:/bin", "LANG=" + os.Getenv("LANG")}
 	cmd.Dir = home
-	cmd.SysProcAttr = &syscall.SysProcAttr{Credential: &syscall.Credential{Uid: uint32(uid), Gid: uint32(gid), Groups: kioskGroups()}, Setsid: true}
+	cmd.SysProcAttr = &syscall.SysProcAttr{Credential: &syscall.Credential{Uid: uid32, Gid: gid32, Groups: kioskGroups()}, Setsid: true}
 	if err := cmd.Start(); err != nil {
 		slog.Warn("hdmi: cannot start the kiosk browser", "browser", browser, "err", err)
 		return
@@ -128,8 +134,8 @@ func kioskGroups() []uint32 {
 	var out []uint32
 	for _, g := range []string{"video", "audio", "render"} {
 		if gr, err := user.LookupGroup(g); err == nil {
-			if id, err := strconv.Atoi(gr.Gid); err == nil {
-				out = append(out, uint32(id))
+			if id, err := sys.ParseID(gr.Gid); err == nil {
+				out = append(out, id)
 			}
 		}
 	}
