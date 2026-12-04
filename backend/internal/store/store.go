@@ -59,6 +59,8 @@ type User struct {
 	// browser); the first administrator's sets the language of the messages
 	// sent by the NAS while Settings.NotifyLang is "" (lang.go).
 	Lang string `json:"lang,omitempty"`
+	// BadgeOff: no problem count on the icon of the installed web app.
+	BadgeOff bool `json:"badgeOff,omitempty"`
 	// Notification centre of the web interface: the last notification read
 	// and the last one cleared (ids of the notification feed).
 	NotifRead    int64 `json:"notifRead,omitempty"`

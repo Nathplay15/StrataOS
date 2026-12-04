@@ -38,6 +38,9 @@ type mobileEvent struct {
 	// Picture and clip of a surveillance event, shown/carried by push.
 	Image string `json:"image,omitempty"`
 	Clip  string `json:"clip,omitempty"`
+	// Badge: the number of problems for the icon of the installed web app
+	// (push only; h_badge.go).
+	Badge *int `json:"badge,omitempty"`
 }
 
 const maxMobileEvents = 200
@@ -194,6 +197,9 @@ func pushPayload(host string, e mobileEvent) []byte {
 		if e.Clip != "" {
 			m["clip"] = e.Clip
 		}
+		if e.Badge != nil {
+			m["badge"] = *e.Badge
+		}
 		return m
 	}
 	b, _ := json.Marshal(body(e))
@@ -207,6 +213,20 @@ func pushPayload(host string, e mobileEvent) []byte {
 // pushDevice sends one event to one device and records the outcome.
 func (s *Server) pushDevice(user string, d store.MobileDevice, e mobileEvent) error {
 	host, _ := hostname()
+	if e.Badge != nil && d.Browser {
+		off := false
+		s.store.Read(func(st *store.State) {
+			if u := st.User(user); u != nil {
+				off = u.BadgeOff
+			}
+		})
+		if off {
+			zero := 0
+			e.Badge = &zero // clears a number shown before
+		}
+	} else {
+		e.Badge = nil // phones: the app has its own badge
+	}
 	urgency := "normal"
 	if e.Level == "error" || e.Level == "warning" {
 		urgency = "high"
@@ -292,6 +312,13 @@ func (s *Server) mobileNotify(level, subject, msg string, k notifKind, use func(
 	targets, devices := s.mobilePushTargets()
 	if devices == 0 || !use(ch) {
 		return false, nil
+	}
+	for _, t := range targets {
+		if t.dev.Browser {
+			n := len(s.badgeList())
+			e.Badge = &n
+			break
+		}
 	}
 	return true, s.pushMobile(targets, e)
 }

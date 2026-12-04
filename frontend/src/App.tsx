@@ -6,6 +6,7 @@ import type { Me, SetupState } from "./lib/types";
 import { JobsProvider } from "./lib/jobs";
 import { Spinner, UIProvider } from "./components/ui";
 import { Layout } from "./components/Layout";
+import { AppBadge } from "./lib/badge";
 import { Login } from "./pages/Auth";
 import { Setup } from "./pages/Setup";
 import { Desktop } from "./desktop/Desktop";
@@ -123,6 +124,7 @@ function Root() {
     return (
       <JobsProvider>
         <Desktop me={me} />
+        <AppBadge />
       </JobsProvider>
     );
   }
@@ -131,6 +133,7 @@ function Root() {
 
   return (
     <JobsProvider>
+      <AppBadge />
       <Suspense fallback={<Spinner />}>
         <Routes>
           <Route element={<Layout me={me} />}>

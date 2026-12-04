@@ -71,7 +71,7 @@ self.addEventListener("push", (e) => {
   try { d = e.data.json(); } catch { d = { subject: "StrataOS", message: e.data ? e.data.text() : "" }; }
   if (d.type && d.type !== "notification") return;
   e.waitUntil(
-    self.registration.showNotification(d.subject || "StrataOS", {
+    applyBadge(d.badge).then(() => self.registration.showNotification(d.subject || "StrataOS", {
       body: d.message || "",
       icon: "/icon-192.png",
       badge: "/icon-maskable-512.png",
@@ -79,9 +79,21 @@ self.addEventListener("push", (e) => {
       tag: "strata-" + (d.host || "") + "-" + (d.id ?? Date.now()),
       renotify: true,
       data: { link: d.link || "/", clip: d.clip || "" },
-    }),
+    })),
   );
 });
+
+// The number on the app icon (Badging API): the count of problems the NAS
+// sends with each notification (0 clears it). Supported by installed web
+// apps on Chrome and Edge for desktop, Chrome on Android (shown as a dot or
+// a number depending on the launcher) and iOS/iPadOS 16.4+ (only for an app
+// added to the Home Screen, with notifications allowed); elsewhere
+// setAppBadge is missing and nothing happens.
+function applyBadge(n) {
+  const nav = self.navigator;
+  if (typeof n !== "number" || !nav || !("setAppBadge" in nav)) return Promise.resolve();
+  return (n > 0 ? nav.setAppBadge(n) : nav.clearAppBadge()).catch(() => {});
+}
 
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
