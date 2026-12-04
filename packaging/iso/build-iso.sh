@@ -131,13 +131,13 @@ docker run --rm -v "$PWD:/w" -v "$STAGE:/stage" -w /w -e VERSION="$VERSION" -e S
   # BIOS (isolinux): our entry first and the only default. Debian arms a 30 s timer
   # that starts the speech-synthesis installer: make it start StrataOS after 10 s.
   sed -i "/^default installgui/d; /menu default/d" /stage/gtk.cfg
-  sed -i "s/^timeout 300/timeout 100/; s|^ontimeout .*|ontimeout /install.amd/vmlinuz vga=788 initrd=/install.amd/initrd.gz ${BOOT} --- quiet|; s/^menu autoboot .*/menu autoboot ${A_AUTO}/" /stage/spkgtk.cfg
+  sed -i "s/^timeout 300/timeout 100/; s|^ontimeout .*|ontimeout /install.amd/vmlinuz vga=788 initrd=/install.amd/initrd.gz ${BOOT} --- quiet loglevel=3|; s/^menu autoboot .*/menu autoboot ${A_AUTO}/" /stage/spkgtk.cfg
   sed -i "s/^include gtk.cfg/include strata.cfg\ninclude gtk.cfg/; s/Debian GNU\/Linux installer menu/StrataOS ${VERSION} (Debian 13)/" /stage/menu.cfg
   : > /stage/strata.cfg
   while IFS="|" read -r id _ label args; do
     printf "label strata-%s\n\tmenu label %s\n" "$id" "$label" >> /stage/strata.cfg
     [ "$id" = "$DEFAULT" ] && printf "\tmenu default\n" >> /stage/strata.cfg
-    printf "\tkernel /install.amd/vmlinuz\n\tappend vga=788 initrd=/install.amd/initrd.gz %s --- quiet\n" "$args" >> /stage/strata.cfg
+    printf "\tkernel /install.amd/vmlinuz\n\tappend vga=788 initrd=/install.amd/initrd.gz %s --- quiet loglevel=3\n" "$args" >> /stage/strata.cfg
   done < /stage/entries
   maps=(-map /stage/menu.cfg /isolinux/menu.cfg -map /stage/strata.cfg /isolinux/strata.cfg -map /stage/gtk.cfg /isolinux/gtk.cfg -map /stage/spkgtk.cfg /isolinux/spkgtk.cfg)
   fi
@@ -145,7 +145,7 @@ docker run --rm -v "$PWD:/w" -v "$STAGE:/stage" -w /w -e VERSION="$VERSION" -e S
   # UEFI (GRUB): same entries, the default one first, 5 s.
   entry="set default=0\nset timeout=5"
   while IFS="|" read -r id label _ args; do
-    e="menuentry \"$label\" {\n    set background_color=black\n    linux    /${KDIR}/vmlinuz vga=788 $args --- quiet\n    initrd   /${KDIR}/initrd.gz\n}"
+    e="menuentry \"$label\" {\n    set background_color=black\n    linux    /${KDIR}/vmlinuz vga=788 $args --- quiet loglevel=3\n    initrd   /${KDIR}/initrd.gz\n}"
     if [ "$id" = "$DEFAULT" ]; then entry="$entry\n$e"; else rest="${rest:-}\n$e"; fi
   done < /stage/entries
   entry="$entry${rest:-}"

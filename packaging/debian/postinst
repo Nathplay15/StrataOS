@@ -9,6 +9,8 @@ case "$1" in
     mkdir -p /var/lib/strata /srv/strata
     chmod 700 /var/lib/strata
     chmod 755 /srv/strata
+    # Quiet kernel console (packaging/sysctl), now rather than at the next boot.
+    sysctl -q -p /usr/lib/sysctl.d/10-strataos-console.conf >/dev/null 2>&1 || true
     # Detected arrays must be assembled at boot.
     mkdir -p /etc/mdadm
     touch /etc/mdadm/mdadm.conf
