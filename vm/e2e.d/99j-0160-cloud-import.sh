@@ -51,7 +51,7 @@ check "the ../ entry did not escape" "$(vm "sudo find /srv/strata -name e2e-esca
 check "no link extracted" "$(vm "sudo find $P/e2e-takeout -type l | wc -l")" "0"
 check "staging folder removed" "$(vm "sudo find $P/e2e-takeout -maxdepth 1 -name '.strata-takeout-*' | wc -l")" "0"
 check "second import adds nothing" "$(job "$(c POST /api/migrations/takeout -d "{\"archives\":[\"$P/e2e-takeout-src/takeout-001.zip\",\"$P/e2e-takeout-src/takeout-002.tgz\"],\"dest\":\"$P/e2e-takeout\"}")"; vm "sudo find $P/e2e-takeout -type f | wc -l")" "4"
-check "member import into a folder it cannot write refused" "$(u POST /api/migrations/takeout -d "{\"archives\":[\"$P/e2e-takeout-src/takeout-001.zip\"],\"dest\":\"/srv/strata/tank/media\"}" -o /dev/null -w '%{http_code}')" "403"
+check "member import into a folder it cannot write refused" "$(u POST /api/migrations/takeout -d "{\"archives\":[\"$P/e2e-takeout-src/takeout-001.zip\"],\"dest\":\"/srv/strata/fast\"}" -o /dev/null -w '%{http_code}')" "403"
 c POST /api/files/delete -d "{\"paths\":[\"$P/e2e-takeout\",\"$P/e2e-takeout-src\"]}" >/dev/null
 
 section "Import from Dropbox (cloud sync import)"

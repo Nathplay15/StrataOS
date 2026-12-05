@@ -14,20 +14,20 @@ else
   check "speech to text installed (fast model, checked)" "$(job "$(c POST /api/stt/install -d '{"model":"fast"}')")" "success"
   check "installed with the fast model" "$(c GET /api/stt | py 'print(d["installed"], d["model"], d["binary"], d["ffmpeg"])')" "True fast True True"
   check "whisper.cpp pinned release" "$(vm 'cat /usr/local/lib/strata/whisper/.release')" "b5907"
-  check "model matches its SHA-256" "$(vm 'sha256sum /var/lib/strata/stt/ggml-base-q5_1.bin')" "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898"
+  check "model matches its SHA-256" "$(vm 'sudo sha256sum /var/lib/strata/stt/ggml-base-q5_1.bin')" "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898"
   check "component listed as installed" "$(c GET /api/system/components | py 'print(d.get("stt"))')" "True"
   # A spoken clip (espeak-ng) and a video carrying it.
-  vm 'sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq espeak-ng >/dev/null 2>&1; sudo mkdir -p /srv/strata/tank/media/e2e-stt && sudo espeak-ng -s 140 -w /tmp/e2e-voice.wav "Hello. This is a recording about the lighthouse and the harbour. The lighthouse is white." && sudo ffmpeg -loglevel error -y -i /tmp/e2e-voice.wav /srv/strata/tank/media/e2e-stt/voice-note.m4a && sudo ffmpeg -loglevel error -y -f lavfi -i testsrc=size=320x240:rate=10 -i /tmp/e2e-voice.wav -shortest -c:v libx264 -pix_fmt yuv420p -c:a aac /srv/strata/tank/media/e2e-stt/talk.mp4'
-  check "voice note transcribed" "$(c POST /api/files/transcribe -d '{"path":"/srv/strata/tank/media/e2e-stt/voice-note.m4a"}' | py 'print(d["text"].lower(), d.get("transcript"))')" "lighthouse"
-  check "transcript next to the note" "$(vm 'sudo cat /srv/strata/tank/media/e2e-stt/voice-note.transcript.txt' | tr 'A-Z' 'a-z')" "lighthouse"
+  vm 'sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq espeak-ng >/dev/null 2>&1; sudo mkdir -p /srv/strata/main/Photos/e2e-stt && sudo espeak-ng -s 140 -w /tmp/e2e-voice.wav "Hello. This is a recording about the lighthouse and the harbour. The lighthouse is white." && sudo ffmpeg -loglevel error -y -i /tmp/e2e-voice.wav /srv/strata/main/Photos/e2e-stt/voice-note.m4a && sudo ffmpeg -loglevel error -y -f lavfi -i testsrc=size=320x240:rate=10 -i /tmp/e2e-voice.wav -shortest -c:v libx264 -pix_fmt yuv420p -c:a aac /srv/strata/main/Photos/e2e-stt/talk.mp4'
+  check "voice note transcribed" "$(c POST /api/files/transcribe -d '{"path":"/srv/strata/main/Photos/e2e-stt/voice-note.m4a"}' | py 'print(d["text"].lower(), d.get("transcript"))')" "lighthouse"
+  check "transcript next to the note" "$(vm 'sudo cat /srv/strata/main/Photos/e2e-stt/voice-note.transcript.txt' | tr 'A-Z' 'a-z')" "lighthouse"
   check "full-text index rebuilt" "$(job "$(c POST /api/files/fulltext/reindex)")" "success"
   check "search finds the voice note by a spoken word" "$(c GET '/api/files/fulltext?q=lighthouse' | py 'print([h["name"] for h in d["hits"]])')" "voice-note.m4a"
-  check "subtitles generated as a task" "$(job "$(c POST /api/stt/subtitles -d '{"path":"/srv/strata/tank/media/e2e-stt/talk.mp4"}')")" "success"
-  check "subtitles in the spoken language" "$(vm 'sudo cat /srv/strata/tank/media/e2e-stt/talk.en.srt' | tr 'A-Z' 'a-z')" "-->"
-  check "player lists the generated track" "$(c GET '/api/files/probe?path=/srv/strata/tank/media/e2e-stt/talk.mp4' | py 'print([s.get("lang") for s in d.get("subtitles") or []])')" "'en'"
-  vm "echo 'my own subtitles' | sudo tee /srv/strata/tank/media/e2e-stt/talk.en.srt >/dev/null"
-  check "second run succeeds" "$(job "$(c POST /api/stt/subtitles -d '{"path":"/srv/strata/tank/media/e2e-stt/talk.mp4"}')")" "success"
-  check "an existing .srt is never replaced" "$(vm 'sudo cat /srv/strata/tank/media/e2e-stt/talk.en.srt')" "my own subtitles"
-  check "member without write access refused" "$(u POST /api/stt/subtitles -d '{"path":"/srv/strata/tank/media/e2e-stt/talk.mp4"}' -o /dev/null -w '%{http_code}')" "403"
-  c POST /api/files/delete -d '{"paths":["/srv/strata/tank/media/e2e-stt"]}' >/dev/null
+  check "subtitles generated as a task" "$(job "$(c POST /api/stt/subtitles -d '{"path":"/srv/strata/main/Photos/e2e-stt/talk.mp4"}')")" "success"
+  check "subtitles in the spoken language" "$(vm 'sudo cat /srv/strata/main/Photos/e2e-stt/talk.en.srt' | tr 'A-Z' 'a-z')" "-->"
+  check "player lists the generated track" "$(c GET '/api/files/probe?path=/srv/strata/main/Photos/e2e-stt/talk.mp4' | py 'print([s.get("lang") for s in d.get("subtitles") or []])')" "'en'"
+  vm "echo 'my own subtitles' | sudo tee /srv/strata/main/Photos/e2e-stt/talk.en.srt >/dev/null"
+  check "second run succeeds" "$(job "$(c POST /api/stt/subtitles -d '{"path":"/srv/strata/main/Photos/e2e-stt/talk.mp4"}')")" "success"
+  check "an existing .srt is never replaced" "$(vm 'sudo cat /srv/strata/main/Photos/e2e-stt/talk.en.srt')" "my own subtitles"
+  check "member outside her shares refused" "$(u POST /api/stt/subtitles -d '{"path":"/srv/strata/fast/e2e-none.mp4"}' -o /dev/null -w 'code %{http_code}')" "code 40"
+  c POST /api/files/delete -d '{"paths":["/srv/strata/main/Photos/e2e-stt"]}' >/dev/null
 fi
