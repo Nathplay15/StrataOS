@@ -13,4 +13,38 @@ type HDMIConsole struct {
 	Account string `json:"account,omitempty"`
 	// Remote: accounts besides administrators that may drive the TV menu.
 	Remote []string `json:"remote,omitempty"`
+	// CEC: the TV's own remote and power, through HDMI-CEC.
+	CEC HDMICEC `json:"cec,omitzero"`
+	// Saver: what the screen saver of the TV shows.
+	Saver HDMISaver `json:"saver,omitzero"`
+}
+
+// HDMICEC: the zero value reads the keys of the TV remote and never switches
+// the TV on or off by itself (that could wake a TV at night after a restart).
+type HDMICEC struct {
+	// KeysOff: the TV remote does not drive the menu.
+	KeysOff bool `json:"keysOff,omitempty"`
+	// Wake: switch the TV on, to the NAS input, when the menu starts or a
+	// video is sent to the TV.
+	Wake bool `json:"wake,omitempty"`
+	// StandbyMinutes: put the TV in standby after the screen saver has run
+	// this long (0: never).
+	StandbyMinutes int `json:"standbyMinutes,omitempty"`
+}
+
+// HDMISaver: the extras of the screen saver. The zero value shows the clock,
+// the weather (once a place is chosen) and the QR code of the phone remote.
+type HDMISaver struct {
+	ClockOff   bool `json:"clockOff,omitempty"`
+	WeatherOff bool `json:"weatherOff,omitempty"`
+	QROff      bool `json:"qrOff,omitempty"`
+	// Place of the weather: a name for people and its coordinates.
+	Place string  `json:"place,omitempty"`
+	Lat   float64 `json:"lat,omitempty"`
+	Lon   float64 `json:"lon,omitempty"`
+	// Fahrenheit: temperatures in °F (°C otherwise).
+	Fahrenheit bool `json:"fahrenheit,omitempty"`
+	// WeatherURL: an Open-Meteo compatible forecast address (a self-hosted
+	// Open-Meteo); empty: api.open-meteo.com.
+	WeatherURL string `json:"weatherUrl,omitempty"`
 }

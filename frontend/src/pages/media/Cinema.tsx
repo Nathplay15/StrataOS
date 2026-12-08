@@ -103,7 +103,7 @@ type ShelfRow = { key: string; works: Work[]; pick: (w: Work) => void };
 
 // Keyboard (arrows + Enter, L/R for the shelves) and gamepad (D-pad, A = ok,
 // B = back, L/R = shelves) navigation across the poster shelves.
-function useShelfNav(rows: ShelfRow[], modalOpen: boolean) {
+function useShelfNav(rows: ShelfRow[], modalOpen: boolean, noGamepad = false) {
   const [sel, setSel] = useState<{ row: number; col: number } | null>(null);
   const selRef = useRef(sel);
   selRef.current = sel;
@@ -157,6 +157,8 @@ function useShelfNav(rows: ShelfRow[], modalOpen: boolean) {
     return () => window.removeEventListener("keydown", onKey);
   }, [modalOpen, move, moveRow, activate]);
   useEffect(() => {
+    // On the TV, the menu turns the gamepads into keys for every page.
+    if (noGamepad) return;
     let raf = 0;
     const prev: boolean[] = [];
     const loop = () => {
@@ -181,7 +183,7 @@ function useShelfNav(rows: ShelfRow[], modalOpen: boolean) {
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [modalOpen, move, moveRow, activate]);
+  }, [modalOpen, move, moveRow, activate, noGamepad]);
   return { sel, register };
 }
 
@@ -279,7 +281,7 @@ function ListModal({ list, items, onClose, onSave, onDelete, onPlay, saving, err
   );
 }
 
-export function CinemaTab({ admin }: { admin: boolean }) {
+export function CinemaTab({ admin, tv }: { admin: boolean; tv?: boolean }) {
   const qc = useQueryClient();
   const lib = useQuery({ queryKey: ["cinema"], queryFn: () => api.get<CinemaData>("/api/cinema"), refetchInterval: (qq) => (qq.state.data?.running ? 5000 : 60000) });
   const scan = useAction(() => api.post("/api/cinema/scan", {}), { onDone: () => qc.invalidateQueries({ queryKey: ["cinema"] }) });
@@ -314,6 +316,7 @@ export function CinemaTab({ admin }: { admin: boolean }) {
   const [play, setPlay] = useState<{ item: CinemaItem; start: number } | null>(null);
   const lastSave = useRef(0);
   const [tvRemote, setTvRemote] = useState(false);
+  const playOnTv = useAction((path: string) => api.post("/api/hdmi/remote/play", { path }), { success: tr("Sent to the TV") });
 
   const d = lib.data;
   const allItems = d?.items ?? [];
@@ -361,7 +364,7 @@ export function CinemaTab({ admin }: { admin: boolean }) {
   if (series.length) rows.push({ key: "series", works: series, pick: (w) => setSel(w) });
   const rowOf = (key: string) => rows.findIndex((r) => r.key === key);
   const modalOpen = !!(sel || play || listSel || newList !== null || settingsOpen);
-  const { sel: navSel, register } = useShelfNav(rows, modalOpen);
+  const { sel: navSel, register } = useShelfNav(rows, modalOpen, tv);
 
   return (
     <TmdbOn.Provider value={!!d?.keySet}>
@@ -539,7 +542,7 @@ export function CinemaTab({ admin }: { admin: boolean }) {
         </>
       )}
 
-      <Screensaver items={allItems} disabled={modalOpen} />
+      <Screensaver items={allItems} disabled={modalOpen || !!tv} />
 
       <Modal open={!!sel} wide onClose={() => setSel(null)} title={sel ? `${sel.title}${sel.year ? ` (${sel.year})` : ""}` : ""}>
         {sel && (
@@ -553,17 +556,24 @@ export function CinemaTab({ admin }: { admin: boolean }) {
               </div>
               {sel.overview && <p className="text-[13px] text-[13.5px]">{sel.overview}</p>}
               {sel.cast?.length ? <div className="text-[12px] text-muted">{tr("Cast")}: {sel.cast.join(", ")}</div> : null}
+              <ErrorBox error={playOnTv.error} />
               {sel.kind !== "movie" ? (
                 <div className="max-h-64 space-y-1 overflow-y-auto">
                   {sel.items.map((e) => (
                     <div key={e.path} className="flex items-center justify-between gap-2 rounded-lg bg-panel-2 px-3 py-2 text-[12.5px]">
                       <span className={sel.kind === "episode" ? "mono" : ""}>{sel.kind === "episode" ? epLabel(e) : `${e.title}${e.year ? ` (${e.year})` : ""}`}<span className="ml-2 text-muted">{bytes(e.size)}</span></span>
-                      <Button size="sm" variant="ghost" icon={<Play size={13} />} onClick={() => setPlay({ item: e, start: 0 })}>{tr("Play")}</Button>
+                      <span className="flex shrink-0 gap-1">
+                        {d?.remote && !tv && <IconButton title={tr("Play on the TV")} onClick={() => playOnTv.mutate(e.path)}><Tv size={14} /></IconButton>}
+                        <Button size="sm" variant="ghost" icon={<Play size={13} />} onClick={() => setPlay({ item: e, start: 0 })}>{tr("Play")}</Button>
+                      </span>
                     </div>
                   ))}
                 </div>
               ) : (
-                <div><Button variant="primary" icon={<Play size={14} />} onClick={() => setPlay({ item: sel.items[0], start: 0 })}>{tr("Play")}</Button></div>
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="primary" icon={<Play size={14} />} onClick={() => setPlay({ item: sel.items[0], start: 0 })}>{tr("Play")}</Button>
+                  {d?.remote && !tv && <Button icon={<Tv size={14} />} loading={playOnTv.isPending} onClick={() => playOnTv.mutate(sel.items[0].path)}>{tr("Play on the TV")}</Button>}
+                </div>
               )}
             </div>
           </div>

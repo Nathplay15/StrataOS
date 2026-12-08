@@ -58,6 +58,7 @@ const MyVpnPage = lazy(() => import("./pages/system/MyVpn"));
 const PhotosPage = lazy(() => import("./pages/Photos"));
 const SurveillancePage = lazy(() => import("./pages/Surveillance"));
 const LinksPage = lazy(() => import("./pages/Links"));
+const TvRemotePage = lazy(() => import("./pages/TvRemote"));
 const ActivityPage = lazy(() => import("./pages/Activity"));
 const MePage = lazy(() => import("./pages/Me"));
 const EnergyPage = lazy(() => import("./pages/system/Energy"));
@@ -180,6 +181,7 @@ function Root() {
             <Route path="system/security" element={A(<SecurityAdvisorPage />)} />
             <Route path="fleet" element={A(<FleetPage />)} />
             <Route path="help" element={<HelpPage />} />
+            <Route path="tv-remote" element={<TvRemotePage />} />
             <Route path="assistant" element={<AssistantPage />} />
             <Route path="vms" element={A(<VirtualMachines />)} />
             <Route path="surveillance" element={A(<SurveillancePage />)} />

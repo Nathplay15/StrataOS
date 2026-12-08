@@ -129,10 +129,12 @@ func (k *kiosk) stop() {
 	}
 }
 
-// kioskGroups: video and audio, so the browser can decode and play sound.
+// kioskGroups: video and audio, so the browser can decode and play sound;
+// input, so it reads gamepads (Gamepad API, /dev/input/event*), Bluetooth
+// ones included.
 func kioskGroups() []uint32 {
 	var out []uint32
-	for _, g := range []string{"video", "audio", "render"} {
+	for _, g := range []string{"video", "audio", "render", "input"} {
 		if gr, err := user.LookupGroup(g); err == nil {
 			if id, err := sys.ParseID(gr.Gid); err == nil {
 				out = append(out, id)

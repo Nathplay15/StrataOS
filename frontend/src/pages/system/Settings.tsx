@@ -13,6 +13,7 @@ import { OfficeSettingsCard } from "../../components/OfficeSettings";
 import { TLSTrustField } from "../../components/TLSTrust";
 import { ComponentUninstallModal, uninstallable } from "../../components/Uninstall";
 import { ApplianceConsoleCard, HDMIOutputCard } from "../../components/ApplianceConsole";
+import { TvAccessoriesCard, TvCecCard, TvScreensaverCard } from "../../components/TvSettings";
 import { AdminTwoFactorPolicy } from "../../components/AdminTwoFactorPolicy";
 import { SignInProviders } from "../../components/SignInProviders";
 import { AssistantProvidersCard } from "../../components/AssistantProviders";
@@ -168,7 +169,7 @@ function MetricsCard({ enabled }: { enabled: boolean }) {
 }
 
 // Components whose key is not self-explanatory.
-const componentLabel: Record<string, string> = { lxc: tr("Containers (LXC)"), docpreview: tr("Document previews (≈ 400 MB)"), stt: tr("Speech to text"), photos: tr("Media tools (ffmpeg, libvips)"), ocr: tr("Text recognition (OCR)") };
+const componentLabel: Record<string, string> = { lxc: tr("Containers (LXC)"), docpreview: tr("Document previews (≈ 400 MB)"), stt: tr("Speech to text"), photos: tr("Media tools (ffmpeg, libvips)"), ocr: tr("Text recognition (OCR)"), tv: tr("TV remote and accessories (HDMI-CEC, Bluetooth)") };
 
 // Period of the health report; before 0.9.1 only the monthly switch existed.
 const reportPeriod = (s: Settings) => (s.report === "weekly" || s.report === "monthly" ? s.report : s.report === "off" ? "" : s.monthlyReport ? "monthly" : "");
@@ -178,10 +179,11 @@ type SettingsTab = "general" | "notifications" | "security" | "advanced";
 /** The tab of each card (search results, links with #id). */
 const TAB_OF: Record<string, SettingsTab> = {
   "settings-advanced-features": "general", "settings-time": "general", "settings-console": "general", "settings-configbackup": "general", "settings-stt": "general",
+  "settings-hdmi": "general", "settings-tv-cec": "general", "settings-tv-accessories": "general", "settings-tv-saver": "general",
   "settings-email": "notifications", "settings-notifications": "notifications",
   "settings-security": "security", "settings-2fa": "security",
   "settings-smb": "advanced", "settings-performance": "advanced", "settings-https": "advanced", "settings-sso": "advanced", "settings-monitoring": "advanced",
-  "settings-assistant": "advanced", "settings-subtitles": "advanced", "settings-hdmi": "advanced", "settings-office": "advanced", "settings-components": "advanced",
+  "settings-assistant": "advanced", "settings-subtitles": "advanced", "settings-office": "advanced", "settings-components": "advanced",
 };
 
 export default function SettingsPage({ me }: { me?: Me }) {
@@ -242,6 +244,10 @@ export default function SettingsPage({ me }: { me?: Me }) {
             <p className="mt-3 text-[12.5px] text-muted">{tr("NTP synchronization enabled automatically.")}</p>
           </Card>
           <ApplianceConsoleCard />
+          <HDMIOutputCard />
+          <TvCecCard />
+          <TvAccessoriesCard />
+          <TvScreensaverCard />
           <ConfigBackupCard />
           <Card id="settings-stt" title={<span className="flex items-center gap-2"><Mic size={16} /> {" "}{tr("Speech to text")}</span>}>
             <SpeechToTextCard />
@@ -354,14 +360,13 @@ export default function SettingsPage({ me }: { me?: Me }) {
             <p className="mt-3 text-[12.5px] text-muted">{tr("Used by the Fetch subtitles button in the video player: the best match is downloaded next to the video as a .srt file.")}</p>
             </SetupGuide>
           </Card>
-          <HDMIOutputCard />
           <OfficeSettingsCard />
           <Card id="settings-components" title={<span className="flex items-center gap-2"><Wrench size={16} /> {" "}{tr("Components")}</span>} className="@4xl:col-span-2">
             <div className="@container"><div className="grid gap-2 @xl:grid-cols-2 @3xl:grid-cols-5">
               {Object.entries(comps.data ?? {}).map(([k, v]) => (
                 <div key={k} className="flex items-center justify-between rounded-xl bg-panel-2 px-3 py-2.5">
                   <span className="font-medium capitalize">{componentLabel[k] ?? k}</span>
-                  {v ? <span className="flex items-center gap-1.5"><Badge tone="ok" dot>{tr("Installed")}</Badge>{uninstallable.includes(k) && <Button size="sm" variant="ghost" className="text-danger" onClick={() => setUninstall(k)}>{tr("Uninstall")}</Button>}</span> : (k === "zfs" || k === "docker" || k === "docpreview" || k === "photos" || k === "ocr" || k === "stt") ? <Button size="sm" loading={install.isPending} onClick={() => install.mutate(k)}>{tr("Install")}</Button> : <Badge tone="warn">{tr("Absent")}</Badge>}
+                  {v ? <span className="flex items-center gap-1.5"><Badge tone="ok" dot>{tr("Installed")}</Badge>{uninstallable.includes(k) && <Button size="sm" variant="ghost" className="text-danger" onClick={() => setUninstall(k)}>{tr("Uninstall")}</Button>}</span> : (k === "zfs" || k === "docker" || k === "docpreview" || k === "photos" || k === "ocr" || k === "stt" || k === "tv") ? <Button size="sm" loading={install.isPending} onClick={() => install.mutate(k)}>{tr("Install")}</Button> : <Badge tone="warn">{tr("Absent")}</Badge>}
                 </div>
               ))}
             </div></div>

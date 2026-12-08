@@ -128,6 +128,9 @@ var All = []Component{
 		Packages: []string{"libgomp1"}, // kept while another package needs it
 		Caches:   []string{"/usr/local/lib/strata/whisper", "/var/lib/strata/tmp/stt"},
 		Data:     []string{"/var/lib/strata/stt"}},
+	{ID: "tv", Name: "TV remote and accessories (HDMI-CEC, Bluetooth)",
+		Packages: []string{"v4l-utils", "bluez"},
+		Services: []string{"bluetooth.service"}},
 	{ID: "ocr", Name: "Text recognition (OCR)",
 		Packages: []string{"tesseract-ocr", "tesseract-ocr-eng", "tesseract-ocr-fra", "poppler-utils"},
 		Caches:   []string{"/var/lib/strata/fulltext/ocr"}},

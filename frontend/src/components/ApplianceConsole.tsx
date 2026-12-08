@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Monitor, Tv, Undo2 } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, House, Monitor, Music2, Pause, Play, SkipBack, SkipForward, Square, Tv, Undo2 } from "lucide-react";
 import { api } from "../lib/api";
 import { useAction } from "../lib/hooks";
 import { tr } from "../lib/i18n";
 import { Badge, Button, Card, ErrorBox, Field, IconButton, Modal, Notice, Select, Switch } from "./ui";
+import { useHdmiInfo } from "./TvSettings";
 
 interface ConsoleInfo { enabled: boolean; recovery: boolean; graphical: boolean; installed: boolean; active: boolean }
 
@@ -33,33 +34,62 @@ export function ApplianceConsoleCard() {
   );
 }
 
-interface HdmiInfo { enabled: boolean; display: { connector: string; mode: string } | null; installed: boolean; active: boolean; browser: boolean; account: string; remote: string[] }
+type NowPlaying = { kind: string; title: string; artist?: string; album?: string; at: number; duration: number; paused: boolean };
+type TvNow = { connected: boolean; state: string; now: NowPlaying | null };
 
-/** The arrows of a TV remote, sent to the menu shown on the HDMI output. */
-export function TvRemoteModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+const mmss = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
+
+/** The keys of a TV remote, sent to the menu shown on the HDMI output, and
+ * what the TV is playing. */
+export function TvRemotePad({ big }: { big?: boolean }) {
   const sendKey = useAction((key: string) => api.post("/api/hdmi/remote/key", { key }));
+  const now = useQuery({ queryKey: ["hdmi-now"], queryFn: () => api.get<TvNow>("/api/hdmi/now"), refetchInterval: 3000, retry: false });
+  const n = now.data?.now;
+  const sz = big ? 26 : 18;
+  const key = (k: string, title: string, icon: ReactNode) => (
+    <IconButton title={title} className={big ? "!h-16 !w-16" : undefined} onClick={() => sendKey.mutate(k)}>{icon}</IconButton>
+  );
+  return (
+    <div>
+      {now.data && !now.data.connected && <Notice tone="warn">{tr("The TV menu is not running: is the TV on, with the NAS plugged into it?")}</Notice>}
+      {n && (
+        <div className="mb-3 rounded-lg bg-panel-2 px-3 py-2 text-[12.5px]">
+          <div className="flex items-center gap-2 font-medium">{n.kind === "music" ? <Music2 size={14} /> : <Tv size={14} />}<span className="truncate">{n.title}</span></div>
+          {(n.artist || n.album) && <div className="truncate text-muted">{[n.artist, n.album].filter(Boolean).join(" · ")}</div>}
+          {n.duration > 0 && <div className="mt-1 flex items-center gap-2 text-[11.5px] text-muted"><span className="tabular-nums">{mmss(n.at)}</span><div className="h-1 flex-1 rounded bg-line"><div className="h-1 rounded bg-accent" style={{ width: `${Math.min(100, (n.at / n.duration) * 100)}%` }} /></div><span className="tabular-nums">{mmss(n.duration)}</span></div>}
+        </div>
+      )}
+      <div className={`mx-auto grid grid-cols-3 gap-2 ${big ? "w-64" : "w-44"}`}>
+        {key("home", tr("Menu"), <House size={sz} />)}
+        {key("up", tr("Up"), <ChevronUp size={sz} />)}
+        {key("back", tr("Back"), <Undo2 size={sz} />)}
+        {key("left", tr("Left"), <ChevronLeft size={sz} />)}
+        {key("ok", tr("OK"), <Check size={sz} />)}
+        {key("right", tr("Right"), <ChevronRight size={sz} />)}
+        {key("prev", tr("Previous"), <SkipBack size={sz} />)}
+        {key("down", tr("Down"), <ChevronDown size={sz} />)}
+        {key("next", tr("Next"), <SkipForward size={sz} />)}
+        <span />
+        {key("playpause", tr("Play or pause"), n?.paused || !n ? <Play size={sz} /> : <Pause size={sz} />)}
+        {key("stop", tr("Stop"), <Square size={sz} />)}
+      </div>
+      <ErrorBox error={sendKey.error ?? now.error} />
+    </div>
+  );
+}
+
+export function TvRemoteModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
     <Modal open={open} onClose={onClose} title={tr("Remote control")}>
-      <p className="text-[12.5px] text-muted">{tr("Send a key to the menu shown on the TV.")}</p>
-      <div className="mx-auto mt-4 grid w-44 grid-cols-3 gap-2">
-        <span />
-        <IconButton title={tr("Up")} onClick={() => sendKey.mutate("up")}><ChevronUp size={18} /></IconButton>
-        <span />
-        <IconButton title={tr("Left")} onClick={() => sendKey.mutate("left")}><ChevronLeft size={18} /></IconButton>
-        <IconButton title={tr("OK")} onClick={() => sendKey.mutate("ok")}><Check size={18} /></IconButton>
-        <IconButton title={tr("Right")} onClick={() => sendKey.mutate("right")}><ChevronRight size={18} /></IconButton>
-        <IconButton title={tr("Back")} onClick={() => sendKey.mutate("back")}><Undo2 size={18} /></IconButton>
-        <IconButton title={tr("Down")} onClick={() => sendKey.mutate("down")}><ChevronDown size={18} /></IconButton>
-        <span />
-      </div>
-      <ErrorBox error={sendKey.error} />
+      <p className="mb-3 text-[12.5px] text-muted">{tr("Send a key to the menu shown on the TV.")}</p>
+      {open && <TvRemotePad />}
     </Modal>
   );
 }
 
 /** Settings → Console screen: the cinema menu on a TV plugged to the HDMI output. */
 export function HDMIOutputCard() {
-  const info = useQuery({ queryKey: ["hdmi-settings"], queryFn: () => api.get<HdmiInfo>("/api/system/hdmi") });
+  const info = useHdmiInfo();
   const users = useQuery({ queryKey: ["users"], queryFn: () => api.get<{ username: string }[]>("/api/users"), staleTime: 60000 });
   const [on, setOn] = useState(true);
   const [account, setAccount] = useState("");
@@ -75,13 +105,13 @@ export function HDMIOutputCard() {
       <Button size="sm" variant="primary" loading={save.isPending} onClick={() => save.mutate()}>{tr("Save")}</Button>
     </>}>
       <div className="space-y-4">
-        <Switch checked={on} onChange={setOn} label={tr("Show the cinema menu on a TV plugged to the HDMI output")}
-          hint={tr("While a screen is connected to the HDMI output, the NAS runs a full-screen menu on it (films, series, photos), driven with a keyboard, a gamepad or the arrows of a TV remote.")} />
+        <Switch checked={on} onChange={setOn} label={tr("Show the media menu on a TV plugged to the HDMI output")}
+          hint={tr("While a screen is connected to the HDMI output, the NAS runs a full-screen menu on it (films, series, photos, music), driven with the TV's own remote, a Bluetooth remote, a gamepad, a keyboard or the phone remote.")} />
         {d?.display
           ? <p className="text-[12.5px] text-muted">{tr("TV detected: {0} ({1})", d.display.connector, d.display.mode)}</p>
           : <p className="text-[12.5px] text-muted">{tr("No TV detected")}</p>}
         {d && !d.browser && <Notice tone="warn">{tr("A kiosk browser (chromium or firefox) is required for the HDMI menu.")}</Notice>}
-        <Field label={tr("Library shown on the TV")} hint={tr("The TV shows, read-only, the films and series this account can read, with its age limit. Nothing is shown until an account is chosen.")}>
+        <Field label={tr("Library shown on the TV")} hint={tr("The TV shows, read-only, the films, series, photos and music this account can read, with its age limit. Nothing is shown until an account is chosen.")}>
           <Select value={account} onChange={(e) => setAccount(e.target.value)} className="w-56">
             <option value="">{tr("None")}</option>
             {(users.data ?? []).map((u) => <option key={u.username} value={u.username}>{u.username}</option>)}

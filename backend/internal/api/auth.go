@@ -324,6 +324,16 @@ func (s *Server) authenticate(next http.Handler, adminOnly bool) http.Handler {
 			return
 		}
 		c, err := r.Cookie(cookieName)
+		if err != nil {
+			// The kiosk page of the HDMI output: its images and videos
+			// carry no Authorization header, so the page also keeps its
+			// token in a cookie (loopback only, read-only, see
+			// hdmiKioskAuth).
+			if kc, kerr := r.Cookie(hdmiKioskCookie); kerr == nil && kc.Value != "" {
+				s.hdmiKioskAuth(w, r, next, adminOnly, kc.Value)
+				return
+			}
+		}
 		var ss *session
 		if err == nil {
 			ss = s.sessions.get(c.Value)

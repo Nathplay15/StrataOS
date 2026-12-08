@@ -191,6 +191,7 @@ func New(c Config) *Server {
 	go s.xferJanitor()
 	go s.autoUpdateLoop()
 	go s.consoleLoop()
+	go s.cecLoop()
 	go s.mobileUploadsLoop()
 	go s.rpiKernelResume()
 	go s.cephLoop()

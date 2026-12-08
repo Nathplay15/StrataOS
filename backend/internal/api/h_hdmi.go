@@ -9,6 +9,7 @@ package api
 import (
 	"context"
 	"crypto/subtle"
+	"encoding/json"
 	"net"
 	"net/http"
 	"os"
@@ -19,6 +20,8 @@ import (
 
 	"github.com/coder/websocket"
 
+	"strataos/internal/bluetooth"
+	"strataos/internal/cec"
 	"strataos/internal/hdmi"
 	"strataos/internal/store"
 	"strataos/internal/sys"
@@ -28,6 +31,9 @@ const (
 	hdmiUnit        = "strataos-hdmi.service"
 	hdmiUnitFile    = "/usr/lib/systemd/system/strataos-hdmi.service"
 	hdmiTokenPrefix = "hdmi:"
+	// hdmiKioskCookie holds the kiosk token for the images and videos of
+	// the kiosk page (set by the page itself, path /api).
+	hdmiKioskCookie = "strata_kiosk"
 )
 
 func hdmiInstalled() bool {
@@ -55,6 +61,14 @@ func setHDMI(on bool) error {
 type remoteHub struct {
 	mu      sync.Mutex
 	clients map[*websocket.Conn]struct{}
+
+	// What the kiosk page reports (h_hdmi_tv.go).
+	kiosks      int         // kiosk pages connected
+	lastGone    time.Time   // when the last one went away
+	state       string      // menu | playing | music | photos | saver
+	since       time.Time   // in this state since
+	now         *nowPlaying // what plays
+	standbySent bool        // the TV was put in standby during this screen saver
 }
 
 func (h *remoteHub) add(c *websocket.Conn) {
@@ -81,8 +95,11 @@ func (h *remoteHub) broadcast(key string) {
 
 var hdmiRemoteHub = &remoteHub{clients: map[*websocket.Conn]struct{}{}}
 
-// remoteKeys are the keys a remote may send to the TV menu.
-var remoteKeys = map[string]bool{"up": true, "down": true, "left": true, "right": true, "ok": true, "back": true}
+// remoteKeys are the keys a remote may send to the TV menu (the phone
+// remote, and the TV's own remote through HDMI-CEC).
+var remoteKeys = map[string]bool{"up": true, "down": true, "left": true, "right": true, "ok": true, "back": true, "home": true,
+	"play": true, "pause": true, "playpause": true, "stop": true, "next": true, "prev": true, "rewind": true, "forward": true,
+	"0": true, "1": true, "2": true, "3": true, "4": true, "5": true, "6": true, "7": true, "8": true, "9": true}
 
 // hdmiRemoteWS is the kiosk page's listening channel, from the loopback
 // interface only. The kiosk browser has no session cookie: its first message
@@ -109,8 +126,26 @@ func (s *Server) hdmiRemoteWS(w http.ResponseWriter, r *http.Request) {
 	}
 	hdmiRemoteHub.add(c)
 	defer hdmiRemoteHub.remove(c)
-	ctx := c.CloseRead(r.Context())
-	<-ctx.Done()
+	if hdmiRemoteHub.kioskConnected(time.Now()) {
+		s.cecWake("menu")
+	}
+	defer hdmiRemoteHub.kioskGone(time.Now())
+	// The page reports what it does: the phone remote shows it, a video
+	// may switch the TV on, a long screen saver may put it in standby.
+	c.SetReadLimit(4096)
+	for {
+		_, msg, err := c.Read(r.Context())
+		if err != nil {
+			return
+		}
+		var m kioskMsg
+		if json.Unmarshal(msg, &m) != nil {
+			continue
+		}
+		if st := hdmiRemoteHub.kioskReport(m, time.Now()); st == "playing" || st == "music" {
+			s.cecWake(st)
+		}
+	}
 }
 
 // hdmiRemoteAllowed: administrators, and the accounts they allowed.
@@ -125,6 +160,8 @@ func (s *Server) hdmiRemoteAllowed(r *http.Request) bool {
 }
 
 func (s *Server) hdmiRoutes() {
+	s.hdmiTVRoutes()
+	s.tvMediaRoutes()
 	s.record("GET /api/hdmi/remote", "public")
 	s.mux.Handle("GET /api/hdmi/remote", http.HandlerFunc(s.hdmiRemoteWS))
 	// A signed-in user (e.g. the PWA) sends one key to the TV menu.
@@ -152,7 +189,7 @@ func (s *Server) hdmiRoutes() {
 		if ok {
 			display = map[string]any{"connector": d.Connector, "mode": d.Mode}
 		}
-		return map[string]any{
+		out := map[string]any{
 			"enabled":   !c.Off,
 			"display":   display,
 			"installed": hdmiInstalled(),
@@ -160,18 +197,31 @@ func (s *Server) hdmiRoutes() {
 			"browser":   hdmi.Browser() != "",
 			"account":   c.Account,
 			"remote":    append([]string{}, c.Remote...),
-		}, nil
+			"cecStatus": cecStatus(r.Context()),
+			"tools":     cec.Installed() && bluetooth.Installed(),
+			"bluetooth": map[string]any{"installed": bluetooth.Installed(), "adapter": bluetooth.HasAdapter()},
+		}
+		for k, v := range s.hdmiExtrasView(c) {
+			out[k] = v
+		}
+		return out, nil
 	})
+	// Saves the HDMI menu settings; the parts absent from the request are
+	// kept (each card of the settings saves its own).
 	s.admin("PUT /api/system/hdmi", func(r *http.Request) (any, error) {
 		var req struct {
-			Enabled bool      `json:"enabled"`
+			Enabled *bool     `json:"enabled"`
 			Account *string   `json:"account"`
 			Remote  *[]string `json:"remote"`
+			hdmiExtrasUpdate
 		}
 		if err := decode(r, &req); err != nil {
 			return nil, err
 		}
 		cur := s.hdmiSettings()
+		if err := req.hdmiExtrasUpdate.apply(&cur); err != nil {
+			return nil, err
+		}
 		if req.Account != nil {
 			cur.Account = strings.TrimSpace(*req.Account)
 			if cur.Account != "" {
@@ -187,23 +237,31 @@ func (s *Server) hdmiRoutes() {
 			}
 			cur.Remote = with
 		}
+		if req.Enabled != nil {
+			cur.Off, cur.Decided = !*req.Enabled, true
+		}
 		if err := s.store.Update(func(st *store.State) error {
-			st.HDMI = store.HDMIConsole{Off: !req.Enabled, Decided: true, Account: cur.Account, Remote: cur.Remote}
+			st.HDMI = cur
 			return nil
 		}); err != nil {
 			return nil, err
 		}
-		if hdmiInstalled() {
+		enabled := !cur.Off
+		if req.Enabled != nil && hdmiInstalled() {
 			on := unitState("is-enabled", hdmiUnit) == "enabled"
 			active := unitState("is-active", hdmiUnit) == "active"
-			if req.Enabled != on || (req.Enabled && !active) {
-				if err := setHDMI(req.Enabled); err != nil {
+			if enabled != on || (enabled && !active) {
+				if err := setHDMI(enabled); err != nil {
 					return nil, err
 				}
 			}
 		}
-		s.audit(r, "system", map[bool]string{true: "HDMI menu enabled", false: "HDMI menu disabled"}[req.Enabled])
-		return map[string]any{"enabled": req.Enabled}, nil
+		if req.Enabled != nil {
+			s.audit(r, "system", map[bool]string{true: "HDMI menu enabled", false: "HDMI menu disabled"}[enabled])
+		} else {
+			s.audit(r, "system", "HDMI menu settings saved")
+		}
+		return map[string]any{"enabled": enabled}, nil
 	})
 }
 
@@ -211,9 +269,12 @@ func (s *Server) hdmiRoutes() {
 const hdmiKioskScope = "hdmi-kiosk"
 
 // hdmiKioskPaths are the only routes the kiosk may call (GET): the cinema
-// library and its posters and trailers, and the playback of its videos.
+// library and its posters and trailers, the photos (timeline, albums,
+// thumbnails) and the music library of the TV, the playback of videos and
+// songs, and the screen saver.
 var hdmiKioskPaths = []string{"/api/cinema", "/api/cinema/lists", "/api/cinema/profiles", "/api/media/night", "/api/cinema/trailer", "/api/cinema/poster/",
-	"/api/files/probe", "/api/files/play", "/api/files/subtitle"}
+	"/api/files/probe", "/api/files/play", "/api/files/subtitle",
+	"/api/photos", "/api/photos/albums", "/api/photos/thumb", "/api/tv/", "/api/hdmi/screensaver"}
 
 func hdmiKioskPathAllowed(p string) bool {
 	for _, a := range hdmiKioskPaths {
