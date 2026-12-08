@@ -6107,5 +6107,6 @@
  "{0} albums": "{0} álbuns",
  "{0} removed: {1} freed": "{0} removido: {1} liberados",
  "{0} song": "{0} música",
- "{0} songs": "{0} músicas"
+ "{0} songs": "{0} músicas",
+ "This is an administrator account. The TV never gets administrator rights, so it only shows the shares that give this account access by name and may look empty. Choose an everyday account instead, or create one for the TV.": "Esta é uma conta de administrador. A TV nunca tem direitos de administrador: só mostra os compartilhamentos que dão acesso a esta conta pelo nome e pode parecer vazia. Escolha uma conta normal, ou crie uma para a TV."
 }

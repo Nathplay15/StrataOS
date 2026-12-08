@@ -6107,5 +6107,6 @@
  "{0} albums": "{0} albums",
  "{0} removed: {1} freed": "{0} verwijderd: {1} vrij",
  "{0} song": "{0} nummer",
- "{0} songs": "{0} nummers"
+ "{0} songs": "{0} nummers",
+ "This is an administrator account. The TV never gets administrator rights, so it only shows the shares that give this account access by name and may look empty. Choose an everyday account instead, or create one for the TV.": "Dit is een beheerdersaccount. De tv krijgt nooit beheerdersrechten: hij toont alleen de shares die dit account bij naam toegang geven en kan leeg lijken. Kies liever een gewoon account, of maak er een aan voor de tv."
 }

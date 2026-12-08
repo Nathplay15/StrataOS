@@ -90,7 +90,7 @@ export function TvRemoteModal({ open, onClose }: { open: boolean; onClose: () =>
 /** Settings → Console screen: the cinema menu on a TV plugged to the HDMI output. */
 export function HDMIOutputCard() {
   const info = useHdmiInfo();
-  const users = useQuery({ queryKey: ["users"], queryFn: () => api.get<{ username: string }[]>("/api/users"), staleTime: 60000 });
+  const users = useQuery({ queryKey: ["users"], queryFn: () => api.get<{ username: string; role: string }[]>("/api/users"), staleTime: 60000 });
   const [on, setOn] = useState(true);
   const [account, setAccount] = useState("");
   const [allowed, setAllowed] = useState<string[]>([]);
@@ -117,6 +117,9 @@ export function HDMIOutputCard() {
             {(users.data ?? []).map((u) => <option key={u.username} value={u.username}>{u.username}</option>)}
           </Select>
         </Field>
+        {(users.data ?? []).some((u) => u.username === account && u.role === "admin") && (
+          <Notice tone="warn">{tr("This is an administrator account. The TV never gets administrator rights, so it only shows the shares that give this account access by name and may look empty. Choose an everyday account instead, or create one for the TV.")}</Notice>
+        )}
         <div>
           <div className="text-[12.5px] font-medium">{tr("Accounts that may use the TV remote")}</div>
           <p className="text-[12px] text-muted">{tr("Administrators always can. The remote appears in their cinema page.")}</p>
