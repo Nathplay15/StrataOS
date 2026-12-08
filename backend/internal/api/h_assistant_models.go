@@ -1,7 +1,6 @@
 package api
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"crypto/sha256"
@@ -17,6 +16,7 @@ import (
 	"time"
 
 	"strataos/internal/jobs"
+	"strataos/internal/sys"
 )
 
 // Local models: the assistant can run on models served on the NAS itself by
@@ -24,8 +24,9 @@ import (
 // default. This file lists, downloads, imports and removes those models; the
 // endpoint the assistant chats with is then http://127.0.0.1:11434/v1.
 
-// ollamaURL is where the Ollama app API is expected (its default port).
-const ollamaURL = "http://127.0.0.1:11434"
+// ollamaURL is where the Ollama app API is expected (its default port; a
+// variable so tests use a fake Ollama).
+var ollamaURL = "http://127.0.0.1:11434"
 
 var modelNameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/:\-]{0,99}$`)
 
@@ -48,6 +49,10 @@ type localModel struct {
 	ParameterSize string `json:"parameterSize,omitempty"`
 	Quantization  string `json:"quantization,omitempty"`
 	Modified      string `json:"modified,omitempty"`
+	Digest        string `json:"digest,omitempty"`
+	// The last update check of this model (POST /api/assistant/models/update).
+	Checked string `json:"checked,omitempty"`
+	Updated bool   `json:"updated,omitempty"`
 }
 
 // ollamaTags is the answer of GET /api/tags.
@@ -55,6 +60,7 @@ type ollamaTags struct {
 	Models []struct {
 		Name       string    `json:"name"`
 		Size       int64     `json:"size"`
+		Digest     string    `json:"digest"`
 		ModifiedAt time.Time `json:"modified_at"`
 		Details    struct {
 			Family            string `json:"family"`
@@ -66,26 +72,20 @@ type ollamaTags struct {
 
 func (s *Server) assistantModelRoutes() {
 	s.admin("GET /api/assistant/models", func(r *http.Request) (any, error) {
-		ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
-		defer cancel()
-		resp, err := ollamaCall(ctx, http.MethodGet, "/api/tags", nil, "")
+		out := map[string]any{"reachable": false, "models": []localModel{}, "ram": memTotal(), "free": ollamaFree(),
+			"app": ollamaStack() != "", "docker": sys.Has("docker"), "recommended": recommendedModels(memTotal()), "current": s.localModelInUse()}
+		list, err := ollamaList(r.Context())
 		if err != nil {
-			return map[string]any{"reachable": false, "models": []localModel{}}, nil
+			return out, nil
 		}
-		defer resp.Body.Close()
-		if resp.StatusCode/100 != 2 {
-			return map[string]any{"reachable": false, "models": []localModel{}}, nil
+		checks := modelChecks.snapshot()
+		for i := range list {
+			if c, ok := checks[list[i].Name]; ok {
+				list[i].Checked, list[i].Updated = c.when.Format(time.RFC3339), c.updated
+			}
 		}
-		var tags ollamaTags
-		if err := json.NewDecoder(io.LimitReader(resp.Body, 8<<20)).Decode(&tags); err != nil {
-			return map[string]any{"reachable": false, "models": []localModel{}}, nil
-		}
-		out := []localModel{}
-		for _, m := range tags.Models {
-			out = append(out, localModel{Name: m.Name, Size: m.Size, Family: m.Details.Family,
-				ParameterSize: m.Details.ParameterSize, Quantization: m.Details.QuantizationLevel, Modified: m.ModifiedAt.Format(time.RFC3339)})
-		}
-		return map[string]any{"reachable": true, "models": out}, nil
+		out["reachable"], out["models"] = true, list
+		return out, nil
 	})
 
 	// Download a model from the Ollama library (several GB, streamed).
@@ -98,56 +98,50 @@ func (s *Server) assistantModelRoutes() {
 		if !modelNameRe.MatchString(req.Name) {
 			return nil, badRequest("invalid model name (e.g. mistral:7b)")
 		}
+		if err := checkModelSpace(req.Name, ollamaFree()); err != nil {
+			return nil, err
+		}
 		s.audit(r, "assistant", "Downloading model "+req.Name)
 		return s.jobs.Start("assistant", "Downloading model "+req.Name, userOf(r), func(ctx context.Context, j *jobs.Job) error {
-			body, _ := json.Marshal(map[string]any{"name": req.Name, "stream": true})
-			resp, err := ollamaCall(ctx, http.MethodPost, "/api/pull", bytes.NewReader(body), "application/json")
-			if err != nil {
-				return fmt.Errorf("Ollama is unreachable (install the Ollama app)")
-			}
-			defer resp.Body.Close()
-			if resp.StatusCode/100 != 2 {
-				msg, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<10))
-				return fmt.Errorf("Ollama answered %d: %s", resp.StatusCode, strings.TrimSpace(string(msg)))
-			}
-			sc := bufio.NewScanner(io.LimitReader(resp.Body, 16<<20))
-			sc.Buffer(make([]byte, 0, 64*1024), 1024*1024)
-			last := ""
-			for sc.Scan() {
-				if ctx.Err() != nil {
-					return ctx.Err()
-				}
-				var line struct {
-					Status    string `json:"status"`
-					Total     int64  `json:"total"`
-					Completed int64  `json:"completed"`
-					Error     string `json:"error"`
-				}
-				if json.Unmarshal(sc.Bytes(), &line) != nil {
-					continue
-				}
-				if line.Error != "" {
-					return fmt.Errorf("%s", line.Error)
-				}
-				if line.Total > 0 {
-					j.SetProgress(float64(line.Completed) / float64(line.Total) * 100)
-				}
-				if line.Status != "" && line.Total == 0 {
-					j.Logf("%s", line.Status)
-				}
-				if line.Status != "" {
-					last = line.Status
-				}
-			}
-			if err := sc.Err(); err != nil {
-				return err
-			}
-			// Ollama ends a complete download with the status "success": a
-			// stream cut before it is an incomplete model.
-			if err := pullComplete(last); err != nil {
+			if err := ollamaPull(ctx, j, req.Name, ollamaFree()); err != nil {
 				return err
 			}
 			j.Logf("Model %s ready", req.Name)
+			return nil
+		}), nil
+	})
+
+	// Update a model: download it again; Ollama only fetches what changed.
+	// The job says whether it was already up to date.
+	s.admin("POST /api/assistant/models/update", func(r *http.Request) (any, error) {
+		var req struct{ Name string }
+		if err := decode(r, &req); err != nil {
+			return nil, err
+		}
+		req.Name = strings.TrimSpace(req.Name)
+		if !modelNameRe.MatchString(req.Name) {
+			return nil, badRequest("invalid model name")
+		}
+		before, err := ollamaDigest(r.Context(), req.Name)
+		if err != nil {
+			return nil, badRequest("Ollama is unreachable")
+		}
+		if before == "" {
+			return nil, notFound("this model is not installed")
+		}
+		s.audit(r, "assistant", "Updating model "+req.Name)
+		return s.jobs.Start("assistant", "Updating model "+req.Name, userOf(r), func(ctx context.Context, j *jobs.Job) error {
+			if err := ollamaPull(ctx, j, req.Name, ollamaFree()); err != nil {
+				return err
+			}
+			after, _ := ollamaDigest(ctx, req.Name)
+			updated := after != "" && after != before
+			modelChecks.set(req.Name, updated)
+			if updated {
+				j.Logf("Model %s updated", req.Name)
+			} else {
+				j.Logf("Model %s is already up to date", req.Name)
+			}
 			return nil
 		}), nil
 	})
@@ -229,16 +223,31 @@ func (s *Server) assistantModelRoutes() {
 		}), nil
 	})
 
-	// Remove a model from Ollama.
+	// Remove a model from Ollama. The assistant using it switches to another
+	// local model, or to none.
 	s.admin("POST /api/assistant/models/delete", func(r *http.Request) (any, error) {
 		var req struct{ Name string }
 		if err := decode(r, &req); err != nil {
 			return nil, err
 		}
-		if !modelNameRe.MatchString(strings.TrimSpace(req.Name)) {
+		req.Name = strings.TrimSpace(req.Name)
+		if !modelNameRe.MatchString(req.Name) {
 			return nil, badRequest("invalid model name")
 		}
-		body, _ := json.Marshal(map[string]string{"model": strings.TrimSpace(req.Name)})
+		list, err := ollamaList(r.Context())
+		if err != nil {
+			return nil, badRequest("Ollama is unreachable")
+		}
+		var freed int64
+		var others []string
+		for _, m := range list {
+			if sameModel(m.Name, req.Name) {
+				freed = m.Size
+			} else {
+				others = append(others, m.Name)
+			}
+		}
+		body, _ := json.Marshal(map[string]string{"model": req.Name})
 		resp, err := ollamaCall(r.Context(), http.MethodDelete, "/api/delete", bytes.NewReader(body), "application/json")
 		if err != nil {
 			return nil, badRequest("Ollama is unreachable")
@@ -248,8 +257,13 @@ func (s *Server) assistantModelRoutes() {
 		if resp.StatusCode/100 != 2 {
 			return nil, badRequest(fmt.Sprintf("Ollama answered %d", resp.StatusCode))
 		}
+		modelChecks.drop(req.Name)
+		switched, err := s.switchLocalModel(req.Name, others)
+		if err != nil {
+			return nil, err
+		}
 		s.audit(r, "assistant", "Deleted model "+req.Name)
-		return nil, nil
+		return map[string]any{"freed": freed, "switched": switched}, nil
 	})
 }
 

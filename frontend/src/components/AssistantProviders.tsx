@@ -7,7 +7,7 @@ import type { AssistantProvider } from "../lib/types";
 import { Badge, Button, ErrorBox, Field, IconButton, Input, Notice, Select, Switch } from "./ui";
 import { tr, locale, srv } from "../lib/i18n";
 import { ChatGPTSignIn } from "./ChatGPTSignIn";
-import { LocalModels } from "./LocalModels";
+import { LocalModels, sameModel } from "./LocalModels";
 
 type ProviderList = { providers: AssistantProvider[]; default: string };
 export type ModelInfo = { id: string; name?: string };
@@ -109,7 +109,8 @@ export function AssistantProvidersCard() {
         <Button size="sm" icon={<Sparkles size={14} />} onClick={() => add({ name: "ChatGPT", kind: "chatgpt", model: "" })}>{tr("Add a ChatGPT account")}</Button>
         <Button size="sm" icon={<Cloud size={14} />} onClick={() => add({ name: "OpenAI", kind: "endpoint", url: "https://api.openai.com/v1", model: "" })}>{tr("Add another address by hand")}</Button>
       </div>
-      <LocalModels current={ollama?.model} key={ollama?.model} onUse={(name) => (ollama ? update(ollama.id, { model: name }) : add({ name: tr("Local (Ollama)"), kind: "endpoint", url: OLLAMA, model: name }))} />
+      <LocalModels current={ollama?.model} key={ollama?.model} onUse={(name) => (ollama ? update(ollama.id, { model: name }) : add({ name: tr("Local (Ollama)"), kind: "endpoint", url: OLLAMA, model: name }))}
+        onRemoved={(removed, switched) => setList((l) => l.map((p) => (p.kind === "endpoint" && p.url?.includes("11434") && p.model && sameModel(p.model, removed) ? { ...p, model: switched } : p)))} />
       <div className="flex justify-end">
         <Button variant="primary" loading={save.isPending} onClick={() => save.mutate(undefined)}>{tr("Save the providers")}</Button>
       </div>
