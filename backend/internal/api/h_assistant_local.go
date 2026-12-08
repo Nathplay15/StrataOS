@@ -42,13 +42,17 @@ type recommendedModel struct {
 
 const oneGB = int64(1_000_000_000)
 
+// oneGiB: the sizes of the list are in the binary units the interface
+// shows (and the memory of a NAS is counted in), so "4 GB" reads 4 GB.
+const oneGiB = int64(1 << 30)
+
 // recommended: models that use the assistant's tools (function calling),
 // smallest first.
 var recommended = []recommendedModel{
-	{Name: "qwen3:1.7b", Tier: "fast", Size: 1_400_000_000, RAM: 4 * oneGB},
-	{Name: "llama3.2:3b", Tier: "fast", Size: 2_000_000_000, RAM: 4 * oneGB},
-	{Name: "qwen3:8b", Tier: "balanced", Size: 5_200_000_000, RAM: 8 * oneGB},
-	{Name: "qwen3:14b", Tier: "better", Size: 9_300_000_000, RAM: 16 * oneGB},
+	{Name: "qwen3:1.7b", Tier: "fast", Size: 14 * oneGiB / 10, RAM: 4 * oneGiB},
+	{Name: "llama3.2:3b", Tier: "fast", Size: 2 * oneGiB, RAM: 4 * oneGiB},
+	{Name: "qwen3:8b", Tier: "balanced", Size: 52 * oneGiB / 10, RAM: 8 * oneGiB},
+	{Name: "qwen3:14b", Tier: "better", Size: 93 * oneGiB / 10, RAM: 16 * oneGiB},
 }
 
 // recommendedModels marks the models too big for ram bytes of memory.
@@ -112,7 +116,7 @@ var ollamaFree = func() int64 {
 func spaceNeeded(size int64) int64 { return size + size/10 + oneGB }
 
 func notEnoughSpace(need, free int64) error {
-	return badRequest(fmt.Sprintf("not enough free space for this model: about %.1f GB needed, %.1f GB free", float64(need)/1e9, float64(free)/1e9))
+	return badRequest(fmt.Sprintf("not enough free space for this model: about %.1f GB needed, %.1f GB free", float64(need)/float64(oneGiB), float64(free)/float64(oneGiB)))
 }
 
 // checkModelSpace refuses a recommended model that does not fit in free
