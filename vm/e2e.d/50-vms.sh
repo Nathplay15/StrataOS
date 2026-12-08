@@ -136,7 +136,8 @@ READY=""
 # Without KVM inside the test VM (GitHub runners: a VM in a VM in a VM), the
 # cloud VM runs emulated and needs far longer to boot.
 KVM=$(vm "test -e /dev/kvm && echo yes")
-TRIES=60; [ "$KVM" = yes ] || TRIES=240
+# Nested KVM on GitHub runners can take over 5 min too: 10 min with KVM.
+TRIES=120; [ "$KVM" = yes ] || TRIES=240
 for _ in $(seq 1 $TRIES); do
   IP=$(vmjson e2e-cloud 'print(([n.get("ip") for n in v.get("nics", []) if n.get("ip")] + [""])[0])')
   ID=""

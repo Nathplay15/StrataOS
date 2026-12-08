@@ -15,7 +15,9 @@ up vm/testdata/photos/biden-portrait.jpg "$SV"
 up vm/testdata/photos/biden-2013.jpg "$SV"
 check "media tools" "$(job "$(c POST /api/system/components/photos/install)")" "success"
 # A picture taken on this day three years ago, for the memories.
-vm "sudo cp $SP/dog.jpg $SP/dog-memory.jpg && sudo exiftool -q -overwrite_original -DateTimeOriginal='$(date -d '-3 years' '+%Y:%m:%d 12:00:00')' $SP/dog-memory.jpg"
+# The date is the NAS's own (its time zone): near midnight the runner's UTC
+# date can be the day before.
+vm "sudo cp $SP/dog.jpg $SP/dog-memory.jpg && sudo exiftool -q -overwrite_original -DateTimeOriginal=\"\$(date -d '-3 years' '+%Y:%m:%d 12:00:00')\" $SP/dog-memory.jpg"
 OLD=$(c GET /api/photos | py 'print(d.get("folders", []))')
 check "photo folders" "$(job "$(c PUT /api/photos/settings -d "{\"folders\":[\"$P\",\"$SV\"]}")")" "success"
 

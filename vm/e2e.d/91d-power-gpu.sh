@@ -9,8 +9,10 @@ R='{"spindownMin":0,"schedule":{"enabled":false,"days":[]},"rules":[{"id":"off",
 if [ "$RTC" = True ]; then
   check "rules saved" "$(c PUT /api/energy -d "$R" | py 'print("error" not in (d or {}))')" "True"
   check "next action and power-on" "$(c GET /api/energy | py 'print(d["nextAction"]["action"], d["nextAction"]["time"][11:16], d["nextPowerOn"][11:16])')" "shutdown 03:10 06:40"
-  check "wake alarm programmed in the clock" "$(c GET /api/energy | py 'print(d.get("rtcAlarm","")[11:16])')" "06:40"
-  check "alarm read back from the RTC" "$(vm 'cat /sys/class/rtc/rtc0/wakealarm | xargs -I{} date -d @{} +%H:%M')" "06:40"
+  # The clock counts whole seconds: the alarm can land a second before 06:40,
+  # so both are read to the nearest minute.
+  check "wake alarm programmed in the clock" "$(c GET /api/energy | py 'import datetime; a=d.get("rtcAlarm",""); print((datetime.datetime.fromisoformat(a)+datetime.timedelta(seconds=30)).strftime("%H:%M") if a else "")')" "06:40"
+  check "alarm read back from the RTC" "$(vm 'date -d @$(( $(cat /sys/class/rtc/rtc0/wakealarm) + 30 )) +%H:%M')" "06:40"
 else
   check "power-on refused without an RTC alarm" "$(c PUT /api/energy -d "$R")" "cannot power it on"
 fi
