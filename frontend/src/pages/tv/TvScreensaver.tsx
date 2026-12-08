@@ -52,7 +52,7 @@ export function TvScreensaver({ posters }: { posters: Poster[] }) {
         {(d?.clock ?? true) && (
           <>
             <div className="text-[150px] font-semibold leading-none tabular-nums text-white/95">{now.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}</div>
-            <div className="mt-4 text-[40px] capitalize text-white/75">{now.toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long" })}</div>
+            <div className="mt-4 text-[40px] text-white/75 first-letter:uppercase">{now.toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long" })}</div>
           </>
         )}
         {w && look && (
