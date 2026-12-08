@@ -469,12 +469,12 @@ func (s *Server) hdmiTVRoutes() {
 		if err := decode(r, &req); err != nil {
 			return nil, err
 		}
-		if err := btUsable(); err != nil {
-			return nil, err
-		}
 		mac := strings.ToUpper(strings.TrimSpace(req.MAC))
 		if !bluetooth.ValidMAC(mac) {
 			return nil, badRequest("invalid device address")
+		}
+		if err := btUsable(); err != nil {
+			return nil, err
 		}
 		btState.mu.Lock()
 		if p := btState.pairing; p != nil && (p.State == "pairing" || p.State == "pin") {
@@ -507,12 +507,12 @@ func (s *Server) hdmiTVRoutes() {
 		if err := decode(r, &req); err != nil {
 			return nil, err
 		}
-		if err := btUsable(); err != nil {
-			return nil, err
-		}
 		mac := strings.ToUpper(strings.TrimSpace(req.MAC))
 		if !bluetooth.ValidMAC(mac) {
 			return nil, badRequest("invalid device address")
+		}
+		if err := btUsable(); err != nil {
+			return nil, err
 		}
 		if err := bluetooth.Remove(r.Context(), mac); err != nil {
 			return nil, badErr(err)
