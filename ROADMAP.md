@@ -151,25 +151,27 @@ Done in 0.15.2 (ticked): a security and reliability release after a full review 
 
 ## 0.16 — finish what was promised, and reliability
 
+Done in 0.16.0 (ticked); the items left unticked come in a later version.
+
 ### Quality first
 
-- [ ] **API contract tests.** Every GET answer checked against the types the web interface expects, so a missing field or an absent empty list can no longer crash a page (the 0.15.1 media page crash was one of a whole class).
-- [ ] **Full end-to-end suite reliable in CI.** The nightly run on GitHub passes as it does locally, so big releases are not tested blind.
-- [ ] **Rust dependencies watched.** `cargo audit` in the vulnerability check and Dependabot for the desktop app.
+- [x] **API contract tests.** Every GET answer checked against the types the web interface expects, so a missing field or an absent empty list can no longer crash a page (the 0.15.1 media page crash was one of a whole class).
+- [x] **Full end-to-end suite reliable in CI.** The nightly run on GitHub passes as it does locally, so big releases are not tested blind.
+- [x] **Rust dependencies watched.** `cargo audit` in the vulnerability check and Dependabot for the desktop app.
 
 ### Delivered for real (announced in 0.15, not finished)
 
-- [ ] **Speech-to-text installed by StrataOS.** whisper.cpp and its model as an optional component, downloaded and checked from the interface; transcripts searchable; subtitle tracks generated.
-- [ ] **Import from a cloud.** Google Photos through a Google Takeout archive (Google's API no longer gives access to a whole library), and Dropbox, in the migration assistant.
-- [ ] **AI providers in one click.** Presets for Mistral, DeepSeek, Kimi, Claude and others: choose the provider, paste its API key, the address and the model list are filled in. (These providers offer API keys, not a sign-in for other apps.)
-- [ ] **App icon badge** for the installed web app: free space, RAID state, last backup.
+- [x] **Speech-to-text installed by StrataOS.** whisper.cpp and its model as an optional component, downloaded and checked from the interface; transcripts searchable; subtitle tracks generated.
+- [x] **Import from a cloud.** Google Photos through a Google Takeout archive (Google's API no longer gives access to a whole library), and Dropbox, in the migration assistant.
+- [x] **AI providers in one click.** Presets for Mistral, DeepSeek, Kimi, Claude and others: choose the provider, paste its API key, the address and the model list are filled in. (These providers offer API keys, not a sign-in for other apps.)
+- [x] **App icon badge** for the installed web app: free space, RAID state, last backup.
 
 ### TV and HDMI
 
-- [ ] **TV remote through HDMI-CEC.** The TV's own remote drives the NAS menu, and the NAS can switch the TV on and to its input.
-- [ ] **Accessories.** Bluetooth remotes, gamepads and keyboards paired from the interface.
-- [ ] **Every media on the TV.** Photos, albums and music in the TV menu, not only films and series.
-- [ ] **Screen saver extras.** Weather (configurable source), the clock, and a QR code to open the phone remote.
+- [x] **TV remote through HDMI-CEC.** The TV's own remote drives the NAS menu, and the NAS can switch the TV on and to its input.
+- [x] **Accessories.** Bluetooth remotes, gamepads and keyboards paired from the interface.
+- [x] **Every media on the TV.** Photos, albums and music in the TV menu, not only films and series.
+- [x] **Screen saver extras.** Weather (configurable source), the clock, and a QR code to open the phone remote.
 
 ### Network
 
@@ -180,7 +182,7 @@ Done in 0.15.2 (ticked): a security and reliability release after a full review 
 
 - [ ] **Limits per account.** Tokens or cost per user and per month.
 - [ ] **Memory.** What the assistant learns about the NAS, visible and erasable by its owner.
-- [ ] **Local models managed in the interface.** Download, update and remove Ollama models.
+- [x] **Local models managed in the interface.** Download, update and remove Ollama models.
 
 ### Video surveillance
 
@@ -188,7 +190,7 @@ Done in 0.15.2 (ticked): a security and reliability release after a full review 
 
 ### Updates
 
-- [ ] **Beta channel in the interface.** Choose stable or beta (the APT "testing" suite already exists) from Updates, with the restore point and rollback of every update.
+- [x] **Beta channel in the interface.** Choose stable or beta (the APT "testing" suite already exists) from Updates, with the restore point and rollback of every update.
 
 ## 0.17 — bigger bets
 
