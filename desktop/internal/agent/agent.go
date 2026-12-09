@@ -39,6 +39,10 @@ import (
 // headless commands and the former tray app keep theirs.
 const MainAccount = "main"
 
+// accountLoops: each account's badge and backup loops run (tests that
+// drive them step by step turn them off).
+var accountLoops = true
+
 var accountID = regexp.MustCompile(`^[a-z0-9]{1,24}$`)
 
 // Agent is the running sidecar.
@@ -62,12 +66,14 @@ type Agent struct {
 	fpFolders string
 	fpDone    bool
 	lang      string
+	badges    badges
 }
 
 type account struct {
-	id  string
-	app *app.App
-	web *webProxy
+	id   string
+	app  *app.App
+	web  *webProxy
+	stop context.CancelFunc // the account's own loops (badge, backup)
 }
 
 // New loads the accounts of root.
@@ -104,7 +110,8 @@ func (a *Agent) load(id, dir string) error {
 		return err
 	}
 	x.Account, x.Shell = id, true
-	acc := &account{id: id, app: x}
+	actx, stop := context.WithCancel(a.ctx)
+	acc := &account{id: id, app: x, stop: stop}
 	x.Notify = func(title, body string) { a.events.add(Event{Kind: "notify", Account: id, Title: title, Body: body}) }
 	x.OnChange(func() {
 		a.events.add(Event{Kind: "changed", Account: id})
@@ -116,6 +123,9 @@ func (a *Agent) load(id, dir string) error {
 	a.mu.Lock()
 	a.accounts[id] = acc
 	a.mu.Unlock()
+	if accountLoops {
+		go a.pollBadge(actx, acc)
+	}
 	return nil
 }
 

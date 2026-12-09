@@ -13,10 +13,14 @@ var probeCertificate = api.ProbeCertificate
 // Event is something the window shows (a notification) or reloads for.
 type Event struct {
 	Seq     int64  `json:"seq"`
-	Kind    string `json:"kind"` // notify, changed, transfer
+	Kind    string `json:"kind"` // notify, changed, transfer, problem (badge.go), backup, volume
 	Account string `json:"account,omitempty"`
 	Title   string `json:"title,omitempty"`
 	Body    string `json:"body,omitempty"`
+	// Page: the page of the window a click on the notification opens.
+	Page string `json:"page,omitempty"`
+	// More: other problems found at the same time (one notification for them).
+	More int `json:"more,omitempty"`
 }
 
 // eventLog keeps the last events for the window's long poll.

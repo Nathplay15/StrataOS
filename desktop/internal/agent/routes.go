@@ -25,10 +25,12 @@ type AccountView struct {
 	Paired bool          `json:"paired"`
 	Config any           `json:"config"`
 	Status engine.Status `json:"status"`
+	// Badge: problems of the NAS (nil until the first poll).
+	Badge *BadgeState `json:"badge,omitempty"`
 }
 
 func (a *Agent) view(x *account) AccountView {
-	return AccountView{ID: x.id, Paired: x.app.Paired(), Config: app.RedactKeys(x.app.Config()), Status: x.app.Status()}
+	return AccountView{ID: x.id, Paired: x.app.Paired(), Config: app.RedactKeys(x.app.Config()), Status: x.app.Status(), Badge: a.badges.get(x.id)}
 }
 
 func (a *Agent) routes(handle func(string, func(*http.Request) (any, error))) {
@@ -441,6 +443,7 @@ func (a *Agent) signOut(ctx context.Context, id string) error {
 }
 
 func (a *Agent) drop(x *account) {
+	x.stop()
 	x.app.Stop()
 	a.mu.Lock()
 	delete(a.accounts, x.id)

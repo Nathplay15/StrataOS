@@ -24,8 +24,9 @@ const testToken = "0123456789abcdef0123456789abcdef0123"
 // fakeNAS answers like a NAS: it records what reaches it.
 type fakeNAS struct {
 	*httptest.Server
-	mu   sync.Mutex
-	seen []*http.Request
+	mu    sync.Mutex
+	seen  []*http.Request
+	badge string // answer of GET /api/me/badge ("": 403, like a NAS before 0.16.1)
 }
 
 func newFakeNAS(t *testing.T) *fakeNAS {
@@ -41,6 +42,18 @@ func newFakeNAS(t *testing.T) *fakeNAS {
 	mux.HandleFunc("/api/mobile/websession/c1", func(w http.ResponseWriter, r *http.Request) {
 		http.SetCookie(w, &http.Cookie{Name: "strata_session", Value: "sess1", Path: "/", Secure: true, HttpOnly: true})
 		http.Redirect(w, r, "/", http.StatusSeeOther)
+	})
+	mux.HandleFunc("/api/me/badge", func(w http.ResponseWriter, r *http.Request) {
+		f.mu.Lock()
+		b := f.badge
+		f.mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		if b == "" {
+			w.WriteHeader(403)
+			_, _ = io.WriteString(w, `{"error":"not allowed from the mobile app: use the web interface"}`)
+			return
+		}
+		_, _ = io.WriteString(w, b)
 	})
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
