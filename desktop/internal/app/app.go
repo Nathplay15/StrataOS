@@ -387,6 +387,16 @@ func (a *App) SignOut(ctx context.Context) error {
 	return err
 }
 
+// UpdateConfig changes settings that do not touch the engine (backup,
+// photo import) and tells the window.
+func (a *App) UpdateConfig(f func(*config.Config) error) (config.Config, error) {
+	c, err := a.update(f)
+	if err == nil {
+		a.fire()
+	}
+	return c, err
+}
+
 // update changes the settings (saved) and keeps them in memory.
 func (a *App) update(f func(*config.Config) error) (config.Config, error) {
 	c, err := a.Store.Update(f)

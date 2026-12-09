@@ -67,6 +67,7 @@ type Agent struct {
 	fpDone    bool
 	lang      string
 	badges    badges
+	vols      volumes
 }
 
 type account struct {
@@ -74,6 +75,8 @@ type account struct {
 	app  *app.App
 	web  *webProxy
 	stop context.CancelFunc // the account's own loops (badge, backup)
+	// backup: its runner (backups.go), created on first use (under a.mu).
+	backup *backupRun
 }
 
 // New loads the accounts of root.
@@ -84,6 +87,7 @@ func New(ctx context.Context, root, version, token string) (*Agent, error) {
 	a := &Agent{Root: root, Version: version, Token: token, ctx: ctx, accounts: map[string]*account{}, enter: map[string]enterKey{}, FPToken: newKey(24)}
 	a.events.init()
 	a.xfers.init(a)
+	a.vols.load(root)
 	if err := os.MkdirAll(filepath.Join(root, "accounts"), 0o700); err != nil {
 		return nil, err
 	}
@@ -125,6 +129,7 @@ func (a *Agent) load(id, dir string) error {
 	a.mu.Unlock()
 	if accountLoops {
 		go a.pollBadge(actx, acc)
+		go a.runBackups(actx, acc)
 	}
 	return nil
 }
@@ -188,6 +193,7 @@ func (a *Agent) Listen() (int, error) {
 	go func() { _ = srv.Serve(ln) }()
 	port := ln.Addr().(*net.TCPAddr).Port
 	a.publishFP(port)
+	go a.watchVolumes(a.ctx)
 	go func() {
 		<-a.ctx.Done()
 		_ = srv.Close()

@@ -105,6 +105,8 @@ func (a *Agent) routes(handle func(string, func(*http.Request) (any, error))) {
 	}
 
 	a.onDemandRoutes(acc)
+	a.backupRoutes(acc, handle)
+	a.volumeRoutes(handle)
 
 	acc("GET /v1/accounts/{id}/remote/shares", func(r *http.Request, x *account) (any, error) {
 		c := x.app.Client()

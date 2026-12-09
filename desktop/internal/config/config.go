@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"sync"
 
+	"strataos-sync/internal/backup"
 	"strataos-sync/internal/engine"
 )
 
@@ -39,6 +40,11 @@ type Config struct {
 	OnDemand *OnDemand `json:"onDemand,omitempty"`
 	// Configured once: the first launch turns start at login on.
 	Initialized bool `json:"initialized,omitempty"`
+	// Backup: folders of this computer copied one way to the NAS.
+	Backup *backup.Config `json:"backup,omitempty"`
+	// PhotoDest: NAS folder where photos of cameras and phones plugged into
+	// this computer are imported (by year and month); "": the default.
+	PhotoDest string `json:"photoDest,omitempty"`
 }
 
 // OnDemand are the settings of files on demand.
