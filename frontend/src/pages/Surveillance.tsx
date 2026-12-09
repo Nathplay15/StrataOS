@@ -335,7 +335,9 @@ const hm = (s: string) => new Date(s).toLocaleTimeString([], { hour: "2-digit", 
 
 // Plays a segment: as it is when the browser can (H.264 in MP4), else
 // converted on the fly by the NAS (H.265, MJPEG…), started at the chosen second.
-function SegmentPlayer({ base, seg }: { base: string; seg: Segment }) {
+function SegmentPlayer({ camId, seg }: { camId: string; seg: Segment }) {
+  // Built here (not passed in) so the API contract test can read the route.
+  const base = `/api/nvr/cameras/${camId}/recordings`;
   const info = useQuery({ queryKey: ["nvr-seg", base, seg.name], queryFn: () => api.get<SegInfo>(`${base}/${encodeURIComponent(seg.name)}/info${q(caps)}`), staleTime: Infinity, retry: false });
   const [start, setStart] = useState(0);
   const [from, setFrom] = useState(0);
@@ -536,7 +538,7 @@ function Recordings({ data }: { data: Data }) {
       )}
       {play && (
         <Card title={<span>{cam?.name} · {hm(play.start)} – {hm(play.end)}</span>} actions={<Button size="sm" variant="ghost" onClick={() => setPlay(null)}>{tr("Close")}</Button>}>
-          <SegmentPlayer key={play.name} base={base} seg={play} />
+          <SegmentPlayer key={play.name} camId={camId} seg={play} />
           <div className="mt-3 flex flex-wrap items-end gap-3">
             <a href={`${base}/${encodeURIComponent(play.name)}?download=1`}><Button size="sm" icon={<Download size={14} />}>{tr("Download the segment")}</Button></a>
             <Field label={tr("Clip from (s)")}><Input className="w-24" type="number" min={0} value={clip.from} onChange={(e) => setClip({ ...clip, from: e.target.value })} /></Field>
