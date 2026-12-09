@@ -4,13 +4,17 @@
 // to show the engine's notifications, and the notification feed of each
 // NAS for native notifications.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isPermissionGranted, requestPermission, sendNotification } from "@tauri-apps/plugin-notification";
 import { agent, nas, onAgent } from "./agent";
 import { setAccount } from "./nasapi";
 import { lastAccount, pref, setLastAccount, setPref } from "./prefs";
 import { srv, t } from "./i18n";
 import type { Account, AgentEvent, AgentState, NasInfo } from "./types";
+
+/** The window's own data (agent state, backup): shared by the pages and
+ *  the tray bridge, refreshed by the agent's events. */
+export const rootClient = new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: false, retry: 1 } } });
 
 /** Where a notification leads: the page opened when the user comes to the
  *  window after it (desktop notifications cannot say they were clicked on

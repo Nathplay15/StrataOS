@@ -165,6 +165,8 @@ pub fn tray_tooltip(status: &str, attention: &str, backup: &str) -> String {
 }
 
 /// The badge of the app icon (macOS dock, Linux launchers): none at zero.
+/// (Windows shows an overlay icon instead.)
+#[cfg_attr(target_os = "windows", allow(dead_code))]
 pub fn badge_count(count: u32) -> Option<i64> {
     (count > 0).then_some(i64::from(count))
 }

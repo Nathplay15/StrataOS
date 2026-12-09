@@ -106,6 +106,11 @@ func (a *Agent) backupOnce(ctx context.Context, x *account, b *backupRun) time.D
 	}
 	b.runner.Remote = rm
 	a.events.add(Event{Kind: "changed", Account: x.id})
+	if b.runner.Status().LastOK.IsZero() {
+		// First backup: the destination is made first, so the first run
+		// does not show a "not found" (an error here shows in the run).
+		_ = a.makeDest(ctx, x, cfg.Dest)
+	}
 	err := b.runner.Run(ctx, *cfg)
 	if errors.Is(err, engine.ErrNotFound) {
 		// The destination does not exist yet: created, then the backup.

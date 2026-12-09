@@ -9,7 +9,7 @@ import { ArrowLeft, Camera, CheckCircle2, ChevronRight, Clock, FileIcon, Folder,
 import { Badge, Button, Card, Checkbox, Empty, ErrorBox, Field, Modal, Notice, Progress, Select, Spinner, Switch, useUI } from "@nas/components/ui";
 import { ago, bytes, cx, dateTime } from "@nas/lib/format";
 import { agent } from "../lib/agent";
-import { useApp } from "../lib/state";
+import { rootClient, useApp } from "../lib/state";
 import { t } from "../lib/i18n";
 import { PageHeader, Section } from "../components/kit";
 import { RemoteFolderPicker } from "../components/RemoteFolderPicker";
@@ -25,7 +25,7 @@ export function useBackup(account: string) {
     queryFn: () => agent.get<BackupView>(`/v1/accounts/${enc(account)}/backup`),
     enabled: !!account,
     refetchInterval: (q) => (q.state.data?.status.running ? 1500 : 30_000),
-  });
+  }, rootClient);
 }
 
 /** One line about the backup: running, waiting, failed, last one. */
@@ -56,7 +56,6 @@ export function ComputerPage({ params }: PageProps) {
 }
 
 function useSave(account: string) {
-  const qc = useQueryClient();
   const { toast } = useUI();
   const [busy, setBusy] = useState(false);
   const save = async (body: Record<string, unknown>, ok?: string) => {
@@ -64,7 +63,7 @@ function useSave(account: string) {
     try {
       await agent.put(`/v1/accounts/${enc(account)}/backup`, body);
       if (ok) toast(ok);
-      await qc.invalidateQueries({ queryKey: ["backup", account] });
+      await rootClient.invalidateQueries({ queryKey: ["backup", account] });
       return true;
     } catch (e) {
       toast(errText(e), "error");
@@ -110,7 +109,7 @@ function BackupCard({ v, onRestore }: { v: BackupView; onRestore: () => void }) 
           <div className={cx("tile-icon tile-backup flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl text-white")}>
             {s.running ? <Loader2 className="animate-spin" size={26} /> : on && !s.error ? <ShieldCheck size={26} /> : <UploadCloud size={26} />}
           </div>
-          <div className="min-w-0 flex-1">
+          <div className="min-w-[240px] flex-1">
             {on ? (
               <>
                 <div className="text-[17px] font-semibold">{backupLine(v)}</div>

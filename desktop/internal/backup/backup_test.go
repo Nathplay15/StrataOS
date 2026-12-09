@@ -227,6 +227,10 @@ func TestOneWayWithHistory(t *testing.T) {
 	if st.Files != 2 || st.LastOK != now || st.Error != "" || st.Pending != 2 {
 		t.Fatalf("status: %+v", st)
 	}
+	// The last backup survives a restart of the agent.
+	if again := (&Runner{DB: r.DB}).Status(); !again.LastOK.Equal(now) || again.Files != 2 {
+		t.Fatalf("after a restart: %+v", again)
+	}
 	// Nothing changed: nothing sent again.
 	up := nas.uploads
 	now = now.Add(time.Hour)

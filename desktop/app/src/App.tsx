@@ -4,7 +4,7 @@ import { AlertTriangle, ChevronsUpDown, Loader2, Plus } from "lucide-react";
 import { PageBoundary, UIProvider, Button } from "@nas/components/ui";
 import { JobsProvider } from "@nas/lib/jobs";
 import { cx } from "@nas/lib/format";
-import { AppProvider, onVolume, takeLead, useApp } from "./lib/state";
+import { AppProvider, onVolume, rootClient, takeLead, useApp } from "./lib/state";
 import { PlayerProvider } from "./lib/player";
 import { useFeatures } from "./lib/features";
 import { VolumePrompt } from "./pages/Computer";
@@ -17,7 +17,6 @@ import { NavCtx, useNav, type Nav } from "./lib/nav";
 import logo from "@nas/logo.svg";
 import { useUIStyleRoot } from "@nas/lib/uistyle";
 
-const rootClient = new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: false, retry: 1 } } });
 
 export function App() {
   return (

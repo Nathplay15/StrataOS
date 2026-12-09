@@ -166,6 +166,22 @@ type Runner struct {
 
 	mu     sync.Mutex
 	status Status
+	loaded bool // the last run's outcome read from <DB>.json
+}
+
+// statusFile keeps the outcome of the last run across restarts.
+func (r *Runner) statusFile() string { return r.DB + ".json" }
+
+// loadLocked reads the last run's outcome once (r.mu held).
+func (r *Runner) loadLocked() {
+	if r.loaded || r.DB == "" {
+		return
+	}
+	r.loaded = true
+	var s Status
+	if b, err := os.ReadFile(r.statusFile()); err == nil && json.Unmarshal(b, &s) == nil {
+		r.status.LastRun, r.status.LastOK, r.status.Files, r.status.Bytes, r.status.Error, r.status.Failed = s.LastRun, s.LastOK, s.Files, s.Bytes, s.Error, s.Failed
+	}
 }
 
 func (r *Runner) now() time.Time {
@@ -179,6 +195,7 @@ func (r *Runner) now() time.Time {
 func (r *Runner) Status() Status {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	r.loadLocked()
 	s := r.status
 	s.Failed = append([]string(nil), s.Failed...)
 	return s
@@ -186,6 +203,7 @@ func (r *Runner) Status() Status {
 
 func (r *Runner) set(f func(*Status)) {
 	r.mu.Lock()
+	r.loadLocked()
 	f(&r.status)
 	r.mu.Unlock()
 }
@@ -314,6 +332,11 @@ func (r *Runner) Run(ctx context.Context, c Config) error {
 		}
 		s.LastOK, s.Files, s.Bytes = start, files, bytes
 	})
+	if r.DB != "" {
+		if b, jerr := json.Marshal(r.Status()); jerr == nil {
+			_ = os.WriteFile(r.statusFile(), b, 0o600)
+		}
+	}
 	return err
 }
 

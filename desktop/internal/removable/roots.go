@@ -7,8 +7,12 @@ import (
 	"runtime"
 )
 
-// Roots are the folders where the system mounts removable volumes.
+// Roots are the folders where the system mounts removable volumes
+// (STRATAOS_MEDIA_ROOTS, a list of folders, replaces them: tests and demos).
 func Roots() []string {
+	if l := os.Getenv("STRATAOS_MEDIA_ROOTS"); l != "" {
+		return filepath.SplitList(l)
+	}
 	switch runtime.GOOS {
 	case "darwin":
 		return []string{"/Volumes"}
