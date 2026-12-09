@@ -3,6 +3,7 @@ package platform
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -42,6 +43,9 @@ func TestOnBatteryReading(t *testing.T) {
 }
 
 func TestXDGFolders(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("XDG user dirs: Linux paths")
+	}
 	conf := "# written by xdg-user-dirs-update\nXDG_DESKTOP_DIR=\"$HOME/Bureau\"\nXDG_DOCUMENTS_DIR=\"$HOME/Documents\"\nXDG_PICTURES_DIR=\"$HOME/\"\nXDG_MUSIC_DIR=\"$HOME/Musique\"\n"
 	got := xdgFolders(conf, "/home/a")
 	if len(got) != 2 || got[0] != "/home/a/Documents" || got[1] != "/home/a/Bureau" {
