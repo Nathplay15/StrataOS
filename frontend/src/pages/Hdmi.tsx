@@ -9,7 +9,7 @@ import { CinemaTab, type CinemaItem } from "./media/Cinema";
 import { dialogOpen, remoteKeyEvent, tvKey, useGamepadKeys, useTvKeys } from "./tv/keys";
 import { MusicPlayerProvider, NowPlaying, NowPlayingCard, TvMusic, useMusicPlayer } from "./tv/TvMusic";
 import { TvPhotos } from "./tv/TvPhotos";
-import { TvScreensaver } from "./tv/TvScreensaver";
+import { TvScreensaver, type SaverInfo } from "./tv/TvScreensaver";
 
 // Kiosk page opened by the HDMI console (strataos-hdmi.service →
 // "strata hdmi") at https://127.0.0.1:7443/hdmi#<kiosk token>: the media
@@ -237,9 +237,10 @@ function TvMenu({ token }: { token: string }) {
 }
 
 function Clock() {
+  const saver = useQuery({ queryKey: ["tv-saver"], queryFn: () => api.get<SaverInfo>("/api/hdmi/screensaver"), refetchInterval: 10 * 60 * 1000, retry: false });
   const [now, setNow] = useState(() => new Date());
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 10000); return () => clearInterval(t); }, []);
-  return <div className="text-[30px] tabular-nums text-white/70">{now.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}</div>;
+  return <div className="text-[30px] tabular-nums text-white/70">{now.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", hour12: !!saver.data?.clock12 })}</div>;
 }
 
 /** A video sent from a phone ("Play on the TV"): full screen, Back stops it. */

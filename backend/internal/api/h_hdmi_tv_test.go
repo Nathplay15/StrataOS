@@ -109,19 +109,19 @@ func TestHDMIExtrasSettings(t *testing.T) {
 	addTestUsers(s)
 	admin := albumClient(t, s, "admin", "admin")
 	body := map[string]any{"enabled": false, "cec": map[string]any{"keys": true, "wake": true, "standbyMinutes": 20},
-		"saver": map[string]any{"clock": true, "weather": true, "qr": false, "place": "Lyon", "lat": 45.75, "lon": 4.85, "fahrenheit": false}}
+		"saver": map[string]any{"clock": true, "clock12": true, "weather": true, "qr": false, "place": "Lyon", "lat": 45.75, "lon": 4.85, "fahrenheit": false}}
 	if code, out := admin.do("PUT", "/api/system/hdmi", body); code != http.StatusOK {
 		t.Fatalf("save: %d %v", code, out)
 	}
 	c := s.hdmiSettings()
-	if c.CEC.KeysOff || !c.CEC.Wake || c.CEC.StandbyMinutes != 20 || c.Saver.Place != "Lyon" || !c.Saver.QROff || c.Saver.ClockOff {
+	if c.CEC.KeysOff || !c.CEC.Wake || c.CEC.StandbyMinutes != 20 || c.Saver.Place != "Lyon" || !c.Saver.QROff || c.Saver.ClockOff || !c.Saver.Clock12 {
 		t.Errorf("saved %+v", c)
 	}
 	// Saving the account only keeps the rest.
 	if code, out := admin.do("PUT", "/api/system/hdmi", map[string]any{"enabled": false, "account": "", "remote": []string{}}); code != http.StatusOK {
 		t.Fatalf("save account: %d %v", code, out)
 	}
-	if c := s.hdmiSettings(); !c.CEC.Wake || c.Saver.Place != "Lyon" {
+	if c := s.hdmiSettings(); !c.CEC.Wake || c.Saver.Place != "Lyon" || !c.Saver.Clock12 {
 		t.Errorf("extras lost: %+v", c)
 	}
 	for _, bad := range []map[string]any{

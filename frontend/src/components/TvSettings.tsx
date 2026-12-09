@@ -14,7 +14,7 @@ export interface HdmiInfo {
   tools: boolean;
   bluetooth: { installed: boolean; adapter: boolean };
   cec: { keys: boolean; wake: boolean; standbyMinutes: number };
-  saver: { clock: boolean; weather: boolean; qr: boolean; place: string; lat: number; lon: number; fahrenheit: boolean; weatherUrl: string };
+  saver: { clock: boolean; clock12: boolean; weather: boolean; qr: boolean; place: string; lat: number; lon: number; fahrenheit: boolean; weatherUrl: string };
 }
 
 export const useHdmiInfo = () => useQuery({ queryKey: ["hdmi-settings"], queryFn: () => api.get<HdmiInfo>("/api/system/hdmi") });
@@ -155,6 +155,7 @@ export function TvScreensaverCard() {
       <div className="space-y-4">
         <p className="text-[12.5px] text-muted">{tr("After 5 minutes without a key, the TV shows a slow wall of posters. It can also show:")}</p>
         <Switch checked={sv.clock} onChange={(v) => setSv({ ...sv, clock: v })} label={tr("The clock and the date")} />
+        {sv.clock && <Switch checked={!!sv.clock12} onChange={(v) => setSv({ ...sv, clock12: v })} label={tr("12-hour clock (AM/PM)")} hint={tr("Also for the clock of the TV menu. Off: 24-hour clock.")} />}
         <Switch checked={sv.qr} onChange={(v) => setSv({ ...sv, qr: v })} label={tr("A QR code that opens the phone remote")}
           hint={tr("Scanned with a phone, it opens the remote page of the NAS; the phone signs in as usual (the code holds no password).")} />
         <Switch checked={sv.weather} onChange={(v) => setSv({ ...sv, weather: v })} label={tr("The weather")}

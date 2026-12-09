@@ -35,7 +35,9 @@ type HDMICEC struct {
 // HDMISaver: the extras of the screen saver. The zero value shows the clock,
 // the weather (once a place is chosen) and the QR code of the phone remote.
 type HDMISaver struct {
-	ClockOff   bool `json:"clockOff,omitempty"`
+	ClockOff bool `json:"clockOff,omitempty"`
+	// Clock12: the clock in 12 hours with AM/PM (24 hours otherwise).
+	Clock12    bool `json:"clock12,omitempty"`
 	WeatherOff bool `json:"weatherOff,omitempty"`
 	QROff      bool `json:"qrOff,omitempty"`
 	// Place of the weather: a name for people and its coordinates.

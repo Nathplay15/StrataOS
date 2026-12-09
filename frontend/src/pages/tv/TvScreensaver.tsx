@@ -7,7 +7,7 @@ import { locale, tr } from "../../lib/i18n";
 import { NowPlayingCard } from "./TvMusic";
 
 type Weather = { temperature: number; unit: string; code: number; fetched: string };
-export type SaverInfo = { clock: boolean; weather: Weather | null; qr: string; place: string };
+export type SaverInfo = { clock: boolean; clock12?: boolean; weather: Weather | null; qr: string; place: string };
 
 /** The WMO weather code (Open-Meteo) as an icon and a word. */
 export function weatherLook(code: number): { icon: React.ReactNode; label: string } {
@@ -51,7 +51,7 @@ export function TvScreensaver({ posters }: { posters: Poster[] }) {
       <div className="absolute inset-0 flex flex-col items-center justify-center">
         {(d?.clock ?? true) && (
           <>
-            <div className="text-[150px] font-semibold leading-none tabular-nums text-white/95">{now.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}</div>
+            <div className="text-[150px] font-semibold leading-none tabular-nums text-white/95">{now.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", hour12: !!d?.clock12 })}</div>
             <div className="mt-4 text-[40px] text-white/75 first-letter:uppercase">{now.toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long" })}</div>
           </>
         )}

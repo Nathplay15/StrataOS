@@ -338,7 +338,7 @@ func tvRemoteURL(addrs []string, port string) string {
 
 func (s *Server) screensaver(ctx context.Context) map[string]any {
 	c := s.hdmiSettings().Saver
-	out := map[string]any{"clock": !c.ClockOff, "weather": nil, "qr": "", "place": ""}
+	out := map[string]any{"clock": !c.ClockOff, "clock12": c.Clock12, "weather": nil, "qr": "", "place": ""}
 	if !c.WeatherOff && weather.ValidCoords(c.Lat, c.Lon) {
 		ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
 		if w := tvWeather.Get(ctx, c.WeatherURL, c.Lat, c.Lon, c.Fahrenheit); w != nil {
@@ -557,7 +557,7 @@ func (s *Server) hdmiExtrasView(c store.HDMIConsole) map[string]any {
 	sv := c.Saver
 	return map[string]any{
 		"cec": map[string]any{"keys": !c.CEC.KeysOff, "wake": c.CEC.Wake, "standbyMinutes": c.CEC.StandbyMinutes},
-		"saver": map[string]any{"clock": !sv.ClockOff, "weather": !sv.WeatherOff, "qr": !sv.QROff, "place": sv.Place,
+		"saver": map[string]any{"clock": !sv.ClockOff, "clock12": sv.Clock12, "weather": !sv.WeatherOff, "qr": !sv.QROff, "place": sv.Place,
 			"lat": sv.Lat, "lon": sv.Lon, "fahrenheit": sv.Fahrenheit, "weatherUrl": sv.WeatherURL},
 	}
 }
@@ -571,6 +571,7 @@ type hdmiExtrasUpdate struct {
 	} `json:"cec"`
 	Saver *struct {
 		Clock      bool    `json:"clock"`
+		Clock12    bool    `json:"clock12"`
 		Weather    bool    `json:"weather"`
 		QR         bool    `json:"qr"`
 		Place      string  `json:"place"`
@@ -604,7 +605,7 @@ func (u hdmiExtrasUpdate) apply(c *store.HDMIConsole) error {
 		if place == "" && (sv.Lat != 0 || sv.Lon != 0) {
 			place = strconv.FormatFloat(sv.Lat, 'f', 3, 64) + ", " + strconv.FormatFloat(sv.Lon, 'f', 3, 64)
 		}
-		c.Saver = store.HDMISaver{ClockOff: !sv.Clock, WeatherOff: !sv.Weather, QROff: !sv.QR, Place: place,
+		c.Saver = store.HDMISaver{ClockOff: !sv.Clock, Clock12: sv.Clock12, WeatherOff: !sv.Weather, QROff: !sv.QR, Place: place,
 			Lat: sv.Lat, Lon: sv.Lon, Fahrenheit: sv.Fahrenheit, WeatherURL: wu}
 	}
 	return nil

@@ -6111,5 +6111,7 @@
  "This is an administrator account. The TV never gets administrator rights, so it only shows the shares that give this account access by name and may look empty. Choose an everyday account instead, or create one for the TV.": "Es una cuenta de administrador. La TV nunca tiene derechos de administrador: solo muestra los recursos compartidos que dan acceso a esta cuenta por su nombre y puede parecer vacía. Elija mejor una cuenta normal o cree una para la TV.",
  "In the app, choose Pair with a code, pick this NAS and type:": "En la aplicación, elija Vincular con un código, seleccione este NAS y escriba:",
  "This 6-digit code works once, for 5 minutes.": "Este código de 6 cifras funciona una sola vez, durante 5 minutos.",
- "Or type the address and the long code:": "O escriba la dirección y el código largo:"
+ "Or type the address and the long code:": "O escriba la dirección y el código largo:",
+ "12-hour clock (AM/PM)": "Reloj de 12 horas (AM/PM)",
+ "Also for the clock of the TV menu. Off: 24-hour clock.": "También para el reloj del menú de la TV. Desactivado: reloj de 24 horas."
 }

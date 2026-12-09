@@ -6111,5 +6111,7 @@
  "This is an administrator account. The TV never gets administrator rights, so it only shows the shares that give this account access by name and may look empty. Choose an everyday account instead, or create one for the TV.": "这是管理员账户。电视从不获得管理员权限：它只显示按名称授权给该账户的共享文件夹，因此可能看起来是空的。请改选普通账户，或为电视单独创建一个账户。",
  "In the app, choose Pair with a code, pick this NAS and type:": "在应用中选择“使用代码配对”，选择此 NAS 并输入：",
  "This 6-digit code works once, for 5 minutes.": "此 6 位代码仅可使用一次，有效期 5 分钟。",
- "Or type the address and the long code:": "或输入地址和长代码："
+ "Or type the address and the long code:": "或输入地址和长代码：",
+ "12-hour clock (AM/PM)": "12 小时制时钟（上午/下午）",
+ "Also for the clock of the TV menu. Off: 24-hour clock.": "同样用于电视菜单的时钟。关闭：24 小时制时钟。"
 }

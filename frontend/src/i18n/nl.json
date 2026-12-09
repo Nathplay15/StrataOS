@@ -6111,5 +6111,7 @@
  "This is an administrator account. The TV never gets administrator rights, so it only shows the shares that give this account access by name and may look empty. Choose an everyday account instead, or create one for the TV.": "Dit is een beheerdersaccount. De tv krijgt nooit beheerdersrechten: hij toont alleen de shares die dit account bij naam toegang geven en kan leeg lijken. Kies liever een gewoon account, of maak er een aan voor de tv.",
  "In the app, choose Pair with a code, pick this NAS and type:": "Kies in de app Koppelen met een code, selecteer deze NAS en typ:",
  "This 6-digit code works once, for 5 minutes.": "Deze 6-cijferige code werkt één keer, 5 minuten lang.",
- "Or type the address and the long code:": "Of typ het adres en de lange code:"
+ "Or type the address and the long code:": "Of typ het adres en de lange code:",
+ "12-hour clock (AM/PM)": "12-uursklok (AM/PM)",
+ "Also for the clock of the TV menu. Off: 24-hour clock.": "Ook voor de klok van het tv-menu. Uit: 24-uursklok."
 }
