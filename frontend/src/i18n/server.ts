@@ -4283,4 +4283,6 @@ export const serverTexts: [string, string][] = [
   ["bluetoothctl s'est arrêté avant que l'appareil soit connecté", "bluetoothctl stopped before the device was connected"],
   ["l'adaptateur Bluetooth ne peut pas être allumé : {0}", "the Bluetooth adapter cannot be switched on: {0}"],
   ["service météo : HTTP {0}", "weather service: HTTP {0}"],
+  ["aucun volume pour un nouveau dossier partagé : créez d'abord un volume", "no volume for a new shared folder: create a volume first"],
+  ["un dossier partagé de ce nom existe déjà : créez-en un dans Dossiers partagés", "a shared folder of that name already exists: create one in Shared folders"],
 ];

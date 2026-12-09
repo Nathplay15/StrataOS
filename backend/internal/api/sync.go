@@ -265,6 +265,9 @@ func (s *Server) syncRoutes() {
 			Path     string `json:"path"`
 			Writable bool   `json:"writable"`
 			Recycle  bool   `json:"recycleBin"`
+			// Private: no other account reads it (except administrators):
+			// where a computer's backup may go by default.
+			Private bool `json:"private"`
 		}
 		out := []view{}
 		var list []store.Share
@@ -278,9 +281,35 @@ func (s *Server) syncRoutes() {
 			if err != nil || t.acc.ancestor || sh.Locked {
 				continue
 			}
-			out = append(out, view{sh.Name, sh.Path, t.acc.write, sh.RecycleBin})
+			out = append(out, view{sh.Name, sh.Path, t.acc.write, sh.RecycleBin, t.acc.write && sharePrivate(sh, userOf(r))})
 		}
 		return out, nil
+	})
+
+	// A private shared folder for the calling administrator's backups
+	// (the desktop app's "Create a private folder for my backups"): named
+	// after the account, else "<user>-backups", on the volume of the
+	// existing shares, read and written by this account only.
+	s.admin("POST /api/sync/private-folder", func(r *http.Request) (any, error) {
+		user := userOf(r)
+		var share store.Share
+		var mount string
+		s.store.Read(func(st *store.State) {
+			mount = privateFolderVolume(st)
+			share = store.Share{SMB: true, Browseable: true, RecycleBin: true, Permissions: map[string]string{user: "rw"}}
+			share.Name = privateFolderName(st, mount, user)
+		})
+		if mount == "" {
+			return nil, badRequest("no volume for a new shared folder: create a volume first")
+		}
+		if share.Name == "" {
+			return nil, &Error{Status: http.StatusConflict, Msg: "a shared folder of that name already exists: create one in Shared folders"}
+		}
+		share.Path = filepath.Join(mount, share.Name)
+		if _, err := s.saveShare(r, share, "", true, ""); err != nil {
+			return nil, err
+		}
+		return map[string]string{"name": share.Name, "path": share.Path}, nil
 	})
 
 	// What changed under a folder since a cursor (no cursor: everything).
@@ -670,4 +699,61 @@ func (s *Server) syncReplace(u *mobileUpload, t target, rt *os.Root) (any, error
 		e.Hash = u.SHA256
 	}
 	return map[string]any{"id": u.ID, "offset": u.Size, "size": u.Size, "done": true, "name": u.Name, "path": filepath.Join(t.abs, u.Name), "entry": e}, nil
+}
+
+// sharePrivate: user has its own write access, and no other account or
+// group (nor guests) may read the share. Administrators still can.
+func sharePrivate(sh store.Share, user string) bool {
+	if sh.Guest || sh.Permissions[user] != "rw" {
+		return false
+	}
+	for who, p := range sh.Permissions {
+		if who != user && (p == "rw" || p == "ro") {
+			return false
+		}
+	}
+	return true
+}
+
+// privateFolderVolume is the mount point where new shared folders go:
+// the volume holding the most shares, else the first volume.
+func privateFolderVolume(st *store.State) string {
+	best, n := "", -1
+	for _, v := range st.Volumes {
+		if v.MountPoint == "" {
+			continue
+		}
+		c := 0
+		for _, sh := range st.Shares {
+			if strings.HasPrefix(sh.Path, v.MountPoint+"/") {
+				c++
+			}
+		}
+		if c > n {
+			best, n = v.MountPoint, c
+		}
+	}
+	return best
+}
+
+// privateFolderName: the account's name, else "<user>-backups", when no
+// share has it, it is not reserved and no folder of that name is in mount.
+func privateFolderName(st *store.State, mount, user string) string {
+	for _, name := range []string{user, user + "-backups"} {
+		if !shareNameRe.MatchString(name) || reservedShares[strings.ToLower(name)] {
+			continue
+		}
+		taken := false
+		for _, sh := range st.Shares {
+			taken = taken || strings.EqualFold(sh.Name, name)
+		}
+		if taken {
+			continue
+		}
+		if _, err := os.Lstat(filepath.Join(mount, name)); mount != "" && err == nil {
+			continue
+		}
+		return name
+	}
+	return ""
 }

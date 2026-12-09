@@ -106,146 +106,11 @@ func (s *Server) shareRoutes() {
 		if err := decode(r, &body); err != nil {
 			return nil, err
 		}
-		req := body.Share
-		req.Locked = false
-		req.Name = strings.TrimSpace(req.Name)
-		// An update may rename the share: from is its current name.
 		from := ""
 		if !create {
 			from = r.PathValue("name")
-			if req.Name == "" {
-				req.Name = from
-			}
 		}
-		if !shareNameRe.MatchString(req.Name) || reservedShares[strings.ToLower(req.Name)] {
-			return nil, badRequest(shareNameRule)
-		}
-		p, err := shares.ValidatePath(req.Path)
-		if err != nil {
-			return nil, badErr(err)
-		}
-		req.Path = p
-		if !s.pathOnVolume(p) {
-			return nil, badRequest("the share path must be inside a mounted volume")
-		}
-		if req.Permissions == nil {
-			req.Permissions = map[string]string{}
-		}
-		if req.QuotaGB < 0 || req.QuotaGB > 1e6 {
-			return nil, badRequest("invalid quota")
-		}
-		req.QuotaFull, req.Used, req.Frozen = false, 0, false
-		if err := validPerms(req.Permissions); err != nil {
-			return nil, err
-		}
-		if err := shares.ValidateNFS(req.NFSClients, req.NFSOptions); err != nil {
-			return nil, badErr(err)
-		}
-		// Prepare (which refuses symlinked paths) must succeed before the share is
-		// stored: a share saved despite an error would be published to Samba/NFS by
-		// the next applyShares.
-		var conflict error
-		var existing store.Share
-		s.store.Read(func(st *store.State) {
-			conflict = shareSaveConflict(st, from, req.Name, create)
-			if e := st.Share(from); e != nil {
-				existing = *e
-			}
-		})
-		if conflict != nil {
-			return nil, conflict
-		}
-		if !create {
-			// Encryption is chosen when the share is created.
-			req.Encrypted, req.CipherDir = existing.Encrypted, existing.CipherDir
-			if req.Encrypted && req.Path != existing.Path {
-				return nil, badRequest("the folder of an encrypted share cannot be moved")
-			}
-		}
-		if req.Encrypted && req.NFS {
-			return nil, badRequest("encrypted shares cannot be exported over NFS")
-		}
-		recovery := ""
-		if create && req.Encrypted {
-			if !crypt.Installed() {
-				return nil, badRequest("gocryptfs is not installed")
-			}
-			if ents, err := os.ReadDir(req.Path); err == nil && len(ents) > 0 {
-				return nil, badRequest("an encrypted share needs a new or empty folder")
-			}
-			cipher, err := crypt.CipherDir(storage.MountOf(req.Path), req.Path)
-			if err != nil {
-				return nil, badErr(err)
-			}
-			if recovery, err = crypt.Init(cipher, body.Passphrase); err != nil {
-				return nil, badErr(err)
-			}
-			if err := crypt.Unlock(cipher, req.Path, body.Passphrase, false); err != nil {
-				_ = os.RemoveAll(cipher)
-				return nil, err
-			}
-			req.CipherDir = cipher
-		}
-		if req.Encrypted && !crypt.Mounted(req.Path) && !create {
-			// Locked: settings are saved, the folder is left alone.
-		} else if err := shares.Prepare(&req); err != nil {
-			if create && req.Encrypted {
-				_ = crypt.Lock(req.Path)
-				_ = os.RemoveAll(req.CipherDir)
-			}
-			return nil, badErr(err)
-		}
-		var media mediaChange
-		err = s.store.Update(func(st *store.State) error {
-			if err := shareSaveConflict(st, from, req.Name, create); err != nil {
-				return err
-			}
-			existing := st.Share(from)
-			if create {
-				req.CreatedAt = time.Now()
-				c := req
-				st.Shares = append(st.Shares, &c)
-				return nil
-			}
-			req.CreatedAt = existing.CreatedAt
-			// Measured by StrataOS, not by the form.
-			req.Used, req.UsedAt, req.Frozen = existing.Used, existing.UsedAt, existing.Frozen
-			req.QuotaFull = existing.QuotaFull && req.QuotaBlock && req.QuotaGB > 0 && float64(existing.Used) >= req.QuotaGB*1e9
-			// The media servers read the share by name and use its path.
-			if from != req.Name {
-				media.dlna, media.music = st.Media.FollowShare(from, req.Name)
-			} else if existing.Path != req.Path {
-				media.dlna, media.music = st.Media.UsesShare(from)
-			}
-			*existing = req
-			return nil
-		})
-		if err != nil {
-			return nil, err
-		}
-		if from != "" && from != req.Name {
-			// Clients connected to the old name lose it with the new configuration.
-			_, _ = sys.Run("smbcontrol", "smbd", "close-share", from)
-		}
-		if err := s.applyShares(); err != nil {
-			return nil, err
-		}
-		s.mediaFollowShares(media, userOf(r))
-		if req.QuotaGB > 0 || req.QuotaFull {
-			go s.checkShareQuotas()
-		}
-		switch {
-		case create:
-			s.audit(r, "shares", "Created share "+req.Name)
-		case from != req.Name:
-			s.audit(r, "shares", "Renamed share "+from+" to "+req.Name)
-		default:
-			s.audit(r, "shares", "Updated share "+req.Name)
-		}
-		if recovery != "" {
-			return map[string]any{"share": req, "recoveryKey": recovery}, nil
-		}
-		return req, nil
+		return s.saveShare(r, body.Share, body.Passphrase, create, from)
 	}
 	s.admin("POST /api/shares", func(r *http.Request) (any, error) { return save(r, true) })
 	s.admin("PUT /api/shares/{name}", func(r *http.Request) (any, error) { return save(r, false) })
@@ -447,4 +312,145 @@ func (s *Server) lockedSharesNotice() {
 		s.store.Log("warning", "shares", "", msg)
 		s.notify("warning", "Encrypted folders locked", msg)
 	}
+}
+
+// saveShare creates a share (create) or updates the share named from, with
+// every check of the shares page (POST /api/shares, PUT /api/shares/{name},
+// and the private folder of a computer's backup).
+func (s *Server) saveShare(r *http.Request, req store.Share, passphrase string, create bool, from string) (any, error) {
+	req.Locked = false
+	req.Name = strings.TrimSpace(req.Name)
+	// An update may rename the share: from is its current name.
+	if !create && req.Name == "" {
+		req.Name = from
+	}
+	if !shareNameRe.MatchString(req.Name) || reservedShares[strings.ToLower(req.Name)] {
+		return nil, badRequest(shareNameRule)
+	}
+	p, err := shares.ValidatePath(req.Path)
+	if err != nil {
+		return nil, badErr(err)
+	}
+	req.Path = p
+	if !s.pathOnVolume(p) {
+		return nil, badRequest("the share path must be inside a mounted volume")
+	}
+	if req.Permissions == nil {
+		req.Permissions = map[string]string{}
+	}
+	if req.QuotaGB < 0 || req.QuotaGB > 1e6 {
+		return nil, badRequest("invalid quota")
+	}
+	req.QuotaFull, req.Used, req.Frozen = false, 0, false
+	if err := validPerms(req.Permissions); err != nil {
+		return nil, err
+	}
+	if err := shares.ValidateNFS(req.NFSClients, req.NFSOptions); err != nil {
+		return nil, badErr(err)
+	}
+	// Prepare (which refuses symlinked paths) must succeed before the share is
+	// stored: a share saved despite an error would be published to Samba/NFS by
+	// the next applyShares.
+	var conflict error
+	var existing store.Share
+	s.store.Read(func(st *store.State) {
+		conflict = shareSaveConflict(st, from, req.Name, create)
+		if e := st.Share(from); e != nil {
+			existing = *e
+		}
+	})
+	if conflict != nil {
+		return nil, conflict
+	}
+	if !create {
+		// Encryption is chosen when the share is created.
+		req.Encrypted, req.CipherDir = existing.Encrypted, existing.CipherDir
+		if req.Encrypted && req.Path != existing.Path {
+			return nil, badRequest("the folder of an encrypted share cannot be moved")
+		}
+	}
+	if req.Encrypted && req.NFS {
+		return nil, badRequest("encrypted shares cannot be exported over NFS")
+	}
+	recovery := ""
+	if create && req.Encrypted {
+		if !crypt.Installed() {
+			return nil, badRequest("gocryptfs is not installed")
+		}
+		if ents, err := os.ReadDir(req.Path); err == nil && len(ents) > 0 {
+			return nil, badRequest("an encrypted share needs a new or empty folder")
+		}
+		cipher, err := crypt.CipherDir(storage.MountOf(req.Path), req.Path)
+		if err != nil {
+			return nil, badErr(err)
+		}
+		if recovery, err = crypt.Init(cipher, passphrase); err != nil {
+			return nil, badErr(err)
+		}
+		if err := crypt.Unlock(cipher, req.Path, passphrase, false); err != nil {
+			_ = os.RemoveAll(cipher)
+			return nil, err
+		}
+		req.CipherDir = cipher
+	}
+	if req.Encrypted && !crypt.Mounted(req.Path) && !create {
+		// Locked: settings are saved, the folder is left alone.
+	} else if err := shares.Prepare(&req); err != nil {
+		if create && req.Encrypted {
+			_ = crypt.Lock(req.Path)
+			_ = os.RemoveAll(req.CipherDir)
+		}
+		return nil, badErr(err)
+	}
+	var media mediaChange
+	err = s.store.Update(func(st *store.State) error {
+		if err := shareSaveConflict(st, from, req.Name, create); err != nil {
+			return err
+		}
+		existing := st.Share(from)
+		if create {
+			req.CreatedAt = time.Now()
+			c := req
+			st.Shares = append(st.Shares, &c)
+			return nil
+		}
+		req.CreatedAt = existing.CreatedAt
+		// Measured by StrataOS, not by the form.
+		req.Used, req.UsedAt, req.Frozen = existing.Used, existing.UsedAt, existing.Frozen
+		req.QuotaFull = existing.QuotaFull && req.QuotaBlock && req.QuotaGB > 0 && float64(existing.Used) >= req.QuotaGB*1e9
+		// The media servers read the share by name and use its path.
+		if from != req.Name {
+			media.dlna, media.music = st.Media.FollowShare(from, req.Name)
+		} else if existing.Path != req.Path {
+			media.dlna, media.music = st.Media.UsesShare(from)
+		}
+		*existing = req
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	if from != "" && from != req.Name {
+		// Clients connected to the old name lose it with the new configuration.
+		_, _ = sys.Run("smbcontrol", "smbd", "close-share", from)
+	}
+	if err := s.applyShares(); err != nil {
+		return nil, err
+	}
+	s.mediaFollowShares(media, userOf(r))
+	if req.QuotaGB > 0 || req.QuotaFull {
+		go s.checkShareQuotas()
+	}
+	switch {
+	case create:
+		s.audit(r, "shares", "Created share "+req.Name)
+	case from != req.Name:
+		s.audit(r, "shares", "Renamed share "+from+" to "+req.Name)
+	default:
+		s.audit(r, "shares", "Updated share "+req.Name)
+	}
+	if recovery != "" {
+		return map[string]any{"share": req, "recoveryKey": recovery}, nil
+	}
+	return req, nil
 }

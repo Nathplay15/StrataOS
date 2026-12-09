@@ -471,7 +471,8 @@ For any client paired with a device token (`Authorization: Bearer stdev_…`; pa
 | Request | Does |
 |---|---|
 | `GET /api/sync/info` | Server version and time, features |
-| `GET /api/sync/shares` | Shared folders the user can follow (`writable`, `recycleBin`) |
+| `GET /api/sync/shares` | Shared folders the user can follow (`writable`, `recycleBin`, `private`: only this account reads it, administrators apart) |
+| `POST /api/sync/private-folder` | Admin: creates a private shared folder for the caller's backups (named after the account, else `<user>-backups`); returns `{name, path}` |
 | `GET /api/sync/changes?folder=&cursor=&limit=&wait=` | Entries changed after `cursor` (none: everything, `reset: true`), oldest first, at most `limit` (1000, up to 5000); `more: true`: ask again at once. `wait` (seconds, ≤ 55) holds the request until a change (long poll). An unknown or too old cursor (deletions are remembered 30 days) answers a full listing with `reset: true`: compare it with what you have. Folders that are end-to-end encrypted carry `"e2e": true` (feature `e2e-mark`, 0.12): their entries below are ciphertext. |
 | `GET /api/sync/file?folder=&path=` | The file, with `Range` (also bounded: `bytes=a-b`, feature `range`); `ETag` / `X-Strata-Version` give its version (`If-Range` with it resumes safely) |
 | `POST /api/sync/hashes` `{folder, paths}` | SHA-256 of up to 1000 files (cached; computed within 20 s, missing ones: ask again) |

@@ -4203,5 +4203,7 @@
  "l'appareil n'a pas répondu à temps : mettez-le en mode appairage et réessayez": "el dispositivo no respondió a tiempo: ponlo en modo de emparejamiento e inténtalo de nuevo",
  "bluetoothctl s'est arrêté avant que l'appareil soit connecté": "bluetoothctl se detuvo antes de conectar el dispositivo",
  "l'adaptateur Bluetooth ne peut pas être allumé : {0}": "no se puede encender el adaptador Bluetooth: {0}",
- "service météo : HTTP {0}": "servicio meteorológico: HTTP {0}"
+ "service météo : HTTP {0}": "servicio meteorológico: HTTP {0}",
+ "aucun volume pour un nouveau dossier partagé : créez d'abord un volume": "no hay ningún volumen para una nueva carpeta compartida: cree primero un volumen",
+ "un dossier partagé de ce nom existe déjà : créez-en un dans Dossiers partagés": "ya existe una carpeta compartida con ese nombre: cree una en Carpetas compartidas"
 }

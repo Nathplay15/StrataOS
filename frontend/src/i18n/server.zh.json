@@ -4203,5 +4203,7 @@
  "l'appareil n'a pas répondu à temps : mettez-le en mode appairage et réessayez": "设备未及时响应：请让其进入配对模式后重试",
  "bluetoothctl s'est arrêté avant que l'appareil soit connecté": "bluetoothctl 在设备连接前已停止",
  "l'adaptateur Bluetooth ne peut pas être allumé : {0}": "无法开启蓝牙适配器：{0}",
- "service météo : HTTP {0}": "天气服务：HTTP {0}"
+ "service météo : HTTP {0}": "天气服务：HTTP {0}",
+ "aucun volume pour un nouveau dossier partagé : créez d'abord un volume": "没有可用于新共享文件夹的卷：请先创建一个卷",
+ "un dossier partagé de ce nom existe déjà : créez-en un dans Dossiers partagés": "已存在同名的共享文件夹：请在“共享文件夹”中创建一个"
 }
