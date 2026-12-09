@@ -1,8 +1,8 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "The main window (the app's own pages only: web interface windows get nothing)",
-  "windows": ["main"],
+  "description": "The app's own windows (the main window and the small assistant window): web interface windows get nothing",
+  "windows": ["main", "assistant"],
   "permissions": [
     "core:default",
     "core:window:allow-show",

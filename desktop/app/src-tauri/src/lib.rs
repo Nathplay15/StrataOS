@@ -27,12 +27,8 @@ struct Pending(Mutex<Vec<Action>>);
 
 struct Tray {
     icon: TrayIcon,
-    status: MenuItem<tauri::Wry>,
-    pause: MenuItem<tauri::Wry>,
-    sync: MenuItem<tauri::Wry>,
-    web: MenuItem<tauri::Wry>,
-    open: MenuItem<tauri::Wry>,
-    quit: MenuItem<tauri::Wry>,
+    /// The last texts, to rebuild the menu only when they change.
+    last: Option<TrayTexts>,
 }
 
 struct TrayHolder(Mutex<Option<Tray>>);
@@ -42,6 +38,10 @@ fn tray_png(name: &str) -> Image<'static> {
         "syncing" => include_bytes!("../icons/tray-syncing.png"),
         "error" => include_bytes!("../icons/tray-error.png"),
         "paused" => include_bytes!("../icons/tray-paused.png"),
+        "idle-dot" => include_bytes!("../icons/tray-idle-dot.png"),
+        "syncing-dot" => include_bytes!("../icons/tray-syncing-dot.png"),
+        "error-dot" => include_bytes!("../icons/tray-error-dot.png"),
+        "paused-dot" => include_bytes!("../icons/tray-paused-dot.png"),
         _ => include_bytes!("../icons/tray-idle.png"),
     };
     Image::from_bytes(bytes).expect("tray icon")
@@ -97,7 +97,9 @@ fn started_in_background() -> bool {
     logic::is_background(std::env::args())
 }
 
-#[derive(Deserialize)]
+/// What the window tells the tray (texts already translated).
+#[derive(Deserialize, Clone, PartialEq, Default)]
+#[serde(rename_all = "camelCase", default)]
 struct TrayTexts {
     state: String,
     status: String,
@@ -109,30 +111,154 @@ struct TrayTexts {
     open: String,
     quit: String,
     paired: bool,
+    /// Problems of the NAS (the badge): count and its line ("" when none).
+    count: u32,
+    attention: String,
+    /// Last backup line ("" without a backup), and the backup's actions.
+    backup: String,
+    backup_toggle: String,
+    backup_now: String,
+    /// The song playing ("" when none) and the mini player's actions.
+    music: String,
+    music_toggle: String,
+    music_next: String,
+}
+
+fn build_menu(app: &AppHandle, t: &TrayTexts) -> tauri::Result<Menu<tauri::Wry>> {
+    let menu = Menu::new(app)?;
+    let item = |id: &str, text: &str, enabled: bool| {
+        MenuItem::with_id(app, id, text, enabled, None::<&str>)
+    };
+    let status = if t.status.is_empty() {
+        "StrataOS"
+    } else {
+        &t.status
+    };
+    menu.append(&item("status", status, false)?)?;
+    if !t.attention.is_empty() {
+        menu.append(&item("problems", &format!("⚠ {}", t.attention), true)?)?;
+    }
+    if !t.backup.is_empty() {
+        menu.append(&item("backup-status", &t.backup, false)?)?;
+    }
+    menu.append(&PredefinedMenuItem::separator(app)?)?;
+    menu.append(&item("open", or(&t.open, "Open StrataOS"), true)?)?;
+    let pause = if t.paused { &t.resume } else { &t.pause };
+    menu.append(&item("pause", or(pause, "Pause"), t.paired)?)?;
+    menu.append(&item(
+        "sync",
+        or(&t.sync, "Sync now"),
+        t.paired && !t.paused,
+    )?)?;
+    if !t.backup_toggle.is_empty() {
+        menu.append(&item("backup-now", &t.backup_now, t.paired)?)?;
+        menu.append(&item("backup-toggle", &t.backup_toggle, t.paired)?)?;
+    }
+    if !t.music.is_empty() {
+        menu.append(&PredefinedMenuItem::separator(app)?)?;
+        menu.append(&item("music-title", &format!("♪ {}", t.music), false)?)?;
+        menu.append(&item("music-toggle", &t.music_toggle, true)?)?;
+        menu.append(&item("music-next", &t.music_next, true)?)?;
+    }
+    menu.append(&PredefinedMenuItem::separator(app)?)?;
+    menu.append(&item(
+        "web",
+        or(&t.web, "Open the NAS web interface"),
+        t.paired,
+    )?)?;
+    menu.append(&PredefinedMenuItem::separator(app)?)?;
+    menu.append(&item("quit", or(&t.quit, "Quit"), true)?)?;
+    Ok(menu)
+}
+
+fn or<'a>(s: &'a str, default: &'a str) -> &'a str {
+    if s.is_empty() {
+        default
+    } else {
+        s
+    }
+}
+
+/// The number of problems on the app's icon: the dock (macOS) or the
+/// launcher (Linux, where supported), the taskbar overlay (Windows).
+fn set_app_badge(app: &AppHandle, count: u32) {
+    let Some(w) = app.get_webview_window("main") else {
+        return;
+    };
+    #[cfg(target_os = "windows")]
+    {
+        let dot = (count > 0)
+            .then(|| Image::from_bytes(include_bytes!("../icons/overlay-dot.png")).ok())
+            .flatten();
+        let _ = w.set_overlay_icon(dot);
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = w.set_badge_count(logic::badge_count(count));
+    }
 }
 
 #[tauri::command]
-fn tray_update(holder: tauri::State<'_, TrayHolder>, t: TrayTexts) -> Result<(), String> {
-    let g = holder.0.lock().unwrap();
-    let Some(tr) = g.as_ref() else { return Ok(()) };
+fn tray_update(
+    app: AppHandle,
+    holder: tauri::State<'_, TrayHolder>,
+    t: TrayTexts,
+) -> Result<(), String> {
+    let mut g = holder.0.lock().unwrap();
+    set_app_badge(&app, t.count);
+    let Some(tr) = g.as_mut() else { return Ok(()) };
+    if tr.last.as_ref() == Some(&t) {
+        return Ok(());
+    }
     let _ = tr
         .icon
-        .set_icon(Some(tray_png(logic::tray_icon_name(&t.state))));
-    let _ = tr
-        .icon
-        .set_tooltip(Some(format!("StrataOS · {}", t.status)));
-    let _ = tr.status.set_text(&t.status);
-    let _ = tr
-        .pause
-        .set_text(if t.paused { &t.resume } else { &t.pause });
-    let _ = tr.pause.set_enabled(t.paired);
-    let _ = tr.sync.set_text(&t.sync);
-    let _ = tr.sync.set_enabled(t.paired && !t.paused);
-    let _ = tr.web.set_text(&t.web);
-    let _ = tr.web.set_enabled(t.paired);
-    let _ = tr.open.set_text(&t.open);
-    let _ = tr.quit.set_text(&t.quit);
+        .set_icon(Some(tray_png(logic::tray_icon_key(&t.state, t.count))));
+    let _ = tr.icon.set_tooltip(Some(logic::tray_tooltip(
+        &t.status,
+        &t.attention,
+        &t.backup,
+    )));
+    if let Ok(menu) = build_menu(&app, &t) {
+        let _ = tr.icon.set_menu(Some(menu));
+    }
+    tr.last = Some(t);
     Ok(())
+}
+
+/// The small assistant window (the global shortcut, the tray).
+fn open_assistant(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("assistant") {
+        let _ = w.unminimize();
+        let _ = w.show();
+        let _ = w.set_focus();
+        return;
+    }
+    let _ = WebviewWindowBuilder::new(app, "assistant", WebviewUrl::App("assistant.html".into()))
+        .title("StrataOS")
+        .inner_size(440.0, 620.0)
+        .min_inner_size(360.0, 420.0)
+        .center()
+        .build();
+}
+
+#[tauri::command]
+fn show_assistant(app: AppHandle) {
+    open_assistant(&app);
+}
+
+/// Sets the global shortcut of the assistant ("" turns it off).
+#[tauri::command]
+fn set_assistant_shortcut(app: AppHandle, accel: String) -> Result<(), String> {
+    use tauri_plugin_global_shortcut::GlobalShortcutExt;
+    if !logic::shortcut_ok(&accel) {
+        return Err("invalid shortcut".into());
+    }
+    let gs = app.global_shortcut();
+    gs.unregister_all().map_err(|e| e.to_string())?;
+    if accel.is_empty() {
+        return Ok(());
+    }
+    gs.register(accel.as_str()).map_err(|e| e.to_string())
 }
 
 /// Opens the NAS web interface (through the agent's proxy) in a window.
@@ -213,24 +339,7 @@ fn quit(app: AppHandle) {
 }
 
 fn build_tray(app: &AppHandle) -> tauri::Result<Tray> {
-    let status = MenuItem::with_id(app, "status", "StrataOS", false, None::<&str>)?;
-    let open = MenuItem::with_id(app, "open", "Open StrataOS", true, None::<&str>)?;
-    let pause = MenuItem::with_id(app, "pause", "Pause", false, None::<&str>)?;
-    let sync = MenuItem::with_id(app, "sync", "Sync now", false, None::<&str>)?;
-    let web = MenuItem::with_id(
-        app,
-        "web",
-        "Open the NAS web interface",
-        false,
-        None::<&str>,
-    )?;
-    let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
-    let sep1 = PredefinedMenuItem::separator(app)?;
-    let sep2 = PredefinedMenuItem::separator(app)?;
-    let menu = Menu::with_items(
-        app,
-        &[&status, &sep1, &open, &pause, &sync, &web, &sep2, &quit],
-    )?;
+    let menu = build_menu(app, &TrayTexts::default())?;
     let icon = TrayIconBuilder::with_id("main")
         .icon(tray_png("idle"))
         .tooltip("StrataOS")
@@ -240,9 +349,10 @@ fn build_tray(app: &AppHandle) -> tauri::Result<Tray> {
             "open" => show_main(app),
             "quit" => app.exit(0),
             id => {
-                // Pause, sync, web interface: the window knows the accounts.
+                // Pause, sync, backup, music, web interface, problems: the
+                // window knows the accounts.
                 let _ = app.emit("tray", id.to_string());
-                if id == "web" {
+                if id == "web" || id == "problems" {
                     show_main(app);
                 }
             }
@@ -260,15 +370,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<Tray> {
             }
         })
         .build(app)?;
-    Ok(Tray {
-        icon,
-        status,
-        pause,
-        sync,
-        web,
-        open,
-        quit,
-    })
+    Ok(Tray { icon, last: None })
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -292,6 +394,15 @@ pub fn run() {
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(|app, _shortcut, ev| {
+                    if ev.state == tauri_plugin_global_shortcut::ShortcutState::Pressed {
+                        open_assistant(app);
+                    }
+                })
+                .build(),
+        )
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             Some(vec!["--background"]),
@@ -311,6 +422,8 @@ pub fn run() {
             ondemand_unregister,
             save_text,
             save_bytes,
+            show_assistant,
+            set_assistant_shortcut,
             quit
         ])
         .setup(|app| {

@@ -135,3 +135,48 @@ func ICNS(s State) []byte {
 	b.Write(body.Bytes())
 	return b.Bytes()
 }
+
+// dotColor marks something needing attention (the badge of the tray icon).
+var dotColor = color.RGBA{239, 68, 68, 255}
+
+// drawDot paints a red dot with a white ring centered at (cx, cy) of radius r
+// (fractions of the size) over img.
+func drawDot(img *image.RGBA, cx, cy, r float64) {
+	size := img.Bounds().Dx()
+	for y := 0; y < size; y++ {
+		for x := 0; x < size; x++ {
+			ring := coverage(x, y, size, func(fx, fy float64) bool { return (fx-cx)*(fx-cx)+(fy-cy)*(fy-cy) <= r*r })
+			if ring == 0 {
+				continue
+			}
+			in := coverage(x, y, size, func(fx, fy float64) bool { return (fx-cx)*(fx-cx)+(fy-cy)*(fy-cy) <= (r*0.74)*(r*0.74) })
+			old := img.RGBAAt(x, y)
+			// White ring over the icon, red inside.
+			c := color.RGBA{
+				uint8(255*(1-in) + float64(dotColor.R)*in),
+				uint8(255*(1-in) + float64(dotColor.G)*in),
+				uint8(255*(1-in) + float64(dotColor.B)*in), 255}
+			blend := func(a, b uint8) uint8 { return uint8(float64(a)*ring + float64(b)*(1-ring)) }
+			img.SetRGBA(x, y, color.RGBA{blend(c.R, old.R), blend(c.G, old.G), blend(c.B, old.B), uint8(255*ring + float64(old.A)*(1-ring))})
+		}
+	}
+}
+
+// AttentionPNG is the icon with a red dot in its top right corner (the
+// tray when the NAS has problems).
+func AttentionPNG(s State, size int) []byte {
+	img := Image(s, size)
+	drawDot(img, 0.78, 0.22, 0.22)
+	var b bytes.Buffer
+	_ = png.Encode(&b, img)
+	return b.Bytes()
+}
+
+// DotPNG is a red dot alone (the Windows taskbar overlay).
+func DotPNG(size int) []byte {
+	img := image.NewRGBA(image.Rect(0, 0, size, size))
+	drawDot(img, 0.5, 0.5, 0.48)
+	var b bytes.Buffer
+	_ = png.Encode(&b, img)
+	return b.Bytes()
+}

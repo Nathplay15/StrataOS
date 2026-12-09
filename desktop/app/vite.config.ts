@@ -36,5 +36,10 @@ export default defineConfig({
   },
   clearScreen: false,
   server: { port: 1420, strictPort: true, host: "localhost", fs: { allow: ["..", "../../frontend"] } },
-  build: { target: "es2022", chunkSizeWarningLimit: 4000 },
+  build: {
+    target: "es2022",
+    chunkSizeWarningLimit: 4000,
+    // The main window and the small assistant window (global shortcut).
+    rollupOptions: { input: { main: fileURLToPath(new URL("./index.html", import.meta.url)), assistant: fileURLToPath(new URL("./assistant.html", import.meta.url)) } },
+  },
 });

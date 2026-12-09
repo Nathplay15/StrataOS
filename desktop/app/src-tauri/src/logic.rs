@@ -138,6 +138,69 @@ pub fn tray_icon_name(state: &str) -> &'static str {
     }
 }
 
+/// Icon of the tray: the sync state, with a red dot when the NAS has
+/// problems (count > 0).
+pub fn tray_icon_key(state: &str, count: u32) -> &'static str {
+    match (tray_icon_name(state), count > 0) {
+        ("syncing", true) => "syncing-dot",
+        ("error", true) => "error-dot",
+        ("paused", true) => "paused-dot",
+        ("idle", true) => "idle-dot",
+        (n, false) => n,
+        _ => "idle",
+    }
+}
+
+/// Tooltip of the tray icon: the sync status, then the problems of the NAS
+/// and the last backup when there are.
+pub fn tray_tooltip(status: &str, attention: &str, backup: &str) -> String {
+    let mut s = format!("StrataOS · {status}");
+    for line in [attention, backup] {
+        if !line.is_empty() {
+            s.push('\n');
+            s.push_str(line);
+        }
+    }
+    s
+}
+
+/// The badge of the app icon (macOS dock, Linux launchers): none at zero.
+pub fn badge_count(count: u32) -> Option<i64> {
+    (count > 0).then_some(i64::from(count))
+}
+
+/// A global shortcut the app accepts for the assistant: at least one of
+/// Ctrl, Alt, Super/Cmd (Shift alone would take a plain character), then
+/// one key. "" turns it off.
+pub fn shortcut_ok(accel: &str) -> bool {
+    if accel.is_empty() {
+        return true;
+    }
+    let parts: Vec<&str> = accel.split('+').map(str::trim).collect();
+    if parts.len() < 2 || parts.iter().any(|p| p.is_empty()) {
+        return false;
+    }
+    let (key, mods) = parts.split_last().unwrap();
+    let strong = [
+        "ctrl",
+        "control",
+        "alt",
+        "option",
+        "super",
+        "cmd",
+        "command",
+        "commandorcontrol",
+        "cmdorctrl",
+        "meta",
+    ];
+    let known = |m: &str| strong.contains(&m) || m == "shift";
+    mods.iter().all(|m| known(&m.to_ascii_lowercase()))
+        && mods
+            .iter()
+            .any(|m| strong.contains(&m.to_ascii_lowercase().as_str()))
+        && !known(&key.to_ascii_lowercase())
+}
+
 /// Converts the Debian version of the VERSION file to the version of the
 /// app (semver: "0.11.0~beta.1" becomes "0.11.0-beta.1").
 #[allow(dead_code)]
@@ -255,6 +318,50 @@ mod tests {
         assert_eq!(tray_icon_name("syncing"), "syncing");
         assert_eq!(tray_icon_name("whatever"), "idle");
         assert_eq!(semver_of("0.11.0~beta.1\n"), "0.11.0-beta.1");
+    }
+
+    #[test]
+    fn badge_and_tooltip() {
+        assert_eq!(tray_icon_key("idle", 0), "idle");
+        assert_eq!(tray_icon_key("idle", 2), "idle-dot");
+        assert_eq!(tray_icon_key("syncing", 1), "syncing-dot");
+        assert_eq!(tray_icon_key("whatever", 1), "idle-dot");
+        assert_eq!(tray_icon_key("error", 0), "error");
+        assert_eq!(badge_count(0), None);
+        assert_eq!(badge_count(3), Some(3));
+        assert_eq!(tray_tooltip("Up to date", "", ""), "StrataOS · Up to date");
+        assert_eq!(
+            tray_tooltip("Up to date", "2 problems", "Last backup: 10 min ago"),
+            "StrataOS · Up to date\n2 problems\nLast backup: 10 min ago"
+        );
+        assert_eq!(
+            tray_tooltip("Paused", "", "Last backup: today"),
+            "StrataOS · Paused\nLast backup: today"
+        );
+    }
+
+    #[test]
+    fn shortcuts() {
+        for ok in [
+            "",
+            "CommandOrControl+Shift+Space",
+            "Alt+Space",
+            "Super+A",
+            "Ctrl+Alt+K",
+        ] {
+            assert!(shortcut_ok(ok), "{ok}");
+        }
+        for bad in [
+            "A",
+            "Shift+A",
+            "Ctrl+",
+            "+A",
+            "Ctrl+Shift",
+            "Hyper+A",
+            "Ctrl++A",
+        ] {
+            assert!(!shortcut_ok(bad), "{bad}");
+        }
     }
 
     #[test]
