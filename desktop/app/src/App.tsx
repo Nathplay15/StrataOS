@@ -4,7 +4,11 @@ import { AlertTriangle, ChevronsUpDown, Loader2, Plus } from "lucide-react";
 import { PageBoundary, UIProvider, Button } from "@nas/components/ui";
 import { JobsProvider } from "@nas/lib/jobs";
 import { cx } from "@nas/lib/format";
-import { AppProvider, useApp } from "./lib/state";
+import { AppProvider, onVolume, takeLead, useApp } from "./lib/state";
+import { PlayerProvider } from "./lib/player";
+import { useFeatures } from "./lib/features";
+import { VolumePrompt } from "./pages/Computer";
+import { NowPlaying } from "./pages/Music";
 import { t } from "./lib/i18n";
 import { pages, groups, type PageId } from "./pages";
 import { PairingPage } from "./pages/Pairing";
@@ -20,7 +24,9 @@ export function App() {
     <QueryClientProvider client={rootClient}>
       <UIProvider>
         <AppProvider>
-          <Shell />
+          <PlayerProvider>
+            <Shell />
+          </PlayerProvider>
         </AppProvider>
       </UIProvider>
     </QueryClientProvider>
@@ -30,12 +36,32 @@ export function App() {
 
 function Shell() {
   useUIStyleRoot();
-  const { state, error, accountId, isAdmin } = useApp();
+  const { state, error, accountId, isAdmin, setAccountId } = useApp();
   const [nav, setNav] = useState<Nav>({ page: "home" });
   const [adding, setAdding] = useState(false);
   const [pairLink, setPairLink] = useState("");
+  const [volume, setVolume] = useState<{ id: string; name: string } | null>(null);
   const go = (page: PageId, params?: Record<string, string>) => setNav({ page, params });
   useShellBridge({ go, pair: (link) => { setPairLink(link); setAdding(true); } });
+  // A camera plugged: ask (the agent asks once per device).
+  useEffect(() => onVolume((id, name) => setVolume({ id, name })), []);
+  // Coming to the window after a notification opens its page (desktop
+  // notifications do not say they were clicked everywhere).
+  useEffect(() => {
+    const back = () => {
+      const l = takeLead();
+      if (!l) return;
+      if (l.account) setAccountId(l.account);
+      setNav({ page: l.page as PageId, params: l.params });
+    };
+    window.addEventListener("focus", back);
+    const vis = () => document.visibilityState === "visible" && back();
+    document.addEventListener("visibilitychange", vis);
+    return () => {
+      window.removeEventListener("focus", back);
+      document.removeEventListener("visibilitychange", vis);
+    };
+  }, [setAccountId]);
 
   if (!state) {
     return (
@@ -56,7 +82,7 @@ function Shell() {
         <Sidebar current={page.id} />
         <main className="min-w-0 flex-1 overflow-y-auto">
           <AccountScope key={accountId}>
-            <div className="mx-auto max-w-[1180px] px-7 py-6">
+            <div className="mx-auto max-w-[1180px] px-6 py-5">
               <div key={page.id + accountId} className="shell-page">
                 <PageBoundary>
                   <Page params={nav.params ?? {}} />
@@ -66,6 +92,7 @@ function Shell() {
           </AccountScope>
         </main>
       </div>
+      <VolumePrompt vol={volume} onClose={() => setVolume(null)} />
     </NavCtx.Provider>
   );
 }
@@ -83,30 +110,38 @@ function AccountScope({ children }: { children: ReactNode }) {
 function Sidebar({ current }: { current: PageId }) {
   const { isAdmin } = useApp();
   const { go } = useNav();
+  const features = useFeatures();
   return (
-    <nav className="app-sidebar shell-bar flex w-[232px] shrink-0 flex-col border-r border-line bg-panel">
+    <nav className="app-sidebar shell-bar flex w-[236px] shrink-0 flex-col border-r border-line bg-panel">
       <AccountSwitcher />
       <div className="flex-1 overflow-y-auto px-2.5 pb-3">
         {groups.map((g) => {
-          const items = pages.filter((p) => p.group === g.id && !p.hidden && (!p.admin || isAdmin));
+          const items = pages.filter((p) => p.group === g.id && !p.hidden && (!p.admin || isAdmin) && (!p.feature || features[p.feature]));
           if (!items.length) return null;
           return (
             <div key={g.id} className="mt-3">
-              {g.label && <div className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wide text-muted">{g.label()}</div>}
+              {g.label && <div className="nav-group px-3 pb-1 text-[11px] font-semibold uppercase tracking-wide text-muted">{g.label()}</div>}
+              {g.label && <div className="nav-sep" />}
               {items.map((p) => (
-                <button key={p.id} onClick={() => go(p.id)} aria-current={p.id === current ? "page" : undefined}
-                  className={cx("nav-item flex w-full items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-left text-[13px] transition",
-                    p.id === current ? "bg-accent-soft font-medium text-accent" : "text-fg hover:bg-panel-2")}>
-                  <p.icon size={16} className={p.id === current ? "text-accent" : "text-muted"} />
-                  <span className="truncate">{p.label()}</span>
+                <button key={p.id} onClick={() => go(p.id)} aria-current={p.id === current ? "page" : undefined} title={p.label()}
+                  className={cx("nav-item flex w-full items-center gap-2.5 px-2 py-[5px] text-left text-[13px] transition",
+                    p.id === current ? "font-medium" : "text-fg hover:bg-panel-2")}>
+                  <span className={`nav-tile tile-icon tile-${p.tile}`}><p.icon size={15} /></span>
+                  <span className="nav-label truncate">{p.label()}</span>
                 </button>
               ))}
             </div>
           );
         })}
       </div>
+      <MiniPlayer />
     </nav>
   );
+}
+
+/** The song playing, at the bottom of the side bar (wide window only). */
+function MiniPlayer() {
+  return <div className="nav-label hidden p-2.5 min-[1041px]:block"><NowPlaying compact /></div>;
 }
 
 function AccountSwitcher() {
@@ -125,14 +160,14 @@ function AccountSwitcher() {
     <div className="app-account relative border-b border-line p-2.5">
       <button onClick={(e) => { e.stopPropagation(); setOpen(!open); }} className="flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left hover:bg-panel-2">
         <img src={logo} alt="" className="h-8 w-8" />
-        <div className="min-w-0 flex-1">
+        <div className="account-text min-w-0 flex-1">
           <div className="truncate text-[13.5px] font-semibold">{name(account)}</div>
           <div className="truncate text-[11.5px] text-muted">{account?.config.user}{info?.version ? ` · ${info.version}` : ""}</div>
         </div>
-        <ChevronsUpDown size={15} className="text-muted" />
+        <ChevronsUpDown size={15} className="account-text text-muted" />
       </button>
       {open && (
-        <div className="card absolute left-2.5 right-2.5 top-[60px] z-50 p-1.5" onClick={(e) => e.stopPropagation()}>
+        <div className="account-popup card absolute left-2.5 right-2.5 top-[60px] z-50 p-1.5" onClick={(e) => e.stopPropagation()}>
           {paired.map((a) => (
             <button key={a.id} onClick={() => { setAccountId(a.id); setOpen(false); }}
               className={cx("flex w-full flex-col rounded-md px-2.5 py-1.5 text-left hover:bg-panel-2", a.id === account?.id && "bg-accent-soft")}>

@@ -11,6 +11,10 @@ import { useNav } from "../lib/nav";
 import { srv, t, tk } from "../lib/i18n";
 import { summary } from "../lib/shell";
 import { PageHeader, Section, UsageBar, WebButton } from "../components/kit";
+import { pages } from "./index";
+import { useFeatures } from "../lib/features";
+import { backupLine, useBackup } from "./Computer";
+import { ShieldCheck } from "lucide-react";
 
 export function OverviewPage() {
   const { account, info, isAdmin, state } = useApp();
@@ -23,6 +27,9 @@ export function OverviewPage() {
     <>
       <PageHeader title={account?.config.nasName || t("Overview")} subtitle={`${account?.config.server ?? ""} · ${info?.user?.fullName || account?.config.user || ""}`} actions={<WebButton path="/" />} />
       <ErrorBox error={sys.error || ov.error} />
+      <Problems />
+      <Places />
+      <BackupStrip />
       {sys.isLoading && <Spinner />}
       {sys.data && (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -70,5 +77,63 @@ export function OverviewPage() {
       )}
       {!pairs.length && <div className="mt-6"><Card><div className="flex items-center gap-3"><FolderSync className="text-accent" /><div className="flex-1 text-[13px]">{tk("status.nofolder")}</div><Button variant="primary" onClick={() => go("sync")}>{tk("folders.add")}</Button></div></Card></div>}
     </>
+  );
+}
+
+/** The problems the NAS reports to the app (the tray's badge). */
+function Problems() {
+  const { account } = useApp();
+  const { go } = useNav();
+  const list = account?.badge?.enabled ? account.badge.problems ?? [] : [];
+  if (!list.length) return null;
+  return (
+    <Card pad={false} className="mb-4 border-warn/40">
+      {list.map((p, i) => (
+        <div key={i} className="flex items-center gap-3 border-b border-line px-4 py-3 text-[13px] last:border-0">
+          <span className="nav-tile bg-warn/15 text-warn"><AlertTriangle size={15} /></span>
+          <span className="flex-1">{srv(p.message)}</span>
+          <Button size="sm" onClick={() => go(p.kind === "backup" ? "backups" : "storage")}>{t("See")}</Button>
+        </div>
+      ))}
+    </Card>
+  );
+}
+
+/** The places of the NAS and of this computer, like the Android app's home. */
+function Places() {
+  const { isAdmin } = useApp();
+  const { go } = useNav();
+  const features = useFeatures();
+  const list = pages.filter((p) => p.id !== "home" && !p.hidden && (p.group === "nas" || p.group === "computer") && (!p.admin || isAdmin) && (!p.feature || features[p.feature]));
+  return (
+    <div className="mb-5 grid grid-cols-[repeat(auto-fill,minmax(104px,1fr))] gap-1">
+      {list.map((p) => (
+        <button key={p.id} onClick={() => go(p.id)} className="place-tile flex flex-col items-center gap-2 px-1 py-3">
+          <span className={`tile-icon tile-${p.tile} flex h-12 w-12 items-center justify-center rounded-2xl`}><p.icon size={22} /></span>
+          <span className="w-full truncate text-center text-[12.5px] font-medium">{p.label()}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** The backup of this computer, in one line (or the offer to start it). */
+function BackupStrip() {
+  const { accountId } = useApp();
+  const { go } = useNav();
+  const b = useBackup(accountId).data;
+  if (!b) return null;
+  const line = backupLine(b);
+  return (
+    <Card className="mb-5">
+      <div className="flex items-center gap-3">
+        <span className="tile-icon tile-backup flex h-10 w-10 items-center justify-center rounded-xl"><ShieldCheck size={19} /></span>
+        <div className="min-w-0 flex-1">
+          <div className="text-[13.5px] font-medium">{line || t("This computer is not backed up yet")}</div>
+          {!line && <div className="text-[12px] text-muted">{t("Documents, Desktop and Pictures to the NAS, in one click.")}</div>}
+        </div>
+        <Button size="sm" variant={line ? "secondary" : "primary"} onClick={() => go("computer")}>{line ? t("Open") : t("Set up")}</Button>
+      </div>
+    </Card>
   );
 }

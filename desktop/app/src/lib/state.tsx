@@ -9,8 +9,32 @@ import { isPermissionGranted, requestPermission, sendNotification } from "@tauri
 import { agent, nas, onAgent } from "./agent";
 import { setAccount } from "./nasapi";
 import { lastAccount, pref, setLastAccount, setPref } from "./prefs";
-import { srv } from "./i18n";
+import { srv, t } from "./i18n";
 import type { Account, AgentEvent, AgentState, NasInfo } from "./types";
+
+/** Where a notification leads: the page opened when the user comes to the
+ *  window after it (desktop notifications cannot say they were clicked on
+ *  every system, so coming back within 20 minutes counts as the click). */
+export type Lead = { page: string; account?: string; at: number; params?: Record<string, string> };
+let lead: Lead | null = null;
+export const LEAD_TTL = 20 * 60_000;
+
+/** The page of the last notification, once (null when too old or none). */
+export function takeLead(): Lead | null {
+  const l = lead;
+  lead = null;
+  return l && Date.now() - l.at < LEAD_TTL ? l : null;
+}
+
+/** Camera or phone plugged, waiting for an answer (the window asks). */
+type VolumeListener = (id: string, name: string) => void;
+const volumeListeners = new Set<VolumeListener>();
+export function onVolume(f: VolumeListener) {
+  volumeListeners.add(f);
+  return () => {
+    volumeListeners.delete(f);
+  };
+}
 
 interface Ctx {
   state: AgentState | undefined;
@@ -29,9 +53,11 @@ export const useApp = () => useContext(AppCtx);
 
 let permission: boolean | null = null;
 
-/** Shows a notification of the system (asking for the right once). */
-export async function notify(title: string, body: string) {
+/** Shows a notification of the system (asking for the right once); page:
+ *  what to open when the user comes to the window after it. */
+export async function notify(title: string, body: string, page?: Omit<Lead, "at">) {
   if (pref("notify") === "off") return;
+  if (page) lead = { ...page, at: Date.now() };
   try {
     if (permission === null) {
       permission = await isPermissionGranted();
@@ -40,6 +66,20 @@ export async function notify(title: string, body: string) {
     if (permission) sendNotification({ title, body });
   } catch {
     /* no notification service */
+  }
+}
+
+/** One event of the agent: the engine's notifications, the problems of a
+ *  NAS (notified once by the agent), a camera plugged. */
+function handleEvent(e: AgentEvent) {
+  if (e.kind === "notify" && e.title) void notify(e.title, e.body ?? "", e.page ? { page: e.page, account: e.account } : undefined);
+  if (e.kind === "problem" && e.body) {
+    const more = e.more ? ` ${t("(and {0} more)", e.more)}` : "";
+    void notify(t("Your NAS needs attention"), srv(e.body) + more, { page: e.page || "home", account: e.account });
+  }
+  if (e.kind === "volume" && e.body) {
+    volumeListeners.forEach((f) => f(e.body!, e.title ?? ""));
+    void notify(t("Photos found on {0}", e.title ?? ""), t("Open StrataOS to import them to the NAS."), { page: "computer", params: { volume: e.body } });
   }
 }
 
@@ -71,9 +111,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
           seq = r.seq;
           if (r.events.length) {
             void qc.invalidateQueries({ queryKey: ["agent-state"] });
+            if (r.events.some((e) => e.kind === "backup")) void qc.invalidateQueries({ queryKey: ["backup"] });
+            if (r.events.some((e) => e.kind === "volume")) void qc.invalidateQueries({ queryKey: ["volumes"] });
             if (r.events.some((e) => e.kind === "transfer")) void qc.invalidateQueries({ queryKey: ["transfers"] });
           }
-          for (const e of r.events) if (e.kind === "notify" && e.title) void notify(e.title, e.body ?? "");
+          for (const e of r.events) handleEvent(e);
         } catch {
           if (stop) return;
           seq = -1;

@@ -52,6 +52,83 @@ export interface Account {
   paired: boolean;
   config: AccountConfig;
   status: EngineStatus;
+  /** Problems of the NAS (GET /api/me/badge), read every minute. */
+  badge?: BadgeState;
+}
+
+export interface BadgeState {
+  /** false: the NAS is older than 0.16.1 (no badge for the app). */
+  supported: boolean;
+  enabled: boolean;
+  count: number;
+  problems?: { kind: "storage" | "backup" | string; message: string }[];
+  checked?: string;
+}
+
+/** The backup of this computer (agent: internal/backup). */
+export interface BackupConfig {
+  enabled?: boolean;
+  dest?: string;
+  folders?: { id: string; local: string; name: string }[];
+  paused?: boolean;
+  onBattery?: boolean;
+  keepDays?: number;
+  everyMin?: number;
+}
+
+export interface BackupStatus {
+  running: boolean;
+  lastRun?: string;
+  lastOk?: string;
+  error?: string;
+  waiting?: "paused" | "battery" | "signedout" | string;
+  files: number;
+  bytes: number;
+  pending: number;
+  done: number;
+  current?: string;
+  failed?: string[];
+  nextRun?: string;
+  versioned: number;
+}
+
+export interface BackupView {
+  config: BackupConfig;
+  status: BackupStatus;
+  suggested: string[];
+  computer: string;
+  share?: string;
+  shared: boolean;
+  folders: { id: string; local: string; name: string; missing?: boolean }[];
+}
+
+export interface BackupItem {
+  rel: string;
+  nas: string;
+  size: number;
+  mtime: string;
+  deleted?: boolean;
+  earlier?: boolean;
+}
+
+export interface BackupVersion {
+  nas: string;
+  until?: string;
+  deleted?: boolean;
+  size: number;
+  mtime: string;
+}
+
+/** A plugged phone, camera or memory card (a DCIM folder). */
+export interface Volume {
+  id: string;
+  path: string;
+  name: string;
+  media: number;
+  decision: "ask" | "always" | "never";
+  account?: string;
+  importing: boolean;
+  imported: number;
 }
 
 export interface AgentState {
@@ -68,10 +145,14 @@ export interface AgentState {
 
 export interface AgentEvent {
   seq: number;
-  kind: "notify" | "changed" | "transfer";
+  kind: "notify" | "changed" | "transfer" | "problem" | "backup" | "volume";
   account?: string;
   title?: string;
   body?: string;
+  /** The page that deals with it (problem, volume: "storage", "backups", "computer"). */
+  page?: string;
+  /** Problems not notified on their own. */
+  more?: number;
 }
 
 export interface Transfer {

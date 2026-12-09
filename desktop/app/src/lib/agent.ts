@@ -26,7 +26,18 @@ export function onAgent(f: () => void) {
 void listen<Info>("agent", (e) => {
   info = e.payload;
   listeners.forEach((f) => f());
-});
+}).catch(() => {});
+
+// Development in a plain browser (vite dev, no shell): an agent started by
+// hand with STRATAOS_AGENT_DEV=1, given as #agent=<url>&token=<token>.
+// Left out of the app's build.
+if (import.meta.env.DEV && !("__TAURI_INTERNALS__" in window)) {
+  const h = new URLSearchParams(location.hash.slice(1));
+  const saved = sessionStorage.getItem("strata-dev-agent");
+  if (h.get("agent") && h.get("token")) sessionStorage.setItem("strata-dev-agent", JSON.stringify({ url: h.get("agent"), token: h.get("token"), version: "dev" }));
+  const v = sessionStorage.getItem("strata-dev-agent") ?? saved;
+  if (v) info = JSON.parse(v) as Info;
+}
 
 /** Waits for the agent (it starts with the app). */
 export function agentInfo(): Promise<Info> {
@@ -69,6 +80,11 @@ async function parse(res: Response): Promise<unknown> {
 
 /** A call to the agent (path starting with /v1/). */
 export async function call<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+  return parse(await callRaw(method, path, body, signal)) as Promise<T>;
+}
+
+/** A call to the agent, its response unread (streamed answers). */
+export async function callRaw(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
   let i = await agentInfo();
   const send = (x: Info) => fetch(x.url + path, {
     method,
@@ -86,7 +102,7 @@ export async function call<T>(method: string, path: string, body?: unknown, sign
     i = await agentInfo();
     res = await send(i);
   }
-  return parse(res) as Promise<T>;
+  return res;
 }
 
 export const agent = {

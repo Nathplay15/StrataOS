@@ -2,9 +2,15 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./index.css";
 import { initTexts } from "./lib/i18n";
-import { applyTheme } from "./lib/prefs";
-import { applyUIStyle } from "@nas/lib/uistyle";
+import { applyTheme, pref, setPref } from "./lib/prefs";
+import { applyUIStyle, setUIStyle } from "@nas/lib/uistyle";
 
+// 0.14: the look of the Android app (the "modern" style) becomes the
+// app's default, once; Settings brings Glass back.
+if (!pref("look-0140")) {
+  setPref("look-0140", "1");
+  setUIStyle("modern");
+}
 applyTheme();
 applyUIStyle();
 

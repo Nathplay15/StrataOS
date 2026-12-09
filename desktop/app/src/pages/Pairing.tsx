@@ -16,7 +16,8 @@ type Found = { name: string; host: string; port: number; url?: string; addrs?: s
 
 export function PairingPage({ link: initialLink, onDone, onCancel }: { link: string; onDone: () => void; onCancel?: () => void }) {
   const { refresh, setAccountId } = useApp();
-  const [mode, setMode] = useState<"link" | "code" | "password">(initialLink ? "link" : "link");
+  // The 6-digit code first (NAS 0.16.1): the NAS shows it, the app finds the NAS.
+  const [mode, setMode] = useState<"link" | "code" | "password">(initialLink ? "link" : "code");
   const [link, setLink] = useState(initialLink);
   const [url, setUrl] = useState("");
   const [code, setCode] = useState("");
@@ -32,6 +33,9 @@ export function PairingPage({ link: initialLink, onDone, onCancel }: { link: str
   const [searching, setSearching] = useState(false);
 
   useEffect(() => { if (initialLink) { setLink(initialLink); setMode("link"); } }, [initialLink]);
+  // Look for the NAS on the network at once (the code needs no address
+  // when there is one NAS).
+  useEffect(() => { if (!initialLink) void discover(); }, []);
   // Another address, link or way: the certificate is checked again.
   useEffect(() => { setProbe(null); setAccepted(false); }, [url, link, mode]);
 
@@ -73,6 +77,7 @@ export function PairingPage({ link: initialLink, onDone, onCancel }: { link: str
     try {
       const l = await agent.post<Found[]>("/v1/discover", {});
       setFound(l);
+      if (l.length === 1) setUrl((u) => u || l[0].url || `${l[0].host}:${l[0].port}`);
     } catch (e) {
       setError(e);
     } finally {
@@ -93,8 +98,8 @@ export function PairingPage({ link: initialLink, onDone, onCancel }: { link: str
         </div>
         <p className="mb-4 text-[13px] text-muted">{tk("pair.intro")}</p>
         <Tabs value={mode} onChange={setMode} tabs={[
+          { id: "code", label: t("Pair with a code") },
           { id: "link", label: tk("pair.link") },
-          { id: "code", label: tk("pair.withcode") },
           { id: "password", label: tk("pair.withpassword") },
         ]} />
         <form className="mt-4 space-y-3.5" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
@@ -117,7 +122,9 @@ export function PairingPage({ link: initialLink, onDone, onCancel }: { link: str
                 </div>
               ))}
               {mode === "code" ? (
-                <Field label={tk("pair.code")}><Input value={code} onChange={(e) => setCode(e.target.value)} className="mono" autoComplete="off" /></Field>
+                <Field label={tk("pair.code")} hint={t("The 6-digit code shown by the NAS (account menu → Phones and computers → Pair a computer). It works once, for 5 minutes.")}>
+                  <Input value={code} onChange={(e) => setCode(e.target.value)} className="mono !text-[20px] tracking-[0.3em]" autoComplete="off" inputMode="numeric" placeholder="123456" />
+                </Field>
               ) : (
                 <>
                   <div className="grid grid-cols-2 gap-3">

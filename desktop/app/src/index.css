@@ -44,3 +44,157 @@ textarea,
 :root[data-style="glass"] .app-sidebar {
   background: linear-gradient(to bottom, var(--glass-sheen), transparent 30%), var(--panel);
 }
+
+/* ---------- The look of the Android app (0.14) ----------
+   Its colors (Theme.kt), its rounded cards, its colored icon tiles
+   (TilePaint) and its navigation (a pill on the current place). The
+   "modern" style, default of the app, takes all of it; "glass" keeps its
+   translucency with the same tiles and navigation. */
+:root {
+  --font-sans: "Roboto", "Segoe UI Variable Text", "Segoe UI", "SF Pro Text", system-ui, -apple-system, "Noto Sans", sans-serif;
+  --on-accent: #ffffff;
+  --accent-container: #dce6ff;
+  --on-accent-container: #001a4d;
+}
+:root[data-theme="dark"] {
+  --on-accent: #002a75;
+  --accent-container: #1e4fc4;
+  --on-accent-container: #dce6ff;
+}
+:root[data-style="modern"] {
+  --bg: #f2f5fb;
+  --panel: #ffffff;
+  --panel-2: #f8fafe;
+  --border: #dce2ec;
+  --text: #151a26;
+  --muted: #5a6377;
+  --accent: #1f6bff;
+  --accent-2: #0091d5;
+  --accent-soft: rgba(31, 107, 255, 0.12);
+  --danger: #e5383b;
+  --shadow: 0 1px 2px rgba(21, 26, 38, 0.04), 0 4px 16px -6px rgba(21, 26, 38, 0.1);
+  --glass-bar: #f2f5fb;
+}
+:root[data-style="modern"][data-theme="dark"] {
+  --bg: #0e131e;
+  --panel: #171e2c;
+  --panel-2: #1c2433;
+  --border: #2a3245;
+  --text: #e4e8f1;
+  --muted: #aab3c5;
+  --accent: #8db2ff;
+  --accent-2: #7fcfff;
+  --accent-soft: rgba(141, 178, 255, 0.16);
+  --danger: #ffb4ab;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 20px -8px rgba(0, 0, 0, 0.5);
+  --glass-bar: #0e131e;
+}
+/* Text on the accent color: dark blue on the light blue of the dark theme. */
+:root[data-theme="dark"] .bg-accent.text-white,
+:root[data-theme="dark"] .bg-accent .text-white {
+  color: var(--on-accent);
+}
+:root[data-style="modern"] .card {
+  border-color: transparent;
+  border-radius: 22px;
+}
+:root[data-style="modern"][data-theme="dark"] .card {
+  border-color: transparent;
+}
+:root[data-style] .btn,
+:root[data-style] button.rounded-\[9px\] {
+  border-radius: 999px;
+}
+h1,
+h2 {
+  letter-spacing: -0.01em;
+}
+
+/* Colored icon tiles (TilePaint of the Android app). */
+.tile-icon {
+  color: #fff;
+  box-shadow: 0 2px 6px -2px rgba(0, 0, 0, 0.25);
+}
+.tile-files { background: linear-gradient(135deg, #ffc23d, #ff9500); }
+.tile-photos { background: linear-gradient(135deg, #ff7eb0, #ff4d6d); }
+.tile-backup { background: linear-gradient(135deg, #4ade80, #16a34a); }
+.tile-sync { background: linear-gradient(135deg, #38bdf8, #2563eb); }
+.tile-assistant { background: linear-gradient(135deg, #c084fc, #9333ea); }
+.tile-storage { background: linear-gradient(135deg, #2dd4bf, #0ea5e9); }
+.tile-settings { background: linear-gradient(135deg, #9ca3af, #4b5563); }
+.tile-web { background: linear-gradient(135deg, #818cf8, #4338ca); }
+.tile-users { background: linear-gradient(135deg, #fdba74, #f97316); }
+.tile-apps { background: linear-gradient(135deg, #60a5fa, #1d4ed8); }
+.tile-vms { background: linear-gradient(135deg, #94a3b8, #475569); }
+.tile-links { background: linear-gradient(135deg, #67e8f9, #0891b2); }
+.tile-cinema { background: linear-gradient(135deg, #f87171, #b91c1c); }
+.tile-music { background: linear-gradient(135deg, #f472b6, #db2777); }
+
+/* Side navigation: small tiles, a pill on the current page. */
+.nav-item {
+  border-radius: 999px;
+}
+.nav-item[aria-current="page"] {
+  background: var(--accent-container) !important;
+  color: var(--on-accent-container) !important;
+}
+.nav-tile {
+  display: flex;
+  height: 26px;
+  width: 26px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+}
+/* A narrow window (900 px): the side bar becomes a rail of tiles. */
+@media (max-width: 1040px) {
+  .app-sidebar {
+    width: 76px !important;
+  }
+  .app-sidebar .nav-label,
+  .app-sidebar .nav-group,
+  .app-sidebar .account-text {
+    display: none;
+  }
+  .app-sidebar .nav-item {
+    justify-content: center;
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .app-sidebar .nav-tile {
+    height: 34px;
+    width: 34px;
+    border-radius: 12px;
+  }
+  .app-sidebar .nav-sep {
+    display: block;
+  }
+  .app-account .account-popup {
+    width: 260px;
+    right: auto;
+  }
+}
+.nav-sep {
+  display: none;
+  margin: 8px 14px;
+  border-top: 1px solid var(--border);
+}
+
+/* Home: the places of the NAS, like the Android app's home. */
+.place-tile {
+  border-radius: 20px;
+  transition: transform 0.15s var(--ease-fluid, ease), background 0.15s;
+}
+.place-tile:hover {
+  background: var(--panel-2);
+  transform: translateY(-1px);
+}
+.hero-card.hero-on {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent-container) 70%, var(--panel)), var(--panel) 70%);
+}
+.media-tile:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 16px;
+}

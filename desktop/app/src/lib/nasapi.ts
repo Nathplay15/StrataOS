@@ -1,10 +1,10 @@
 // Stands in for frontend/src/lib/api.ts in the NAS web interface files the
 // app shares (see vite.config.ts): the same calls, sent to the NAS of the
 // current account through the agent.
-import { ApiError, errorDetail } from "@nas/lib/api";
-import { call } from "./agent";
+import { ApiError, errorDetail, streamOK } from "@nas/lib/api";
+import { call, callRaw } from "./agent";
 
-export { ApiError, errorDetail };
+export { ApiError, errorDetail, streamOK };
 
 let account = "main";
 
@@ -22,6 +22,7 @@ function request<T>(method: string, path: string, body?: unknown): Promise<T> {
 }
 
 export const api = {
+  stream: async (p: string, b: unknown, signal?: AbortSignal) => streamOK(await callRaw("POST", `/v1/accounts/${encodeURIComponent(account)}/nas${p}`, b, signal)),
   get: <T>(p: string) => request<T>("GET", p),
   post: <T>(p: string, b: unknown = {}) => request<T>("POST", p, b),
   put: <T>(p: string, b: unknown = {}) => request<T>("PUT", p, b),

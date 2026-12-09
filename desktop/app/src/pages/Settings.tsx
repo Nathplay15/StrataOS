@@ -14,7 +14,8 @@ import { agent } from "../lib/agent";
 import { useApp } from "../lib/state";
 import { useNav } from "../lib/nav";
 import { languages, t, tk, type Lang } from "../lib/i18n";
-import { chosenLang, setChosenLang, setTheme, theme, type Theme } from "../lib/prefs";
+import { chosenLang, pref, setChosenLang, setPref, setTheme, theme, type Theme } from "../lib/prefs";
+import { assistantShortcut, setAssistantShortcut } from "../lib/shell";
 import { setReduceTransparency, setUIStyle, useUIStyle, type UIStyle } from "@nas/lib/uistyle";
 import { PageHeader, Section } from "../components/kit";
 import type { Account } from "../lib/types";
@@ -43,6 +44,8 @@ function AppSettings() {
   const [th, setTh] = useState<Theme>(theme());
   const [auto, setAuto] = useState<boolean | null>(null);
   const look = useUIStyle();
+  const { refresh } = useApp();
+  const [badge, setBadge] = useState(pref("badge") !== "off");
   const integ = useQuery({ queryKey: ["integration"], queryFn: () => invoke<{ supported: boolean; enabled: boolean; how: string }>("integration_status") });
   useEffect(() => { autoIs().then(setAuto).catch(() => setAuto(null)); }, []);
   return (
@@ -85,6 +88,11 @@ function AppSettings() {
             toast(String(e), "error");
           }
         }} label={tk("settings.autostart")} hint={t("The app starts in the notification area and synchronizes in the background.")} />
+        <Switch checked={badge} onChange={(v) => { setBadge(v); setPref("badge", v ? null : "off"); refresh(); }}
+          label={t("Show the problems of the NAS on the icon")} hint={t("A red dot on the tray icon and the number on the app icon when a disk, a volume or a backup needs attention.")} />
+        <Switch checked={pref("notify") !== "off"} onChange={(v) => { setPref("notify", v ? null : "off"); refresh(); }}
+          label={t("Notifications on this computer")} hint={t("Problems of the NAS, sync and backup errors, cameras plugged in. Each NAS can also be silenced below.")} />
+        <ShortcutField />
         {integ.data?.supported && (
           <Switch checked={integ.data.enabled} onChange={async (v) => {
             try {
@@ -99,6 +107,47 @@ function AppSettings() {
         )}
       </div>
     </Card>
+  );
+}
+
+/** The accelerator of a key press ("" while only modifiers are down). */
+function accelOf(e: React.KeyboardEvent): string {
+  const mods = [e.ctrlKey && "Ctrl", e.altKey && "Alt", e.metaKey && "Super", e.shiftKey && "Shift"].filter(Boolean) as string[];
+  if (["Control", "Alt", "Meta", "Shift", "OS"].includes(e.key)) return "";
+  const k = e.code.startsWith("Key") ? e.code.slice(3) : e.code.startsWith("Digit") ? e.code.slice(5) : e.code === "Space" ? "Space" : /^F\d+$/.test(e.code) ? e.code : "";
+  return k && mods.length ? [...mods, k].join("+") : "";
+}
+
+/** The global shortcut opening the small assistant window (off by default). */
+function ShortcutField() {
+  const { toast } = useUI();
+  const [value, setValue] = useState(assistantShortcut());
+  const [rec, setRec] = useState(false);
+  const save = async (accel: string) => {
+    try {
+      await setAssistantShortcut(accel);
+      setValue(accel);
+      toast(accel ? t("Shortcut {0} opens the assistant", accel) : t("Shortcut turned off"));
+    } catch (e) {
+      toast(t("This shortcut cannot be used: {0}", String(e)), "error");
+    }
+  };
+  return (
+    <Field label={t("Assistant shortcut")} hint={t("A key combination that opens a small assistant window from anywhere. Off until you choose one.")}>
+      <div className="flex flex-wrap items-center gap-2">
+        <input readOnly className="input mono !w-56" value={rec ? t("Press the keys…") : value || t("Off")}
+          onFocus={() => setRec(true)} onBlur={() => setRec(false)}
+          onKeyDown={(e) => {
+            if (!rec) return;
+            e.preventDefault();
+            if (e.key === "Escape") { (e.target as HTMLInputElement).blur(); return; }
+            const a = accelOf(e);
+            if (a) { (e.target as HTMLInputElement).blur(); void save(a); }
+          }} />
+        {value && <Button size="sm" variant="ghost" onClick={() => void save("")}>{t("Turn off")}</Button>}
+        <Button size="sm" onClick={() => void invoke("show_assistant")}>{t("Open the assistant window")}</Button>
+      </div>
+    </Field>
   );
 }
 

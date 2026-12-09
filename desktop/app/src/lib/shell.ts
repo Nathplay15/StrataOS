@@ -4,11 +4,14 @@
 import { useEffect, useRef } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { enable as autostartOn } from "@tauri-apps/plugin-autostart";
 import { agent, nas } from "./agent";
 import { pref, setPref } from "./prefs";
 import { notify, useApp } from "./state";
+import { usePlayer } from "./player";
+import { backupLine, useBackup } from "../pages/Computer";
 import { t, tk } from "./i18n";
 import type { Account, AgentState } from "./types";
 import type { PageId } from "../pages";
@@ -38,6 +41,20 @@ export const allPaused = (accs: Account[]) => accs.length > 0 && accs.every((a) 
 /** The NAS public address of a share link. */
 export const linkURL = (server: string | undefined, id: string) => `${server ?? ""}/s/${id}`;
 
+/** Problems of the NAS shown on the tray and the app icon (none when the
+ *  user turned the badge off). */
+export function badgeCount(st: AgentState | undefined): number {
+  if (pref("badge") === "off") return 0;
+  return (st?.accounts ?? []).filter((a) => a.paired && a.badge?.enabled).reduce((n, a) => n + (a.badge?.count ?? 0), 0);
+}
+
+/** The global shortcut of the assistant window ("" = none, the default). */
+export const assistantShortcut = () => pref("assistant-shortcut") ?? "";
+export async function setAssistantShortcut(accel: string) {
+  await invoke("set_assistant_shortcut", { accel });
+  setPref("assistant-shortcut", accel || null);
+}
+
 /** Opens a page of the NAS web interface in a window of the app. */
 export async function openWeb(account: string, path = "/", title = "StrataOS") {
   const r = await agent.post<{ url: string }>(`/v1/accounts/${encodeURIComponent(account)}/web`, { path });
@@ -49,30 +66,49 @@ type Bridge = { go: (page: PageId, params?: Record<string, string>) => void; pai
 type Action = { kind: "shareLink"; path: string } | { kind: "openOnNas"; path: string } | { kind: "pin"; path: string; pinned: boolean } | { kind: "deepLink"; url: string };
 
 export function useShellBridge(b: Bridge) {
-  const { state, setAccountId } = useApp();
-  const ref = useRef({ b, state, setAccountId });
-  ref.current = { b, state, setAccountId };
+  const { state, setAccountId, accountId } = useApp();
+  const player = usePlayer();
+  const backup = useBackup(accountId).data;
+  const ref = useRef({ b, state, setAccountId, player, backup });
+  ref.current = { b, state, setAccountId, player, backup };
 
-  // Tray: icon, status and texts of the menu.
+  // Tray: icon, status and texts of the menu; the number of problems.
   const sum = summary(state);
   const accs = (state?.accounts ?? []).filter((a) => a.paired);
   const paused = allPaused(accs);
+  const count = badgeCount(state);
+  const bline = backupLine(backup);
+  const bpaused = !!backup?.config.paused;
+  const song = player.current ? [player.current.title, player.current.artist].filter(Boolean).join(" · ") : "";
   useEffect(() => {
     void invoke("tray_update", {
       t: {
         state: sum.state, status: sum.text, paused, paired: accs.length > 0,
         pause: tk("action.pauseall"), resume: tk("action.resumeall"), sync: tk("action.syncnow"),
         web: tk("action.openweb"), open: t("Open StrataOS"), quit: t("Quit"),
+        count, attention: count ? (count === 1 ? t("1 problem on the NAS") : t("{0} problems on the NAS", count)) : "",
+        backup: bline, backupNow: bline ? t("Back up now") : "", backupToggle: bline ? (bpaused ? t("Resume the backup") : t("Pause the backup")) : "",
+        music: song, musicToggle: player.playing ? t("Pause") : t("Play"), musicNext: t("Next"),
       },
     }).catch(() => {});
-  }, [sum.state, sum.text, paused, accs.length]);
+  }, [sum.state, sum.text, paused, accs.length, count, bline, bpaused, song, player.playing]);
 
   useEffect(() => {
     const un = [
       listen<string>("tray", async (e) => {
-        const { state: st } = ref.current;
+        const { state: st, player: pl, backup: bk, b: br, setAccountId: setAcc } = ref.current;
         const paired = (st?.accounts ?? []).filter((a) => a.paired);
         try {
+          if (e.payload === "problems") {
+            // The page of the first problem, on its NAS.
+            const a = paired.find((x) => (x.badge?.count ?? 0) > 0);
+            if (a) setAcc(a.id);
+            br.go(a?.badge?.problems?.[0]?.kind === "backup" ? "backups" : "storage");
+          }
+          if (e.payload === "backup-now") await agent.post("/v1/backup/run", {});
+          if (e.payload === "backup-toggle") await agent.post("/v1/backup/pause", { on: !bk?.config.paused });
+          if (e.payload === "music-toggle") pl.toggle();
+          if (e.payload === "music-next") pl.next();
           if (e.payload === "pause") await agent.post("/v1/pause", { on: !allPaused(paired) });
           if (e.payload === "sync") await agent.post("/v1/sync-now", {});
           if (e.payload === "web" && paired[0]) await openWeb(paired[0].id);
@@ -81,8 +117,18 @@ export function useShellBridge(b: Bridge) {
         }
       }),
       listen("actions", () => void takeActions()),
+      // The small assistant window opens a page here.
+      listen<{ page: PageId; params?: Record<string, string>; account?: string }>("go", (e) => {
+        const { b: br, setAccountId: setAcc } = ref.current;
+        if (e.payload.account) setAcc(e.payload.account);
+        br.go(e.payload.page, e.payload.params);
+        const w = getCurrentWindow();
+        void w.show().then(() => w.setFocus()).catch(() => {});
+      }),
     ];
     void takeActions();
+    // The assistant's global shortcut, when the user chose one.
+    if (assistantShortcut()) void invoke("set_assistant_shortcut", { accel: assistantShortcut() }).catch(() => {});
     // Start at login is on after the first launch, like the former tray app
     // (whose own entry the agent removes); Settings turns it off.
     if (!pref("autostart-init")) {
