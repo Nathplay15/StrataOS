@@ -25,6 +25,7 @@
   "backup.none": "此电脑在该 NAS 上还没有备份。",
   "backup.noshare": "NAS 上没有包含此目标位置的共享文件夹：请选择其他位置。",
   "backup.nothing": "该日期没有可恢复的内容。",
+  "backup.oldnas": "此 NAS 还无法创建该文件夹：请将其更新到 StrataOS 0.16.1，或在 NAS 的“共享文件夹”中创建一个属于您自己的共享文件夹。",
   "backup.readonly": "您无法写入共享文件夹 {0}：请选择其他目标位置。",
   "brake.apply": "删除",
   "brake.local": "在 NAS 上删除的 {0} 个文件将移入此电脑的回收站。",

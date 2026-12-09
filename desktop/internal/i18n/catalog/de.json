@@ -25,6 +25,7 @@
   "backup.none": "Dieser Computer hat noch keine Sicherung auf diesem NAS.",
   "backup.noshare": "Kein freigegebener Ordner des NAS enthält dieses Ziel: Wählen Sie ein anderes.",
   "backup.nothing": "Zu diesem Zeitpunkt gibt es nichts wiederherzustellen.",
+  "backup.oldnas": "Dieses NAS kann den Ordner noch nicht erstellen: Aktualisieren Sie es auf StrataOS 0.16.1 oder erstellen Sie unter Freigegebene Ordner des NAS einen eigenen freigegebenen Ordner.",
   "backup.readonly": "Sie können nicht in den freigegebenen Ordner {0} schreiben: Wählen Sie ein anderes Ziel.",
   "brake.apply": "Löschen",
   "brake.local": "{0} auf dem NAS gelöschte Datei(en) würden in den Papierkorb dieses Computers gelangen.",

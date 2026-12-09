@@ -25,25 +25,103 @@ func jsonText(s string) string {
 }
 
 func TestDefaultDestinations(t *testing.T) {
-	shares := []api.Share{{Name: "Media", Path: "/srv/strata/main/Media"}, {Name: "Family", Path: "/srv/strata/main/Family", Writable: true},
-		{Name: "Home", Path: "/srv/strata/main/Home", Writable: true}, {Name: "Alice", Path: "/srv/strata/main/Alice", Writable: true}}
+	yes, no := true, false
+	shares := []api.Share{{Name: "Media", Path: "/srv/strata/main/Media", Private: &no},
+		{Name: "Family", Path: "/srv/strata/main/Family", Writable: true, Private: &no},
+		{Name: "Home", Path: "/srv/strata/main/Home", Writable: true, Private: &no},
+		{Name: "Projects", Path: "/srv/strata/main/Projects", Writable: true, Private: &yes},
+		{Name: "alice-backups", Path: "/srv/strata/main/alice-backups", Writable: true, Private: &yes},
+		{Name: "Alice", Path: "/srv/strata/main/Alice", Writable: true, Private: &yes}}
 	if s, _ := homeShare(shares, "alice"); s.Name != "Alice" {
 		t.Fatalf("own share: %v", s)
 	}
-	if s, _ := homeShare(shares, "bob"); s.Name != "Home" {
-		t.Fatalf("home share: %v", s)
+	if s, _ := homeShare(shares[:5], "alice"); s.Name != "alice-backups" {
+		t.Fatalf("<user>-backups: %v", s)
 	}
-	if s, _ := homeShare(shares[:2], "bob"); s.Name != "Family" {
-		t.Fatalf("first writable: %v", s)
+	if s, _ := homeShare(shares[:4], "alice"); s.Name != "Projects" {
+		t.Fatalf("another private share: %v", s)
 	}
-	if _, ok := homeShare(shares[:1], "bob"); ok {
-		t.Fatal("read-only share picked")
+	// Shares others read are never picked, whatever their name.
+	if s, ok := homeShare(shares[:3], "home"); ok {
+		t.Fatalf("shared folder picked: %v", s)
+	}
+	// An older NAS does not say which shares are private: nothing is picked.
+	old := []api.Share{{Name: "Alice", Path: "/srv/strata/main/Alice", Writable: true}}
+	if s, ok := homeShare(old, "alice"); ok {
+		t.Fatalf("older NAS: %v", s)
 	}
 	if d := photoDest(shares, "alice"); d != "/srv/strata/main/Alice/Photos" {
 		t.Fatal(d)
 	}
 	if d := photoDest(append(shares, api.Share{Name: "Photos", Path: "/srv/strata/main/Photos", Writable: true}), "alice"); d != "/srv/strata/main/Photos" {
 		t.Fatal(d)
+	}
+}
+
+// The backup goes by default only to a private shared folder; without one
+// the destination stays empty, and an administrator can create one.
+func TestBackupPrivateDestination(t *testing.T) {
+	accountLoops = false
+	defer func() { accountLoops = true }()
+	nas := newFakeNAS(t)
+	nas.shares = `[{"name":"Shared","path":"/srv/strata/main/Shared","writable":true,"private":false}]`
+	a, base := newTestAgent(t, nas, nil)
+	view := func() BackupView {
+		t.Helper()
+		var v BackupView
+		resp := do(t, "GET", base+"/v1/accounts/main/backup", "", true)
+		defer resp.Body.Close()
+		if err := json.NewDecoder(resp.Body).Decode(&v); err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	if v := view(); v.Config.Dest != "" {
+		t.Fatalf("shared folder picked: %q", v.Config.Dest)
+	}
+	// An older NAS (no "private"): nothing is picked either.
+	nas.mu.Lock()
+	nas.shares = `[{"name":"alice","path":"/srv/strata/main/alice","writable":true}]`
+	nas.mu.Unlock()
+	if v := view(); v.Config.Dest != "" {
+		t.Fatalf("older NAS: %q", v.Config.Dest)
+	}
+	// Creating the private folder on an older NAS: a clear message.
+	resp := do(t, "POST", base+"/v1/accounts/main/backup/private-folder", "", true)
+	b, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode == 200 || !strings.Contains(string(b), jsonText(a.T("backup.oldnas"))) {
+		t.Fatalf("older NAS: %d %s", resp.StatusCode, b)
+	}
+	// Chosen by hand there: kept, with the warning.
+	dest := "/srv/strata/main/alice/Backups/PC"
+	x := a.accounts["main"]
+	if err := a.setBackup(x, BackupSettings{Dest: &dest}); err != nil {
+		t.Fatal(err)
+	}
+	if v := view(); v.Config.Dest != dest || !v.Shared || v.Share != "alice" {
+		t.Fatalf("chosen on an older NAS: %+v", v)
+	}
+	// Created by the NAS: the destination moves there, without the warning.
+	nas.mu.Lock()
+	nas.private = `{"name":"alice-backups","path":"/srv/strata/main/alice-backups"}`
+	nas.shares = `[{"name":"alice-backups","path":"/srv/strata/main/alice-backups","writable":true,"private":true}]`
+	nas.mu.Unlock()
+	resp = do(t, "POST", base+"/v1/accounts/main/backup/private-folder", "", true)
+	resp.Body.Close()
+	if resp.StatusCode != 200 {
+		t.Fatalf("create: %d", resp.StatusCode)
+	}
+	v := view()
+	if v.Config.Dest != "/srv/strata/main/alice-backups/Backups/"+v.Computer || v.Shared || v.Share != "alice-backups" {
+		t.Fatalf("created: %+v", v)
+	}
+	// A private share appearing later does not move a chosen destination.
+	nas.mu.Lock()
+	nas.shares = `[{"name":"alice","path":"/srv/strata/main/alice","writable":true,"private":true},{"name":"alice-backups","path":"/srv/strata/main/alice-backups","writable":true,"private":true}]`
+	nas.mu.Unlock()
+	if v2 := view(); v2.Config.Dest != v.Config.Dest {
+		t.Fatalf("destination moved: %q", v2.Config.Dest)
 	}
 }
 

@@ -25,6 +25,7 @@
   "backup.none": "Deze computer heeft nog geen back-up op deze NAS.",
   "backup.noshare": "Geen gedeelde map van de NAS bevat deze bestemming: kies een andere.",
   "backup.nothing": "Niets te herstellen op die datum.",
+  "backup.oldnas": "Deze NAS kan de map nog niet aanmaken: werk hem bij naar StrataOS 0.16.1, of maak een eigen gedeelde map aan in Gedeelde mappen van de NAS.",
   "backup.readonly": "U kunt niet schrijven in de gedeelde map {0}: kies een andere bestemming.",
   "brake.apply": "Verwijderen",
   "brake.local": "{0} bestand(en) die op de NAS zijn verwijderd, gaan naar de prullenbak van deze computer.",

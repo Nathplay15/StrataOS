@@ -165,36 +165,32 @@ func (a *Agent) makeDest(ctx context.Context, x *account, dest string) error {
 }
 
 // homeShare picks the shared folder a computer's backup goes to by
-// default: the user's own (named after the account), else one named
-// home, else the first the user may write to.
+// default: only one the user may write to and that no other account reads
+// (the NAS says so: an older NAS does not, and nothing is picked), named
+// after the account first, then "<user>-backups".
 func homeShare(shares []api.Share, user string) (api.Share, bool) {
-	var first *api.Share
-	var home *api.Share
+	var best *api.Share
+	rank := 3
 	for i := range shares {
 		s := &shares[i]
-		if !s.Writable {
+		if !s.Writable || !s.IsPrivate() {
 			continue
 		}
-		if strings.EqualFold(s.Name, user) {
-			return *s, true
+		r := 2
+		switch {
+		case strings.EqualFold(s.Name, user):
+			r = 0
+		case strings.EqualFold(s.Name, user+"-backups"):
+			r = 1
 		}
-		switch strings.ToLower(s.Name) {
-		case "home", "homes", "users", "personal":
-			if home == nil {
-				home = s
-			}
-		}
-		if first == nil {
-			first = s
+		if r < rank {
+			best, rank = s, r
 		}
 	}
-	if home != nil {
-		return *home, true
+	if best == nil {
+		return api.Share{}, false
 	}
-	if first != nil {
-		return *first, true
-	}
-	return api.Share{}, false
+	return *best, true
 }
 
 // photoShare picks the shared folder photos are imported to: "Photos"
@@ -237,7 +233,7 @@ type BackupView struct {
 	Suggested []string       `json:"suggested"` // Documents, Desktop, Pictures that exist
 	Computer  string         `json:"computer"`
 	Share     string         `json:"share,omitempty"` // name of the share of the destination
-	Shared    bool           `json:"shared"`          // others may read that share (not the user's own)
+	Shared    bool           `json:"shared"`          // others may read that share (or the NAS does not say)
 	Folders   []BackupFolder `json:"folders"`
 }
 
@@ -275,12 +271,34 @@ func (a *Agent) backupView(ctx context.Context, x *account) (BackupView, error) 
 			}
 			for _, s := range shares {
 				if v.Config.Dest == s.Path || strings.HasPrefix(v.Config.Dest, s.Path+"/") {
-					v.Share, v.Shared = s.Name, !strings.EqualFold(s.Name, cfg.User)
+					v.Share, v.Shared = s.Name, !s.IsPrivate()
 				}
 			}
 		}
 	}
 	return v, nil
+}
+
+// privateFolder asks the NAS for a private shared folder and makes it the
+// destination of the backup.
+func (a *Agent) privateFolder(ctx context.Context, x *account) (map[string]string, error) {
+	c := x.app.Client()
+	if c == nil {
+		return nil, errors.New(a.T("err.notpaired"))
+	}
+	sh, err := c.PrivateFolder(ctx)
+	var he *api.Error
+	if errors.As(err, &he) && (he.Status == http.StatusNotFound || he.Status == http.StatusMethodNotAllowed) {
+		return nil, errors.New(a.T("backup.oldnas"))
+	}
+	if err != nil {
+		return nil, err
+	}
+	dest := sh.Path + "/Backups/" + computerName(x.app.Config())
+	if err := a.setBackup(x, BackupSettings{Dest: &dest}); err != nil {
+		return nil, err
+	}
+	return map[string]string{"name": sh.Name, "path": sh.Path, "dest": dest}, nil
 }
 
 // BackupSettings changes the backup (nil fields unchanged).
@@ -673,6 +691,11 @@ func (a *Agent) backupRoutes(acc func(string, func(*http.Request, *account) (any
 			return nil, err
 		}
 		return nil, a.setBackup(x, s)
+	})
+	// "Create a private folder for my backups" (administrators): the NAS
+	// makes the shared folder, the backup goes to <it>/Backups/<computer>.
+	acc("POST /v1/accounts/{id}/backup/private-folder", func(r *http.Request, x *account) (any, error) {
+		return a.privateFolder(r.Context(), x)
 	})
 	acc("POST /v1/accounts/{id}/backup/run", func(r *http.Request, x *account) (any, error) {
 		a.backupOf(x).poke()

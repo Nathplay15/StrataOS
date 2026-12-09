@@ -27,6 +27,9 @@ type fakeNAS struct {
 	mu    sync.Mutex
 	seen  []*http.Request
 	badge string // answer of GET /api/me/badge ("": 403, like a NAS before 0.16.1)
+	// Answers of GET /api/sync/shares ("": []) and POST
+	// /api/sync/private-folder ("": 404, like a NAS before 0.16.1).
+	shares, private string
 }
 
 func newFakeNAS(t *testing.T) *fakeNAS {
@@ -51,6 +54,25 @@ func newFakeNAS(t *testing.T) *fakeNAS {
 		if b == "" {
 			w.WriteHeader(403)
 			_, _ = io.WriteString(w, `{"error":"not allowed from the mobile app: use the web interface"}`)
+			return
+		}
+		_, _ = io.WriteString(w, b)
+	})
+	mux.HandleFunc("/api/sync/shares", func(w http.ResponseWriter, r *http.Request) {
+		f.mu.Lock()
+		b := f.shares
+		f.mu.Unlock()
+		if b == "" {
+			b = "[]"
+		}
+		_, _ = io.WriteString(w, b)
+	})
+	mux.HandleFunc("POST /api/sync/private-folder", func(w http.ResponseWriter, r *http.Request) {
+		f.mu.Lock()
+		b := f.private
+		f.mu.Unlock()
+		if b == "" {
+			http.NotFound(w, r)
 			return
 		}
 		_, _ = io.WriteString(w, b)

@@ -304,11 +304,25 @@ type Share struct {
 	Path     string `json:"path"`
 	Writable bool   `json:"writable"`
 	Recycle  bool   `json:"recycleBin"`
+	// Private: no other account reads it (administrators apart). nil: the
+	// NAS is older than 0.16.1 and does not say.
+	Private *bool `json:"private"`
 }
+
+// IsPrivate: the NAS says no other account reads the share.
+func (s Share) IsPrivate() bool { return s.Private != nil && *s.Private }
 
 func (c *Client) Shares(ctx context.Context) ([]Share, error) {
 	var v []Share
 	err := c.call(ctx, "GET", "/api/sync/shares", nil, nil, &v)
+	return v, err
+}
+
+// PrivateFolder creates a private shared folder for the account's backups
+// (administrators only, NAS 0.16.1 and later).
+func (c *Client) PrivateFolder(ctx context.Context) (Share, error) {
+	var v Share
+	err := c.call(ctx, "POST", "/api/sync/private-folder", nil, map[string]string{}, &v)
 	return v, err
 }
 

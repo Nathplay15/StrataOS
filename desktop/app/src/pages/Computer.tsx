@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { open } from "@tauri-apps/plugin-dialog";
-import { ArrowLeft, Camera, CheckCircle2, ChevronRight, Clock, FileIcon, Folder, FolderPlus, History, Loader2, Pause, Play, RotateCcw, ShieldCheck, Trash2, UploadCloud } from "lucide-react";
+import { ArrowLeft, Camera, CheckCircle2, ChevronRight, Clock, FileIcon, Folder, FolderPlus, History, Loader2, Lock, Pause, Play, RotateCcw, ShieldCheck, Trash2, UploadCloud } from "lucide-react";
 import { Badge, Button, Card, Checkbox, Empty, ErrorBox, Field, Modal, Notice, Progress, Select, Spinner, Switch, useUI } from "@nas/components/ui";
 import { ago, bytes, cx, dateTime } from "@nas/lib/format";
 import { agent } from "../lib/agent";
@@ -76,6 +76,45 @@ function useSave(account: string) {
 }
 
 const baseName = (p: string) => p.split(/[\\/]/).filter(Boolean).pop() ?? p;
+
+/** No private shared folder to back up to: create one (administrators) or
+ * ask for one, or choose any folder (with the warning when others read it). */
+function DestCard({ computer, onChoose }: { computer: string; onChoose: () => void }) {
+  const { accountId, isAdmin } = useApp();
+  const { toast } = useUI();
+  const [busy, setBusy] = useState(false);
+  const create = async () => {
+    setBusy(true);
+    try {
+      const r = await agent.post<{ name: string; dest: string }>(`/v1/accounts/${enc(accountId)}/backup/private-folder`, {});
+      toast(t("Private folder {0} created: the backup goes to {1}", r.name, r.dest));
+      await rootClient.invalidateQueries({ queryKey: ["backup", accountId] });
+    } catch (e) {
+      toast(errText(e), "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card className="mt-4 border-accent/40">
+      <div className="flex flex-wrap items-start gap-4">
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-accent-soft text-accent"><Lock size={20} /></div>
+        <div className="min-w-[240px] flex-1">
+          <div className="text-[15px] font-semibold">{t("Choose where your backups go")}</div>
+          <p className="mt-1 text-[13px] text-muted">
+            {isAdmin
+              ? t("None of your shared folders is private yet. Create one for the backups of your computers: other accounts (except administrators) cannot read it. This computer goes to Backups/{0} in it.", computer)
+              : t("None of your shared folders is private yet. Ask the administrator of the NAS for a shared folder of your own, that other accounts (except administrators) cannot read, then choose it here.")}
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {isAdmin && <Button variant="primary" icon={<Lock size={14} />} loading={busy} onClick={() => void create()}>{t("Create a private folder for my backups")}</Button>}
+            <Button icon={<Folder size={14} />} onClick={onChoose}>{t("Choose a folder…")}</Button>
+          </div>
+        </div>
+      </div>
+    </Card>
+  );
+}
 
 function BackupCard({ v, onRestore }: { v: BackupView; onRestore: () => void }) {
   const { accountId, state } = useApp();
@@ -150,6 +189,8 @@ function BackupCard({ v, onRestore }: { v: BackupView; onRestore: () => void }) 
         )}
       </div>
 
+      {!c.dest && <DestCard computer={v.computer} onChoose={() => setDest("")} />}
+
       <Section title={t("Folders")} actions={<Button size="sm" icon={<FolderPlus size={14} />} onClick={() => void addFolder()}>{t("Add a folder")}</Button>}>
         <Card pad={false} className="divide-y divide-line">
           {folders.length === 0 && <div className="p-4 text-[13px] text-muted">{t("Add the folders to back up.")}</div>}
@@ -180,7 +221,7 @@ function BackupCard({ v, onRestore }: { v: BackupView; onRestore: () => void }) 
             </div>
             <Button size="sm" onClick={() => setDest(c.dest ?? "")}>{t("Change")}</Button>
           </div>
-          {v.shared && <div className="mt-3"><Notice tone="warn">{t("Other accounts of the NAS may read this shared folder. Choose a folder of your own if the backup is private.")}</Notice></div>}
+          {v.shared && <div className="mt-3"><Notice tone="warn">{t("Other accounts of the NAS may read this shared folder. If the backup is private, choose a folder that other accounts (except administrators) cannot read.")}</Notice></div>}
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <Field label={t("Keep earlier versions and deleted files")}>
               <Select value={c.keepDays || 30} onChange={(e) => void save({ keepDays: +e.target.value })}>

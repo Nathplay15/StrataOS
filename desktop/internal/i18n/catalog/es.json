@@ -25,6 +25,7 @@
   "backup.none": "Este ordenador aún no tiene copia de seguridad en este NAS.",
   "backup.noshare": "Ninguna carpeta compartida del NAS contiene este destino: elija otro.",
   "backup.nothing": "No hay nada que restaurar en esa fecha.",
+  "backup.oldnas": "Este NAS aún no puede crear la carpeta: actualícelo a StrataOS 0.16.1 o cree una carpeta compartida propia en Carpetas compartidas del NAS.",
   "backup.readonly": "No puede escribir en la carpeta compartida {0}: elija otro destino.",
   "brake.apply": "Eliminarlos",
   "brake.local": "{0} archivo(s) eliminados en el NAS irían a la papelera de este ordenador.",

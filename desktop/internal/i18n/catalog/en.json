@@ -25,6 +25,7 @@
   "backup.none": "This computer has no backup on this NAS yet.",
   "backup.noshare": "No shared folder of the NAS holds this destination: choose another one.",
   "backup.nothing": "Nothing to restore at that date.",
+  "backup.oldnas": "This NAS cannot create the folder yet: update it to StrataOS 0.16.1, or create a shared folder of your own in Shared folders of the NAS.",
   "backup.readonly": "You cannot write to the shared folder {0}: choose another destination.",
   "brake.apply": "Delete them",
   "brake.local": "{0} file(s) deleted on the NAS would go to the trash of this computer.",
