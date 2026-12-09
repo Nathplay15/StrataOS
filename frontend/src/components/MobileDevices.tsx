@@ -29,6 +29,9 @@ export interface Pairing {
   fingerprint: string;
   httpsPort: string;
   user: string;
+  /** 6 digits for the desktop app (NAS 0.16.1), valid until shortExpires. */
+  short?: string;
+  shortExpires?: string;
 }
 
 const releases = "https://github.com/Nathplay15/StrataOS/releases/latest";

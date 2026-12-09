@@ -3,6 +3,7 @@ package api
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -147,9 +148,80 @@ func TestPairingCodes(t *testing.T) {
 	}
 }
 
+// Short codes: six digits, single use, a few minutes, one per user, typed
+// with spaces or dashes; wrong codes from any address cancel them all.
+func TestShortPairingCodes(t *testing.T) {
+	p := &devicePairings{m: map[string]devicePairing{}}
+	c := p.createShort("alice")
+	if !isShortCode(c) {
+		t.Fatalf("short code %q", c)
+	}
+	if p.take(c[:3]+" "+c[3:]) != "alice" || p.take(c) != "" {
+		t.Fatal("short code not single-use")
+	}
+	c1 := p.createShort("bob")
+	c2 := p.createShort("bob")
+	if c1 != c2 && p.take(c1) != "" {
+		t.Fatal("older short code of the same user still valid")
+	}
+	if p.take(c2[:2]+"-"+c2[2:]) != "bob" {
+		t.Fatal("short code refused")
+	}
+	// A long code and a short code live side by side.
+	long := p.create("carol")
+	short := p.createShort("carol")
+	if p.take(long) != "carol" || p.take(short) != "carol" {
+		t.Fatal("long and short codes of one user")
+	}
+	// Expired.
+	c3 := p.createShort("dave")
+	for k, v := range p.short {
+		v.expires = time.Now().Add(-time.Second)
+		p.short[k] = v
+	}
+	if p.take(c3) != "" {
+		t.Fatal("expired short code accepted")
+	}
+	// Brute force: after shortCodeFailures wrong codes, every live one is gone.
+	p = &devicePairings{m: map[string]devicePairing{}}
+	live := p.createShort("erin")
+	wrong := 0
+	for i := 0; wrong < shortCodeFailures; i++ {
+		g := fmt.Sprintf("%06d", i)
+		if g == live {
+			continue
+		}
+		if p.take(g) != "" {
+			t.Fatal("wrong code accepted")
+		}
+		wrong++
+	}
+	if p.take(live) != "" {
+		t.Fatal("short code still valid after too many wrong codes")
+	}
+	// Old failures are forgotten after shortCodeTTL.
+	p = &devicePairings{m: map[string]devicePairing{}}
+	for range shortCodeFailures - 1 {
+		p.take("000000")
+	}
+	for i := range p.fails {
+		p.fails[i] = time.Now().Add(-shortCodeTTL - time.Second)
+	}
+	ok := p.createShort("frank")
+	p.take("000000")
+	if ok != "000000" && p.take(ok) != "frank" {
+		t.Fatal("old failures still counted")
+	}
+	for _, s := range []string{"12345", "1234567", "12a456", ""} {
+		if isShortCode(s) {
+			t.Errorf("%q is not a short code", s)
+		}
+	}
+}
+
 func TestDeviceDenied(t *testing.T) {
 	for p, want := range map[string]bool{"/api/me/devices": true, "/api/me/devices/pairing": true, "/api/me/password": true, "/api/me/2fa/disable": true,
-		"/api/me/passkeys": true, "/api/logout": true, "/api/me/quotas": false, "/api/me": false, "/api/files": false, "/api/mobile/device": false} {
+		"/api/me/passkeys": true, "/api/logout": true, "/api/me/quotas": false, "/api/me/badge": false, "/api/me": false, "/api/files": false, "/api/mobile/device": false} {
 		if deviceDenied(p) != want {
 			t.Errorf("%s: %v", p, !want)
 		}

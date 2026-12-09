@@ -6108,5 +6108,8 @@
  "{0} removed: {1} freed": "{0} removido: {1} liberados",
  "{0} song": "{0} música",
  "{0} songs": "{0} músicas",
- "This is an administrator account. The TV never gets administrator rights, so it only shows the shares that give this account access by name and may look empty. Choose an everyday account instead, or create one for the TV.": "Esta é uma conta de administrador. A TV nunca tem direitos de administrador: só mostra os compartilhamentos que dão acesso a esta conta pelo nome e pode parecer vazia. Escolha uma conta normal, ou crie uma para a TV."
+ "This is an administrator account. The TV never gets administrator rights, so it only shows the shares that give this account access by name and may look empty. Choose an everyday account instead, or create one for the TV.": "Esta é uma conta de administrador. A TV nunca tem direitos de administrador: só mostra os compartilhamentos que dão acesso a esta conta pelo nome e pode parecer vazia. Escolha uma conta normal, ou crie uma para a TV.",
+ "In the app, choose Pair with a code, pick this NAS and type:": "No aplicativo, escolha Emparelhar com um código, selecione este NAS e digite:",
+ "This 6-digit code works once, for 5 minutes.": "Este código de 6 dígitos funciona uma única vez, durante 5 minutos.",
+ "Or type the address and the long code:": "Ou digite o endereço e o código longo:"
 }

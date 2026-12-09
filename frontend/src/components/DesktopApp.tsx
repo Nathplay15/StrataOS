@@ -75,7 +75,14 @@ export function DesktopApp() {
         <div className="flex flex-col gap-3 rounded-xl bg-panel-2 p-4 sm:flex-row sm:items-start">
           <img src={pair.qr} alt="" className="h-[160px] w-[160px] self-center rounded-lg bg-white p-1 sm:self-start" />
           <div className="min-w-0 flex-1 space-y-2 text-[13px]">
-            <p className="font-medium">{tr("In the app, choose Pair with a code and type:")}</p>
+            {pair.short && (
+              <div className="rounded-lg bg-panel p-3">
+                <p className="font-medium">{tr("In the app, choose Pair with a code, pick this NAS and type:")}</p>
+                <p className="mono mt-1 select-all text-[28px] font-semibold tracking-[0.3em]">{pair.short.slice(0, 3)} {pair.short.slice(3)}</p>
+                <p className="text-muted text-[12px]">{tr("This 6-digit code works once, for 5 minutes.")}</p>
+              </div>
+            )}
+            <p className="font-medium">{pair.short ? tr("Or type the address and the long code:") : tr("In the app, choose Pair with a code and type:")}</p>
             <p>{tr("Server address")}: <span className="mono select-all">{pair.url}</span></p>
             <p className="flex flex-wrap items-center gap-2">{tr("Pairing code")}: <code className="mono select-all rounded bg-panel px-2 py-1 text-[15px] tracking-wider">{grouped(pair.code)}</code>
               <Button size="sm" variant="ghost" icon={<Copy size={14} />} onClick={() => copy(pair.code)} title={tr("Copy")} /></p>

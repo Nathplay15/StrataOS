@@ -2,11 +2,13 @@ package api
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
 	"crypto/tls"
 	"encoding/hex"
 	"fmt"
+	"math/big"
 	"net"
 	"net/http"
 	"slices"
@@ -33,6 +35,13 @@ const (
 	deviceTokenPrefix = "stdev_"
 	maxDevicesPerUser = 20
 	pairingCodeTTL    = 10 * time.Minute
+	// Short codes (6 digits, typed on a computer that found the NAS on the
+	// network): valid a few minutes, single use, and every live short code
+	// is cancelled after shortCodeFailures wrong ones from any address in a
+	// shortCodeTTL (on top of the per-address limiter): guessing one of a
+	// million needs far more tries than that.
+	shortCodeTTL      = 5 * time.Minute
+	shortCodeFailures = 10
 )
 
 type deviceCtxKey struct{}
@@ -49,8 +58,9 @@ func deviceFrom(ctx context.Context) *deviceRef {
 // managing the account's sign-in methods (password, two-factor, passkeys,
 // devices and pairing codes, the devices of others for an administrator).
 // A stolen device must not be able to make itself a way back in once revoked.
+// The badge (/api/me/badge, the desktop app's tray) and quotas are allowed.
 func deviceDenied(p string) bool {
-	return strings.HasPrefix(p, "/api/me/") && p != "/api/me/quotas" || p == "/api/logout" || strings.HasPrefix(p, "/api/devices")
+	return strings.HasPrefix(p, "/api/me/") && p != "/api/me/quotas" && p != "/api/me/badge" || p == "/api/logout" || strings.HasPrefix(p, "/api/devices")
 }
 
 var (
@@ -181,8 +191,10 @@ func (s *Server) deviceSession(tok, ip string) (*session, *deviceRef) {
 // devicePairings are one-time codes shown in the QR code of the web interface,
 // kept (hashed) in memory only: a restart cancels them.
 type devicePairings struct {
-	mu sync.Mutex
-	m  map[string]devicePairing
+	mu    sync.Mutex
+	m     map[string]devicePairing
+	short map[string]devicePairing // 6-digit codes, by hash
+	fails []time.Time              // wrong short codes in the last shortCodeTTL
 }
 
 type devicePairing struct {
@@ -205,18 +217,87 @@ func (p *devicePairings) create(user string) string {
 	return code
 }
 
+// createShort returns a new 6-digit code for user (one live short code per
+// user, distinct from the others alive).
+func (p *devicePairings) createShort(user string) string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.short == nil {
+		p.short = map[string]devicePairing{}
+	}
+	now := time.Now()
+	for k, v := range p.short {
+		if now.After(v.expires) || v.user == user {
+			delete(p.short, k)
+		}
+	}
+	for {
+		n, err := rand.Int(rand.Reader, big.NewInt(1_000_000))
+		if err != nil {
+			panic(err)
+		}
+		code := fmt.Sprintf("%06d", n.Int64())
+		if _, taken := p.short[key(code)]; !taken {
+			p.short[key(code)] = devicePairing{user: user, expires: now.Add(shortCodeTTL)}
+			return code
+		}
+	}
+}
+
+// isShortCode: six digits once spaces and dashes are removed ("123 456").
+func isShortCode(c string) bool {
+	if len(c) != 6 {
+		return false
+	}
+	for _, r := range c {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return true
+}
+
 // take consumes a code and returns its user ("" = unknown or expired).
 func (p *devicePairings) take(code string) string {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	// Typed by hand on a computer: grouped with dashes or spaces.
-	k := key(strings.ToLower(strings.NewReplacer("-", "", " ", "").Replace(strings.TrimSpace(code))))
+	c0 := strings.ToLower(strings.NewReplacer("-", "", " ", "").Replace(strings.TrimSpace(code)))
+	if isShortCode(c0) {
+		return p.takeShort(c0)
+	}
+	k := key(c0)
 	c, ok := p.m[k]
 	delete(p.m, k)
 	if !ok || time.Now().After(c.expires) {
 		return ""
 	}
 	return c.user
+}
+
+// takeShort consumes a 6-digit code (p.mu held). Wrong codes count for
+// every address: past shortCodeFailures in a shortCodeTTL, all live short
+// codes are cancelled (their users create new ones).
+func (p *devicePairings) takeShort(code string) string {
+	now := time.Now()
+	k := key(code)
+	c, ok := p.short[k]
+	delete(p.short, k)
+	if ok && !now.After(c.expires) {
+		return c.user
+	}
+	kept := p.fails[:0]
+	for _, t := range p.fails {
+		if now.Sub(t) < shortCodeTTL {
+			kept = append(kept, t)
+		}
+	}
+	p.fails = append(kept, now)
+	if len(p.fails) >= shortCodeFailures {
+		clear(p.short)
+		p.fails = nil
+	}
+	return ""
 }
 
 // cleanLabel keeps a printable, bounded name given by a phone.
@@ -542,9 +623,10 @@ func (s *Server) mobileRoutes() {
 			httpsPort = s.certs.HTTPSPort
 		}
 		code := mobilePairing.create(userOf(r))
+		short := mobilePairing.createShort(userOf(r))
 		s.audit(r, "auth", "Mobile pairing code created")
 		return map[string]any{"code": code, "expires": time.Now().Add(pairingCodeTTL), "fingerprint": s.certFingerprint(host),
-			"httpsPort": httpsPort, "user": userOf(r)}, nil
+			"httpsPort": httpsPort, "user": userOf(r), "short": short, "shortExpires": time.Now().Add(shortCodeTTL)}, nil
 	})
 }
 
