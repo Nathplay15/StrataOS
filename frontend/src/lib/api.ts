@@ -54,7 +54,23 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   return data as T;
 }
 
+/** A streamed answer (Server-Sent Events): the response, body unread. */
+async function stream(path: string, body: unknown, signal?: AbortSignal): Promise<Response> {
+  const headers: Record<string, string> = { "X-Strata": "1", "Accept-Language": lang, "Content-Type": "application/json" };
+  if (bearer) headers.Authorization = `Bearer ${bearer}`;
+  const res = await fetch(path, { method: "POST", credentials: "same-origin", headers, body: JSON.stringify(body), signal });
+  return streamOK(res);
+}
+
+/** Throws the API error of a streamed answer that did not start. */
+export async function streamOK(res: Response): Promise<Response> {
+  if (res.ok && res.body) return res;
+  const data = await res.json().catch(() => null);
+  throw new ApiError(res.status, data && typeof data === "object" && "error" in data ? String(data.error) : res.statusText || tr("Error"));
+}
+
 export const api = {
+  stream,
   get: <T>(p: string) => request<T>("GET", p),
   post: <T>(p: string, b: unknown = {}) => {
     // Signing out also drops the offline copy of the interface (the server
