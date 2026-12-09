@@ -6,7 +6,7 @@ import { Badge, Button, Card, ErrorBox, Spinner, Stat, Health } from "@nas/compo
 import { bytes, duration } from "@nas/lib/format";
 import type { Overview, SystemInfo } from "@nas/lib/types";
 import { api } from "../lib/nasapi";
-import { useApp } from "../lib/state";
+import { problemText, useApp } from "../lib/state";
 import { useNav } from "../lib/nav";
 import { srv, t, tk } from "../lib/i18n";
 import { summary } from "../lib/shell";
@@ -91,7 +91,7 @@ function Problems() {
       {list.map((p, i) => (
         <div key={i} className="flex items-center gap-3 border-b border-line px-4 py-3 text-[13px] last:border-0">
           <span className="nav-tile bg-warn/15 text-warn"><AlertTriangle size={15} /></span>
-          <span className="flex-1">{srv(p.message)}</span>
+          <span className="flex-1">{problemText(p.message)}</span>
           <Button size="sm" onClick={() => go(p.kind === "backup" ? "backups" : "storage")}>{t("See")}</Button>
         </div>
       ))}

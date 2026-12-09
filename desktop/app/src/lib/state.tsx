@@ -73,13 +73,22 @@ export async function notify(title: string, body: string, page?: Omit<Lead, "at"
   }
 }
 
+/** A problem of the NAS badge in the window's language: "<name>: <why>"
+ *  for backups (the name as it is, the reason translated). */
+export function problemText(msg: string): string {
+  const whole = srv(msg);
+  if (whole !== msg) return whole;
+  const i = msg.indexOf(": ");
+  return i > 0 ? `${msg.slice(0, i)}: ${srv(msg.slice(i + 2))}` : msg;
+}
+
 /** One event of the agent: the engine's notifications, the problems of a
  *  NAS (notified once by the agent), a camera plugged. */
 function handleEvent(e: AgentEvent) {
   if (e.kind === "notify" && e.title) void notify(e.title, e.body ?? "", e.page ? { page: e.page, account: e.account } : undefined);
   if (e.kind === "problem" && e.body) {
     const more = e.more ? ` ${t("(and {0} more)", e.more)}` : "";
-    void notify(t("Your NAS needs attention"), srv(e.body) + more, { page: e.page || "home", account: e.account });
+    void notify(t("Your NAS needs attention"), problemText(e.body) + more, { page: e.page || "home", account: e.account });
   }
   if (e.kind === "volume" && e.body) {
     volumeListeners.forEach((f) => f(e.body!, e.title ?? ""));
