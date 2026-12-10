@@ -134,7 +134,7 @@ var All = []Component{
 	{ID: "kodi", Name: "Kodi",
 		Packages: []string{"kodi"}},
 	{ID: "retroarch", Name: "RetroArch (retro games)",
-		Packages: []string{"retroarch", "libretro-nestopia", "libretro-snes9x", "libretro-gambatte", "libretro-mgba", "libretro-genesisplusgx"}},
+		Packages: []string{"retroarch", "libretro-nestopia", "libretro-bsnes-mercury-performance", "libretro-gambatte", "libretro-mgba"}},
 	{ID: "android", Name: "Android apps (experimental)",
 		Packages: []string{"waydroid", "cage", "seatd"},
 		Services: []string{"waydroid-container.service"},
