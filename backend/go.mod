@@ -1,6 +1,6 @@
 module strataos
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/coder/websocket v1.8.15
@@ -11,8 +11,8 @@ require (
 	github.com/go-webauthn/webauthn v0.18.2
 	github.com/ledongthuc/pdf v0.0.0-20261020125853-5e46805f718e
 	github.com/modelcontextprotocol/go-sdk v1.9.0
-	golang.org/x/crypto v0.59.0
-	golang.org/x/net v0.63.0
+	golang.org/x/crypto v0.60.0
+	golang.org/x/net v0.64.0
 	golang.org/x/sys v0.50.0
 	golang.org/x/text v0.44.0
 	gopkg.in/yaml.v3 v3.0.1
