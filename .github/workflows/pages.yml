@@ -8,16 +8,24 @@
 # releases' SHA256SUMS. The repository has two suites built from every
 # release's packages: "stable" (final releases) and "testing" (pre-releases
 # too: the beta channel). It runs after each release (started by
-# release.yml) and can be started by hand.
+# release.yml) and can be started by hand. It also publishes the catalog
+# of TV apps (/tv/catalog.json and its signature catalog.json.asc, made
+# with the same archive key), which every NAS checks daily: it runs when
+# that file changes on main, so a catalog fix ships without a release.
 # Needs: Settings → Pages → Source "GitHub Actions", and the repository
 # secret APT_SIGNING_KEY (the armored private archive key, see
 # docs/DEVELOPMENT.md).
 name: Pages
 
 # Published after each release (started by release.yml) or by hand, so the
-# documentation online always matches the released version.
+# documentation online always matches the released version; and when the
+# TV app catalog changes on main.
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - backend/internal/tvapps/catalog.json
 
 permissions:
   contents: read
@@ -80,6 +88,15 @@ jobs:
           cp -r dist/apt site/apt
           cp dist/apt/strataos-archive.gpg site/strataos-archive.gpg
           touch site/.nojekyll
+
+      # The TV app catalog, signed like the APT repository (the NAS trust
+      # only the archive key, /usr/share/keyrings/strataos-archive.gpg).
+      - name: TV app catalog (signed)
+        env:
+          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
+        run: |
+          test -n "$APT_SIGNING_KEY" || { echo "the APT_SIGNING_KEY secret is missing"; exit 1; }
+          ./packaging/publish-tv-catalog.sh site/tv
 
       - name: Desktop updater manifest
         env:
