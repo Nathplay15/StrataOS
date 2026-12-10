@@ -93,18 +93,21 @@ export function SystemSpaceCard({ className }: { className?: string }) {
   if (isLoading || !data) return <Card className={className} title={title}><Spinner /></Card>;
   const kernels = sum(data.kernels), pkgs = sum(data.packages);
   const pathLabel = (p: string) => p === "/" ? tr("System (/)") : p;
+  // /var and /boot on their own file system get their bar; else they are part of /.
+  const own = data.mounts.filter((m) => m.path === "/" || m.separate);
+  const shared = data.mounts.filter((m) => m.path !== "/" && !m.separate).map((m) => m.path);
   return (
     <Card id="system-space" className={className} title={title}
       actions={<Button size="sm" variant={data.low ? "primary" : "secondary"} icon={<Eraser size={14} />} disabled={!!running || data.total <= 0} onClick={() => setOpen(true)}>{tr("Free up space")}</Button>}>
       <div className="grid gap-4 text-[13px] sm:grid-cols-3">
-        {data.mounts.map((m) => (
+        {own.map((m) => (
           <div key={m.path}>
-            <div className="flex justify-between gap-2"><span className="mono">{pathLabel(m.path)}</span>
-              <span className="text-muted">{m.path === "/" || m.separate ? tr("{0} free", bytes(Math.max(0, m.free))) : tr("Part of /")}</span></div>
-            {(m.path === "/" || m.separate) && m.size > 0 && <Progress className="mt-1.5" value={100 - (100 * Math.max(0, m.free)) / m.size} />}
+            <div className="flex justify-between gap-2"><span className="mono">{pathLabel(m.path)}</span><span className="text-muted">{tr("{0} free", bytes(Math.max(0, m.free)))}</span></div>
+            {m.size > 0 && <Progress className="mt-1.5" value={100 - (100 * Math.max(0, m.free)) / m.size} />}
           </div>
         ))}
       </div>
+      {shared.length > 0 && <div className="mt-2 text-muted text-[12.5px]"><span className="mono">{shared.join(" · ")}</span> — {tr("Part of /")}</div>}
       {running && <div className="mt-4"><div className="mb-1 text-muted text-[12.5px]">{tr("Freeing up space…")}</div><Progress value={running.progress} /></div>}
       <div className="mt-4 divide-y divide-line text-[13px]">
         <Row label={tr("Old kernels")} hint={data.kernels.length ? trn(data.kernels.length, "{0} package", "{0} packages") : undefined} size={kernels} muted={!kernels} />

@@ -4220,5 +4220,22 @@
  "Paquets inutiles conservés sur le disque système : {0}": "Paquetes sin uso conservados en el disco del sistema: {0}",
  "Disque système nettoyé : {0} libérés": "Disco del sistema limpiado: {0} liberados",
  "la liste des paquets à supprimer a changé : regardez-la à nouveau": "la lista de paquetes que se van a eliminar ha cambiado: revísela de nuevo",
- "un nettoyage du disque système est déjà en cours": "ya hay una limpieza del disco del sistema en curso"
+ "un nettoyage du disque système est déjà en cours": "ya hay una limpieza del disco del sistema en curso",
+ "Nettoyage du disque système après la mise à jour": "Limpiando el disco del sistema tras la actualización",
+ "Nettoyage ignoré : {0}": "Limpieza omitida: {0}",
+ "Libéré : {0}": "Liberado: {0}",
+ "Conservé : {0}": "Conservado: {0}",
+ "Aucun paquet inutilisé": "Ningún paquete sin uso",
+ "Cache des paquets": "Caché de paquetes",
+ "La suppression a échoué : {0}": "La eliminación falló: {0}",
+ "Suppression de {0} image(s) Docker inutilisée(s) ({1})": "Eliminando {0} imagen(es) Docker sin uso ({1})",
+ "Suppression de {0} paquet(s) inutilisé(s) : {1}": "Eliminando {0} paquete(s) sin uso: {1}",
+ "Le disque système est presque plein : nettoyage avant la mise à jour": "El disco del sistema está casi lleno: se limpia antes de la actualización",
+ "Paquets inutilisés conservés (la vérification a refusé la liste) :": "Paquetes sin uso conservados (la comprobación rechazó la lista):",
+ "Paquets inutilisés conservés : les supprimer emporterait aussi d'autres paquets": "Paquetes sin uso conservados: eliminarlos también quitaría otros paquetes",
+ "Paquets inutilisés : la simulation a échoué : {0}": "Paquetes sin uso: la simulación falló: {0}",
+ "apt-get clean : {0}": "apt-get clean: {0}",
+ "docker image rm : {0}": "docker image rm: {0}",
+ "journalctl : {0}": "journalctl: {0}",
+ "{0} ancien(s) fichier(s) journal supprimé(s)": "{0} archivo(s) de registro antiguo(s) eliminado(s)"
 }

@@ -4220,5 +4220,22 @@
  "Paquets inutiles conservés sur le disque système : {0}": "Nicht benötigte Pakete auf der Systemfestplatte behalten: {0}",
  "Disque système nettoyé : {0} libérés": "Systemfestplatte aufgeräumt: {0} freigegeben",
  "la liste des paquets à supprimer a changé : regardez-la à nouveau": "die Liste der zu entfernenden Pakete hat sich geändert: sehen Sie sie sich erneut an",
- "un nettoyage du disque système est déjà en cours": "eine Bereinigung der Systemfestplatte läuft bereits"
+ "un nettoyage du disque système est déjà en cours": "eine Bereinigung der Systemfestplatte läuft bereits",
+ "Nettoyage du disque système après la mise à jour": "Systemfestplatte wird nach dem Update aufgeräumt",
+ "Nettoyage ignoré : {0}": "Bereinigung übersprungen: {0}",
+ "Libéré : {0}": "Freigegeben: {0}",
+ "Conservé : {0}": "Behalten: {0}",
+ "Aucun paquet inutilisé": "Kein nicht genutztes Paket",
+ "Cache des paquets": "Paket-Cache",
+ "La suppression a échoué : {0}": "Entfernen fehlgeschlagen: {0}",
+ "Suppression de {0} image(s) Docker inutilisée(s) ({1})": "{0} nicht genutzte(s) Docker-Image(s) wird/werden entfernt ({1})",
+ "Suppression de {0} paquet(s) inutilisé(s) : {1}": "{0} nicht genutzte(s) Paket(e) wird/werden entfernt: {1}",
+ "Le disque système est presque plein : nettoyage avant la mise à jour": "Die Systemfestplatte ist fast voll: Sie wird vor dem Update aufgeräumt",
+ "Paquets inutilisés conservés (la vérification a refusé la liste) :": "Nicht genutzte Pakete behalten (die Prüfung hat die Liste abgelehnt):",
+ "Paquets inutilisés conservés : les supprimer emporterait aussi d'autres paquets": "Nicht genutzte Pakete behalten: Ihr Entfernen würde auch andere Pakete entfernen",
+ "Paquets inutilisés : la simulation a échoué : {0}": "Nicht genutzte Pakete: Die Simulation ist fehlgeschlagen: {0}",
+ "apt-get clean : {0}": "apt-get clean: {0}",
+ "docker image rm : {0}": "docker image rm: {0}",
+ "journalctl : {0}": "journalctl: {0}",
+ "{0} ancien(s) fichier(s) journal supprimé(s)": "{0} alte Protokolldatei(en) entfernt"
 }

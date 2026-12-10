@@ -4220,5 +4220,22 @@
  "Paquets inutiles conservés sur le disque système : {0}": "系统盘上保留了未使用的软件包：{0}",
  "Disque système nettoyé : {0} libérés": "系统盘已清理：释放了 {0}",
  "la liste des paquets à supprimer a changé : regardez-la à nouveau": "要删除的软件包列表已更改：请重新查看",
- "un nettoyage du disque système est déjà en cours": "系统盘清理已在进行中"
+ "un nettoyage du disque système est déjà en cours": "系统盘清理已在进行中",
+ "Nettoyage du disque système après la mise à jour": "更新后正在清理系统盘",
+ "Nettoyage ignoré : {0}": "已跳过清理：{0}",
+ "Libéré : {0}": "已释放：{0}",
+ "Conservé : {0}": "保留：{0}",
+ "Aucun paquet inutilisé": "没有未使用的软件包",
+ "Cache des paquets": "软件包缓存",
+ "La suppression a échoué : {0}": "删除失败：{0}",
+ "Suppression de {0} image(s) Docker inutilisée(s) ({1})": "正在删除 {0} 个未使用的 Docker 镜像（{1}）",
+ "Suppression de {0} paquet(s) inutilisé(s) : {1}": "正在删除 {0} 个未使用的软件包：{1}",
+ "Le disque système est presque plein : nettoyage avant la mise à jour": "系统盘快满了：更新前先进行清理",
+ "Paquets inutilisés conservés (la vérification a refusé la liste) :": "保留了未使用的软件包（检查拒绝了该列表）：",
+ "Paquets inutilisés conservés : les supprimer emporterait aussi d'autres paquets": "保留了未使用的软件包：删除它们也会删除其他软件包",
+ "Paquets inutilisés : la simulation a échoué : {0}": "未使用的软件包：模拟失败：{0}",
+ "apt-get clean : {0}": "apt-get clean：{0}",
+ "docker image rm : {0}": "docker image rm：{0}",
+ "journalctl : {0}": "journalctl：{0}",
+ "{0} ancien(s) fichier(s) journal supprimé(s)": "已删除 {0} 个旧日志文件"
 }

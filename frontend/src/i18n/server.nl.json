@@ -4220,5 +4220,22 @@
  "Paquets inutiles conservés sur le disque système : {0}": "Ongebruikte pakketten op de systeemschijf behouden: {0}",
  "Disque système nettoyé : {0} libérés": "Systeemschijf opgeruimd: {0} vrijgemaakt",
  "la liste des paquets à supprimer a changé : regardez-la à nouveau": "de lijst met te verwijderen pakketten is gewijzigd: bekijk hem opnieuw",
- "un nettoyage du disque système est déjà en cours": "er loopt al een opruiming van de systeemschijf"
+ "un nettoyage du disque système est déjà en cours": "er loopt al een opruiming van de systeemschijf",
+ "Nettoyage du disque système après la mise à jour": "Systeemschijf wordt na de update opgeruimd",
+ "Nettoyage ignoré : {0}": "Opruiming overgeslagen: {0}",
+ "Libéré : {0}": "Vrijgemaakt: {0}",
+ "Conservé : {0}": "Behouden: {0}",
+ "Aucun paquet inutilisé": "Geen ongebruikt pakket",
+ "Cache des paquets": "Pakketcache",
+ "La suppression a échoué : {0}": "Verwijderen mislukt: {0}",
+ "Suppression de {0} image(s) Docker inutilisée(s) ({1})": "{0} ongebruikte Docker-image(s) verwijderen ({1})",
+ "Suppression de {0} paquet(s) inutilisé(s) : {1}": "{0} ongebruikte pakket(ten) verwijderen: {1}",
+ "Le disque système est presque plein : nettoyage avant la mise à jour": "De systeemschijf is bijna vol: ze wordt vóór de update opgeruimd",
+ "Paquets inutilisés conservés (la vérification a refusé la liste) :": "Ongebruikte pakketten behouden (de controle heeft de lijst geweigerd):",
+ "Paquets inutilisés conservés : les supprimer emporterait aussi d'autres paquets": "Ongebruikte pakketten behouden: ze verwijderen zou ook andere pakketten verwijderen",
+ "Paquets inutilisés : la simulation a échoué : {0}": "Ongebruikte pakketten: de simulatie is mislukt: {0}",
+ "apt-get clean : {0}": "apt-get clean: {0}",
+ "docker image rm : {0}": "docker image rm: {0}",
+ "journalctl : {0}": "journalctl: {0}",
+ "{0} ancien(s) fichier(s) journal supprimé(s)": "{0} oud(e) logbestand(en) verwijderd"
 }
