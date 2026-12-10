@@ -40,14 +40,14 @@ check "share for the APK files" "$(c POST /api/shares -d "{\"name\":\"Apk170\",\
 vm "sudo sh -c 'printf notazip > $APK/fake.apk; printf x > $APK/notes.txt'"
 python3 -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1], "w").writestr("AndroidManifest.xml", "x")' "$TMP/app.apk"
 ./vm/vm.sh ssh "sudo tee $APK/app.apk >/dev/null" < "$TMP/app.apk" 2>/dev/null
-check "only .apk files" "$(c POST /api/system/hdmi/android/apk -d "{\"path\":\"$APK/notes.txt\"}" -w ' %{http_code}')" "choose an .apk file\"} 400"
-check "a file that is not an APK" "$(c POST /api/system/hdmi/android/apk -d "{\"path\":\"$APK/fake.apk\"}" -w ' %{http_code}')" "not an Android app (APK)\"} 400"
+check "only .apk files" "$(c POST /api/system/hdmi/android/apk -d "{\"path\":\"$APK/notes.txt\"}" -w ' %{http_code}' | tr -d '\n')" "choose an .apk file\"} 400"
+check "a file that is not an APK" "$(c POST /api/system/hdmi/android/apk -d "{\"path\":\"$APK/fake.apk\"}" -w ' %{http_code}' | tr -d '\n')" "not an Android app (APK)\"} 400"
 check "a path outside the shares" "$(c POST /api/system/hdmi/android/apk -d '{"path":"/etc/shadow.apk"}' -o /dev/null -w '%{http_code}')" "40"
 check "an APK queued for the next Android start" "$(c POST /api/system/hdmi/android/apk -d "{\"path\":\"$APK/app.apk\"}")" '"queued":true'
 check "queue private to root" "$(vm 'sudo stat -c "%a %U" /var/lib/strata/waydroid/apk-queue; sudo sh -c "stat -c %a /var/lib/strata/waydroid/apk-queue/*.apk"' | tr '\n' ' ')" "700 root 600"
 check "members cannot queue APKs" "$(u POST /api/system/hdmi/android/apk -d "{\"path\":\"$APK/app.apk\"}" -o /dev/null -w '%{http_code}')" "403"
 check "turned off: Android leaves the TV" "$(c PUT /api/system/hdmi/apps -d '{"android":false}' >/dev/null; u GET /api/tv/apps | py 'print([a["id"] for a in d["row"]])')" "['youtube']"
-check "turned off: APK files refused" "$(c POST /api/system/hdmi/android/apk -d "{\"path\":\"$APK/app.apk\"}" -w ' %{http_code}')" "Android apps are turned off (TV settings)\"} 409"
+check "turned off: APK files refused" "$(c POST /api/system/hdmi/android/apk -d "{\"path\":\"$APK/app.apk\"}" -w ' %{http_code}' | tr -d '\n')" "Android apps are turned off (TV settings)\"} 409"
 c DELETE /api/shares/Apk170 >/dev/null
 vm "sudo rm -rf /srv/strata/main/Apk170 /var/lib/strata/waydroid"
 c PUT /api/system/hdmi/apps -d '{"row":[{"id":"youtube"}]}' >/dev/null

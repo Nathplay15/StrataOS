@@ -4255,7 +4255,6 @@
  "choisissez un fichier .apk": "escolha um ficheiro .apk",
  "ce fichier n'est pas une application Android (APK)": "este ficheiro não é uma aplicação Android (APK)",
  "Application Android en attente pour la TV : {0}": "Aplicação Android em fila para a TV: {0}",
- "impossible de joindre les serveurs de Google : le NAS est-il connecté à Internet ? ({0})": "não é possível contactar os servidores da Google: o NAS está ligado à Internet? ({0})",
  "le fichier téléchargé ne correspond pas à ce que Google a annoncé (taille ou SHA-256) : rien n'a été installé": "o ficheiro transferido não corresponde ao anunciado pela Google (tamanho ou SHA-256): nada foi instalado",
  "les applications Android demandent un processeur 64 bits (amd64 ou arm64)": "as aplicações Android precisam de um processador de 64 bits (amd64 ou arm64)",
  "les applications Android demandent 3 Go de mémoire ou plus (un Raspberry Pi 3 ne peut pas)": "as aplicações Android precisam de 3 GB de memória ou mais (um Raspberry Pi 3 não consegue)",
@@ -4270,5 +4269,6 @@
  "téléchargement refusé par le serveur de Google ({0})": "transferência recusada pelo servidor da Google ({0})",
  "le paquet ne contient pas de bibliothèque Widevine pour cette machine": "o pacote não contém nenhuma biblioteca Widevine para esta máquina",
  "la bibliothèque Widevine est pour {0}, pas pour cette machine": "a biblioteca Widevine é para {0}, não para esta máquina",
- "libwidevinecdm0 n'a pas installé de bibliothèque Widevine": "o libwidevinecdm0 não instalou nenhuma biblioteca Widevine"
+ "libwidevinecdm0 n'a pas installé de bibliothèque Widevine": "o libwidevinecdm0 não instalou nenhuma biblioteca Widevine",
+ "impossible de joindre les serveurs de Google : le NAS est-il connecté à Internet ?": "não é possível contactar os servidores da Google: o NAS está ligado à Internet?"
 }

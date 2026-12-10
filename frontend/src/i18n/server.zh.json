@@ -4255,7 +4255,6 @@
  "choisissez un fichier .apk": "请选择 .apk 文件",
  "ce fichier n'est pas une application Android (APK)": "此文件不是 Android 应用（APK）",
  "Application Android en attente pour la TV : {0}": "已为电视排队的 Android 应用：{0}",
- "impossible de joindre les serveurs de Google : le NAS est-il connecté à Internet ? ({0})": "无法连接 Google 的服务器：NAS 是否已连接互联网？（{0}）",
  "le fichier téléchargé ne correspond pas à ce que Google a annoncé (taille ou SHA-256) : rien n'a été installé": "下载的文件与 Google 公布的不一致（大小或 SHA-256）：未安装任何内容",
  "les applications Android demandent un processeur 64 bits (amd64 ou arm64)": "Android 应用需要 64 位处理器（amd64 或 arm64）",
  "les applications Android demandent 3 Go de mémoire ou plus (un Raspberry Pi 3 ne peut pas)": "Android 应用需要 3 GB 或以上内存（Raspberry Pi 3 无法运行）",
@@ -4270,5 +4269,6 @@
  "téléchargement refusé par le serveur de Google ({0})": "Google 服务器拒绝了下载（{0}）",
  "le paquet ne contient pas de bibliothèque Widevine pour cette machine": "该软件包不含适用于此设备的 Widevine 库",
  "la bibliothèque Widevine est pour {0}, pas pour cette machine": "该 Widevine 库适用于 {0}，不适用于此设备",
- "libwidevinecdm0 n'a pas installé de bibliothèque Widevine": "libwidevinecdm0 未安装 Widevine 库"
+ "libwidevinecdm0 n'a pas installé de bibliothèque Widevine": "libwidevinecdm0 未安装 Widevine 库",
+ "impossible de joindre les serveurs de Google : le NAS est-il connecté à Internet ?": "无法连接 Google 的服务器：NAS 是否已连接互联网？"
 }

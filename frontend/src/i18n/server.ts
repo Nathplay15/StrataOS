@@ -4336,7 +4336,7 @@ export const serverTexts: [string, string][] = [
   ["choisissez un fichier .apk", "choose an .apk file"],
   ["ce fichier n'est pas une application Android (APK)", "this file is not an Android app (APK)"],
   ["Application Android en attente pour la TV : {0}", "Android app queued for the TV: {0}"],
-  ["impossible de joindre les serveurs de Google : le NAS est-il connecté à Internet ? ({0})", "cannot reach Google's servers: is the NAS connected to the Internet? ({0})"],
+  ["impossible de joindre les serveurs de Google : le NAS est-il connecté à Internet ?", "cannot reach Google's servers: is the NAS connected to the Internet?"],
   ["le fichier téléchargé ne correspond pas à ce que Google a annoncé (taille ou SHA-256) : rien n'a été installé", "the downloaded file does not match what Google announced (size or SHA-256): nothing was installed"],
   ["les applications Android demandent un processeur 64 bits (amd64 ou arm64)", "Android apps need a 64-bit processor (amd64 or arm64)"],
   ["les applications Android demandent 3 Go de mémoire ou plus (un Raspberry Pi 3 ne peut pas)", "Android apps need 3 GB of memory or more (a Raspberry Pi 3 cannot)"],

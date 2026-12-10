@@ -18,17 +18,17 @@ check "an account sees its row without the apps hidden for it" "$(u GET /api/tv/
 check "administrators see the whole row" "$(c GET /api/tv/apps | py 'print([a["id"] for a in d["row"]])')" "['netflix', 'youtube', 'emby', 'kodi', 'twitch']"
 REORDER="{\"row\":[{\"id\":\"twitch\"},{\"id\":\"netflix\",\"hidden\":[\"$USER_NAME\"]},{\"id\":\"youtube\"},{\"id\":\"emby\",\"server\":\"192.0.2.20:8096\"},{\"id\":\"kodi\"}]}"
 check "reordered" "$(c PUT /api/system/hdmi/apps -d "$REORDER" | py 'print([a["id"] for a in d["row"]])')" "['twitch', 'netflix', 'youtube', 'emby', 'kodi']"
-check "unknown app refused" "$(c PUT /api/system/hdmi/apps -d '{"row":[{"id":"evil"}]}' -w ' %{http_code}')" "unknown app: evil\"} 400"
-check "an app twice refused" "$(c PUT /api/system/hdmi/apps -d '{"row":[{"id":"youtube"},{"id":"youtube"}]}' -w ' %{http_code}')" "twice in the row\"} 400"
-check "server address checked" "$(c PUT /api/system/hdmi/apps -d '{"row":[{"id":"emby","server":"ftp://192.0.2.20"}]}' -w ' %{http_code}')" "invalid server address"
-check "unknown account refused" "$(c PUT /api/system/hdmi/apps -d '{"row":[{"id":"youtube","hidden":["nobody170"]}]}' -w ' %{http_code}')" "unknown account: nobody170\"} 400"
+check "unknown app refused" "$(c PUT /api/system/hdmi/apps -d '{"row":[{"id":"evil"}]}' -w ' %{http_code}' | tr -d '\n')" "unknown app: evil\"} 400"
+check "an app twice refused" "$(c PUT /api/system/hdmi/apps -d '{"row":[{"id":"youtube"},{"id":"youtube"}]}' -w ' %{http_code}' | tr -d '\n')" "twice in the row\"} 400"
+check "server address checked" "$(c PUT /api/system/hdmi/apps -d '{"row":[{"id":"emby","server":"ftp://192.0.2.20"}]}' -w ' %{http_code}' | tr -d '\n')" "invalid server address"
+check "unknown account refused" "$(c PUT /api/system/hdmi/apps -d '{"row":[{"id":"youtube","hidden":["nobody170"]}]}' -w ' %{http_code}' | tr -d '\n')" "unknown account: nobody170\"} 400"
 check "an Android package name is checked" "$(c PUT /api/system/hdmi/apps -d '{"row":[{"id":"android:x;reboot"}]}' -o /dev/null -w '%{http_code}')" "400"
 check "members cannot change the row" "$(u PUT /api/system/hdmi/apps -d "$ROW" -o /dev/null -w '%{http_code}')" "403"
 check "members cannot read the TV settings" "$(u GET /api/system/hdmi/apps -o /dev/null -w '%{http_code}')" "403"
 check "row unchanged by the refusals" "$(c GET /api/system/hdmi/apps | py 'print([a["id"] for a in d["row"]])')" "['twitch', 'netflix', 'youtube', 'emby', 'kodi']"
 
 section "TV apps: what the runner starts"
-cmdof() { c GET "/api/system/hdmi/apps/$1/command"; }
+cmdof() { local id=$1; shift; c GET "/api/system/hdmi/apps/$id/command" "$@"; }
 check "YouTube: its TV interface, a TV user agent, its own profile" "$(cmdof youtube | py 'a=d["args"]; print(d["user"], a[-1], "--kiosk" in a, "--user-data-dir=/var/lib/strata-kiosk/apps/youtube" in a, any(x.startswith("--user-agent=") and "SMART-TV" in x for x in a))')" "strata-kiosk https://www.youtube.com/tv True True True"
 check "Netflix: its own profile, certificates checked, no Widevine yet" "$(cmdof netflix | py 'a=d["args"]; print(a[-1], d["profile"], "--ignore-certificate-errors" in a, d["widevine"], d["files"])')" "https://www.netflix.com/browse /var/lib/strata-kiosk/apps/netflix False False {}"
 check "Emby: the server given once" "$(cmdof emby | py 'print(d["url"], d["kind"])')" "http://192.0.2.20:8096/web/index.html server"
@@ -90,7 +90,7 @@ ThreadingHTTPServer(("127.0.0.1", 18170), H).serve_forever()
 PYEOF
 ./vm/vm.sh ssh 'cat > /tmp/e2e-widevine.py' < "$TMP/e2e-widevine.py" 2>/dev/null
 wvserve() {
-  vm "pkill -f /tmp/e2e-widevine.py; echo $1 > /tmp/e2e-widevine.mode; (setsid nohup python3 /tmp/e2e-widevine.py >/tmp/e2e-widevine.log 2>&1 &)"
+  vm "sudo systemctl stop e2e-widevine 2>/dev/null; sudo systemctl reset-failed e2e-widevine 2>/dev/null; echo $1 > /tmp/e2e-widevine.mode; sudo systemd-run --unit=e2e-widevine python3 /tmp/e2e-widevine.py >/dev/null 2>&1"
   for _ in $(seq 1 20); do vm 'curl -s -m 2 -o /dev/null http://127.0.0.1:18170/' && break; sleep 0.5; done
 }
 vm "echo http://127.0.0.1:18170/update | sudo tee /var/lib/strata/widevine.update-url >/dev/null"
@@ -107,5 +107,5 @@ check "the TV knows" "$(tvb /api/tv/apps | py 'print(d["widevine"])')" "True"
 check "members cannot remove it" "$(u DELETE /api/system/hdmi/widevine -o /dev/null -w '%{http_code}')" "403"
 check "removed" "$(c DELETE /api/system/hdmi/widevine | py 'print(d["installed"])'; c GET /api/system/hdmi/apps | py 'print(d["widevine"]["installed"])')" "False
 False"
-vm "pkill -f /tmp/e2e-widevine.py; rm -f /tmp/e2e-widevine.py /tmp/e2e-widevine.mode /tmp/e2e-widevine.log; sudo rm -f /var/lib/strata/widevine.update-url"
+vm "sudo systemctl stop e2e-widevine; rm -f /tmp/e2e-widevine.py /tmp/e2e-widevine.mode; sudo rm -f /var/lib/strata/widevine.update-url"
 c PUT /api/system/hdmi/apps -d '{"row":[{"id":"youtube"}]}' >/dev/null

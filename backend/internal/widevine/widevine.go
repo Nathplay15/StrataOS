@@ -37,6 +37,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"strataos/internal/plainerr"
 )
 
 // AppID is the component id of the Widevine CDM in Google's updater.
@@ -193,9 +195,10 @@ func isLoopback(host string) bool {
 	return host == "localhost" || (ip != nil && ip.IsLoopback())
 }
 
-// offline turns a network failure into a plain sentence.
+// offline turns a network failure into a plain sentence, the raw failure
+// kept as its technical detail.
 func offline(err error) error {
-	return fmt.Errorf("cannot reach Google's servers: is the NAS connected to the Internet? (%v)", err)
+	return plainerr.New("unreachable", "cannot reach Google's servers: is the NAS connected to the Internet?", err.Error())
 }
 
 // Download fetches the release into dst and checks its size and SHA-256.
