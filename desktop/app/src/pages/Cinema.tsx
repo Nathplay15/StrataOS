@@ -17,8 +17,12 @@ export type CinemaItem = {
   path: string; title: string; year?: number; kind: "movie" | "episode"; season?: number; episode?: number;
   size: number; tmdbId?: number; overview?: string; runtime?: number; genres?: string[];
 };
-type Position = { at: number; duration: number; updated: string };
-type CinemaData = { keySet: boolean; running: boolean; items: CinemaItem[] | null; positions: Record<string, Position>; remote: boolean };
+// As the NAS sends it (store.PlayPos): at and dur in seconds, upd the time of
+// the last save. Older answers or other clients may miss a field: never trust
+// them to be there (0.14.1: a missing "updated" crashed the page).
+type Position = { at?: number; dur?: number; upd?: string };
+const posTime = (p: Position | undefined) => (typeof p?.upd === "string" ? p.upd : "");
+type CinemaData = { keySet: boolean; running: boolean; items: CinemaItem[] | null; positions?: Record<string, Position> | null; remote: boolean };
 /** A film, or a series with its episodes. */
 type Work = { key: string; title: string; year?: number; tmdbId?: number; overview?: string; kind: "movie" | "series"; items: CinemaItem[] };
 
@@ -56,8 +60,8 @@ export function CinemaPage() {
   const resume = useMemo(() => {
     const byPath = new Map(items.map((i) => [i.path, i]));
     return Object.entries(d?.positions ?? {})
-      .flatMap(([p, pos]) => (byPath.has(p) ? [{ item: byPath.get(p)!, pos }] : []))
-      .sort((a, b) => b.pos.updated.localeCompare(a.pos.updated))
+      .flatMap(([p, pos]) => (byPath.has(p) && pos && typeof pos === "object" ? [{ item: byPath.get(p)!, pos }] : []))
+      .sort((a, b) => posTime(b.pos).localeCompare(posTime(a.pos)))
       .slice(0, 12);
   }, [items, d]);
   if (q.isLoading) return <Spinner />;
@@ -77,14 +81,14 @@ export function CinemaPage() {
         <Section title={t("Continue watching")}>
           <div className="flex gap-3 overflow-x-auto pb-2">
             {resume.map(({ item, pos }) => (
-              <button key={item.path} onClick={() => setPlay({ item, start: pos.at })} className="media-tile group w-60 shrink-0 text-left">
+              <button key={item.path} onClick={() => setPlay({ item, start: pos.at ?? 0 })} className="media-tile group w-60 shrink-0 text-left">
                 <div className="relative overflow-hidden rounded-2xl">
                   <Poster id={item.tmdbId} title={item.title} className="aspect-video w-full" />
                   <div className="absolute inset-0 flex items-center justify-center bg-black/25 opacity-0 transition group-hover:opacity-100"><Play className="text-white" size={32} fill="white" /></div>
-                  <div className="absolute inset-x-0 bottom-0 h-1 bg-black/40"><div className="h-full bg-accent" style={{ width: `${Math.min(100, (pos.at / Math.max(1, pos.duration)) * 100)}%` }} /></div>
+                  <div className="absolute inset-x-0 bottom-0 h-1 bg-black/40"><div className="h-full bg-accent" style={{ width: `${Math.min(100, ((pos.at ?? 0) / Math.max(1, pos.dur ?? 0)) * 100)}%` }} /></div>
                 </div>
                 <div className="mt-1.5 truncate text-[13px] font-medium">{item.title}{item.kind === "episode" ? ` · ${epLabel(item)}` : ""}</div>
-                <div className="text-[12px] text-muted">{t("{0} min left", Math.max(1, Math.round((pos.duration - pos.at) / 60)))}</div>
+                <div className="text-[12px] text-muted">{t("{0} min left", Math.max(1, Math.round(((pos.dur ?? 0) - (pos.at ?? 0)) / 60)))}</div>
               </button>
             ))}
           </div>
@@ -104,11 +108,11 @@ export function CinemaPage() {
                   {sel.items.map((e) => (
                     <div key={e.path} className="flex items-center justify-between gap-2 rounded-xl bg-panel-2 px-3 py-2 text-[12.5px]">
                       <span className="mono">{epLabel(e)}</span>
-                      <PlayButtons d={d} item={e} start={d?.positions[e.path]?.at ?? 0} onPlay={(s) => { setSel(null); setPlay({ item: e, start: s }); }} small />
+                      <PlayButtons d={d} item={e} start={d?.positions?.[e.path]?.at ?? 0} onPlay={(s) => { setSel(null); setPlay({ item: e, start: s }); }} small />
                     </div>
                   ))}
                 </div>
-              ) : <PlayButtons d={d} item={sel.items[0]} start={d?.positions[sel.items[0].path]?.at ?? 0} onPlay={(s) => { setSel(null); setPlay({ item: sel.items[0], start: s }); }} />}
+              ) : <PlayButtons d={d} item={sel.items[0]} start={d?.positions?.[sel.items[0].path]?.at ?? 0} onPlay={(s) => { setSel(null); setPlay({ item: sel.items[0], start: s }); }} />}
             </div>
           </div>
         )}
@@ -116,7 +120,7 @@ export function CinemaPage() {
 
       <Modal open={!!play} wide="xl" onClose={() => { setPlay(null); void qc.invalidateQueries({ queryKey: ["cinema", accountId] }); }}
         title={play ? `${play.item.title}${play.item.kind === "episode" ? ` · ${epLabel(play.item)}` : ""}` : ""}>
-        {play && <Video key={play.item.path + play.start} item={play.item} start={play.start} known={d?.positions[play.item.path]?.duration ?? (play.item.runtime ?? 0) * 60} />}
+        {play && <Video key={play.item.path + play.start} item={play.item} start={play.start} known={d?.positions?.[play.item.path]?.dur || (play.item.runtime ?? 0) * 60} />}
       </Modal>
     </>
   );
