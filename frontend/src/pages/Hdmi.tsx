@@ -64,7 +64,8 @@ function TvMenu({ token }: { token: string }) {
   const ws = useRef<WebSocket | null>(null);
   const lib = useQuery({ queryKey: ["cinema"], queryFn: () => api.get<{ items: CinemaItem[]; positions?: Record<string, { at: number; dur: number; upd: string }> }>("/api/cinema"), staleTime: 60000 });
   const apps = useQuery({ queryKey: ["tv-apps"], queryFn: () => api.get<TvAppsInfo>("/api/tv/apps"), refetchInterval: 60000, retry: false });
-  const refetchApps = apps.refetch;
+  const refetchApps = useRef(apps.refetch);
+  refetchApps.current = apps.refetch;
   useGamepadKeys();
 
   // Remote control: keys and commands from the NAS (phone remote, TV
@@ -84,7 +85,7 @@ function TvMenu({ token }: { token: string }) {
           try {
             const m = JSON.parse(text) as { play?: string; start?: number; apps?: string; appError?: string };
             if (m.play) setCast({ path: m.play, start: m.start ?? 0 });
-            if (m.apps) void refetchApps();
+            if (m.apps) void refetchApps.current();
             if (m.appError) { setOpening(null); setAppError(m.appError); }
           } catch { /* not a command */ }
           return;
@@ -96,7 +97,7 @@ function TvMenu({ token }: { token: string }) {
     };
     open();
     return () => { closed = true; clearTimeout(retry); ws.current?.close(); };
-  }, [token, refetchApps]);
+  }, [token]);
 
   // Opening an app: a short screen while the runner starts it over the menu.
   useEffect(() => { if (!opening) return; const t = setTimeout(() => setOpening(null), 8000); return () => clearTimeout(t); }, [opening]);
