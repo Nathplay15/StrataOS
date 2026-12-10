@@ -71,8 +71,11 @@ check "new NAS in simple mode" "$(c GET /api/ui | py 'print(d["level"], d["assis
 check "getting started on a new NAS" "$(c GET /api/ui/start | py 'print(d["show"], d["storage"], d["share"], d["user"], d["backup"], d["notifications"])')" "True False False False False False"
 check "two-factor step waits for the storage" "$(c GET /api/me | py 'print(d.get("twoFactorPrompt"))')" "None"
 check "new NAS: updates installed automatically, address blocking on" "$(c GET /api/system/updates/auto | py 'print(d["strata"], d["security"], d["system"], repr(d["containers"]), d["hour"], d["reboot"])') $(c GET /api/guard | py 'print(d["config"]["enabled"], d["config"]["neverLan"], d["config"]["maxFailures"])')" "install install install '' 3 False True True 5"
-# Nothing automatic while the suite runs (vm/e2e.d/93-updates.sh tests the window).
+# Nothing automatic while the suite runs (vm/e2e.d/93-updates.sh tests the
+# window, 99o-0162-os-cleanup.sh the cleanup of the system disk).
+check "new NAS: system disk cleaned up after updates" "$(c GET /api/system/space | py 'print(d["cleanupAfterUpdates"])')" "True"
 c PUT /api/system/updates/auto -d '{}' >/dev/null
+c PUT /api/system/space -d '{"cleanupAfterUpdates":false}' >/dev/null
 check "bad password rejected" "$(curl -s -X POST -H 'X-Strata: 1' $B/api/login -d "{\"username\":\"$ADMIN_USER\",\"password\":\"wrong\"}")" "invalid"
 check "cross-origin write rejected" "$(curl -s -b "$J" -X POST -H 'Origin: http://evil.test' $B/api/groups -d '{"name":"x"}')" "cross-origin"
 # A fresh NAS (no storage, no share, no app): every page must still get the
