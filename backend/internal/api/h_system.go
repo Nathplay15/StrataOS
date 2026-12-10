@@ -568,7 +568,7 @@ func componentsInstalled() map[string]bool {
 		"docpreview": preview.OfficeInstalled(),
 		"ocr":        sys.Has("tesseract"),
 		"tv":         cec.Installed() && bluetooth.Installed(),
-		"kodi":       kodiInstalled(),
+		"kodi":       nativeInstalled("kodi"),
 		"android":    sys.Has("waydroid"),
 		"stt":        stt.Installed(),
 		"ceph":       ceph.Installed(),

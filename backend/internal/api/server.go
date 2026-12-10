@@ -27,6 +27,7 @@ import (
 	"strataos/internal/store"
 	"strataos/internal/sys"
 	"strataos/internal/system"
+	"strataos/internal/tvapps"
 )
 
 type Error struct {
@@ -94,6 +95,9 @@ type Server struct {
 	mcpConf mcpConfirmations
 	// sso: the OpenID provider of the apps (sso.go).
 	sso *sso.Provider
+	// tvcat: the catalog of TV apps in use (h_hdmi_apps.go), opened once.
+	tvcatOnce sync.Once
+	tvcat     *tvapps.Store
 }
 
 type Config struct {
@@ -194,6 +198,7 @@ func New(c Config) *Server {
 	go s.journalCapApply()
 	go s.consoleLoop()
 	go s.cecLoop()
+	go s.tvUpdatesLoop()
 	go s.mobileUploadsLoop()
 	go s.rpiKernelResume()
 	go s.cephLoop()

@@ -1,6 +1,7 @@
 package tvapps
 
 import (
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -26,27 +27,150 @@ func TestBuiltinCatalog(t *testing.T) {
 	}
 }
 
+// Every entry of the shipped catalog: unique ids, https addresses, known
+// groups, countries and notes, and the sections the store shows.
+func TestCatalogEntries(t *testing.T) {
+	c := Builtin()
+	if len(c.Apps) < 80 {
+		t.Errorf("only %d apps", len(c.Apps))
+	}
+	if c.Version < 2026121001 {
+		t.Errorf("version %d", c.Version)
+	}
+	ids, names := map[string]bool{}, map[string]bool{}
+	groups := map[string]int{}
+	for _, a := range c.Apps {
+		if ids[a.ID] || names[a.Name] {
+			t.Errorf("%s twice", a.ID)
+		}
+		ids[a.ID], names[a.Name] = true, true
+		groups[a.Group]++
+		if a.Kind == KindWeb && !strings.HasPrefix(a.URL, "https://") {
+			t.Errorf("%s: %q", a.ID, a.URL)
+		}
+		if (a.Group == "servers") != (a.Kind == KindServer) || (a.Group == "native") != (a.Kind == KindNative) || (a.Group == "android") != (a.Kind == KindAndroid) {
+			t.Errorf("%s: kind %s in group %s", a.ID, a.Kind, a.Group)
+		}
+		if a.Group == "games" && !a.Gamepad {
+			t.Errorf("%s: a cloud game needs a gamepad", a.ID)
+		}
+		if slices.Contains(a.Notes, "geo") && len(a.Countries) == 0 {
+			t.Errorf("%s: only in its countries, but which?", a.ID)
+		}
+	}
+	for _, g := range Groups {
+		if groups[g] == 0 {
+			t.Errorf("group %s is empty", g)
+		}
+	}
+	for _, id := range []string{"canalplus", "appletv", "geforcenow", "xboxcloud"} {
+		if !slices.Contains(c.Find(id).Notes, "linux") {
+			t.Errorf("%s may refuse Linux browsers: say it", id)
+		}
+	}
+	// Gone services stay out (closed or merged).
+	for _, id := range []string{"salto", "ocs", "hulu", "freevee", "eurosport"} {
+		if c.Find(id) != nil {
+			t.Errorf("%s is gone", id)
+		}
+	}
+}
+
+func TestSorted(t *testing.T) {
+	c := Builtin()
+	order := func(p []Placed) []string {
+		var ids []string
+		for _, x := range p {
+			ids = append(ids, x.App.ID)
+		}
+		return ids
+	}
+	fr := Sorted(c, Preferred("FR", "en"))
+	if len(fr) != len(c.Apps) {
+		t.Fatalf("%d of %d apps", len(fr), len(c.Apps))
+	}
+	ids := order(fr)
+	pos := func(id string) int { return slices.Index(ids, id) }
+	// French services first in their group, then worldwide, then others.
+	if !(pos("canalplus") < pos("netflix") && pos("francetv") < pos("france24") && pos("netflix") < pos("auvio")) {
+		t.Errorf("France: %v", ids[:20])
+	}
+	for _, p := range fr {
+		if p.Other != (Rank(p.App, []string{"FR"}) == 2) {
+			t.Errorf("%s other=%v", p.App.ID, p.Other)
+		}
+	}
+	if i := slices.IndexFunc(fr, func(p Placed) bool { return p.Other }); i < 0 || slices.ContainsFunc(fr[i:], func(p Placed) bool { return !p.Other }) {
+		t.Error("the other countries come last")
+	}
+	if !fr[pos("iplayer")].Other || fr[pos("youtube")].Other || fr[pos("jellyfin")].Other {
+		t.Error("iPlayer is from another country, YouTube and Jellyfin are not")
+	}
+	// Groups in order among the fitting ones.
+	last := -1
+	for _, p := range fr {
+		if p.Other {
+			break
+		}
+		g := slices.Index(Groups, p.App.Group)
+		if g < last {
+			t.Fatalf("%s out of its group", p.App.ID)
+		}
+		last = g
+	}
+	// The United Kingdom: iPlayer fits, France.tv does not.
+	gb := Sorted(c, Preferred("GB", "fr"))
+	ig := slices.IndexFunc(gb, func(p Placed) bool { return p.App.ID == "iplayer" })
+	ft := slices.IndexFunc(gb, func(p Placed) bool { return p.App.ID == "francetv" })
+	if gb[ig].Other || !gb[ft].Other {
+		t.Error("United Kingdom")
+	}
+	// No country known: the language's countries.
+	if p := Preferred("", "nl"); !slices.Equal(p, []string{"NL", "BE"}) {
+		t.Errorf("Dutch %v", p)
+	}
+	if p := Preferred("", "xx"); p != nil {
+		t.Errorf("unknown language %v", p)
+	}
+}
+
+func TestCountryOfTimezone(t *testing.T) {
+	tab := "# comment\nFR\t+4852+00220\tEurope/Paris\nBE\t+5050+00420\tEurope/Brussels\nCH\t+4723+00832\tEurope/Zurich\n"
+	for tz, want := range map[string]string{"Europe/Paris": "FR", "Europe/Brussels": "BE", "Europe/Zurich": "CH", "UTC": "", "": "", "Etc/GMT+2": ""} {
+		if got := CountryOfTimezone(tz, strings.NewReader(tab)); got != want {
+			t.Errorf("%q: %q, want %q", tz, got, want)
+		}
+	}
+	if _, err := os.Stat(ZoneTab); err == nil && Country("Europe/Lisbon") != "PT" {
+		t.Error("Lisbon is in Portugal")
+	}
+}
+
 func TestCatalogValidation(t *testing.T) {
-	ok := `{"version":1,"apps":[{"id":"tube","name":"Tube","kind":"web","url":"https://tube.example","color":"#112233","text":"#FFFFFF"}]}`
+	ok := `{"version":1,"apps":[{"id":"tube","name":"Tube","kind":"web","group":"video","url":"https://tube.example","color":"#112233","text":"#FFFFFF"}]}`
 	if _, err := Parse([]byte(ok)); err != nil {
 		t.Fatalf("valid catalog refused: %v", err)
 	}
 	bad := map[string]string{
-		"no version":        `{"apps":[{"id":"tube","name":"Tube","kind":"web","url":"https://tube.example","color":"#112233","text":"#FFFFFF"}]}`,
-		"unknown field":     `{"version":1,"apps":[{"id":"tube","name":"Tube","kind":"web","url":"https://tube.example","color":"#112233","text":"#FFFFFF","exec":"rm"}]}`,
-		"http web app":      `{"version":1,"apps":[{"id":"tube","name":"Tube","kind":"web","url":"http://tube.example","color":"#112233","text":"#FFFFFF"}]}`,
-		"javascript url":    `{"version":1,"apps":[{"id":"tube","name":"Tube","kind":"web","url":"javascript:alert(1)","color":"#112233","text":"#FFFFFF"}]}`,
-		"quote in url":      `{"version":1,"apps":[{"id":"tube","name":"Tube","kind":"web","url":"https://tube.example/\"x","color":"#112233","text":"#FFFFFF"}]}`,
-		"bad id":            `{"version":1,"apps":[{"id":"Tube App","name":"Tube","kind":"web","url":"https://tube.example","color":"#112233","text":"#FFFFFF"}]}`,
-		"duplicate":         `{"version":1,"apps":[{"id":"tube","name":"Tube","kind":"web","url":"https://tube.example","color":"#112233","text":"#FFFFFF"},{"id":"tube","name":"Tube","kind":"web","url":"https://tube.example","color":"#112233","text":"#FFFFFF"}]}`,
-		"bad colour":        `{"version":1,"apps":[{"id":"tube","name":"Tube","kind":"web","url":"https://tube.example","color":"red","text":"#FFFFFF"}]}`,
-		"newline in agent":  `{"version":1,"apps":[{"id":"tube","name":"Tube","kind":"web","url":"https://tube.example","userAgent":"a\nb","color":"#112233","text":"#FFFFFF"}]}`,
-		"unknown kind":      `{"version":1,"apps":[{"id":"tube","name":"Tube","kind":"shell","color":"#112233","text":"#FFFFFF"}]}`,
-		"command with path": `{"version":1,"apps":[{"id":"kodi","name":"Kodi","kind":"native","command":"/bin/sh -c x","color":"#112233","text":"#FFFFFF"}]}`,
-		"server no port":    `{"version":1,"apps":[{"id":"jf","name":"JF","kind":"server","store":"jellyfin","path":"/web/","color":"#112233","text":"#FFFFFF"}]}`,
-		"native with url":   `{"version":1,"apps":[{"id":"kodi","name":"Kodi","kind":"native","command":"kodi","url":"https://x.example","color":"#112233","text":"#FFFFFF"}]}`,
-		"bad country":       `{"version":1,"apps":[{"id":"tube","name":"Tube","kind":"web","url":"https://tube.example","countries":["France"],"color":"#112233","text":"#FFFFFF"}]}`,
+		"no version":        `{"apps":[{"id":"tube","name":"Tube","kind":"web","group":"video","url":"https://tube.example","color":"#112233","text":"#FFFFFF"}]}`,
+		"unknown field":     `{"version":1,"apps":[{"id":"tube","name":"Tube","kind":"web","group":"video","url":"https://tube.example","color":"#112233","text":"#FFFFFF","exec":"rm"}]}`,
+		"http web app":      `{"version":1,"apps":[{"id":"tube","name":"Tube","kind":"web","group":"video","url":"http://tube.example","color":"#112233","text":"#FFFFFF"}]}`,
+		"javascript url":    `{"version":1,"apps":[{"id":"tube","name":"Tube","kind":"web","group":"video","url":"javascript:alert(1)","color":"#112233","text":"#FFFFFF"}]}`,
+		"quote in url":      `{"version":1,"apps":[{"id":"tube","name":"Tube","kind":"web","group":"video","url":"https://tube.example/\"x","color":"#112233","text":"#FFFFFF"}]}`,
+		"bad id":            `{"version":1,"apps":[{"id":"Tube App","name":"Tube","kind":"web","group":"video","url":"https://tube.example","color":"#112233","text":"#FFFFFF"}]}`,
+		"duplicate":         `{"version":1,"apps":[{"id":"tube","name":"Tube","kind":"web","group":"video","url":"https://tube.example","color":"#112233","text":"#FFFFFF"},{"id":"tube","name":"Tube","kind":"web","group":"video","url":"https://tube.example","color":"#112233","text":"#FFFFFF"}]}`,
+		"bad colour":        `{"version":1,"apps":[{"id":"tube","name":"Tube","kind":"web","group":"video","url":"https://tube.example","color":"red","text":"#FFFFFF"}]}`,
+		"newline in agent":  `{"version":1,"apps":[{"id":"tube","name":"Tube","kind":"web","group":"video","url":"https://tube.example","userAgent":"a\nb","color":"#112233","text":"#FFFFFF"}]}`,
+		"unknown kind":      `{"version":1,"apps":[{"id":"tube","name":"Tube","kind":"shell","group":"video","color":"#112233","text":"#FFFFFF"}]}`,
+		"command with path": `{"version":1,"apps":[{"id":"kodi","name":"Kodi","kind":"native","group":"native","command":"/bin/sh -c x","color":"#112233","text":"#FFFFFF"}]}`,
+		"server no port":    `{"version":1,"apps":[{"id":"jf","name":"JF","kind":"server","group":"servers","store":"jellyfin","path":"/web/","color":"#112233","text":"#FFFFFF"}]}`,
+		"native with url":   `{"version":1,"apps":[{"id":"kodi","name":"Kodi","kind":"native","group":"native","command":"kodi","url":"https://x.example","color":"#112233","text":"#FFFFFF"}]}`,
+		"bad country":       `{"version":1,"apps":[{"id":"tube","name":"Tube","kind":"web","group":"video","url":"https://tube.example","countries":["France"],"color":"#112233","text":"#FFFFFF"}]}`,
 		"empty":             `{"version":1,"apps":[]}`,
+		"no group":          `{"version":1,"apps":[{"id":"tube","name":"Tube","kind":"web","url":"https://tube.example","color":"#112233","text":"#FFFFFF"}]}`,
+		"unknown group":     `{"version":1,"apps":[{"id":"tube","name":"Tube","kind":"web","group":"misc","url":"https://tube.example","color":"#112233","text":"#FFFFFF"}]}`,
+		"unknown note":      `{"version":1,"apps":[{"id":"tube","name":"Tube","kind":"web","group":"video","url":"https://tube.example","notes":["free"],"color":"#112233","text":"#FFFFFF"}]}`,
+		"two androids":      `{"version":1,"apps":[{"id":"droid","name":"Droid","kind":"android","group":"android","color":"#112233","text":"#FFFFFF"}]}`,
 	}
 	for name, b := range bad {
 		if _, err := Parse([]byte(b)); err == nil {

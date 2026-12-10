@@ -28,6 +28,7 @@ import (
 	"strataos/internal/jobs"
 	"strataos/internal/store"
 	"strataos/internal/sys"
+	"strataos/internal/system"
 	"strataos/internal/tvapps"
 	"strataos/internal/waydroid"
 	"strataos/internal/widevine"
@@ -73,8 +74,34 @@ func localPort(installed map[string]string, a *tvapps.App) int {
 	return p
 }
 
-// kodiInstalled: the kodi program is there.
-var kodiInstalled = func() bool { return sys.Has("kodi") }
+// nativeInstalled: the program of a native app (kodi, retroarch) is there.
+var nativeInstalled = func(cmd string) bool { return sys.Has(cmd) }
+
+// tvCatalog is the catalog of TV apps in use: the built-in one, or the
+// newer signed one downloaded (tvapps.Store).
+func (s *Server) tvCatalog() *tvapps.Store {
+	s.tvcatOnce.Do(func() { s.tvcat = tvapps.NewStore(s.dataDir, tvapps.Builtin(), s.tvRowIDs()) })
+	return s.tvcat
+}
+
+// tvRowIDs: the apps of the chosen row.
+func (s *Server) tvRowIDs() []string {
+	var ids []string
+	for _, e := range s.hdmiSettings().Apps.Row {
+		ids = append(ids, e.ID)
+	}
+	return ids
+}
+
+// tvPreferred: the countries whose services the store shows first (the
+// NAS's, from its time zone, else its language's).
+func (s *Server) tvPreferred() []string {
+	var lang string
+	s.store.Read(func(st *store.State) { lang = st.MessageLang() })
+	return tvapps.Preferred(tvCountry(), lang)
+}
+
+var tvCountry = func() string { return tvapps.Country(system.CurrentTimezone()) }
 
 // tvRow is the apps row: the one chosen, or by default YouTube and the
 // media servers the NAS runs.
@@ -116,6 +143,17 @@ type tvAppView struct {
 	Missing string `json:"missing"`
 	// Package of an Android app.
 	Package string `json:"package"`
+	// Group: its section of the store; Notes: its warnings ("linux",
+	// "geo"); Gamepad: played with a gamepad.
+	Group   string   `json:"group"`
+	Notes   []string `json:"notes"`
+	Gamepad bool     `json:"gamepad"`
+	// Other: a service of other countries than the NAS's.
+	Other bool `json:"other"`
+	// Removed: no longer in the catalog (it stays in the row until removed).
+	Removed bool `json:"removed"`
+	// Component: what installs a native app (kodi, retroarch).
+	Component string `json:"component"`
 }
 
 // androidApps is the list of Android apps by package.
@@ -127,10 +165,10 @@ func androidApps() map[string]string {
 	return out
 }
 
-func (s *Server) tvView(id string, e store.HDMIApp, inRow bool, installed map[string]string, android map[string]string) (tvAppView, bool) {
-	v := tvAppView{ID: id, InRow: inRow, Hidden: append([]string{}, e.Hidden...), Server: e.Server, Countries: []string{}}
+func (s *Server) tvView(id string, e store.HDMIApp, inRow bool, installed map[string]string, android map[string]string, preferred []string) (tvAppView, bool) {
+	v := tvAppView{ID: id, InRow: inRow, Hidden: append([]string{}, e.Hidden...), Server: e.Server, Countries: []string{}, Notes: []string{}}
 	if pkg := tvapps.AndroidPackage(id); pkg != "" {
-		v.Name, v.Kind, v.Color, v.Text, v.Package = android[pkg], tvapps.KindAndroid, "#3DDC84", "#062B12", pkg
+		v.Name, v.Kind, v.Color, v.Text, v.Package, v.Group = android[pkg], tvapps.KindAndroid, "#3DDC84", "#062B12", pkg, "android"
 		if v.Name == "" {
 			v.Name = pkg
 		}
@@ -139,12 +177,14 @@ func (s *Server) tvView(id string, e store.HDMIApp, inRow bool, installed map[st
 		}
 		return v, true
 	}
-	a := tvapps.Builtin().Find(id)
+	a, removed := s.tvCatalog().Find(id)
 	if a == nil {
 		return v, false
 	}
 	v.Name, v.Kind, v.Color, v.Text, v.DRM = a.Name, a.Kind, a.Color, a.Text, a.DRM
+	v.Group, v.Gamepad, v.Removed, v.Other = a.Group, a.Gamepad, removed, tvapps.Rank(a, preferred) == 2
 	v.Countries = append(v.Countries, a.Countries...)
+	v.Notes = append(v.Notes, a.Notes...)
 	switch a.Kind {
 	case tvapps.KindServer:
 		v.Local = localPort(installed, a) > 0
@@ -152,7 +192,8 @@ func (s *Server) tvView(id string, e store.HDMIApp, inRow bool, installed map[st
 			v.Missing = "server"
 		}
 	case tvapps.KindNative:
-		if !kodiInstalled() {
+		v.Component = a.Command
+		if !nativeInstalled(a.Command) {
 			v.Missing = "install"
 		}
 	case tvapps.KindAndroid:
@@ -171,6 +212,7 @@ func (s *Server) tvApps(acct string) ([]tvAppView, []tvAppView) {
 	installed := storeApps()
 	android := androidApps()
 	row := s.tvRow(installed)
+	preferred := s.tvPreferred()
 	visible := func(e store.HDMIApp) bool { return acct == "" || !slices.Contains(e.Hidden, acct) }
 	rowOut, cat := []tvAppView{}, []tvAppView{}
 	inRow := map[string]store.HDMIApp{}
@@ -178,7 +220,7 @@ func (s *Server) tvApps(acct string) ([]tvAppView, []tvAppView) {
 		if !visible(e) {
 			continue
 		}
-		if v, ok := s.tvView(e.ID, e, true, installed, android); ok {
+		if v, ok := s.tvView(e.ID, e, true, installed, android, preferred); ok {
 			if v.Kind == tvapps.KindAndroid && v.Missing == "android" && acct != "" {
 				continue // Android turned off: its apps leave the TV
 			}
@@ -186,7 +228,10 @@ func (s *Server) tvApps(acct string) ([]tvAppView, []tvAppView) {
 			inRow[e.ID] = e
 		}
 	}
-	for _, a := range tvapps.Builtin().Apps {
+	// The store's order: the services of the NAS's country first, those of
+	// other countries last.
+	for _, p := range tvapps.Sorted(s.tvCatalog().Current(), preferred) {
+		a := p.App
 		if a.Kind == tvapps.KindAndroid && !s.hdmiSettings().Apps.Android {
 			continue
 		}
@@ -194,7 +239,7 @@ func (s *Server) tvApps(acct string) ([]tvAppView, []tvAppView) {
 		if !ok {
 			e = store.HDMIApp{ID: a.ID}
 		}
-		if v, ok2 := s.tvView(a.ID, e, ok, installed, android); ok2 {
+		if v, ok2 := s.tvView(a.ID, e, ok, installed, android, preferred); ok2 {
 			cat = append(cat, v)
 		}
 	}
@@ -205,7 +250,7 @@ func (s *Server) tvApps(acct string) ([]tvAppView, []tvAppView) {
 			if !ok {
 				e = store.HDMIApp{ID: id}
 			}
-			if v, ok2 := s.tvView(id, e, ok, installed, android); ok2 {
+			if v, ok2 := s.tvView(id, e, ok, installed, android, preferred); ok2 {
 				cat = append(cat, v)
 			}
 		}
@@ -274,7 +319,7 @@ func (s *Server) tvLaunch(id, acct string) (*tvapps.Launch, error) {
 		}
 		return &tvapps.Launch{ID: id, Name: "Android", Kind: tvapps.KindAndroid, Package: pkg}, nil
 	}
-	a := tvapps.Builtin().Find(id)
+	a, _ := s.tvCatalog().Find(id)
 	if a == nil {
 		return nil, notFound("this app is not in the TV's apps row")
 	}
@@ -289,8 +334,11 @@ func (s *Server) tvLaunch(id, acct string) (*tvapps.Launch, error) {
 			l.Widevine = widevine.Path()
 		}
 	case tvapps.KindNative:
-		if !kodiInstalled() {
-			return nil, &Error{Status: http.StatusConflict, Msg: "Kodi is not installed: install it from TV settings, Apps on the TV"}
+		if !nativeInstalled(a.Command) {
+			if a.Command == "kodi" {
+				return nil, &Error{Status: http.StatusConflict, Msg: "Kodi is not installed: install it from TV settings, Apps on the TV"}
+			}
+			return nil, &Error{Status: http.StatusConflict, Msg: "This program is not installed: install it from TV settings, Apps on the TV"}
 		}
 		l.Command = a.Command
 	}
@@ -326,10 +374,13 @@ func remoteKey(key string) {
 // tvRowEdit changes the row from the TV's own store (as the TV account):
 // add, remove, or move an app one place left or right.
 func (s *Server) tvRowEdit(op, id, acct string) error {
-	if !tvapps.Builtin().ValidRowID(id) {
-		return badRequest("unknown app")
+	if !s.tvCatalog().Current().ValidRowID(id) {
+		if _, removed := s.tvCatalog().Find(id); !removed || op == "add" {
+			return badRequest("unknown app")
+		}
 	}
 	installed := storeApps()
+	defer func() { s.tvCatalog().Forget(s.tvRowIDs()) }()
 	return s.store.Update(func(st *store.State) error {
 		var row []store.HDMIApp
 		if st.HDMI.Apps.Set {
@@ -404,7 +455,9 @@ func (s *Server) hdmiAppsRoutes() {
 		return map[string]any{
 			"row": row, "catalog": cat,
 			"widevine": widevineStatus(), "arch": runtime.GOARCH,
-			"kodi":    kodiInstalled(),
+			"kodi":    nativeInstalled("kodi"),
+			"native":  map[string]bool{"kodi": nativeInstalled("kodi"), "retroarch": nativeInstalled("retroarch")},
+			"updates": s.tvUpdatesView(),
 			"xdotool": sys.Has("xdotool"),
 			"browser": filepath.Base(hdmi.Browser()),
 			"android": map[string]any{
@@ -421,6 +474,8 @@ func (s *Server) hdmiAppsRoutes() {
 				Server string   `json:"server"`
 			} `json:"row"`
 			Android *bool `json:"android"`
+			// AutoUpdate: the app list updates itself (on by default).
+			AutoUpdate *bool `json:"autoUpdate"`
 		}
 		if err := decode(r, &req); err != nil {
 			return nil, err
@@ -432,7 +487,7 @@ func (s *Server) hdmiAppsRoutes() {
 			}
 			row = []store.HDMIApp{}
 			for _, e := range *req.Row {
-				if !tvapps.Builtin().ValidRowID(e.ID) {
+				if _, removed := s.tvCatalog().Find(e.ID); !s.tvCatalog().Current().ValidRowID(e.ID) && !removed {
 					return nil, badRequest("unknown app: " + e.ID)
 				}
 				if slices.ContainsFunc(row, func(x store.HDMIApp) bool { return x.ID == e.ID }) {
@@ -443,7 +498,7 @@ func (s *Server) hdmiAppsRoutes() {
 					return nil, err
 				}
 				srv := ""
-				if a := tvapps.Builtin().Find(e.ID); a != nil && a.Kind == tvapps.KindServer {
+				if a, _ := s.tvCatalog().Find(e.ID); a != nil && a.Kind == tvapps.KindServer {
 					if srv, err = tvapps.ServerURL(e.Server); err != nil {
 						return nil, badErr(err)
 					}
@@ -458,10 +513,14 @@ func (s *Server) hdmiAppsRoutes() {
 			if req.Android != nil {
 				st.HDMI.Apps.Android = *req.Android
 			}
+			if req.AutoUpdate != nil {
+				st.HDMI.Apps.NoCatalogUpdate = !*req.AutoUpdate
+			}
 			return nil
 		}); err != nil {
 			return nil, err
 		}
+		s.tvCatalog().Forget(s.tvRowIDs())
 		s.audit(r, "system", "TV apps saved")
 		tvAppsChanged()
 		row2, _ := s.tvApps("")
@@ -592,28 +651,19 @@ func (s *Server) hdmiAppsRoutes() {
 		if _, err := io.ReadFull(f, magic[:]); err != nil || string(magic[:]) != "PK\x03\x04" {
 			return nil, badRequest("this file is not an Android app (APK)")
 		}
-		if _, err := f.Seek(0, io.SeekStart); err != nil {
+		f.Close()
+		if err := waydroid.Queue(t.abs); err != nil {
 			return nil, err
 		}
-		if err := os.MkdirAll(waydroid.QueueDir(), 0o700); err != nil {
-			return nil, err
-		}
-		dst := filepath.Join(waydroid.QueueDir(), strconv.FormatInt(time.Now().UnixNano(), 36)+".apk")
-		out, err := os.OpenFile(dst, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
-		if err != nil {
-			return nil, err
-		}
-		_, err = io.Copy(out, f)
-		if cerr := out.Close(); err == nil {
-			err = cerr
-		}
-		if err != nil {
-			_ = os.Remove(dst)
-			return nil, err
+		// Remembered: a newer version of it put in the same folder is
+		// installed too (daily check).
+		if info, err := waydroid.ParseAPK(t.abs); err == nil {
+			_ = waydroid.Track(t.abs, info)
 		}
 		s.audit(r, "system", "Android app queued for the TV: "+filepath.Base(t.abs))
 		return map[string]any{"queued": true}, nil
 	})
+	s.hdmiAppsUpdateRoutes()
 }
 
 // widevineAPT installs Raspberry Pi's libwidevinecdm0 (arm64): only that

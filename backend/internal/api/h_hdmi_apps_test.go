@@ -1,15 +1,21 @@
 package api
 
 import (
+	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"strataos/internal/docker"
 	"strataos/internal/hdmi"
 	"strataos/internal/store"
+	"strataos/internal/tvapps"
+	"strataos/internal/tvapps/tvappstest"
 )
 
 func rowIDs(v any) []string {
@@ -33,9 +39,9 @@ func TestTVAppsRow(t *testing.T) {
 	oldSock := hdmi.ControlSocket
 	hdmi.ControlSocket = filepath.Join(t.TempDir(), "none.sock") // no runner: no TV
 	t.Cleanup(func() { hdmi.ControlSocket = oldSock })
-	oldKodi := kodiInstalled
-	kodiInstalled = func() bool { return false }
-	t.Cleanup(func() { kodiInstalled = oldKodi })
+	oldNative := nativeInstalled
+	nativeInstalled = func(string) bool { return false }
+	t.Cleanup(func() { nativeInstalled = oldNative })
 	// Jellyfin from the NAS Store, on port 8097.
 	st := filepath.Join(docker.StacksDir, "jellyfin")
 	os.MkdirAll(st, 0o755)
@@ -158,5 +164,133 @@ func TestWidevineUpdateURL(t *testing.T) {
 	os.WriteFile(filepath.Join(s.dataDir, "widevine.update-url"), []byte("http://192.0.2.1/update\n"), 0o600)
 	if u := s.widevineUpdateURL(); !strings.HasPrefix(u, "https://update.googleapis.com") {
 		t.Errorf("plain http elsewhere accepted: %q", u)
+	}
+}
+
+// The app list updates itself (signed), an app that leaves it keeps
+// working in the row until removed, the store's order follows the NAS's
+// country.
+func TestTVCatalogUpdate(t *testing.T) {
+	s := newTestServer(t)
+	s.hdmiRoutes()
+	addTestUsers(s)
+	prev := docker.StacksDir
+	docker.StacksDir = t.TempDir()
+	t.Cleanup(func() { docker.StacksDir = prev })
+	oldSock := hdmi.ControlSocket
+	hdmi.ControlSocket = filepath.Join(t.TempDir(), "none.sock")
+	t.Cleanup(func() { hdmi.ControlSocket = oldSock })
+	oldCountry := tvCountry
+	tvCountry = func() string { return "FR" }
+	t.Cleanup(func() { tvCountry = oldCountry })
+	tvLastAsk = time.Time{}
+	key := tvappstest.NewKey()
+	kr := filepath.Join(t.TempDir(), "archive.gpg")
+	os.WriteFile(kr, key.Keyring(), 0o644)
+	oldKR, oldURL := tvapps.Keyring, tvapps.UpdateURL
+	t.Cleanup(func() { tvapps.Keyring, tvapps.UpdateURL = oldKR, oldURL })
+	tvapps.Keyring = kr
+	var data, sig []byte
+	hits := 0
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits++
+		switch r.URL.Path {
+		case "/tv/catalog.json":
+			w.Write(data)
+		case "/tv/catalog.json.asc":
+			if sig == nil {
+				http.NotFound(w, r)
+				return
+			}
+			w.Write(sig)
+		}
+	}))
+	defer site.Close()
+	tvapps.UpdateURL = site.URL + "/tv/catalog.json"
+	_ = s.store.Update(func(st *store.State) error {
+		st.HDMI.Account = "tv"
+		return nil
+	})
+	admin, tv := albumClient(t, s, "admin", "admin"), albumClient(t, s, "tv", "user")
+
+	code, out := admin.do("GET", "/api/system/hdmi/apps", nil)
+	up, _ := out["updates"].(map[string]any)
+	if code != http.StatusOK || up["auto"] != true || up["source"] != "builtin" || up["version"].(float64) != float64(tvapps.Builtin().Version) {
+		t.Fatalf("updates: %d %v", code, up)
+	}
+	// The store: French services first, other countries last.
+	_, out = tv.do("GET", "/api/tv/apps", nil)
+	cat, _ := out["catalog"].([]any)
+	first, _ := cat[0].(map[string]any)
+	lastApp, _ := cat[len(cat)-1].(map[string]any)
+	if first["group"] != "films" || first["other"] != false || lastApp["other"] != true {
+		t.Errorf("order: first %v, last %v", first["id"], lastApp["id"])
+	}
+	ids := rowIDs(out["catalog"])
+	if !(slices.Index(ids, "canalplus") < slices.Index(ids, "netflix") && slices.Index(ids, "netflix") < slices.Index(ids, "iplayer")) {
+		t.Errorf("French order: %v", ids[:12])
+	}
+	body := map[string]any{"row": []map[string]any{{"id": "youtube"}, {"id": "arte"}}}
+	if code, out := admin.do("PUT", "/api/system/hdmi/apps", body); code != http.StatusOK {
+		t.Fatalf("save: %d %v", code, out)
+	}
+	// Unsigned: refused, said.
+	c := *tvapps.Builtin()
+	c.Version++
+	c.Apps = slices.DeleteFunc(slices.Clone(c.Apps), func(a tvapps.App) bool { return a.ID == "arte" })
+	data, _ = json.Marshal(c)
+	code, out = tv.do("POST", "/api/tv/apps/check", nil)
+	if code != http.StatusOK || out["updated"] != false || !strings.Contains(out["error"].(string), "signature") {
+		t.Fatalf("unsigned: %d %v", code, out)
+	}
+	// Asked again within a minute: no new download.
+	before := hits
+	tv.do("POST", "/api/tv/apps/check", nil)
+	if hits != before {
+		t.Error("checked twice in a minute")
+	}
+	// Signed: used.
+	sig = key.Sign(data, true)
+	tvLastAsk = time.Time{}
+	code, out = tv.do("POST", "/api/tv/apps/check", nil)
+	if code != http.StatusOK || out["updated"] != true || out["version"].(float64) != float64(c.Version) {
+		t.Fatalf("signed: %d %v", code, out)
+	}
+	_, out = tv.do("GET", "/api/tv/apps", nil)
+	if slices.Contains(rowIDs(out["catalog"]), "arte") {
+		t.Error("arte left the catalog")
+	}
+	row, _ := out["row"].([]any)
+	arte, _ := row[1].(map[string]any)
+	if arte["id"] != "arte" || arte["removed"] != true {
+		t.Errorf("arte stays in the row, marked: %v", arte)
+	}
+	if code, out := admin.do("GET", "/api/system/hdmi/apps/arte/command", nil); code != http.StatusOK || out["url"] != "https://www.arte.tv" {
+		t.Errorf("arte keeps working: %d %v", code, out)
+	}
+	// It can be saved again in the row, not added anew.
+	if code, out := admin.do("PUT", "/api/system/hdmi/apps", body); code != http.StatusOK {
+		t.Errorf("saving the row with a removed app: %d %v", code, out)
+	}
+	if err := s.tvRowEdit("remove", "arte", ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.tvRowEdit("add", "arte", "tv"); err == nil {
+		t.Error("a removed app added again")
+	}
+	if code, _ := admin.do("GET", "/api/system/hdmi/apps/arte/command", nil); code != http.StatusNotFound {
+		t.Errorf("arte removed from the row: %d", code)
+	}
+	// The setting.
+	if code, _ := admin.do("PUT", "/api/system/hdmi/apps", map[string]any{"autoUpdate": false}); code != http.StatusOK {
+		t.Fatal("autoUpdate")
+	}
+	_, out = admin.do("GET", "/api/system/hdmi/apps", nil)
+	up, _ = out["updates"].(map[string]any)
+	if up["auto"] != false || up["source"] != "downloaded" || up["updated"] == nil {
+		t.Errorf("updates after: %v", up)
+	}
+	if !s.hdmiSettings().Apps.NoCatalogUpdate {
+		t.Error("not saved")
 	}
 }

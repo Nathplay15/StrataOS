@@ -468,6 +468,13 @@ func (k *kiosk) androidSession(a account, xdg, pkg string) {
 			_ = os.Remove(p)
 		}
 	}
+	// F-Droid updates its apps by itself (once; the user may change it).
+	if _, err := os.Stat(waydroid.FDroidMarker()); err != nil {
+		if runQuiet(nil, waydroid.FDroidAutoUpdateArgs()) == nil {
+			_ = os.WriteFile(waydroid.FDroidMarker(), nil, 0o644)
+			slog.Info("hdmi: F-Droid's automatic updates turned on")
+		}
+	}
 	if out, err := run([]string{"waydroid", "app", "list"}); err == nil {
 		_ = os.MkdirAll(waydroid.DataDir, 0o755)
 		_ = os.WriteFile(waydroid.AppsFile(), []byte(out), 0o644)

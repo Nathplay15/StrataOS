@@ -28,6 +28,9 @@ type HDMIApps struct {
 	Row []HDMIApp `json:"row,omitempty"`
 	// Android: the Android apps (Waydroid, experimental) are turned on.
 	Android bool `json:"android,omitempty"`
+	// NoCatalogUpdate: the list of apps is not updated automatically (it is
+	// by default, from the StrataOS website, signed).
+	NoCatalogUpdate bool `json:"noCatalogUpdate,omitempty"`
 }
 
 // HDMIApp is one app of the row, in order.

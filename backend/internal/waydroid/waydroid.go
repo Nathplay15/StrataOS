@@ -272,3 +272,36 @@ func SavedApps() []App {
 	}
 	return apps
 }
+
+// fdroidScript turns on F-Droid's automatic updates ("updateAutoDownload":
+// updates are downloaded and installed by themselves) unless F-Droid's
+// preferences already say something about it: run once, as root inside
+// Android, when F-Droid is installed. Exit status 3: F-Droid is not there
+// yet.
+const fdroidScript = `d=/data/data/org.fdroid.fdroid
+[ -d "$d" ] || exit 3
+f=$d/shared_prefs/org.fdroid.fdroid_preferences.xml
+am force-stop org.fdroid.fdroid
+u=$(stat -c %u "$d")
+mkdir -p "$d/shared_prefs"
+if [ -f "$f" ]; then
+  grep -q '"updateAutoDownload"' "$f" && exit 0
+  sed -i 's#</map>#    <boolean name="updateAutoDownload" value="true" />\n</map>#' "$f"
+else
+  printf '%s\n' "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>" '<map>' '    <boolean name="updateAutoDownload" value="true" />' '</map>' > "$f"
+fi
+chown "$u:$u" "$d/shared_prefs" "$f"
+chmod 771 "$d/shared_prefs"
+chmod 660 "$f"
+restorecon -R "$d/shared_prefs" 2>/dev/null
+exit 0`
+
+// FDroidAutoUpdateArgs is the command (as root) that turns on F-Droid's
+// automatic updates.
+func FDroidAutoUpdateArgs() []string {
+	return []string{"waydroid", "shell", "--", "sh", "-c", fdroidScript}
+}
+
+// FDroidMarker exists once F-Droid's automatic updates were turned on (the
+// user may then change them in F-Droid: StrataOS does not again).
+func FDroidMarker() string { return filepath.Join(DataDir, ".fdroid-autoupdate") }

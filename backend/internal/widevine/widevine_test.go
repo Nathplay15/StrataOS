@@ -172,3 +172,70 @@ func TestOffline(t *testing.T) {
 		t.Error("platforms")
 	}
 }
+
+// The weekly check: a newer CDM from the (fake) update service replaces the
+// installed one, checked like the first download; the same or an older
+// one changes nothing; a bad file keeps the old one.
+func TestUpdate(t *testing.T) {
+	root := t.TempDir()
+	Dir, ChromiumDir = filepath.Join(root, "widevine"), filepath.Join(root, "chromium")
+	t.Cleanup(func() { Dir, ChromiumDir = "/usr/local/lib/strata/widevine", "/usr/lib/chromium" })
+	crx := func(v string) []byte {
+		return fakeCRX(t, map[string][]byte{
+			"manifest.json": []byte(`{"version":"` + v + `"}`),
+			"_platform_specific/linux_x64/libwidevinecdm.so": fakeELF(62),
+		})
+	}
+	version := "4.10.3112.0"
+	pkg := crx(version)
+	announced := ""
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/update":
+			h := announced
+			if h == "" {
+				h = sum(pkg)
+			}
+			fmt.Fprint(w, strings.Replace(update("http://"+r.Host+"/dl/", "cdm.crx3", h, len(pkg)), "4.10.3112.0", version, 1))
+		case "/dl/cdm.crx3":
+			w.Write(pkg)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	step := func(string, ...any) {}
+	if _, _, err := Update(t.Context(), srv.Client(), srv.URL+"/update", step); err == nil {
+		t.Fatal("update without protected video turned on")
+	}
+	if _, err := InstallGoogle(t.Context(), srv.Client(), srv.URL+"/update", step); err != nil {
+		t.Fatal(err)
+	}
+	// The same version: nothing to do.
+	if v, done, err := Update(t.Context(), srv.Client(), srv.URL+"/update", step); err != nil || done || v != "4.10.3112.0" {
+		t.Fatalf("same version: %q %v %v", v, done, err)
+	}
+	// An older one: never downgraded.
+	version, pkg = "4.9.0.0", crx("4.9.0.0")
+	if _, done, err := Update(t.Context(), srv.Client(), srv.URL+"/update", step); err != nil || done || Installed() != "4.10.3112.0" {
+		t.Fatalf("older: %v %v %s", done, err, Installed())
+	}
+	// A newer one whose file does not match: the old one stays.
+	version, pkg, announced = "4.10.3200.0", crx("4.10.3200.0"), strings.Repeat("0", 64)
+	if _, done, err := Update(t.Context(), srv.Client(), srv.URL+"/update", step); err == nil || done || Installed() != "4.10.3112.0" {
+		t.Fatalf("bad newer file: %v %v %s", done, err, Installed())
+	}
+	// A newer good one: installed in place.
+	announced = ""
+	if v, done, err := Update(t.Context(), srv.Client(), srv.URL+"/update", step); err != nil || !done || v != "4.10.3200.0" || Installed() != "4.10.3200.0" {
+		t.Fatalf("newer: %q %v %v %s", v, done, err, Installed())
+	}
+	for a, b := range map[string]string{"4.10.3200.0": "4.10.3112.0", "4.11": "4.10.9999.9", "10.0.0.0": "9.9.9.9"} {
+		if !Newer(a, b) || Newer(b, a) {
+			t.Errorf("Newer(%s, %s)", a, b)
+		}
+	}
+	if Newer("4.10.3112.0", "4.10.3112.0") {
+		t.Error("same version is not newer")
+	}
+}

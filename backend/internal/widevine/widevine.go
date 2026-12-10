@@ -35,6 +35,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -337,6 +338,50 @@ func InstallGoogle(ctx context.Context, client *http.Client, endpoint string, lo
 	if err != nil {
 		return "", err
 	}
+	return installRelease(ctx, client, rel, log)
+}
+
+// Newer reports whether version a is newer than b (dotted numbers).
+func Newer(a, b string) bool {
+	pa, pb := strings.Split(a, "."), strings.Split(b, ".")
+	for i := 0; i < len(pa) || i < len(pb); i++ {
+		var x, y int
+		if i < len(pa) {
+			x, _ = strconv.Atoi(pa[i])
+		}
+		if i < len(pb) {
+			y, _ = strconv.Atoi(pb[i])
+		}
+		if x != y {
+			return x > y
+		}
+	}
+	return false
+}
+
+// Update checks Google's update service for a newer CDM than the one
+// installed (amd64) and installs it in place, checked like the first
+// download (size, SHA-256, ELF library of this machine). It returns the
+// current version (Google's) and whether it was installed now.
+func Update(ctx context.Context, client *http.Client, endpoint string, log Step) (string, bool, error) {
+	cur := Installed()
+	if cur == "" {
+		return "", false, errors.New("protected video is not turned on")
+	}
+	rel, err := Query(ctx, client, endpoint)
+	if err != nil {
+		return "", false, err
+	}
+	if !Newer(rel.Version, cur) {
+		return rel.Version, false, nil
+	}
+	log("Widevine %s replaces %s", rel.Version, cur)
+	v, err := installRelease(ctx, client, rel, log)
+	return v, err == nil, err
+}
+
+// installRelease downloads and installs a release named by the updater.
+func installRelease(ctx context.Context, client *http.Client, rel *Release, log Step) (string, error) {
 	log("Downloading Widevine %s (%d MB) from %s", rel.Version, (rel.Size+(1<<20)-1)>>20, hostOf(rel.URL))
 	if err := os.MkdirAll(Dir, 0o755); err != nil {
 		return "", err
