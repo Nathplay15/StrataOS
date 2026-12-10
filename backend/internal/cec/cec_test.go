@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 )
 
 // fakeRun records the commands and answers the physical address query.
@@ -130,5 +131,35 @@ func TestDevices(t *testing.T) {
 	}
 	if d := Devices(); len(d) != 2 || filepath.Base(d[0]) != "cec0" {
 		t.Errorf("devices: %v", d)
+	}
+}
+
+// Back held down: the TV resends the press; after LongPress it becomes
+// Home once (most remotes do not forward their Home key). Arrows held
+// down repeat; a release starts a new press.
+func TestMonitorLongPress(t *testing.T) {
+	t0 := time.Date(2026, 12, 10, 20, 0, 0, 0, time.UTC)
+	ticks := []time.Duration{0, 500 * time.Millisecond, 1000 * time.Millisecond, 1600 * time.Millisecond, 2100 * time.Millisecond, // back held
+		2200 * time.Millisecond, 2300 * time.Millisecond, // up, up (held)
+		3000 * time.Millisecond, 3200 * time.Millisecond} // back, released, back
+	i := 0
+	old := now
+	now = func() time.Time { d := ticks[i]; i++; return t0.Add(d) }
+	t.Cleanup(func() { now = old })
+	press := func(cmd string) string {
+		return "Received from TV to Playback Device 1 (0 to 4): USER_CONTROL_PRESSED (0x44):\n\tui-cmd: " + cmd
+	}
+	rel := "Received from TV to Playback Device 1 (0 to 4): USER_CONTROL_RELEASED (0x45)"
+	out := strings.Join([]string{
+		press("exit (0x0d)"), press("exit (0x0d)"), press("exit (0x0d)"), press("exit (0x0d)"), press("exit (0x0d)"), rel,
+		press("up (0x01)"), press("up (0x01)"), rel,
+		press("exit (0x0d)"), rel, press("exit (0x0d)"), rel,
+	}, "\n")
+	var got []string
+	if err := Monitor(strings.NewReader(out), func(k string) { got = append(got, k) }); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"back", "home", "up", "up", "back", "back"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("keys %v, want %v", got, want)
 	}
 }

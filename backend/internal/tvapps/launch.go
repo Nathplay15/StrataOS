@@ -1,0 +1,166 @@
+package tvapps
+
+import (
+	"encoding/json"
+	"errors"
+	"path/filepath"
+	"strconv"
+	"strings"
+)
+
+// Launch is what the HDMI runner is asked to start (sent by the daemon on
+// its control socket, see hdmi.Control).
+type Launch struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Kind string `json:"kind"`
+	URL  string `json:"url,omitempty"`
+	// UserAgent replaces the browser's.
+	UserAgent string `json:"userAgent,omitempty"`
+	// Command of a native app.
+	Command string `json:"command,omitempty"`
+	// Package of an Android app ("" = the Android home screen).
+	Package string `json:"package,omitempty"`
+	// Widevine: the CDM folder given to Chromium ("" without protected video).
+	Widevine string `json:"widevine,omitempty"`
+}
+
+// Check refuses a launch request that could not come from the catalog
+// (the runner checks again what reaches a command line).
+func (l *Launch) Check() error {
+	if !idRe.MatchString(l.ID) && AndroidPackage(l.ID) == "" {
+		return errors.New("invalid app")
+	}
+	switch l.Kind {
+	case KindWeb, KindServer:
+		if checkURL(l.URL, l.Kind == KindServer) != nil {
+			return errors.New("invalid app address")
+		}
+	case KindNative:
+		if !cmdRe.MatchString(l.Command) {
+			return errors.New("invalid app command")
+		}
+	case KindAndroid:
+		if l.Package != "" && !androidPkgRe.MatchString(l.Package) {
+			return errors.New("invalid Android package")
+		}
+	default:
+		return errors.New("invalid app kind")
+	}
+	if strings.ContainsAny(l.UserAgent, "\r\n\x00\"") || len(l.UserAgent) > 300 {
+		return errors.New("invalid user agent")
+	}
+	if l.Widevine != "" && (!filepath.IsAbs(l.Widevine) || strings.ContainsAny(l.Widevine, "\r\n\x00\"")) {
+		return errors.New("invalid Widevine folder")
+	}
+	return nil
+}
+
+// ProfileDir is the private browser profile of a service: each service
+// keeps its own sign-in, across restarts, in the kiosk account's home.
+func ProfileDir(home, id string) string {
+	return filepath.Join(home, "apps", strings.ReplaceAll(id, ":", "_"))
+}
+
+// Command is a program started for an app: its arguments, and files to
+// write in the profile first (relative to it).
+type Command struct {
+	Args  []string          `json:"args"`
+	Files map[string]string `json:"files,omitempty"`
+}
+
+// IsFirefox reports whether the browser is Firefox (else Chromium-like).
+func IsFirefox(browser string) bool { return strings.Contains(filepath.Base(browser), "firefox") }
+
+// BrowserCommand builds the command of a web app or media server: the
+// kiosk browser, full screen, its own profile per service, no secret on
+// the command line (it is readable by everyone). The certificate checks
+// stay on: these are real sites.
+func BrowserCommand(browser, home string, l Launch) Command {
+	profile := ProfileDir(home, l.ID)
+	if IsFirefox(browser) {
+		// Firefox: preferences in the profile's user.js; it downloads its
+		// own Widevine from Google when protected video is turned on.
+		var prefs []string
+		if l.UserAgent != "" {
+			ua, _ := json.Marshal(l.UserAgent)
+			prefs = append(prefs, `user_pref("general.useragent.override", `+string(ua)+`);`)
+		}
+		drm := strconv.FormatBool(l.Widevine != "")
+		prefs = append(prefs,
+			`user_pref("media.eme.enabled", `+drm+`);`,
+			`user_pref("media.gmp-widevinecdm.enabled", `+drm+`);`,
+			`user_pref("media.gmp-widevinecdm.visible", `+drm+`);`,
+			`user_pref("media.autoplay.default", 0);`,
+			`user_pref("browser.shell.checkDefaultBrowser", false);`,
+			`user_pref("browser.sessionstore.resume_from_crash", false);`)
+		return Command{Args: []string{browser, "--kiosk", "--new-instance", "--profile", profile, l.URL},
+			Files: map[string]string{"user.js": strings.Join(prefs, "\n") + "\n"}}
+	}
+	args := []string{browser, "--kiosk", "--no-first-run", "--no-default-browser-check", "--disable-infobars",
+		"--noerrdialogs", "--disable-session-crashed-bubble", "--password-store=basic",
+		"--autoplay-policy=no-user-gesture-required", "--user-data-dir=" + profile}
+	if l.UserAgent != "" {
+		args = append(args, "--user-agent="+l.UserAgent)
+	}
+	args = append(args, l.URL)
+	cmd := Command{Args: args}
+	if l.Widevine != "" {
+		// Chromium loads a Widevine CDM installed "by the component
+		// updater" from the folder this file names, in the profile.
+		hint, _ := json.Marshal(map[string]string{"Path": l.Widevine})
+		cmd.Files = map[string]string{"WidevineCdm/latest-component-updated-widevine-cdm": string(hint)}
+	}
+	return cmd
+}
+
+// NativeCommand builds the command of a native app (Kodi: full screen,
+// standalone, without a window manager).
+func NativeCommand(l Launch) Command {
+	if l.Command == "kodi" {
+		return Command{Args: []string{"kodi", "--standalone", "-fs"}}
+	}
+	return Command{Args: []string{l.Command}}
+}
+
+// Keys: the remote's keys inside an app, as X keysyms sent with xdotool
+// (browser apps), Kodi's own keyboard map, or Android key codes. "home"
+// is never sent: it brings the TV menu back.
+var (
+	browserKeys = map[string]string{
+		"up": "Up", "down": "Down", "left": "Left", "right": "Right", "ok": "Return", "back": "Escape",
+		"play": "XF86AudioPlay", "pause": "XF86AudioPause", "playpause": "XF86AudioPlay", "stop": "XF86AudioStop",
+		"next": "XF86AudioNext", "prev": "XF86AudioPrev", "rewind": "XF86AudioRewind", "forward": "XF86AudioForward",
+	}
+	// Kodi's keyboard: Backspace is Back (Escape goes to the previous
+	// menu), space play/pause, x stop, . and , next/previous, r/f seek.
+	kodiKeys = map[string]string{
+		"up": "Up", "down": "Down", "left": "Left", "right": "Right", "ok": "Return", "back": "BackSpace",
+		"play": "p", "pause": "space", "playpause": "space", "stop": "x",
+		"next": "period", "prev": "comma", "rewind": "r", "forward": "f",
+	}
+	// Android KeyEvent codes.
+	androidKeys = map[string]string{
+		"up": "19", "down": "20", "left": "21", "right": "22", "ok": "23", "back": "4",
+		"play": "126", "pause": "127", "playpause": "85", "stop": "86",
+		"next": "87", "prev": "88", "rewind": "89", "forward": "90",
+	}
+)
+
+// Key returns what a remote key becomes inside an app of this kind ("" when
+// it is not sent).
+func Key(kind, key string) string {
+	if len(key) == 1 && key[0] >= '0' && key[0] <= '9' {
+		if kind == KindAndroid {
+			return strconv.Itoa(7 + int(key[0]-'0')) // KEYCODE_0 = 7
+		}
+		return key
+	}
+	switch kind {
+	case KindNative:
+		return kodiKeys[key]
+	case KindAndroid:
+		return androidKeys[key]
+	}
+	return browserKeys[key]
+}

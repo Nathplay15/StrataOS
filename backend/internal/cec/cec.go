@@ -166,19 +166,35 @@ func Key(code byte) string { return keys[code] }
 
 var uiCmdRe = regexp.MustCompile(`ui-cmd:.*\(0x([0-9a-fA-F]{1,2})\)`)
 
+// LongPress is how long Back is held before it becomes Home: most TV
+// remotes do not forward their Home key over HDMI-CEC, so holding Back
+// always brings the TV menu back, even from inside an app.
+const LongPress = 1500 * time.Millisecond
+
+// now is the clock of Monitor (a variable for tests).
+var now = time.Now
+
 // Monitor reads the output of "cec-ctl --monitor" and calls key for each
 // remote key pressed (USER_CONTROL_PRESSED, whose next line holds
-// "ui-cmd: <name> (0x<code>)"). Key releases and other messages are ignored.
+// "ui-cmd: <name> (0x<code>)"). A key held down repeats (the TV resends
+// the press until USER_CONTROL_RELEASED), except Back: held LongPress, it
+// sends "home" once. Other messages are ignored.
 func Monitor(r io.Reader, key func(string)) error {
 	sc := bufio.NewScanner(r)
 	pressed := false
+	h := &held{}
 	for sc.Scan() {
 		l := sc.Text()
+		if strings.Contains(l, "USER_CONTROL_RELEASED") {
+			h.released = true
+			pressed = false
+			continue
+		}
 		if strings.Contains(l, "USER_CONTROL_PRESSED") {
 			pressed = true
 			// Some versions print the operand on the same line.
 			if m := uiCmdRe.FindStringSubmatch(l); m != nil {
-				emit(m[1], key)
+				h.press(m[1], key)
 				pressed = false
 			}
 			continue
@@ -187,7 +203,7 @@ func Monitor(r io.Reader, key func(string)) error {
 			continue
 		}
 		if m := uiCmdRe.FindStringSubmatch(l); m != nil {
-			emit(m[1], key)
+			h.press(m[1], key)
 			pressed = false
 			continue
 		}
@@ -199,14 +215,37 @@ func Monitor(r io.Reader, key func(string)) error {
 	return sc.Err()
 }
 
-func emit(hex string, key func(string)) {
+// held follows the key held down, for the long press of Back.
+type held struct {
+	code     byte
+	since    time.Time
+	released bool
+	homeSent bool
+	any      bool
+}
+
+func (h *held) press(hex string, key func(string)) {
 	n, err := strconv.ParseUint(hex, 16, 8)
 	if err != nil {
 		return
 	}
-	if k := Key(byte(n)); k != "" {
-		key(k)
+	code, t := byte(n), now()
+	k := Key(code)
+	repeat := h.any && code == h.code && !h.released
+	if !repeat {
+		h.code, h.since, h.released, h.homeSent, h.any = code, t, false, false, true
 	}
+	if k == "" {
+		return
+	}
+	if repeat && k == "back" {
+		if !h.homeSent && t.Sub(h.since) >= LongPress {
+			h.homeSent = true
+			key("home")
+		}
+		return
+	}
+	key(k)
 }
 
 // Listen runs "cec-ctl --monitor" on dev until ctx ends and calls key for

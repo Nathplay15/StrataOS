@@ -1,0 +1,22 @@
+{
+ "version": 1,
+ "apps": [
+  {"id": "youtube", "name": "YouTube", "kind": "web", "url": "https://www.youtube.com/tv",
+   "userAgent": "Mozilla/5.0 (SMART-TV; Linux; Tizen 6.0) AppleWebKit/537.36 (KHTML, like Gecko) Version/6.0 TV Safari/537.36",
+   "color": "#FF0000", "text": "#FFFFFF"},
+  {"id": "netflix", "name": "Netflix", "kind": "web", "url": "https://www.netflix.com/browse", "drm": true, "color": "#000000", "text": "#E50914"},
+  {"id": "primevideo", "name": "Prime Video", "kind": "web", "url": "https://www.primevideo.com", "drm": true, "color": "#00A8E1", "text": "#FFFFFF"},
+  {"id": "disneyplus", "name": "Disney+", "kind": "web", "url": "https://www.disneyplus.com", "drm": true, "color": "#0E1B4D", "text": "#FFFFFF"},
+  {"id": "crunchyroll", "name": "Crunchyroll", "kind": "web", "url": "https://www.crunchyroll.com", "drm": true, "color": "#F47521", "text": "#FFFFFF"},
+  {"id": "twitch", "name": "Twitch", "kind": "web", "url": "https://www.twitch.tv", "color": "#9146FF", "text": "#FFFFFF"},
+  {"id": "arte", "name": "Arte", "kind": "web", "url": "https://www.arte.tv", "countries": ["FR", "DE", "BE", "CH", "AT", "LU"], "color": "#FA481C", "text": "#FFFFFF"},
+  {"id": "francetv", "name": "France.tv", "kind": "web", "url": "https://www.france.tv", "drm": true, "countries": ["FR"], "color": "#1A3DB5", "text": "#FFFFFF"},
+  {"id": "jellyfin", "name": "Jellyfin", "kind": "server", "store": "jellyfin", "port": 8096, "path": "/web/",
+   "userAgent": "Mozilla/5.0 (X11; Linux x86_64; SmartTV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+   "color": "#101B2D", "text": "#AA5CC3"},
+  {"id": "plex", "name": "Plex", "kind": "server", "store": "plex", "port": 32400, "path": "/web/", "url": "https://app.plex.tv/desktop/", "color": "#1F1F1F", "text": "#E5A00D"},
+  {"id": "emby", "name": "Emby", "kind": "server", "store": "emby", "port": 8096, "path": "/web/index.html", "color": "#52B54B", "text": "#FFFFFF"},
+  {"id": "kodi", "name": "Kodi", "kind": "native", "command": "kodi", "color": "#17B2E7", "text": "#FFFFFF"},
+  {"id": "android", "name": "Android", "kind": "android", "color": "#3DDC84", "text": "#062B12"}
+ ]
+}
