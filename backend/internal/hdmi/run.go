@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"strataos/internal/sys"
+	"strataos/internal/tvapps"
 )
 
 // Run keeps a kiosk browser on the TV plugged to the HDMI output
@@ -34,21 +35,40 @@ func Run(dataDir string) error {
 	k := &kiosk{token: tok}
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, syscall.SIGTERM, syscall.SIGINT)
+	// The daemon's orders: start an app, keys into it, Home.
+	orders := make(chan order)
+	if l, err := listen(orders); err != nil {
+		slog.Warn("hdmi: no control socket: the TV apps cannot start", "err", err)
+	} else {
+		defer l.Close()
+	}
 	for {
 		d, ok := Connected()
-		if ok && k.browser == nil {
+		if ok && k.browser == nil && !k.android {
 			k.start(d)
 		}
-		if !ok && (k.browser != nil || k.xorg != nil) {
+		if !ok && (k.browser != nil || k.xorg != nil || k.android) {
 			slog.Info("hdmi: display disconnected, stopping the kiosk")
+			k.home()
 			k.stop()
 		}
 		select {
 		case <-sig:
+			k.home()
 			k.stop()
 			return nil
 		case <-k.exited:
 			k.browser = nil
+		case <-k.appEnd:
+			// The app quit by itself (Kodi's Exit): back to the menu.
+			if k.android {
+				k.stopAndroid()
+			} else {
+				slog.Info("hdmi: app closed, back to the TV menu")
+				k.app, k.appInfo, k.appEnd = nil, nil, nil
+			}
+		case o := <-orders:
+			o.reply <- k.handle(o.req)
 		case <-time.After(5 * time.Second):
 		}
 	}
@@ -62,6 +82,16 @@ type kiosk struct {
 	xorgEnd chan struct{}
 	display string
 	xauth   string
+
+	// The app shown in place of the menu (nil: the menu).
+	app     *exec.Cmd
+	appEnd  chan struct{}
+	appInfo *tvapps.Launch
+	// Android (Waydroid): Xorg and the menu are stopped while it runs.
+	android       bool
+	seatd         *exec.Cmd
+	seatdEnd      chan struct{}
+	warnedXdotool bool
 }
 
 func (k *kiosk) start(d Display) {
