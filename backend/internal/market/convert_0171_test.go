@@ -283,3 +283,23 @@ func TestSummarize(t *testing.T) {
 		t.Fatal("empty")
 	}
 }
+
+// An old Portainer container template: protocols in capitals, a ":ro" bind,
+// a variable listed twice, a description on several lines.
+func TestPortainerOldContainer(t *testing.T) {
+	in := `{"version":"2","templates":[{"type":1,"title":"Old","name":"old","description":"Line one.\nLine two.","image":"traefik/whoami:v1.10",
+"ports":["8195:80/TCP","8194:53/UDP"],"volumes":[{"container":"/config","bind":"/opt/old/config:ro"}],
+"env":[{"name":"TZ","label":"Time zone","default":"UTC"},{"name":"TZ","label":"Time zone","default":"UTC"}]}]}`
+	out, err := Convert(context.Background(), []byte(in), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cat, invalid, err := Parse(out)
+	if err != nil || len(cat.Apps) != 1 || len(invalid) != 0 {
+		t.Fatalf("%v %v", err, invalid)
+	}
+	a := cat.Apps[0]
+	if !strings.Contains(a.Compose, "53/udp") || strings.Contains(a.Compose, "UDP") || !strings.Contains(a.Compose, "${WEB_PORT}:80") || a.Description != "Line one. Line two." {
+		t.Fatalf("%q\n%s", a.Description, a.Compose)
+	}
+}

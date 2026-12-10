@@ -510,6 +510,9 @@ func (t portainerTmpl) containerCompose() (string, []docker.AppVar, error) {
 	var ports []any
 	webSet := false
 	for _, p := range t.Ports {
+		if i := strings.LastIndexByte(p, '/'); i >= 0 { // "53:53/UDP" in old lists
+			p = p[:i+1] + strings.ToLower(strings.TrimSpace(p[i+1:]))
+		}
 		ps := parsePort(p)
 		if ps.Container == "" {
 			continue

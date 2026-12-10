@@ -278,7 +278,13 @@ func storageAlerts(raids []storage.RaidArray, pools []storage.ZPool, vols []volu
 			out = append(out, alert{Level: "warning", Message: fmt.Sprintf("Volume %s is not mounted", v.Name)})
 		}
 		if v.Total > 0 && float64(v.Used)/float64(v.Total)*100 > float64(fullPct) {
-			out = append(out, alert{Level: "warning", Message: fmt.Sprintf("Volume %s is %.0f%% full", v.Name, 100*float64(v.Used)/float64(v.Total)), Key: "volume-full:" + v.Name})
+			// Nearly no space left (98 %): an error, so the alert told
+			// once as a warning is told again (alert_memory.go).
+			level := "warning"
+			if float64(v.Used)/float64(v.Total)*100 >= 98 {
+				level = "error"
+			}
+			out = append(out, alert{Level: level, Message: fmt.Sprintf("Volume %s is %.0f%% full", v.Name, 100*float64(v.Used)/float64(v.Total)), Key: "volume-full:" + v.Name})
 		}
 	}
 	return out

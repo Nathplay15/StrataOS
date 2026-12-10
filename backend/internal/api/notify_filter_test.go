@@ -120,6 +120,14 @@ func TestAlertDedup(t *testing.T) {
 	if fresh = decideAlerts(mem, second, now.Add(15*time.Minute+alertGone+time.Minute), 0); len(fresh) != 1 {
 		t.Errorf("problem back: %+v", fresh)
 	}
+	// Nearly full (98 %): worse, told again once.
+	full := storageAlerts(nil, nil, []volumeSummary{vol(99)}, false, 90)
+	if fresh = decideAlerts(mem, full, now.Add(16*time.Minute+alertGone), 0); len(fresh) != 1 || fresh[0].Level != "error" {
+		t.Errorf("nearly full: %+v", fresh)
+	}
+	if fresh = decideAlerts(mem, full, now.Add(21*time.Minute+alertGone), 0); len(fresh) != 0 {
+		t.Errorf("nearly full told twice: %+v", fresh)
+	}
 	// Weak disks: growing counts are the same problem, a new kind is not.
 	k1 := weakDiskKey("/dev/sda", "S1", []string{"5 reallocated sector(s)", "high temperature (61 °C)"})
 	k2 := weakDiskKey("/dev/sda", "S1", []string{"12 reallocated sector(s)", "high temperature (63 °C)"})
