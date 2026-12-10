@@ -151,7 +151,7 @@ Done in 0.15.2 (ticked): a security and reliability release after a full review 
 
 ## 0.16 — finish what was promised, and reliability
 
-Done in 0.16.0 (ticked); the items left unticked come in a later version.
+Done in 0.16.0 (ticked); the items not finished moved to 0.17.
 
 ### Quality first
 
@@ -173,6 +173,37 @@ Done in 0.16.0 (ticked); the items left unticked come in a later version.
 - [x] **Every media on the TV.** Photos, albums and music in the TV menu, not only films and series.
 - [x] **Screen saver extras.** Weather (configurable source), the clock, and a QR code to open the phone remote.
 
+### Assistant
+
+- [x] **Local models managed in the interface.** Download, update and remove Ollama models.
+
+### Updates
+
+- [x] **Beta channel in the interface.** Choose stable or beta (the APT "testing" suite already exists) from Updates, with the restore point and rollback of every update.
+
+## 0.16.1
+
+Done in 0.16.1 (ticked), with the desktop app StrataOS Sync 0.14.0.
+
+- [x] **Pair a computer with a code.** The NAS shows a 6-digit code; no password typed on the computer.
+- [x] **Private backups by default.** The desktop app backs a computer up to a private folder that only its owner can read.
+- [x] **12-hour clock** on the TV menu and screen saver.
+- [x] **Desktop app 0.14.0.** Problems shown on the tray icon, one-click backup of the computer with restore, photo import from a phone or camera, cinema and music, the assistant, a new look.
+
+## 0.16.2
+
+- [ ] **Space on the system disk.** After each update, old kernels, downloaded packages and old logs are cleaned up safely (the running kernel and a fallback are always kept); a "System space" card shows what takes room and frees it after showing the list; automatic cleanup when the system disk or /boot is nearly full. Made for Raspberry Pi SD cards and small USB sticks.
+
+## 0.17 — the TV box
+
+### Apps on the TV
+
+- [ ] **An "Apps" row on the TV home screen**, driven by the TV remote: Netflix, Prime Video, Disney+, Crunchyroll, YouTube (TV interface), Twitch, Arte, France.tv full screen, each keeping its sign-in; the Home key always comes back to the TV menu.
+- [ ] **Jellyfin, Plex and Emby** on the TV, connected by themselves when the NAS runs them; Kodi as an option.
+- [ ] **TV app store.** Choose, order and hide the apps of the home row, per account.
+- [ ] **Protected video (Widevine)**, downloaded from Google only when the user turns it on. Browser limit: Netflix and Prime Video play at 720p at most.
+- [ ] **Android apps (experimental).** Waydroid on capable hardware (3 GB of RAM or more), with F-Droid or an APK from a NAS folder; Android only runs while used. Netflix and similar services usually refuse to run there: use their web apps.
+
 ### Network
 
 - [ ] **WiFi access point.** The NAS as a hotspot (hostapd) for connected objects, on an isolated guest network with an optional captive portal.
@@ -182,17 +213,12 @@ Done in 0.16.0 (ticked); the items left unticked come in a later version.
 
 - [ ] **Limits per account.** Tokens or cost per user and per month.
 - [ ] **Memory.** What the assistant learns about the NAS, visible and erasable by its owner.
-- [x] **Local models managed in the interface.** Download, update and remove Ollama models.
 
 ### Video surveillance
 
 - [ ] **Real local detection.** People and vehicles detected on the NAS with a local model installed from the interface, then alerts such as "someone at the door". Faces only after that, 100 % local.
 
-### Updates
-
-- [x] **Beta channel in the interface.** Choose stable or beta (the APT "testing" suite already exists) from Updates, with the restore point and rollback of every update.
-
-## 0.17 — bigger bets
+## 0.18 — bigger bets
 
 - [ ] **Desktop app on Tauri 3**, once it is stable: newer GTK bindings, and the patched copy of glib removed.
 - [ ] **The web app at the level of the Android app** on iPhone and iPad (a native iOS app needs a paid Apple developer account).
