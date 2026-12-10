@@ -46,7 +46,7 @@ func TestParseLocationForms(t *testing.T) {
 	if _, err := ParseLocation("http://github.com/a/b"); err == nil {
 		t.Error("plain http accepted")
 	}
-	if got := zipRawBase("https://github.com/IceWhaleTech/_appstore/archive/refs/heads/main.zip"); got != "https://raw.githubusercontent.com/IceWhaleTech/_appstore/main/Apps" {
+	if got := zipRawBase("https://github.com/IceWhaleTech/_appstore/archive/refs/heads/main.zip", "_appstore-main"); got != "https://raw.githubusercontent.com/IceWhaleTech/_appstore/main/Apps" {
 		t.Errorf("raw base = %q", got)
 	}
 	if got := jsdelivrToRaw("https://cdn.jsdelivr.net/gh/IceWhaleTech/CasaOS-AppStore@gh-pages/apps/x/docker-compose.yml"); got != "https://raw.githubusercontent.com/IceWhaleTech/CasaOS-AppStore/gh-pages/apps/x/docker-compose.yml" {

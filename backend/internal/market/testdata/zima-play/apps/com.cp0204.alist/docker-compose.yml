@@ -1,0 +1,28 @@
+name: alist
+services:
+  alist:
+    image: xhofe/alist:latest
+    container_name: alist
+    deploy:
+      resources:
+        reservations:
+          memory: "64M"
+    network_mode: bridge
+    ports:
+      - target: 5244
+        published: "5244"
+        protocol: tcp
+    restart: unless-stopped
+    volumes:
+      - type: bind
+        source: /DATA/AppData/alist/data
+        target: /opt/alist/data
+
+x-casaos:
+  id: com.cp0204.alist
+  icon: https://play.cuse.eu.org/apps/com.cp0204.alist/assets/icon.png
+  main: alist
+  port_map: "5244"
+  scheme: http
+  title:
+    en_US: Alist

@@ -1,0 +1,391 @@
+{
+ "version": "3",
+ "templates": [
+  {
+   "id": 1,
+   "type": 3,
+   "title": "2FAuth",
+   "name": "2fauth",
+   "description": "Web app for your two-factor authentication codes, a self-hosted stand-in for Google Authenticator: add accounts by scanning or uploading their QR codes, then copy codes from any browser. Source: https://github.com/Bubka/2FAuth",
+   "categories": [
+    "Security"
+   ],
+   "platform": "linux",
+   "logo": "https://raw.githubusercontent.com/Bubka/2FAuth/master/public/favicon_lg.png",
+   "restart_policy": "unless-stopped",
+   "env": [
+    {
+     "name": "TWOFAUTH_APP_KEY",
+     "label": "App key (required)",
+     "description": "Exactly 32 characters. Generate one with: openssl rand -hex 16. Keep it the same when you redeploy."
+    },
+    {
+     "name": "TWOFAUTH_PORT",
+     "label": "Host port for the web UI",
+     "default": "8200"
+    }
+   ],
+   "note": "Set the <b>app key</b> before you deploy (exactly 32 characters, <code>openssl rand -hex 16</code> makes one), since the stack won't start without it. Keep it the same from then on, as it signs logins and encrypts your codes if you turn on encryption. Then open <code>http://&lt;your-host&gt;:8200</code> (or whichever port you picked) and register: the first account becomes the admin. Anyone who can reach it can register after that, so once you're in, tick Disable registration under Admin panel --&gt; Authentication (the menu under your email). Scanning a QR code with the camera and passkeys both need HTTPS, so behind plain http you'll be uploading QR screenshots and signing in with a password. Everything lives in the <code>2fauth-data</code> volume, and since that's every 2FA secret you've got, back it up. Docs: <a href=\"https://docs.2fauth.app\" target=\"_blank\">docs.2fauth.app</a>",
+   "repository": {
+    "url": "https://github.com/NotAFlightRisk/portainer-templates-extras",
+    "stackfile": "apps/2fauth/compose.yml"
+   },
+   "maintainer": "https://github.com/NotAFlightRisk/portainer-templates-extras/"
+  },
+  {
+   "categories": [
+    "Productivity",
+    "Documents"
+   ],
+   "description": "Collaborative LaTeX editor you host yourself, an alternative to Overleaf. Real-time editing, a git repository per project, and a sandboxed TeX Live compiler. Source: https://github.com/trahloff/Aldine",
+   "logo": "https://raw.githubusercontent.com/trahloff/Aldine/main/brand/icon.svg",
+   "name": "aldine",
+   "note": "Open <code>http://&lt;your-host&gt;:8080</code>. The stack has two containers: the app, and a compiler that runs TeX Live on an internal network with no internet access, all Linux capabilities dropped and bounded memory and processes. The compiler image is about 2.4 GB to download, so the first deploy takes a while. There is no login by default, so anyone who can reach the port can open every project; to require accounts, edit the stack and add <code>AUTH_ENABLED: \"1\"</code> under the app service's <code>environment</code>. Docs: <a href=\"https://github.com/trahloff/Aldine/blob/main/deploy/README.md\" target=\"_blank\">deploy/README.md</a>",
+   "platform": "linux",
+   "repository": {
+    "stackfile": "docker-compose.yml",
+    "url": "https://github.com/trahloff/Aldine"
+   },
+   "restart_policy": "unless-stopped",
+   "title": "Aldine",
+   "type": 3,
+   "id": 15
+  },
+  {
+   "id": 42,
+   "type": 1,
+   "title": "Audiosilo",
+   "name": "Audiosilo",
+   "note": "Portainer App Templates by <a href='https://www.technorabilia.com' target='_blank'>Technorabilia</a>, based on data provided by <a href='https://www.linuxserver.io' target='_blank'>LinuxServer.io</a>.</p><p>Ensure to create the following volume directories on the host file system, or modify the paths in the volume mapping section under the advanced options below, as needed.</p><p>mkdir -p /srv/lsio/audiosilo/config<br>mkdir -p /srv/lsio/audiosilo/audiobooks:ro</p>",
+   "description": "[AudioSilo](https://audiosilo.app) is a self-hosted audiobook server. Point it at your audiobook folders and listen from the built-in web player or the AudioSilo apps for iOS and Android, with listening progress synced across devices.",
+   "categories": [
+    "Audiobooks",
+    "Media Servers"
+   ],
+   "platform": "linux",
+   "logo": "https://raw.githubusercontent.com/linuxserver/docker-templates/master/linuxserver.io/img/audiosilo-logo.png",
+   "image": "linuxserver/audiosilo:latest",
+   "env": [
+    {
+     "name": "PUID",
+     "label": "PUID",
+     "default": "1000",
+     "description": "Run 'id [USER]' for the owner of the host volume directories to get the UID to use here."
+    },
+    {
+     "name": "PGID",
+     "label": "PGID",
+     "default": "1000",
+     "description": "Run 'id [USER]' for the owner of the host volume directories to get the GID to use here."
+    },
+    {
+     "name": "TZ",
+     "label": "TZ",
+     "default": "Etc/UTC",
+     "description": "specify a timezone to use, see this [list](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones#List)."
+    }
+   ],
+   "ports": [
+    "8080:8080/tcp"
+   ],
+   "volumes": [
+    {
+     "container": "/config",
+     "bind": "/srv/lsio/audiosilo/config"
+    },
+    {
+     "container": "/audiobooks:ro",
+     "bind": "/srv/lsio/audiosilo/audiobooks:ro"
+    }
+   ],
+   "restart_policy": "unless-stopped",
+   "maintainer": "https://github.com/technorabilia/portainer-templates/"
+  },
+  {
+   "categories": [
+    "Tools",
+    "Authentication"
+   ],
+   "description": "Authentik is an open-source Identity Provider focused on flexibility and versatility",
+   "env": [
+    {
+     "default": "1000",
+     "label": "PUID",
+     "name": "PUID"
+    },
+    {
+     "default": "1000",
+     "label": "PGID",
+     "name": "PGID"
+    },
+    {
+     "label": "PORT",
+     "name": "PORT"
+    }
+   ],
+   "logo": "https://d33wubrfki0l68.cloudfront.net/228cc7243c167d0ad9f9adf2129d69b787129ccb/73d36/img/icon_left_brand.svg",
+   "name": "Authentik",
+   "platform": "linux",
+   "repository": {
+    "stackfile": "Template/Stack/authentik.yml",
+    "url": "https://github.com/xneo1/portainer_templates"
+   },
+   "title": "Authentik",
+   "type": 3,
+   "maintainer": "https://github.com/xneo1/portainer_templates/",
+   "id": 45
+  },
+  {
+   "categories": [
+    "Network"
+   ],
+   "description": "Self-hosted website change detection monitoring.\n\nSource: https://github.com/dgtlmoon/changedetection.io",
+   "image": "dgtlmoon/changedetection.io:latest",
+   "logo": "https://raw.githubusercontent.com/xneo1/portainer_templates/master/Images/changedetection-custom.png",
+   "name": "changedetection",
+   "platform": "linux",
+   "restart_policy": "always",
+   "title": "Change Detection",
+   "type": 1,
+   "volumes": [
+    {
+     "container": "/datastore",
+     "bind": "/portainer/Files/AppData/Config/changedetection"
+    }
+   ],
+   "maintainer": "https://github.com/xneo1/portainer_templates/",
+   "id": 90
+  },
+  {
+   "categories": [
+    "Other",
+    "VPN",
+    "Tools"
+   ],
+   "description": "This container contains OpenVPN and Deluge with a configuration where Deluge is running only when OpenVPN has an active tunnel. It bundles configuration files for many popular VPN providers to make the setup easier.",
+   "env": [
+    {
+     "default": "1001",
+     "label": "PUID",
+     "name": "PUID"
+    },
+    {
+     "default": "1001",
+     "label": "PGID",
+     "name": "PUID"
+    },
+    {
+     "default": "MULLVAD",
+     "description": "see https://github.com/sgtsquiggs/docker-deluge-openvpn",
+     "label": "OPENVPN_PROVIDER",
+     "name": "OPENVPN_PROVIDER"
+    },
+    {
+     "label": "OPENVPN_USERNAME",
+     "name": "OPENVPN_USERNAME"
+    },
+    {
+     "label": "OPENVPN_PASSWORD",
+     "name": "OPENVPN_PASSWORD"
+    }
+   ],
+   "image": "sgtsquiggs/deluge-openvpn:latest",
+   "name": "deluge-openvpn",
+   "platform": "linux",
+   "ports": [
+    "8112:8112/tcp"
+   ],
+   "restart_policy": "unless-stopped",
+   "title": "Deluge openvpn",
+   "type": 1,
+   "volumes": [
+    {
+     "container": "/etc/localtime",
+     "bind": "/etc/localtime"
+    },
+    {
+     "container": "/downloads",
+     "bind": "/portainer/Downloads"
+    },
+    {
+     "container": "/config",
+     "bind": "/portainer/Files/AppData/Config/DelugeOpenVPN/config"
+    }
+   ],
+   "maintainer": "https://github.com/SelfhostedPro/selfhosted_templates/",
+   "id": 156
+  },
+  {
+   "id": 208,
+   "type": 1,
+   "title": "Fail2ban",
+   "name": "Fail2ban",
+   "note": "Portainer App Templates by <a href='https://www.technorabilia.com' target='_blank'>Technorabilia</a>, based on data provided by <a href='https://www.linuxserver.io' target='_blank'>LinuxServer.io</a>.</p><p>Ensure to create the following volume directories on the host file system, or modify the paths in the volume mapping section under the advanced options below, as needed.</p><p>mkdir -p /srv/lsio/fail2ban/config<br>mkdir -p /srv/lsio/fail2ban/var/log:ro<br>mkdir -p /srv/lsio/fail2ban/remotelogs/airsonic:ro<br>mkdir -p /srv/lsio/fail2ban/remotelogs/apache2:ro<br>mkdir -p /srv/lsio/fail2ban/remotelogs/authelia:ro<br>mkdir -p /srv/lsio/fail2ban/remotelogs/emby:ro<br>mkdir -p /srv/lsio/fail2ban/remotelogs/filebrowser:ro<br>mkdir -p /srv/lsio/fail2ban/remotelogs/homeassistant:ro<br>mkdir -p /srv/lsio/fail2ban/remotelogs/lighttpd:ro<br>mkdir -p /srv/lsio/fail2ban/remotelogs/nextcloud:ro<br>mkdir -p /srv/lsio/fail2ban/remotelogs/nginx:ro<br>mkdir -p /srv/lsio/fail2ban/remotelogs/nzbget:ro<br>mkdir -p /srv/lsio/fail2ban/remotelogs/overseerr:ro<br>mkdir -p /srv/lsio/fail2ban/remotelogs/prowlarr:ro<br>mkdir -p /srv/lsio/fail2ban/remotelogs/radarr:ro<br>mkdir -p /srv/lsio/fail2ban/remotelogs/sabnzbd:ro<br>mkdir -p /srv/lsio/fail2ban/remotelogs/sonarr:ro<br>mkdir -p /srv/lsio/fail2ban/remotelogs/unificontroller:ro<br>mkdir -p /srv/lsio/fail2ban/remotelogs/vaultwarden:ro</p>",
+   "description": "[Fail2ban](http://www.fail2ban.org/) is a daemon to ban hosts that cause multiple authentication errors.",
+   "categories": [
+    "Network",
+    "Security"
+   ],
+   "platform": "linux",
+   "logo": "https://raw.githubusercontent.com/linuxserver/docker-templates/master/linuxserver.io/img/fail2ban-logo.png",
+   "image": "linuxserver/fail2ban:latest",
+   "network": "host",
+   "env": [
+    {
+     "name": "PUID",
+     "label": "PUID",
+     "default": "1000",
+     "description": "Run 'id [USER]' for the owner of the host volume directories to get the UID to use here."
+    },
+    {
+     "name": "PGID",
+     "label": "PGID",
+     "default": "1000",
+     "description": "Run 'id [USER]' for the owner of the host volume directories to get the GID to use here."
+    },
+    {
+     "name": "TZ",
+     "label": "TZ",
+     "default": "Etc/UTC",
+     "description": "specify a timezone to use, see this [list](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones#List)."
+    },
+    {
+     "name": "VERBOSITY",
+     "label": "VERBOSITY",
+     "default": "-vv",
+     "description": "Set the container log verbosity. Valid options are -v, -vv, -vvv, -vvvv, or leaving the value blank or not setting the variable. [OPTIONAL]"
+    }
+   ],
+   "ports": [
+    "80:80/tcp"
+   ],
+   "volumes": [
+    {
+     "container": "/config",
+     "bind": "/srv/lsio/fail2ban/config"
+    },
+    {
+     "container": "/var/log:ro",
+     "bind": "/srv/lsio/fail2ban/var/log:ro"
+    },
+    {
+     "container": "/remotelogs/airsonic:ro",
+     "bind": "/srv/lsio/fail2ban/remotelogs/airsonic:ro"
+    },
+    {
+     "container": "/remotelogs/apache2:ro",
+     "bind": "/srv/lsio/fail2ban/remotelogs/apache2:ro"
+    },
+    {
+     "container": "/remotelogs/authelia:ro",
+     "bind": "/srv/lsio/fail2ban/remotelogs/authelia:ro"
+    },
+    {
+     "container": "/remotelogs/emby:ro",
+     "bind": "/srv/lsio/fail2ban/remotelogs/emby:ro"
+    },
+    {
+     "container": "/remotelogs/filebrowser:ro",
+     "bind": "/srv/lsio/fail2ban/remotelogs/filebrowser:ro"
+    },
+    {
+     "container": "/remotelogs/homeassistant:ro",
+     "bind": "/srv/lsio/fail2ban/remotelogs/homeassistant:ro"
+    },
+    {
+     "container": "/remotelogs/lighttpd:ro",
+     "bind": "/srv/lsio/fail2ban/remotelogs/lighttpd:ro"
+    },
+    {
+     "container": "/remotelogs/nextcloud:ro",
+     "bind": "/srv/lsio/fail2ban/remotelogs/nextcloud:ro"
+    },
+    {
+     "container": "/remotelogs/nginx:ro",
+     "bind": "/srv/lsio/fail2ban/remotelogs/nginx:ro"
+    },
+    {
+     "container": "/remotelogs/nzbget:ro",
+     "bind": "/srv/lsio/fail2ban/remotelogs/nzbget:ro"
+    },
+    {
+     "container": "/remotelogs/overseerr:ro",
+     "bind": "/srv/lsio/fail2ban/remotelogs/overseerr:ro"
+    },
+    {
+     "container": "/remotelogs/prowlarr:ro",
+     "bind": "/srv/lsio/fail2ban/remotelogs/prowlarr:ro"
+    },
+    {
+     "container": "/remotelogs/radarr:ro",
+     "bind": "/srv/lsio/fail2ban/remotelogs/radarr:ro"
+    },
+    {
+     "container": "/remotelogs/sabnzbd:ro",
+     "bind": "/srv/lsio/fail2ban/remotelogs/sabnzbd:ro"
+    },
+    {
+     "container": "/remotelogs/sonarr:ro",
+     "bind": "/srv/lsio/fail2ban/remotelogs/sonarr:ro"
+    },
+    {
+     "container": "/remotelogs/unificontroller:ro",
+     "bind": "/srv/lsio/fail2ban/remotelogs/unificontroller:ro"
+    },
+    {
+     "container": "/remotelogs/vaultwarden:ro",
+     "bind": "/srv/lsio/fail2ban/remotelogs/vaultwarden:ro"
+    }
+   ],
+   "restart_policy": "unless-stopped",
+   "maintainer": "https://github.com/technorabilia/portainer-templates/"
+  },
+  {
+   "categories": [
+    "Web",
+    "Tools"
+   ],
+   "description": "Git with a cup of tea! Painless self-hosted all-in-one software development service, including Git hosting, code review, team collaboration, package registry and CI/CD.",
+   "env": [
+    {
+     "default": "1000",
+     "label": "PUID",
+     "name": "PUID"
+    },
+    {
+     "default": "100",
+     "label": "PGID",
+     "name": "PGID"
+    }
+   ],
+   "image": "gitea/gitea:latest",
+   "logo": "https://raw.githubusercontent.com/Qballjos/portainer_templates/master/Images/gitea.png",
+   "name": "gitea",
+   "note": "Use SQLite3 for the database unless you have an external one setup.",
+   "ports": [
+    "3000:3000/tcp",
+    "222:22/tcp"
+   ],
+   "platform": "linux",
+   "restart_policy": "unless-stopped",
+   "title": "Gitea",
+   "type": 1,
+   "volumes": [
+    {
+     "container": "/data",
+     "bind": "/portainer/Files/AppData/Config/Gitea"
+    },
+    {
+     "container": "/etc/timezone:ro",
+     "bind": " /etc/timezone"
+    },
+    {
+     "container": "/etc/localtime:ro",
+     "bind": "/etc/localtime"
+    }
+   ],
+   "maintainer": "https://github.com/Qballjos/portainer_templates/",
+   "id": 269
+  }
+ ]
+}

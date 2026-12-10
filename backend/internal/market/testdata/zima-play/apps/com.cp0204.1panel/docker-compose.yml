@@ -1,0 +1,32 @@
+name: 1panel
+services:
+  1panel:
+    container_name: 1panel
+    deploy:
+      resources:
+        reservations:
+          memory: 512M
+    environment:
+      - TZ=Asia/Shanghai
+    hostname: 1panel
+    image: moelin/1panel:latest
+    restart: unless-stopped
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /var/lib/docker/volumes:/var/lib/docker/volumes
+      - /DATA/AppData/1panel/opt:/opt # 文件存储映射
+      - /DATA/AppData/1panel/root:/root # 可选的文件存储映射
+    labels:
+      createdBy: "Apps"
+    network_mode: host
+    privileged: false
+
+x-casaos:
+  id: com.cp0204.1panel
+  main: 1panel
+  icon: https://play.cuse.eu.org/apps/com.cp0204.1panel/assets/icon.png
+  title:
+    en_US: 1Panel
+  port_map: "10086"
+  scheme: http
+  index: /entrance

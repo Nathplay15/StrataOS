@@ -20,6 +20,7 @@ import (
 	"net/netip"
 	"net/url"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -36,8 +37,12 @@ const (
 	KindZip   = "zip"   // a .zip archive of such a repository (CasaOS AppStore)
 )
 
-// MaxArchiveSize bounds a downloaded .zip archive of an app store.
-const MaxArchiveSize = 48 << 20
+// MaxArchiveSize bounds a downloaded .zip archive of an app store. It is
+// written to a temporary file, not kept in memory: the archive of the
+// official CasaOS store is about 250 MB (screenshots), and only its compose
+// files are read. GitHub archives are read with a sparse Git clone instead
+// when git is installed (a few MB).
+const MaxArchiveSize = 400 << 20
 
 // Location is a parsed source address.
 type Location struct {
@@ -134,6 +139,9 @@ type Fetched struct {
 	Sig    []byte // nil when there is none
 	SHA256 string
 	Commit string // git only
+	// SigErr: the signature next to the index could not be downloaded (an
+	// error other than "not found"); matters only for a source with a key.
+	SigErr error
 	// Converted: Index is a conversion (Portainer list, with the compose
 	// files of its stacks fetched elsewhere): a signature of the original
 	// list does not cover all of it.
@@ -193,9 +201,19 @@ func guardedClient(ctx context.Context, u *url.URL, public, lan *http.Client) *h
 }
 
 func get(ctx context.Context, u string, limit int64) ([]byte, int, error) {
+	var buf bytes.Buffer
+	_, code, err := getTo(ctx, u, limit, &buf)
+	if err != nil {
+		return nil, code, err
+	}
+	return buf.Bytes(), code, nil
+}
+
+// getTo downloads u into w, limit bytes at most; it returns the size.
+func getTo(ctx context.Context, u string, limit int64, w io.Writer) (int64, int, error) {
 	req, err := http.NewRequestWithContext(ctx, "GET", u, nil)
 	if err != nil {
-		return nil, 0, err
+		return 0, 0, err
 	}
 	req.Header.Set("User-Agent", "StrataOS-AppCenter")
 	// https: public addresses, or private ones for a source on the LAN,
@@ -207,20 +225,23 @@ func get(ctx context.Context, u string, limit int64) ([]byte, int, error) {
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		return nil, 0, err
+		return 0, 0, err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != 200 {
-		return nil, resp.StatusCode, fmt.Errorf("%s: %s", u, resp.Status)
+		return 0, resp.StatusCode, fmt.Errorf("%s: %s", u, resp.Status)
 	}
-	b, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
+	if resp.ContentLength > limit {
+		return 0, 200, fmt.Errorf("%s is too large", u)
+	}
+	n, err := io.Copy(w, io.LimitReader(resp.Body, limit+1))
 	if err != nil {
-		return nil, 200, err
+		return 0, 200, err
 	}
-	if int64(len(b)) > limit {
-		return nil, 200, fmt.Errorf("%s is too large", u)
+	if n > limit {
+		return 0, 200, fmt.Errorf("%s is too large", u)
 	}
-	return b, 200, nil
+	return n, 200, nil
 }
 
 // Fetch downloads the index of a source (and catalog.json.sig next to it,
@@ -230,7 +251,15 @@ func Fetch(ctx context.Context, l Location) (*Fetched, error) {
 	switch l.Kind {
 	case KindHTTPS:
 		index := l.URL
+		// A ZimaOS store (protocol v2) is given by its store.json, which only
+		// names it: the list of apps is index.json next to it.
+		if dir, ok := strings.CutSuffix(index, "/store.json"); ok {
+			index = dir + "/index.json"
+		}
 		b, code, err := get(ctx, index, MaxCatalogSize)
+		if err != nil && index != l.URL && (code == 404 || code == 403) {
+			return nil, errors.New("this ZimaOS store has no index.json next to its store.json")
+		}
 		// The address of a ZimaOS store (its folder, not its index.json):
 		// the index is next to it.
 		if base := strings.TrimSuffix(l.URL, "/"); !strings.HasSuffix(strings.ToLower(base), ".json") &&
@@ -243,27 +272,32 @@ func Fetch(ctx context.Context, l Location) (*Fetched, error) {
 			return nil, err
 		}
 		f.Index = b
+		// Most stores are not signed: a missing signature is normal, and an
+		// error fetching it matters only when a key was given (fetchVerified).
 		sig, code, err := get(ctx, index+".sig", 4096)
 		switch {
-		case err == nil:
+		case err == nil && !looksHTML(sig):
 			f.Sig = sig
-		case code == 404 || code == 403 || code == 410 || code == 400:
+		case err == nil, code == 404 || code == 403 || code == 410 || code == 400:
 		default:
-			return nil, fmt.Errorf("signature: %v", err)
+			f.SigErr = err
 		}
 	case KindGit:
 		if err := fetchGit(ctx, l, &f); err != nil {
 			return nil, err
 		}
 	case KindZip:
-		b, _, err := get(ctx, l.URL, MaxArchiveSize)
-		if err != nil {
-			if strings.HasSuffix(err.Error(), "is too large") {
-				return nil, fmt.Errorf("the archive is larger than %d MiB: give the address of the repository (…/name.git) instead", MaxArchiveSize>>20)
+		// The archive of a GitHub repository: a sparse clone of the same
+		// branch reads only the compose files (the archive of the official
+		// CasaOS store is 250 MB of screenshots). The archive itself when
+		// git is missing or the clone fails.
+		if gl, ok := githubArchiveRepo(l.URL); ok && sys.Has("git") {
+			if err := fetchGit(ctx, gl, &f); err == nil {
+				f.Commit = "" // the source is the archive: no commit to show
+				break
 			}
-			return nil, err
 		}
-		if f.Index, err = zipCatalog(b, l.URL); err != nil {
+		if err := fetchZip(ctx, l.URL, &f); err != nil {
 			return nil, err
 		}
 	default:
@@ -292,20 +326,35 @@ func fetchGit(ctx context.Context, l Location, f *Fetched) error {
 	} else if strings.HasPrefix(l.URL, "http://") {
 		protocols = "http"
 	}
+	// Sparse and partial: only the index, its signature and the compose
+	// files and icons of a CasaOS store are downloaded (a store repository
+	// often holds hundreds of MB of screenshots).
 	args := []string{"-c", "core.symlinks=false", "-c", "core.hooksPath=/dev/null",
-		"clone", "--quiet", "--depth", "1", "--no-tags", "--single-branch", "--no-recurse-submodules"}
+		"clone", "--quiet", "--depth", "1", "--no-tags", "--single-branch", "--no-recurse-submodules",
+		"--filter=blob:none", "--no-checkout"}
 	if l.Ref != "" {
 		args = append(args, "--branch", l.Ref)
 	}
 	args = append(args, "--", l.URL, dir)
 	env := []string{"GIT_TERMINAL_PROMPT=0", "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null", "HOME=" + tmp,
 		"GIT_ALLOW_PROTOCOL=" + protocols, "GIT_LFS_SKIP_SMUDGE=1", "GIT_ASKPASS=/bin/false", "SSH_ASKPASS=/bin/false"}
-	if _, err := sys.RunOpts(ctx, sys.Opts{Env: env, Timeout: 2 * time.Minute, Dir: tmp}, "git", args...); err != nil {
+	gitErr := func(err error) error {
 		var ce *sys.CmdError
 		if errors.As(err, &ce) {
 			return fmt.Errorf("git clone failed: %s", strings.TrimSpace(lastLine(ce.Stderr)))
 		}
 		return fmt.Errorf("git clone failed: %v", err)
+	}
+	if _, err := sys.RunOpts(ctx, sys.Opts{Env: env, Timeout: 2 * time.Minute, Dir: tmp}, "git", args...); err != nil {
+		return gitErr(err)
+	}
+	sparse := []string{"-c", "core.symlinks=false", "-c", "core.hooksPath=/dev/null", "sparse-checkout", "set", "--no-cone",
+		"/catalog.json", "/catalog.json.sig", "/templates.json", "/Apps/*/docker-compose.yml", "/Apps/*/icon.svg", "/Apps/*/icon.png", "/Apps/*/thumbnail.png"}
+	if _, err := sys.RunOpts(ctx, sys.Opts{Env: env, Timeout: 2 * time.Minute, Dir: dir}, "git", sparse...); err != nil {
+		return gitErr(err)
+	}
+	if _, err := sys.RunOpts(ctx, sys.Opts{Env: env, Timeout: 3 * time.Minute, Dir: dir}, "git", "-c", "core.symlinks=false", "-c", "core.hooksPath=/dev/null", "checkout", "--quiet"); err != nil {
+		return gitErr(err)
 	}
 	read := func(name string, limit int64) ([]byte, error) {
 		p := filepath.Join(dir, name)
@@ -322,6 +371,11 @@ func fetchGit(ctx context.Context, l Location, f *Fetched) error {
 		return os.ReadFile(p)
 	}
 	b, err := read("catalog.json", MaxCatalogSize)
+	if err != nil {
+		// The repository of a Portainer template list: its templates.json
+		// (converted by Convert, like its raw address).
+		b, err = read("templates.json", MaxCatalogSize)
+	}
 	if err != nil {
 		// No catalog.json: a CasaOS AppStore repository (Apps/<name>/
 		// docker-compose.yml) is converted into a catalog on the fly. Its
@@ -440,29 +494,125 @@ func looksHTML(b []byte) bool {
 	return len(t) > 0 && t[0] == '<'
 }
 
-// zipCatalog reads a downloaded .zip archive of an app store repository: its
-// catalog.json, or its CasaOS Apps/ folder converted, from the archive's
-// top folder (GitHub archives put everything in <repo>-<ref>/). Nothing is
-// written to disk; only regular files are read.
+// githubArchiveRepo turns the address of a GitHub archive
+// (github.com/<owner>/<repo>/archive/refs/heads/<ref>.zip, …/refs/tags/…,
+// …/archive/<ref>.zip) into its repository and branch.
+func githubArchiveRepo(u string) (Location, bool) {
+	p, err := url.Parse(u)
+	if err != nil || p.Scheme != "https" || p.Host != "github.com" {
+		return Location{}, false
+	}
+	parts := strings.Split(strings.Trim(p.Path, "/"), "/")
+	if len(parts) < 4 || parts[2] != "archive" || !strings.HasSuffix(parts[len(parts)-1], ".zip") {
+		return Location{}, false
+	}
+	ref := strings.Join(parts[3:], "/")
+	if r, ok := strings.CutPrefix(ref, "refs/heads/"); ok {
+		ref = r
+	} else if r, ok := strings.CutPrefix(ref, "refs/tags/"); ok {
+		ref = r
+	}
+	ref = strings.TrimSuffix(ref, ".zip")
+	if parts[0] == "" || parts[1] == "" || !refRe.MatchString(ref) || strings.HasPrefix(ref, "-") {
+		return Location{}, false
+	}
+	return Location{Kind: KindGit, URL: "https://github.com/" + parts[0] + "/" + parts[1] + ".git", Ref: ref}, true
+}
+
+// archiveTmpDir holds downloaded archives: on disk (/tmp is in memory on
+// Debian 13, and an archive may be hundreds of MB).
+var archiveTmpDir = "/var/tmp"
+
+// fetchZip downloads a .zip archive to a temporary file and reads its
+// catalog from it.
+func fetchZip(ctx context.Context, u string, f *Fetched) error {
+	dir := archiveTmpDir
+	if st, err := os.Stat(dir); err != nil || !st.IsDir() {
+		dir = ""
+	}
+	tmp, err := os.CreateTemp(dir, "strata-store-*.zip")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	defer tmp.Close()
+	n, _, err := getTo(ctx, u, MaxArchiveSize, tmp)
+	if err != nil {
+		if strings.HasSuffix(err.Error(), "is too large") {
+			return fmt.Errorf("the archive is larger than %d MiB: give the address of the repository (…/name.git) instead", MaxArchiveSize>>20)
+		}
+		return err
+	}
+	zr, err := zip.NewReader(tmp, n)
+	if err != nil {
+		return errors.New("the address does not give a .zip archive")
+	}
+	f.Index, err = zipCatalogFS(zr, u)
+	return err
+}
+
+// zipCatalog reads a .zip archive held in memory (tests).
 func zipCatalog(b []byte, u string) ([]byte, error) {
 	zr, err := zip.NewReader(bytes.NewReader(b), int64(len(b)))
 	if err != nil {
 		return nil, errors.New("the address does not give a .zip archive")
 	}
-	var root fs.FS = zr
-	if entries, err := fs.ReadDir(zr, "."); err == nil && len(entries) == 1 && entries[0].IsDir() {
-		if sub, err := fs.Sub(zr, entries[0].Name()); err == nil {
-			root = sub
+	return zipCatalogFS(zr, u)
+}
+
+// zipCatalogFS reads an app store archive: its catalog.json, or its CasaOS
+// Apps/ folder converted. The store may be the archive's top folder (GitHub
+// archives put everything in <repo>-<ref>/) or deeper (the archive CasaOS
+// itself downloads keeps it in build/sysroot/var/lib/casaos/appstore/…/):
+// the shallowest folder holding catalog.json or Apps/ is the store. Nothing
+// is written to disk; only regular files are read.
+func zipCatalogFS(zr *zip.Reader, u string) ([]byte, error) {
+	root := storeRoot(zr)
+	var fsys fs.FS = zr
+	if root != "." {
+		sub, err := fs.Sub(zr, root)
+		if err != nil {
+			return nil, errors.New("the archive has no catalog.json nor CasaOS Apps/ folder")
 		}
+		fsys = sub
 	}
-	if st, err := fs.Stat(root, "catalog.json"); err == nil && st.Mode().IsRegular() && st.Size() <= MaxCatalogSize {
-		return fs.ReadFile(root, "catalog.json")
+	if st, err := fs.Stat(fsys, "catalog.json"); err == nil && st.Mode().IsRegular() && st.Size() <= MaxCatalogSize {
+		return fs.ReadFile(fsys, "catalog.json")
 	}
-	cat, err := casaosCatalogFS(root, zipRepoName(u), zipRawBase(u))
+	cat, err := casaosCatalogFS(fsys, zipRepoName(u), zipRawBase(u, root))
 	if err != nil {
 		return nil, errors.New("the archive has no catalog.json nor CasaOS Apps/ folder")
 	}
 	return json.Marshal(cat)
+}
+
+// storeRoot finds the folder of the store in an archive: the shallowest one
+// with a catalog.json or an Apps/<name>/docker-compose.yml ("." for the top).
+func storeRoot(zr *zip.Reader) string {
+	best, depth := ".", -1
+	consider := func(dir string) {
+		d := 0
+		if dir != "." {
+			d = strings.Count(dir, "/") + 1
+		}
+		if depth < 0 || d < depth || d == depth && dir < best {
+			best, depth = dir, d
+		}
+	}
+	for _, f := range zr.File {
+		name := strings.TrimPrefix(path.Clean("/"+f.Name), "/")
+		if !f.Mode().IsRegular() || strings.Contains(f.Name, "..") {
+			continue
+		}
+		parts := strings.Split(name, "/")
+		switch {
+		case parts[len(parts)-1] == "catalog.json":
+			consider(path.Dir(name))
+		case len(parts) >= 3 && parts[len(parts)-1] == "docker-compose.yml" && parts[len(parts)-3] == "Apps":
+			consider(path.Dir(path.Dir(path.Dir(name))))
+		}
+	}
+	return best
 }
 
 // zipRepoName names a source from its archive address
@@ -479,22 +629,12 @@ func zipRepoName(u string) string {
 }
 
 // zipRawBase is the raw file base of the Apps folder of a GitHub archive
-// (…/archive/refs/heads/<ref>.zip or …/archive/<ref>.zip), for the icons.
-func zipRawBase(u string) string {
-	p, err := url.Parse(u)
-	if err != nil || p.Host != "github.com" {
+// (…/archive/refs/heads/<ref>.zip or …/archive/<ref>.zip), for the icons; ""
+// for other archives, or a store that is not at the top of the archive.
+func zipRawBase(u, root string) string {
+	l, ok := githubArchiveRepo(u)
+	if !ok || strings.Contains(root, "/") {
 		return ""
 	}
-	parts := strings.Split(strings.Trim(p.Path, "/"), "/")
-	if len(parts) < 4 || parts[2] != "archive" {
-		return ""
-	}
-	ref := strings.TrimSuffix(parts[len(parts)-1], ".zip")
-	if len(parts) == 6 && parts[3] == "refs" && (parts[4] == "heads" || parts[4] == "tags") {
-		ref = strings.TrimSuffix(parts[5], ".zip")
-	}
-	if !refRe.MatchString(ref) {
-		return ""
-	}
-	return "https://raw.githubusercontent.com/" + parts[0] + "/" + parts[1] + "/" + ref + "/Apps"
+	return rawBase(Location{Kind: KindGit, URL: strings.TrimSuffix(l.URL, ".git"), Ref: l.Ref})
 }

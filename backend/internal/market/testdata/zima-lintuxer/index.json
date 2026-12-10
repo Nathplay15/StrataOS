@@ -1,0 +1,71 @@
+{
+  "version": 2,
+  "updated_at": "2026-12-10T06:45:08Z",
+  "app_count": 3,
+  "base_url": "https://chicohaager.github.io/zima-appstore",
+  "apps": [
+    {
+      "id": "io.github.chicohaager.casadrop",
+      "title": "CasaDrop",
+      "tagline": "Setup token is in the log — share files with a link",
+      "category": "Productivity",
+      "categories": [
+        "productivity"
+      ],
+      "author": "Lintuxer",
+      "developer": "chicohaager",
+      "architectures": [
+        "amd64",
+        "arm64"
+      ],
+      "icon": "/apps/io.github.chicohaager.casadrop/assets/icon.png",
+      "thumbnail": "",
+      "compose_url": "/apps/io.github.chicohaager.casadrop/docker-compose.yml",
+      "meta_url": "/apps/io.github.chicohaager.casadrop/meta.json",
+      "content_hash": "783390ea",
+      "version": "2.5.5"
+    },
+    {
+      "id": "io.github.chicohaager.craftsuite",
+      "title": "Craft Suite",
+      "tagline": "Photo, video, design, office and CAD apps in your browser",
+      "category": "Productivity",
+      "categories": [
+        "productivity"
+      ],
+      "author": "Lintuxer",
+      "developer": "storytold",
+      "architectures": [
+        "amd64",
+        "arm64"
+      ],
+      "icon": "/apps/io.github.chicohaager.craftsuite/assets/icon.png",
+      "thumbnail": "/apps/io.github.chicohaager.craftsuite/assets/photocraft-demo.webp",
+      "compose_url": "/apps/io.github.chicohaager.craftsuite/docker-compose.yml",
+      "meta_url": "/apps/io.github.chicohaager.craftsuite/meta.json",
+      "content_hash": "444197ed",
+      "version": "1.0.17"
+    },
+    {
+      "id": "io.github.chicohaager.gitea",
+      "title": "Gitea",
+      "tagline": "Sign in as gitadmin — Git hosting with working Actions",
+      "category": "Developer",
+      "categories": [
+        "developer"
+      ],
+      "author": "Lintuxer",
+      "developer": "Gitea",
+      "architectures": [
+        "amd64",
+        "arm64"
+      ],
+      "icon": "/apps/io.github.chicohaager.gitea/assets/icon.png",
+      "thumbnail": "",
+      "compose_url": "/apps/io.github.chicohaager.gitea/docker-compose.yml",
+      "meta_url": "/apps/io.github.chicohaager.gitea/meta.json",
+      "content_hash": "a0df3834",
+      "version": "1.27.3"
+    }
+  ]
+}

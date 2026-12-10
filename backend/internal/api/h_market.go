@@ -136,10 +136,12 @@ type sourceView struct {
 	Trust   string           `json:"trust"` // signed | pinned
 	Apps    int              `json:"apps"`
 	Invalid []market.Invalid `json:"invalid"`
+	// Rejected: the apps left out, grouped by reason in plain words.
+	Rejected []market.RejectGroup `json:"rejected"`
 }
 
 func (s *Server) viewSource(src store.CatalogSource) sourceView {
-	v := sourceView{CatalogSource: src, Trust: "pinned", Invalid: []market.Invalid{}}
+	v := sourceView{CatalogSource: src, Trust: "pinned", Invalid: []market.Invalid{}, Rejected: []market.RejectGroup{}}
 	if src.PublicKey != "" {
 		v.Trust = "signed"
 	}
@@ -147,9 +149,53 @@ func (s *Server) viewSource(src store.CatalogSource) sourceView {
 		v.Apps = len(cat.Apps)
 		if inv != nil {
 			v.Invalid = inv
+			v.Rejected = market.Summarize(inv)
 		}
 	}
 	return v
+}
+
+// previews keeps what the add dialog showed (by address and checksum) for
+// half an hour, so "Pin and add" stores those very bytes.
+var previews struct {
+	sync.Mutex
+	m map[string]previewEntry
+}
+
+type previewEntry struct {
+	f   *market.Fetched
+	cat *market.Catalog
+	at  time.Time
+}
+
+func remember(url string, f *market.Fetched, cat *market.Catalog) {
+	previews.Lock()
+	defer previews.Unlock()
+	if previews.m == nil {
+		previews.m = map[string]previewEntry{}
+	}
+	for k, e := range previews.m {
+		if time.Since(e.at) > 30*time.Minute {
+			delete(previews.m, k)
+		}
+	}
+	if len(previews.m) >= 8 {
+		previews.m = map[string]previewEntry{}
+	}
+	previews.m[url+"|"+f.SHA256] = previewEntry{f: f, cat: cat, at: time.Now()}
+}
+
+func previewed(url, sha string) (*market.Fetched, *market.Catalog) {
+	if sha == "" {
+		return nil, nil
+	}
+	previews.Lock()
+	defer previews.Unlock()
+	e, ok := previews.m[url+"|"+sha]
+	if !ok || time.Since(e.at) > 30*time.Minute {
+		return nil, nil
+	}
+	return e.f, e.cat
 }
 
 // fetchVerified downloads a source, checks its signature (signed sources)
@@ -163,6 +209,12 @@ func fetchVerified(ctx context.Context, loc market.Location, key string) (*marke
 		pk, err := market.ParsePublicKey(key)
 		if err != nil {
 			return nil, nil, nil, err
+		}
+		if len(f.Sig) == 0 && f.SigErr != nil {
+			return nil, nil, nil, fmt.Errorf("the signature of this store could not be downloaded: %v", f.SigErr)
+		}
+		if len(f.Sig) == 0 {
+			return nil, nil, nil, errors.New("this store is not signed (there is no catalog.json.sig next to it): leave the public key empty and pin it by its checksum instead")
 		}
 		if err := market.Verify(pk, f.Index, f.Sig); err != nil {
 			return nil, nil, nil, err
@@ -447,19 +499,28 @@ func (s *Server) marketRoutes() {
 		if len(s.sources()) >= maxSources {
 			return nil, badRequest(fmt.Sprintf("%d catalogs at most", maxSources))
 		}
-		ctx, cancel := context.WithTimeout(r.Context(), 3*time.Minute)
-		defer cancel()
-		f, cat, invalid, err := fetchVerified(ctx, loc, key)
-		if err != nil {
-			return nil, badErr(err)
-		}
-		if invalid == nil {
-			invalid = []market.Invalid{}
-		}
 		want := strings.ToLower(strings.TrimSpace(req.SHA256))
-		if key == "" && want == "" {
-			return map[string]any{"confirm": map[string]any{"url": loc.String(), "kind": loc.Kind, "sha256": f.SHA256, "commit": f.Commit,
-				"name": cat.Name, "maintainer": cat.Maintainer, "apps": len(cat.Apps), "invalid": invalid, "signed": len(f.Sig) > 0}}, nil
+		// "Pin and add" takes exactly what the preview showed: a converted
+		// store fetches its compose files again otherwise, and one that
+		// failed or changed in between gave another checksum (0.17.1).
+		f, cat := previewed(loc.String(), want)
+		if key != "" || f == nil {
+			ctx, cancel := context.WithTimeout(r.Context(), 3*time.Minute)
+			defer cancel()
+			var invalid []market.Invalid
+			f, cat, invalid, err = fetchVerified(ctx, loc, key)
+			if err != nil {
+				return nil, badErr(err)
+			}
+			if invalid == nil {
+				invalid = []market.Invalid{}
+			}
+			if key == "" && want == "" {
+				remember(loc.String(), f, cat)
+				return map[string]any{"confirm": map[string]any{"url": loc.String(), "kind": loc.Kind, "sha256": f.SHA256, "commit": f.Commit,
+					"name": cat.Name, "maintainer": cat.Maintainer, "apps": len(cat.Apps), "invalid": invalid, "rejected": market.Summarize(invalid),
+					"signed": len(f.Sig) > 0}}, nil
+			}
 		}
 		if key == "" && want != f.SHA256 {
 			return nil, badRequest("the catalog's checksum is " + f.SHA256 + ", not the one given")

@@ -278,3 +278,42 @@ func TestCatalogPortainerStackPinned(t *testing.T) {
 		t.Fatalf("offered: %d %v", code, res)
 	}
 }
+
+// "Pin and add" stores what the preview showed, even when the store changed
+// in between (a converted store fetches its compose files again: 0.17.1).
+func TestCatalogSourcePreviewKept(t *testing.T) {
+	_, call := marketTestServer(t)
+	cs := &catalogServer{index: catalogJSON("1.0")}
+	srv := httptest.NewServer(cs)
+	defer srv.Close()
+	u := srv.URL + "/catalog.json"
+	code, res := call("POST", "/api/apps/sources", `{"url":"`+u+`"}`)
+	conf, _ := res["confirm"].(map[string]any)
+	if code != 200 || conf == nil {
+		t.Fatalf("preview: %d %v", code, res)
+	}
+	if g, _ := conf["rejected"].([]any); len(g) != 1 {
+		t.Fatalf("rejected groups: %v", conf["rejected"])
+	}
+	sha := conf["sha256"].(string)
+	cs.mu.Lock()
+	cs.index = catalogJSON("2.0")
+	cs.mu.Unlock()
+	code, res = call("POST", "/api/apps/sources", `{"url":"`+u+`","sha256":"`+sha+`"}`)
+	if code != 200 || res["sha256"] != sha || res["apps"].(float64) != 2 {
+		t.Fatalf("add after a change: %d %v", code, res)
+	}
+}
+
+// A key given for a store that is not signed says so, in plain words.
+func TestCatalogSourceKeyUnsigned(t *testing.T) {
+	_, call := marketTestServer(t)
+	cs := &catalogServer{index: catalogJSON("1.0")}
+	srv := httptest.NewServer(cs)
+	defer srv.Close()
+	pub, _, _ := ed25519.GenerateKey(rand.Reader)
+	code, res := call("POST", "/api/apps/sources", `{"url":"`+srv.URL+`/catalog.json","publicKey":"`+market.FormatPublicKey(pub)+`"}`)
+	if code != 400 || !strings.Contains(fmt.Sprint(res["error"]), "this store is not signed") {
+		t.Fatalf("%d %v", code, res)
+	}
+}

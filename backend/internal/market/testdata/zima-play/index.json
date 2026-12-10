@@ -1,0 +1,50 @@
+{
+  "version": 2,
+  "updated_at": "2026-11-24T15:43:33Z",
+  "app_count": 2,
+  "base_url": "https://play.cuse.eu.org",
+  "apps": [
+    {
+      "id": "com.cp0204.1panel",
+      "title": "1Panel",
+      "tagline": "1Panel running in Docker",
+      "category": "Developer",
+      "categories": [
+        "developer"
+      ],
+      "author": "Cp0204",
+      "developer": "1panel.cn",
+      "architectures": [
+        "amd64",
+        "arm",
+        "arm64"
+      ],
+      "icon": "/apps/com.cp0204.1panel/assets/icon.png",
+      "thumbnail": "/apps/com.cp0204.1panel/assets/thumbnail.webp",
+      "compose_url": "/apps/com.cp0204.1panel/docker-compose.yml",
+      "meta_url": "/apps/com.cp0204.1panel/meta.json",
+      "content_hash": "e96672fe"
+    },
+    {
+      "id": "com.cp0204.alist",
+      "title": "Alist",
+      "tagline": "A file list program that supports multiple storage",
+      "category": "Productivity",
+      "categories": [
+        "productivity"
+      ],
+      "author": "Cp0204",
+      "developer": "Xhofe",
+      "architectures": [
+        "amd64",
+        "arm",
+        "arm64"
+      ],
+      "icon": "/apps/com.cp0204.alist/assets/icon.png",
+      "thumbnail": "/apps/com.cp0204.alist/assets/thumbnail.webp",
+      "compose_url": "/apps/com.cp0204.alist/docker-compose.yml",
+      "meta_url": "/apps/com.cp0204.alist/meta.json",
+      "content_hash": "b8762e9f"
+    }
+  ]
+}

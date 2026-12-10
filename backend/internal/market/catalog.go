@@ -216,12 +216,17 @@ func (a *App) Validate() error {
 		return fmt.Errorf("missing or too large compose template (64 KiB at most)")
 	}
 	// The template must pass the strict checks with its default values
-	// (passwords stand in with a placeholder).
+	// (passwords stand in with a placeholder, and so does a text the
+	// administrator must type: ${X:?} would refuse it empty). The install
+	// checks again with the values given.
 	env := map[string]string{}
 	for _, v := range a.Vars {
 		env[v.Key] = v.Default
 		if v.Type == "password" {
 			env[v.Key] = "placeholder-secret"
+		}
+		if v.Type == "text" && v.Default == "" {
+			env[v.Key] = "placeholder"
 		}
 	}
 	if _, err := Analyze(a.Compose, env, "/var/lib/strata/stacks/"+a.ID, true); err != nil {

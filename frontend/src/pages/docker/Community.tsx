@@ -6,7 +6,7 @@ import { useAction } from "../../lib/hooks";
 import type { AppVar } from "../../lib/types";
 import { Badge, Button, Card, Checkbox, ErrorBox, Field, Health, Input, Modal, Notice, Spinner, useUI } from "../../components/ui";
 import { AppPathField, confirmSystemDisk, NoVolumeNotice, useAppPlaces } from "./appPaths";
-import { tr } from "../../lib/i18n";
+import { srv, tr } from "../../lib/i18n";
 import { cx } from "../../lib/format";
 
 // Community catalogs ("sources") of the App Center: apps maintained by
@@ -16,7 +16,7 @@ import { cx } from "../../lib/format";
 export interface CatalogSource {
   id: string;
   url: string;
-  kind: "https" | "git";
+  kind: "https" | "git" | "zip";
   name: string;
   publicKey?: string;
   sha256: string;
@@ -28,6 +28,43 @@ export interface CatalogSource {
   trust: "signed" | "pinned";
   apps: number;
   invalid: { id: string; error: string }[];
+  rejected?: RejectGroup[];
+}
+
+/** Apps of a store left out, grouped by reason (in plain words). */
+export interface RejectGroup { reason: string; count: number; apps: string[] }
+
+/** The stores checked to work with this version (click to fill the address). */
+const SUGGESTED: { name: string; url: string; what: string }[] = [
+  { name: "CasaOS", url: "https://github.com/IceWhaleTech/CasaOS-AppStore", what: tr("The official CasaOS store") },
+  { name: "CasaOS Coolstore", url: "https://casaos-appstore.paodayag.dev/coolstore.zip", what: tr("Community store for CasaOS") },
+  { name: "LinuxServer.io", url: "https://casaos-appstore.paodayag.dev/linuxserver.zip", what: tr("The LinuxServer.io images, for CasaOS") },
+  { name: "Play AppStore", url: "https://play.cuse.eu.org/store.json", what: tr("ZimaOS and CasaOS store") },
+  { name: "Lintuxer Apps", url: "https://chicohaager.github.io/zima-appstore/store.json", what: tr("ZimaOS store") },
+  { name: "Portainer", url: "https://raw.githubusercontent.com/portainer/templates/v3/templates.json", what: tr("The official Portainer templates") },
+  { name: "Portainer templates (Lissy93)", url: "https://raw.githubusercontent.com/Lissy93/portainer-templates/main/templates.json", what: tr("Large community list of Portainer templates") },
+];
+
+/** The apps left out of a store: why, grouped, with the details. */
+function Rejected({ invalid, groups }: { invalid: { id: string; error: string }[]; groups?: RejectGroup[] }) {
+  if (invalid.length === 0) return null;
+  const why = new Map(invalid.map((x) => [x.id, x.error]));
+  return (
+    <details className="text-[12.5px]">
+      <summary className="cursor-pointer text-warn">{tr("{0} apps of this store cannot be installed on StrataOS: see why", invalid.length)}</summary>
+      <p className="mt-1 text-muted">{tr("StrataOS checks every app before installing it. These ones ask for something it does not allow or cannot check. The other apps of the store work normally.")}</p>
+      <ul className="mt-1 space-y-1">
+        {(groups ?? [{ reason: "", count: invalid.length, apps: invalid.map((x) => x.id) }]).map((g) => (
+          <li key={g.reason}>
+            <details>
+              <summary className="cursor-pointer"><span className="font-medium">{g.count}</span> {" · "}{g.reason ? srv(g.reason) : tr("Other reasons")}</summary>
+              <ul className="mono mt-1 max-h-40 overflow-auto pl-4 text-[11.5px] text-muted">{g.apps.map((id) => <li key={id}>{id}: {why.get(id)}</li>)}</ul>
+            </details>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
 }
 
 export interface CommunityApp {
@@ -330,7 +367,7 @@ export function SourcesModal({ onClose }: { onClose: () => void }) {
   const q = useQuery({ queryKey: ["apps", "sources"], queryFn: () => api.get<CatalogSource[]>("/api/apps/sources") });
   const [url, setUrl] = useState("");
   const [key, setKey] = useState("");
-  const [confirm, setConfirm] = useState<{ sha256: string; name: string; apps: number; signed: boolean; maintainer?: string; invalid: { id: string; error: string }[] } | null>(null);
+  const [confirm, setConfirm] = useState<{ sha256: string; name: string; apps: number; signed: boolean; maintainer?: string; invalid: { id: string; error: string }[]; rejected?: RejectGroup[] } | null>(null);
   const add = useAction((sha?: string) => api.post<{ confirm?: typeof confirm } & Partial<CatalogSource>>("/api/apps/sources", { url, publicKey: key, sha256: sha ?? "" }), {
     onDone: (r) => {
       if (r.confirm) setConfirm(r.confirm);
@@ -360,8 +397,7 @@ export function SourcesModal({ onClose }: { onClose: () => void }) {
                 <div className="mono mt-1 break-all text-[12px] text-muted">{s.url}</div>
                 <div className="mono text-[11.5px] text-muted">{s.trust === "signed" ? s.publicKey : "sha256 " + s.sha256}{s.commit ? " · " + s.commit.slice(0, 12) : ""}</div>
                 {s.lastError && <div className="mt-1 text-[12.5px] text-danger">{s.lastError}</div>}
-                {s.invalid.length > 0 && <details className="mt-1 text-[12.5px] text-warn"><summary>{tr("{0} apps left out (failed the checks)", s.invalid.length)}</summary>
-                  <ul className="mono">{s.invalid.map((x) => <li key={x.id}>{x.id}: {x.error}</li>)}</ul></details>}
+                {s.invalid.length > 0 && <div className="mt-1"><Rejected invalid={s.invalid} groups={s.rejected} /></div>}
                 {s.pending && (
                   <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg bg-warn/10 px-3 py-2 text-[12.5px] text-warn">
                     <AlertTriangle size={14} />{tr("The catalog changed (sha256 {0}). Review it at its address, then accept it.", short(s.pending))}
@@ -374,21 +410,32 @@ export function SourcesModal({ onClose }: { onClose: () => void }) {
         )}
         <div className="rounded-xl border border-line p-4 space-y-3">
           <div className="font-medium flex items-center gap-2"><Users size={15} />{tr("Add a catalog")}</div>
-          <Field label={tr("Address")} hint={tr("https://…/catalog.json, a Git repository (https://…/repo.git, git+https://…#branch, or its GitHub page), a Portainer template list (templates.json, its raw file or GitHub page), a CasaOS AppStore repository or its .zip archive, or a ZimaOS store (the folder of its index.json).")}>
-            <Input className="mono" value={url} placeholder="https://example.org/catalog.json" onChange={(e) => { setUrl(e.target.value); setConfirm(null); }} />
+          <Field label={tr("Address of the store")} hint={tr("Paste the address the store gives, as it is: a CasaOS store (its GitHub page or its .zip), a ZimaOS store (its store.json), a Portainer template list (templates.json), or a StrataOS catalog.")}>
+            <Input className="mono" value={url} placeholder="https://…" onChange={(e) => { setUrl(e.target.value); setConfirm(null); }} />
           </Field>
-          <Field label={tr("Public key of the maintainer (optional)")} hint={tr("ed25519:… With a key, every update must be signed by it. Without one, the catalog is pinned to its current checksum and each change waits for your approval.")}>
-            <Input className="mono" value={key} placeholder="ed25519:…" onChange={(e) => { setKey(e.target.value); setConfirm(null); }} />
-          </Field>
+          <div>
+            <div className="mb-1 text-[12.5px] text-muted">{tr("Or pick a known store (checked with this version of StrataOS):")}</div>
+            <div className="flex flex-wrap gap-1.5">
+              {SUGGESTED.map((x) => (
+                <button key={x.url} type="button" title={x.what + " · " + x.url} onClick={() => { setUrl(x.url); setKey(""); setConfirm(null); }}
+                  className={cx("rounded-lg border px-2.5 py-1 text-[12.5px] hover:bg-panel-2", url === x.url ? "border-accent text-accent" : "border-line")}>{x.name}</button>
+              ))}
+            </div>
+          </div>
+          <details className="text-[12.5px]" open={!!key}>
+            <summary className="cursor-pointer text-muted">{tr("Public key (optional, most stores have none)")}</summary>
+            <Field className="mt-2" label={tr("Public key of the store's author")} hint={tr("Only if the store's author gives you a key (ed25519:…): updates are then accepted only when signed with it. Leave it empty for CasaOS, Portainer and ZimaOS stores: they are not signed. Without a key, the store is pinned to what you see now and each change waits for your approval.")}>
+              <Input className="mono" value={key} placeholder="ed25519:…" onChange={(e) => { setKey(e.target.value); setConfirm(null); }} />
+            </Field>
+          </details>
           {confirm ? (
             <div className="space-y-2 rounded-lg bg-panel-2 p-3 text-[13px]">
               <div>{tr("Catalog {0}: {1} apps.", confirm.name, confirm.apps)} {confirm.maintainer && tr("Maintained by {0}.", confirm.maintainer)}</div>
-              {confirm.invalid.length > 0 && <details className="text-warn"><summary>{tr("{0} apps left out (failed the checks)", confirm.invalid.length)}</summary>
-                <ul className="mono mt-1 max-h-48 overflow-auto text-[12px]">{confirm.invalid.map((x) => <li key={x.id}>{x.id}: {x.error}</li>)}</ul></details>}
-              <div>{tr("Pin it at this checksum? Compare it with the one the maintainer publishes.")}</div>
+              <Rejected invalid={confirm.invalid} groups={confirm.rejected} />
+              <div>{tr("Add this store? StrataOS keeps this exact version (its checksum below): when the store changes, you will be asked before its new version is used.")}</div>
               <div className="mono break-all text-[12px]">sha256 {confirm.sha256}</div>
               {confirm.signed && <div className="text-muted text-[12.5px]">{tr("This catalog is signed: add its public key instead to get its updates without approving each one.")}</div>}
-              <div className="flex gap-2"><Button variant="primary" loading={add.isPending} onClick={() => add.mutate(confirm.sha256)}>{tr("Pin and add")}</Button><Button onClick={() => setConfirm(null)}>{tr("Cancel")}</Button></div>
+              <div className="flex gap-2"><Button variant="primary" loading={add.isPending} onClick={() => add.mutate(confirm.sha256)}>{tr("Add this store")}</Button><Button onClick={() => setConfirm(null)}>{tr("Cancel")}</Button></div>
             </div>
           ) : <Button variant="primary" loading={add.isPending} disabled={!url.trim()} onClick={() => add.mutate(undefined)}>{tr("Add")}</Button>}
           <ErrorBox error={add.error} />

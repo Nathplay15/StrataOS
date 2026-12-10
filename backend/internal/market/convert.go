@@ -20,6 +20,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -71,6 +72,7 @@ func Convert(ctx context.Context, b []byte, fetch StackFetcher) ([]byte, error) 
 		}
 		return nil, err
 	}
+	sortInvalid(bad)
 	cat.Skipped = bad
 	out, err := json.Marshal(cat)
 	if err != nil {
@@ -320,16 +322,35 @@ func parsePortainer(ctx context.Context, b []byte, fetch StackFetcher) (*Catalog
 	var bad []Invalid
 	seen := map[string]bool{}
 	stacks := 0
+	// The templates are converted in parallel (stacks fetch their compose
+	// file), then taken in the order of the list.
+	type result struct {
+		a   *App
+		err error
+	}
+	results := make([]result, len(tpls))
+	sem := make(chan struct{}, 8)
+	var wg sync.WaitGroup
 	for i := range tpls {
-		t := tpls[i]
-		id := cut(slug(firstNonEmpty(t.Title, t.Name, fmt.Sprintf("app-%d", i+1))), 40)
-		if t.Type == portainerCompose {
+		if tpls[i].Type == portainerCompose {
 			if stacks++; stacks > maxStackTemplates {
-				bad = append(bad, Invalid{ID: id, Error: fmt.Sprintf("more than %d stack templates", maxStackTemplates)})
+				results[i].err = fmt.Errorf("more than %d stack templates", maxStackTemplates)
 				continue
 			}
 		}
-		a, err := t.app(ctx, fetch)
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			sem <- struct{}{}
+			defer func() { <-sem }()
+			results[i].a, results[i].err = tpls[i].app(ctx, fetch)
+		}(i)
+	}
+	wg.Wait()
+	for i := range tpls {
+		t := tpls[i]
+		id := cut(slug(firstNonEmpty(t.Title, t.Name, fmt.Sprintf("app-%d", i+1))), 40)
+		a, err := results[i].a, results[i].err
 		// Two templates of the same title (two variants): the second gets
 		// a suffix.
 		for n := 2; err == nil && seen[a.ID] && n < 10; n++ {
@@ -354,7 +375,7 @@ func parsePortainer(ctx context.Context, b []byte, fetch StackFetcher) (*Catalog
 }
 
 // Stack templates whose compose file is fetched, at most.
-const maxStackTemplates = 100
+const maxStackTemplates = 400
 
 // app converts one Portainer template: a container (type 1) is turned into
 // a compose file, a compose stack (type 3) fetches its compose file from the
@@ -369,7 +390,7 @@ func (t portainerTmpl) app(ctx context.Context, fetch StackFetcher) (*App, error
 		Name:        cut(firstNonEmpty(t.Title, t.Name), 64),
 		Version:     "latest",
 		Maintainer:  cut("imported from Portainer — "+firstNonEmpty(t.Name, id), 100),
-		Description: cut(firstNonEmpty(t.Description, t.Note), 500),
+		Description: cut(joinLines(firstNonEmpty(t.Description, t.Note)), 500),
 		Category:    cut(firstNonEmpty(t.Categories...), 32),
 		Icon:        firstNonEmpty(t.Logo),
 	}
@@ -511,6 +532,12 @@ func (t portainerTmpl) containerCompose() (string, []docker.AppVar, error) {
 		if v.Container == "" {
 			continue
 		}
+		// Older lists put the mode in the bind: "/srv/x:ro".
+		if b, ok := strings.CutSuffix(v.Bind, ":ro"); ok {
+			v.Bind, v.ReadOnly = b, true
+		}
+		v.Bind = strings.TrimSpace(strings.TrimSuffix(v.Bind, ":rw"))
+		v.Container = strings.TrimSpace(strings.TrimSuffix(strings.TrimSuffix(v.Container, ":ro"), ":rw"))
 		spec := v.Container // anonymous volume
 		if v.Bind != "" {
 			spec = v.Bind + ":" + v.Container
@@ -547,11 +574,13 @@ func (t portainerTmpl) containerCompose() (string, []docker.AppVar, error) {
 // are passed to fixed (they are not asked).
 func (t portainerTmpl) envVars(fixed func(key, value string)) []docker.AppVar {
 	var vars []docker.AppVar
+	seen := map[string]bool{}
 	for _, e := range t.Env {
 		key := strings.ToUpper(strings.NewReplacer("-", "_", " ", "_").Replace(e.Name))
-		if !portainerEnvKey.MatchString(key) {
-			continue
+		if !portainerEnvKey.MatchString(key) || seen[key] {
+			continue // a variable listed twice: the first one
 		}
+		seen[key] = true
 		if reservedVar.MatchString(key) {
 			// Not a variable of the app: a literal value, when there is one.
 			if v := e.defaultValue(); v != "" && fixed != nil {
@@ -625,12 +654,13 @@ func (t portainerTmpl) stackCompose(ctx context.Context, fetch StackFetcher) (st
 			if yaml.Unmarshal(b, &doc) == nil {
 				if _, ok := doc["services"]; ok {
 					delete(doc, "name") // refused by the format (docker compose project name)
+					normalizeForeign(doc)
 					out, err := yaml.Marshal(doc)
 					if err != nil {
 						return "", nil, err
 					}
-					vars := t.envVars(nil)
 					out = []byte(t.renameRefs(string(out)))
+					vars := declareMissing(string(out), t.envVars(nil))
 					if len(vars) > 30 {
 						return "", nil, errors.New("too many variables (30 at most)")
 					}
@@ -721,6 +751,7 @@ func casaosApp(folder string, b []byte, icon string) *App {
 	}
 	meta, _ := doc["x-casaos"].(map[string]any)
 	delete(doc, "name") // refused by the format (docker compose project name)
+	normalizeForeign(doc)
 	services, _ := doc["services"].(map[string]any)
 	if len(services) == 0 {
 		return nil
@@ -730,10 +761,13 @@ func casaosApp(folder string, b []byte, icon string) *App {
 		mainName, _ = meta["main"].(string)
 	}
 	if services[mainName] == nil {
+		// The first service by name: the same one at every conversion.
+		names := make([]string, 0, len(services))
 		for name := range services {
-			mainName = name
-			break
+			names = append(names, name)
 		}
+		sort.Strings(names)
+		mainName = names[0]
 	}
 	main, _ := services[mainName].(map[string]any)
 	if main == nil {
@@ -772,6 +806,7 @@ func casaosApp(folder string, b []byte, icon string) *App {
 			vars = append(vars, v)
 		}
 	}
+	vars = declareMissing(compose, vars)
 	return &App{
 		ID:          id,
 		Name:        cut(casaosText(meta, "title", folder), 64),

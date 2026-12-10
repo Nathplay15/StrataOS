@@ -1,0 +1,8 @@
+{
+  "version": 2,
+  "store_id": "play-appstore",
+  "name": "Play AppStore",
+  "description": "Play AppStore, play with Docker. Get things done.",
+  "maintainer": "Cp0204",
+  "url": "https://github.com/Cp0204/CasaOS-AppStore-Play"
+}
