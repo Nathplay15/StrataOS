@@ -44,8 +44,9 @@ check "remote keys still answered with no app" "$(u POST /api/hdmi/remote/key -d
 check "back to the menu with no app shown" "$(u POST /api/hdmi/apps/home | tr -d '\n')" '"app":""'
 check "phone remote: nothing shown on the TV" "$(u GET /api/hdmi/now | py 'print(repr(d["app"]))')" "''"
 check "accounts not allowed cannot launch" "$(c PUT /api/system/hdmi -d '{"remote":[]}' >/dev/null; u POST /api/hdmi/apps/launch -d '{"id":"youtube"}' -o /dev/null -w '%{http_code}')" "403"
-vm "sudo sh -c 'test -s /var/lib/strata/hdmi.token || (od -An -tx1 -N32 /dev/urandom | tr -d \" \n\" > /var/lib/strata/hdmi.token; chmod 600 /var/lib/strata/hdmi.token)'"
-tvb() { vm "T=\$(sudo cat /var/lib/strata/hdmi.token); curl -sk -H \"Authorization: Bearer hdmi:\$T\" 'https://127.0.0.1:7443$1'"; }
+# The kiosk's token (removed when the menu is turned off): made again if needed.
+tvtoken() { vm "sudo sh -c 'test -s /var/lib/strata/hdmi.token || (od -An -tx1 -N32 /dev/urandom | tr -d \" \n\" > /var/lib/strata/hdmi.token; chmod 600 /var/lib/strata/hdmi.token)'"; }
+tvb() { tvtoken; vm "T=\$(sudo cat /var/lib/strata/hdmi.token); curl -sk -H \"Authorization: Bearer hdmi:\$T\" 'https://127.0.0.1:7443$1'"; }
 check "the TV reads its own row (the TV account's)" "$(tvb /api/tv/apps | py 'print([a["id"] for a in d["row"]], d["widevine"], d["android"])')" "['twitch', 'youtube', 'emby', 'kodi'] False False"
 check "the TV cannot launch through the API (its channel only)" "$(vm "T=\$(sudo cat /var/lib/strata/hdmi.token); curl -sk -o /dev/null -w '%{http_code}' -X POST -H 'X-Strata: 1' -H \"Authorization: Bearer hdmi:\$T\" https://127.0.0.1:7443/api/hdmi/apps/launch -d '{\"id\":\"youtube\"}'")" "403"
 check "the TV cannot read the TV settings" "$(vm "T=\$(sudo cat /var/lib/strata/hdmi.token); curl -sk -o /dev/null -w '%{http_code}' -H \"Authorization: Bearer hdmi:\$T\" https://127.0.0.1:7443/api/system/hdmi/apps")" "403"
@@ -103,7 +104,8 @@ check "a matching package: installed" "$(job "$(c POST /api/system/hdmi/widevine
 check "version shown" "$(c GET /api/system/hdmi/apps | py 'w=d["widevine"]; print(w["installed"], w["version"])')" "True 4.10.9999.0"
 check "library in place, readable by the kiosk account" "$(vm 'sudo -u strata-kiosk test -r /usr/local/lib/strata/widevine/WidevineCdm/_platform_specific/linux_x64/libwidevinecdm.so && echo readable')" "readable"
 check "Netflix now gets the CDM" "$(cmdof netflix | py 'print(d["widevine"], d["files"].get("WidevineCdm/latest-component-updated-widevine-cdm"))')" 'True {"Path":"/usr/local/lib/strata/widevine/WidevineCdm"}'
-check "the TV knows" "$(tvb /api/tv/apps | py 'print(d["widevine"])')" "True"
+check "the TV knows" "$(c PUT /api/system/hdmi -d "{\"account\":\"$USER_NAME\"}" >/dev/null; tvb /api/tv/apps | py 'print(d["widevine"])')" "True"
+c PUT /api/system/hdmi -d '{"account":""}' >/dev/null
 check "members cannot remove it" "$(u DELETE /api/system/hdmi/widevine -o /dev/null -w '%{http_code}')" "403"
 check "removed" "$(c DELETE /api/system/hdmi/widevine | py 'print(d["installed"])'; c GET /api/system/hdmi/apps | py 'print(d["widevine"]["installed"])')" "False
 False"

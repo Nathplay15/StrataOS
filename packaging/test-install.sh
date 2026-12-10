@@ -76,8 +76,9 @@ for s in /scripts/install-*.sh; do
   # so the simulation must not require them either.
   pkgs=$(awk '/apt-get install/ { on = 1; sub(/.*apt-get install/, "") } on { if ($0 ~ /\|\|/) { on = 0; next } print; if ($0 !~ /\\$/) on = 0 }' "$s" | tr -d '\\' | tr ' ' '\n' |
     grep -E '^[a-z0-9][a-z0-9.+-]+$' | grep -vE '^(fi|then)$' | sort -u || true)
-  # Vendor repositories (Tailscale, Cloudflare) are not added here.
-  pkgs=$(for p in $pkgs; do case $p in tailscale | cloudflared) ;; *) echo "$p" ;; esac; done)
+  # Vendor repositories (Tailscale, Cloudflare) are not added here; Waydroid
+  # comes from its own repository only where Debian does not have it.
+  pkgs=$(for p in $pkgs; do case $p in tailscale | cloudflared) ;; waydroid) if has waydroid; then echo "$p"; fi ;; *) echo "$p" ;; esac; done)
   # Packages chosen at run time by the script.
   [ "$name" = zfs ] && pkgs="$pkgs zfs-dkms linux-headers-amd64 dpkg-dev"
   [ "$name" = vms ] && pkgs="$pkgs qemu-system-x86 ovmf libvirt-daemon-driver-storage-rbd qemu-block-extra"
