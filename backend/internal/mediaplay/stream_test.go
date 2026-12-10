@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"slices"
@@ -82,5 +83,59 @@ func TestStreamFallback(t *testing.T) {
 	}
 	if !slices.Equal(calls, []string{"copy"}) {
 		t.Errorf("remux calls %v", calls)
+	}
+}
+
+// A converted stream tells where it starts and how long the film is.
+func TestStreamHeaders(t *testing.T) {
+	h := http.Header{}
+	StreamHeaders(h, 5400.5, 1800)
+	if h.Get("X-Strata-Start") != "1800.000" || h.Get("X-Strata-Duration") != "5400.500" {
+		t.Fatalf("headers %v", h)
+	}
+	h = http.Header{}
+	StreamHeaders(h, 60, 90) // past the end: the last second
+	if h.Get("X-Strata-Start") != "59.000" {
+		t.Fatalf("past the end: %v", h)
+	}
+	h = http.Header{}
+	StreamHeaders(h, 0, 12) // unknown length
+	if h.Get("X-Strata-Duration") != "" || h.Get("X-Strata-Start") != "12.000" {
+		t.Fatalf("unknown duration: %v", h)
+	}
+}
+
+// The start offset reaches ffmpeg (-ss before -i: fast seek) and the stream
+// is fragmented MP4 that plays from its first byte.
+func TestStreamStartOffset(t *testing.T) {
+	f, err := os.CreateTemp(t.TempDir(), "v")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	var got []string
+	p := NewPlayer(1)
+	p.Configure(func() HW { return HW{} })
+	p.exec = func(_ context.Context, _ *os.File, args []string, out io.Writer) error {
+		got = args
+		_, err := out.Write([]byte("fragment"))
+		return err
+	}
+	plan := Plan{Mode: Transcode, Video: &Stream{Index: 0, Codec: "mpeg2video"}, Type: "video/mp4"}
+	w := httptest.NewRecorder()
+	if err := p.Stream(w, httptest.NewRequest("GET", "/?start=1800", nil), f, plan, StartFrom(httptest.NewRequest("GET", "/?start=1800", nil))); err != nil {
+		t.Fatal(err)
+	}
+	ss, in := slices.Index(got, "-ss"), slices.Index(got, "-i")
+	if ss < 0 || got[ss+1] != "1800.000" || ss > in || !slices.Contains(got, "frag_keyframe+empty_moov+default_base_moof") {
+		t.Fatalf("args %v", got)
+	}
+	if w.Header().Get("Content-Type") != "video/mp4" || w.Body.String() != "fragment" {
+		t.Fatalf("answer %v %q", w.Header(), w.Body.String())
+	}
+	for _, bad := range []string{"-5", "abc", "2e7"} {
+		if StartFrom(httptest.NewRequest("GET", "/?start="+bad, nil)) != 0 {
+			t.Errorf("start=%s accepted", bad)
+		}
 	}
 }

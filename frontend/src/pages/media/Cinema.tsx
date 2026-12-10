@@ -8,6 +8,7 @@ import { ago, bytes, cx, num } from "../../lib/format";
 import { Badge, Button, Card, Empty, ErrorBox, Field, IconButton, Input, Modal, Select, Spinner, Switch } from "../../components/ui";
 import { lang, locale, tr, trn } from "../../lib/i18n";
 import { caps } from "../../components/files/MediaPlayer";
+import { SeekVideo, type VideoProbe } from "../../components/media/SeekVideo";
 import { TvRemoteModal } from "../../components/ApplianceConsole";
 import { GenerateSubtitles } from "../../components/SpeechToText";
 
@@ -614,7 +615,6 @@ const LANG_CODES: Record<string, string[]> = {
 };
 export const inLanguage = (code: string | undefined, l: string) => !!code && (LANG_CODES[l] ?? [l]).includes(code.toLowerCase().split("-")[0]);
 
-type SubTrack = { index: number; codec: string; lang?: string; title?: string };
 
 /** The film player of the video library: subtitles (tracks of the file and
  * .srt/.vtt files next to it) and, when none is in the viewer's language,
@@ -622,22 +622,19 @@ type SubTrack = { index: number; codec: string; lang?: string; title?: string };
 function CinemaPlayer({ item, start, admin, onTime, onEnded }: { item: CinemaItem; start: number; admin: boolean; onTime: (at: number, duration: number) => void; onEnded: (duration: number) => void }) {
   const probe = useQuery({
     queryKey: ["probe", item.path, "cinema"],
-    queryFn: () => api.get<{ installed: boolean; subtitles?: SubTrack[] }>(`/api/files/probe${q({ path: item.path, ...caps })}`),
+    queryFn: () => api.get<VideoProbe>(`/api/files/probe${q({ path: item.path, ...caps })}`),
     retry: false, staleTime: 60000,
   });
   const subs = probe.data?.subtitles ?? [];
   const mine = subs.find((t) => inLanguage(t.lang, lang));
   const [sub, setSub] = useState<number | null>(null);
   useEffect(() => { if (sub === null && mine) setSub(mine.index); }, [mine, sub]);
-  const subURL = sub === null ? "" : `/api/files/subtitle${q({ path: item.path, index: sub, start: start || undefined })}`;
   return (
     <div className="space-y-2">
-      <video controls autoPlay className="w-full rounded-lg bg-black"
-        src={`/api/files/play${q({ path: item.path, start: start || undefined, ...caps })}`}
-        onTimeUpdate={(e) => onTime(e.currentTarget.currentTime, e.currentTarget.duration || 0)}
-        onEnded={(e) => onEnded(e.currentTarget.duration || 0)}>
-        {subURL && <track key={subURL} kind="subtitles" src={subURL} default label={tr("Subtitles")} />}
-      </video>
+      {probe.isLoading ? <div className="flex aspect-video items-center justify-center rounded-lg bg-black"><Spinner /></div> : (
+        <SeekVideo path={item.path} start={start} probe={probe.data} subtitle={sub} title={item.title} className="aspect-video w-full rounded-lg"
+          onTime={onTime} onEnded={onEnded} />
+      )}
       {subs.length > 0 && (
         <div className="flex items-center gap-2 text-[12.5px]">
           <span className="text-muted">{tr("Subtitles")}</span>

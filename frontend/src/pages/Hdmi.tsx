@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Clapperboard, Images, LayoutGrid, ListMusic, Music2, TriangleAlert } from "lucide-react";
-import { api, q, setBearerToken, wsURL } from "../lib/api";
+import { api, setBearerToken, wsURL } from "../lib/api";
 import { cx } from "../lib/format";
 import { locale, tr } from "../lib/i18n";
-import { caps } from "../components/files/MediaPlayer";
+import { ProbedVideo, seekBy } from "../components/media/SeekVideo";
 import { CinemaTab, type CinemaItem } from "./media/Cinema";
 import { dialogOpen, remoteKeyEvent, tvKey, useGamepadKeys, useTvKeys } from "./tv/keys";
 import { MusicPlayerProvider, NowPlaying, NowPlayingCard, TvMusic, useMusicPlayer } from "./tv/TvMusic";
@@ -156,7 +156,10 @@ function TvMenu({ token }: { token: string }) {
       let r: Report = { state: "menu", now: null };
       if (v && !v.paused) {
         const title = v.dataset.title || v.closest('[class*="z-[9500]"]')?.querySelector("h3")?.textContent || "";
-        r = { state: "playing", now: { kind: "video", title, at: v.currentTime || 0, duration: v.duration || 0, paused: v.paused } };
+        // A converted film is a stream from data-offset; its length is the probe's.
+        const at = (Number(v.dataset.offset) || 0) + (v.currentTime || 0);
+        const duration = Number(v.dataset.duration) || (isFinite(v.duration) ? v.duration : 0);
+        r = { state: "playing", now: { kind: "video", title, at, duration, paused: v.paused } };
       } else if (cur && player.playing) {
         r = { state: "music", now: { kind: "music", title: cur.title, artist: cur.artist, album: cur.album, at: player.at, duration: player.duration || cur.duration, paused: false } };
       } else if (slideshow) {
@@ -184,8 +187,13 @@ function TvMenu({ token }: { token: string }) {
         if (k === "playpause") { if (v.paused) v.play().catch(() => {}); else v.pause(); }
         else if (k === "play") v.play().catch(() => {});
         else if (k === "pause") v.pause();
-        else if (k === "rewind") v.currentTime = Math.max(0, v.currentTime - 15);
-        else if (k === "forward") v.currentTime = v.currentTime + 30;
+        else if (k === "rewind" || k === "forward") {
+          const d = k === "rewind" ? -10 : 30;
+          // The players of the films seek themselves (a converted stream
+          // restarts at the new second); other videos move in the file.
+          if (v.dataset.seek) seekBy(d);
+          else v.currentTime = Math.max(0, v.currentTime + d);
+        }
         else if (k === "stop") window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
         return;
       }
@@ -337,8 +345,7 @@ function CastVideo({ path, start, onClose }: { path: string; start: number; onCl
   const name = path.split("/").pop() ?? "";
   return (
     <div className="fixed inset-0 z-[8500] bg-black">
-      <video key={path} data-title={name} autoPlay controls className="h-full w-full" onEnded={onClose}
-        src={`/api/files/play${q({ path, start: start || undefined, ...caps })}`} />
+      <ProbedVideo path={path} start={start} title={name} tv className="h-full w-full" onEnded={onClose} />
     </div>
   );
 }

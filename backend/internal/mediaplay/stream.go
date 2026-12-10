@@ -452,7 +452,24 @@ func ServeFile(w http.ResponseWriter, r *http.Request, f *os.File, name string) 
 		http.ServeContent(w, r, filepath.Base(name), st.ModTime(), f)
 		return nil
 	}
-	return Default.Stream(w, r, f, plan, StartFrom(r))
+	start := StartFrom(r)
+	StreamHeaders(w.Header(), info.Duration, start)
+	return Default.Stream(w, r, f, plan, start)
+}
+
+// StreamHeaders tells the player where a converted stream starts in the
+// film and how long the film is: the browser only knows the part it
+// received, the web player draws the whole time bar from these (and from
+// the probe) and restarts the stream at the second chosen (start=).
+func StreamHeaders(h http.Header, duration, start float64) {
+	if duration > 0 && start >= duration {
+		start = max(duration-1, 0)
+	}
+	h.Set("X-Strata-Start", strconv.FormatFloat(start, 'f', 3, 64))
+	if duration > 0 {
+		h.Set("X-Strata-Duration", strconv.FormatFloat(duration, 'f', 3, 64))
+	}
+	h.Set("Access-Control-Expose-Headers", "X-Strata-Start, X-Strata-Duration")
 }
 
 // ServePath is ServeFile for a path the caller trusts (recordings).
