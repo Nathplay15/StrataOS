@@ -198,6 +198,8 @@ Done in 0.16.2 (ticked).
 
 ## 0.17 — the TV box
 
+Done in 0.17.0 (ticked); the items left unticked come in a later 0.17.x.
+
 ### Apps on the TV
 
 - [x] **An "Apps" row on the TV home screen**, driven by the TV remote: Netflix, Prime Video, Disney+, Crunchyroll, YouTube (TV interface), Twitch, Arte, France.tv full screen, each keeping its sign-in; the Home key always comes back to the TV menu.
@@ -222,6 +224,15 @@ Done in 0.16.2 (ticked).
 ### Video surveillance
 
 - [ ] **Real local detection.** People and vehicles detected on the NAS with a local model installed from the interface, then alerts such as "someone at the door". Faces only after that, 100 % local.
+
+## 0.17.1
+
+Done in 0.17.1 (ticked), with the desktop app StrataOS Sync 0.14.1.
+
+- [x] **Alternative app stores that work.** CasaOS, ZimaOS and Portainer stores added by the address they give (a GitHub page, a `.zip`, a `store.json`, a `templates.json`), suggested stores checked with this version, the public key clearly optional, the previewed version kept as it is, fewer apps rejected and the rejected ones grouped by reason in plain words.
+- [x] **Seeking in any film.** A time bar for the whole film in the web player and on the TV, even when the NAS converts it while it plays; subtitles follow, keyboard and remote keys too.
+- [x] **Alerts told once.** Not again after a restart or an update; again when worse, or as a reminder at the interval chosen; "I know, stop reminding me" per alert, shown as "Known".
+- [x] **Desktop app 0.14.1.** The Cinema page no longer crashes on the positions the NAS sends.
 
 ## 0.18 — bigger bets
 

@@ -156,6 +156,24 @@ The built-in **S3 service** (File services → S3) exposes your existing shared 
 
 In the folders shown in the install form (for example `/srv/strata/apps/<app>` for the settings, and your media folders for the content). Keep them on a volume that is backed up.
 
+### How do I add an alternative app store (CasaOS, ZimaOS, Portainer)?
+
+App Center → **Community catalogs** → add, and paste the address the store gives, as it is: a CasaOS store's GitHub page or its `.zip`, a ZimaOS store's `store.json`, a Portainer `templates.json`. Leave **Public key** empty: these stores are not signed. Or click one of the suggested stores, checked with this version. StrataOS shows how many apps the store has and keeps exactly that version (its checksum); when the store changes, the new version waits for your approval. Details in the [guide](GUIDE.md#14-apps).
+
+### Why are some apps of a store rejected?
+
+StrataOS checks every app of a store before it can be installed, and leaves out the ones that ask for something it does not allow or cannot check. The dialog groups them by reason, for example: Docker Swarm stacks (they need several servers), apps built from source code on the NAS (only ready-made images are allowed), apps that need an NVIDIA graphics card (not supported for store apps yet), apps that read extra files next to their compose file, or settings the store does not describe. The other apps of the store work normally. Apps that ask for a lot of power (privileged mode, the Docker socket, folders outside `/srv/strata`) are not rejected: you approve each of these when you install them.
+
+## TV box
+
+### Why does Netflix not play in 4K (or HD) on the TV of the NAS?
+
+Netflix, Prime Video, Disney+ and the other paid services protect their videos with Google's **Widevine** module. StrataOS downloads it from Google when you turn on **protected video** (Settings → General → HDMI output (TV)). On Linux, these services only give a browser their lowest protection level, so they play at **720p at most**, sometimes less, never in 4K or HDR: it is a choice of the services, not something StrataOS can change. Without Widevine they do not play at all, and on arm64 boards other than the Raspberry Pi there is no Widevine. YouTube, Twitch, the TV channels, Kodi and your own films (Media) are not limited.
+
+### Do I need Widevine?
+
+Only for the paid streaming services above. Turn it on in Settings → General → HDMI output (TV) → **Turn on protected video**: it is downloaded from Google onto the NAS (checked against the size and SHA-256 Google announces) and checked every week for a newer version.
+
 ## Security
 
 ### How do I protect the NAS?
