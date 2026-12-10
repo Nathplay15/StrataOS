@@ -192,7 +192,9 @@ Done in 0.16.1 (ticked), with the desktop app StrataOS Sync 0.14.0.
 
 ## 0.16.2
 
-- [ ] **Space on the system disk.** After each update, old kernels, downloaded packages and old logs are cleaned up safely (the running kernel and a fallback are always kept); a "System space" card shows what takes room and frees it after showing the list; automatic cleanup when the system disk or /boot is nearly full. Made for Raspberry Pi SD cards and small USB sticks.
+Done in 0.16.2 (ticked).
+
+- [x] **Space on the system disk.** After each update, old kernels, downloaded packages and old logs are cleaned up safely (the running kernel and a fallback are always kept); a "System space" card shows what takes room and frees it after showing the list; automatic cleanup when the system disk or /boot is nearly full. Made for Raspberry Pi SD cards and small USB sticks.
 
 ## 0.17 — the TV box
 
