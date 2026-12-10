@@ -13,6 +13,7 @@ import { ReplaceBanner, ReplaceWizard, type ReplaceSel } from "./ReplaceDisk";
 import { missingDiskNames } from "./Volumes";
 import { useIntent } from "../../lib/intent";
 import { SystemDiskCard, useSysDisk } from "./SystemDisk";
+import { SystemSpaceCard } from "../system/SystemSpace";
 
 // Disks that belong to a redundancy group: the replacement wizard applies
 // (to a system disk only when the system is mirrored).
@@ -141,6 +142,7 @@ export default function Disks() {
       <ReplaceBanner onOpen={setReplaceId} />
       <MissingDisks onReplace={setReplace} />
       <SystemDiskCard />
+      <SystemSpaceCard className="mb-5" />
       {isLoading ? <Spinner /> : !data?.length ? <Empty icon={<HardDrive />} title={tr("No disks detected")} /> : (
         <div className="@container"><div className="grid gap-4 @2xl:grid-cols-2 @4xl:grid-cols-3">
           {data.map((d) => {

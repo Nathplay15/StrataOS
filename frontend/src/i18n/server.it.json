@@ -4205,5 +4205,20 @@
  "l'adaptateur Bluetooth ne peut pas être allumé : {0}": "impossibile accendere l'adattatore Bluetooth: {0}",
  "service météo : HTTP {0}": "servizio meteo: HTTP {0}",
  "aucun volume pour un nouveau dossier partagé : créez d'abord un volume": "nessun volume per una nuova cartella condivisa: crea prima un volume",
- "un dossier partagé de ce nom existe déjà : créez-en un dans Dossiers partagés": "esiste già una cartella condivisa con questo nome: creane una in Cartelle condivise"
+ "un dossier partagé de ce nom existe déjà : créez-en un dans Dossiers partagés": "esiste già una cartella condivisa con questo nome: creane una in Cartelle condivise",
+ "Libération d'espace sur le disque système": "Liberazione di spazio sul disco di sistema",
+ "Disque système nettoyé": "Disco di sistema pulito",
+ "Le disque système était presque plein : {0} libérés (paquets téléchargés, anciens noyaux et journaux)": "Il disco di sistema era quasi pieno: {0} liberati (pacchetti scaricati, kernel vecchi e log)",
+ "Disque système presque plein": "Disco di sistema quasi pieno",
+ "Il ne reste que {0} sur le disque système et rien de plus ne peut être supprimé automatiquement : déplacez des applications ou des fichiers vers un volume de données": "Restano solo {0} sul disco di sistema e non si può rimuovere altro automaticamente: sposta app o file su un volume di dati",
+ "nom de paquet invalide": "nome di pacchetto non valido",
+ "Nettoyage du disque système lancé": "Pulizia del disco di sistema avviata",
+ "Nettoyage après les mises à jour activé": "Pulizia dopo gli aggiornamenti attivata",
+ "Nettoyage après les mises à jour désactivé": "Pulizia dopo gli aggiornamenti disattivata",
+ "Le disque système est presque plein ({0} libres) : libérez de l'espace dans Système → Mises à jour": "Il disco di sistema è quasi pieno ({0} liberi): libera spazio in Sistema → Aggiornamenti",
+ "Le disque système est presque plein ({0} libres) et rien de plus ne peut être supprimé automatiquement : déplacez des applications ou des fichiers vers un volume de données": "Il disco di sistema è quasi pieno ({0} liberi) e non si può rimuovere altro automaticamente: sposta app o file su un volume di dati",
+ "Paquets inutiles conservés sur le disque système : {0}": "Pacchetti inutilizzati mantenuti sul disco di sistema: {0}",
+ "Disque système nettoyé : {0} libérés": "Disco di sistema pulito: {0} liberati",
+ "la liste des paquets à supprimer a changé : regardez-la à nouveau": "l'elenco dei pacchetti da rimuovere è cambiato: guardalo di nuovo",
+ "un nettoyage du disque système est déjà en cours": "è già in corso una pulizia del disco di sistema"
 }

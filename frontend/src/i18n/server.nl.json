@@ -4205,5 +4205,20 @@
  "l'adaptateur Bluetooth ne peut pas être allumé : {0}": "de Bluetooth-adapter kan niet worden ingeschakeld: {0}",
  "service météo : HTTP {0}": "weerdienst: HTTP {0}",
  "aucun volume pour un nouveau dossier partagé : créez d'abord un volume": "geen volume voor een nieuwe gedeelde map: maak eerst een volume aan",
- "un dossier partagé de ce nom existe déjà : créez-en un dans Dossiers partagés": "er bestaat al een gedeelde map met die naam: maak er een aan in Gedeelde mappen"
+ "un dossier partagé de ce nom existe déjà : créez-en un dans Dossiers partagés": "er bestaat al een gedeelde map met die naam: maak er een aan in Gedeelde mappen",
+ "Libération d'espace sur le disque système": "Ruimte vrijmaken op de systeemschijf",
+ "Disque système nettoyé": "Systeemschijf opgeruimd",
+ "Le disque système était presque plein : {0} libérés (paquets téléchargés, anciens noyaux et journaux)": "De systeemschijf was bijna vol: {0} vrijgemaakt (gedownloade pakketten, oude kernels en logboeken)",
+ "Disque système presque plein": "Systeemschijf bijna vol",
+ "Il ne reste que {0} sur le disque système et rien de plus ne peut être supprimé automatiquement : déplacez des applications ou des fichiers vers un volume de données": "Nog maar {0} vrij op de systeemschijf en er kan automatisch niets meer worden verwijderd: verplaats apps of bestanden naar een datavolume",
+ "nom de paquet invalide": "ongeldige pakketnaam",
+ "Nettoyage du disque système lancé": "Opruiming van de systeemschijf gestart",
+ "Nettoyage après les mises à jour activé": "Opruimen na updates ingeschakeld",
+ "Nettoyage après les mises à jour désactivé": "Opruimen na updates uitgeschakeld",
+ "Le disque système est presque plein ({0} libres) : libérez de l'espace dans Système → Mises à jour": "De systeemschijf is bijna vol ({0} vrij): maak ruimte vrij in Systeem → Updates",
+ "Le disque système est presque plein ({0} libres) et rien de plus ne peut être supprimé automatiquement : déplacez des applications ou des fichiers vers un volume de données": "De systeemschijf is bijna vol ({0} vrij) en er kan automatisch niets meer worden verwijderd: verplaats apps of bestanden naar een datavolume",
+ "Paquets inutiles conservés sur le disque système : {0}": "Ongebruikte pakketten op de systeemschijf behouden: {0}",
+ "Disque système nettoyé : {0} libérés": "Systeemschijf opgeruimd: {0} vrijgemaakt",
+ "la liste des paquets à supprimer a changé : regardez-la à nouveau": "de lijst met te verwijderen pakketten is gewijzigd: bekijk hem opnieuw",
+ "un nettoyage du disque système est déjà en cours": "er loopt al een opruiming van de systeemschijf"
 }

@@ -4205,5 +4205,20 @@
  "l'adaptateur Bluetooth ne peut pas être allumé : {0}": "der Bluetooth-Adapter lässt sich nicht einschalten: {0}",
  "service météo : HTTP {0}": "Wetterdienst: HTTP {0}",
  "aucun volume pour un nouveau dossier partagé : créez d'abord un volume": "kein Volume für einen neuen freigegebenen Ordner: Erstellen Sie zuerst ein Volume",
- "un dossier partagé de ce nom existe déjà : créez-en un dans Dossiers partagés": "ein freigegebener Ordner mit diesem Namen existiert bereits: Erstellen Sie einen unter Freigegebene Ordner"
+ "un dossier partagé de ce nom existe déjà : créez-en un dans Dossiers partagés": "ein freigegebener Ordner mit diesem Namen existiert bereits: Erstellen Sie einen unter Freigegebene Ordner",
+ "Libération d'espace sur le disque système": "Speicher auf der Systemfestplatte wird freigegeben",
+ "Disque système nettoyé": "Systemfestplatte aufgeräumt",
+ "Le disque système était presque plein : {0} libérés (paquets téléchargés, anciens noyaux et journaux)": "Die Systemfestplatte war fast voll: {0} freigegeben (heruntergeladene Pakete, alte Kernel und Protokolle)",
+ "Disque système presque plein": "Systemfestplatte fast voll",
+ "Il ne reste que {0} sur le disque système et rien de plus ne peut être supprimé automatiquement : déplacez des applications ou des fichiers vers un volume de données": "Nur noch {0} frei auf der Systemfestplatte, und automatisch kann nichts mehr entfernt werden: Verschieben Sie Apps oder Dateien auf ein Datenvolume",
+ "nom de paquet invalide": "ungültiger Paketname",
+ "Nettoyage du disque système lancé": "Bereinigung der Systemfestplatte gestartet",
+ "Nettoyage après les mises à jour activé": "Aufräumen nach Updates eingeschaltet",
+ "Nettoyage après les mises à jour désactivé": "Aufräumen nach Updates ausgeschaltet",
+ "Le disque système est presque plein ({0} libres) : libérez de l'espace dans Système → Mises à jour": "Die Systemfestplatte ist fast voll ({0} frei): Geben Sie unter System → Updates Speicher frei",
+ "Le disque système est presque plein ({0} libres) et rien de plus ne peut être supprimé automatiquement : déplacez des applications ou des fichiers vers un volume de données": "Die Systemfestplatte ist fast voll ({0} frei), und automatisch kann nichts mehr entfernt werden: Verschieben Sie Apps oder Dateien auf ein Datenvolume",
+ "Paquets inutiles conservés sur le disque système : {0}": "Nicht benötigte Pakete auf der Systemfestplatte behalten: {0}",
+ "Disque système nettoyé : {0} libérés": "Systemfestplatte aufgeräumt: {0} freigegeben",
+ "la liste des paquets à supprimer a changé : regardez-la à nouveau": "die Liste der zu entfernenden Pakete hat sich geändert: sehen Sie sie sich erneut an",
+ "un nettoyage du disque système est déjà en cours": "eine Bereinigung der Systemfestplatte läuft bereits"
 }

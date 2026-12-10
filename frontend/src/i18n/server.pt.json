@@ -4205,5 +4205,20 @@
  "l'adaptateur Bluetooth ne peut pas être allumé : {0}": "não é possível ligar o adaptador Bluetooth: {0}",
  "service météo : HTTP {0}": "serviço meteorológico: HTTP {0}",
  "aucun volume pour un nouveau dossier partagé : créez d'abord un volume": "nenhum volume para uma nova pasta compartilhada: crie primeiro um volume",
- "un dossier partagé de ce nom existe déjà : créez-en un dans Dossiers partagés": "já existe uma pasta compartilhada com esse nome: crie uma em Pastas compartilhadas"
+ "un dossier partagé de ce nom existe déjà : créez-en un dans Dossiers partagés": "já existe uma pasta compartilhada com esse nome: crie uma em Pastas compartilhadas",
+ "Libération d'espace sur le disque système": "A libertar espaço no disco do sistema",
+ "Disque système nettoyé": "Disco do sistema limpo",
+ "Le disque système était presque plein : {0} libérés (paquets téléchargés, anciens noyaux et journaux)": "O disco do sistema estava quase cheio: {0} libertados (pacotes transferidos, kernels antigos e registos)",
+ "Disque système presque plein": "Disco do sistema quase cheio",
+ "Il ne reste que {0} sur le disque système et rien de plus ne peut être supprimé automatiquement : déplacez des applications ou des fichiers vers un volume de données": "Restam apenas {0} no disco do sistema e não é possível remover mais nada automaticamente: mova aplicações ou ficheiros para um volume de dados",
+ "nom de paquet invalide": "nome de pacote inválido",
+ "Nettoyage du disque système lancé": "Limpeza do disco do sistema iniciada",
+ "Nettoyage après les mises à jour activé": "Limpeza após as atualizações ativada",
+ "Nettoyage après les mises à jour désactivé": "Limpeza após as atualizações desativada",
+ "Le disque système est presque plein ({0} libres) : libérez de l'espace dans Système → Mises à jour": "O disco do sistema está quase cheio ({0} livres): liberte espaço em Sistema → Atualizações",
+ "Le disque système est presque plein ({0} libres) et rien de plus ne peut être supprimé automatiquement : déplacez des applications ou des fichiers vers un volume de données": "O disco do sistema está quase cheio ({0} livres) e não é possível remover mais nada automaticamente: mova aplicações ou ficheiros para um volume de dados",
+ "Paquets inutiles conservés sur le disque système : {0}": "Pacotes sem uso mantidos no disco do sistema: {0}",
+ "Disque système nettoyé : {0} libérés": "Disco do sistema limpo: {0} libertados",
+ "la liste des paquets à supprimer a changé : regardez-la à nouveau": "a lista de pacotes a remover mudou: veja-a de novo",
+ "un nettoyage du disque système est déjà en cours": "já está a decorrer uma limpeza do disco do sistema"
 }

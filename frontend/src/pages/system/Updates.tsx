@@ -9,6 +9,7 @@ import { simpleMode, useUILevel } from "../../lib/uilevel";
 import { locale, tr, trn } from "../../lib/i18n";
 import { RPiKernelCard } from "./RPiKernel";
 import { DistUpgradeCard } from "./DistUpgrade";
+import { SystemSpaceCard } from "./SystemSpace";
 
 const MarkdownPreview = lazy(() => import("../../components/files/MarkdownPreview"));
 
@@ -76,6 +77,7 @@ export default function Updates() {
       <StrataCard />
       <RPiKernelCard />
       <div className="mt-5"><RestorePoints /></div>
+      <SystemSpaceCard className="mt-5" />
       <div className="mt-5 rounded-2xl border border-line">
         <button type="button" className="flex w-full items-center gap-2 px-5 py-3.5 text-left text-[14px] font-medium" aria-expanded={open} onClick={() => setAdvanced(!open)}>
           <ChevronRight size={16} className={cx("shrink-0 text-muted transition-transform", open && "rotate-90")} />

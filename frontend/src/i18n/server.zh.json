@@ -4205,5 +4205,20 @@
  "l'adaptateur Bluetooth ne peut pas être allumé : {0}": "无法开启蓝牙适配器：{0}",
  "service météo : HTTP {0}": "天气服务：HTTP {0}",
  "aucun volume pour un nouveau dossier partagé : créez d'abord un volume": "没有可用于新共享文件夹的卷：请先创建一个卷",
- "un dossier partagé de ce nom existe déjà : créez-en un dans Dossiers partagés": "已存在同名的共享文件夹：请在“共享文件夹”中创建一个"
+ "un dossier partagé de ce nom existe déjà : créez-en un dans Dossiers partagés": "已存在同名的共享文件夹：请在“共享文件夹”中创建一个",
+ "Libération d'espace sur le disque système": "正在释放系统盘空间",
+ "Disque système nettoyé": "系统盘已清理",
+ "Le disque système était presque plein : {0} libérés (paquets téléchargés, anciens noyaux et journaux)": "系统盘快满了：已释放 {0}（已下载的软件包、旧内核和日志）",
+ "Disque système presque plein": "系统盘快满了",
+ "Il ne reste que {0} sur le disque système et rien de plus ne peut être supprimé automatiquement : déplacez des applications ou des fichiers vers un volume de données": "系统盘仅剩 {0}，且无法再自动删除任何内容：请将应用或文件移到数据卷",
+ "nom de paquet invalide": "软件包名称无效",
+ "Nettoyage du disque système lancé": "已开始清理系统盘",
+ "Nettoyage après les mises à jour activé": "已开启更新后清理",
+ "Nettoyage après les mises à jour désactivé": "已关闭更新后清理",
+ "Le disque système est presque plein ({0} libres) : libérez de l'espace dans Système → Mises à jour": "系统盘快满了（剩余 {0}）：请在 系统 → 更新 中释放空间",
+ "Le disque système est presque plein ({0} libres) et rien de plus ne peut être supprimé automatiquement : déplacez des applications ou des fichiers vers un volume de données": "系统盘快满了（剩余 {0}），且无法再自动删除任何内容：请将应用或文件移到数据卷",
+ "Paquets inutiles conservés sur le disque système : {0}": "系统盘上保留了未使用的软件包：{0}",
+ "Disque système nettoyé : {0} libérés": "系统盘已清理：释放了 {0}",
+ "la liste des paquets à supprimer a changé : regardez-la à nouveau": "要删除的软件包列表已更改：请重新查看",
+ "un nettoyage du disque système est déjà en cours": "系统盘清理已在进行中"
 }
