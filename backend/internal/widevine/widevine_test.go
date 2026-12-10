@@ -1,0 +1,174 @@
+package widevine
+
+import (
+	"archive/zip"
+	"bytes"
+	"crypto/sha256"
+	"encoding/binary"
+	"encoding/hex"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// fakeELF is the smallest ELF header of a 64-bit shared object for machine.
+func fakeELF(machine uint16) []byte {
+	b := make([]byte, 64)
+	copy(b, []byte{0x7f, 'E', 'L', 'F', 2, 1, 1})
+	binary.LittleEndian.PutUint16(b[16:], 3) // ET_DYN
+	binary.LittleEndian.PutUint16(b[18:], machine)
+	binary.LittleEndian.PutUint32(b[20:], 1)
+	binary.LittleEndian.PutUint16(b[52:], 64) // ehsize
+	return b
+}
+
+// fakeCRX builds a CRX3 package holding files.
+func fakeCRX(t *testing.T, files map[string][]byte) []byte {
+	t.Helper()
+	var z bytes.Buffer
+	w := zip.NewWriter(&z)
+	for name, data := range files {
+		f, err := w.Create(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.Write(data)
+	}
+	w.Close()
+	header := []byte("signed header bytes")
+	var b bytes.Buffer
+	b.WriteString("Cr24")
+	binary.Write(&b, binary.LittleEndian, uint32(3))
+	binary.Write(&b, binary.LittleEndian, uint32(len(header)))
+	b.Write(header)
+	b.Write(z.Bytes())
+	return b.Bytes()
+}
+
+func sum(b []byte) string { s := sha256.Sum256(b); return hex.EncodeToString(s[:]) }
+
+func update(codebase, name, hash string, size int) string {
+	return fmt.Sprintf(`)]}'
+{"response":{"protocol":"3.1","app":[{"appid":"%s","status":"ok","updatecheck":{"status":"ok","urls":{"url":[{"codebase":"http://insecure.example/x/"},{"codebase":"%s"}]},"manifest":{"version":"4.10.3112.0","packages":{"package":[{"hash_sha256":"%s","size":%d,"name":"%s"}]}}}}]}}`,
+		AppID, codebase, hash, size, name)
+}
+
+func TestParseUpdate(t *testing.T) {
+	h := strings.Repeat("ab", 32)
+	r, err := ParseUpdate([]byte(update("https://dl.google.com/release2/chrome_component/abc_4.10.3112.0/", "cdm.crx3", h, 21970001)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The plain http address is skipped for the https one.
+	if r.Version != "4.10.3112.0" || r.URL != "https://dl.google.com/release2/chrome_component/abc_4.10.3112.0/cdm.crx3" || r.SHA256 != h || r.Size != 21970001 {
+		t.Errorf("%+v", r)
+	}
+	for name, body := range map[string]string{
+		"not json":     "<html>",
+		"no package":   `)]}'{"response":{"app":[{"appid":"` + AppID + `","updatecheck":{"status":"noupdate"}}]}}`,
+		"bad hash":     update("https://dl.google.com/x/", "cdm.crx3", "zz", 10),
+		"too big":      update("https://dl.google.com/x/", "cdm.crx3", h, MaxSize+1),
+		"path in name": update("https://dl.google.com/x/", "../../etc/passwd", h, 10),
+		"http only":    strings.Replace(update("http://dl.google.com/x/", "cdm.crx3", h, 10), "https", "http", 1),
+	} {
+		if _, err := ParseUpdate([]byte(body)); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+}
+
+// The whole install against a fake update service: the file must match
+// the announced size and SHA-256, and hold a library for this machine.
+func TestInstallGoogle(t *testing.T) {
+	root := t.TempDir()
+	Dir, ChromiumDir = filepath.Join(root, "widevine"), filepath.Join(root, "chromium")
+	t.Cleanup(func() { Dir, ChromiumDir = "/usr/local/lib/strata/widevine", "/usr/lib/chromium" })
+	os.MkdirAll(ChromiumDir, 0o755)
+
+	good := fakeCRX(t, map[string][]byte{
+		"manifest.json": []byte(`{"name":"WidevineCdm","version":"4.10.3112.0"}`),
+		"LICENSE":       []byte("license"),
+		"_platform_specific/linux_x64/libwidevinecdm.so": fakeELF(62), // EM_X86_64
+		"_platform_specific/linux_arm/ignored":           []byte("x"),
+	})
+	armOnly := fakeCRX(t, map[string][]byte{
+		"manifest.json": []byte(`{"version":"4.10.3112.0"}`),
+		"_platform_specific/linux_x64/libwidevinecdm.so": fakeELF(183), // EM_AARCH64
+	})
+	pkg := good
+	announced := sum(good)
+	size := len(good)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/update":
+			fmt.Fprint(w, update("http://"+r.Host+"/dl/", "cdm.crx3", announced, size))
+		case "/dl/cdm.crx3":
+			w.Write(pkg)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	var log []string
+	step := func(f string, a ...any) { log = append(log, fmt.Sprintf(f, a...)) }
+
+	// A file that differs from what was announced: nothing installed.
+	pkg = append(append([]byte{}, good...), 'x')
+	size = len(pkg)
+	if _, err := InstallGoogle(t.Context(), srv.Client(), srv.URL+"/update", step); err == nil || !strings.Contains(err.Error(), "does not match") {
+		t.Fatalf("tampered file: %v", err)
+	}
+	if Installed() != "" {
+		t.Fatal("installed despite a bad file")
+	}
+	// A library for another machine: refused.
+	pkg, announced, size = armOnly, sum(armOnly), len(armOnly)
+	if _, err := InstallGoogle(t.Context(), srv.Client(), srv.URL+"/update", step); err == nil || !strings.Contains(err.Error(), "not for this machine") {
+		t.Fatalf("wrong architecture: %v", err)
+	}
+	// The real thing.
+	pkg, announced, size = good, sum(good), len(good)
+	ver, err := InstallGoogle(t.Context(), srv.Client(), srv.URL+"/update", step)
+	if err != nil || ver != "4.10.3112.0" || Installed() != ver {
+		t.Fatalf("install: %q %v (log %q)", ver, err, log)
+	}
+	if _, err := os.Stat(filepath.Join(Path(), "_platform_specific/linux_x64/libwidevinecdm.so")); err != nil {
+		t.Error("library not in place")
+	}
+	if _, err := os.Stat(filepath.Join(Path(), "_platform_specific/linux_arm")); err == nil {
+		t.Error("unrelated files extracted")
+	}
+	if l, _ := os.Readlink(filepath.Join(ChromiumDir, "WidevineCdm")); l != Path() {
+		t.Errorf("chromium link %q", l)
+	}
+	if left, _ := filepath.Glob(filepath.Join(Dir, ".new-*")); len(left) != 0 {
+		t.Errorf("temporary files left: %v", left)
+	}
+	// Again (an update): replaced in place.
+	if _, err := InstallGoogle(t.Context(), srv.Client(), srv.URL+"/update", step); err != nil {
+		t.Fatal(err)
+	}
+	if err := Remove(); err != nil || Installed() != "" {
+		t.Fatalf("remove: %v", err)
+	}
+	if _, err := os.Lstat(filepath.Join(ChromiumDir, "WidevineCdm")); err == nil {
+		t.Error("chromium link left")
+	}
+}
+
+func TestOffline(t *testing.T) {
+	_, err := Query(t.Context(), http.DefaultClient, "http://127.0.0.1:9/update")
+	if err == nil || !strings.Contains(err.Error(), "cannot reach Google's servers") {
+		t.Errorf("offline: %v", err)
+	}
+	if _, err := crxZip([]byte("PK\x03\x04zip")); err == nil {
+		t.Error("a plain zip is not a CRX3")
+	}
+	if Platform("armhf") != "" || Platform("amd64") != "linux_x64" {
+		t.Error("platforms")
+	}
+}
