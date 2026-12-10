@@ -442,6 +442,10 @@ func (s *Server) hdmiAppsRoutes() {
 	s.user("GET /api/tv/apps", func(r *http.Request) (any, error) {
 		acct := userOf(r)
 		row, cat := s.tvApps(acct)
+		// ?q=: the catalog filtered as the TV's store searches.
+		if q := r.URL.Query().Get("q"); q != "" {
+			cat = slices.DeleteFunc(cat, func(v tvAppView) bool { return !tvapps.Matches(v.Name, q) })
+		}
 		app := ""
 		if rep, err := hdmi.Send(hdmi.Request{Op: "status"}); err == nil {
 			app = rep.App
@@ -693,7 +697,7 @@ func (s *Server) kioskAppMsg(ctx context.Context, c *websocket.Conn, m kioskMsg)
 	var err error
 	if m.Check {
 		// The answer goes back on the channel (the TV's session only reads).
-		r := s.tvAskCheck(ctx)
+		r := s.tvAskCheck(ctx, false)
 		b, _ := json.Marshal(map[string]any{"appCheck": r})
 		wctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 		_ = c.Write(wctx, websocket.MessageText, b)

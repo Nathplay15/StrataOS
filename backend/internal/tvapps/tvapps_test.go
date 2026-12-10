@@ -134,6 +134,17 @@ func TestSorted(t *testing.T) {
 	}
 }
 
+func TestMatches(t *testing.T) {
+	for _, c := range []struct {
+		name, q string
+		want    bool
+	}{{"L'Équipe", "equipe", true}, {"RTÉ Player", "rte", true}, {"Netflix", "NET", true}, {"Netflix", "", true}, {"Netflix", "prime", false}, {"ZDF", " zd ", true}} {
+		if Matches(c.name, c.q) != c.want {
+			t.Errorf("Matches(%q, %q)", c.name, c.q)
+		}
+	}
+}
+
 func TestCountryOfTimezone(t *testing.T) {
 	tab := "# comment\nFR\t+4852+00220\tEurope/Paris\nBE\t+5050+00420\tEurope/Brussels\nCH\t+4723+00832\tEurope/Zurich\n"
 	for tz, want := range map[string]string{"Europe/Paris": "FR", "Europe/Brussels": "BE", "Europe/Zurich": "CH", "UTC": "", "": "", "Etc/GMT+2": ""} {

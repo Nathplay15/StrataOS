@@ -203,6 +203,9 @@ Done in 0.16.2 (ticked).
 - [x] **An "Apps" row on the TV home screen**, driven by the TV remote: Netflix, Prime Video, Disney+, Crunchyroll, YouTube (TV interface), Twitch, Arte, France.tv full screen, each keeping its sign-in; the Home key always comes back to the TV menu.
 - [x] **Jellyfin, Plex and Emby** on the TV, connected by themselves when the NAS runs them; Kodi as an option.
 - [x] **TV app store.** Choose, order and hide the apps of the home row, per account.
+- [x] **About 140 apps**, by section (films and series, TV channels and replay of the 8 languages' countries, video, music, sport, cloud games, media servers, Kodi, RetroArch), the NAS's country first, a search usable with the remote, honest notes (may refuse Linux, only in its country, needs a gamepad).
+- [x] **A list of apps that updates itself**, published signed with the APT repository and checked every day: new services without a StrataOS release, never an unsigned or older list.
+- [x] **Apps kept up to date**: Widevine checked weekly, F-Droid's automatic updates, newer APKs of a NAS folder installed again; Kodi, RetroArch and Waydroid with the system updates.
 - [x] **Protected video (Widevine)**, downloaded from Google only when the user turns it on. Browser limit: Netflix and Prime Video play at 720p at most.
 - [x] **Android apps (experimental).** Waydroid on capable hardware (3 GB of RAM or more), with F-Droid or an APK from a NAS folder; Android only runs while used. Netflix and similar services usually refuse to run there: use their web apps.
 

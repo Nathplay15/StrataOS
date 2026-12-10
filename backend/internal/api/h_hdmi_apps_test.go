@@ -243,11 +243,15 @@ func TestTVCatalogUpdate(t *testing.T) {
 	if code != http.StatusOK || out["updated"] != false || !strings.Contains(out["error"].(string), "signature") {
 		t.Fatalf("unsigned: %d %v", code, out)
 	}
-	// Asked again within a minute: no new download.
+	// Asked again within a minute: no new download (an administrator may).
 	before := hits
 	tv.do("POST", "/api/tv/apps/check", nil)
 	if hits != before {
 		t.Error("checked twice in a minute")
+	}
+	admin.do("POST", "/api/tv/apps/check", nil)
+	if hits == before {
+		t.Error("an administrator checks at once")
 	}
 	// Signed: used.
 	sig = key.Sign(data, true)

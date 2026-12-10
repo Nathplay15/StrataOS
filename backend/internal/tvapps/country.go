@@ -10,6 +10,9 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"unicode"
+
+	"golang.org/x/text/unicode/norm"
 )
 
 // ZoneTab is the time zone table of tzdata (country code, coordinates,
@@ -106,4 +109,21 @@ func Sorted(c *Catalog, preferred []string) []Placed {
 		}
 	}
 	return append(out, other...)
+}
+
+// Matches: the name holds the search, accents and case ignored ("equipe"
+// finds L'Équipe), as the TV's store searches.
+func Matches(name, q string) bool {
+	q = fold(strings.TrimSpace(q))
+	return q == "" || strings.Contains(fold(name), q)
+}
+
+func fold(s string) string {
+	var b strings.Builder
+	for _, r := range norm.NFD.String(s) {
+		if !unicode.Is(unicode.Mn, r) {
+			b.WriteRune(unicode.ToLower(r))
+		}
+	}
+	return b.String()
 }

@@ -130,10 +130,11 @@ func (s *Server) tvUpdatesView() map[string]any {
 }
 
 // tvAskCheck is "Check for new apps", from the TV's store (on its channel)
-// or the settings: at most one real check a minute.
-func (s *Server) tvAskCheck(ctx context.Context) map[string]any {
+// or the settings: at most one real check a minute, except for an
+// administrator.
+func (s *Server) tvAskCheck(ctx context.Context, admin bool) map[string]any {
 	tvCheckMu.Lock()
-	recent := time.Since(tvLastAsk) < time.Minute
+	recent := !admin && time.Since(tvLastAsk) < time.Minute
 	if !recent {
 		tvLastAsk = time.Now()
 	}
@@ -153,7 +154,7 @@ func (s *Server) tvAskCheck(ctx context.Context) map[string]any {
 func (s *Server) hdmiAppsUpdateRoutes() {
 	// "Check for new apps" (the settings; the TV asks on its channel).
 	s.user("POST /api/tv/apps/check", func(r *http.Request) (any, error) {
-		return s.tvAskCheck(r.Context()), nil
+		return s.tvAskCheck(r.Context(), isAdmin(r)), nil
 	})
 	// Check Widevine now (the weekly check, at once).
 	s.admin("POST /api/system/hdmi/widevine/check", func(r *http.Request) (any, error) {
