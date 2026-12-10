@@ -4270,5 +4270,17 @@
  "le paquet ne contient pas de bibliothèque Widevine pour cette machine": "o pacote não contém nenhuma biblioteca Widevine para esta máquina",
  "la bibliothèque Widevine est pour {0}, pas pour cette machine": "a biblioteca Widevine é para {0}, não para esta máquina",
  "libwidevinecdm0 n'a pas installé de bibliothèque Widevine": "o libwidevinecdm0 não instalou nenhuma biblioteca Widevine",
- "impossible de joindre les serveurs de Google : le NAS est-il connecté à Internet ?": "não é possível contactar os servidores da Google: o NAS está ligado à Internet?"
+ "impossible de joindre les serveurs de Google : le NAS est-il connecté à Internet ?": "não é possível contactar os servidores da Google: o NAS está ligado à Internet?",
+ "Ce programme n'est pas installé : installez-le depuis les réglages TV, Applications sur la TV": "Este programa não está instalado: instale-o nas definições da TV, Aplicações na TV",
+ "la vidéo protégée n'est pas activée": "o vídeo protegido não está ativado",
+ "Recherche d'une version plus récente de Widevine": "A procurar uma versão mais recente do Widevine",
+ "Mettre à jour la vidéo protégée (Widevine)": "Atualizar o vídeo protegido (Widevine)",
+ "impossible de joindre le site de StrataOS : le NAS est-il connecté à Internet ?": "não é possível aceder ao site do StrataOS: o NAS está ligado à Internet?",
+ "le site de StrataOS a répondu {0}": "o site do StrataOS respondeu {0}",
+ "le téléchargement de la liste d'applications a été interrompu": "a transferência da lista de aplicações foi interrompida",
+ "la liste d'applications est trop grande : ignorée": "a lista de aplicações é demasiado grande: ignorada",
+ "la liste d'applications n'a pas de signature : ignorée": "a lista de aplicações não tem assinatura: ignorada",
+ "la liste d'applications téléchargée n'est pas signée par StrataOS : ignorée": "a lista de aplicações transferida não está assinada pelo StrataOS: ignorada",
+ "la liste d'applications téléchargée n'est pas valide : ignorée ({0})": "a lista de aplicações transferida não é válida: ignorada ({0})",
+ "aucune clé d'archive pour vérifier la liste d'applications ({0})": "nenhuma chave do arquivo para verificar a lista de aplicações ({0})"
 }

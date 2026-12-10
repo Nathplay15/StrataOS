@@ -326,7 +326,7 @@ func (k *kiosk) home() {
 // sendKey types a remote key into the app shown.
 func (k *kiosk) sendKey(key string) {
 	l := k.appInfo
-	sym := tvapps.Key(l.Kind, key)
+	sym := tvapps.KeyFor(l, key)
 	if sym == "" {
 		return
 	}

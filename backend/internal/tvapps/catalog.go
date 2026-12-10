@@ -35,6 +35,11 @@ const (
 // Groups are the sections of the TV's store, in order.
 var Groups = []string{"films", "channels", "video", "music", "sport", "games", "servers", "native", "android"}
 
+// NativeCommands are the programs a native app may be (Debian packages
+// installed as components): a catalog, even a signed one, names nothing
+// else.
+var NativeCommands = []string{"kodi", "retroarch"}
+
 // Notes are the honest warnings an app can carry (translated by the
 // interface): "linux" the service may refuse browsers on Linux, "geo" it
 // only plays from its own countries.
@@ -90,7 +95,6 @@ var (
 	idRe     = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{1,30}$`)
 	colorRe  = regexp.MustCompile(`^#[0-9A-Fa-f]{6}$`)
 	countryR = regexp.MustCompile(`^[A-Z]{2}$`)
-	cmdRe    = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,40}$`)
 	pathRe   = regexp.MustCompile(`^/[A-Za-z0-9._/#-]*$`)
 )
 
@@ -167,7 +171,7 @@ func (c *Catalog) Validate() error {
 				}
 			}
 		case KindNative:
-			if !cmdRe.MatchString(a.Command) {
+			if !slices.Contains(NativeCommands, a.Command) {
 				return fmt.Errorf("%s: invalid command", where)
 			}
 		case KindAndroid:

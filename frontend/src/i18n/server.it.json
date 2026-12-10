@@ -4270,5 +4270,17 @@
  "le paquet ne contient pas de bibliothèque Widevine pour cette machine": "il pacchetto non contiene una libreria Widevine per questa macchina",
  "la bibliothèque Widevine est pour {0}, pas pour cette machine": "la libreria Widevine è per {0}, non per questa macchina",
  "libwidevinecdm0 n'a pas installé de bibliothèque Widevine": "libwidevinecdm0 non ha installato una libreria Widevine",
- "impossible de joindre les serveurs de Google : le NAS est-il connecté à Internet ?": "impossibile raggiungere i server di Google: il NAS è connesso a Internet?"
+ "impossible de joindre les serveurs de Google : le NAS est-il connecté à Internet ?": "impossibile raggiungere i server di Google: il NAS è connesso a Internet?",
+ "Ce programme n'est pas installé : installez-le depuis les réglages TV, Applications sur la TV": "Questo programma non è installato: installalo dalle impostazioni TV, App sulla TV",
+ "la vidéo protégée n'est pas activée": "il video protetto non è attivo",
+ "Recherche d'une version plus récente de Widevine": "Ricerca di una versione più recente di Widevine",
+ "Mettre à jour la vidéo protégée (Widevine)": "Aggiorna il video protetto (Widevine)",
+ "impossible de joindre le site de StrataOS : le NAS est-il connecté à Internet ?": "impossibile raggiungere il sito di StrataOS: il NAS è connesso a Internet?",
+ "le site de StrataOS a répondu {0}": "il sito di StrataOS ha risposto {0}",
+ "le téléchargement de la liste d'applications a été interrompu": "il download dell'elenco delle app è stato interrotto",
+ "la liste d'applications est trop grande : ignorée": "l'elenco delle app è troppo grande: ignorato",
+ "la liste d'applications n'a pas de signature : ignorée": "l'elenco delle app non ha firma: ignorato",
+ "la liste d'applications téléchargée n'est pas signée par StrataOS : ignorée": "l'elenco delle app scaricato non è firmato da StrataOS: ignorato",
+ "la liste d'applications téléchargée n'est pas valide : ignorée ({0})": "l'elenco delle app scaricato non è valido: ignorato ({0})",
+ "aucune clé d'archive pour vérifier la liste d'applications ({0})": "nessuna chiave dell'archivio per verificare l'elenco delle app ({0})"
 }

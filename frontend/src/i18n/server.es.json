@@ -4270,5 +4270,17 @@
  "le paquet ne contient pas de bibliothèque Widevine pour cette machine": "el paquete no contiene ninguna biblioteca Widevine para esta máquina",
  "la bibliothèque Widevine est pour {0}, pas pour cette machine": "la biblioteca Widevine es para {0}, no para esta máquina",
  "libwidevinecdm0 n'a pas installé de bibliothèque Widevine": "libwidevinecdm0 no instaló ninguna biblioteca Widevine",
- "impossible de joindre les serveurs de Google : le NAS est-il connecté à Internet ?": "no se puede contactar con los servidores de Google: ¿está el NAS conectado a Internet?"
+ "impossible de joindre les serveurs de Google : le NAS est-il connecté à Internet ?": "no se puede contactar con los servidores de Google: ¿está el NAS conectado a Internet?",
+ "Ce programme n'est pas installé : installez-le depuis les réglages TV, Applications sur la TV": "Este programa no está instalado: instálelo desde los ajustes de TV, Aplicaciones en la TV",
+ "la vidéo protégée n'est pas activée": "el vídeo protegido no está activado",
+ "Recherche d'une version plus récente de Widevine": "Buscando una versión más reciente de Widevine",
+ "Mettre à jour la vidéo protégée (Widevine)": "Actualizar el vídeo protegido (Widevine)",
+ "impossible de joindre le site de StrataOS : le NAS est-il connecté à Internet ?": "no se puede acceder al sitio web de StrataOS: ¿está el NAS conectado a Internet?",
+ "le site de StrataOS a répondu {0}": "el sitio web de StrataOS respondió {0}",
+ "le téléchargement de la liste d'applications a été interrompu": "la descarga de la lista de aplicaciones se interrumpió",
+ "la liste d'applications est trop grande : ignorée": "la lista de aplicaciones es demasiado grande: ignorada",
+ "la liste d'applications n'a pas de signature : ignorée": "la lista de aplicaciones no tiene firma: ignorada",
+ "la liste d'applications téléchargée n'est pas signée par StrataOS : ignorée": "la lista de aplicaciones descargada no está firmada por StrataOS: ignorada",
+ "la liste d'applications téléchargée n'est pas valide : ignorée ({0})": "la lista de aplicaciones descargada no es válida: ignorada ({0})",
+ "aucune clé d'archive pour vérifier la liste d'applications ({0})": "no hay clave de archivo para verificar la lista de aplicaciones ({0})"
 }

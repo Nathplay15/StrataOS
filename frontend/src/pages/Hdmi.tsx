@@ -10,7 +10,7 @@ import { dialogOpen, remoteKeyEvent, tvKey, useGamepadKeys, useTvKeys } from "./
 import { MusicPlayerProvider, NowPlaying, NowPlayingCard, TvMusic, useMusicPlayer } from "./tv/TvMusic";
 import { TvPhotos } from "./tv/TvPhotos";
 import { TvScreensaver, type SaverInfo } from "./tv/TvScreensaver";
-import { AppTile, drmNote, TvStore, type TvApp, type TvAppsInfo } from "./tv/TvApps";
+import { AppTile, appNotes, drmNote, TvStore, type TvApp, type TvAppsInfo, type TvCheckResult } from "./tv/TvApps";
 
 // Kiosk page opened by the HDMI console (strataos-hdmi.service →
 // "strata hdmi") at https://127.0.0.1:7443/hdmi#<kiosk token>: the media
@@ -50,6 +50,7 @@ function TvMenu({ token }: { token: string }) {
   const [section, setSection] = useState<Section>("home");
   const [homeSel, setHomeSel] = useState({ row: 0, col: 0 });
   const [opening, setOpening] = useState<TvApp | null>(null);
+  const [checkResult, setCheckResult] = useState<TvCheckResult | null>(null);
   const [appError, setAppError] = useState("");
   const [nowOpen, setNowOpen] = useState(false);
   const [slideshow, setSlideshow] = useState(false);
@@ -83,7 +84,8 @@ function TvMenu({ token }: { token: string }) {
         const text = String(e.data);
         if (text.startsWith("{")) {
           try {
-            const m = JSON.parse(text) as { play?: string; start?: number; apps?: string; appError?: string };
+            const m = JSON.parse(text) as { play?: string; start?: number; apps?: string; appError?: string; appCheck?: TvCheckResult };
+            if (m.appCheck) setCheckResult({ ...m.appCheck });
             if (m.play) setCast({ path: m.play, start: m.start ?? 0 });
             if (m.apps) void refetchApps.current();
             if (m.appError) { setOpening(null); setAppError(m.appError); }
@@ -293,12 +295,12 @@ function TvMenu({ token }: { token: string }) {
                 </div>
               </section>
               <p className="min-h-[34px] text-[22px] text-white/45">
-                {selApp?.drm ? drmNote(!!apps.data?.widevine) : tr("Arrows to choose, OK to open, Back to come back here. In an app, hold Back (or press Home) to come back.")}
+                {selApp?.removed ? appNotes(selApp)[0] : selApp?.drm ? drmNote(!!apps.data?.widevine) : tr("Arrows to choose, OK to open, Back to come back here. In an app, hold Back (or press Home) to come back.")}
               </p>
               <NowPlayingCard className="max-w-[760px]" />
             </div>
           )}
-          {section === "store" && <TvStore info={apps.data} active={!nowOpen && !idle} onExit={goHome} send={(op, id) => sendWS({ row: { op, id } })} />}
+          {section === "store" && <TvStore info={apps.data} active={!nowOpen && !idle} onExit={goHome} send={(op, id) => sendWS({ row: { op, id } })} onCheck={() => sendWS({ check: true })} checkResult={checkResult} />}
           {section === "photos" && <TvPhotos active={!nowOpen && !idle} onExit={goHome} onSlideshow={setSlideshow} />}
           {section === "music" && <TvMusic active={!nowOpen && !idle} onExit={goHome} onNowPlaying={() => setNowOpen(true)} />}
         </div>

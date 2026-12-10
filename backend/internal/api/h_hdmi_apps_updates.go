@@ -124,31 +124,36 @@ func (s *Server) tvUpdatesView() map[string]any {
 	m := s.tvCatalog().Meta()
 	return map[string]any{
 		"auto": !s.hdmiSettings().Apps.NoCatalogUpdate, "version": m.Version, "source": m.Source,
-		"updated": m.Updated, "checked": m.Checked, "error": m.Error, "apps": len(s.tvCatalog().Current().Apps),
+		"updated": isoOrEmpty(m.Updated), "checked": isoOrEmpty(m.Checked), "error": m.Error, "apps": len(s.tvCatalog().Current().Apps),
 		"widevine": s.widevineChecked(),
 	}
 }
 
+// tvAskCheck is "Check for new apps", from the TV's store (on its channel)
+// or the settings: at most one real check a minute.
+func (s *Server) tvAskCheck(ctx context.Context) map[string]any {
+	tvCheckMu.Lock()
+	recent := time.Since(tvLastAsk) < time.Minute
+	if !recent {
+		tvLastAsk = time.Now()
+	}
+	tvCheckMu.Unlock()
+	if recent {
+		m := s.tvCatalog().Meta()
+		return map[string]any{"version": m.Version, "updated": false, "added": 0, "error": m.Error, "apps": len(s.tvCatalog().Current().Apps)}
+	}
+	res, err := s.tvCheckCatalog(ctx)
+	msg := ""
+	if err != nil {
+		msg = err.Error()
+	}
+	return map[string]any{"version": res.Version, "updated": res.Updated, "added": res.Added, "error": msg, "apps": len(s.tvCatalog().Current().Apps)}
+}
+
 func (s *Server) hdmiAppsUpdateRoutes() {
-	// "Check for new apps": from the TV's store (the TV account) or the
-	// settings. At most one real check a minute.
+	// "Check for new apps" (the settings; the TV asks on its channel).
 	s.user("POST /api/tv/apps/check", func(r *http.Request) (any, error) {
-		tvCheckMu.Lock()
-		recent := time.Since(tvLastAsk) < time.Minute
-		if !recent {
-			tvLastAsk = time.Now()
-		}
-		tvCheckMu.Unlock()
-		if recent {
-			m := s.tvCatalog().Meta()
-			return map[string]any{"version": m.Version, "updated": false, "added": 0, "error": m.Error, "apps": len(s.tvCatalog().Current().Apps)}, nil
-		}
-		res, err := s.tvCheckCatalog(r.Context())
-		msg := ""
-		if err != nil {
-			msg = err.Error()
-		}
-		return map[string]any{"version": res.Version, "updated": res.Updated, "added": res.Added, "error": msg, "apps": len(s.tvCatalog().Current().Apps)}, nil
+		return s.tvAskCheck(r.Context()), nil
 	})
 	// Check Widevine now (the weekly check, at once).
 	s.admin("POST /api/system/hdmi/widevine/check", func(r *http.Request) (any, error) {
@@ -165,4 +170,12 @@ func (s *Server) hdmiAppsUpdateRoutes() {
 			return err
 		}), nil
 	})
+}
+
+// isoOrEmpty: a date, or "" for never.
+func isoOrEmpty(t time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+	return t.UTC().Format(time.RFC3339)
 }

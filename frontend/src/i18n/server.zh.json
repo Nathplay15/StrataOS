@@ -4270,5 +4270,17 @@
  "le paquet ne contient pas de bibliothèque Widevine pour cette machine": "该软件包不含适用于此设备的 Widevine 库",
  "la bibliothèque Widevine est pour {0}, pas pour cette machine": "该 Widevine 库适用于 {0}，不适用于此设备",
  "libwidevinecdm0 n'a pas installé de bibliothèque Widevine": "libwidevinecdm0 未安装 Widevine 库",
- "impossible de joindre les serveurs de Google : le NAS est-il connecté à Internet ?": "无法连接 Google 的服务器：NAS 是否已连接互联网？"
+ "impossible de joindre les serveurs de Google : le NAS est-il connecté à Internet ?": "无法连接 Google 的服务器：NAS 是否已连接互联网？",
+ "Ce programme n'est pas installé : installez-le depuis les réglages TV, Applications sur la TV": "此程序尚未安装：请在电视设置的“电视上的应用”中安装",
+ "la vidéo protégée n'est pas activée": "受保护视频未开启",
+ "Recherche d'une version plus récente de Widevine": "正在检查较新的 Widevine",
+ "Mettre à jour la vidéo protégée (Widevine)": "更新受保护视频（Widevine）",
+ "impossible de joindre le site de StrataOS : le NAS est-il connecté à Internet ?": "无法访问 StrataOS 网站：NAS 是否已连接到互联网？",
+ "le site de StrataOS a répondu {0}": "StrataOS 网站返回 {0}",
+ "le téléchargement de la liste d'applications a été interrompu": "应用列表下载中断",
+ "la liste d'applications est trop grande : ignorée": "应用列表过大：已忽略",
+ "la liste d'applications n'a pas de signature : ignorée": "应用列表没有签名：已忽略",
+ "la liste d'applications téléchargée n'est pas signée par StrataOS : ignorée": "下载的应用列表未经 StrataOS 签名：已忽略",
+ "la liste d'applications téléchargée n'est pas valide : ignorée ({0})": "下载的应用列表无效：已忽略（{0}）",
+ "aucune clé d'archive pour vérifier la liste d'applications ({0})": "没有用于校验应用列表的存档密钥（{0}）"
 }

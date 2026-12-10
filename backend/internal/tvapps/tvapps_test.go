@@ -164,6 +164,7 @@ func TestCatalogValidation(t *testing.T) {
 		"unknown kind":      `{"version":1,"apps":[{"id":"tube","name":"Tube","kind":"shell","group":"video","color":"#112233","text":"#FFFFFF"}]}`,
 		"command with path": `{"version":1,"apps":[{"id":"kodi","name":"Kodi","kind":"native","group":"native","command":"/bin/sh -c x","color":"#112233","text":"#FFFFFF"}]}`,
 		"server no port":    `{"version":1,"apps":[{"id":"jf","name":"JF","kind":"server","group":"servers","store":"jellyfin","path":"/web/","color":"#112233","text":"#FFFFFF"}]}`,
+		"other program":     `{"version":1,"apps":[{"id":"off","name":"Off","kind":"native","group":"native","command":"poweroff","color":"#112233","text":"#FFFFFF"}]}`,
 		"native with url":   `{"version":1,"apps":[{"id":"kodi","name":"Kodi","kind":"native","group":"native","command":"kodi","url":"https://x.example","color":"#112233","text":"#FFFFFF"}]}`,
 		"bad country":       `{"version":1,"apps":[{"id":"tube","name":"Tube","kind":"web","group":"video","url":"https://tube.example","countries":["France"],"color":"#112233","text":"#FFFFFF"}]}`,
 		"empty":             `{"version":1,"apps":[]}`,
@@ -253,6 +254,13 @@ func TestNativeAndCheck(t *testing.T) {
 	if got := NativeCommand(Launch{ID: "kodi", Kind: KindNative, Command: "kodi"}).Args; strings.Join(got, " ") != "kodi --standalone -fs" {
 		t.Errorf("kodi %q", got)
 	}
+	if got := NativeCommand(Launch{ID: "retroarch", Kind: KindNative, Command: "retroarch"}).Args; strings.Join(got, " ") != "retroarch --fullscreen" {
+		t.Errorf("retroarch %q", got)
+	}
+	ra := &Launch{ID: "retroarch", Kind: KindNative, Command: "retroarch"}
+	if KeyFor(ra, "ok") != "Return" || KeyFor(ra, "back") != "BackSpace" || KeyFor(ra, "playpause") != "p" || KeyFor(ra, "5") != "" || KeyFor(&Launch{Kind: KindNative, Command: "kodi"}, "back") != "BackSpace" {
+		t.Error("RetroArch keys")
+	}
 	good := []Launch{
 		{ID: "netflix", Kind: KindWeb, URL: "https://www.netflix.com/browse"},
 		{ID: "jellyfin", Kind: KindServer, URL: "http://127.0.0.1:8096/web/"},
@@ -269,6 +277,7 @@ func TestNativeAndCheck(t *testing.T) {
 		{ID: "netflix", Kind: KindWeb, URL: "http://www.netflix.com"},
 		{ID: "x", Kind: KindWeb, URL: "https://x.example"},
 		{ID: "kodi", Kind: KindNative, Command: "sh -c reboot"},
+		{ID: "kodi", Kind: KindNative, Command: "reboot"},
 		{ID: "android", Kind: KindAndroid, Package: "com.x; reboot"},
 		{ID: "netflix", Kind: KindWeb, URL: "https://www.netflix.com", UserAgent: "a\"b"},
 		{ID: "netflix", Kind: KindWeb, URL: "https://www.netflix.com", Widevine: "relative/dir"},

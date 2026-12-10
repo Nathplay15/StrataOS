@@ -691,6 +691,15 @@ func (s *Server) widevineAPT(ctx context.Context, j *jobs.Job) error {
 func (s *Server) kioskAppMsg(ctx context.Context, c *websocket.Conn, m kioskMsg) {
 	acct := s.hdmiSettings().Account
 	var err error
+	if m.Check {
+		// The answer goes back on the channel (the TV's session only reads).
+		r := s.tvAskCheck(ctx)
+		b, _ := json.Marshal(map[string]any{"appCheck": r})
+		wctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+		_ = c.Write(wctx, websocket.MessageText, b)
+		cancel()
+		return
+	}
 	if m.Launch != "" {
 		_, err = s.tvStart(m.Launch, acct)
 	} else if m.Row != nil {

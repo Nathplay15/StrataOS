@@ -142,6 +142,11 @@ func (s *Server) hdmiRemoteWS(w http.ResponseWriter, r *http.Request) {
 		if json.Unmarshal(msg, &m) != nil {
 			continue
 		}
+		if m.Check {
+			// Up to a minute and a half: the channel keeps being read.
+			go s.kioskAppMsg(r.Context(), c, m)
+			continue
+		}
 		if m.Launch != "" || m.Row != nil {
 			s.kioskAppMsg(r.Context(), c, m)
 			continue

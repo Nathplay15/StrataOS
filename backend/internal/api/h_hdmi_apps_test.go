@@ -287,7 +287,7 @@ func TestTVCatalogUpdate(t *testing.T) {
 	}
 	_, out = admin.do("GET", "/api/system/hdmi/apps", nil)
 	up, _ = out["updates"].(map[string]any)
-	if up["auto"] != false || up["source"] != "downloaded" || up["updated"] == nil {
+	if up["auto"] != false || up["source"] != "downloaded" || up["updated"] == "" {
 		t.Errorf("updates after: %v", up)
 	}
 	if !s.hdmiSettings().Apps.NoCatalogUpdate {

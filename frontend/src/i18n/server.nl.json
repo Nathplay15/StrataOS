@@ -4270,5 +4270,17 @@
  "le paquet ne contient pas de bibliothèque Widevine pour cette machine": "het pakket bevat geen Widevine-bibliotheek voor deze machine",
  "la bibliothèque Widevine est pour {0}, pas pour cette machine": "de Widevine-bibliotheek is voor {0}, niet voor deze machine",
  "libwidevinecdm0 n'a pas installé de bibliothèque Widevine": "libwidevinecdm0 heeft geen Widevine-bibliotheek geïnstalleerd",
- "impossible de joindre les serveurs de Google : le NAS est-il connecté à Internet ?": "de servers van Google zijn onbereikbaar: is de NAS met internet verbonden?"
+ "impossible de joindre les serveurs de Google : le NAS est-il connecté à Internet ?": "de servers van Google zijn onbereikbaar: is de NAS met internet verbonden?",
+ "Ce programme n'est pas installé : installez-le depuis les réglages TV, Applications sur la TV": "Dit programma is niet geïnstalleerd: installeer het via de tv-instellingen, Apps op de tv",
+ "la vidéo protégée n'est pas activée": "beveiligde video staat niet aan",
+ "Recherche d'une version plus récente de Widevine": "Zoeken naar een nieuwere Widevine",
+ "Mettre à jour la vidéo protégée (Widevine)": "Beveiligde video bijwerken (Widevine)",
+ "impossible de joindre le site de StrataOS : le NAS est-il connecté à Internet ?": "de StrataOS-website is niet bereikbaar: is de NAS met internet verbonden?",
+ "le site de StrataOS a répondu {0}": "de StrataOS-website antwoordde {0}",
+ "le téléchargement de la liste d'applications a été interrompu": "het downloaden van de lijst met apps werd onderbroken",
+ "la liste d'applications est trop grande : ignorée": "de lijst met apps is te groot: genegeerd",
+ "la liste d'applications n'a pas de signature : ignorée": "de lijst met apps heeft geen handtekening: genegeerd",
+ "la liste d'applications téléchargée n'est pas signée par StrataOS : ignorée": "de gedownloade lijst met apps is niet door StrataOS ondertekend: genegeerd",
+ "la liste d'applications téléchargée n'est pas valide : ignorée ({0})": "de gedownloade lijst met apps is ongeldig: genegeerd ({0})",
+ "aucune clé d'archive pour vérifier la liste d'applications ({0})": "geen archiefsleutel om de lijst met apps te controleren ({0})"
 }

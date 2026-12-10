@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -37,7 +38,7 @@ func (l *Launch) Check() error {
 			return errors.New("invalid app address")
 		}
 	case KindNative:
-		if !cmdRe.MatchString(l.Command) {
+		if !slices.Contains(NativeCommands, l.Command) {
 			return errors.New("invalid app command")
 		}
 	case KindAndroid:
@@ -114,11 +115,14 @@ func BrowserCommand(browser, home string, l Launch) Command {
 	return cmd
 }
 
-// NativeCommand builds the command of a native app (Kodi: full screen,
-// standalone, without a window manager).
+// NativeCommand builds the command of a native app, full screen without a
+// window manager (Kodi standalone; RetroArch).
 func NativeCommand(l Launch) Command {
-	if l.Command == "kodi" {
+	switch l.Command {
+	case "kodi":
 		return Command{Args: []string{"kodi", "--standalone", "-fs"}}
+	case "retroarch":
+		return Command{Args: []string{"retroarch", "--fullscreen"}}
 	}
 	return Command{Args: []string{l.Command}}
 }
@@ -139,6 +143,12 @@ var (
 		"play": "p", "pause": "space", "playpause": "space", "stop": "x",
 		"next": "period", "prev": "comma", "rewind": "r", "forward": "f",
 	}
+	// RetroArch's keyboard: Enter confirms and Backspace goes back in its
+	// menu, p pauses; F1 opens the menu during a game (Escape would quit).
+	retroKeys = map[string]string{
+		"up": "Up", "down": "Down", "left": "Left", "right": "Right", "ok": "Return", "back": "BackSpace",
+		"play": "p", "pause": "p", "playpause": "p", "stop": "F1",
+	}
 	// Android KeyEvent codes.
 	androidKeys = map[string]string{
 		"up": "19", "down": "20", "left": "21", "right": "22", "ok": "23", "back": "4",
@@ -146,6 +156,17 @@ var (
 		"next": "87", "prev": "88", "rewind": "89", "forward": "90",
 	}
 )
+
+// KeyFor returns what a remote key becomes inside the app l.
+func KeyFor(l *Launch, key string) string {
+	if l.Kind == KindNative && l.Command == "retroarch" {
+		if len(key) == 1 && key[0] >= '0' && key[0] <= '9' {
+			return ""
+		}
+		return retroKeys[key]
+	}
+	return Key(l.Kind, key)
+}
 
 // Key returns what a remote key becomes inside an app of this kind ("" when
 // it is not sent).

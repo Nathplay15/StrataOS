@@ -4270,5 +4270,17 @@
  "le paquet ne contient pas de bibliothèque Widevine pour cette machine": "das Paket enthält keine Widevine-Bibliothek für dieses Gerät",
  "la bibliothèque Widevine est pour {0}, pas pour cette machine": "die Widevine-Bibliothek ist für {0}, nicht für dieses Gerät",
  "libwidevinecdm0 n'a pas installé de bibliothèque Widevine": "libwidevinecdm0 hat keine Widevine-Bibliothek installiert",
- "impossible de joindre les serveurs de Google : le NAS est-il connecté à Internet ?": "Googles Server sind nicht erreichbar: Ist das NAS mit dem Internet verbunden?"
+ "impossible de joindre les serveurs de Google : le NAS est-il connecté à Internet ?": "Googles Server sind nicht erreichbar: Ist das NAS mit dem Internet verbunden?",
+ "Ce programme n'est pas installé : installez-le depuis les réglages TV, Applications sur la TV": "Dieses Programm ist nicht installiert: Installieren Sie es in den TV-Einstellungen, Apps auf dem Fernseher",
+ "la vidéo protégée n'est pas activée": "geschütztes Video ist nicht eingeschaltet",
+ "Recherche d'une version plus récente de Widevine": "Suche nach einer neueren Widevine-Version",
+ "Mettre à jour la vidéo protégée (Widevine)": "Geschütztes Video aktualisieren (Widevine)",
+ "impossible de joindre le site de StrataOS : le NAS est-il connecté à Internet ?": "Die StrataOS-Website ist nicht erreichbar: Ist das NAS mit dem Internet verbunden?",
+ "le site de StrataOS a répondu {0}": "die StrataOS-Website antwortete {0}",
+ "le téléchargement de la liste d'applications a été interrompu": "der Download der App-Liste wurde unterbrochen",
+ "la liste d'applications est trop grande : ignorée": "die App-Liste ist zu groß: ignoriert",
+ "la liste d'applications n'a pas de signature : ignorée": "die App-Liste hat keine Signatur: ignoriert",
+ "la liste d'applications téléchargée n'est pas signée par StrataOS : ignorée": "die heruntergeladene App-Liste ist nicht von StrataOS signiert: ignoriert",
+ "la liste d'applications téléchargée n'est pas valide : ignorée ({0})": "die heruntergeladene App-Liste ist ungültig: ignoriert ({0})",
+ "aucune clé d'archive pour vérifier la liste d'applications ({0})": "kein Archivschlüssel zum Prüfen der App-Liste ({0})"
 }

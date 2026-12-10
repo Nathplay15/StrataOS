@@ -53,6 +53,8 @@ type kioskMsg struct {
 		Op string `json:"op"` // add | remove | left | right
 		ID string `json:"id"`
 	} `json:"row"`
+	// Check: "Check for new apps" from the TV's store.
+	Check bool `json:"check"`
 }
 
 // sanitize keeps a report within bounds (it is shown to other accounts).

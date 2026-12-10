@@ -3,10 +3,11 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, Bluetooth, CheckCircle2, CloudSun, Gamepad2, Keyboard, LayoutGrid, Mouse, Plus, Power, Radio, Search, ShieldCheck, Trash2, TvMinimal, XCircle } from "lucide-react";
 import { api, q } from "../lib/api";
 import { useAction } from "../lib/hooks";
-import { tr } from "../lib/i18n";
+import { srv, tr, trn } from "../lib/i18n";
 import { simpleMode, useUILevel } from "../lib/uilevel";
 import { Badge, Button, Card, ErrorBox, Field, IconButton, Input, Notice, Select, Switch, useUI } from "./ui";
-import { AppTile, type TvApp } from "../pages/tv/TvApps";
+import { AppTile, appNotes, groupLabel, tvGroups, type TvApp } from "../pages/tv/TvApps";
+import { dateTime } from "../lib/format";
 
 /** GET /api/system/hdmi: the HDMI menu and the TV around it. */
 export interface HdmiInfo {
@@ -208,7 +209,11 @@ type WaydroidCheck = { id: string; ok: boolean; hardware: boolean; detail?: stri
 interface TvAppsAdmin {
   row: TvApp[]; catalog: TvApp[];
   widevine: { installed: boolean; version: string; method: string }; arch: string;
-  kodi: boolean; xdotool: boolean; browser: string;
+  kodi: boolean; xdotool: boolean; browser: string; native: Record<string, boolean>;
+  updates: {
+    auto: boolean; version: number; source: string; updated?: string; checked?: string; error: string; apps: number;
+    widevine: { checked?: string; latest: string; updated?: string; error: string };
+  };
   android: { enabled: boolean; checks: WaydroidCheck[]; ready: boolean; hardware: boolean; refusal: string; apps: { name: string; package: string }[] };
 }
 type RowEntry = { id: string; hidden: string[]; server: string };
@@ -240,6 +245,12 @@ export function TvAppsCard() {
   const widevine = useAction(() => api.post("/api/system/hdmi/widevine/install"), { onDone: done });
   const unWidevine = useAction(() => api.del("/api/system/hdmi/widevine"), { success: tr("Protected video removed"), onDone: done });
   const queue = useAction(() => api.post("/api/system/hdmi/android/apk", { path: apk }), { success: tr("The app will be installed the next time Android starts on the TV"), onDone: () => setApk("") });
+  const auto = useAction((on: boolean) => api.put("/api/system/hdmi/apps", { autoUpdate: on }), { onDone: done });
+  const check = useAction(() => api.post<{ updated: boolean; added: number; error: string; apps: number }>("/api/tv/apps/check"), {
+    success: (r) => r.error ? srv(r.error) : r.updated ? trn(r.added, "The list of apps was updated: {0} new app.", "The list of apps was updated: {0} new apps.", r.added) : tr("The list of apps is up to date ({0} apps).", r.apps),
+    onDone: done,
+  });
+  const wvCheck = useAction(() => api.post("/api/system/hdmi/widevine/check"), { onDone: done });
   const d = info.data;
   if (!d || !row) return <Card id="settings-tv-apps" title={<span className="flex items-center gap-2"><LayoutGrid size={16} /> {tr("Apps on the TV")}</span>}><ErrorBox error={info.error} /></Card>;
   const all = [...d.catalog, ...d.row.filter((a) => !d.catalog.some((c) => c.id === a.id))];
@@ -247,7 +258,7 @@ export function TvAppsCard() {
   const move = (i: number, j: number) => { const r = [...row]; [r[i], r[j]] = [r[j], r[i]]; setRow(r); };
   const set = (i: number, e: Partial<RowEntry>) => setRow(row.map((x, k) => (k === i ? { ...x, ...e } : x)));
   const addable = all.filter((a) => !row.some((r) => r.id === a.id) && (a.kind !== "android" || d.android.enabled));
-  const kodiWanted = row.some((r) => r.id === "kodi") && !d.kodi;
+  const nativeWanted = [...new Set(row.map((r) => app(r.id)).filter((a): a is TvApp => !!a && a.kind === "native" && a.missing === "install").map((a) => a.component))];
   const wv = d.widevine;
   return (
     <Card id="settings-tv-apps" title={<span className="flex items-center gap-2"><LayoutGrid size={16} /> {tr("Apps on the TV")}</span>} actions={
@@ -264,11 +275,14 @@ export function TvAppsCard() {
                 <div className="flex flex-wrap items-center gap-3">
                   <AppTile app={a} small />
                   <div className="min-w-0 flex-1">
-                    <div className="text-[13px] font-medium">{a.name}</div>
+                    <div className="text-[13px] font-medium" title={appNotes(a).join(" ")}>{a.name}</div>
                     <div className="flex flex-wrap gap-1.5 text-[11.5px] text-muted">
                       {a.local && <Badge tone="ok">{tr("On this NAS")}</Badge>}
                       {a.drm && (wv.installed ? <Badge>{tr("Protected video, 720p at most")}</Badge> : <Badge tone="warn">{tr("Needs protected video")}</Badge>)}
                       {a.missing === "install" && <Badge tone="warn">{tr("Not installed")}</Badge>}
+                      {a.removed && <Badge tone="warn">{tr("No longer in the catalog")}</Badge>}
+                      {a.notes?.includes("linux") && <Badge tone="warn">{tr("May refuse Linux")}</Badge>}
+                      {a.gamepad && <Badge>{tr("Gamepad")}</Badge>}
                       {a.countries.length > 0 && <span>{a.countries.join(", ")}</span>}
                     </div>
                   </div>
@@ -302,13 +316,32 @@ export function TvAppsCard() {
           <Field label={tr("Add an app")}>
             <Select className="w-64" value={add} onChange={(e) => setAdd(e.target.value)}>
               <option value="">{tr("Choose…")}</option>
-              {addable.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+              {tvGroups.map((g) => {
+                const list = addable.filter((a) => a.group === g && !a.other);
+                return list.length ? <optgroup key={g} label={groupLabel(g)}>{list.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</optgroup> : null;
+              })}
+              {addable.some((a) => a.other) && <optgroup label={tr("Other countries")}>{addable.filter((a) => a.other).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</optgroup>}
             </Select>
           </Field>
           <Button icon={<Plus size={14} />} disabled={!add} onClick={() => { setRow([...row, { id: add, hidden: [], server: "" }]); setAdd(""); }}>{tr("Add")}</Button>
         </div>
         <p className="text-[12px] text-muted">{tr("The TV shows the apps of the account chosen for it (HDMI output). Unticking an account hides the app when the TV shows that account's library.")}</p>
-        {kodiWanted && <InstallTools component="kodi" text={tr("Kodi is not installed yet (about 100 MB from Debian).")} />}
+        {nativeWanted.map((c) => <InstallTools key={c} component={c} text={c === "kodi" ? tr("Kodi is not installed yet (about 100 MB from Debian).") : tr("RetroArch is not installed yet (about 60 MB from Debian, with free emulators for old consoles; the games are your own files).")} />)}
+
+        <div className="space-y-2 rounded-lg border border-line p-3">
+          <Switch checked={d.updates.auto} disabled={auto.isPending} onChange={(v) => auto.mutate(v)} label={tr("Update the app list automatically")}
+            hint={tr("Every day, the NAS fetches the newest list of apps from the StrataOS website, signed by StrataOS and checked before use; new services appear in the TV's store without waiting for a StrataOS update.")} />
+          <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
+            <span className="text-muted">{d.updates.source === "downloaded"
+              ? tr("{0} apps, list updated on {1}", d.updates.apps, dateTime(d.updates.updated))
+              : tr("{0} apps, list of this StrataOS version", d.updates.apps)}</span>
+            {d.updates.checked && <span className="text-muted">· {tr("last check {0}", dateTime(d.updates.checked))}</span>}
+            <div className="flex-1" />
+            <Button size="sm" loading={check.isPending} onClick={() => check.mutate()}>{tr("Check for new apps")}</Button>
+          </div>
+          {d.updates.error && <Notice tone="warn">{srv(d.updates.error)}</Notice>}
+          <p className="text-[12px] text-muted">{tr("The apps stay up to date by themselves: web services are always their latest version; Kodi, RetroArch and Android are Debian packages updated with the system updates (Updates page); media servers installed from the NAS Store update with the Store.")}</p>
+        </div>
         {!d.xdotool && <InstallTools text={tr("The TV remote drives the apps once the TV remote and accessories component is installed (small download).")} />}
 
         <div className="space-y-2 rounded-lg border border-line p-3">
@@ -325,6 +358,15 @@ export function TvAppsCard() {
           {!wv.method && <Notice tone="warn">{tr("Google offers no Widevine for this NAS ({0}): protected services cannot play on its TV. YouTube, Twitch, Arte and the media servers work.", d.arch)}</Notice>}
           {wv.method === "apt" && !wv.installed && <p className="text-[12px] text-muted">{tr("On this Raspberry Pi, the module comes from the Raspberry Pi archive (libwidevinecdm0).")}</p>}
           {d.browser === "firefox" && <p className="text-[12px] text-muted">{tr("Firefox downloads its own copy from Google the first time a service asks for it.")}</p>}
+          {wv.installed && wv.method === "google" && (
+            <div className="flex flex-wrap items-center gap-2 text-[12px] text-muted">
+              <span>{tr("Checked every week: a newer version from Google replaces it by itself, checked like the first download.")}</span>
+              {d.updates.widevine.checked && <span>{tr("Last check {0}.", dateTime(d.updates.widevine.checked))}</span>}
+              <Button size="sm" variant="ghost" loading={wvCheck.isPending} onClick={() => wvCheck.mutate()}>{tr("Check now")}</Button>
+            </div>
+          )}
+          {wv.installed && wv.method === "apt" && <p className="text-[12px] text-muted">{tr("Updated with the system updates (libwidevinecdm0).")}</p>}
+          {d.updates.widevine.error && wv.installed && <Notice tone="warn">{srv(d.updates.widevine.error)}</Notice>}
         </div>
 
         <div className="space-y-3 rounded-lg border border-line p-3">
@@ -350,10 +392,11 @@ export function TvAppsCard() {
                   <Button loading={queue.isPending} disabled={!apk.trim()} onClick={() => queue.mutate()}>{tr("Install")}</Button>
                 </div>
               )}
+              <p className="text-[12px] text-muted">{tr("F-Droid updates its apps by itself (turned on at Android's first start). An APK file added from a NAS folder is installed again when a newer version of the same app is put in that folder.")}</p>
             </>
           )}
         </div>
-        <ErrorBox error={info.error ?? save.error ?? android.error ?? widevine.error ?? unWidevine.error ?? queue.error} />
+        <ErrorBox error={info.error ?? save.error ?? android.error ?? widevine.error ?? unWidevine.error ?? queue.error ?? auto.error ?? check.error ?? wvCheck.error} />
       </div>
     </Card>
   );

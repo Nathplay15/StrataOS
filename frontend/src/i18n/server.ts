@@ -4352,4 +4352,17 @@ export const serverTexts: [string, string][] = [
   ["le paquet ne contient pas de bibliothèque Widevine pour cette machine", "the package holds no Widevine library for this machine"],
   ["la bibliothèque Widevine est pour {0}, pas pour cette machine", "the Widevine library is for {0}, not for this machine"],
   ["libwidevinecdm0 n'a pas installé de bibliothèque Widevine", "libwidevinecdm0 did not install a Widevine library"],
+  // TV apps: catalog updates, Widevine updates (0.17)
+  ["Ce programme n'est pas installé : installez-le depuis les réglages TV, Applications sur la TV", "This program is not installed: install it from TV settings, Apps on the TV"],
+  ["la vidéo protégée n'est pas activée", "protected video is not turned on"],
+  ["Recherche d'une version plus récente de Widevine", "Checking for a newer Widevine"],
+  ["Mettre à jour la vidéo protégée (Widevine)", "Update protected video (Widevine)"],
+  ["impossible de joindre le site de StrataOS : le NAS est-il connecté à Internet ?", "cannot reach the StrataOS website: is the NAS connected to the Internet?"],
+  ["le site de StrataOS a répondu {0}", "the StrataOS website answered {0}"],
+  ["le téléchargement de la liste d'applications a été interrompu", "the download of the app list was interrupted"],
+  ["la liste d'applications est trop grande : ignorée", "the app list is too big: ignored"],
+  ["la liste d'applications n'a pas de signature : ignorée", "the app list has no signature: ignored"],
+  ["la liste d'applications téléchargée n'est pas signée par StrataOS : ignorée", "the downloaded app list is not signed by StrataOS: ignored"],
+  ["la liste d'applications téléchargée n'est pas valide : ignorée ({0})", "the downloaded app list is not valid: ignored ({0})"],
+  ["aucune clé d'archive pour vérifier la liste d'applications ({0})", "no archive key to check the app list with ({0})"],
 ];
