@@ -179,6 +179,7 @@ func (s *Server) alerts(raids []storage.RaidArray, pools []storage.ZPool, vols [
 	}
 	out = append(out, st...)
 	out = append(out, s.btrfsAlerts()...)
+	out = append(out, s.spaceAlerts()...)
 	return append(out, s.resourceAlerts()...)
 }
 

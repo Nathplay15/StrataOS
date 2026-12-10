@@ -114,6 +114,9 @@ func (s *Server) updateSelfCheck(base string, wait time.Duration) {
 	}
 	disarmUpdateCheck()
 	s.store.Log("info", "system", "", "Update to StrataOS "+s.version+" checked: the interface and the services answer")
+	if !s.spaceSettings().NoCleanup {
+		s.spaceJob("update", "", nil)
+	}
 }
 
 // selfBase is the address the daemon reaches itself at (its own HTTPS port).

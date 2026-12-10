@@ -964,6 +964,9 @@ func (s *Server) distResume() {
 			s.notify("error", "Debian upgrade: checks failed", "Some checks failed after the restart into the new release: see Updates")
 		} else {
 			s.notify("info", "Debian upgrade finished", fmt.Sprintf("The NAS runs Debian %s", distNum(run.ToNumber, run.To)))
+			if !s.spaceSettings().NoCleanup {
+				s.spaceJob("update", "", nil)
+			}
 		}
 	case "rolling-back":
 		if bootID() == run.BootID {

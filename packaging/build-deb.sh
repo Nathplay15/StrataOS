@@ -15,6 +15,8 @@ install -Dm644 packaging/systemd/strata.service "$ROOT/usr/lib/systemd/system/st
 install -Dm644 packaging/systemd/strata-console.service "$ROOT/usr/lib/systemd/system/strata-console.service"
 install -Dm644 packaging/systemd/strataos-hdmi.service "$ROOT/usr/lib/systemd/system/strataos-hdmi.service"
 install -Dm644 packaging/sysctl/10-strataos-console.conf "$ROOT/usr/lib/sysctl.d/10-strataos-console.conf"
+# Cap of the system journal (System space, Updates page).
+install -Dm644 packaging/journald/60-strataos.conf "$ROOT/usr/lib/systemd/journald.conf.d/60-strataos.conf"
 install -Dm644 packaging/avahi/strata.service "$ROOT/etc/avahi/services/strata.service"
 # Keeps the EFI system partitions of a mirrored system disk identical (esp-sync).
 install -Dm644 packaging/apt/99strataos-esp-sync "$ROOT/etc/apt/apt.conf.d/99strataos-esp-sync"

@@ -161,6 +161,10 @@ func (s *Server) runUpdate(ctx context.Context, j *jobs.Job, kind string, dryRun
 		do = []string{"apt-get", "-s"}
 	}
 	do = append(do, keep...)
+	if kind != "check" && !dryRun {
+		// A nearly full system disk is cleaned up first (the update needs room).
+		s.spaceBeforeUpdate(ctx, j)
+	}
 	switch kind {
 	case "check":
 		return aptRun(ctx, j, "apt-get", "update")
@@ -185,7 +189,7 @@ func (s *Server) runUpdate(ctx context.Context, j *jobs.Job, kind string, dryRun
 		}
 		return err
 	case "system":
-		return aptRun(ctx, j, append(do, "full-upgrade")...)
+		return s.cleanAfter(ctx, j, dryRun, aptRun(ctx, j, append(do, "full-upgrade")...))
 	case "security":
 		// apt sees the security archives alone, with their own package lists.
 		opts, sources, err := system.SecurityAptOptions()
@@ -196,7 +200,7 @@ func (s *Server) runUpdate(ctx context.Context, j *jobs.Job, kind string, dryRun
 		if err := aptRun(ctx, j, append(append([]string{"apt-get"}, opts...), "update")...); err != nil {
 			return err
 		}
-		return aptRun(ctx, j, append(append(do, opts...), "upgrade", "--with-new-pkgs")...)
+		return s.cleanAfter(ctx, j, dryRun, aptRun(ctx, j, append(append(do, opts...), "upgrade", "--with-new-pkgs")...))
 	case "others":
 		up, err := system.ListUpgradable()
 		if err != nil {
@@ -212,9 +216,19 @@ func (s *Server) runUpdate(ctx context.Context, j *jobs.Job, kind string, dryRun
 			j.Logf("No system update to install")
 			return nil
 		}
-		return aptRun(ctx, j, append(append(do, "install", "--only-upgrade"), pkgs...)...)
+		return s.cleanAfter(ctx, j, dryRun, aptRun(ctx, j, append(append(do, "install", "--only-upgrade"), pkgs...)...))
 	}
 	return fmt.Errorf("invalid update kind")
+}
+
+// cleanAfter cleans up the system disk after a successful system update
+// (StrataOS updates clean up once the new version has checked itself:
+// updateSelfCheck). Its result is the update's.
+func (s *Server) cleanAfter(ctx context.Context, j *jobs.Job, dryRun bool, err error) error {
+	if err == nil && !dryRun {
+		s.spaceAfterUpdate(ctx, j)
+	}
+	return err
 }
 
 var pkgNameRe = regexp.MustCompile(`^[a-z0-9][a-z0-9+.-]+(:[a-z0-9-]+)?$`)
