@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Clapperboard, Images, ListMusic, Music2 } from "lucide-react";
+import { Clapperboard, Images, LayoutGrid, ListMusic, Music2, TriangleAlert } from "lucide-react";
 import { api, q, setBearerToken, wsURL } from "../lib/api";
 import { cx } from "../lib/format";
 import { locale, tr } from "../lib/i18n";
@@ -10,6 +10,7 @@ import { dialogOpen, remoteKeyEvent, tvKey, useGamepadKeys, useTvKeys } from "./
 import { MusicPlayerProvider, NowPlaying, NowPlayingCard, TvMusic, useMusicPlayer } from "./tv/TvMusic";
 import { TvPhotos } from "./tv/TvPhotos";
 import { TvScreensaver, type SaverInfo } from "./tv/TvScreensaver";
+import { AppTile, drmNote, TvStore, type TvApp, type TvAppsInfo } from "./tv/TvApps";
 
 // Kiosk page opened by the HDMI console (strataos-hdmi.service →
 // "strata hdmi") at https://127.0.0.1:7443/hdmi#<kiosk token>: the media
@@ -40,14 +41,16 @@ export default function HdmiPage() {
   return <MusicPlayerProvider><TvMenu token={token} /></MusicPlayerProvider>;
 }
 
-type Section = "home" | "cinema" | "photos" | "music";
+type Section = "home" | "cinema" | "photos" | "music" | "store";
 type Report = { state: string; now: { kind: string; title: string; artist?: string; album?: string; at: number; duration: number; paused: boolean } | null };
 
 const IDLE_MS = 5 * 60 * 1000;
 
 function TvMenu({ token }: { token: string }) {
   const [section, setSection] = useState<Section>("home");
-  const [homeSel, setHomeSel] = useState(0);
+  const [homeSel, setHomeSel] = useState({ row: 0, col: 0 });
+  const [opening, setOpening] = useState<TvApp | null>(null);
+  const [appError, setAppError] = useState("");
   const [nowOpen, setNowOpen] = useState(false);
   const [slideshow, setSlideshow] = useState(false);
   const [cast, setCast] = useState<{ path: string; start: number } | null>(null);
@@ -59,7 +62,9 @@ function TvMenu({ token }: { token: string }) {
   const idleRef = useRef(idle);
   idleRef.current = idle;
   const ws = useRef<WebSocket | null>(null);
-  const lib = useQuery({ queryKey: ["cinema"], queryFn: () => api.get<{ items: CinemaItem[] }>("/api/cinema"), staleTime: 60000 });
+  const lib = useQuery({ queryKey: ["cinema"], queryFn: () => api.get<{ items: CinemaItem[]; positions?: Record<string, { at: number; dur: number; upd: string }> }>("/api/cinema"), staleTime: 60000 });
+  const apps = useQuery({ queryKey: ["tv-apps"], queryFn: () => api.get<TvAppsInfo>("/api/tv/apps"), refetchInterval: 60000, retry: false });
+  const refetchApps = apps.refetch;
   useGamepadKeys();
 
   // Remote control: keys and commands from the NAS (phone remote, TV
@@ -77,8 +82,10 @@ function TvMenu({ token }: { token: string }) {
         const text = String(e.data);
         if (text.startsWith("{")) {
           try {
-            const m = JSON.parse(text) as { play?: string; start?: number };
+            const m = JSON.parse(text) as { play?: string; start?: number; apps?: string; appError?: string };
             if (m.play) setCast({ path: m.play, start: m.start ?? 0 });
+            if (m.apps) void refetchApps();
+            if (m.appError) { setOpening(null); setAppError(m.appError); }
           } catch { /* not a command */ }
           return;
         }
@@ -89,7 +96,19 @@ function TvMenu({ token }: { token: string }) {
     };
     open();
     return () => { closed = true; clearTimeout(retry); ws.current?.close(); };
-  }, [token]);
+  }, [token, refetchApps]);
+
+  // Opening an app: a short screen while the runner starts it over the menu.
+  useEffect(() => { if (!opening) return; const t = setTimeout(() => setOpening(null), 8000); return () => clearTimeout(t); }, [opening]);
+  useEffect(() => { if (!appError) return; const t = setTimeout(() => setAppError(""), 10000); return () => clearTimeout(t); }, [appError]);
+  const sendWS = (m: unknown) => { const s = ws.current; if (s && s.readyState === WebSocket.OPEN) s.send(JSON.stringify(m)); };
+  const launch = (a: TvApp) => {
+    if (a.missing === "server") { setAppError(tr("Enter the address of your server once in TV settings (web interface).")); return; }
+    if (a.missing === "install" || a.missing === "android") { setAppError(tr("Not installed yet: an administrator installs it from TV settings.")); return; }
+    setAppError("");
+    setOpening(a);
+    sendWS({ launch: a.id });
+  };
 
   // The Back key of a Bluetooth remote closes the dialogs of the cinema too.
   useEffect(() => {
@@ -179,25 +198,47 @@ function TvMenu({ token }: { token: string }) {
     return () => window.removeEventListener("keydown", h);
   }, [nowOpen, slideshow]);
 
-  const goHome = useCallback(() => { setSection("home"); setNowOpen(false); setCast(null); }, []);
+  const goHome = useCallback(() => { setSection("home"); setNowOpen(false); setCast(null); setOpening(null); }, []);
   // Home: anywhere, back to the menu; Back in the cinema (no dialog open).
   useTvKeys((k) => {
     if (k === "home") { if (dialogOpen()) window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); goHome(); return true; }
     if (section === "cinema" && k === "back" && !cast) { goHome(); return true; }
   });
 
+  // Continue watching, first: the videos the TV account stopped.
+  const items = lib.data?.items ?? [];
+  const cw = Object.entries(lib.data?.positions ?? {})
+    .map(([path, pos]) => ({ item: items.find((i) => i.path === path), pos }))
+    .filter((x): x is { item: CinemaItem; pos: { at: number; dur: number; upd: string } } => !!x.item)
+    .sort((a, b) => (b.pos.upd ?? "").localeCompare(a.pos.upd ?? ""))
+    .slice(0, 8);
+  const rowApps = apps.data?.row ?? [];
+
   const tiles: { id: Section | "now"; label: string; icon: React.ReactNode }[] = [
-    { id: "cinema", label: tr("Films and series"), icon: <Clapperboard size={96} /> },
-    { id: "photos", label: tr("Photos"), icon: <Images size={96} /> },
-    { id: "music", label: tr("Music"), icon: <Music2 size={96} /> },
+    { id: "cinema", label: tr("Films and series"), icon: <Clapperboard size={48} /> },
+    { id: "photos", label: tr("Photos"), icon: <Images size={48} /> },
+    { id: "music", label: tr("Music"), icon: <Music2 size={48} /> },
   ];
-  if (player.queue.length) tiles.push({ id: "now", label: tr("Now playing"), icon: <ListMusic size={96} /> });
+  if (player.queue.length) tiles.push({ id: "now", label: tr("Now playing"), icon: <ListMusic size={48} /> });
   const openTile = (id: Section | "now") => { if (id === "now") setNowOpen(true); else setSection(id); };
+  // The rows of the home screen: continue watching, the NAS's media, the apps
+  // (and the store at the end of the apps).
+  const rows: { key: string; n: number; ok: (i: number) => void }[] = [];
+  if (cw.length) rows.push({ key: "cw", n: cw.length, ok: (i) => setCast({ path: cw[i].item.path, start: cw[i].pos.at }) });
+  rows.push({ key: "media", n: tiles.length, ok: (i) => openTile(tiles[i].id) });
+  rows.push({ key: "apps", n: rowApps.length + 1, ok: (i) => { if (i < rowApps.length) launch(rowApps[i]); else setSection("store"); } });
+  const hs = { row: Math.min(homeSel.row, rows.length - 1), col: 0 };
+  hs.col = Math.min(homeSel.col, rows[hs.row].n - 1);
+  const isSel = (key: string, col: number) => rows[hs.row]?.key === key && hs.col === col;
   useTvKeys((k) => {
-    if (k === "left") { setHomeSel((i) => Math.max(0, i - 1)); return true; }
-    if (k === "right") { setHomeSel((i) => Math.min(tiles.length - 1, i + 1)); return true; }
-    if (k === "ok") { const t = tiles[Math.min(homeSel, tiles.length - 1)]; if (t) openTile(t.id); return true; }
+    if (k === "left") { setHomeSel({ ...hs, col: Math.max(0, hs.col - 1) }); return true; }
+    if (k === "right") { setHomeSel({ ...hs, col: Math.min(rows[hs.row].n - 1, hs.col + 1) }); return true; }
+    if (k === "up") { setHomeSel({ row: Math.max(0, hs.row - 1), col: hs.col }); return true; }
+    if (k === "down") { setHomeSel({ row: Math.min(rows.length - 1, hs.row + 1), col: hs.col }); return true; }
+    if (k === "ok") { rows[hs.row].ok(hs.col); return true; }
   }, section === "home" && !nowOpen && !cast && !idle);
+  const sel = rowApps[hs.col];
+  const selApp = rows[hs.row]?.key === "apps" && sel ? sel : null;
 
   return (
     <div className="fixed inset-0 overflow-auto bg-neutral-950 text-white">
@@ -208,29 +249,73 @@ function TvMenu({ token }: { token: string }) {
       ) : (
         <div className="mx-auto max-w-[1800px] px-16 py-12">
           <header className="mb-12 flex items-center justify-between">
-            <div className="text-[34px] font-semibold">{section === "home" ? "StrataOS" : section === "photos" ? tr("Photos") : tr("Music")}</div>
+            <div className="text-[34px] font-semibold">{section === "home" ? "StrataOS" : section === "photos" ? tr("Photos") : section === "store" ? tr("Apps") : tr("Music")}</div>
             <Clock />
           </header>
           {section === "home" && (
-            <div>
-              <div className="grid grid-cols-4 gap-10">
+            <div className="space-y-10">
+              {!!cw.length && (
+                <section>
+                  <h2 className="mb-4 text-[26px] font-medium text-white/70">{tr("Continue watching")}</h2>
+                  <div className="flex gap-8">
+                    {cw.map(({ item, pos }, i) => (
+                      <button key={item.path} onClick={() => setCast({ path: item.path, start: pos.at })}
+                        className={cx("relative h-[150px] w-[266px] shrink-0 overflow-hidden rounded-2xl bg-white/10 text-left transition", isSel("cw", i) ? "z-10 scale-110 ring-4 ring-white" : "opacity-90")}>
+                        {item.tmdbId ? <img src={`/api/cinema/poster/${item.tmdbId}`} alt="" className="absolute inset-0 h-full w-full object-cover opacity-60" /> : null}
+                        <span className="absolute inset-x-4 bottom-5 line-clamp-2 text-[22px] font-medium">{item.title}</span>
+                        <span className="absolute inset-x-0 bottom-0 h-1.5 bg-black/50"><span className="block h-full bg-accent" style={{ width: `${Math.min(100, Math.round((pos.at / Math.max(1, pos.dur)) * 100))}%` }} /></span>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )}
+              <section className="flex gap-8">
                 {tiles.map((t, i) => (
-                  <button key={t.id} onClick={() => { setHomeSel(i); openTile(t.id); }}
-                    className={cx("flex aspect-[4/3] flex-col items-center justify-center gap-6 rounded-3xl text-[34px] font-medium transition", homeSel === i ? "scale-105 bg-white text-black ring-4 ring-accent" : "bg-white/10 text-white/85")}>
+                  <button key={t.id} onClick={() => { setHomeSel({ row: rows.findIndex((r) => r.key === "media"), col: i }); openTile(t.id); }}
+                    className={cx("flex h-[150px] w-[266px] shrink-0 flex-col items-center justify-center gap-3 rounded-2xl text-[26px] font-medium transition", isSel("media", i) ? "z-10 scale-110 bg-white text-black ring-4 ring-accent" : "bg-white/10 text-white/85")}>
                     {t.icon}{t.label}
                   </button>
                 ))}
-              </div>
-              <p className="mt-12 text-[22px] text-white/45">{tr("Arrows to choose, OK to open, Back to come back here.")}</p>
-              <NowPlayingCard className="mt-10 max-w-[760px]" />
+              </section>
+              <section>
+                <h2 className="mb-4 text-[26px] font-medium text-white/70">{tr("Apps")}</h2>
+                <div className="flex flex-wrap gap-8">
+                  {rowApps.map((a, i) => (
+                    <div key={a.id} className={cx(a.missing && "opacity-50")}>
+                      <AppTile app={a} selected={isSel("apps", i)} onClick={() => launch(a)} />
+                    </div>
+                  ))}
+                  <button onClick={() => setSection("store")}
+                    className={cx("flex h-[150px] w-[266px] shrink-0 flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-white/30 text-[24px] text-white/80 transition", isSel("apps", rowApps.length) && "z-10 scale-110 border-solid border-white bg-white/10")}>
+                    <LayoutGrid size={44} />{tr("Add apps")}
+                  </button>
+                </div>
+              </section>
+              <p className="min-h-[34px] text-[22px] text-white/45">
+                {selApp?.drm ? drmNote(!!apps.data?.widevine) : tr("Arrows to choose, OK to open, Back to come back here. In an app, hold Back (or press Home) to come back.")}
+              </p>
+              <NowPlayingCard className="max-w-[760px]" />
             </div>
           )}
+          {section === "store" && <TvStore info={apps.data} active={!nowOpen && !idle} onExit={goHome} send={(op, id) => sendWS({ row: { op, id } })} />}
           {section === "photos" && <TvPhotos active={!nowOpen && !idle} onExit={goHome} onSlideshow={setSlideshow} />}
           {section === "music" && <TvMusic active={!nowOpen && !idle} onExit={goHome} onNowPlaying={() => setNowOpen(true)} />}
         </div>
       )}
       {nowOpen && <NowPlaying onClose={() => setNowOpen(false)} />}
       {cast && <CastVideo path={cast.path} start={cast.start} onClose={() => setCast(null)} />}
+      {opening && (
+        <div className="fixed inset-0 z-[8800] flex flex-col items-center justify-center gap-8 bg-neutral-950">
+          <AppTile app={opening} />
+          <p className="text-[28px] text-white/70">{tr("Opening {0}…", opening.name)}</p>
+          {opening.drm && <p className="max-w-[1100px] text-center text-[22px] text-white/50">{drmNote(!!apps.data?.widevine)}</p>}
+        </div>
+      )}
+      {appError && (
+        <div className="fixed inset-x-0 bottom-12 z-[8900] mx-auto flex max-w-[1300px] items-center gap-4 rounded-2xl bg-amber-500/95 px-8 py-5 text-[24px] text-black shadow-2xl">
+          <TriangleAlert size={30} className="shrink-0" />{appError}
+        </div>
+      )}
       {idle && <TvScreensaver posters={lib.data?.items ?? []} />}
     </div>
   );

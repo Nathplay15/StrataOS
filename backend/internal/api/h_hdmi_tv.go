@@ -224,7 +224,8 @@ func (s *Server) cecTick(now time.Time) {
 		}()
 	}
 	cecState.mu.Unlock()
-	if dev != "" && hdmiRemoteHub.standbyDue(time.Duration(c.CEC.StandbyMinutes)*time.Minute, now) {
+	// Never while an app is shown (the menu behind it sits idle).
+	if dev != "" && !tvAppShown() && hdmiRemoteHub.standbyDue(time.Duration(c.CEC.StandbyMinutes)*time.Minute, now) {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		if err := cec.Standby(ctx, dev); err != nil {
 			slog.Warn("hdmi-cec: standby", "err", err)

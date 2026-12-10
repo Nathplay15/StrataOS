@@ -6,6 +6,7 @@ import { useAction } from "../lib/hooks";
 import { tr } from "../lib/i18n";
 import { Badge, Button, Card, ErrorBox, Field, IconButton, Modal, Notice, Select, Switch } from "./ui";
 import { useHdmiInfo } from "./TvSettings";
+import { AppTile, type TvAppsInfo } from "../pages/tv/TvApps";
 
 interface ConsoleInfo { enabled: boolean; recovery: boolean; graphical: boolean; installed: boolean; active: boolean }
 
@@ -35,7 +36,7 @@ export function ApplianceConsoleCard() {
 }
 
 type NowPlaying = { kind: string; title: string; artist?: string; album?: string; at: number; duration: number; paused: boolean };
-type TvNow = { connected: boolean; state: string; now: NowPlaying | null };
+type TvNow = { connected: boolean; state: string; now: NowPlaying | null; app: string };
 
 const mmss = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
 
@@ -44,6 +45,8 @@ const mmss = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).
 export function TvRemotePad({ big }: { big?: boolean }) {
   const sendKey = useAction((key: string) => api.post("/api/hdmi/remote/key", { key }));
   const now = useQuery({ queryKey: ["hdmi-now"], queryFn: () => api.get<TvNow>("/api/hdmi/now"), refetchInterval: 3000, retry: false });
+  const apps = useQuery({ queryKey: ["tv-apps"], queryFn: () => api.get<TvAppsInfo>("/api/tv/apps"), staleTime: 60000, retry: false });
+  const open = useAction((id: string) => api.post("/api/hdmi/apps/launch", { id }));
   const n = now.data?.now;
   const sz = big ? 26 : 18;
   const key = (k: string, title: string, icon: ReactNode) => (
@@ -52,7 +55,8 @@ export function TvRemotePad({ big }: { big?: boolean }) {
   return (
     <div>
       {now.data && !now.data.connected && <Notice tone="warn">{tr("The TV menu is not running: is the TV on, with the NAS plugged into it?")}</Notice>}
-      {n && (
+      {!!now.data?.app && <div className="mb-3 rounded-lg bg-panel-2 px-3 py-2 text-[12.5px]">{tr("On the TV: {0}. The Menu key comes back to the TV menu.", now.data.app)}</div>}
+      {n && !now.data?.app && (
         <div className="mb-3 rounded-lg bg-panel-2 px-3 py-2 text-[12.5px]">
           <div className="flex items-center gap-2 font-medium">{n.kind === "music" ? <Music2 size={14} /> : <Tv size={14} />}<span className="truncate">{n.title}</span></div>
           {(n.artist || n.album) && <div className="truncate text-muted">{[n.artist, n.album].filter(Boolean).join(" · ")}</div>}
@@ -73,7 +77,12 @@ export function TvRemotePad({ big }: { big?: boolean }) {
         {key("playpause", tr("Play or pause"), n?.paused || !n ? <Play size={sz} /> : <Pause size={sz} />)}
         {key("stop", tr("Stop"), <Square size={sz} />)}
       </div>
-      <ErrorBox error={sendKey.error ?? now.error} />
+      {!!apps.data?.row.length && now.data?.connected && (
+        <div className="mt-4 flex flex-wrap justify-center gap-2">
+          {apps.data.row.filter((a) => !a.missing).map((a) => <AppTile key={a.id} app={a} small onClick={() => open.mutate(a.id)} />)}
+        </div>
+      )}
+      <ErrorBox error={sendKey.error ?? now.error ?? open.error} />
     </div>
   );
 }

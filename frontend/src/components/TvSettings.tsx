@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bluetooth, CloudSun, Gamepad2, Keyboard, Mouse, Power, Radio, Search, Trash2, TvMinimal } from "lucide-react";
+import { ArrowDown, ArrowUp, Bluetooth, CheckCircle2, CloudSun, Gamepad2, Keyboard, LayoutGrid, Mouse, Plus, Power, Radio, Search, ShieldCheck, Trash2, TvMinimal, XCircle } from "lucide-react";
 import { api, q } from "../lib/api";
 import { useAction } from "../lib/hooks";
 import { tr } from "../lib/i18n";
 import { simpleMode, useUILevel } from "../lib/uilevel";
 import { Badge, Button, Card, ErrorBox, Field, IconButton, Input, Notice, Select, Switch, useUI } from "./ui";
+import { AppTile, type TvApp } from "../pages/tv/TvApps";
 
 /** GET /api/system/hdmi: the HDMI menu and the TV around it. */
 export interface HdmiInfo {
@@ -19,9 +20,9 @@ export interface HdmiInfo {
 
 export const useHdmiInfo = () => useQuery({ queryKey: ["hdmi-settings"], queryFn: () => api.get<HdmiInfo>("/api/system/hdmi") });
 
-/** The component that brings cec-ctl and BlueZ, installed from here. */
-function InstallTools({ text }: { text: string }) {
-  const install = useAction(() => api.post("/api/system/components/tv/install"));
+/** The component that brings cec-ctl and BlueZ (or another one), installed from here. */
+function InstallTools({ text, component = "tv" }: { text: string; component?: string }) {
+  const install = useAction(() => api.post(`/api/system/components/${component}/install`));
   return (
     <div className="flex flex-wrap items-center gap-3 rounded-lg bg-panel-2 px-3 py-2">
       <p className="min-w-0 flex-1 text-[12.5px]">{text}</p>
@@ -197,6 +198,162 @@ export function TvScreensaverCard() {
           </div>
         )}
         <ErrorBox error={info.error ?? save.error ?? search.error} />
+      </div>
+    </Card>
+  );
+}
+
+type WaydroidCheck = { id: string; ok: boolean; hardware: boolean; detail?: string };
+/** GET /api/system/hdmi/apps: the apps row of the TV and what it needs. */
+interface TvAppsAdmin {
+  row: TvApp[]; catalog: TvApp[];
+  widevine: { installed: boolean; version: string; method: string }; arch: string;
+  kodi: boolean; xdotool: boolean; browser: string;
+  android: { enabled: boolean; checks: WaydroidCheck[]; ready: boolean; hardware: boolean; refusal: string; apps: { name: string; package: string }[] };
+}
+type RowEntry = { id: string; hidden: string[]; server: string };
+
+const checkLabel = (c: WaydroidCheck) => ({
+  arch: tr("64-bit processor ({0})", c.detail ?? ""),
+  memory: tr("3 GB of memory or more ({0} GB here)", c.detail ?? ""),
+  binder: tr("Kernel support for Android (binder)"),
+  waydroid: tr("Waydroid installed"),
+  compositor: tr("TV display for Android (cage, seatd)"),
+  image: tr("Android image downloaded (without Google apps)"),
+  gpu: tr("Graphics acceleration (without it Android is slow)"),
+} as Record<string, string>)[c.id] ?? c.id;
+
+/** Settings → Apps on the TV: the apps row of the TV home screen, per
+ * account, protected video (Widevine), Kodi and Android (experimental). */
+export function TvAppsCard() {
+  const qc = useQueryClient();
+  const { confirm } = useUI();
+  const info = useQuery({ queryKey: ["hdmi-apps"], queryFn: () => api.get<TvAppsAdmin>("/api/system/hdmi/apps") });
+  const users = useQuery({ queryKey: ["users"], queryFn: () => api.get<{ username: string; role: string }[]>("/api/users"), staleTime: 60000 });
+  const [row, setRow] = useState<RowEntry[] | null>(null);
+  const [add, setAdd] = useState("");
+  const [apk, setApk] = useState("");
+  useEffect(() => { if (info.data) setRow(info.data.row.map((a) => ({ id: a.id, hidden: a.hidden ?? [], server: a.server ?? "" }))); }, [info.data]);
+  const done = () => qc.invalidateQueries({ queryKey: ["hdmi-apps"] });
+  const save = useAction(() => api.put("/api/system/hdmi/apps", { row }), { success: tr("Settings saved"), onDone: done });
+  const android = useAction((on: boolean) => api.put("/api/system/hdmi/apps", { android: on }), { onDone: done });
+  const widevine = useAction(() => api.post("/api/system/hdmi/widevine/install"), { onDone: done });
+  const unWidevine = useAction(() => api.del("/api/system/hdmi/widevine"), { success: tr("Protected video removed"), onDone: done });
+  const queue = useAction(() => api.post("/api/system/hdmi/android/apk", { path: apk }), { success: tr("The app will be installed the next time Android starts on the TV"), onDone: () => setApk("") });
+  const d = info.data;
+  if (!d || !row) return <Card id="settings-tv-apps" title={<span className="flex items-center gap-2"><LayoutGrid size={16} /> {tr("Apps on the TV")}</span>}><ErrorBox error={info.error} /></Card>;
+  const all = [...d.catalog, ...d.row.filter((a) => !d.catalog.some((c) => c.id === a.id))];
+  const app = (id: string) => all.find((a) => a.id === id);
+  const move = (i: number, j: number) => { const r = [...row]; [r[i], r[j]] = [r[j], r[i]]; setRow(r); };
+  const set = (i: number, e: Partial<RowEntry>) => setRow(row.map((x, k) => (k === i ? { ...x, ...e } : x)));
+  const addable = all.filter((a) => !row.some((r) => r.id === a.id) && (a.kind !== "android" || d.android.enabled));
+  const kodiWanted = row.some((r) => r.id === "kodi") && !d.kodi;
+  const wv = d.widevine;
+  return (
+    <Card id="settings-tv-apps" title={<span className="flex items-center gap-2"><LayoutGrid size={16} /> {tr("Apps on the TV")}</span>} actions={
+      <Button size="sm" variant="primary" loading={save.isPending} onClick={() => save.mutate()}>{tr("Save")}</Button>
+    }>
+      <div className="space-y-5">
+        <p className="text-[12.5px] text-muted">{tr("The TV home screen shows these apps under the films, photos and music of the NAS, in this order. Each service opens full screen and keeps its sign-in; Home on the remote (or Back held down) comes back to the menu. The TV can also add and remove apps itself (Add apps).")}</p>
+        <div className="space-y-2">
+          {row.map((e, i) => {
+            const a = app(e.id);
+            if (!a) return null;
+            return (
+              <div key={e.id} className="rounded-lg bg-panel-2 px-3 py-2.5">
+                <div className="flex flex-wrap items-center gap-3">
+                  <AppTile app={a} small />
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[13px] font-medium">{a.name}</div>
+                    <div className="flex flex-wrap gap-1.5 text-[11.5px] text-muted">
+                      {a.local && <Badge tone="ok">{tr("On this NAS")}</Badge>}
+                      {a.drm && (wv.installed ? <Badge>{tr("Protected video, 720p at most")}</Badge> : <Badge tone="warn">{tr("Needs protected video")}</Badge>)}
+                      {a.missing === "install" && <Badge tone="warn">{tr("Not installed")}</Badge>}
+                      {a.countries.length > 0 && <span>{a.countries.join(", ")}</span>}
+                    </div>
+                  </div>
+                  <IconButton title={tr("Move up")} disabled={i === 0} onClick={() => move(i, i - 1)}><ArrowUp size={15} /></IconButton>
+                  <IconButton title={tr("Move down")} disabled={i === row.length - 1} onClick={() => move(i, i + 1)}><ArrowDown size={15} /></IconButton>
+                  <IconButton title={tr("Remove from the row")} onClick={() => setRow(row.filter((_, k) => k !== i))}><Trash2 size={15} /></IconButton>
+                </div>
+                {a.kind === "server" && !a.local && (
+                  <Field label={tr("Server address")} className="mt-2" hint={e.id === "plex" ? tr("Empty: Plex's own web app, which finds your servers once signed in.") : tr("The NAS does not run this server: enter its address once.")}>
+                    <Input className="mono max-w-80" value={e.server} placeholder="http://192.0.2.20:8096" onChange={(ev) => set(i, { server: ev.target.value })} />
+                  </Field>
+                )}
+                {(users.data ?? []).length > 1 && (
+                  <div className="mt-2 flex flex-wrap items-center gap-3 text-[12px]">
+                    <span className="text-muted">{tr("Shown for")}</span>
+                    {(users.data ?? []).map((u) => (
+                      <label key={u.username} className="flex items-center gap-1.5">
+                        <input type="checkbox" checked={!e.hidden.includes(u.username)}
+                          onChange={(ev) => set(i, { hidden: ev.target.checked ? e.hidden.filter((x) => x !== u.username) : [...e.hidden, u.username] })} />
+                        {u.username}
+                      </label>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+          {!row.length && <p className="text-[12.5px] text-muted">{tr("No app on the TV home screen.")}</p>}
+        </div>
+        <div className="flex flex-wrap items-end gap-2">
+          <Field label={tr("Add an app")}>
+            <Select className="w-64" value={add} onChange={(e) => setAdd(e.target.value)}>
+              <option value="">{tr("Choose…")}</option>
+              {addable.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+            </Select>
+          </Field>
+          <Button icon={<Plus size={14} />} disabled={!add} onClick={() => { setRow([...row, { id: add, hidden: [], server: "" }]); setAdd(""); }}>{tr("Add")}</Button>
+        </div>
+        <p className="text-[12px] text-muted">{tr("The TV shows the apps of the account chosen for it (HDMI output). Unticking an account hides the app when the TV shows that account's library.")}</p>
+        {kodiWanted && <InstallTools component="kodi" text={tr("Kodi is not installed yet (about 100 MB from Debian).")} />}
+        {!d.xdotool && <InstallTools text={tr("The TV remote drives the apps once the TV remote and accessories component is installed (small download).")} />}
+
+        <div className="space-y-2 rounded-lg border border-line p-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <ShieldCheck size={16} />
+            <span className="text-[13px] font-medium">{tr("Protected video (Widevine)")}</span>
+            {wv.installed ? <Badge tone="ok" dot>{tr("On, version {0}", wv.version)}</Badge> : <Badge>{tr("Off")}</Badge>}
+            <div className="flex-1" />
+            {wv.method && !wv.installed && <Button size="sm" loading={widevine.isPending} onClick={() => widevine.mutate()}>{tr("Turn on protected video")}</Button>}
+            {wv.installed && <Button size="sm" variant="ghost" className="text-danger" loading={unWidevine.isPending}
+              onClick={async () => (await confirm({ title: tr("Remove protected video?"), text: tr("Netflix, Prime Video, Disney+ and similar services will no longer play on the TV."), danger: true })) && unWidevine.mutate()}>{tr("Remove")}</Button>}
+          </div>
+          <p className="text-[12.5px] text-muted">{tr("Netflix, Prime Video, Disney+, Crunchyroll and France.tv only play protected video. It needs Google's Widevine module, which StrataOS does not include: turning it on downloads it from Google onto the NAS. Honest limit: in a browser on Linux, these services play at 720p at most (sometimes less), never in 4K.")}</p>
+          {!wv.method && <Notice tone="warn">{tr("Google offers no Widevine for this NAS ({0}): protected services cannot play on its TV. YouTube, Twitch, Arte and the media servers work.", d.arch)}</Notice>}
+          {wv.method === "apt" && !wv.installed && <p className="text-[12px] text-muted">{tr("On this Raspberry Pi, the module comes from the Raspberry Pi archive (libwidevinecdm0).")}</p>}
+          {d.browser === "firefox" && <p className="text-[12px] text-muted">{tr("Firefox downloads its own copy from Google the first time a service asks for it.")}</p>}
+        </div>
+
+        <div className="space-y-3 rounded-lg border border-line p-3">
+          <Switch checked={d.android.enabled} disabled={android.isPending} onChange={(v) => android.mutate(v)} label={tr("Android apps (experimental)")}
+            hint={tr("Android (LineageOS, without Google apps) in Waydroid, with F-Droid and APK files of the NAS. It only runs while an Android app is on the TV. Netflix, Prime Video, Disney+ and similar usually refuse to run there (uncertified device): use their web apps above instead.")} />
+          {d.android.enabled && (
+            <>
+              <div className="space-y-1">
+                {d.android.checks.map((c) => (
+                  <div key={c.id} className="flex items-center gap-2 text-[12.5px]">
+                    {c.ok ? <CheckCircle2 size={14} className="text-ok" /> : <XCircle size={14} className={c.id === "gpu" ? "text-muted" : "text-danger"} />}
+                    {checkLabel(c)}
+                  </div>
+                ))}
+              </div>
+              {d.android.refusal && <Notice tone="warn">{d.android.refusal}</Notice>}
+              {d.android.hardware && !d.android.ready && <InstallTools component="android" text={tr("Installs Waydroid and downloads Android without Google apps (about 1 GB).")} />}
+              {d.android.ready && (
+                <div className="flex flex-wrap items-end gap-2">
+                  <Field label={tr("Install an APK file of the NAS")} hint={tr("Installed the next time Android starts on the TV, then shown in the list of apps to add.")}>
+                    <Input className="mono w-80" value={apk} placeholder="/srv/strata/main/Downloads/app.apk" onChange={(e) => setApk(e.target.value)} />
+                  </Field>
+                  <Button loading={queue.isPending} disabled={!apk.trim()} onClick={() => queue.mutate()}>{tr("Install")}</Button>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+        <ErrorBox error={info.error ?? save.error ?? android.error ?? widevine.error ?? unWidevine.error ?? queue.error} />
       </div>
     </Card>
   );

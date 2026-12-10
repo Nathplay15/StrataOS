@@ -377,6 +377,12 @@ func (s *Server) tvRowEdit(op, id, acct string) error {
 	})
 }
 
+// tvAppShown: an app is on the TV in place of the menu.
+func tvAppShown() bool {
+	r, err := hdmi.Send(hdmi.Request{Op: "status"})
+	return err == nil && r.App != ""
+}
+
 // tvAppsChanged tells the TV menu to read its apps again.
 func tvAppsChanged() { hdmiRemoteHub.broadcastJSON(map[string]any{"apps": "changed"}) }
 
