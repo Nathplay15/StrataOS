@@ -27,6 +27,7 @@ import (
 	"strataos/internal/photos"
 	"strataos/internal/preview"
 	"strataos/internal/vpn"
+	"strataos/internal/waydroid"
 	"strconv"
 	"strings"
 	"time"
@@ -501,9 +502,15 @@ func (s *Server) systemRoutes() {
 			s.audit(r, "system", "Installing component stt (fast)")
 			return s.jobs.Start("install", "Install speech to text", userOf(r), s.sttInstallJob(*stt.FindModel("fast"))), nil
 		}
-		script := map[string]string{"zfs": "install-zfs.sh", "docker": "install-docker.sh", "nut": "install-nut.sh", "vms": "install-vms.sh", "lxc": "install-lxc.sh", "rclone": "install-rclone.sh", "ftp": "install-ftp.sh", "directory": "install-directory.sh", "antivirus": "install-antivirus.sh", "ha": "install-ha.sh", "vpn": "install-vpn.sh", "photos": "install-photos.sh", "tailscale": "install-tailscale.sh", "tunnel": "install-cloudflared.sh", "iscsi": "install-iscsi.sh", "dlna": "install-dlna.sh", "nvr": "install-surveillance.sh", "docpreview": "install-docpreview.sh", "ocr": "install-ocr.sh", "tv": "install-tv.sh", "photoml": "install-photoml.sh", "ceph": "install-ceph.sh", "s3": "install-s3.sh"}[name]
+		script := map[string]string{"zfs": "install-zfs.sh", "docker": "install-docker.sh", "nut": "install-nut.sh", "vms": "install-vms.sh", "lxc": "install-lxc.sh", "rclone": "install-rclone.sh", "ftp": "install-ftp.sh", "directory": "install-directory.sh", "antivirus": "install-antivirus.sh", "ha": "install-ha.sh", "vpn": "install-vpn.sh", "photos": "install-photos.sh", "tailscale": "install-tailscale.sh", "tunnel": "install-cloudflared.sh", "iscsi": "install-iscsi.sh", "dlna": "install-dlna.sh", "nvr": "install-surveillance.sh", "docpreview": "install-docpreview.sh", "ocr": "install-ocr.sh", "tv": "install-tv.sh", "kodi": "install-kodi.sh", "android": "install-waydroid.sh", "photoml": "install-photoml.sh", "ceph": "install-ceph.sh", "s3": "install-s3.sh"}[name]
 		if script == "" {
 			return nil, badRequest("unknown component")
+		}
+		if name == "android" {
+			// The hardware first: installing cannot give it memory or binder.
+			if why := waydroid.Refusal(waydroid.Checks(waydroid.System())); why != "" {
+				return nil, &Error{Status: http.StatusConflict, Msg: why}
+			}
 		}
 		s.audit(r, "system", "Installing component "+name)
 		// The job shows the component's own name ("Media tools (ffmpeg,
@@ -561,6 +568,8 @@ func componentsInstalled() map[string]bool {
 		"docpreview": preview.OfficeInstalled(),
 		"ocr":        sys.Has("tesseract"),
 		"tv":         cec.Installed() && bluetooth.Installed(),
+		"kodi":       kodiInstalled(),
+		"android":    sys.Has("waydroid"),
 		"stt":        stt.Installed(),
 		"ceph":       ceph.Installed(),
 	}

@@ -19,6 +19,7 @@ import (
 	"strataos/internal/bluetooth"
 	"strataos/internal/cec"
 	"strataos/internal/console"
+	"strataos/internal/hdmi"
 	"strataos/internal/store"
 	"strataos/internal/sys"
 	"strataos/internal/weather"
@@ -45,6 +46,13 @@ type nowPlaying struct {
 type kioskMsg struct {
 	State string      `json:"state"`
 	Now   *nowPlaying `json:"now"`
+	// Launch: start this app of the row (0.17).
+	Launch string `json:"launch"`
+	// Row: a change of the apps row from the TV's own store.
+	Row *struct {
+		Op string `json:"op"` // add | remove | left | right
+		ID string `json:"id"`
+	} `json:"row"`
 }
 
 // sanitize keeps a report within bounds (it is shown to other accounts).
@@ -201,7 +209,7 @@ func (s *Server) cecTick(now time.Time) {
 			if err := cec.Configure(ctx, dev); err != nil {
 				slog.Warn("hdmi-cec: configure", "dev", dev, "err", err)
 			}
-			err := cec.Listen(ctx, dev, func(key string) { hdmiRemoteHub.broadcast(key) })
+			err := cec.Listen(ctx, dev, remoteKey)
 			cecState.mu.Lock()
 			if err != nil {
 				cecState.err = err.Error()
@@ -368,7 +376,12 @@ func (s *Server) hdmiTVRoutes() {
 		if !s.hdmiRemoteAllowed(r) {
 			return nil, forbidden("the TV remote is not allowed for this account")
 		}
-		return hdmiRemoteHub.kioskStatus(), nil
+		out := hdmiRemoteHub.kioskStatus()
+		out["app"] = ""
+		if rep, err := hdmi.Send(hdmi.Request{Op: "status"}); err == nil {
+			out["app"] = rep.Name
+		}
+		return out, nil
 	})
 	// Play a video of the library on the TV ("Play on the TV").
 	s.user("POST /api/hdmi/remote/play", func(r *http.Request) (any, error) {

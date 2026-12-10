@@ -142,6 +142,10 @@ func (s *Server) hdmiRemoteWS(w http.ResponseWriter, r *http.Request) {
 		if json.Unmarshal(msg, &m) != nil {
 			continue
 		}
+		if m.Launch != "" || m.Row != nil {
+			s.kioskAppMsg(r.Context(), c, m)
+			continue
+		}
 		if st := hdmiRemoteHub.kioskReport(m, time.Now()); st == "playing" || st == "music" {
 			s.cecWake(st)
 		}
@@ -162,6 +166,7 @@ func (s *Server) hdmiRemoteAllowed(r *http.Request) bool {
 func (s *Server) hdmiRoutes() {
 	s.hdmiTVRoutes()
 	s.tvMediaRoutes()
+	s.hdmiAppsRoutes()
 	s.record("GET /api/hdmi/remote", "public")
 	s.mux.Handle("GET /api/hdmi/remote", http.HandlerFunc(s.hdmiRemoteWS))
 	// A signed-in user (e.g. the PWA) sends one key to the TV menu.
@@ -179,7 +184,7 @@ func (s *Server) hdmiRoutes() {
 		if !remoteKeys[key] {
 			return nil, badRequest("invalid key")
 		}
-		hdmiRemoteHub.broadcast(key)
+		remoteKey(key)
 		return map[string]any{"sent": true}, nil
 	})
 	s.admin("GET /api/system/hdmi", func(r *http.Request) (any, error) {

@@ -17,6 +17,27 @@ type HDMIConsole struct {
 	CEC HDMICEC `json:"cec,omitzero"`
 	// Saver: what the screen saver of the TV shows.
 	Saver HDMISaver `json:"saver,omitzero"`
+	// Apps: the apps row of the TV home screen (0.17).
+	Apps HDMIApps `json:"apps,omitzero"`
+}
+
+// HDMIApps is the apps row of the TV home screen. Until an administrator
+// (or the TV's own store) changes it, a default row is shown.
+type HDMIApps struct {
+	Set bool      `json:"set,omitempty"`
+	Row []HDMIApp `json:"row,omitempty"`
+	// Android: the Android apps (Waydroid, experimental) are turned on.
+	Android bool `json:"android,omitempty"`
+}
+
+// HDMIApp is one app of the row, in order.
+type HDMIApp struct {
+	// ID: an app of the TV catalog, or "android:<package>".
+	ID string `json:"id"`
+	// Hidden: accounts that do not see it when the TV shows their library.
+	Hidden []string `json:"hidden,omitempty"`
+	// Server: the address of a media server the NAS does not run itself.
+	Server string `json:"server,omitempty"`
 }
 
 // HDMICEC: the zero value reads the keys of the TV remote and never switches
