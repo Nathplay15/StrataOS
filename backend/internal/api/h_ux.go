@@ -11,6 +11,7 @@ import (
 // language of the signed-in user.
 func (s *Server) uxRoutes() {
 	s.notifCenterRoutes()
+	s.alertRoutes()
 	// The browser reports its interface language: the first administrator's
 	// is the language of the messages sent by the NAS until one is chosen
 	// in Settings (store.State.MessageLang).

@@ -73,6 +73,9 @@ type Server struct {
 	httpPort string
 	// diskAlerts: failing or weakening disks found by the last health check.
 	diskAlerts atomic.Pointer[[]alert]
+	// alertMemory: the alerts already told (alert_memory.go).
+	alertMemOnce sync.Once
+	alertMemory  *alertMemory
 	// hist: SMART, SSD cache and volume usage history (h_health.go).
 	hist *health.Store
 	// recorded: every route registered through the helpers, for the

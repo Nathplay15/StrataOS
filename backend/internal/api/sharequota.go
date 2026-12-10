@@ -90,10 +90,13 @@ func (s *Server) checkShareQuotas() {
 
 func (s *Server) shareQuotaLoop() {
 	time.Sleep(3 * time.Minute)
+	// Kept between restarts: an update must not tell the quotas again.
 	userQuotaPrev := map[string]float64{}
+	s.loadWatchState("quota-alerts.json", &userQuotaPrev)
 	for {
 		s.checkShareQuotas()
 		userQuotaPrev = s.checkUserQuotas(userQuotaPrev)
+		s.saveWatchState("quota-alerts.json", userQuotaPrev)
 		time.Sleep(30 * time.Minute)
 	}
 }

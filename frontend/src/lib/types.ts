@@ -322,7 +322,7 @@ export interface Overview {
   shares: number;
   containers: { running: number; total: number };
   volumes: { name: string; kind: string; mountPoint: string; total: number; used: number; free: number; health: string }[];
-  alerts: { level: "error" | "warning"; message: string; replace?: { disk?: string; group?: string; member?: string } }[];
+  alerts: { level: "error" | "warning"; message: string; replace?: { disk?: string; group?: string; member?: string }; id?: string; known?: boolean }[];
 }
 
 export interface Container {
@@ -480,6 +480,7 @@ export interface Settings {
   serverString: string;
   sessionHours: number;
   volumeFullPct?: number;
+  alertRemindDays?: number;
   cpuAlertPct?: number;
   memAlertPct?: number;
   resourceProfile?: "" | "low" | "normal";

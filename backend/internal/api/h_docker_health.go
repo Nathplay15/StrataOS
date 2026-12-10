@@ -26,9 +26,12 @@ type containerHealth struct {
 // StrataOS alert with their recent logs (roadmap 0.15, "App health").
 func (s *Server) dockerHealthLoop() {
 	alerted := map[string]int{} // container id -> RestartCount at the last alert
+	// Kept between restarts: an update must not tell the same crashes again.
+	s.loadWatchState("container-alerts.json", &alerted)
 	for {
 		time.Sleep(2 * time.Minute)
 		s.checkContainersHealth(alerted)
+		s.saveWatchState("container-alerts.json", alerted)
 	}
 }
 

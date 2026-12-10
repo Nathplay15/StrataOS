@@ -272,6 +272,14 @@ export default function SettingsPage({ me }: { me?: Me }) {
               <Field label={tr("Volume full alert (%)")} hint={tr("Alert and dashboard warning when a volume exceeds this fill level. 50 to 99, default 90.")}><Input type="number" min={50} max={99} value={s.volumeFullPct ?? 0} onChange={(e) => set("volumeFullPct", +e.target.value)} /></Field>
               <Field label={tr("CPU alert (%)")} hint={tr("Warning when the CPU stays above this level on average. 10 to 99, 0 disables.")}><Input type="number" min={0} max={99} value={s.cpuAlertPct ?? 0} onChange={(e) => set("cpuAlertPct", +e.target.value)} /></Field>
               <Field label={tr("Memory alert (%)")} hint={tr("Warning when the memory stays above this level on average. 10 to 99, 0 disables.")}><Input type="number" min={0} max={99} value={s.memAlertPct ?? 0} onChange={(e) => set("memAlertPct", +e.target.value)} /></Field>
+              <Field label={tr("Remind me of a problem that stays")} hint={tr("A problem (a weakening disk, a full volume) is notified once. It is notified again only if it gets worse, or as a reminder at this interval.")}>
+                <Select value={String(s.alertRemindDays ?? 0)} onChange={(e) => set("alertRemindDays", +e.target.value)}>
+                  <option value="1">{tr("Every day")}</option>
+                  <option value="0">{tr("Every week (recommended)")}</option>
+                  <option value="30">{tr("Every month")}</option>
+                  <option value="-1">{tr("Never: only when it gets worse")}</option>
+                </Select>
+              </Field>
               <Field label={tr("Language of the messages sent by the NAS")} hint={tr("Alerts and health report, on all channels")}>
                 <Select value={s.notifyLang ?? ""} onChange={(e) => set("notifyLang", e.target.value)}>
                   <option value="">{tr("Automatic: {0} (language of the first administrator)", languages.find((l) => l.id === (s.notifyLangAuto || "en"))?.name ?? "English")}</option>

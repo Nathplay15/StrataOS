@@ -102,16 +102,22 @@ func TestAlertDedup(t *testing.T) {
 	if first[0].Message == second[0].Message || !strings.Contains(second[0].Message, "42.3%") {
 		t.Errorf("the dashboard must keep the live progress: %q", second[0].Message)
 	}
-	fresh, known := freshAlerts(map[string]bool{}, first)
+	mem := map[string]*alertMemo{}
+	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+	fresh := decideAlerts(mem, first, now, 0)
 	if len(fresh) != 1 || !strings.Contains(fresh[0].Message, "91% full") {
 		t.Fatalf("first check: %+v (progress alerts are left to the tracker)", fresh)
 	}
-	if fresh, _ = freshAlerts(known, second); len(fresh) != 0 {
+	if fresh = decideAlerts(mem, second, now.Add(5*time.Minute), 0); len(fresh) != 0 {
 		t.Errorf("new percentages notified again: %+v", fresh)
 	}
-	// Gone, then back: notified again.
-	_, known = freshAlerts(known, nil)
-	if fresh, _ = freshAlerts(known, second); len(fresh) != 1 {
+	// Gone for a moment (a check that failed): the same problem.
+	decideAlerts(mem, nil, now.Add(10*time.Minute), 0)
+	if fresh = decideAlerts(mem, second, now.Add(15*time.Minute), 0); len(fresh) != 0 {
+		t.Errorf("short absence notified again: %+v", fresh)
+	}
+	// Gone for hours, then back: notified again.
+	if fresh = decideAlerts(mem, second, now.Add(15*time.Minute+alertGone+time.Minute), 0); len(fresh) != 1 {
 		t.Errorf("problem back: %+v", fresh)
 	}
 	// Weak disks: growing counts are the same problem, a new kind is not.
@@ -121,6 +127,10 @@ func TestAlertDedup(t *testing.T) {
 	k4 := weakDiskKey("/dev/sdb", "S2", []string{"5 reallocated sector(s)", "high temperature (61 °C)"})
 	if k1 != k2 || k1 == k3 || k1 == k4 {
 		t.Errorf("weak disk keys: %q %q %q %q", k1, k2, k3, k4)
+	}
+	// The /dev path of a disk may change at the next start: its serial names it.
+	if weakDiskKey("/dev/sdc", "S1", []string{"5 reallocated sector(s)"}) != weakDiskKey("/dev/sda", "S1", []string{"5 reallocated sector(s)"}) {
+		t.Error("the weak disk key depends on the /dev path")
 	}
 }
 

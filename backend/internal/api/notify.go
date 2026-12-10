@@ -46,6 +46,10 @@ type alert struct {
 	Subject string `json:"-"`
 	// Replace opens the disk replacement wizard on this problem.
 	Replace *storage.ReplaceSel `json:"replace,omitempty"`
+	// ID (its dedupKey) and Known ("stop reminding me", alert_memory.go)
+	// for the interface.
+	ID    string `json:"id,omitempty"`
+	Known bool   `json:"known,omitempty"`
 }
 
 func (a alert) dedupKey() string {
@@ -53,24 +57,6 @@ func (a alert) dedupKey() string {
 		return a.Key
 	}
 	return a.Message
-}
-
-// freshAlerts returns the alerts not present at the previous check (known),
-// and the keys of the current ones. Progress alerts are left out.
-func freshAlerts(known map[string]bool, list []alert) ([]alert, map[string]bool) {
-	cur := map[string]bool{}
-	var fresh []alert
-	for _, a := range list {
-		k := a.dedupKey()
-		if strings.HasPrefix(k, "progress:") || cur[k] {
-			continue
-		}
-		cur[k] = true
-		if !known[k] {
-			fresh = append(fresh, a)
-		}
-	}
-	return fresh, cur
 }
 
 type volumeSummary struct {
@@ -87,7 +73,7 @@ func (s *Server) overview() map[string]any {
 	raids, _ := storage.ListRaid()
 	pools, _ := storage.ListZPools(false)
 	vols := s.volumeSummaries(raids, pools)
-	alerts := s.alerts(raids, pools, vols)
+	alerts := s.markKnown(s.alerts(raids, pools, vols))
 	var users, shares int
 	s.store.Read(func(st *store.State) { users, shares = len(st.Users), len(st.Shares) })
 	ctr := map[string]int{"running": 0, "total": 0}
@@ -302,18 +288,33 @@ var digitsRe = regexp.MustCompile(`[0-9]+`)
 
 // weakDiskKey identifies the warnings of a disk by their kind, not their
 // counts: a growing sector count or a temperature that moves is not new.
+// The disk is named by its serial number when it has one: its /dev path may
+// change at the next start (0.17.1: a known warning came back after updates).
 func weakDiskKey(path, serial string, warnings []string) string {
 	kinds := make([]string, len(warnings))
 	for i, w := range warnings {
 		kinds[i] = digitsRe.ReplaceAllString(w, "#")
 	}
+	if serial != "" {
+		path = ""
+	}
 	return "disk-weak:" + path + ":" + serial + ":" + strings.Join(kinds, ",")
+}
+
+// failingDiskKey identifies a disk failing its SMART check.
+func failingDiskKey(path, serial string) string {
+	if serial != "" {
+		return "disk-failing:" + serial
+	}
+	return "disk-failing:" + path
 }
 
 // healthWatcher periodically checks storage health and notifies on new problems.
 func (s *Server) healthWatcher() {
-	known := map[string]bool{}
 	lastDisks := ""
+	// The last alerts of each disk, kept while it sleeps or cannot be read
+	// (the alert stays, and is not taken for a new one when it wakes up).
+	lastWeak := map[string][]alert{}
 	var progress progressTracker
 	check := func() {
 		s.recoverStorage()
@@ -329,25 +330,33 @@ func (s *Server) healthWatcher() {
 		}
 		var weak []alert
 		var asleep []string // disks in standby: the storage trends leave them alone
+		present := map[string]bool{}
 		for _, d := range disks {
+			id := firstNonEmpty(d.Serial, d.Path)
+			present[id] = true
 			info, err := storage.SmartIfAwake(d.Path)
-			if err != nil {
+			if err != nil || info.Standby {
+				if err == nil {
+					asleep = append(asleep, d.Path)
+				}
+				weak = append(weak, lastWeak[id]...)
 				continue
 			}
-			if info.Standby {
-				asleep = append(asleep, d.Path)
-			}
-			if !info.Standby {
-				smartCache.Store(d.Path, smartEntry{info: *info, model: d.Model, serial: d.Serial})
-				s.recordSmart(d, info) // h_health.go: history and trend alerts
-			}
+			smartCache.Store(d.Path, smartEntry{info: *info, model: d.Model, serial: d.Serial})
+			s.recordSmart(d, info) // h_health.go: history and trend alerts
+			var mine []alert
 			if info.Passed != nil && !*info.Passed {
-				weak = append(weak, alert{Level: "error", Message: fmt.Sprintf("Disk %s (%s %s) fails its SMART health check: replace it", d.Path, d.Model, d.Serial), Subject: "Failing disk", Replace: &storage.ReplaceSel{Disk: d.Path}})
-				continue
-			}
-			if len(info.Warnings) > 0 {
+				mine = append(mine, alert{Level: "error", Message: fmt.Sprintf("Disk %s (%s %s) fails its SMART health check: replace it", d.Path, d.Model, d.Serial), Key: failingDiskKey(d.Path, d.Serial), Subject: "Failing disk", Replace: &storage.ReplaceSel{Disk: d.Path}})
+			} else if len(info.Warnings) > 0 {
 				msg := fmt.Sprintf("Disk %s (%s %s) is getting weak: %s. Check your backups and plan its replacement", d.Path, d.Model, d.Serial, strings.Join(info.Warnings, ", "))
-				weak = append(weak, alert{Level: "warning", Message: msg, Key: weakDiskKey(d.Path, d.Serial, info.Warnings), Subject: "Disk weakening", Replace: &storage.ReplaceSel{Disk: d.Path}})
+				mine = append(mine, alert{Level: "warning", Message: msg, Key: weakDiskKey(d.Path, d.Serial, info.Warnings), Subject: "Disk weakening", Replace: &storage.ReplaceSel{Disk: d.Path}})
+			}
+			lastWeak[id] = mine
+			weak = append(weak, mine...)
+		}
+		for id := range lastWeak {
+			if !present[id] {
+				delete(lastWeak, id) // removed from the NAS
 			}
 		}
 		s.diskAlerts.Store(&weak)
@@ -361,13 +370,7 @@ func (s *Server) healthWatcher() {
 		}
 		all := s.alerts(raids, pools, vols)
 		setConsoleHealth(all, vols) // the NAS screen shows them without computing them again
-		var fresh []alert
-		fresh, known = freshAlerts(known, all)
-		for _, a := range fresh {
-			subject := firstNonEmpty(a.Subject, "Alert")
-			s.store.Log(a.Level, "health", "", a.Message)
-			s.notify(a.Level, subject, a.Message)
-		}
+		s.tellAlerts(all)           // alert_memory.go: new, worse or reminder only
 		// Long operations: once when they start, once when they end.
 		scans := map[string]storage.ZScan{}
 		scanned := true

@@ -268,6 +268,9 @@ type Settings struct {
 	// disables each check.
 	CpuAlertPct int `json:"cpuAlertPct,omitempty"`
 	MemAlertPct int `json:"memAlertPct,omitempty"`
+	// AlertRemindDays: an alert that stays (a weakening disk) is notified
+	// again after this many days; 0 keeps the default (7), -1 never.
+	AlertRemindDays int `json:"alertRemindDays,omitempty"`
 	// ResourceProfile: "" automatic (low on 2 GB of RAM or less, or a
 	// Raspberry Pi), "low" or "normal" (api/profile.go).
 	ResourceProfile string `json:"resourceProfile,omitempty"`

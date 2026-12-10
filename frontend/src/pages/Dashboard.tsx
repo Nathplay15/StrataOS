@@ -9,6 +9,7 @@ import { Button, Card, Empty, Health, PageHeader, Progress, Spinner, Stat, useUI
 import { AreaChart, Ring } from "../components/charts";
 import { tr, srv, trn } from "../lib/i18n";
 import { ReplaceLink } from "./storage/ReplaceDisk";
+import { AlertKnownButton, KnownBadge } from "../components/AlertKnown";
 import { StorageAssistant } from "./storage/StorageAssistant";
 import { UpdateBadge, useDockerUpdates } from "./docker/updates";
 import { fetchStats } from "../lib/stats";
@@ -59,9 +60,11 @@ export default function Dashboard({ me }: { me: Me }) {
       {o && o.alerts.length > 0 && (
         <div className="mb-5 space-y-2">
           {o.alerts.map((a) => (
-            <div key={a.message} className={`flex items-center gap-2.5 rounded-xl border px-4 py-3 text-[13.5px] ${a.level === "error" ? "border-danger/30 bg-danger/10 text-danger" : "border-warn/30 bg-warn/10 text-warn"}`}>
+            <div key={a.message} className={`flex flex-wrap items-center gap-2.5 rounded-xl border px-4 py-3 text-[13.5px] ${a.level === "error" ? "border-danger/30 bg-danger/10 text-danger" : "border-warn/30 bg-warn/10 text-warn"} ${a.known ? "opacity-75" : ""}`}>
               {a.level === "error" ? <XCircle size={17} className="shrink-0" /> : <AlertTriangle size={17} className="shrink-0" />}
               <span className="min-w-0 flex-1">{srv(a.message)}</span>
+              <KnownBadge alert={a} />
+              {me.role === "admin" && <AlertKnownButton alert={a} />}
               {a.replace && me.role === "admin" && <ReplaceLink sel={a.replace}><span className="shrink-0 rounded-lg border border-current px-2.5 py-1 text-[12.5px] font-medium">{tr("Replace the disk")}</span></ReplaceLink>}
             </div>
           ))}

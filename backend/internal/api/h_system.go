@@ -388,6 +388,11 @@ func (s *Server) systemRoutes() {
 		if req.MemAlertPct != 0 && (req.MemAlertPct < 10 || req.MemAlertPct > 99) {
 			return nil, badRequest("invalid memory alert threshold")
 		}
+		switch req.AlertRemindDays {
+		case -1, 0, 1, 7, 30:
+		default:
+			return nil, badRequest("invalid reminder interval")
+		}
 		if req.ResourceProfile != "" && req.ResourceProfile != "low" && req.ResourceProfile != "normal" {
 			return nil, badRequest("invalid resource profile")
 		}

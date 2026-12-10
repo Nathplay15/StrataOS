@@ -6,6 +6,7 @@ import type { Me, Overview } from "../lib/types";
 import { ago, cx } from "../lib/format";
 import { srv, tr } from "../lib/i18n";
 import { useDismiss } from "../lib/a11y";
+import { AlertKnownButton, KnownBadge } from "./AlertKnown";
 
 // The bell: what is wrong now (the alerts of the overview) and the history
 // of the NAS notifications (GET /api/notifications, administrators), grouped
@@ -118,9 +119,12 @@ export function NotificationCenter({ me, alerts, openPage, tray }: {
               <section aria-label={tr("Current problems")} className="mb-1">
                 <h3 className="px-2 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-muted">{tr("Current problems")}</h3>
                 {alerts.map((a) => (
-                  <div key={a.message} className="flex items-start gap-2 rounded-lg px-2 py-2 text-[13px]">
+                  <div key={a.message} className={cx("flex items-start gap-2 rounded-lg px-2 py-2 text-[13px]", a.known && "opacity-75")}>
                     <LevelIcon level={a.level} />
-                    {srv(a.message)}
+                    <div className="min-w-0 flex-1">
+                      {srv(a.message)}
+                      {(a.known || (admin && a.id)) && <div className="mt-1 flex flex-wrap items-center gap-2"><KnownBadge alert={a} />{admin && <AlertKnownButton alert={a} className="text-muted" />}</div>}
+                    </div>
                   </div>
                 ))}
               </section>
