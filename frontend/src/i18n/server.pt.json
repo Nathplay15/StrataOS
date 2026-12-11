@@ -4303,5 +4303,6 @@
  "Réglages réseau que StrataOS ne peut pas vérifier": "Definições de rede que o StrataOS não consegue verificar",
  "La même application deux fois dans le magasin": "A mesma aplicação duas vezes na loja",
  "Description incomplète dans le magasin": "Descrição incompleta na loja",
- "Autres réglages que StrataOS n'accepte pas": "Outras definições que o StrataOS não aceita"
+ "Autres réglages que StrataOS n'accepte pas": "Outras definições que o StrataOS não aceita",
+ "le service de mise à jour de Google n'a pas de Widevine pour cette version du navigateur ; mettez à jour le navigateur du kiosk": "o serviço de atualização do Google não tem Widevine para esta versão do navegador; atualize o navegador do quiosque"
 }

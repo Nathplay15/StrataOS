@@ -4348,6 +4348,7 @@ export const serverTexts: [string, string][] = [
   ["Widevine {0} installé", "Widevine {0} installed"],
   ["le service de mise à jour de Google a répondu {0}", "Google's update service answered {0}"],
   ["réponse inattendue du service de mise à jour de Google", "unexpected answer from Google's update service"],
+  ["le service de mise à jour de Google n'a pas de Widevine pour cette version du navigateur ; mettez à jour le navigateur du kiosk", "Google's update service has no Widevine for this browser version; update the kiosk browser"],
   ["téléchargement refusé par le serveur de Google ({0})", "download refused by Google's server ({0})"],
   ["le paquet ne contient pas de bibliothèque Widevine pour cette machine", "the package holds no Widevine library for this machine"],
   ["la bibliothèque Widevine est pour {0}, pas pour cette machine", "the Widevine library is for {0}, not for this machine"],
