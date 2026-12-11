@@ -6260,5 +6260,9 @@
  "You asked not to be reminded: you will be notified again only if it gets worse.": "Sie wollten nicht mehr erinnert werden: Sie werden erst wieder benachrichtigt, wenn es schlimmer wird.",
  "ZimaOS and CasaOS store": "Store für ZimaOS und CasaOS",
  "ZimaOS store": "ZimaOS-Store",
- "{0} apps of this store cannot be installed on StrataOS: see why": "{0} Apps dieses Stores können nicht auf StrataOS installiert werden: Gründe ansehen"
+ "{0} apps of this store cannot be installed on StrataOS: see why": "{0} Apps dieses Stores können nicht auf StrataOS installiert werden: Gründe ansehen",
+ "Volume down": "Leiser",
+ "Volume up": "Lauter",
+ "Muted": "Stumm",
+ "Without HDMI-CEC, the volume keys change the sound of the TV menu, Kodi and Android apps, not the TV's own volume.": "Ohne HDMI-CEC ändern die Lautstärketasten den Ton des TV-Menüs, von Kodi und Android-Apps, nicht die Lautstärke des Fernsehers selbst."
 }

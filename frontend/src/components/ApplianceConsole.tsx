@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, House, Monitor, Music2, Pause, Play, SkipBack, SkipForward, Square, Tv, Undo2 } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, House, Monitor, Music2, Pause, Play, SkipBack, SkipForward, Square, Tv, Undo2, Volume1, Volume2, VolumeX } from "lucide-react";
 import { api } from "../lib/api";
 import { useAction } from "../lib/hooks";
 import { tr } from "../lib/i18n";
@@ -36,7 +36,9 @@ export function ApplianceConsoleCard() {
 }
 
 type NowPlaying = { kind: string; title: string; artist?: string; album?: string; at: number; duration: number; paused: boolean };
-type TvNow = { connected: boolean; state: string; now: NowPlaying | null; app: string };
+/** GET /api/hdmi/now; volume (0.17.2): where the volume keys go ("tv":
+ * the TV's own volume through HDMI-CEC, "player": the menu's player). */
+type TvNow = { connected: boolean; state: string; now: NowPlaying | null; app: string; volume?: "tv" | "player" };
 
 const mmss = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
 
@@ -76,7 +78,13 @@ export function TvRemotePad({ big }: { big?: boolean }) {
         <span />
         {key("playpause", tr("Play or pause"), n?.paused || !n ? <Play size={sz} /> : <Pause size={sz} />)}
         {key("stop", tr("Stop"), <Square size={sz} />)}
+        {!!now.data?.volume && <>
+          {key("volumedown", tr("Volume down"), <Volume1 size={sz} />)}
+          {key("mute", tr("Mute"), <VolumeX size={sz} />)}
+          {key("volumeup", tr("Volume up"), <Volume2 size={sz} />)}
+        </>}
       </div>
+      {now.data?.volume === "player" && <p className="mt-2 text-center text-[11.5px] text-muted">{tr("Without HDMI-CEC, the volume keys change the sound of the TV menu, Kodi and Android apps, not the TV's own volume.")}</p>}
       {!!apps.data?.row.length && now.data?.connected && (
         <div className="mt-4 flex flex-wrap justify-center gap-2">
           {apps.data.row.filter((a) => !a.missing).map((a) => <AppTile key={a.id} app={a} small onClick={() => open.mutate(a.id)} />)}
