@@ -192,6 +192,7 @@ private fun NotificationsScreen(onBack: () -> Unit) {
             var ch by remember(s) { mutableStateOf(s.notifyChannels) }
             var quiet by remember(s) { mutableStateOf(s.quietHours) }
             var monthly by remember(s) { mutableStateOf(s.monthlyReport) }
+            var remind by remember(s) { mutableStateOf(s.alertRemindDays) }
             ScrollColumn {
                 SectionCard(stringResource(R.string.nas_channels)) {
                     Text(stringResource(R.string.nas_channels_help), style = MaterialTheme.typography.bodySmall)
@@ -213,10 +214,17 @@ private fun NotificationsScreen(onBack: () -> Unit) {
                 }
                 SectionCard {
                     SwitchLine(stringResource(R.string.nas_monthly_report), monthly) { monthly = it }
+                    remind?.let { d ->
+                        Choice(stringResource(R.string.al_remind), listOf(
+                            1 to stringResource(R.string.al_remind_day), 0 to stringResource(R.string.al_remind_week),
+                            30 to stringResource(R.string.al_remind_month), -1 to stringResource(R.string.al_remind_never),
+                        ), if (d in listOf(-1, 0, 1, 30)) d else 0, { remind = it })
+                        Text(stringResource(R.string.al_remind_help), style = MaterialTheme.typography.bodySmall)
+                    }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(enabled = !actions.busy && (!quiet.enabled || (hhmm(quiet.start) && hhmm(quiet.end))), onClick = {
-                        actions.run(done = res.getString(R.string.b_saved), after = data.reload) { it.saveNotifySettings(ch, quiet, monthly) }
+                        actions.run(done = res.getString(R.string.b_saved), after = data.reload) { it.saveNotifySettings(ch, quiet, monthly, remind) }
                     }) { Text(stringResource(R.string.b_save)) }
                     OutlinedButton(enabled = !actions.busy, onClick = {
                         actions.run { val sent = it.testNotification().sent; actions.say(if (sent.isEmpty()) res.getString(R.string.nas_test_none) else res.getString(R.string.nas_test_sent, sent.joinToString(", "))) }

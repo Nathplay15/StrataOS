@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -47,6 +48,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.nathplay15.strataos.Graph
 import io.github.nathplay15.strataos.R
+import io.github.nathplay15.strataos.net.playOnTv
 import io.github.nathplay15.strataos.net.manage.b
 import io.github.nathplay15.strataos.net.manage.d
 import io.github.nathplay15.strataos.net.manage.json
@@ -124,6 +126,10 @@ fun CinemaScreen(onBack: () -> Unit) {
                                 if (!w.series) Button(onClick = { play(w.items, 0, positions) }) {
                                     Text(stringResource(if ((positions[first.s("path")].o().d("at") ?: 0.0) > 60) R.string.md_resume else R.string.md_play))
                                 }
+                                // "Play on the TV" (NAS 0.16+, accounts allowed the TV remote).
+                                if (!w.series && c.b("remote")) OutlinedButton(enabled = !actions.busy, onClick = {
+                                    actions.run(done = r.getString(R.string.tv_playing_on_tv)) { it.playOnTv(first.s("path"), positions[first.s("path")].o().d("at") ?: 0.0) }
+                                }) { Text(stringResource(R.string.tv_play_on_tv)) }
                             }
                         }
                         val ov = w.items.first().s("overview")
@@ -136,6 +142,9 @@ fun CinemaScreen(onBack: () -> Unit) {
                                 val dur = pos.d("dur") ?: 0.0
                                 val at = pos.d("at") ?: 0.0
                                 if (dur > 0 && at >= dur * 0.9) StatusBadge(stringResource(R.string.md_seen), Tone.Ok) else if (at > 60) StatusBadge(stringResource(R.string.md_started), Tone.Accent)
+                                if (c.b("remote")) IconButton(enabled = !actions.busy, onClick = {
+                                    actions.run(done = r.getString(R.string.tv_playing_on_tv)) { it.playOnTv(ep.s("path"), at) }
+                                }) { Icon(Icons.Default.Tv, stringResource(R.string.tv_play_on_tv)) }
                             }
                         }
                     }
