@@ -234,6 +234,16 @@ Done in 0.17.1 (ticked), with the desktop app StrataOS Sync 0.14.1.
 - [x] **Alerts told once.** Not again after a restart or an update; again when worse, or as a reminder at the interval chosen; "I know, stop reminding me" per alert, shown as "Known".
 - [x] **Desktop app 0.14.1.** The Cinema page no longer crashes on the positions the NAS sends.
 
+## 0.17.2
+
+Done in 0.17.2 (ticked), with the desktop app 0.15.0 and the Android app 0.14.0.
+
+- [x] **Volume on the TV remote.** HDMI-CEC orders to the TV when it takes them, otherwise the volume of what the TV menu plays.
+- [x] **The apps manage the TV.** Status, remote, the apps of the TV home screen (add from the TV store, remove, reorder, who sees them), protected video, Kodi, RetroArch and Android, in the desktop app and the Android app; Play on the TV from the phone's Films.
+- [x] **The apps manage the other app stores.** Add with a preview, refresh, accept, remove; install after approving each permission, update, uninstall.
+- [x] **Alerts in the apps.** "I know, stop reminding me" on both, the reminder interval on the phone; the system space and seeking in converted films on the desktop.
+- [ ] **Later in the apps**: Bluetooth controllers, HDMI-CEC and the screen saver on the phone; custom apps; photo albums, backups, network and security pages on the desktop.
+
 ## 0.18 — bigger bets
 
 - [ ] **Desktop app on Tauri 3**, once it is stable: newer GTK bindings, and the patched copy of glib removed.
