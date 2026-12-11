@@ -10,6 +10,7 @@ import { dateTime } from "@nas/lib/format";
 import { api } from "../lib/nasapi";
 import { srv, t } from "../lib/i18n";
 import { PageHeader, Section, WebButton } from "../components/kit";
+import { SystemSpaceCard } from "@nas/pages/system/SystemSpace";
 
 type StrataVersion = { running: string; installed: string; candidate: string; repository: boolean };
 type Up = { package: string; current: string; new: string; source: string };
@@ -79,8 +80,17 @@ function NasUpdates() {
           )}
         </Card>
       </Section>
+      <SystemSpace />
     </>
   );
+}
+
+/** What fills the system disk and "Free up space" (NAS 0.16.2+: the card
+ *  of the web interface, hidden on an older NAS). */
+function SystemSpace() {
+  const probe = useQuery({ queryKey: ["system-space"], queryFn: () => api.get<unknown>("/api/system/space"), retry: false });
+  if (!probe.data) return null;
+  return <div className="mt-6"><SystemSpaceCard /></div>;
 }
 
 function Fleet() {

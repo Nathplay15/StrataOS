@@ -15,6 +15,7 @@ import { pages } from "./index";
 import { useFeatures } from "../lib/features";
 import { backupLine, useBackup } from "./Computer";
 import { ShieldCheck } from "lucide-react";
+import { AlertKnownButton, KnownBadge } from "@nas/components/AlertKnown";
 
 export function OverviewPage() {
   const { account, info, isAdmin, state } = useApp();
@@ -48,7 +49,10 @@ export function OverviewPage() {
                   <div key={i} className="flex items-start gap-2.5 border-b border-line px-4 py-3 text-[13px] last:border-0">
                     <AlertTriangle size={16} className={a.level === "error" ? "text-danger" : "text-warn"} />
                     <span className="flex-1">{srv(a.message)}</span>
+                    <KnownBadge alert={a} />
                     {a.replace && <Button size="sm" onClick={() => go("storage")}>{t("Storage")}</Button>}
+                    {/* "I know, stop reminding me" (NAS 0.17.1: the alerts carry an id). */}
+                    <AlertKnownButton alert={a} className={a.level === "error" ? "text-danger" : "text-warn"} />
                   </div>
                 ))}
               </Card>
