@@ -17,6 +17,7 @@
     "paths": {
       "@nas/*": ["../../frontend/src/*"],
       "@catalog/*": ["../internal/i18n/catalog/*"],
+      "react-router-dom": ["./src/lib/router-shim.tsx"],
       "*": ["./node_modules/@types/*", "./node_modules/*"]
     }
   },
