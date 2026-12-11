@@ -6309,5 +6309,9 @@
  "Save ACL": "保存 ACL",
  "The acl tools (getfacl/setfacl) are not installed on this NAS.": "此 NAS 上未安装 acl 工具（getfacl/setfacl）。",
  "group name": "组名",
- "user name": "用户名"
+ "user name": "用户名",
+ "Volume down": "调低音量",
+ "Volume up": "调高音量",
+ "Muted": "已静音",
+ "Without HDMI-CEC, the volume keys change the sound of the TV menu, Kodi and Android apps, not the TV's own volume.": "没有 HDMI-CEC 时，音量键调节的是电视菜单、Kodi 和安卓应用的声音，而不是电视本身的音量。"
 }

@@ -142,6 +142,7 @@ var (
 		"up": "Up", "down": "Down", "left": "Left", "right": "Right", "ok": "Return", "back": "BackSpace",
 		"play": "p", "pause": "space", "playpause": "space", "stop": "x",
 		"next": "period", "prev": "comma", "rewind": "r", "forward": "f",
+		"volumeup": "plus", "volumedown": "minus", "mute": "F8",
 	}
 	// RetroArch's keyboard: Enter confirms and Backspace goes back in its
 	// menu, p pauses; F1 opens the menu during a game (Escape would quit).
@@ -154,6 +155,7 @@ var (
 		"up": "19", "down": "20", "left": "21", "right": "22", "ok": "23", "back": "4",
 		"play": "126", "pause": "127", "playpause": "85", "stop": "86",
 		"next": "87", "prev": "88", "rewind": "89", "forward": "90",
+		"volumeup": "24", "volumedown": "25", "mute": "164",
 	}
 )
 

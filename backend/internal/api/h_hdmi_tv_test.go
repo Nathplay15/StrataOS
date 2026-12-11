@@ -1,9 +1,11 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -338,5 +340,60 @@ func TestHDMIKioskCookie(t *testing.T) {
 	}
 	if c := call("/api/photos/thumb", "127.0.0.1", "wrong"); c != http.StatusUnauthorized {
 		t.Errorf("wrong token: %d", c)
+	}
+}
+
+// The remote's volume keys (0.17.2): to the TV through HDMI-CEC when the NAS
+// has an adapter, else to the menu; GET /api/hdmi/now says which.
+func TestTVRemoteVolume(t *testing.T) {
+	s := newTestServer(t)
+	s.hdmiRoutes()
+	addTestUsers(s)
+	oldSock := hdmi.ControlSocket
+	hdmi.ControlSocket = filepath.Join(t.TempDir(), "none.sock")
+	t.Cleanup(func() { hdmi.ControlSocket = oldSock })
+	oldDev, oldVol := tvVolumeDevice, cecVolume
+	t.Cleanup(func() { tvVolumeDevice, cecVolume = oldDev, oldVol })
+	sent := make(chan string, 4)
+	cecVolume = func(_ context.Context, dev, key string) error { sent <- dev + " " + key; return nil }
+	_ = s.store.Update(func(st *store.State) error {
+		st.HDMI.Remote = []string{"bob"}
+		return nil
+	})
+	bob, tv := albumClient(t, s, "bob", "user"), albumClient(t, s, "tv", "user")
+
+	tvVolumeDevice = func() string { return "/dev/cec0" }
+	if code, out := bob.do("GET", "/api/hdmi/now", nil); code != http.StatusOK || out["volume"] != "tv" {
+		t.Fatalf("now with CEC: %d %v", code, out)
+	}
+	if code, out := bob.do("POST", "/api/hdmi/remote/key", map[string]any{"key": "volumeup"}); code != http.StatusOK {
+		t.Fatalf("volume up: %d %v", code, out)
+	}
+	select {
+	case got := <-sent:
+		if got != "/dev/cec0 volumeup" {
+			t.Errorf("sent %q", got)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("volume not sent to the TV")
+	}
+	if code, _ := tv.do("POST", "/api/hdmi/remote/key", map[string]any{"key": "mute"}); code != http.StatusForbidden {
+		t.Errorf("account without the remote: %d", code)
+	}
+
+	tvVolumeDevice = func() string { return "" }
+	if _, out := bob.do("GET", "/api/hdmi/now", nil); out["volume"] != "player" {
+		t.Errorf("now without CEC: %v", out)
+	}
+	if code, _ := bob.do("POST", "/api/hdmi/remote/key", map[string]any{"key": "volumedown"}); code != http.StatusOK {
+		t.Errorf("volume down without CEC: %d", code)
+	}
+	select {
+	case got := <-sent:
+		t.Errorf("sent over CEC without an adapter: %q", got)
+	case <-time.After(200 * time.Millisecond):
+	}
+	if code, _ := bob.do("POST", "/api/hdmi/remote/key", map[string]any{"key": "volume"}); code != http.StatusBadRequest {
+		t.Errorf("unknown key: %d", code)
 	}
 }

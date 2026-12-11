@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Clapperboard, Images, LayoutGrid, ListMusic, Music2, TriangleAlert } from "lucide-react";
+import { Clapperboard, Images, LayoutGrid, ListMusic, Music2, TriangleAlert, Volume2, VolumeX } from "lucide-react";
 import { api, setBearerToken, wsURL } from "../lib/api";
 import { cx } from "../lib/format";
 import { locale, tr } from "../lib/i18n";
@@ -209,6 +209,31 @@ function TvMenu({ token }: { token: string }) {
     return () => window.removeEventListener("keydown", h);
   }, [nowOpen, slideshow]);
 
+  // The volume keys of the phone remote, when the NAS has no HDMI-CEC
+  // adapter to change the TV's own volume (0.17.2): the volume of the
+  // menu's videos and songs, kept for the next ones.
+  const [vol, setVol] = useState<{ level: number; muted: boolean; shown: number }>({ level: 1, muted: false, shown: 0 });
+  const volRef = useRef(vol);
+  volRef.current = vol;
+  useEffect(() => {
+    const apply = (m: HTMLMediaElement) => { m.volume = volRef.current.level; m.muted = volRef.current.muted; };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "AudioVolumeUp" && e.key !== "AudioVolumeDown" && e.key !== "AudioVolumeMute") return;
+      e.preventDefault();
+      const v = volRef.current;
+      const next = e.key === "AudioVolumeMute" ? { ...v, muted: !v.muted }
+        : { level: Math.round(Math.min(1, Math.max(0, v.level + (e.key === "AudioVolumeUp" ? 0.1 : -0.1))) * 10) / 10, muted: false };
+      volRef.current = { ...next, shown: Date.now() };
+      setVol(volRef.current);
+      document.querySelectorAll<HTMLMediaElement>("video, audio").forEach(apply);
+    };
+    const onPlay = (e: Event) => { if (e.target instanceof HTMLMediaElement) apply(e.target); };
+    window.addEventListener("keydown", onKey);
+    document.addEventListener("play", onPlay, true);
+    return () => { window.removeEventListener("keydown", onKey); document.removeEventListener("play", onPlay, true); };
+  }, []);
+  useEffect(() => { if (!vol.shown) return; const t = setTimeout(() => setVol((v) => ({ ...v, shown: 0 })), 2500); return () => clearTimeout(t); }, [vol.shown]);
+
   const goHome = useCallback(() => { setSection("home"); setNowOpen(false); setCast(null); setOpening(null); }, []);
   // Home: anywhere, back to the menu; Back in the cinema (no dialog open).
   useTvKeys((k) => {
@@ -325,6 +350,13 @@ function TvMenu({ token }: { token: string }) {
       {appError && (
         <div className="fixed inset-x-0 bottom-12 z-[8900] mx-auto flex max-w-[1300px] items-center gap-4 rounded-2xl bg-amber-500/95 px-8 py-5 text-[24px] text-black shadow-2xl">
           <TriangleAlert size={30} className="shrink-0" />{appError}
+        </div>
+      )}
+      {vol.shown > 0 && (
+        <div className="fixed right-12 top-12 z-[8900] flex items-center gap-4 rounded-2xl bg-black/80 px-7 py-4 text-[26px] text-white shadow-2xl">
+          {vol.muted || vol.level === 0 ? <VolumeX size={32} /> : <Volume2 size={32} />}
+          <div className="h-2 w-64 rounded bg-white/25"><div className="h-2 rounded bg-white" style={{ width: `${vol.muted ? 0 : vol.level * 100}%` }} /></div>
+          <span className="w-20 text-right tabular-nums">{vol.muted ? tr("Muted") : `${Math.round(vol.level * 100)} %`}</span>
         </div>
       )}
       {idle && <TvScreensaver posters={lib.data?.items ?? []} />}

@@ -380,6 +380,9 @@ func (s *Server) hdmiTVRoutes() {
 			return nil, forbidden("the TV remote is not allowed for this account")
 		}
 		out := hdmiRemoteHub.kioskStatus()
+		// The remote has volume keys (0.17.2): "tv" through HDMI-CEC,
+		// "player" the menu's player and the apps.
+		out["volume"] = tvVolumeWay()
 		out["app"] = ""
 		if rep, err := hdmi.Send(hdmi.Request{Op: "status"}); err == nil {
 			out["app"] = rep.Name

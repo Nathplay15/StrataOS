@@ -12,6 +12,7 @@ export const remoteKeyEvent: Record<string, string> = {
   up: "ArrowUp", down: "ArrowDown", left: "ArrowLeft", right: "ArrowRight", ok: "Enter", back: "Escape", home: "BrowserHome",
   play: "MediaPlay", pause: "MediaPause", playpause: "MediaPlayPause", stop: "MediaStop", next: "MediaTrackNext", prev: "MediaTrackPrevious",
   rewind: "MediaRewind", forward: "MediaFastForward",
+  volumeup: "AudioVolumeUp", volumedown: "AudioVolumeDown", mute: "AudioVolumeMute",
   0: "0", 1: "1", 2: "2", 3: "3", 4: "4", 5: "5", 6: "6", 7: "7", 8: "8", 9: "9",
 };
 

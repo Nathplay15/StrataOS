@@ -99,7 +99,8 @@ var hdmiRemoteHub = &remoteHub{clients: map[*websocket.Conn]struct{}{}}
 // remote, and the TV's own remote through HDMI-CEC).
 var remoteKeys = map[string]bool{"up": true, "down": true, "left": true, "right": true, "ok": true, "back": true, "home": true,
 	"play": true, "pause": true, "playpause": true, "stop": true, "next": true, "prev": true, "rewind": true, "forward": true,
-	"0": true, "1": true, "2": true, "3": true, "4": true, "5": true, "6": true, "7": true, "8": true, "9": true}
+	"0": true, "1": true, "2": true, "3": true, "4": true, "5": true, "6": true, "7": true, "8": true, "9": true,
+	"volumeup": true, "volumedown": true, "mute": true}
 
 // hdmiRemoteWS is the kiosk page's listening channel, from the loopback
 // interface only. The kiosk browser has no session cookie: its first message
@@ -190,7 +191,11 @@ func (s *Server) hdmiRoutes() {
 		if !remoteKeys[key] {
 			return nil, badRequest("invalid key")
 		}
-		remoteKey(key)
+		if volumeKey(key) {
+			remoteVolume(key)
+		} else {
+			remoteKey(key)
+		}
 		return map[string]any{"sent": true}, nil
 	})
 	s.admin("GET /api/system/hdmi", func(r *http.Request) (any, error) {

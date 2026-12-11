@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -22,6 +23,7 @@ import (
 
 	"github.com/coder/websocket"
 
+	"strataos/internal/cec"
 	"strataos/internal/docker"
 	"strataos/internal/events"
 	"strataos/internal/hdmi"
@@ -370,6 +372,45 @@ func remoteKey(key string) {
 	}
 	hdmiRemoteHub.broadcast(key)
 }
+
+// volumeKey: a volume key of the remote (0.17.2).
+func volumeKey(key string) bool { return key == "volumeup" || key == "volumedown" || key == "mute" }
+
+// tvVolumeDevice is the CEC adapter the volume keys go through ("" when
+// the NAS has none: the menu's player, Kodi and Android apps take them).
+var tvVolumeDevice = func() string {
+	if !cec.Installed() {
+		return ""
+	}
+	return cecDevice()
+}
+
+// tvVolumeWay says where the volume keys go: "tv" (the TV's own volume,
+// through HDMI-CEC) or "player" (the menu's player and the apps).
+func tvVolumeWay() string {
+	if tvVolumeDevice() != "" {
+		return "tv"
+	}
+	return "player"
+}
+
+// remoteVolume sends a volume key to the TV through HDMI-CEC, or else to
+// the app shown or the menu.
+func remoteVolume(key string) {
+	if dev := tvVolumeDevice(); dev != "" {
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			if err := cecVolume(ctx, dev, key); err != nil {
+				slog.Info("hdmi-cec: volume not sent", "err", err)
+			}
+		}()
+		return
+	}
+	remoteKey(key)
+}
+
+var cecVolume = cec.Volume
 
 // tvRowEdit changes the row from the TV's own store (as the TV account):
 // add, remove, or move an app one place left or right.
