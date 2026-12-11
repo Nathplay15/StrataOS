@@ -40,10 +40,38 @@ import (
 	"time"
 
 	"strataos/internal/plainerr"
+	"strataos/internal/sys"
 )
 
 // AppID is the component id of the Widevine CDM in Google's updater.
 const AppID = "oimompecagnajdejgnnjijobebaeigek"
+
+// browsers are the kiosk browser binaries, in the order the HDMI runner
+// tries them.
+var browsers = []string{"chromium", "chromium-browser", "google-chrome-stable", "google-chrome"}
+
+var prodVersionRe = regexp.MustCompile(`\d+\.\d+\.\d+(\.\d+)?`)
+
+// fallbackProdVersion is sent when no browser version can be read.
+const fallbackProdVersion = "140.0.0.0"
+
+// ProdVersion is the browser version sent to Google's update service as
+// prodversion: the Widevine component Google offers matches the browser
+// version, and a hardcoded old one can be answered "noupdate" (which used
+// to surface as an "unexpected answer"). Tests replace it.
+var ProdVersion = func() string {
+	for _, b := range browsers {
+		if !sys.Has(b) {
+			continue
+		}
+		if out, err := sys.Run(b, "--version"); err == nil {
+			if m := prodVersionRe.FindString(out); m != "" {
+				return m
+			}
+		}
+	}
+	return fallbackProdVersion
+}
 
 var (
 	// UpdateURL is Google's component update service.
@@ -111,7 +139,7 @@ type Release struct {
 // Query asks the update service for the current CDM of arch (amd64 only).
 func Query(ctx context.Context, client *http.Client, endpoint string) (*Release, error) {
 	body := `{"request":{"@os":"linux","@updater":"chromium","acceptformat":"crx3","app":[{"appid":"` + AppID + `","updatecheck":{}}],` +
-		`"arch":"x64","os":{"arch":"x86_64","platform":"Linux"},"prodversion":"140.0.0.0","protocol":"3.1"}}`
+		`"arch":"x64","os":{"arch":"x86_64","platform":"Linux"},"prodversion":"` + ProdVersion() + `","protocol":"3.1"}}`
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, strings.NewReader(body))
 	if err != nil {
 		return nil, err
@@ -168,13 +196,30 @@ func ParseUpdate(b []byte) (*Release, error) {
 	}
 	a := r.Response.App[0]
 	uc := a.UpdateCheck
-	if a.AppID != AppID || uc.Status != "ok" || len(uc.Manifest.Packages.Package) != 1 || !versionRe.MatchString(uc.Manifest.Version) {
+	if a.AppID != AppID {
 		return nil, bad
 	}
-	p := uc.Manifest.Packages.Package[0]
-	if len(p.SHA256) != 64 || !isHex(p.SHA256) || p.Size <= 0 || p.Size > MaxSize || p.Name == "" || strings.ContainsAny(p.Name, "/?#\\") {
+	if uc.Status == "noupdate" {
+		return nil, plainerr.New("noupdate",
+			"Google's update service has no Widevine for this browser version; update the kiosk browser",
+			fmt.Sprintf("updatecheck status noupdate, prodversion %s", ProdVersion()))
+	}
+	if uc.Status != "ok" || !versionRe.MatchString(uc.Manifest.Version) {
 		return nil, bad
 	}
+	// Google may list several packages; the CDM is the CRX3 one.
+	pkg := -1
+	for i, c := range uc.Manifest.Packages.Package {
+		if len(c.SHA256) == 64 && isHex(c.SHA256) && c.Size > 0 && c.Size <= MaxSize &&
+			strings.HasSuffix(c.Name, ".crx3") && !strings.ContainsAny(c.Name, "/?#\\") {
+			pkg = i
+			break
+		}
+	}
+	if pkg < 0 {
+		return nil, bad
+	}
+	p := uc.Manifest.Packages.Package[pkg]
 	// Only an https address (or a local test server).
 	for _, u := range uc.URLs.URL {
 		base, err := url.Parse(u.Codebase)

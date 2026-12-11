@@ -4303,5 +4303,6 @@
  "Réglages réseau que StrataOS ne peut pas vérifier": "StrataOS 无法检查的网络设置",
  "La même application deux fois dans le magasin": "商店中同一应用出现两次",
  "Description incomplète dans le magasin": "商店中的描述不完整",
- "Autres réglages que StrataOS n'accepte pas": "StrataOS 不接受的其他设置"
+ "Autres réglages que StrataOS n'accepte pas": "StrataOS 不接受的其他设置",
+ "le service de mise à jour de Google n'a pas de Widevine pour cette version du navigateur ; mettez à jour le navigateur du kiosk": "Google 的更新服务没有此浏览器版本的 Widevine；请更新信息亭浏览器"
 }

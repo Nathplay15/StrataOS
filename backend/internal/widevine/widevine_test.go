@@ -7,6 +7,7 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -68,16 +69,53 @@ func TestParseUpdate(t *testing.T) {
 		t.Errorf("%+v", r)
 	}
 	for name, body := range map[string]string{
-		"not json":     "<html>",
-		"no package":   `)]}'{"response":{"app":[{"appid":"` + AppID + `","updatecheck":{"status":"noupdate"}}]}}`,
-		"bad hash":     update("https://dl.google.com/x/", "cdm.crx3", "zz", 10),
-		"too big":      update("https://dl.google.com/x/", "cdm.crx3", h, MaxSize+1),
-		"path in name": update("https://dl.google.com/x/", "../../etc/passwd", h, 10),
-		"http only":    strings.Replace(update("http://dl.google.com/x/", "cdm.crx3", h, 10), "https", "http", 1),
+		"not json":        "<html>",
+		"no package":      `)]}'{"response":{"app":[{"appid":"` + AppID + `","updatecheck":{"status":"noupdate"}}]}}`,
+		"bad hash":        update("https://dl.google.com/x/", "cdm.crx3", "zz", 10),
+		"too big":         update("https://dl.google.com/x/", "cdm.crx3", h, MaxSize+1),
+		"path in name":    update("https://dl.google.com/x/", "../../etc/passwd", h, 10),
+		"http only":       strings.Replace(update("http://dl.google.com/x/", "cdm.crx3", h, 10), "https", "http", 1),
+		"no crx3 package": update("https://dl.google.com/x/", "cdm.zip", h, 10),
 	} {
 		if _, err := ParseUpdate([]byte(body)); err == nil {
 			t.Errorf("%s: accepted", name)
 		}
+	}
+	// Several packages listed: the CRX3 one is chosen.
+	multi := `)]}'{"response":{"protocol":"3.1","app":[{"appid":"` + AppID + `","status":"ok","updatecheck":{"status":"ok","urls":{"url":[{"codebase":"https://dl.google.com/x/"}]},"manifest":{"version":"4.10.3112.0","packages":{"package":[{"name":"notes.txt","hash_sha256":"` + h + `","size":10},{"name":"cdm.crx3","hash_sha256":"` + h + `","size":21970001}]}}}}]}}`
+	r2, err := ParseUpdate([]byte(multi))
+	if err != nil || r2.URL != "https://dl.google.com/x/cdm.crx3" {
+		t.Errorf("multi-package: %v %+v", err, r2)
+	}
+	// "noupdate" gets its own sentence, naming the browser version sent.
+	oldPV := ProdVersion
+	ProdVersion = func() string { return "140.0.0.0" }
+	defer func() { ProdVersion = oldPV }()
+	if _, err := ParseUpdate([]byte(`)]}'{"response":{"app":[{"appid":"` + AppID + `","updatecheck":{"status":"noupdate"}}]}}`)); err == nil ||
+		!strings.Contains(err.Error(), "no Widevine for this browser version") {
+		t.Errorf("noupdate: %v", err)
+	}
+}
+
+// Query sends the kiosk browser's own version as prodversion: Google offers
+// the Widevine component matching the browser, and answers "noupdate" to
+// an old hardcoded one.
+func TestQuerySendsBrowserVersion(t *testing.T) {
+	oldPV := ProdVersion
+	ProdVersion = func() string { return "144.0.7539.84" }
+	t.Cleanup(func() { ProdVersion = oldPV })
+	var got string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		got = string(b)
+		fmt.Fprint(w, update("http://"+r.Host+"/dl/", "cdm.crx3", strings.Repeat("ab", 32), 10))
+	}))
+	defer srv.Close()
+	if _, err := Query(t.Context(), srv.Client(), srv.URL); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(got, `"prodversion":"144.0.7539.84"`) {
+		t.Errorf("prodversion not sent: %s", got)
 	}
 }
 
