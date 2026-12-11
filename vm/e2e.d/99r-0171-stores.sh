@@ -146,7 +146,7 @@ relogin; checked_after "$S"
 check "StrataOS reinstalled: not told again" "$(told)" "$((N0 + 1))"
 check "stop reminding me" "$(c POST /api/alerts/known -d '{"id":"volume-full:main","known":true}')" '"ok":true'
 check "shown as known" "$(c GET /api/system/overview | py 'print([a.get("known") for a in d["alerts"] if a["message"].startswith("Volume main")])')" "[True]"
-check "an alert that is not there: refused" "$(c POST /api/alerts/known -d '{"id":"volume-full:nope","known":true}' -w ' %{http_code}')" "never sent\"} 404"
+check "an alert that is not there: refused" "$(c POST /api/alerts/known -d '{"id":"volume-full:nope","known":true}' -w ' %{http_code}' | tr -d '\n')" "never sent\"} 404"
 check "members cannot silence alerts" "$(u POST /api/alerts/known -d '{"id":"volume-full:main","known":true}' -o /dev/null -w '%{http_code}')" "403"
 fill_to 99
 restart_api
