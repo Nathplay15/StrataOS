@@ -10,7 +10,40 @@ updates:
       # gtk-rs 0.20, itself blocked on Tauri's upstream GTK4 migration. Tolerated
       # risk: Linux-only, never compiled on Windows/macOS, and unreachable from
       # this app's code (no direct glib usage). Revisit when Tauri ships gtk-rs 0.20.
+      # The whole gtk-rs 0.18 stack and Tauri 2's wry/tao are pinned together:
+      # bumping any one of them drags the others (e.g. gtk-rs 0.22), which
+      # leaves the vendored glib patch unused and breaks the Tauri
+      # npm/crate version match (desktop CI red on all three OS, seen on
+      # PR #91). Revisit everything below with the Tauri 3 migration.
       - dependency-name: "glib"
+      - dependency-name: "glib-sys"
+      - dependency-name: "gobject-sys"
+      - dependency-name: "gio"
+      - dependency-name: "gio-sys"
+      - dependency-name: "gtk"
+      - dependency-name: "gtk-sys"
+      - dependency-name: "gdk"
+      - dependency-name: "gdk-sys"
+      - dependency-name: "gdk-pixbuf"
+      - dependency-name: "gdk-pixbuf-sys"
+      - dependency-name: "pango"
+      - dependency-name: "pango-sys"
+      - dependency-name: "cairo-sys-rs"
+      - dependency-name: "atk"
+      - dependency-name: "atk-sys"
+      - dependency-name: "tauri"
+      - dependency-name: "tauri-build"
+      - dependency-name: "tauri-plugin-global-shortcut"
+      - dependency-name: "tauri-plugin-single-instance"
+      - dependency-name: "wry"
+      - dependency-name: "tao"
+      - dependency-name: "tray-icon"
+      - dependency-name: "webkit2gtk"
+      - dependency-name: "webkit2gtk-sys"
+      - dependency-name: "soup3"
+      - dependency-name: "javascriptcore-rs"
+      - dependency-name: "libappindicator"
+      - dependency-name: "libappindicator-sys"
     groups:
       cargo:
         patterns: ["*"]

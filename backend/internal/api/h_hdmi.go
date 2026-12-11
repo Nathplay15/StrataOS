@@ -172,6 +172,7 @@ func (s *Server) hdmiRoutes() {
 	s.hdmiTVRoutes()
 	s.tvMediaRoutes()
 	s.hdmiAppsRoutes()
+	s.hdmiComponentsRoutes()
 	s.record("GET /api/hdmi/remote", "public")
 	s.mux.Handle("GET /api/hdmi/remote", http.HandlerFunc(s.hdmiRemoteWS))
 	// A signed-in user (e.g. the PWA) sends one key to the TV menu.

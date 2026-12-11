@@ -816,7 +816,7 @@
  "Infecté : {0} ({1})": "Infectado: {0} ({1})",
  "Installation de Frigate": "Instalando o Frigate",
  "Installation de l'application communautaire {0} {1} depuis {2}{3}": "Instalando o app da comunidade {0} {1} a partir de {2}{3}",
- "Installation de {0}": "Instalação de {0}",
+ "Installation de {0}": "A instalar {0}",
  "Installer Frigate": "Instalar o Frigate",
  "Installez d'abord Tailscale": "instale primeiro o Tailscale",
  "Installez d'abord WireGuard": "Instale primeiro o WireGuard",
@@ -4304,5 +4304,8 @@
  "La même application deux fois dans le magasin": "A mesma aplicação duas vezes na loja",
  "Description incomplète dans le magasin": "Descrição incompleta na loja",
  "Autres réglages que StrataOS n'accepte pas": "Outras definições que o StrataOS não aceita",
- "le service de mise à jour de Google n'a pas de Widevine pour cette version du navigateur ; mettez à jour le navigateur du kiosk": "o serviço de atualização do Google não tem Widevine para esta versão do navegador; atualize o navegador do quiosque"
+ "le service de mise à jour de Google n'a pas de Widevine pour cette version du navigateur ; mettez à jour le navigateur du kiosk": "o serviço de atualização do Google não tem Widevine para esta versão do navegador; atualize o navegador do quiosque",
+ "Mise à jour des composants TV": "Atualizar os componentes da TV",
+ "pas un paquet de composant TV : {0}": "não é um pacote de componente da TV: {0}",
+ "rien à mettre à jour": "nada para atualizar"
 }

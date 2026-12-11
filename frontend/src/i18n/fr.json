@@ -6260,5 +6260,13 @@
  "You asked not to be reminded: you will be notified again only if it gets worse.": "Vous avez demandé à ne plus être prévenu : vous le serez à nouveau seulement s'il s'aggrave.",
  "ZimaOS and CasaOS store": "Magasin ZimaOS et CasaOS",
  "ZimaOS store": "Magasin ZimaOS",
- "{0} apps of this store cannot be installed on StrataOS: see why": "{0} applications de ce magasin ne peuvent pas être installées sur StrataOS : voir pourquoi"
+ "{0} apps of this store cannot be installed on StrataOS: see why": "{0} applications de ce magasin ne peuvent pas être installées sur StrataOS : voir pourquoi",
+ "Every day the NAS asks APT for newer packages of Kodi, RetroArch and Android (the Debian packages of the TV apps) and installs them by itself; they are also updated with the system updates (Updates page).": "Chaque jour, le NAS demande à APT des paquets plus récents de Kodi, RetroArch et Android (les paquets Debian des applications TV) et les installe tout seul ; ils sont aussi mis à jour avec les mises à jour système (page Mises à jour).",
+ "TV components (Kodi, RetroArch, Android):": "Composants TV (Kodi, RetroArch, Android) :",
+ "The TV components are being updated (see the task)": "Les composants TV sont en cours de mise à jour (voir la tâche)",
+ "The apps stay up to date by themselves: web services are always their latest version; media servers installed from the NAS Store update with the Store.": "Les applications restent à jour toutes seules : les services web sont toujours leur dernière version ; les serveurs multimédias installés depuis la Boutique du NAS se mettent à jour avec la Boutique.",
+ "Update now": "Mettre à jour maintenant",
+ "Update the TV components automatically": "Mettre à jour les composants TV automatiquement",
+ "up to date": "à jour",
+ "{0} → {1}": "{0} → {1}"
 }

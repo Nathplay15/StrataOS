@@ -4304,5 +4304,8 @@
  "La même application deux fois dans le magasin": "La stessa app due volte nello store",
  "Description incomplète dans le magasin": "Descrizione incompleta nello store",
  "Autres réglages que StrataOS n'accepte pas": "Altre impostazioni che StrataOS non accetta",
- "le service de mise à jour de Google n'a pas de Widevine pour cette version du navigateur ; mettez à jour le navigateur du kiosk": "il servizio di aggiornamento di Google non ha Widevine per questa versione del browser; aggiorna il browser del chiosco"
+ "le service de mise à jour de Google n'a pas de Widevine pour cette version du navigateur ; mettez à jour le navigateur du kiosk": "il servizio di aggiornamento di Google non ha Widevine per questa versione del browser; aggiorna il browser del chiosco",
+ "Mise à jour des composants TV": "Aggiorna i componenti TV",
+ "pas un paquet de composant TV : {0}": "non è un pacchetto di un componente TV: {0}",
+ "rien à mettre à jour": "niente da aggiornare"
 }

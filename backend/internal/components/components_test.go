@@ -216,3 +216,31 @@ func TestAppData(t *testing.T) {
 		t.Errorf("custom: %v", del)
 	}
 }
+
+func TestTVUpdates(t *testing.T) {
+	oldCache, oldUpd := AptCache, AptUpdate
+	AptUpdate = func() error { return nil }
+	AptCache = func(pkg string) (string, error) {
+		switch pkg {
+		case "kodi":
+			return "kodi:\n  Installed: 21.1+dfsg-1\n  Candidate: 22.0+dfsg-1\n  Version table:\n *** 21.1+dfsg-1 500\n", nil
+		case "retroarch", "libretro-nestopia", "libretro-bsnes-mercury-performance", "libretro-gambatte", "libretro-mgba":
+			return pkg + ":\n  Installed: 1.19.1+dfsg-1\n  Candidate: 1.19.1+dfsg-1\n", nil
+		}
+		return pkg + ":\n  Installed: (none)\n  Candidate: (none)\n", nil
+	}
+	t.Cleanup(func() { AptCache, AptUpdate = oldCache, oldUpd })
+	ups, installed, err := TVUpdates()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(installed) != 2 || installed[0] != "kodi" || installed[1] != "retroarch" {
+		t.Errorf("installed: %v", installed)
+	}
+	if len(ups) != 1 || ups[0].Name != "kodi" || ups[0].Component != "kodi" || ups[0].Installed != "21.1+dfsg-1" || ups[0].Candidate != "22.0+dfsg-1" {
+		t.Errorf("updates: %+v", ups)
+	}
+	if TVPackageNames()["kodi"] != "kodi" || TVPackageNames()["waydroid"] != "android" {
+		t.Errorf("TVPackageNames: %v", TVPackageNames())
+	}
+}

@@ -1,0 +1,55 @@
+# Merges Dependabot pull requests by themselves when every check is green, so
+# the dependencies stay current even between releases (the NAS itself gets the
+# same treatment in its maintenance window). Only PRs authored by app/dependabot
+# with a "build(deps):" title are considered, only when mergeable and with every
+# check completed and successful (skipped/neutral count as fine); the merge is
+# a squash and the branch is deleted. Anything else is left for a human.
+#
+# This workflow never checks out the PR's code: it only reads metadata and
+# merges through the API with the permissions declared above.
+name: Auto-merge Dependabot
+
+on:
+  schedule:
+    - cron: "23 * * * *" # hourly
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: automerge
+  cancel-in-progress: true
+
+jobs:
+  automerge:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - name: Merge green dependency PRs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -u
+          for pr in $(gh pr list --state open --author app/dependabot --json number --jq '.[].number'); do
+            title=$(gh pr view "$pr" --json title --jq '.title')
+            case "$title" in
+              "build(deps):"*) ;;
+              *) echo "PR #$pr: not a dependency bump, left alone: $title"; continue ;;
+            esac
+            state=$(gh pr view "$pr" --json mergeStateStatus --jq '.mergeStateStatus')
+            case "$state" in
+              CLEAN|MERGEABLE) ;;
+              *) echo "PR #$pr: not mergeable ($state), left alone"; continue ;;
+            esac
+            # Every check must be completed and successful; pending checks mean
+            # the CI is still running: try again next hour.
+            if ! gh pr checks "$pr" --json status,conclusion --jq \
+                'all(.[]; .status == "completed" and (.conclusion == "success" or .conclusion == "skipped" or .conclusion == "neutral"))'; then
+              echo "PR #$pr: checks not all green yet, left alone"
+              continue
+            fi
+            echo "PR #$pr: merging ($title)"
+            gh pr merge "$pr" --squash --delete-branch || echo "PR #$pr: merge failed, left alone"
+          done

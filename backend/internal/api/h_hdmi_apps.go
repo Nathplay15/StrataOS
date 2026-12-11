@@ -459,11 +459,12 @@ func (s *Server) hdmiAppsRoutes() {
 		return map[string]any{
 			"row": row, "catalog": cat,
 			"widevine": widevineStatus(), "arch": runtime.GOARCH,
-			"kodi":    nativeInstalled("kodi"),
-			"native":  map[string]bool{"kodi": nativeInstalled("kodi"), "retroarch": nativeInstalled("retroarch")},
-			"updates": s.tvUpdatesView(),
-			"xdotool": sys.Has("xdotool"),
-			"browser": filepath.Base(hdmi.Browser()),
+			"kodi":       nativeInstalled("kodi"),
+			"native":     map[string]bool{"kodi": nativeInstalled("kodi"), "retroarch": nativeInstalled("retroarch")},
+			"updates":    s.tvUpdatesView(),
+			"components": s.tvComponentsChecked(),
+			"xdotool":    sys.Has("xdotool"),
+			"browser":    filepath.Base(hdmi.Browser()),
 			"android": map[string]any{
 				"enabled": s.hdmiSettings().Apps.Android, "checks": checks, "ready": waydroid.Ready(checks),
 				"hardware": waydroid.HardwareOK(checks), "refusal": waydroid.Refusal(checks), "apps": waydroid.SavedApps(),
@@ -480,6 +481,9 @@ func (s *Server) hdmiAppsRoutes() {
 			Android *bool `json:"android"`
 			// AutoUpdate: the app list updates itself (on by default).
 			AutoUpdate *bool `json:"autoUpdate"`
+			// AutoComponents: Kodi, RetroArch and Android update
+			// by themselves when APT has newer packages.
+			AutoComponents *bool `json:"autoComponents"`
 		}
 		if err := decode(r, &req); err != nil {
 			return nil, err
@@ -519,6 +523,9 @@ func (s *Server) hdmiAppsRoutes() {
 			}
 			if req.AutoUpdate != nil {
 				st.HDMI.Apps.NoCatalogUpdate = !*req.AutoUpdate
+			}
+			if req.AutoComponents != nil {
+				st.HDMI.Apps.AutoComponents = *req.AutoComponents
 			}
 			return nil
 		}); err != nil {

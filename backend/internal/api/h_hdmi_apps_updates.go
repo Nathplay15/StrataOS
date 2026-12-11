@@ -101,7 +101,8 @@ func (s *Server) widevineWeekly(ctx context.Context, force bool) (widevineCheck,
 }
 
 // tvUpdatesLoop: every day, the app list (unless turned off), the Widevine
-// module (weekly) and the APK files of Android.
+// module (weekly), the TV components (APT, when they are installed) and the
+// APK files of Android.
 func (s *Server) tvUpdatesLoop() {
 	time.Sleep(7 * time.Minute)
 	for {
@@ -110,6 +111,20 @@ func (s *Server) tvUpdatesLoop() {
 			_, _ = s.tvCheckCatalog(ctx)
 		}
 		_, _ = s.widevineWeekly(ctx, false)
+		c, _ := s.tvComponentsCheck(ctx, false)
+		if c.Auto && len(c.Updates) > 0 {
+			pkgs := make([]string, 0, len(c.Updates))
+			for _, u := range c.Updates {
+				pkgs = append(pkgs, u.Name)
+			}
+			slog.Info("tv components: updating by themselves", "packages", pkgs)
+			_ = s.jobs.Start("install", "Update the TV components", "", func(ctx context.Context, j *jobs.Job) error {
+				componentMu.Lock()
+				defer componentMu.Unlock()
+				j.SetProgress(-1)
+				return s.tvComponentsInstall(ctx, pkgs, j.Logf)
+			})
+		}
 		if s.hdmiSettings().Apps.Android {
 			if n := waydroid.QueueUpdates(); n > 0 {
 				slog.Info("android: newer APK files queued", "count", n)
