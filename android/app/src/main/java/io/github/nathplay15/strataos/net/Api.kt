@@ -42,7 +42,9 @@ import okio.source
 @Serializable data class ExistsResponse(val files: List<ExistsResult> = emptyList())
 @Serializable data class NasEvent(val id: Long = 0, val time: String = "", val level: String = "info", val subject: String = "", val message: String = "", val kind: String = "", val action: String = "", val link: String = "")
 @Serializable data class Events(val cursor: Long = 0, val events: List<NasEvent> = emptyList())
-@Serializable data class Alert(val level: String = "", val message: String = "")
+/** A current problem of the NAS; [id] (NAS 0.17.1): "I know, stop reminding me" applies to it, [known] when it was asked. */
+@Serializable data class Alert(val level: String = "", val message: String = "", val id: String = "", val known: Boolean = false)
+@Serializable private data class AlertKnown(val id: String, val known: Boolean)
 @Serializable data class Volume(val name: String = "", val kind: String = "", val mountPoint: String = "", val total: Long = 0, val used: Long = 0, val free: Long = 0, val health: String = "")
 @Serializable data class Overview(val disks: Int = 0, val volumes: List<Volume> = emptyList(), val alerts: List<Alert> = emptyList(), val shares: Int = 0)
 @Serializable data class SystemInfo(val hostname: String = "", val version: String = "", val uptime: Double = 0.0, val cpuModel: String = "", val memTotal: Long = 0, val load: List<Double> = emptyList())
@@ -124,6 +126,8 @@ class Api(baseUrl: String, val http: OkHttpClient, private val token: String?) {
     fun mkdir(path: String) = call(request(url("/api/files/mkdir")).post(body(PathBody(path))).build(), JsonObject.serializer())
     fun overview(): Overview = call(get("/api/system/overview"), Overview.serializer())
     fun systemInfo(): SystemInfo = call(get("/api/system/info"), SystemInfo.serializer())
+    /** "I know, stop reminding me" on an alert (known), or reminders back on. */
+    fun setAlertKnown(id: String, known: Boolean) { call(request(url("/api/alerts/known")).post(body(AlertKnown(id, known))).build(), JsonObject.serializer()) }
     fun stats(): StatsHistory = call(get("/api/system/stats"), StatsHistory.serializer())
     fun quotas(): List<Quota> = call(get("/api/me/quotas"), kotlinx.serialization.builtins.ListSerializer(Quota.serializer()))
     fun events(since: Long): Events = call(get("/api/mobile/events", "since" to since.toString()), Events.serializer())

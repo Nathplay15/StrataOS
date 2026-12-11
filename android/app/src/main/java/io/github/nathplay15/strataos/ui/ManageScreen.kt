@@ -202,5 +202,6 @@ fun tileOf(id: String): TilePaint = when (id) {
     "sessions" -> Tiles.status
     "cinema" -> Tiles.photos
     "music" -> Tiles.assistant
+    "tv" -> Tiles.vms
     else -> Tiles.more
 }
