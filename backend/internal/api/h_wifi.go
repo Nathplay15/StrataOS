@@ -12,26 +12,35 @@ import (
 )
 
 // maskWiFi masks the WiFi passwords of a configuration copy, the way the other
-// secrets of the settings are masked in answers.
+// secrets of the settings are masked in answers (saved networks and the
+// access point).
 func maskWiFi(c *network.Config) {
 	for i := range c.WiFi {
 		if c.WiFi[i].PSK != "" {
 			c.WiFi[i].PSK = "********"
 		}
 	}
+	if c.AP != nil && c.AP.PSK != "" {
+		c.AP.PSK = "********"
+	}
 }
 
 // restoreMaskedWiFiPSK replaces the masked WiFi passwords of a submitted
 // configuration with the saved ones (the UI sends "********" back unchanged).
+// A saved network is identified by its link and SSID now that one link can
+// hold several profiles.
 func restoreMaskedWiFiPSK(req *network.Config, prev network.Config) {
 	for i := range req.WiFi {
 		if req.WiFi[i].PSK == "********" {
 			for _, w := range prev.WiFi {
-				if w.Name == req.WiFi[i].Name {
+				if w.Name == req.WiFi[i].Name && w.SSID == req.WiFi[i].SSID {
 					req.WiFi[i].PSK = w.PSK
 				}
 			}
 		}
+	}
+	if req.AP != nil && req.AP.PSK == "********" && prev.AP != nil {
+		req.AP.PSK = prev.AP.PSK
 	}
 }
 
@@ -48,20 +57,35 @@ func (s *Server) wifiRoutes() {
 			ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 			st := network.LinkStatus(ctx, name)
 			cancel()
-			conf := map[string]any{"configured": false, "enabled": false}
+			conf := map[string]any{"configured": false, "networks": []map[string]any{}}
 			if cfg != nil {
+				nets := []map[string]any{}
 				for _, w := range cfg.WiFi {
 					if w.Name == name {
-						conf = map[string]any{"configured": true, "ssid": w.SSID, "hidden": w.Hidden, "enabled": w.Enabled, "pskSet": w.PSK != ""}
+						nets = append(nets, map[string]any{"ssid": w.SSID, "hidden": w.Hidden, "enabled": w.Enabled, "pskSet": w.PSK != "", "priority": w.Priority, "security": w.Security})
 					}
+				}
+				if len(nets) > 0 {
+					conf = map[string]any{"configured": true, "networks": nets}
 				}
 			}
 			out = append(out, map[string]any{"name": name, "status": st, "config": conf})
 		}
+		// The access point, with its password masked like the WiFi ones.
+		var ap any
+		if cfg != nil && cfg.AP != nil {
+			a := *cfg.AP
+			if a.PSK != "" {
+				a.PSK = "********"
+			}
+			ap = a
+		}
 		return map[string]any{
 			"ifaces":       out,
+			"ap":           ap,
 			"wpaInstalled": sys.Has("wpa_supplicant"),
 			"iwInstalled":  sys.Has("iw"),
+			"apInstalled":  sys.Has("hostapd") && sys.Has("dnsmasq"),
 		}, nil
 	})
 

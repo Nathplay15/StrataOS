@@ -39,7 +39,18 @@ func TestValidateWiFi(t *testing.T) {
 		{WiFi: []WiFi{{Name: "wlan0", SSID: "", Enabled: true}}},                                             // no ssid
 		{WiFi: []WiFi{{Name: "wlan0", SSID: "x", PSK: "short", Enabled: true}}},                              // psk too short
 		{WiFi: []WiFi{{Name: "wlan0", SSID: "x\nkey_mgmt=NONE", Enabled: true}}},                             // injection
-		{WiFi: []WiFi{{Name: "wlan0", SSID: "x", Enabled: true}, {Name: "wlan0", SSID: "y", Enabled: true}}}, // twice
+		{WiFi: []WiFi{{Name: "wlan0", SSID: "x", Enabled: true}, {Name: "wlan0", SSID: "x", Enabled: true}}}, // same network twice on one link
+		{WiFi: []WiFi{{Name: "wlan0", SSID: "x", PSK: "password123", Security: "wep", Enabled: true}}},       // unknown security
+		{WiFi: []WiFi{{Name: "wlan0", SSID: "x", Security: "wpa3", Enabled: true}}},                          // wpa3 without psk
+	}
+	// Several saved networks on one link are fine (profiles with priorities).
+	multi := Config{WiFi: []WiFi{
+		{Name: "wlan0", SSID: "Home", PSK: "password123", Enabled: true, Priority: 10, Security: "wpa2"},
+		{Name: "wlan0", SSID: "Cafe", Enabled: true},
+		{Name: "wlan0", SSID: "Work", PSK: "password456", Enabled: false, Security: "wpa3"},
+	}}
+	if err := ValidateWiFi(&multi, wl); err != nil {
+		t.Errorf("multi-profile: %v", err)
 	}
 	for i, c := range bad {
 		if err := ValidateWiFi(&c, wl); err == nil {
@@ -62,16 +73,16 @@ func TestValidateWiFi(t *testing.T) {
 }
 
 func TestWPAConf(t *testing.T) {
-	c := wpaConf(WiFi{Name: "wlan0", SSID: "Home \"Net\"", PSK: "pass word1", Hidden: true, Enabled: true})
+	c := wpaConf("wlan0", []WiFi{{Name: "wlan0", SSID: "Home \"Net\"", PSK: "pass word1", Hidden: true, Enabled: true}})
 	if !strings.Contains(c, "ssid="+hex.EncodeToString([]byte("Home \"Net\""))) || !strings.Contains(c, "psk="+wpaPSK("pass word1", "Home \"Net\"")+"\n") || !strings.Contains(c, "scan_ssid=1") {
 		t.Errorf("conf:\n%s", c)
 	}
 	pmk := strings.Repeat("ab", 32)
-	c = wpaConf(WiFi{Name: "wlan0", SSID: "plain", PSK: pmk, Enabled: true})
+	c = wpaConf("wlan0", []WiFi{{Name: "wlan0", SSID: "plain", PSK: pmk, Enabled: true}})
 	if !strings.Contains(c, "psk="+pmk+"\n") {
 		t.Errorf("raw psk should be unquoted:\n%s", c)
 	}
-	c = wpaConf(WiFi{Name: "wlan0", SSID: "Cafe", Enabled: true})
+	c = wpaConf("wlan0", []WiFi{{Name: "wlan0", SSID: "Cafe", Enabled: true}})
 	if !strings.Contains(c, "key_mgmt=NONE") {
 		t.Errorf("open network:\n%s", c)
 	}
@@ -131,7 +142,7 @@ func TestWPAPSKVectors(t *testing.T) {
 	// Quotes, backslashes and exactly 32 characters give a key, never a
 	// quoted or hex-encoded passphrase.
 	for _, p := range []string{`pa"ss\word`, strings.Repeat("x", 32)} {
-		c := wpaConf(WiFi{Name: "wlan0", SSID: "Home", PSK: p, Enabled: true})
+		c := wpaConf("wlan0", []WiFi{{Name: "wlan0", SSID: "Home", PSK: p, Enabled: true}})
 		if !strings.Contains(c, "psk="+wpaPSK(p, "Home")+"\n") {
 			t.Errorf("%q:\n%s", p, c)
 		}

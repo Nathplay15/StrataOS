@@ -61,6 +61,12 @@ func main() {
 		}
 		return
 	}
+	// strata portal: the captive portal of a guest WiFi access point
+	// (strata-portal@.service).
+	if len(os.Args) > 1 && os.Args[1] == "portal" {
+		portalRun()
+		return
+	}
 	httpAddr := flag.String("http", env("STRATA_HTTP", ":7070"), "HTTP listen address (empty to disable)")
 	httpsAddr := flag.String("https", env("STRATA_HTTPS", ":7443"), "HTTPS listen address (empty to disable)")
 	dataDir := flag.String("data", env("STRATA_DATA", "/var/lib/strata"), "state directory")

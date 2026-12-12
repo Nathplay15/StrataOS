@@ -138,6 +138,8 @@ var All = []Component{
 	// Debian 13), so only xserver-xorg is needed.
 	{ID: "kiosk", Name: "HDMI kiosk (browser and Xorg)",
 		Packages: []string{"chromium", "xserver-xorg", "xauth", "x11-xserver-utils", "fonts-dejavu-core", "fonts-liberation"}},
+	{ID: "wifiap", Name: "WiFi access point (hostapd, dnsmasq)",
+		Packages: []string{"hostapd", "dnsmasq"}},
 	{ID: "cloudmount", Name: "Cloud folders (rclone)",
 		Packages: []string{"rclone"},
 		Files:    []string{"/var/lib/strata/cloudmount", "/etc/systemd/system/strata-cloudmount-*.service"}},

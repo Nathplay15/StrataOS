@@ -1,0 +1,16 @@
+# The WiFi access point of StrataOS on one wireless link (%i = the link, e.g.
+# wlan0). Started and stopped by the network trial apply/rollback, following
+# the hostapd configuration StrataOS writes (/etc/hostapd/strata-ap-%i.conf).
+[Unit]
+Description=StrataOS WiFi access point on %i
+After=network.target systemd-networkd.service
+Wants=systemd-networkd.service
+
+[Service]
+Type=simple
+ExecStart=/usr/sbin/hostapd -i %i /etc/hostapd/strata-ap-%i.conf
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

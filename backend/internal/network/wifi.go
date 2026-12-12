@@ -15,17 +15,25 @@ import (
 	"strataos/internal/sys"
 )
 
-// WiFi is the WPA authentication of one wireless link. The IP configuration of
-// the link itself stays in Interfaces (a wlan is managed there like any other
+// WiFi is one saved network of a wireless link (several entries may share
+// the same Name: a profile list with priorities). The IP configuration of the
+// link itself stays in Interfaces (a wlan is managed there like any other
 // link); this entry only carries the credentials. The password is a secret: it
 // is masked in API answers, like the other secrets of the settings.
 type WiFi struct {
-	Name    string `json:"name"`              // wlan0
-	SSID    string `json:"ssid,omitempty"`    // network name
-	PSK     string `json:"psk,omitempty"`     // WPA passphrase (64 hex chars = raw key)
-	Hidden  bool   `json:"hidden,omitempty"`  // the network does not broadcast its name
-	Enabled bool   `json:"enabled,omitempty"` // connect to it
+	Name     string `json:"name"`               // wlan0
+	SSID     string `json:"ssid,omitempty"`     // network name
+	PSK      string `json:"psk,omitempty"`      // WPA passphrase (64 hex chars = raw key)
+	Hidden   bool   `json:"hidden,omitempty"`   // the network does not broadcast its name
+	Enabled  bool   `json:"enabled,omitempty"`  // connect to it
+	Priority int    `json:"priority,omitempty"` // higher connects first (0 = order of the list)
+	// Security: "", "auto", "wpa2", "wpa3" or "wpa2+wpa3" (WPA3 = SAE). The
+	// default lets wpa_supplicant negotiate WPA2 or WPA3.
+	Security string `json:"security,omitempty"`
 }
+
+// wifiSecurities are the accepted values of WiFi.Security.
+var wifiSecurities = map[string]bool{"": true, "auto": true, "wpa2": true, "wpa3": true, "wpa2+wpa3": true}
 
 var (
 	// WPAConfDir holds the wpa_supplicant configurations written by StrataOS
@@ -67,6 +75,12 @@ func Wireless() []string {
 func validWiFi(w WiFi) error {
 	if !ifNameRe.MatchString(w.Name) {
 		return fmt.Errorf("invalid interface name %q", w.Name)
+	}
+	if !wifiSecurities[w.Security] {
+		return fmt.Errorf("%s: unknown security %q (auto, wpa2, wpa3 or wpa2+wpa3)", w.Name, w.Security)
+	}
+	if w.Security == "wpa3" && w.PSK == "" {
+		return fmt.Errorf("%s: WPA3 needs a password (an open network cannot be WPA3)", w.Name)
 	}
 	if !w.Enabled {
 		return nil
@@ -112,10 +126,11 @@ func ValidateWiFi(c *Config, wireless []string) error {
 		if !wl[w.Name] {
 			return fmt.Errorf("%s: no wireless interface with this name on this machine", w.Name)
 		}
-		if seen[w.Name] {
-			return fmt.Errorf("%s: configured twice in WiFi", w.Name)
+		key := w.Name + "\x00" + w.SSID
+		if seen[key] {
+			return fmt.Errorf("%s: the network %q is saved twice on this interface", w.Name, w.SSID)
 		}
-		seen[w.Name] = true
+		seen[key] = true
 	}
 	return nil
 }
@@ -151,24 +166,57 @@ func isRawKey(psk string) bool {
 	return err == nil
 }
 
-// wpaConf renders the wpa_supplicant configuration of one wireless link.
-func wpaConf(w WiFi) string {
+// keyMgmt is the wpa_supplicant key_mgmt of one saved network.
+func keyMgmt(w WiFi) string {
+	if w.PSK == "" {
+		return "NONE"
+	}
+	switch w.Security {
+	case "wpa2":
+		return "WPA-PSK"
+	case "wpa3":
+		return "SAE"
+	case "wpa2+wpa3":
+		return "WPA-PSK SAE"
+	default: // "", "auto": let wpa_supplicant negotiate WPA2 or WPA3
+		return "WPA-PSK SAE"
+	}
+}
+
+// wpaConf renders the wpa_supplicant configuration of one wireless link:
+// one network block per enabled saved network, with its priority (higher
+// connects first; 0 takes the order of the list).
+func wpaConf(iface string, nets []WiFi) string {
 	var b strings.Builder
 	b.WriteString(wpaMarker)
-	b.WriteString("ctrl_interface=DIR=/var/run/wpa_supplicant GROUP=netdev\n\nnetwork={\n")
-	fmt.Fprintf(&b, "\tssid=%s\n", wpaValue(w.SSID))
-	switch {
-	case w.PSK == "":
-		b.WriteString("\tkey_mgmt=NONE\n")
-	case isRawKey(w.PSK):
-		fmt.Fprintf(&b, "\tpsk=%s\n", strings.ToLower(w.PSK)) // raw key: unquoted hex
-	default:
-		fmt.Fprintf(&b, "\tpsk=%s\n", wpaPSK(w.PSK, w.SSID))
+	b.WriteString("ctrl_interface=DIR=/var/run/wpa_supplicant GROUP=netdev\n")
+	for i, w := range nets {
+		if !w.Enabled {
+			continue
+		}
+		prio := w.Priority
+		if prio <= 0 {
+			prio = i + 1
+		}
+		b.WriteString("\nnetwork={\n")
+		fmt.Fprintf(&b, "\tssid=%s\n", wpaValue(w.SSID))
+		switch {
+		case w.PSK == "":
+			b.WriteString("\tkey_mgmt=NONE\n")
+		case isRawKey(w.PSK):
+			fmt.Fprintf(&b, "\tpsk=%s\n", strings.ToLower(w.PSK)) // raw key: unquoted hex
+		default:
+			fmt.Fprintf(&b, "\tpsk=%s\n", wpaPSK(w.PSK, w.SSID))
+		}
+		if w.PSK != "" {
+			fmt.Fprintf(&b, "\tkey_mgmt=%s\n", keyMgmt(w))
+		}
+		if w.Hidden {
+			b.WriteString("\tscan_ssid=1\n")
+		}
+		fmt.Fprintf(&b, "\tpriority=%d\n", prio)
+		b.WriteString("}\n")
 	}
-	if w.Hidden {
-		b.WriteString("\tscan_ssid=1\n")
-	}
-	b.WriteString("}\n")
 	return b.String()
 }
 
@@ -184,15 +232,16 @@ func ours(path string) bool {
 // wpaFile is the configuration file of a wireless link.
 func wpaFile(link string) string { return filepath.Join(WPAConfDir, wpaPrefix+link+".conf") }
 
-// writeWPA (re)writes the wpa_supplicant configurations of the enabled wireless
-// links and removes the ones (written by StrataOS) of the disabled ones. With
-// no WiFi configured and no leftover configuration, it does not even create
-// the directory.
+// writeWPA (re)writes the wpa_supplicant configurations of the wireless links
+// that have at least one enabled saved network (all of them in one file, with
+// their priorities) and removes the ones (written by StrataOS) of the links
+// without any. With no WiFi configured and no leftover configuration, it does
+// not even create the directory.
 func writeWPA(c Config) error {
-	enabled := map[string]bool{}
+	byLink := map[string][]WiFi{}
 	for _, w := range c.WiFi {
 		if w.Enabled {
-			enabled[w.Name] = true
+			byLink[w.Name] = append(byLink[w.Name], w)
 		}
 	}
 	var old []string
@@ -204,7 +253,7 @@ func writeWPA(c Config) error {
 			}
 		}
 	}
-	if len(enabled) == 0 && len(old) == 0 {
+	if len(byLink) == 0 && len(old) == 0 {
 		return nil
 	}
 	if err := os.MkdirAll(WPAConfDir, 0o755); err != nil {
@@ -213,15 +262,12 @@ func writeWPA(c Config) error {
 	for _, f := range old {
 		base := filepath.Base(f)
 		name := strings.TrimSuffix(strings.TrimPrefix(strings.TrimPrefix(base, wpaPrefix), wpaOldPrefix), ".conf")
-		if strings.HasPrefix(base, wpaOldPrefix) || !enabled[name] {
+		if strings.HasPrefix(base, wpaOldPrefix) || len(byLink[name]) == 0 {
 			_ = os.Remove(f)
 		}
 	}
-	for _, w := range c.WiFi {
-		if !w.Enabled {
-			continue
-		}
-		if err := sys.WriteFileAtomic(wpaFile(w.Name), []byte(wpaConf(w)), 0o600); err != nil {
+	for name, nets := range byLink {
+		if err := sys.WriteFileAtomic(wpaFile(name), []byte(wpaConf(name, nets)), 0o600); err != nil {
 			return err
 		}
 	}
@@ -281,7 +327,7 @@ type WiFiScan struct {
 	BSSID    string `json:"bssid"`
 	Signal   int    `json:"signalDbm"`
 	Freq     int    `json:"freqMhz,omitempty"`
-	Security string `json:"security"` // open | WEP | WPA | WPA2 | WPA/WPA2
+	Security string `json:"security"` // open | WEP | WPA | WPA2 | WPA3 | WPA/WPA2 | WPA2/WPA3
 }
 
 // Scan lists the networks visible from one wireless link, strongest first.
@@ -292,7 +338,7 @@ func Scan(ctx context.Context, iface string) ([]WiFiScan, error) {
 	}
 	bySSID := map[string]WiFiScan{}
 	var cur *WiFiScan
-	var privacy, rsn, wpa bool
+	var privacy, rsn, wpa, sae bool
 	flush := func() {
 		if cur == nil || cur.SSID == "" {
 			return
@@ -300,6 +346,12 @@ func Scan(ctx context.Context, iface string) ([]WiFiScan, error) {
 		switch {
 		case !privacy:
 			cur.Security = "open"
+		case rsn && sae && wpa:
+			cur.Security = "WPA/WPA2" // WPA/WPA2 transition
+		case rsn && sae:
+			cur.Security = "WPA2/WPA3"
+		case sae:
+			cur.Security = "WPA3"
 		case rsn && wpa:
 			cur.Security = "WPA/WPA2"
 		case rsn:
@@ -317,7 +369,7 @@ func Scan(ctx context.Context, iface string) ([]WiFiScan, error) {
 		if strings.HasPrefix(line, "BSS ") {
 			flush()
 			cur = &WiFiScan{BSSID: strings.TrimSuffix(strings.Fields(line)[1], ":")}
-			privacy, rsn, wpa = false, false, false
+			privacy, rsn, wpa, sae = false, false, false, false
 			continue
 		}
 		if cur == nil {
@@ -338,6 +390,8 @@ func Scan(ctx context.Context, iface string) ([]WiFiScan, error) {
 			rsn = true
 		case strings.HasPrefix(line, "\tWPA:"):
 			wpa = true
+		case strings.HasPrefix(line, "\tAKM suites:") && strings.Contains(line, "SAE"):
+			sae = true
 		}
 	}
 	flush()

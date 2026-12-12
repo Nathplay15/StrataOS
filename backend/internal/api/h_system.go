@@ -173,6 +173,10 @@ func (s *Server) systemRoutes() {
 			// A copy: the WiFi passwords are secrets and are masked here.
 			cp := *cfg
 			cp.WiFi = slices.Clone(cfg.WiFi)
+			if cfg.AP != nil {
+				ap := *cfg.AP
+				cp.AP = &ap
+			}
 			// A configuration saved before a kind of link existed lacks its list.
 			cp.Interfaces, cp.Bonds, cp.Bridges, cp.VLANs = nonNil(cp.Interfaces), nonNil(cp.Bonds), nonNil(cp.Bridges), nonNil(cp.VLANs)
 			maskWiFi(&cp)
@@ -195,6 +199,9 @@ func (s *Server) systemRoutes() {
 			return nil, badErr(err)
 		}
 		if err := network.ValidateWiFi(&req.Config, network.Wireless()); err != nil {
+			return nil, badErr(err)
+		}
+		if err := network.ValidateAP(&req.Config, network.Wireless()); err != nil {
 			return nil, badErr(err)
 		}
 		// A masked WiFi password means "keep the saved one".
@@ -509,7 +516,7 @@ func (s *Server) systemRoutes() {
 			s.audit(r, "system", "Installing component stt (fast)")
 			return s.jobs.Start("install", "Install speech to text", userOf(r), s.sttInstallJob(*stt.FindModel("fast"))), nil
 		}
-		script := map[string]string{"zfs": "install-zfs.sh", "docker": "install-docker.sh", "nut": "install-nut.sh", "vms": "install-vms.sh", "lxc": "install-lxc.sh", "rclone": "install-rclone.sh", "ftp": "install-ftp.sh", "directory": "install-directory.sh", "antivirus": "install-antivirus.sh", "ha": "install-ha.sh", "vpn": "install-vpn.sh", "photos": "install-photos.sh", "tailscale": "install-tailscale.sh", "tunnel": "install-cloudflared.sh", "iscsi": "install-iscsi.sh", "dlna": "install-dlna.sh", "nvr": "install-surveillance.sh", "docpreview": "install-docpreview.sh", "ocr": "install-ocr.sh", "tv": "install-tv.sh", "kiosk": "install-kiosk.sh", "kodi": "install-kodi.sh", "retroarch": "install-retroarch.sh", "android": "install-waydroid.sh", "photoml": "install-photoml.sh", "ceph": "install-ceph.sh", "s3": "install-s3.sh"}[name]
+		script := map[string]string{"zfs": "install-zfs.sh", "docker": "install-docker.sh", "nut": "install-nut.sh", "vms": "install-vms.sh", "lxc": "install-lxc.sh", "rclone": "install-rclone.sh", "ftp": "install-ftp.sh", "directory": "install-directory.sh", "antivirus": "install-antivirus.sh", "ha": "install-ha.sh", "vpn": "install-vpn.sh", "photos": "install-photos.sh", "tailscale": "install-tailscale.sh", "tunnel": "install-cloudflared.sh", "iscsi": "install-iscsi.sh", "dlna": "install-dlna.sh", "nvr": "install-surveillance.sh", "docpreview": "install-docpreview.sh", "ocr": "install-ocr.sh", "tv": "install-tv.sh", "kiosk": "install-kiosk.sh", "wifiap": "install-wifi-ap.sh", "kodi": "install-kodi.sh", "retroarch": "install-retroarch.sh", "android": "install-waydroid.sh", "photoml": "install-photoml.sh", "ceph": "install-ceph.sh", "s3": "install-s3.sh"}[name]
 		if script == "" {
 			return nil, badRequest("unknown component")
 		}
@@ -576,6 +583,7 @@ func componentsInstalled() map[string]bool {
 		"ocr":        sys.Has("tesseract"),
 		"tv":         cec.Installed() && bluetooth.Installed(),
 		"kiosk":      sys.Has("chromium") && hdmi.XorgPath() != "",
+		"wifiap":     sys.Has("hostapd") && sys.Has("dnsmasq"),
 		"kodi":       nativeInstalled("kodi"),
 		"retroarch":  nativeInstalled("retroarch"),
 		"android":    sys.Has("waydroid"),

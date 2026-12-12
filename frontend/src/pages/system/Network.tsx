@@ -17,9 +17,12 @@ export type Iface = IP & { name: string };
 export type Bond = IP & { name: string; bondMode: string; members: string[] };
 export type Bridge = IP & { name: string; members: string[]; stp: boolean };
 export type VLAN = IP & { parent: string; id: number };
-/** WPA credentials of one wireless link (the PSK is masked in answers). */
-export type WiFiCfg = { name: string; ssid?: string; psk?: string; hidden?: boolean; enabled?: boolean };
-export type Config = { interfaces: Iface[]; bonds: Bond[]; bridges: Bridge[]; vlans: VLAN[]; wifi?: WiFiCfg[] };
+/** One saved network of a wireless link (the PSK is masked in answers); one
+ *  link can hold several, with priorities. */
+export type WiFiCfg = { name: string; ssid?: string; psk?: string; hidden?: boolean; enabled?: boolean; priority?: number; security?: string };
+/** The WiFi access point of the NAS (hotspot on its own subnet). */
+export type APCfg = { enabled?: boolean; iface?: string; ssid?: string; psk?: string; channel?: number; hidden?: boolean; security?: string; guest?: boolean; portal?: boolean };
+export type Config = { interfaces: Iface[]; bonds: Bond[]; bridges: Bridge[]; vlans: VLAN[]; wifi?: WiFiCfg[]; ap?: APCfg };
 export type Pending = { deadline: string; links: string[]; token?: string };
 type Net = { status: Status; manager: string; config: Config; pending: Pending | null };
 
