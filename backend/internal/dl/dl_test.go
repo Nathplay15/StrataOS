@@ -1,0 +1,202 @@
+package dl
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"strataos/internal/store"
+)
+
+// fakeRPC emulates the aria2 JSON-RPC endpoint: it records the calls and
+// answers canned results per method.
+func fakeRPC(t *testing.T, handler func(method string, params []any) (any, error)) {
+	t.Helper()
+	oldDo := httpDo
+	httpDo = func(ctx context.Context, body []byte) ([]byte, error) {
+		var req struct {
+			ID     string `json:"id"`
+			Method string `json:"method"`
+			Params []any  `json:"params"`
+		}
+		if err := json.Unmarshal(body, &req); err != nil {
+			return nil, err
+		}
+		method := strings.TrimPrefix(req.Method, "aria2.")
+		if len(req.Params) == 0 || !strings.HasPrefix(req.Params[0].(string), "token:") {
+			return nil, fmt.Errorf("no token")
+		}
+		res, err := handler(method, req.Params[1:])
+		out := map[string]any{"jsonrpc": "2.0", "id": req.ID}
+		if err != nil {
+			out["error"] = map[string]any{"code": 1, "message": err.Error()}
+		} else {
+			out["result"] = res
+		}
+		return json.Marshal(out)
+	}
+	t.Cleanup(func() { httpDo = oldDo })
+}
+
+// useTempConf points the configuration at a temp dir with a known token.
+func useTempConf(t *testing.T) {
+	t.Helper()
+	dir := t.TempDir()
+	oldConf, oldState := ConfPath, StateDir
+	ConfPath = filepath.Join(dir, "aria2.conf")
+	StateDir = dir
+	t.Cleanup(func() { ConfPath, StateDir = oldConf, oldState })
+	if err := os.WriteFile(ConfPath, []byte("dir=/tmp\nrpc-secret=deadbeef\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRPCTokenAndCalls(t *testing.T) {
+	useTempConf(t)
+	var seen []string
+	fakeRPC(t, func(method string, params []any) (any, error) {
+		seen = append(seen, method)
+		switch method {
+		case "addUri":
+			uris := params[0].([]any)
+			if len(uris) == 0 {
+				return nil, fmt.Errorf("empty uris")
+			}
+			return "GID123", nil
+		case "getVersion":
+			return map[string]string{"version": "1.37.0"}, nil
+		case "tellActive":
+			return []map[string]any{{"gid": "GID123", "status": "active", "files": []any{}}}, nil
+		case "getGlobalStat":
+			return map[string]string{"numActive": "1", "downloadSpeed": "1024"}, nil
+		case "changeGlobalOption":
+			return "OK", nil
+		}
+		return "OK", nil
+	})
+	ctx := context.Background()
+	gid, err := AddURI(ctx, []string{"https://example.com/f.iso"}, "/tmp/dl", "f.iso")
+	if err != nil || gid != "GID123" {
+		t.Fatalf("addUri: %q %v", gid, err)
+	}
+	if v, err := Version(ctx); err != nil || v != "1.37.0" {
+		t.Fatalf("version: %q %v", v, err)
+	}
+	active, err := Active(ctx)
+	if err != nil || len(active) != 1 || active[0].GID != "GID123" {
+		t.Fatalf("active: %v %v", active, err)
+	}
+	if active[0].Files == nil {
+		t.Fatal("files must be an empty list, not null (the page reads them)")
+	}
+	st, err := GlobalStats(ctx)
+	if err != nil || st.NumActive != "1" {
+		t.Fatalf("stats: %v %v", st, err)
+	}
+	if err := SetGlobalLimit(ctx, 512); err != nil {
+		t.Fatal(err)
+	}
+	if err := Pause(ctx, "GID123"); err != nil {
+		t.Fatal(err)
+	}
+	if len(seen) < 5 {
+		t.Fatalf("calls: %v", seen)
+	}
+}
+
+func TestRPCError(t *testing.T) {
+	useTempConf(t)
+	fakeRPC(t, func(method string, params []any) (any, error) {
+		return nil, fmt.Errorf("No URI available")
+	})
+	if _, err := AddURI(context.Background(), []string{"https://x"}, "", ""); err == nil || !strings.Contains(err.Error(), "No URI available") {
+		t.Fatalf("error should surface: %v", err)
+	}
+}
+
+func TestWriteConfKeepsTokenAndPerms(t *testing.T) {
+	dir := t.TempDir()
+	oldConf, oldState := ConfPath, StateDir
+	ConfPath = filepath.Join(dir, "aria2.conf")
+	StateDir = dir
+	t.Cleanup(func() { ConfPath, StateDir = oldConf, oldState })
+
+	set := store.DLSettings{Enabled: true, Dir: "/Documents/dl", MaxConcurrent: 3, DownloadLimit: 512, UploadLimit: 64}
+	if err := WriteConf(set, "/srv/strata/Documents/dl"); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(ConfPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fi, _ := os.Stat(ConfPath)
+	if fi.Mode().Perm() != 0o600 {
+		t.Fatalf("conf must be 0600 (it holds the secret): %o", fi.Mode().Perm())
+	}
+	s := string(data)
+	for _, want := range []string{"dir=/srv/strata/Documents/dl", "rpc-secret=", "rpc-listen-all=false", "max-concurrent-downloads=3", "max-overall-download-limit=512K", "max-overall-upload-limit=64K"} {
+		if !strings.Contains(s, want) {
+			t.Fatalf("conf missing %q:\n%s", want, s)
+		}
+	}
+	// The token is created once and kept across rewrites.
+	tok1, _ := token()
+	if err := WriteConf(set, "/srv/strata/Documents/dl"); err != nil {
+		t.Fatal(err)
+	}
+	tok2, _ := token()
+	if tok1 == "" || tok1 != tok2 {
+		t.Fatalf("token should be stable: %q vs %q", tok1, tok2)
+	}
+	// Limits of 0 mean unlimited.
+	set.DownloadLimit = 0
+	if err := WriteConf(set, "/srv/strata/Documents/dl"); err != nil {
+		t.Fatal(err)
+	}
+	data, _ = os.ReadFile(ConfPath)
+	if !strings.Contains(string(data), "max-overall-download-limit=0\n") {
+		t.Fatalf("0 limit should be written as 0:\n%s", data)
+	}
+}
+
+func TestInNightWindow(t *testing.T) {
+	at := func(h, m int) time.Time { return time.Date(2026, 12, 12, h, m, 0, 0, time.Local) }
+	if !InNightWindow("22:00", "08:00", at(23, 30)) {
+		t.Fatal("23:30 should be in 22:00-08:00")
+	}
+	if !InNightWindow("22:00", "08:00", at(3, 0)) {
+		t.Fatal("03:00 should be in 22:00-08:00")
+	}
+	if InNightWindow("22:00", "08:00", at(12, 0)) {
+		t.Fatal("12:00 should not be in 22:00-08:00")
+	}
+	if !InNightWindow("08:00", "22:00", at(12, 0)) {
+		t.Fatal("12:00 should be in 08:00-22:00")
+	}
+	if InNightWindow("08:00", "22:00", at(23, 0)) {
+		t.Fatal("23:00 should not be in 08:00-22:00")
+	}
+	if InNightWindow("", "", at(0, 0)) || InNightWindow("25:00", "08:00", at(0, 0)) || InNightWindow("22:00", "22:00", at(22, 0)) {
+		t.Fatal("invalid or empty windows must be false")
+	}
+}
+
+func TestNeedsYTDLP(t *testing.T) {
+	if NeedsYTDLP("magnet:?xt=urn:btih:abc") {
+		t.Fatal("magnet is not a page")
+	}
+	if NeedsYTDLP("https://example.com/file.iso") {
+		t.Fatal("direct file is not a page")
+	}
+	if !NeedsYTDLP("https://www.youtube.com/watch?v=abc") {
+		t.Fatal("a watch page needs resolution")
+	}
+	if !NeedsYTDLP("https://peertube.example/videos/watch/123") {
+		t.Fatal("a peertube page needs resolution")
+	}
+}

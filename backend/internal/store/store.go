@@ -287,6 +287,39 @@ type Settings struct {
 	// NoNetBIOS turns the NetBIOS name service (nmbd) off: Windows 10 and
 	// later find the NAS by WS-Discovery and mDNS, older clients need it.
 	NoNetBIOS bool `json:"noNetbios,omitempty"`
+	// Downloads: the optional download manager (aria2, component "dl").
+	Downloads DLSettings `json:"downloads,omitempty"`
+}
+
+// DLSettings is the configuration of the download manager (internal/dl).
+type DLSettings struct {
+	Enabled bool   `json:"enabled,omitempty"`
+	Dir     string `json:"dir,omitempty"` // absolute path inside a share, e.g. /srv/strata/Documents/downloads
+	// MaxConcurrent downloads at once (aria2 max-concurrent-downloads).
+	MaxConcurrent int `json:"maxConcurrent,omitempty"`
+	// DownloadLimit and UploadLimit are global speed limits in KiB/s (0 = unlimited).
+	DownloadLimit int `json:"downloadLimit,omitempty"`
+	UploadLimit   int `json:"uploadLimit,omitempty"`
+	// NightLimit is the download limit during the night window
+	// (NightStart–NightEnd, "HH:MM" local; 0 = no separate night limit).
+	NightLimit int    `json:"nightLimit,omitempty"`
+	NightStart string `json:"nightStart,omitempty"`
+	NightEnd   string `json:"nightEnd,omitempty"`
+	// UseYTDLP resolves video pages (YouTube…) to direct media addresses
+	// with yt-dlp (component "ytdlp") before handing them to aria2.
+	UseYTDLP bool `json:"useYtdlp,omitempty"`
+	// Feeds are RSS/Atom feeds watched for new downloads.
+	Feeds []DLFeed `json:"feeds,omitempty"`
+}
+
+// DLFeed is one watched RSS/Atom feed: new items whose title matches Filter
+// (a regular expression; empty = all) are downloaded into Dir ("" = the
+// default download folder).
+type DLFeed struct {
+	URL     string `json:"url"`
+	Dir     string `json:"dir,omitempty"`
+	Filter  string `json:"filter,omitempty"`
+	Enabled bool   `json:"enabled,omitempty"`
 }
 
 // Schedule is a periodic maintenance task (snapshot, scrub or SMART test).
@@ -926,6 +959,9 @@ type State struct {
 	// AssistantMemory: what the assistant remembers for each account
 	// (markdown), visible and erasable by its owner.
 	AssistantMemory map[string]string `json:"assistantMemory,omitempty"`
+	// DLSeen: the RSS/Atom items already downloaded (feed URL + item id),
+	// so a watched feed is only fetched for new items.
+	DLSeen map[string]bool `json:"dlSeen,omitempty"`
 
 	// Routines: automation rules "if → then" (h_routines.go).
 	Routines []*Routine `json:"routines,omitempty"`

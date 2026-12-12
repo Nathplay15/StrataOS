@@ -23,9 +23,10 @@ func newTestServer(t *testing.T) *Server {
 		t.Fatal(err)
 	}
 	s := &Server{store: st, jobs: jobs.NewManager(), sessions: newSessions(""),
-		limiter: &limiter{hits: map[string][]time.Time{}}, dataDir: dir, mux: http.NewServeMux()}
+		limiter: &limiter{hits: map[string][]time.Time{}}, dataDir: dir, mux: http.NewServeMux(), loopStop: make(chan struct{})}
 	// Notifications sent in the background may still write to dir (VAPID key…).
 	t.Cleanup(s.bg.Wait)
+	t.Cleanup(func() { close(s.loopStop) })
 	return s
 }
 

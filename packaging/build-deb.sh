@@ -16,6 +16,7 @@ install -Dm644 packaging/systemd/strata-console.service "$ROOT/usr/lib/systemd/s
 install -Dm644 packaging/systemd/strataos-hdmi.service "$ROOT/usr/lib/systemd/system/strataos-hdmi.service"
 install -Dm644 packaging/systemd/strata-hostapd@.service "$ROOT/usr/lib/systemd/system/strata-hostapd@.service"
 install -Dm644 packaging/systemd/strata-portal@.service "$ROOT/usr/lib/systemd/system/strata-portal@.service"
+install -Dm644 packaging/systemd/strata-dl.service "$ROOT/usr/lib/systemd/system/strata-dl.service"
 install -Dm644 packaging/sysctl/10-strataos-console.conf "$ROOT/usr/lib/sysctl.d/10-strataos-console.conf"
 # Cap of the system journal (System space, Updates page).
 install -Dm644 packaging/journald/60-strataos.conf "$ROOT/usr/lib/systemd/journald.conf.d/60-strataos.conf"

@@ -154,8 +154,8 @@ function TaskModal({ initial, targets, onClose }: { initial: Schedule | null; ta
     } else if (s.type === "report") {
       if (s.target !== "" || s.targetKind !== "zfs") set({ targetKind: "zfs", target: "" });
     } else if (s.type === "action") {
-      if (!["vm", "lxc", "docker"].includes(s.targetKind)) set({ targetKind: "vm" as Schedule["targetKind"] });
-      if (!actionOptions.includes(s.target) && actionOptions[0]) set({ target: actionOptions[0] });
+      if (!["vm", "lxc", "docker", "downloads"].includes(s.targetKind)) set({ targetKind: "vm" as Schedule["targetKind"] });
+      if (s.targetKind !== "downloads" && !actionOptions.includes(s.target) && actionOptions[0]) set({ target: actionOptions[0] });
     } else if (!options.some((o) => o.kind === s.targetKind && o.value === s.target) && options[0]) {
       set({ targetKind: options[0].kind, target: options[0].value, subvolume: "" });
     }
@@ -183,7 +183,7 @@ function TaskModal({ initial, targets, onClose }: { initial: Schedule | null; ta
               {typeInfo[t].icon}
               <div>
                 <div className="font-medium text-[13px]">{typeInfo[t].label}</div>
-                <div className="text-muted text-[11.5px]">{{ snapshot: tr("ZFS, Btrfs or LVM thin, with retention"), scrub: tr("RAID, ZFS pool, Btrfs"), smart: tr("Disk self-test"), appupdate: tr("New Docker images, data kept"), antivirus: tr("ClamAV, with quarantine"), action: tr("Start, stop or restart a VM or a container"), report: tr("The assistant writes a report, sent as a notification") }[t]}</div>
+                <div className="text-muted text-[11.5px]">{{ snapshot: tr("ZFS, Btrfs or LVM thin, with retention"), scrub: tr("RAID, ZFS pool, Btrfs"), smart: tr("Disk self-test"), appupdate: tr("New Docker images, data kept"), antivirus: tr("ClamAV, with quarantine"), action: tr("Start, stop or restart a VM or a container, or pause/resume/limit the download queue"), report: tr("The assistant writes a report, sent as a notification") }[t]}</div>
               </div>
             </button>
           ))}
@@ -198,25 +198,44 @@ function TaskModal({ initial, targets, onClose }: { initial: Schedule | null; ta
         ) : s.type === "action" ? (
           <div className="grid gap-4 sm:grid-cols-3">
             <Field label={tr("Action")}>
-              <Select value={s.action ?? "stop"} onChange={(e) => set({ action: e.target.value as "start" | "stop" | "restart" })}>
-                <option value="start">{tr("Start")}</option>
-                <option value="stop">{tr("Stop")}</option>
-                <option value="restart">{tr("Restart")}</option>
-              </Select>
+              {s.targetKind === "downloads" ? (
+                <Select value={s.action?.startsWith("limit:") ? "limit" : (s.action ?? "pause")} onChange={(e) => set({ action: e.target.value === "limit" ? "limit:256" : e.target.value as "pause" | "resume" })}>
+                  <option value="pause">{tr("Pause")}</option>
+                  <option value="resume">{tr("Resume")}</option>
+                  <option value="limit">{tr("Set a speed limit (KiB/s)…")}</option>
+                </Select>
+              ) : (
+                <Select value={s.action ?? "stop"} onChange={(e) => set({ action: e.target.value as "start" | "stop" | "restart" })}>
+                  <option value="start">{tr("Start")}</option>
+                  <option value="stop">{tr("Stop")}</option>
+                  <option value="restart">{tr("Restart")}</option>
+                </Select>
+              )}
             </Field>
             <Field label={tr("On")}>
               <Select value={s.targetKind} onChange={(e) => { set({ targetKind: e.target.value as Schedule["targetKind"], target: "" }); }}>
                 <option value="vm">{tr("A virtual machine")}</option>
                 <option value="lxc">{tr("An LXC container")}</option>
                 <option value="docker">{tr("A Docker container")}</option>
+                <option value="downloads">{tr("The download queue")}</option>
               </Select>
             </Field>
-            <Field label={tr("Target")}>
-              <Select value={s.target} onChange={(e) => set({ target: e.target.value })}>
-                {actionOptions.length === 0 && <option value="">{tr("None found")}</option>}
-                {actionOptions.map((o) => <option key={o} value={o}>{o}</option>)}
-              </Select>
-            </Field>
+            {s.targetKind === "downloads" ? (
+              s.action?.startsWith("limit:") ? (
+                <Field label={tr("Limit (KiB/s, 0 = unlimited)")}>
+                  <Input type="number" min={0} value={s.action.slice(6)} onChange={(e) => set({ action: `limit:${Math.max(0, parseInt(e.target.value, 10) || 0)}` })} />
+                </Field>
+              ) : (
+                <Field label={tr("Target")} hint={tr("The whole queue")}><Input value={tr("Download queue")} disabled /></Field>
+              )
+            ) : (
+              <Field label={tr("Target")}>
+                <Select value={s.target} onChange={(e) => set({ target: e.target.value })}>
+                  {actionOptions.length === 0 && <option value="">{tr("None found")}</option>}
+                  {actionOptions.map((o) => <option key={o} value={o}>{o}</option>)}
+                </Select>
+              </Field>
+            )}
           </div>
         ) : s.type !== "smart" ? (
           options.length === 0 ? (

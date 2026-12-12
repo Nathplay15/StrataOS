@@ -1,0 +1,17 @@
+# The download manager of StrataOS (aria2). The configuration is written by
+# StrataOS (/var/lib/strata/dl/aria2.conf, mode 0600: it holds the RPC secret);
+# the RPC API listens on the loopback interface only (127.0.0.1:6800).
+# Enabled and started by the Downloads settings, not at boot by default.
+[Unit]
+Description=StrataOS download manager (aria2)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/aria2c --conf-path=/var/lib/strata/dl/aria2.conf
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

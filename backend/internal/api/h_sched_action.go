@@ -4,7 +4,10 @@ import (
 	"context"
 	"fmt"
 	"net/url"
+	"strconv"
+	"strings"
 
+	"strataos/internal/dl"
 	"strataos/internal/docker"
 	"strataos/internal/lxc"
 	"strataos/internal/scheduler"
@@ -64,6 +67,35 @@ func runScheduledAction(ctx context.Context, kind, target, action string, logf f
 			return "", err
 		}
 		return fmt.Sprintf("Container %s: %s done", target, action), nil
+	case "downloads":
+		if !dl.Installed() {
+			return "", fmt.Errorf("the download manager is not installed on this NAS")
+		}
+		switch {
+		case action == "pause":
+			logf("Downloads: pausing the queue…")
+			if err := dl.PauseAll(ctx); err != nil {
+				return "", err
+			}
+			return "Download queue paused", nil
+		case action == "resume":
+			logf("Downloads: resuming the queue…")
+			if err := dl.UnpauseAll(ctx); err != nil {
+				return "", err
+			}
+			return "Download queue resumed", nil
+		case strings.HasPrefix(action, "limit:"):
+			n, err := strconv.Atoi(strings.TrimPrefix(action, "limit:"))
+			if err != nil || n < 0 {
+				return "", fmt.Errorf("invalid limit %q", action)
+			}
+			logf("Downloads: download limit %d KiB/s…", n)
+			if err := dl.SetGlobalLimit(ctx, n); err != nil {
+				return "", err
+			}
+			return fmt.Sprintf("Download limit set to %d KiB/s (0 = unlimited)", n), nil
+		}
+		return "", fmt.Errorf("unknown downloads action %q", action)
 	}
 	return "", fmt.Errorf("unknown target kind %q", kind)
 }

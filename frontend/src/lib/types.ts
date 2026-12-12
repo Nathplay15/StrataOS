@@ -559,12 +559,12 @@ export interface Schedule {
   name: string;
   type: "snapshot" | "scrub" | "smart" | "appupdate" | "antivirus" | "action" | "report";
   avAction?: "report" | "quarantine";
-  action?: "start" | "stop" | "restart";
+  action?: "start" | "stop" | "restart" | "pause" | "resume" | `limit:${number}` | string;
   /** Type "report": what the assistant summarizes in its scheduled report. */
   prompt?: string;
   cron: string;
   enabled: boolean;
-  targetKind: "zfs" | "btrfs" | "lvm" | "mdadm" | "disks" | "stacks" | "path" | "vm" | "lxc" | "docker";
+  targetKind: "zfs" | "btrfs" | "lvm" | "mdadm" | "disks" | "stacks" | "path" | "vm" | "lxc" | "docker" | "downloads";
   target: string;
   subvolume?: string;
   recursive?: boolean;
@@ -753,3 +753,48 @@ export interface AssistantProvider {
   chatgptExpires?: string;
   chatgptRefresh?: string;
 }
+
+/** Download manager (aria2): one download of the queue. */
+export interface DlItem {
+  gid: string;
+  status: "active" | "waiting" | "paused" | "error" | "complete" | "removed";
+  totalLength: number;
+  completedLength: number;
+  uploadLength: number;
+  downloadSpeed: number;
+  uploadSpeed: number;
+  dir: string;
+  errorCode?: string;
+  errorMessage?: string;
+  infoHash?: string;
+  files: { path: string; length: number; completedLength: number; selected: string }[];
+  bittorrent?: { info?: { name?: string } };
+}
+
+/** GET /api/downloads: the queue, the global stats and the settings. */
+export interface DlState {
+  installed: boolean;
+  running: boolean;
+  stats: { numActive: string; numWaiting: string; numStopped: string; downloadSpeed: string; uploadSpeed: string } | null;
+  active: DlItem[];
+  waiting: DlItem[];
+  stopped: DlItem[];
+  settings: DlSettings;
+}
+
+export interface DlFeed { url: string; dir?: string; filter?: string; enabled?: boolean }
+
+export interface DlSettings {
+  enabled?: boolean;
+  dir?: string;
+  maxConcurrent?: number;
+  downloadLimit?: number;
+  uploadLimit?: number;
+  nightLimit?: number;
+  nightStart?: string;
+  nightEnd?: string;
+  useYtdlp?: boolean;
+  feeds?: DlFeed[];
+}
+
+export interface DlSettingsInfo { settings: DlSettings; installed: boolean; ytdlpInstalled: boolean; running: boolean }
