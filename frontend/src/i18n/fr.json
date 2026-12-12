@@ -5522,7 +5522,6 @@
  "While a screen is connected to the HDMI output, the NAS runs a full-screen menu on it (films, series, photos), driven with a keyboard, a gamepad or the arrows of a TV remote.": "Tant qu'un écran est branché sur la sortie HDMI, le NAS affiche dessus un menu plein écran (films, séries, photos), piloté au clavier, à la manette ou avec les flèches d'une télécommande.",
  "TV detected: {0} ({1})": "TV détectée : {0} ({1})",
  "No TV detected": "Aucune TV détectée",
- "A kiosk browser (chromium or firefox) is required for the HDMI menu.": "Un navigateur kiosque (chromium ou firefox) est nécessaire pour le menu HDMI.",
  "No kiosk token: this page is opened by the NAS HDMI console.": "Pas de jeton kiosque : cette page est ouverte par la console HDMI du NAS.",
  "Filter by label": "Filtrer par label",
  "All events": "Tous les événements",
@@ -6268,5 +6267,7 @@
  "Update now": "Mettre à jour maintenant",
  "Update the TV components automatically": "Mettre à jour les composants TV automatiquement",
  "up to date": "à jour",
- "{0} → {1}": "{0} → {1}"
+ "{0} → {1}": "{0} → {1}",
+ "The HDMI menu runs in its own kiosk browser on a private display: one click installs them (chromium and Xorg). Until then, a TV plugged into the NAS shows the console screen — address, QR code, health — instead of the menu.": "Le menu HDMI tourne dans son propre navigateur kiosque sur un affichage privé : un clic les installe (chromium et Xorg). Jusque-là, une TV branchée sur le NAS affiche l'écran console — adresse, QR code, santé — au lieu du menu.",
+ "HDMI kiosk (browser and Xorg)": "Kiosque HDMI (navigateur et Xorg)"
 }

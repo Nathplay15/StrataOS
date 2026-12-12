@@ -133,6 +133,11 @@ var All = []Component{
 	{ID: "tv", Name: "TV remote and accessories (HDMI-CEC, Bluetooth)",
 		Packages: []string{"v4l-utils", "bluez", "xdotool"},
 		Services: []string{"bluetooth.service"}},
+	// The modesetting driver is part of xserver-xorg-core since Xorg 21
+	// (the separate xserver-xorg-video-modesetting package is gone from
+	// Debian 13), so only xserver-xorg is needed.
+	{ID: "kiosk", Name: "HDMI kiosk (browser and Xorg)",
+		Packages: []string{"chromium", "xserver-xorg", "xauth", "x11-xserver-utils", "fonts-dejavu-core", "fonts-liberation"}},
 	{ID: "kodi", Name: "Kodi",
 		Packages: []string{"kodi"}},
 	{ID: "retroarch", Name: "RetroArch (retro games)",

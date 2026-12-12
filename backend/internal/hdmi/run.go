@@ -265,8 +265,8 @@ func (k *kiosk) ensureDisplayServer(d Display, uid, gid int) error {
 	if k.xorg != nil {
 		return nil // still running: never a second one
 	}
-	xorg, err := exec.LookPath("Xorg")
-	if err != nil {
+	xorg := XorgPath()
+	if xorg == "" {
 		return fmt.Errorf("no Xorg: install xserver-xorg")
 	}
 	dir := "/run/strata-hdmi"

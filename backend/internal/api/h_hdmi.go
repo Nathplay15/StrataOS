@@ -206,6 +206,7 @@ func (s *Server) hdmiRoutes() {
 			"installed": hdmiInstalled(),
 			"active":    unitState("is-active", hdmiUnit) == "active",
 			"browser":   hdmi.Browser() != "",
+			"xorg":      hdmi.XorgPath() != "",
 			"account":   c.Account,
 			"remote":    append([]string{}, c.Remote...),
 			"cecStatus": cecStatus(r.Context()),

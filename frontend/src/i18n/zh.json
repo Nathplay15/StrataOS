@@ -5522,7 +5522,6 @@
  "While a screen is connected to the HDMI output, the NAS runs a full-screen menu on it (films, series, photos), driven with a keyboard, a gamepad or the arrows of a TV remote.": "当屏幕连接到 HDMI 输出时，NAS 会在其上运行全屏菜单（电影、剧集、照片），可用键盘、手柄或电视遥控器的方向键操作。",
  "TV detected: {0} ({1})": "检测到电视：{0}（{1}）",
  "No TV detected": "未检测到电视",
- "A kiosk browser (chromium or firefox) is required for the HDMI menu.": "HDMI 菜单需要 kiosk 浏览器（chromium 或 firefox）。",
  "No kiosk token: this page is opened by the NAS HDMI console.": "没有 kiosk 令牌：此页面由 NAS 的 HDMI 控制台打开。",
  "Filter by label": "按标签筛选",
  "All events": "所有事件",
@@ -6268,5 +6267,7 @@
  "Update now": "立即更新",
  "Update the TV components automatically": "自动更新电视组件",
  "up to date": "已是最新",
- "{0} → {1}": "{0} → {1}"
+ "{0} → {1}": "{0} → {1}",
+ "The HDMI menu runs in its own kiosk browser on a private display: one click installs them (chromium and Xorg). Until then, a TV plugged into the NAS shows the console screen — address, QR code, health — instead of the menu.": "HDMI 菜单在自己的 kiosk 浏览器中运行，使用独立屏幕：一键安装（Chromium 和 Xorg）。在此之前，接在 NAS 上的电视显示的是控制台屏幕——地址、二维码、健康状态——而不是菜单。",
+ "HDMI kiosk (browser and Xorg)": "HDMI kiosk（浏览器与 Xorg）"
 }
