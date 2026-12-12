@@ -6434,5 +6434,7 @@
  "Set a speed limit (KiB/s)…": "Imposta un limite di velocità (KiB/s)…",
  "Start, stop or restart a VM or a container, or pause/resume/limit the download queue": "Avviare, arrestare o riavviare una VM o un container, oppure mettere in pausa/riprendere/limitare la coda dei download",
  "The download queue": "La coda dei download",
- "The whole queue": "Tutta la coda"
+ "The whole queue": "Tutta la coda",
+ "Install StrataOS on this device: the dashboard then opens like an app, with its icon, even without network for the interface.": "Installa StrataOS su questo dispositivo: il pannello si apre come un'app, con la sua icona, anche senza rete per l'interfaccia.",
+ "Add StrataOS to your home screen: Share button, then “Add to Home Screen”.": "Aggiungi StrataOS alla schermata Home: pulsante Condividi, poi «Aggiungi a Home»."
 }

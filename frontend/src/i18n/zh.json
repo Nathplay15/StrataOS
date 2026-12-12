@@ -6434,5 +6434,7 @@
  "Set a speed limit (KiB/s)…": "设置速度限制（KiB/s）…",
  "Start, stop or restart a VM or a container, or pause/resume/limit the download queue": "启动、停止或重启虚拟机或容器，或暂停/恢复/限速下载队列",
  "The download queue": "下载队列",
- "The whole queue": "整个队列"
+ "The whole queue": "整个队列",
+ "Install StrataOS on this device: the dashboard then opens like an app, with its icon, even without network for the interface.": "在此设备上安装 StrataOS：控制面板将像应用一样打开，带有图标，即使没有网络也能显示界面。",
+ "Add StrataOS to your home screen: Share button, then “Add to Home Screen”.": "将 StrataOS 添加到主屏幕：點擊分享按鈕，然後選擇「添加到主屏幕」。"
 }

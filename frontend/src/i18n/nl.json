@@ -6434,5 +6434,7 @@
  "Set a speed limit (KiB/s)…": "Snelheidslimiet instellen (KiB/s)…",
  "Start, stop or restart a VM or a container, or pause/resume/limit the download queue": "Een VM of container starten, stoppen of herstarten, of de downloadwachtrij pauzeren/hervatten/limiteren",
  "The download queue": "De downloadwachtrij",
- "The whole queue": "De hele wachtrij"
+ "The whole queue": "De hele wachtrij",
+ "Install StrataOS on this device: the dashboard then opens like an app, with its icon, even without network for the interface.": "Installeer StrataOS op dit apparaat: het dashboard opent dan als een app, met eigen pictogram, ook zonder netwerk voor de interface.",
+ "Add StrataOS to your home screen: Share button, then “Add to Home Screen”.": "Zet StrataOS op uw beginscherm: deelknop, dan “Zet op beginscherm”."
 }
