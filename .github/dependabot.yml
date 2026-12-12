@@ -44,6 +44,12 @@ updates:
       - dependency-name: "javascriptcore-rs"
       - dependency-name: "libappindicator"
       - dependency-name: "libappindicator-sys"
+      # The windows crate is locked to Tauri 2's wry/tao on Windows: bumping
+      # it (0.62 -> 0.101, PR #104) drags the gtk-rs stack to 0.19+, leaves
+      # the vendored glib patch unused and breaks the desktop build on all
+      # OSes. Pinned with the rest until the Tauri 3 migration.
+      - dependency-name: "windows"
+      - dependency-name: "windows-*"
     groups:
       cargo:
         patterns: ["*"]
@@ -67,7 +73,7 @@ updates:
         patterns: ["*"]
 
   - package-ecosystem: "npm"
-    directories: ["/frontend", "/desktop/app"]
+    directory: "/frontend"
     schedule:
       interval: "weekly"
     ignore:
@@ -78,6 +84,22 @@ updates:
       # itself passes in both directories. Kept on 5.x together so frontend and
       # desktop/app stay on one compiler. Revisit when TypeScript 7 exposes a
       # stable JS API (or the scripts move to another parser).
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
+    groups:
+      npm-minor:
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: "npm"
+    directory: "/desktop/app"
+    schedule:
+      interval: "weekly"
+    ignore:
+      # The @tauri-apps JS packages must match the Rust tauri crate version
+      # exactly (tauri v2.12.7 here): a mismatch (e.g. @tauri-apps/api 2.13.0,
+      # PR #108) fails the desktop build on all three OSes. Pinned until the
+      # Tauri 3 migration.
+      - dependency-name: "@tauri-apps/*"
       - dependency-name: "typescript"
         update-types: ["version-update:semver-major"]
     groups:
