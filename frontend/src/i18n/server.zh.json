@@ -4358,5 +4358,19 @@
  "ce NAS n'autorise pas la console à exécuter ses routines et sauvegardes : sur ce NAS, ouvrez Console multi-NAS → Accès autorisé et activez « Lui permettre d'exécuter les routines et sauvegardes de ce NAS »": "此 NAS 不允许控制台运行其例程和备份：在该 NAS 上打开多 NAS 控制台 → 已授权访问，并启用「允许它运行此 NAS 的例程和备份」",
  "cible invalide : member et id sont requis": "无效目标：必须提供 member 和 id",
  "Exécution flotte de {0} action(s) sur {1} NAS ({2} en échec)": "在 {1} 台 NAS 上运行 {0} 个操作，{2} 个失败",
- "cette routine est désactivée": "此例程已禁用"
+ "cette routine est désactivée": "此例程已禁用",
+ "CSV trop volumineux (4 Mio max)": "CSV 过大（最大 4 MiB）",
+ "le type doit être users ou shares": "类型必须是 users 或 shares",
+ "trop de noms dans only": "only 中的名称过多",
+ "entre 1 et 10000 lignes": "介于 1 到 10000 行之间",
+ "Import DSM/TrueNAS : {0} utilisateur(s) demandé(s)": "DSM/TrueNAS 导入：请求了 {0} 个用户",
+ "Import de {0} utilisateur(s) (DSM/TrueNAS)": "导入 {0} 个用户 (DSM/TrueNAS)",
+ "Import DSM/TrueNAS : {0} partage(s) demandé(s)": "DSM/TrueNAS 导入：请求了 {0} 个共享文件夹",
+ "Import de {0} partage(s) (DSM/TrueNAS)": "导入 {0} 个共享文件夹 (DSM/TrueNAS)",
+ "utilisateur {0} créé": "用户 {0} 已创建",
+ "utilisateur {0} créé (désactivé)": "用户 {0} 已创建（已禁用）",
+ "groupe {0} créé": "组 {0} 已创建",
+ "groupe {0} : {1}": "组 {0}：{1}",
+ "partage {0} créé dans {1}": "共享文件夹 {0} 已在 {1} 中创建",
+ "partage {0} : {1}": "共享文件夹 {0}：{1}"
 }

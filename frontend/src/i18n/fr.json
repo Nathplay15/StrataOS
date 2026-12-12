@@ -6446,5 +6446,21 @@
  "Started on {0} NAS, {1} failed": "Démarré sur {0} NAS, {1} en échec",
  "Run on all allowed ({0})": "Tout exécuter ({0})",
  "Run the routines and backup tasks of your NAS from here. A NAS runs them only if it allows it (on that NAS: Multi-NAS Console → Authorized access).": "Exécutez depuis ici les routines et sauvegardes de vos NAS. Un NAS ne les exécute que s'il l'autorise (sur ce NAS : Console multi-NAS → Accès autorisé).",
- "No routine or backup on any NAS yet: create them on a NAS (Routines, Backups), they appear here.": "Aucune routine ni sauvegarde sur aucun NAS pour l'instant : créez-en sur un NAS (Routines, Sauvegardes), elles apparaîtront ici."
+ "No routine or backup on any NAS yet: create them on a NAS (Routines, Backups), they appear here.": "Aucune routine ni sauvegarde sur aucun NAS pour l'instant : créez-en sur un NAS (Routines, Sauvegardes), elles apparaîtront ici.",
+ "Note": "Note",
+ "Row": "Ligne",
+ "Skip": "Ignorer",
+ "{0} to create, {1} skipped, {2} with errors": "{0} à créer, {1} ignorés, {2} avec erreurs",
+ "Export the user list and the shared-folder list as CSV on the old NAS, then load them here. Nothing is created until you click Import.": "Exportez la liste des utilisateurs et celle des dossiers partagés en CSV sur l'ancien NAS, puis chargez-les ici. Rien n'est créé tant que vous ne cliquez pas sur Importer.",
+ "Kind of CSV": "Type de CSV",
+ "CSV content": "Contenu du CSV",
+ "Shared folders CSV": "CSV des dossiers partagés",
+ "What will happen": "Ce qui va se passer",
+ "{0} characters": "{0} caractères",
+ "Dry run": "Simulation",
+ "Paste the CSV here or load a file…": "Collez le CSV ici ou chargez un fichier…",
+ "Import started as a job — watch it in Jobs": "Import démarré en tâche — suivez-le dans Tâches",
+ "Users CSV": "CSV des utilisateurs",
+ "Import users and shared folders (Synology DSM, TrueNAS)": "Importer des utilisateurs et dossiers partagés (Synology DSM, TrueNAS)",
+ "Load a file…": "Charger un fichier…"
 }

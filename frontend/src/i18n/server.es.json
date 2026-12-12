@@ -4358,5 +4358,19 @@
  "ce NAS n'autorise pas la console à exécuter ses routines et sauvegardes : sur ce NAS, ouvrez Console multi-NAS → Accès autorisé et activez « Lui permettre d'exécuter les routines et sauvegardes de ce NAS »": "este NAS no permite a la consola ejecutar sus rutinas y copias de seguridad: en ese NAS, abra Consola multi-NAS → Acceso autorizado y active «Permitirle ejecutar las rutinas y copias de seguridad de este NAS»",
  "cible invalide : member et id sont requis": "objetivo no válido: se requieren member e id",
  "Exécution flotte de {0} action(s) sur {1} NAS ({2} en échec)": "Ejecución en flota de {0} acción(es) en {1} NAS ({2} con error)",
- "cette routine est désactivée": "esta rutina está desactivada"
+ "cette routine est désactivée": "esta rutina está desactivada",
+ "CSV trop volumineux (4 Mio max)": "CSV demasiado grande (máx. 4 MiB)",
+ "le type doit être users ou shares": "el tipo debe ser users o shares",
+ "trop de noms dans only": "demasiados nombres en only",
+ "entre 1 et 10000 lignes": "entre 1 y 10000 filas",
+ "Import DSM/TrueNAS : {0} utilisateur(s) demandé(s)": "Importación DSM/TrueNAS: {0} usuario(s) solicitado(s)",
+ "Import de {0} utilisateur(s) (DSM/TrueNAS)": "Importación de {0} usuario(s) (DSM/TrueNAS)",
+ "Import DSM/TrueNAS : {0} partage(s) demandé(s)": "Importación DSM/TrueNAS: {0} carpeta(s) compartida(s) solicitada(s)",
+ "Import de {0} partage(s) (DSM/TrueNAS)": "Importación de {0} carpeta(s) compartida(s) (DSM/TrueNAS)",
+ "utilisateur {0} créé": "usuario {0} creado",
+ "utilisateur {0} créé (désactivé)": "usuario {0} creado (desactivado)",
+ "groupe {0} créé": "grupo {0} creado",
+ "groupe {0} : {1}": "grupo {0}: {1}",
+ "partage {0} créé dans {1}": "carpeta compartida {0} creada en {1}",
+ "partage {0} : {1}": "carpeta compartida {0}: {1}"
 }

@@ -412,6 +412,7 @@ func (s *Server) routes() {
 	s.fileRoutes()
 	s.fileVersionsRoutes()
 	s.migrateRoutes()
+	s.migrateNASRoutes()
 	s.takeoutRoutes()
 	s.recycleRoutes()
 	s.fulltextRoutes()
