@@ -530,6 +530,9 @@ export interface Settings {
   /** Several AI providers (0.15.6), edited with /api/assistant/providers. */
   assistantProviders?: AssistantProvider[];
   assistantDefault?: string;
+  /** Monthly assistant token quota: 0 = unlimited; per-account overrides. */
+  assistantQuotaDefault?: number;
+  assistantQuotas?: Record<string, number>;
   oauthProvider?: string;
   oauthClientId?: string;
   oauthEmail?: string;

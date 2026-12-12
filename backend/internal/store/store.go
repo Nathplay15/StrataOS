@@ -247,12 +247,18 @@ type Settings struct {
 	// OpenAI-compatible API: AssistantProvider is "oauth:<id>" and the
 	// short-lived access token is renewed by the NAS from the refresh token.
 	// No long-lived key is stored.
-	OAuthProvider string    `json:"oauthProvider,omitempty"` // e.g. "mistral"
-	OAuthClientID string    `json:"oauthClientId,omitempty"` // the app's client id (registered at the provider)
-	OAuthAccess   string    `json:"oauthAccess,omitempty"`
-	OAuthRefresh  string    `json:"oauthRefresh,omitempty"`
-	OAuthExpires  time.Time `json:"oauthExpires,omitempty"`
-	OAuthEmail    string    `json:"oauthEmail,omitempty"` // when the provider returns one
+	OAuthProvider string `json:"oauthProvider,omitempty"` // e.g. "mistral"
+	// Assistant quotas, in tokens per month: the default for the accounts
+	// without their own, and the per-account overrides (0 or absent =
+	// unlimited). Enforced on every chat turn; the usage is counted per
+	// account and per month (State.AssistantUsage).
+	AssistantQuotaDefault int64            `json:"assistantQuotaDefault,omitempty"`
+	AssistantQuotas       map[string]int64 `json:"assistantQuotas,omitempty"`
+	OAuthClientID         string           `json:"oauthClientId,omitempty"` // the app's client id (registered at the provider)
+	OAuthAccess           string           `json:"oauthAccess,omitempty"`
+	OAuthRefresh          string           `json:"oauthRefresh,omitempty"`
+	OAuthExpires          time.Time        `json:"oauthExpires,omitempty"`
+	OAuthEmail            string           `json:"oauthEmail,omitempty"` // when the provider returns one
 	// OpenSubtitles credentials for fetching subtitle files automatically
 	// (masked in answers, only set by hand). SubLangs lists the preferred
 	// subtitle languages, comma separated (e.g. "fr,en").
@@ -914,6 +920,12 @@ type State struct {
 	// AssistantChats: saved conversations of the web assistant, per user
 	// (store/assistant.go).
 	AssistantChats []*AssistantChat `json:"assistantChats,omitempty"`
+
+	// AssistantUsage: tokens used by each account, per month ("2006-01").
+	AssistantUsage map[string]map[string]int64 `json:"assistantUsage,omitempty"`
+	// AssistantMemory: what the assistant remembers for each account
+	// (markdown), visible and erasable by its owner.
+	AssistantMemory map[string]string `json:"assistantMemory,omitempty"`
 
 	// Routines: automation rules "if → then" (h_routines.go).
 	Routines []*Routine `json:"routines,omitempty"`

@@ -4318,5 +4318,12 @@
  "fichier ou dossier introuvable": "找不到文件或文件夹",
  "impossible de définir une ACL sur un lien symbolique": "无法在符号链接上设置 ACL",
  "les outils acl (getfacl/setfacl) ne sont pas installés sur ce NAS": "此 NAS 上未安装 acl 工具（getfacl/setfacl）",
- "ACL modifiée sur {0}": "已更改 {0} 的 ACL"
+ "ACL modifiée sur {0}": "已更改 {0} 的 ACL",
+ "la mémoire est trop longue ({0} caractères max)": "记忆内容过长（最多 {0} 个字符）",
+ "le quota d'assistant par défaut ne peut pas être négatif (0 = illimité)": "助手默认配额不能为负数（0 = 不限）",
+ "un quota d'assistant ne peut pas être négatif (0 = illimité)": "助手配额不能为负数（0 = 不限）",
+ "quota mensuel de l'assistant atteint pour ce compte : {0} jetons ce mois-ci (limite {1}). Demandez à un administrateur de l'augmenter dans Réglages, Assistant.": "此账户的助手月度配额已达上限：本月已用 {0} 个令牌（上限 {1}）。请联系管理员在“设置 → 助手”中提高配额.",
+ "Mémoire de l'assistant de {0} modifiée": "{0} 的助手记忆已修改",
+ "Mémoire de l'assistant de {0} complétée": "{0} 的助手记忆已追加",
+ "Mémoire de l'assistant de {0} effacée": "{0} 的助手记忆已清除"
 }

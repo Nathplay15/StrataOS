@@ -2680,6 +2680,13 @@ export const serverTexts: [string, string][] = [
   ["l'endpoint de l'assistant a répondu {0} : {1}", "the assistant endpoint answered {0}: {1}"],
   ["l'endpoint de l'assistant a répondu {0}", "the assistant endpoint answered {0}"],
   ["jeton de confirmation inconnu ou expiré : redemandez l'action", "unknown or expired confirmation token: ask for the action again"],
+  ["quota mensuel de l'assistant atteint pour ce compte : {0} jetons ce mois-ci (limite {1}). Demandez à un administrateur de l'augmenter dans Réglages, Assistant.", "Monthly assistant quota reached for this account: {0} tokens this month (limit {1}). Ask an administrator to raise it in Settings, Assistant."],
+  ["Mémoire de l'assistant de {0} modifiée", "Assistant memory of {0} edited"],
+  ["Mémoire de l'assistant de {0} complétée", "Assistant memory of {0} appended"],
+  ["Mémoire de l'assistant de {0} effacée", "Assistant memory of {0} erased"],
+  ["la mémoire est trop longue ({0} caractères max)", "the memory is too long ({0} characters max)"],
+  ["le quota d'assistant par défaut ne peut pas être négatif (0 = illimité)", "the default assistant quota cannot be negative (0 = unlimited)"],
+  ["un quota d'assistant ne peut pas être négatif (0 = illimité)", "an assistant quota cannot be negative (0 = unlimited)"],
   // 0.12.1
   ["validez les demandes des clients IA depuis l'interface web", "approve AI client requests from the web interface"],
   ["demande inconnue ou expirée", "unknown or expired request"],

@@ -79,6 +79,12 @@ type llmResponse struct {
 	Error *struct {
 		Message string `json:"message"`
 	} `json:"error,omitempty"`
+	// Usage is sent by OpenAI-compatible endpoints and Ollama; nil when the
+	// endpoint does not report it (the caller then estimates).
+	Usage *struct {
+		PromptTokens     int `json:"prompt_tokens"`
+		CompletionTokens int `json:"completion_tokens"`
+	} `json:"usage,omitempty"`
 }
 
 // assistantAction is a write tool the model asked for and that waits for the
@@ -149,6 +155,9 @@ func assistantTools() []llmTool {
 		fnTool("list_vms", "List the virtual machines of the NAS with their state. Administrator only.", nil),
 		fnTool("list_zfs_snapshots", "List the ZFS snapshots of the NAS. Administrator only.", nil),
 		fnTool("list_notifications", "List the recent notifications of the NAS (alerts, job results).", nil),
+		fnTool("memory_read", "Read what you remember about this user (notes and preferences saved in the assistant memory).", nil),
+		fnTool("memory_remember", "Save a note about this user in the assistant memory (a preference, a fact about their NAS or their habits). Needs the user's confirmation in the interface.",
+			map[string]any{"note": map[string]any{"type": "string", "description": "The note to remember, one or two sentences."}}, "note"),
 		fnTool("list_files", `List a folder of the NAS shares. Use path "/Share/subfolder" (share name first); empty path lists the shares.`,
 			map[string]any{"path": strProp("Folder to list, e.g. /Documents/photos; empty for the share list")}),
 		fnTool("read_file", "Read a small text file from the NAS shares (source code, configuration, notes, logs).",
@@ -365,6 +374,8 @@ type assistantTurn struct {
 	emit    func(assistantEvent)
 	reply   string
 	actions []assistantAction
+	// used: tokens consumed by the LLM calls of this turn (for the quotas).
+	used int64
 }
 
 func (t *assistantTurn) send(ev assistantEvent) {
@@ -393,7 +404,7 @@ func (s *Server) assistantLoop(ctx context.Context, t *assistantTurn) error {
 			if t.set.AssistantProvider == "chatgpt" {
 				m, err = s.chatgptStream(ctx, t.set, t.conv, deltas, reasoning)
 			} else {
-				m, err = s.llmStream(ctx, t.set, t.conv, deltas, reasoning)
+				m, err = s.llmStream(ctx, t.set, t.conv, deltas, reasoning, &t.used)
 			}
 			if err != nil {
 				return err
@@ -405,7 +416,7 @@ func (s *Server) assistantLoop(ctx context.Context, t *assistantTurn) error {
 			if t.set.AssistantProvider == "chatgpt" {
 				resp, err = s.chatgptChat(ctx, t.set, t.conv)
 			} else {
-				resp, err = s.llmChat(ctx, t.set, t.conv)
+				resp, err = s.llmChat(ctx, t.set, t.conv, &t.used)
 			}
 			if err != nil {
 				return err
@@ -635,11 +646,15 @@ func (s *Server) assistantRoutes() {
 		if err != nil {
 			return nil, err
 		}
+		if err := s.assistantCheckQuota(r); err != nil {
+			return nil, err
+		}
 		t := &assistantTurn{set: set, inner: s.assistantReq(r), tainted: s.assistantTainted(r, &req),
-			conv: append([]assistantMessage{{Role: "system", Content: assistantPrompt}}, req.Messages...)}
+			conv: append([]assistantMessage{{Role: "system", Content: s.assistantPromptFor(userOf(r))}}, req.Messages...)}
 		if err := s.assistantLoop(r.Context(), t); err != nil {
 			return nil, err
 		}
+		s.assistantRecordUsage(userOf(r), t.used, t.conv, t.reply)
 		convID, err := s.assistantSave(r, &req, t.reply, t.tainted)
 		if err != nil {
 			return nil, err
@@ -663,16 +678,21 @@ func (s *Server) assistantRoutes() {
 			writeErr(w, err)
 			return
 		}
+		if err := s.assistantCheckQuota(r); err != nil {
+			writeErr(w, err)
+			return
+		}
 		send, ok := sseStart(w)
 		if !ok {
 			return
 		}
 		t := &assistantTurn{set: set, inner: s.assistantReq(r), tainted: s.assistantTainted(r, &req), stream: true, emit: send,
-			conv: append([]assistantMessage{{Role: "system", Content: assistantPrompt}}, req.Messages...)}
+			conv: append([]assistantMessage{{Role: "system", Content: s.assistantPromptFor(userOf(r))}}, req.Messages...)}
 		if err := s.assistantLoop(r.Context(), t); err != nil {
 			send(assistantEvent{Type: "error", Text: err.Error()})
 			return
 		}
+		s.assistantRecordUsage(userOf(r), t.used, t.conv, t.reply)
 		convID, err := s.assistantSave(r, &req, t.reply, t.tainted)
 		if err != nil {
 			send(assistantEvent{Type: "error", Text: err.Error()})
@@ -698,6 +718,10 @@ func (s *Server) assistantRoutes() {
 			writeErr(w, badRequest("unknown or expired confirmation token: ask for the action again"))
 			return
 		}
+		if err := s.assistantCheckQuota(r); err != nil {
+			writeErr(w, err)
+			return
+		}
 		// The provider and model of the interrupted turn.
 		set, err := s.assistantSettingsFor(p.resume.provider, p.resume.model)
 		if err != nil {
@@ -721,6 +745,7 @@ func (s *Server) assistantRoutes() {
 			send(assistantEvent{Type: "error", Text: err.Error()})
 			return
 		}
+		s.assistantRecordUsage(userOf(r), t.used, t.conv, t.reply)
 		s.assistantAppend(userOf(r), p.resume.convID, t.reply, t.tainted)
 		s.assistantBind(t, p.resume.convID)
 		send(assistantEvent{Type: "done", ConversationID: p.resume.convID})
@@ -752,6 +777,8 @@ func (s *Server) assistantRoutes() {
 			Result string `json:"result"`
 		}{text}, nil
 	})
+
+	s.assistantMemoryRoutes()
 }
 
 // assistantReq carries the caller's credential into apiCall, the same way the
@@ -813,6 +840,10 @@ func (s *Server) assistantTool(r *http.Request, name string, args map[string]str
 		// Only reached while no NAS data is in the conversation
 		// (assistantNeedsConfirm); open_url always waits for the user.
 		return assistantWebTool(r, name, arg("query")), nil
+	case "memory_read":
+		return s.assistantMemoryOf(userOf(r)), nil
+	case "memory_remember":
+		return s.assistantArm(r, name, mcpWriteIn{Note: arg("note")}, func(in mcpWriteIn) string { return "Remember: " + in.Note })
 	}
 	return "unknown tool: " + name, nil
 }
@@ -896,6 +927,13 @@ func (s *Server) assistantExec(r *http.Request, tool string, in mcpWriteIn) (int
 		return s.apiCall(r, http.MethodPost, "/api/vms/"+url.PathEscape(in.ID)+"/"+url.PathEscape(in.Action), nil)
 	case "create_zfs_snapshot":
 		return s.apiCall(r, http.MethodPost, "/api/storage/zfs-snapshots", map[string]any{"dataset": in.Dataset, "name": in.SnapshotName})
+	case "memory_remember":
+		u := userOf(r)
+		note := strings.TrimSpace(in.Note)
+		if err := s.assistantMemoryAppend(u, note); err != nil {
+			return http.StatusBadRequest, map[string]string{"error": err.Error()}
+		}
+		return http.StatusOK, map[string]any{"saved": true, "user": u}
 	}
 	return 0, map[string]string{"error": "unknown tool: " + tool}
 }
@@ -1034,7 +1072,7 @@ func thinkPending(s string) bool {
 }
 
 // llmChat calls the configured OpenAI-compatible chat endpoint.
-func (s *Server) llmChat(ctx context.Context, set store.Settings, messages []assistantMessage) (*llmResponse, error) {
+func (s *Server) llmChat(ctx context.Context, set store.Settings, messages []assistantMessage, used *int64) (*llmResponse, error) {
 	if isAnthropicEndpoint(set.AssistantURL) {
 		return s.anthropicChat(ctx, set, messages)
 	}
@@ -1080,6 +1118,9 @@ func (s *Server) llmChat(ctx context.Context, set store.Settings, messages []ass
 	for i := range out.Choices {
 		out.Choices[i].Message.Content = stripThink(out.Choices[i].Message.Content)
 	}
+	if out.Usage != nil && used != nil {
+		*used += int64(out.Usage.PromptTokens + out.Usage.CompletionTokens)
+	}
 	return &out, nil
 }
 
@@ -1087,7 +1128,7 @@ func (s *Server) llmChat(ctx context.Context, set store.Settings, messages []ass
 // stream:true, forwards every content delta to onDelta as it arrives and
 // accumulates the tool calls (their arguments arrive in small chunks). It
 // returns the complete message of the answer.
-func (s *Server) llmStream(ctx context.Context, set store.Settings, messages []assistantMessage, onDelta func(string), onReasoning func(string)) (*assistantMessage, error) {
+func (s *Server) llmStream(ctx context.Context, set store.Settings, messages []assistantMessage, onDelta func(string), onReasoning func(string), used *int64) (*assistantMessage, error) {
 	if isAnthropicEndpoint(set.AssistantURL) {
 		return s.anthropicStream(ctx, set, messages, onDelta, onReasoning)
 	}
@@ -1146,12 +1187,19 @@ func (s *Server) llmStream(ctx context.Context, set store.Settings, messages []a
 			Error *struct {
 				Message string `json:"message"`
 			} `json:"error,omitempty"`
+			Usage *struct {
+				PromptTokens     int `json:"prompt_tokens"`
+				CompletionTokens int `json:"completion_tokens"`
+			} `json:"usage,omitempty"`
 		}
 		if json.Unmarshal([]byte(data), &chunk) != nil {
 			continue
 		}
 		if chunk.Error != nil {
 			return nil, badRequest(fmt.Sprintf("the assistant endpoint answered: %s", chunk.Error.Message))
+		}
+		if chunk.Usage != nil && used != nil {
+			*used += int64(chunk.Usage.PromptTokens + chunk.Usage.CompletionTokens)
 		}
 		if len(chunk.Choices) == 0 {
 			continue

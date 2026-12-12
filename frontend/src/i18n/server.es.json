@@ -4318,5 +4318,12 @@
  "fichier ou dossier introuvable": "archivo o carpeta no encontrado",
  "impossible de définir une ACL sur un lien symbolique": "no se puede establecer una ACL en un enlace simbólico",
  "les outils acl (getfacl/setfacl) ne sont pas installés sur ce NAS": "las herramientas acl (getfacl/setfacl) no están instaladas en este NAS",
- "ACL modifiée sur {0}": "ACL cambiada en {0}"
+ "ACL modifiée sur {0}": "ACL cambiada en {0}",
+ "la mémoire est trop longue ({0} caractères max)": "la memoria es demasiado larga (máx. {0} caracteres)",
+ "le quota d'assistant par défaut ne peut pas être négatif (0 = illimité)": "la cuota predeterminada del asistente no puede ser negativa (0 = ilimitado)",
+ "un quota d'assistant ne peut pas être négatif (0 = illimité)": "una cuota del asistente no puede ser negativa (0 = ilimitado)",
+ "quota mensuel de l'assistant atteint pour ce compte : {0} jetons ce mois-ci (limite {1}). Demandez à un administrateur de l'augmenter dans Réglages, Assistant.": "Cuota mensual del asistente alcanzada para esta cuenta: {0} tokens este mes (límite {1}). Pida a un administrador que la aumente en Ajustes, Asistente.",
+ "Mémoire de l'assistant de {0} modifiée": "Memoria del asistente de {0} editada",
+ "Mémoire de l'assistant de {0} complétée": "Memoria del asistente de {0} añadida",
+ "Mémoire de l'assistant de {0} effacée": "Memoria del asistente de {0} borrada"
 }
