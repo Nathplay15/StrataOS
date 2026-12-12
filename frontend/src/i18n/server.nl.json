@@ -4354,5 +4354,19 @@
  "flux {0} : dossier de téléchargement {1} : {2}": "Feed {0}: downloadmap {1}: {2}",
  "flux {0} : filtre invalide {1} : {2}": "Feed {0}: ongeldige filter {1}: {2}",
  "flux {0} : {1}": "Feed {0}: {1}",
- "flux {0} : {1} : {2}": "Feed {0}: {1}: {2}"
+ "flux {0} : {1} : {2}": "Feed {0}: {1}: {2}",
+ "CSV trop volumineux (4 Mio max)": "CSV te groot (max. 4 MiB)",
+ "le type doit être users ou shares": "het type moet users of shares zijn",
+ "trop de noms dans only": "te veel namen in only",
+ "entre 1 et 10000 lignes": "tussen 1 en 10000 regels",
+ "Import DSM/TrueNAS : {0} utilisateur(s) demandé(s)": "DSM/TrueNAS-import: {0} gebruiker(s) aangevraagd",
+ "Import de {0} utilisateur(s) (DSM/TrueNAS)": "Import van {0} gebruiker(s) (DSM/TrueNAS)",
+ "Import DSM/TrueNAS : {0} partage(s) demandé(s)": "DSM/TrueNAS-import: {0} gedeelde map(pen) aangevraagd",
+ "Import de {0} partage(s) (DSM/TrueNAS)": "Import van {0} gedeelde map(pen) (DSM/TrueNAS)",
+ "utilisateur {0} créé": "gebruiker {0} aangemaakt",
+ "utilisateur {0} créé (désactivé)": "gebruiker {0} aangemaakt (uitgeschakeld)",
+ "groupe {0} créé": "groep {0} aangemaakt",
+ "groupe {0} : {1}": "groep {0}: {1}",
+ "partage {0} créé dans {1}": "gedeelde map {0} aangemaakt in {1}",
+ "partage {0} : {1}": "gedeelde map {0}: {1}"
 }

@@ -4354,5 +4354,19 @@
  "flux {0} : dossier de téléchargement {1} : {2}": "订阅源 {0}：下载文件夹 {1}：{2}",
  "flux {0} : filtre invalide {1} : {2}": "订阅源 {0}：无效过滤器 {1}：{2}",
  "flux {0} : {1}": "订阅源 {0}：{1}",
- "flux {0} : {1} : {2}": "订阅源 {0}：{1}：{2}"
+ "flux {0} : {1} : {2}": "订阅源 {0}：{1}：{2}",
+ "CSV trop volumineux (4 Mio max)": "CSV 过大（最大 4 MiB）",
+ "le type doit être users ou shares": "类型必须是 users 或 shares",
+ "trop de noms dans only": "only 中的名称过多",
+ "entre 1 et 10000 lignes": "介于 1 到 10000 行之间",
+ "Import DSM/TrueNAS : {0} utilisateur(s) demandé(s)": "DSM/TrueNAS 导入：请求了 {0} 个用户",
+ "Import de {0} utilisateur(s) (DSM/TrueNAS)": "导入 {0} 个用户 (DSM/TrueNAS)",
+ "Import DSM/TrueNAS : {0} partage(s) demandé(s)": "DSM/TrueNAS 导入：请求了 {0} 个共享文件夹",
+ "Import de {0} partage(s) (DSM/TrueNAS)": "导入 {0} 个共享文件夹 (DSM/TrueNAS)",
+ "utilisateur {0} créé": "用户 {0} 已创建",
+ "utilisateur {0} créé (désactivé)": "用户 {0} 已创建（已禁用）",
+ "groupe {0} créé": "组 {0} 已创建",
+ "groupe {0} : {1}": "组 {0}：{1}",
+ "partage {0} créé dans {1}": "共享文件夹 {0} 已在 {1} 中创建",
+ "partage {0} : {1}": "共享文件夹 {0}：{1}"
 }

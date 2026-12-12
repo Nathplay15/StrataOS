@@ -214,7 +214,11 @@ func (s *Server) applyNASUsers(j *jobs.Job, rows []migrate.NASUser) error {
 			st.Users = append(st.Users, &store.User{Username: u.Username, FullName: u.FullName, Email: u.Email, Role: "user", PasswordHash: hash, Disabled: u.Disabled, CreatedAt: time.Now()})
 			return nil
 		})
-		j.Logf("user %s created%s", u.Username, map[bool]string{true: " (disabled)", false: ""}[u.Disabled])
+		if u.Disabled {
+			j.Logf("user %s created (disabled)", u.Username)
+		} else {
+			j.Logf("user %s created", u.Username)
+		}
 	}
 	return s.applyFileServices()
 }

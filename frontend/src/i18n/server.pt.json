@@ -4354,5 +4354,19 @@
  "flux {0} : dossier de téléchargement {1} : {2}": "Feed {0}: pasta de descarregamentos {1}: {2}",
  "flux {0} : filtre invalide {1} : {2}": "Feed {0}: filtro inválido {1}: {2}",
  "flux {0} : {1}": "Feed {0}: {1}",
- "flux {0} : {1} : {2}": "Feed {0}: {1}: {2}"
+ "flux {0} : {1} : {2}": "Feed {0}: {1}: {2}",
+ "CSV trop volumineux (4 Mio max)": "CSV demasiado grande (máx. 4 MiB)",
+ "le type doit être users ou shares": "o tipo deve ser users ou shares",
+ "trop de noms dans only": "demasiados nomes em only",
+ "entre 1 et 10000 lignes": "entre 1 e 10000 linhas",
+ "Import DSM/TrueNAS : {0} utilisateur(s) demandé(s)": "Importação DSM/TrueNAS: {0} utilizador(es) pedido(s)",
+ "Import de {0} utilisateur(s) (DSM/TrueNAS)": "Importação de {0} utilizador(es) (DSM/TrueNAS)",
+ "Import DSM/TrueNAS : {0} partage(s) demandé(s)": "Importação DSM/TrueNAS: {0} pasta(s) partilhada(s) pedida(s)",
+ "Import de {0} partage(s) (DSM/TrueNAS)": "Importação de {0} pasta(s) partilhada(s) (DSM/TrueNAS)",
+ "utilisateur {0} créé": "utilizador {0} criado",
+ "utilisateur {0} créé (désactivé)": "utilizador {0} criado (desativado)",
+ "groupe {0} créé": "grupo {0} criado",
+ "groupe {0} : {1}": "grupo {0}: {1}",
+ "partage {0} créé dans {1}": "pasta partilhada {0} criada em {1}",
+ "partage {0} : {1}": "pasta partilhada {0}: {1}"
 }
