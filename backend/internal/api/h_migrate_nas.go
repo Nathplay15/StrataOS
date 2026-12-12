@@ -140,11 +140,17 @@ func (s *Server) validateNASShares(rows []migrate.NASShare) *nasPlan {
 					row.Action, row.Note = "skip", "a share with this name already exists"
 					break
 				}
-				// ACL: keep only existing users/groups and valid rights.
+				// ACL: keep only well-formed, existing users/groups and valid
+				// rights. The name format is checked exactly like saveShare
+				// (validPerms), because these names are written into smb.conf.
 				acl := map[string]string{}
 				for who, perm := range sh.ACL {
 					if perm != "rw" && perm != "ro" && perm != "none" {
 						row.Note += "; right " + perm + " for " + who + " not understood"
+						continue
+					}
+					if !localNameRe.MatchString(who) && !domainNameRe.MatchString(who) {
+						row.Note += "; right for " + who + " has an invalid name, dropped"
 						continue
 					}
 					if strings.HasPrefix(who, "@") {
@@ -183,6 +189,38 @@ func (s *Server) validateNASShares(rows []migrate.NASShare) *nasPlan {
 	return p
 }
 
+// createNASUser creates one account (system + StrataOS). It re-checks the
+// existence now: the plan was validated when the request arrived, and the
+// account may have been created in between. Returns false when skipped.
+func (s *Server) createNASUser(logf func(string, ...any), u migrate.NASUser) (bool, error) {
+	if s.storeUser(u.Username) || accounts.LinuxUserExists(u.Username) {
+		logf("%s: skipped", u.Username)
+		return false, nil
+	}
+	pass := u.Password
+	if pass == "" {
+		pass = randHex(16) // 32 hex chars, meets the password policy
+	}
+	if err := accounts.Create(u.Username, u.FullName, pass, u.Groups, false); err != nil {
+		logf("%s: %v", u.Username, err)
+		return false, fmt.Errorf("user %s: %w", u.Username, err)
+	}
+	hash, err := hashPassword(pass)
+	if err != nil {
+		return false, fmt.Errorf("user %s: %w", u.Username, err)
+	}
+	_ = s.store.Update(func(st *store.State) error {
+		st.Users = append(st.Users, &store.User{Username: u.Username, FullName: u.FullName, Email: u.Email, Role: "user", PasswordHash: hash, Disabled: u.Disabled, CreatedAt: time.Now()})
+		return nil
+	})
+	if u.Disabled {
+		logf("user %s created (disabled)", u.Username)
+	} else {
+		logf("user %s created", u.Username)
+	}
+	return true, nil
+}
+
 // applyNASUsers creates the accounts (system + StrataOS) in the job.
 func (s *Server) applyNASUsers(j *jobs.Job, rows []migrate.NASUser) error {
 	// Groups first, so useradd can add the users to them.
@@ -198,55 +236,58 @@ func (s *Server) applyNASUsers(j *jobs.Job, rows []migrate.NASUser) error {
 		}
 	}
 	for _, u := range rows {
-		pass := u.Password
-		if pass == "" {
-			pass = randHex(16) // 32 hex chars, meets the password policy
-		}
-		if err := accounts.Create(u.Username, u.FullName, pass, u.Groups, false); err != nil {
-			j.Logf("%s: %v", u.Username, err)
-			return fmt.Errorf("user %s: %w", u.Username, err)
-		}
-		hash, err := hashPassword(pass)
-		if err != nil {
-			return fmt.Errorf("user %s: %w", u.Username, err)
-		}
-		_ = s.store.Update(func(st *store.State) error {
-			st.Users = append(st.Users, &store.User{Username: u.Username, FullName: u.FullName, Email: u.Email, Role: "user", PasswordHash: hash, Disabled: u.Disabled, CreatedAt: time.Now()})
-			return nil
-		})
-		if u.Disabled {
-			j.Logf("user %s created (disabled)", u.Username)
-		} else {
-			j.Logf("user %s created", u.Username)
+		if _, err := s.createNASUser(j.Logf, u); err != nil {
+			return err
 		}
 	}
 	return s.applyFileServices()
 }
 
+// createNASShare creates one share (folder + store entry). The conflict is
+// re-checked now (it may have been created since the plan was validated), and
+// the rights get the same format check as the share save path (these names
+// are written into smb.conf). Returns false when skipped.
+func (s *Server) createNASShare(logf func(string, ...any), sh migrate.NASShare) (bool, error) {
+	var conflict error
+	s.store.Read(func(st *store.State) { conflict = shareSaveConflict(st, "", sh.Name, true) })
+	if conflict != nil {
+		logf("%s: skipped", sh.Name)
+		return false, nil
+	}
+	st := store.Share{
+		Name:        sh.Name,
+		Path:        sh.Path,
+		Description: sh.Description,
+		SMB:         true,
+		Browseable:  true,
+		RecycleBin:  true,
+		Permissions: sh.ACL,
+	}
+	if st.Permissions == nil {
+		st.Permissions = map[string]string{}
+	}
+	if err := validPerms(st.Permissions); err != nil {
+		logf("share %s: %v", sh.Name, err)
+		return false, nil
+	}
+	if err := shares.Prepare(&st); err != nil {
+		logf("share %s: %v", sh.Name, err)
+		return false, fmt.Errorf("share %s: %w", sh.Name, err)
+	}
+	_ = s.store.Update(func(s2 *store.State) error {
+		s2.Shares = append(s2.Shares, &st)
+		return nil
+	})
+	logf("share %s created at %s", sh.Name, sh.Path)
+	return true, nil
+}
+
 // applyNASShares creates the folders and stores the shares, then publishes.
 func (s *Server) applyNASShares(j *jobs.Job, rows []migrate.NASShare) error {
 	for _, sh := range rows {
-		st := store.Share{
-			Name:        sh.Name,
-			Path:        sh.Path,
-			Description: sh.Description,
-			SMB:         true,
-			Browseable:  true,
-			RecycleBin:  true,
-			Permissions: sh.ACL,
+		if _, err := s.createNASShare(j.Logf, sh); err != nil {
+			return err
 		}
-		if st.Permissions == nil {
-			st.Permissions = map[string]string{}
-		}
-		if err := shares.Prepare(&st); err != nil {
-			j.Logf("share %s: %v", sh.Name, err)
-			return fmt.Errorf("share %s: %w", sh.Name, err)
-		}
-		_ = s.store.Update(func(s2 *store.State) error {
-			s2.Shares = append(s2.Shares, &st)
-			return nil
-		})
-		j.Logf("share %s created at %s", sh.Name, sh.Path)
 	}
 	return s.applyShares()
 }

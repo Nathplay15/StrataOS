@@ -6464,5 +6464,7 @@
  "Import users and shared folders (Synology DSM, TrueNAS)": "Gebruikers en gedeelde mappen importeren (Synology DSM, TrueNAS)",
  "Load a file…": "Bestand laden…",
  "Install StrataOS on this device: the dashboard then opens like an app, with its icon, even without network for the interface.": "Installeer StrataOS op dit apparaat: het dashboard opent dan als een app, met eigen pictogram, ook zonder netwerk voor de interface.",
- "Add StrataOS to your home screen: Share button, then “Add to Home Screen”.": "Zet StrataOS op uw beginscherm: deelknop, dan “Zet op beginscherm”."
+ "Add StrataOS to your home screen: Share button, then “Add to Home Screen”.": "Zet StrataOS op uw beginscherm: deelknop, dan “Zet op beginscherm”.",
+ "Rows found in the CSV": "Rijen gevonden in de CSV",
+ "Use Dry run to see what would really be created, skipped or refused.": "Gebruik Proefdraaien om te zien wat wirklich aangemaakt, overgeslagen of geweigerd zou worden."
 }

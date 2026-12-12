@@ -14,6 +14,7 @@ import { srv, tr } from "../../lib/i18n";
 type Kind = "users" | "shares";
 type PlanRow = { row: Record<string, any>; action: "create" | "skip" | "error"; note?: string };
 type Plan = { kind: Kind; rows: PlanRow[]; warnings?: string[]; created: number; skipped: number; errors: number };
+type Preview = { kind: Kind; rows: Record<string, any>[]; warnings?: string[] };
 
 const actionTone = (a: string) => (a === "create" ? "ok" : a === "skip" ? "neutral" : "danger");
 const actionLabel = (a: string) => (a === "create" ? tr("Create") : a === "skip" ? tr("Skip") : tr("Error"));
@@ -49,21 +50,24 @@ export function NASImport() {
   const [kind, setKind] = useState<Kind>("users");
   const [csv, setCsv] = useState("");
   const [plan, setPlan] = useState<Plan | null>(null);
+  const [preview, setPreview] = useState<Preview | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const parse = useAction(() => api.post<{ rows: Record<string, any>[]; warnings?: string[] }>("/api/migrate/nas/parse", { kind, csv }), {
+  const parse = useAction(() => api.post<Preview>("/api/migrate/nas/parse", { kind, csv }), {
     onDone: (r) => {
       setWarnings(r.warnings ?? []);
-      setPlan({ kind, rows: r.rows.map((row) => ({ row, action: "create" as const })), warnings: r.warnings, created: r.rows.length, skipped: 0, errors: 0 });
+      setPreview(r);
+      setPlan(null);
     },
   });
   const dry = useAction(() => api.post<Plan>("/api/migrate/nas/apply", { kind, csv, dryRun: true }), {
-    onDone: (p) => { setPlan(p); setWarnings(p.warnings ?? []); },
+    onDone: (p) => { setPlan(p); setPreview(null); setWarnings(p.warnings ?? []); },
   });
   const apply = useAction(() => api.post<{ plan: Plan; job?: unknown }>("/api/migrate/nas/apply", { kind, csv }), {
     onDone: (r) => {
       setPlan(r.plan);
+      setPreview(null);
       setWarnings(r.plan.warnings ?? []);
       if (r.job) track(r.job);
       toast(tr("Import started as a job — watch it in Jobs"), "ok");
@@ -86,7 +90,7 @@ export function NASImport() {
       <p className="mb-3 text-muted text-[12.5px]">{tr("Export the user list and the shared-folder list as CSV on the old NAS, then load them here. Nothing is created until you click Import.")}</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label={tr("Kind of CSV")}>
-          <Select value={kind} onChange={(e) => { setKind(e.target.value as Kind); setPlan(null); setWarnings([]); }}>
+          <Select value={kind} onChange={(e) => { setKind(e.target.value as Kind); setPlan(null); setPreview(null); setWarnings([]); }}>
             <option value="users">{tr("Users CSV")}</option>
             <option value="shares">{tr("Shared folders CSV")}</option>
           </Select>
@@ -102,7 +106,7 @@ export function NASImport() {
       <Field label={tr("CSV content")} className="mt-3">
         <textarea className="mono w-full rounded-lg border border-line bg-panel-2 p-2 text-[12px]" rows={6}
           placeholder={tr("Paste the CSV here or load a file…")}
-          value={csv} onChange={(e) => { setCsv(e.target.value); setPlan(null); }} />
+          value={csv} onChange={(e) => { setCsv(e.target.value); setPlan(null); setPreview(null); }} />
       </Field>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <Button size="sm" variant="secondary" icon={<Eye size={14} />} loading={parse.isPending} disabled={!csv.trim() || busy} onClick={() => parse.mutate()}>{tr("Preview")}</Button>
@@ -112,6 +116,17 @@ export function NASImport() {
       </div>
       <ErrorBox error={err} />
       {warnings.length > 0 && <div className="mt-3 space-y-1">{warnings.map((w, i) => <Notice key={i} tone="warn">{srv(w)}</Notice>)}</div>}
+      {preview && preview.rows.length > 0 && (
+        <div className="mt-4">
+          <div className="mb-2 text-[13px] font-semibold">{tr("Rows found in the CSV")}</div>
+          <div className="overflow-x-auto rounded-lg border border-line">
+            <table className="table"><thead><tr><th>{tr("Row")}</th></tr></thead><tbody>
+              {preview.rows.map((row, i) => <tr key={i}><td className="text-[12.5px]">{rowSummary(preview.kind, row)}</td></tr>)}
+            </tbody></table>
+          </div>
+          <p className="mt-2 text-muted text-[12px]">{tr("Use Dry run to see what would really be created, skipped or refused.")}</p>
+        </div>
+      )}
       {plan && plan.rows.length > 0 && (
         <div className="mt-4">
           <div className="mb-2 text-[13px] font-semibold">{tr("What will happen")}</div>
