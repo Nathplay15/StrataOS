@@ -26,10 +26,12 @@ const componentsEvery = 24 * time.Hour
 
 // tvComponentStatus is the state of the APT check of the TV components.
 type tvComponentStatus struct {
-	Checked time.Time              `json:"checked,omitzero"`
-	Error   string                 `json:"error,omitempty"`
+	Checked time.Time `json:"checked,omitzero"`
+	// Error and Updates are always present (never omitted): the interface
+	// reads them, and an absent key crashed pages before (0.15.1).
+	Error   string                 `json:"error"`
 	Auto    bool                   `json:"auto"`
-	Updates []components.PkgUpdate `json:"updates,omitempty"`
+	Updates []components.PkgUpdate `json:"updates"`
 }
 
 func (s *Server) tvComponentsFile() string { return filepath.Join(s.dataDir, "tv-components.json") }
@@ -38,6 +40,9 @@ func (s *Server) tvComponentsChecked() tvComponentStatus {
 	var c tvComponentStatus
 	if b, err := os.ReadFile(s.tvComponentsFile()); err == nil {
 		_ = json.Unmarshal(b, &c)
+	}
+	if c.Updates == nil {
+		c.Updates = []components.PkgUpdate{}
 	}
 	c.Auto = s.hdmiSettings().Apps.AutoComponents
 	return c
