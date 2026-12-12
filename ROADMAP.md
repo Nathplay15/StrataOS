@@ -250,7 +250,7 @@ From the comparison with Umbrel, TrueNAS, TerraMaster TOS, Synology DSM and Zima
 
 - [ ] **Cloud folders mounted as local folders** (rclone): S3, WebDAV, any remote — `/srv/strata/<name>`, shareable. *(PR #102 ready.)*
 - [ ] **Backup agent for client computers** (Windows/macOS/Linux push to the NAS, scheduled, file-level restore), like Synology Active Backup for Business / TOS Centralized Backup.
-- [ ] **Integrated download manager** (HTTP/FTP/BitTorrent/yt-dlp, queue, RSS watcher, scheduler), like Download Station.
+- [x] **Integrated download manager** (HTTP/FTP/BitTorrent/magnet/.torrent, optional yt-dlp for video pages; queue with pause/resume/remove, global + night speed limits, watched RSS/Atom feeds with a title filter, scheduled pause/resume/limit actions), like Download Station. aria2 runs on the NAS as a component, its RPC API on the loopback interface only with a 0600 secret (0.18, PR #121).
 - [ ] **SaaS backup** (Microsoft 365, Google Workspace), like Active Backup for M365.
 - [ ] **Bare-metal restore of the NAS itself** (system image to a vault, restored from a USB stick).
 - [ ] **File locking and advanced collaboration** on shares (Synology Drive file locking, shared labels).

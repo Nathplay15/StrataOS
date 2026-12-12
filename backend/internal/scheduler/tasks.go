@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -120,16 +121,31 @@ func Validate(s *store.Schedule, resolve Resolver) error {
 		// (roadmap 0.15, "scheduled actions in plain language").
 		switch s.TargetKind {
 		case "vm", "lxc", "docker":
+		case "downloads":
+			// The download queue: pause it, resume it, or set a speed limit
+			// ("limit:<KiB/s>", 0 = unlimited) — e.g. slow it down at night.
+			switch {
+			case s.Action == "pause" || s.Action == "resume":
+			case strings.HasPrefix(s.Action, "limit:"):
+				if n, err := strconv.Atoi(strings.TrimPrefix(s.Action, "limit:")); err != nil || n < 0 || n > 1<<20 {
+					return fmt.Errorf("limit action: limit:<KiB/s>, 0 to 1048576")
+				}
+			default:
+				return fmt.Errorf("unknown action %q: use pause, resume or limit:<KiB/s>", s.Action)
+			}
+			s.Target = ""
 		default:
-			return fmt.Errorf("an action targets a VM, an LXC container or a Docker container (targetKind vm, lxc or docker)")
+			return fmt.Errorf("an action targets a VM, an LXC container, a Docker container or the download queue (targetKind vm, lxc, docker or downloads)")
 		}
-		switch s.Action {
-		case "start", "stop", "restart":
-		default:
-			return fmt.Errorf("unknown action %q: use start, stop or restart", s.Action)
-		}
-		if s.Target == "" || strings.ContainsAny(s.Target, " \t\n/") {
-			return fmt.Errorf("choose the VM, container or stack to act on")
+		if s.TargetKind != "downloads" {
+			switch s.Action {
+			case "start", "stop", "restart":
+			default:
+				return fmt.Errorf("unknown action %q: use start, stop or restart", s.Action)
+			}
+			if s.Target == "" || strings.ContainsAny(s.Target, " \t\n/") {
+				return fmt.Errorf("choose the VM, container or stack to act on")
+			}
 		}
 	case "report":
 		// A scheduled AI report (roadmap 0.15): the assistant writes a summary

@@ -52,6 +52,8 @@ func notFound(msg string) error { return &Error{Status: http.StatusNotFound, Msg
 type Server struct {
 	// bg tracks notifications being sent (tests wait for them before their data folder goes).
 	bg sync.WaitGroup
+	// loopStop is closed to stop the background loops (dlLoop…) at shutdown and in tests.
+	loopStop chan struct{}
 
 	// Scans started a little after uploads (upload_index.go).
 	cinemaSoon, photosSoon soon
@@ -118,6 +120,7 @@ func New(c Config) *Server {
 		store: c.Store, jobs: jobs.NewManager(), monitor: system.NewMonitor(), docker: docker.New(),
 		sessions: newSessions(filepath.Join(c.DataDir, "sessions.json")), limiter: &limiter{hits: map[string][]time.Time{}},
 		web: c.Web, version: c.Version, dataDir: c.DataDir, mux: http.NewServeMux(), certs: c.Certs, httpPort: c.HTTPPort,
+		loopStop: make(chan struct{}),
 	}
 	// The monitor samples while someone looks at it, or always when resource
 	// alerts or routines on CPU or memory need its last minute.
@@ -478,6 +481,7 @@ func (s *Server) routes() {
 	s.notesRoutes()
 	s.supportRoutes()
 	s.mediaRoutes()
+	s.dlRoutes()
 	s.cinemaRoutes()
 	s.nvrRoutes()
 	s.consoleRoutes()
