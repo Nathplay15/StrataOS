@@ -109,6 +109,8 @@ func (s *Server) fleetRoutes() {
 	s.fleetPeerRoutes()
 	s.fleetUpdateRoutes()
 	s.fleetWatchedRoutes()
+	s.fleetActionPeerRoutes()
+	s.fleetActionRoutes()
 	s.admin("POST /api/fleet/code", func(r *http.Request) (any, error) {
 		code := pairingCode()
 		fleetCodes.Lock()

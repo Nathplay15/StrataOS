@@ -38,6 +38,11 @@ func fleetAllowed(m store.FleetManager, perm string) error {
 			return nil
 		}
 		return forbidden("this NAS does not allow the console to manage shared virtual networks")
+	case "actions":
+		if m.AllowActions {
+			return nil
+		}
+		return forbidden("this NAS does not allow the console to run its routines and backups: on that NAS, open Multi-NAS Console → Authorized access and turn on “Allow it to run the routines and backups of this NAS”")
 	}
 	return forbidden("action not allowed")
 }

@@ -603,6 +603,9 @@ type FleetManager struct {
 	// AllowNetworks: the console may create, change and remove the shared
 	// VXLAN networks it declared on this NAS (off by default).
 	AllowNetworks bool `json:"allowNetworks,omitempty"`
+	// AllowActions: the console may run the routines and backup tasks of
+	// this NAS (off by default).
+	AllowActions bool `json:"allowActions,omitempty"`
 }
 
 // Vault receives the backups of other StrataOS NAS (restic REST protocol);

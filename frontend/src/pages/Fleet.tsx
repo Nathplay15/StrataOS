@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, CheckCircle2, Copy, Download, ExternalLink, Eye, KeyRound, Network, Plus, RefreshCw, Server, Trash2, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Copy, Download, ExternalLink, Eye, KeyRound, Network, Play, Plus, RefreshCw, Server, Trash2, XCircle } from "lucide-react";
 import { api } from "../lib/api";
 import { useAction } from "../lib/hooks";
 import { ago, bytes, dateTime, pct } from "../lib/format";
-import { Badge, Button, Card, Checkbox, Empty, ErrorBox, Field, Input, Modal, Notice, PageHeader, Progress, Select, Spinner, Switch, Tabs, useUI } from "../components/ui";
+import { Badge, Button, Card, Checkbox, Empty, ErrorBox, Field, IconButton, Input, Modal, Notice, PageHeader, Progress, Select, Spinner, Switch, Tabs, useUI } from "../components/ui";
 import { FleetHealthBoard, type Dashboard } from "./fleet/FleetHealth";
 import { FleetTransfers } from "./fleet/FleetTransfers";
 import { srv, tr } from "../lib/i18n";
@@ -14,10 +14,12 @@ type Updates = { version: string; installed: string; candidate: string; system: 
 type Summary = {
   hostname: string; version: string; uptimeDays: number; sample?: { cpu: number; memUsed: number; memTotal: number }; volumes: Vol[]; alerts: { level: string; message: string }[];
   backups: { ok: number; failed: number; lastFailure?: string }; containers: { running: number; total: number };
-  updates?: Updates; ha?: { role: string; peers: string[] }; access?: { updates: boolean; reboot: boolean };
+  updates?: Updates; ha?: { role: string; peers: string[] }; access?: { updates: boolean; reboot: boolean; actions?: boolean };
 };
 type Row = { id: string; name: string; host: string; online: boolean; error?: string; summary?: Summary; haWith?: string[]; lastSeen?: string };
-type Manager = { id: string; name: string; created: string; lastSeen?: string; allowUpdates?: boolean; allowReboot?: boolean; allowVms?: boolean; allowNetworks?: boolean };
+type Manager = { id: string; name: string; created: string; lastSeen?: string; allowUpdates?: boolean; allowReboot?: boolean; allowVms?: boolean; allowNetworks?: boolean; allowActions?: boolean };
+type ActionItem = { id: string; kind: "routine" | "backup"; name: string; enabled?: boolean; running?: boolean; lastStatus?: string; lastAt?: string };
+type ActionRow = { id: string; name: string; host: string; online: boolean; error?: string; access?: { updates: boolean; reboot: boolean; actions?: boolean }; actions: ActionItem[] };
 type Item = { member: string; name: string; host: string; ha?: string; state: string; progress: number; from?: string; target?: string; version?: string; note?: string; error?: string };
 type Run = {
   id: string; kind: "strata" | "system"; strategy: "parallel" | "rolling"; reboot?: boolean; dryRun?: boolean; cancel?: boolean; user: string; status: string;
@@ -139,6 +141,75 @@ function RunCard({ run, onCancel }: { run: Run; onCancel: () => void }) {
   );
 }
 
+/** Routines and backups of every NAS of the console, grouped by name so the
+ * same action can be started on several NAS in one click. */
+function FleetActionsTab({ rows, loading, onRun, busy }: { rows: ActionRow[]; loading: boolean; onRun: (targets: { member: string; kind: string; id: string }[]) => void; busy: boolean }) {
+  const groups = new Map<string, { kind: string; name: string; cells: { row: ActionRow; a: ActionItem }[] }>();
+  for (const row of rows) {
+    for (const a of row.actions) {
+      const k = a.kind + "\x00" + a.name;
+      let g = groups.get(k);
+      if (!g) {
+        g = { kind: a.kind, name: a.name, cells: [] };
+        groups.set(k, g);
+      }
+      g.cells.push({ row, a });
+    }
+  }
+  const list = [...groups.values()];
+  const statusLabel = (s?: string) => (s === "success" ? tr("Succeeded") : s === "failed" ? tr("Failed") : tr("Running…"));
+  const canRun = (c: { row: ActionRow; a: ActionItem }) =>
+    c.row.id !== "local" && c.row.online && !!c.row.access?.actions && !c.a.running && (c.a.kind !== "routine" || c.a.enabled !== false);
+  return (
+    <Card className="mt-4" title={<span className="flex items-center gap-2"><Play size={16} />{tr("Routines and backups of the fleet")}</span>}>
+      <p className="mb-3 text-muted text-[12.5px]">{tr("Run the routines and backup tasks of your NAS from here. A NAS runs them only if it allows it (on that NAS: Multi-NAS Console → Authorized access).")}</p>
+      {loading ? <Spinner /> : list.length === 0 ? (
+        <div className="text-muted text-[13px]">{tr("No routine or backup on any NAS yet: create them on a NAS (Routines, Backups), they appear here.")}</div>
+      ) : (
+        <table className="table"><thead><tr><th>{tr("Type")}</th><th>{tr("Name")}</th><th>{tr("NAS")}</th><th>{tr("Last run")}</th><th /></tr></thead><tbody>
+          {list.map((g) => {
+            const allowed = g.cells.filter(canRun);
+            return (
+              <tr key={g.kind + g.name}>
+                <td><Badge tone={g.kind === "backup" ? "accent" : "neutral"}>{g.kind === "backup" ? tr("Backup") : tr("Routine")}</Badge></td>
+                <td>{g.name}{g.cells.some((c) => c.a.kind === "routine" && c.a.enabled === false) && <span className="ml-2 text-muted text-[11.5px]">{tr("(disabled)")}</span>}</td>
+                <td>
+                  <div className="flex flex-wrap items-center gap-1">
+                    {g.cells.map((c) => (
+                      <span key={c.row.id} className="flex items-center gap-1 rounded-md border border-line px-1.5 py-0.5 text-[11.5px]">
+                        {c.row.id === "local" ? tr("(this NAS)") : c.row.name}
+                        {!c.row.online && <Badge tone="danger" dot>{tr("Unreachable")}</Badge>}
+                        {c.row.id !== "local" && c.row.online && !c.row.access?.actions && <span className="text-muted">{tr("Not allowed on this NAS")}</span>}
+                        {canRun(c) && <IconButton title={tr("Run")} disabled={busy} onClick={() => onRun([{ member: c.row.id, kind: c.a.kind, id: c.a.id }])}><Play size={12} /></IconButton>}
+                      </span>
+                    ))}
+                  </div>
+                </td>
+                <td className="text-[12px]">
+                  {g.cells.map((c) => (
+                    <div key={c.row.id} className="text-muted">
+                      {c.row.id === "local" ? "" : `${c.row.name} · `}
+                      {c.a.running ? <Badge tone="accent" dot>{tr("Running…")}</Badge> : c.a.lastAt ? `${statusLabel(c.a.lastStatus)} · ${ago(c.a.lastAt)}` : tr("Never run")}
+                    </div>
+                  ))}
+                </td>
+                <td className="text-right">
+                  {allowed.length > 1 && (
+                    <Button size="sm" variant="ghost" icon={<Play size={13} />} loading={busy}
+                      onClick={() => onRun(allowed.map((c) => ({ member: c.row.id, kind: c.a.kind, id: c.a.id })))}>
+                      {tr("Run on all allowed ({0})", allowed.length)}
+                    </Button>
+                  )}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody></table>
+      )}
+    </Card>
+  );
+}
+
 export default function Fleet() {
   const { confirm, toast } = useUI();
   const qc = useQueryClient();
@@ -158,9 +229,13 @@ export default function Fleet() {
   const remove = useAction((id: string) => api.del(`/api/fleet/${id}`), { success: tr("NAS removed from the console") });
   const mkCode = useAction(() => api.post<{ code: string }>("/api/fleet/code"), { onDone: (r) => setCode(r.code) });
   const revoke = useAction((id: string) => api.del(`/api/fleet/managers/${id}`), { success: tr("Access removed") });
-  const perms = useAction((m: Manager) => api.put(`/api/fleet/managers/${m.id}`, { allowUpdates: !!m.allowUpdates, allowReboot: !!m.allowReboot, allowVms: !!m.allowVms, allowNetworks: !!m.allowNetworks }), { success: tr("Permissions saved") });
-  const [tab, setTab] = useState<"health" | "nas" | "transfers">("health");
+  const perms = useAction((m: Manager) => api.put(`/api/fleet/managers/${m.id}`, { allowUpdates: !!m.allowUpdates, allowReboot: !!m.allowReboot, allowVms: !!m.allowVms, allowNetworks: !!m.allowNetworks, allowActions: !!m.allowActions }), { success: tr("Permissions saved") });
+  const [tab, setTab] = useState<"health" | "nas" | "transfers" | "actions">("health");
   const health = useQuery({ queryKey: ["fleet-health"], queryFn: () => api.get<Dashboard>("/api/fleet/health"), refetchInterval: 30000 });
+  const actions = useQuery({ queryKey: ["fleet-actions"], queryFn: () => api.get<ActionRow[]>("/api/fleet/actions"), refetchInterval: 30000 });
+  const runAction = useAction((p: { targets: { member: string; kind: string; id: string }[] }) => api.post<{ started: number; failed: number }>("/api/fleet/actions/run", p), {
+    onDone: (r) => { toast(tr("Started on {0} NAS, {1} failed", r.started, r.failed), r.failed ? "error" : "ok"); qc.invalidateQueries({ queryKey: ["fleet-actions"] }); qc.invalidateQueries({ queryKey: ["jobs"] }); },
+  });
 
   const manageable = (data ?? []).filter((r) => r.id !== "local" && r.online && r.summary?.access?.updates);
   const selected = manageable.filter((r) => sel.includes(r.id));
@@ -178,8 +253,9 @@ export default function Fleet() {
         {manageable.length > 0 && <Button icon={<Download size={15} />} disabled={!selected.length || running} onClick={() => setUpd({ kind: "strata", strategy: "rolling", reboot: false, dryRun: false })}>{tr("Update selected ({0})", selected.length)}</Button>}
         <Button variant="primary" icon={<Plus size={15} />} onClick={() => setAdd({ host: "", code: "" })}>{tr("Add a NAS")}</Button>
       </>} />
-      <Tabs value={tab} onChange={setTab} tabs={[{ id: "health", label: tr("Health") }, { id: "nas", label: tr("NAS") }, { id: "transfers", label: tr("VM transfers") }]} />
+      <Tabs value={tab} onChange={setTab} tabs={[{ id: "health", label: tr("Health") }, { id: "nas", label: tr("NAS") }, { id: "actions", label: tr("Routines and backups") }, { id: "transfers", label: tr("VM transfers") }]} />
       {tab === "health" && <FleetHealthBoard onUpdate={(id) => { setSel([id]); setUpd({ kind: "strata", strategy: "rolling", reboot: false, dryRun: false }); }} />}
+      {tab === "actions" && <FleetActionsTab rows={actions.data ?? []} loading={actions.isLoading} onRun={(targets) => runAction.mutate({ targets })} busy={runAction.isPending} />}
       {tab === "transfers" && <FleetTransfers nas={health.data?.rows ?? []} />}
       {tab === "nas" && <ErrorBox error={error} />}
       {tab === "nas" && (isLoading ? <Spinner /> : (
@@ -225,6 +301,7 @@ export default function Fleet() {
                 <Switch checked={!!m.allowUpdates && !!m.allowReboot} disabled={!m.allowUpdates} onChange={(v) => perms.mutate({ ...m, allowReboot: v })} label={tr("Allow it to restart this NAS when an update requires it")} />
                 <Switch checked={!!m.allowVms} onChange={(v) => perms.mutate({ ...m, allowVms: v })} label={tr("Allow it to copy virtual machines and containers to and from this NAS")} />
                 <Switch checked={!!m.allowNetworks} onChange={(v) => perms.mutate({ ...m, allowNetworks: v })} label={tr("Allow it to create shared virtual networks (VXLAN) on this NAS")} />
+                <Switch checked={!!m.allowActions} onChange={(v) => perms.mutate({ ...m, allowActions: v })} label={tr("Allow it to run the routines and backups of this NAS")} />
               </td>
               <td className="text-right"><Button size="sm" variant="ghost" onClick={() => revoke.mutate(m.id)}>{tr("Remove")}</Button></td>
             </tr>)}

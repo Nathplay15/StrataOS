@@ -6436,5 +6436,15 @@
  "The download queue": "A fila de descarregamentos",
  "The whole queue": "Toda a fila",
  "Video memory": "Memória de vídeo",
- "Apps using the NVIDIA graphics card right now": "Aplicações que estão a usar a placa gráfica NVIDIA neste momento"
+ "Apps using the NVIDIA graphics card right now": "Aplicações que estão a usar a placa gráfica NVIDIA neste momento",
+ "Routines and backups": "Rotinas e backups",
+ "Routines and backups of the fleet": "Rotinas e backups da frota",
+ "Not allowed on this NAS": "Não permitido neste NAS",
+ "(disabled)": "(desativada)",
+ "Running…": "Em curso…",
+ "Allow it to run the routines and backups of this NAS": "Permitir-lhe executar as rotinas e backups deste NAS",
+ "Started on {0} NAS, {1} failed": "Iniciado em {0} NAS, {1} com falha",
+ "Run on all allowed ({0})": "Executar todas ({0})",
+ "Run the routines and backup tasks of your NAS from here. A NAS runs them only if it allows it (on that NAS: Multi-NAS Console → Authorized access).": "Execute daqui as rotinas e backups dos seus NAS. Um NAS só os executa se o permitir (nesse NAS: Consola multi-NAS → Acesso autorizado).",
+ "No routine or backup on any NAS yet: create them on a NAS (Routines, Backups), they appear here.": "Ainda não há nenhuma rotina ou backup em nenhum NAS: crie-as num NAS (Rotinas, Backups), aparecerão aqui."
 }

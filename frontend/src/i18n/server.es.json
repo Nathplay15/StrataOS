@@ -4354,5 +4354,9 @@
  "flux {0} : dossier de téléchargement {1} : {2}": "Feed {0}: carpeta de descargas {1}: {2}",
  "flux {0} : filtre invalide {1} : {2}": "Feed {0}: filtro no válido {1}: {2}",
  "flux {0} : {1}": "Feed {0}: {1}",
- "flux {0} : {1} : {2}": "Feed {0}: {1}: {2}"
+ "flux {0} : {1} : {2}": "Feed {0}: {1}: {2}",
+ "ce NAS n'autorise pas la console à exécuter ses routines et sauvegardes : sur ce NAS, ouvrez Console multi-NAS → Accès autorisé et activez « Lui permettre d'exécuter les routines et sauvegardes de ce NAS »": "este NAS no permite a la consola ejecutar sus rutinas y copias de seguridad: en ese NAS, abra Consola multi-NAS → Acceso autorizado y active «Permitirle ejecutar las rutinas y copias de seguridad de este NAS»",
+ "cible invalide : member et id sont requis": "objetivo no válido: se requieren member e id",
+ "Exécution flotte de {0} action(s) sur {1} NAS ({2} en échec)": "Ejecución en flota de {0} acción(es) en {1} NAS ({2} con error)",
+ "cette routine est désactivée": "esta rutina está desactivada"
 }
