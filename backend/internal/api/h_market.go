@@ -224,7 +224,7 @@ func fetchVerified(ctx context.Context, loc market.Location, key string) (*marke
 	// templates fetch their compose files): the stored index and its
 	// checksum, which a pinned source's administrator approves, are those
 	// of the converted catalog, compose files included.
-	conv, err := market.Convert(ctx, f.Index, nil)
+	conv, err := market.ConvertFrom(ctx, f.Index, loc.URL)
 	if err != nil {
 		return nil, nil, nil, err
 	}

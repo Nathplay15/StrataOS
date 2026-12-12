@@ -87,8 +87,22 @@ func Convert(ctx context.Context, b []byte, fetch StackFetcher) ([]byte, error) 
 // StackFetcher downloads the compose file of a stack template.
 type StackFetcher func(ctx context.Context, url string) ([]byte, int, error)
 
-// DefaultStackFetcher is the fetcher of Convert (replaced in tests).
+// DefaultStackFetcher is the fetcher of Convert (replaced in tests): public
+// addresses only, whatever the list names.
 var DefaultStackFetcher StackFetcher = fetchStack
+
+// ConvertFrom is Convert for a list downloaded from source: the compose
+// files it names may be on the LAN only when the list itself is hosted on
+// the LAN (an administrator's mirror). A public list naming a LAN address
+// (https://192.168.1.1/…) gets the public-only fetcher, so it cannot make
+// the NAS probe or read the servers of the LAN.
+func ConvertFrom(ctx context.Context, b []byte, source string) ([]byte, error) {
+	var fetch StackFetcher
+	if u, err := url.Parse(source); err == nil && u.Scheme == "https" && lanHost(ctx, u.Hostname()) {
+		fetch = fetchStackLAN
+	}
+	return Convert(ctx, b, fetch)
+}
 
 // stackClient fetches compose files named by a template: https only, public
 // addresses only (checked on the address connected to, redirects included).
@@ -100,20 +114,35 @@ var lanStackClient = netguard.Client(netguard.Options{Timeout: 30 * time.Second,
 // maxStackFile bounds one compose file of a stack template.
 const maxStackFile = 64 << 10
 
-// fetchStack downloads one compose file with stackClient.
+// fetchStack downloads one compose file with stackClient (public addresses
+// only).
 func fetchStack(ctx context.Context, u string) ([]byte, int, error) {
+	return fetchStackWith(ctx, u, false)
+}
+
+// fetchStackLAN is fetchStack for a list hosted on the LAN: a compose file
+// on a LAN server is fetched with lanStackClient.
+func fetchStackLAN(ctx context.Context, u string) ([]byte, int, error) {
+	return fetchStackWith(ctx, u, true)
+}
+
+func fetchStackWith(ctx context.Context, u string, allowLAN bool) ([]byte, int, error) {
 	pu, err := url.Parse(u)
 	if err != nil {
 		return nil, 0, errors.New("invalid address")
 	}
-	if err := netguard.CheckURLLAN(pu, true, true); err != nil {
+	if err := netguard.CheckURLLAN(pu, true, allowLAN); err != nil {
 		return nil, 0, err
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, pu.String(), nil)
 	if err != nil {
 		return nil, 0, err
 	}
-	resp, err := guardedClient(ctx, pu, stackClient, lanStackClient).Do(req)
+	client := stackClient
+	if allowLAN {
+		client = guardedClient(ctx, pu, stackClient, lanStackClient)
+	}
+	resp, err := client.Do(req)
 	if err != nil {
 		return nil, 0, err
 	}
