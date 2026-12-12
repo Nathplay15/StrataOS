@@ -4354,5 +4354,9 @@
  "flux {0} : dossier de téléchargement {1} : {2}": "Feed {0}: downloadmap {1}: {2}",
  "flux {0} : filtre invalide {1} : {2}": "Feed {0}: ongeldige filter {1}: {2}",
  "flux {0} : {1}": "Feed {0}: {1}",
- "flux {0} : {1} : {2}": "Feed {0}: {1}: {2}"
+ "flux {0} : {1} : {2}": "Feed {0}: {1}: {2}",
+ "ce NAS n'autorise pas la console à exécuter ses routines et sauvegardes : sur ce NAS, ouvrez Console multi-NAS → Accès autorisé et activez « Lui permettre d'exécuter les routines et sauvegardes de ce NAS »": "deze NAS staat de console niet toe zijn routines en back-ups uit te voeren: open op die NAS Multi-NAS-console → Geautoriseerde toegang en zet “Mag de routines en back-ups van deze NAS uitvoeren” aan",
+ "cible invalide : member et id sont requis": "ongeldig doel: member en id zijn vereist",
+ "Exécution flotte de {0} action(s) sur {1} NAS ({2} en échec)": "Vlootuitvoering van {0} actie(s) op {1} NAS ({2} mislukt)",
+ "cette routine est désactivée": "deze routine is uitgeschakeld"
 }

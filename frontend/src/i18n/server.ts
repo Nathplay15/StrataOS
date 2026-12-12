@@ -4443,4 +4443,8 @@ export const serverTexts: [string, string][] = [
   ["flux {0} : filtre invalide {1} : {2}", "feed {0}: invalid filter {1}: {2}"],
   ["flux {0} : {1}", "feed {0}: {1}"],
   ["flux {0} : {1} : {2}", "feed {0}: {1}: {2}"],
+  ["ce NAS n'autorise pas la console à exécuter ses routines et sauvegardes : sur ce NAS, ouvrez Console multi-NAS → Accès autorisé et activez « Lui permettre d'exécuter les routines et sauvegardes de ce NAS »", "this NAS does not allow the console to run its routines and backups: on that NAS, open Multi-NAS Console → Authorized access and turn on “Allow it to run the routines and backups of this NAS”"],
+  ["cible invalide : member et id sont requis", "invalid target: member and id are required"],
+  ["Exécution flotte de {0} action(s) sur {1} NAS ({2} en échec)", "Fleet run of {0} action(s) on {1} NAS ({2} failed)"],
+  ["cette routine est désactivée", "this routine is disabled"],
 ];

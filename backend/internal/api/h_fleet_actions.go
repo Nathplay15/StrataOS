@@ -175,7 +175,7 @@ func (s *Server) fleetActionRoutes() {
 			return nil, err
 		}
 		if len(req.Targets) == 0 || len(req.Targets) > 200 {
-			return nil, badRequest("select at least one target")
+			return nil, badRequest("select at least one NAS")
 		}
 		uniq := make([]string, 0, len(req.Targets))
 		for _, t := range req.Targets {
@@ -183,7 +183,7 @@ func (s *Server) fleetActionRoutes() {
 				return nil, badRequest("invalid kind")
 			}
 			if t.Member == "" || t.ID == "" {
-				return nil, badRequest("invalid target")
+				return nil, badRequest("invalid target: member and id are required")
 			}
 			if !slices.Contains(uniq, t.Member) {
 				uniq = append(uniq, t.Member)

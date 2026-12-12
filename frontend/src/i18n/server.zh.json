@@ -4354,5 +4354,9 @@
  "flux {0} : dossier de téléchargement {1} : {2}": "订阅源 {0}：下载文件夹 {1}：{2}",
  "flux {0} : filtre invalide {1} : {2}": "订阅源 {0}：无效过滤器 {1}：{2}",
  "flux {0} : {1}": "订阅源 {0}：{1}",
- "flux {0} : {1} : {2}": "订阅源 {0}：{1}：{2}"
+ "flux {0} : {1} : {2}": "订阅源 {0}：{1}：{2}",
+ "ce NAS n'autorise pas la console à exécuter ses routines et sauvegardes : sur ce NAS, ouvrez Console multi-NAS → Accès autorisé et activez « Lui permettre d'exécuter les routines et sauvegardes de ce NAS »": "此 NAS 不允许控制台运行其例程和备份：在该 NAS 上打开多 NAS 控制台 → 已授权访问，并启用「允许它运行此 NAS 的例程和备份」",
+ "cible invalide : member et id sont requis": "无效目标：必须提供 member 和 id",
+ "Exécution flotte de {0} action(s) sur {1} NAS ({2} en échec)": "在 {1} 台 NAS 上运行 {0} 个操作，{2} 个失败",
+ "cette routine est désactivée": "此例程已禁用"
 }
