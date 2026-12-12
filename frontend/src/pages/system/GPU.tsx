@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Clapperboard, MonitorPlay, RefreshCw } from "lucide-react";
+import { Clapperboard, Cpu, MonitorPlay, RefreshCw } from "lucide-react";
 import { api, errorDetail } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
 import { useJobs } from "../../lib/jobs";
-import { dateTime } from "../../lib/format";
-import { Badge, Button, Card, Field, Modal, Notice, Select, Switch, useUI } from "../../components/ui";
+import { bytes, dateTime } from "../../lib/format";
+import { Badge, Button, Card, Field, Modal, Notice, Progress, Select, Switch, useUI } from "../../components/ui";
 import { srv, tr } from "../../lib/i18n";
 
 type VA = { driver: string; name: string; decode: string[]; encode: string[]; lowPower?: boolean };
@@ -15,14 +15,17 @@ type GPUView = {
   hints: { level: string; text: string }[];
 };
 type AppSettings = { method: "" | "qsv" | "vaapi"; device?: string; decode: string[]; hevc: boolean; lowPower?: boolean };
+type CardUsage = { node: string; util: number; vramUsed?: number; vramTotal?: number; nvidia?: boolean };
+type GPUProc = { container: string; stack?: string; memMiB: number };
 export type GPUData = {
   gpus: GPUView[]; settings: { accel?: string; device?: string; apps?: string[] };
   status: { encoder: string; device?: string; disabled?: boolean; gpuStreams: number; cpuStreams: number; fallbacks: number; lastReason?: string; lastAt?: string };
   ffmpeg: boolean; vainfo: boolean; nonFree: boolean; renderGroup: boolean;
   apps: { stack: string; app: string; enabled: boolean }[]; appSettings: AppSettings;
+  usage?: CardUsage[]; gpuProcs?: GPUProc[];
 };
 
-export const useGPU = () => useQuery({ queryKey: ["gpu"], queryFn: () => api.get<GPUData>("/api/hardware/gpu") });
+export const useGPU = () => useQuery({ queryKey: ["gpu"], queryFn: () => api.get<GPUData>("/api/hardware/gpu"), refetchInterval: 5000 });
 
 const vendorName = (v: string) => ({ intel: "Intel", amd: "AMD", nvidia: "NVIDIA" }[v] ?? tr("Other"));
 
@@ -50,6 +53,18 @@ export function GPUCard() {
               {g.nvenc && <Badge tone="ok" dot>NVENC</Badge>}
               {st.device === g.node && st.encoder && <Badge tone="accent">{tr("Used by the NAS")}</Badge>}
             </div>
+            {(() => {
+              const u = data.usage?.find((x) => x.node === g.node);
+              if (!u || u.util < 0) return null;
+              return (
+                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span className="text-muted">{tr("Usage")}</span>
+                  <Progress value={u.util} className="w-40" tone={u.util > 90 ? "warn" : "accent"} />
+                  <span className="mono text-[11.5px]">{u.util}%</span>
+                  {u.vramTotal ? <span className="text-muted text-[11.5px]">{tr("Video memory")}: {bytes(u.vramUsed ?? 0)} / {bytes(u.vramTotal)}</span> : null}
+                </div>
+              );
+            })()}
             {g.va && <div className="mt-2 grid gap-1 sm:grid-cols-2">
               <div><span className="text-muted">{tr("Decodes")}: </span>{g.va.decode.join(", ") || "—"}</div>
               <div><span className="text-muted">{tr("Encodes")}: </span>{g.va.encode.join(", ") || "—"}{g.va.lowPower && <span className="text-muted"> ({tr("low-power engine")})</span>}</div>
@@ -85,6 +100,15 @@ export function GPUCard() {
         {data.apps.length > 0 && <div className="border-t border-line pt-4">
           <div className="mb-2 flex items-center gap-2 font-semibold"><Clapperboard size={14} />{tr("Media server apps")}</div>
           {data.apps.map((a) => <div key={a.stack} className="flex items-center justify-between gap-2"><span>{a.stack}</span><AppGPUButton stack={a.stack} /></div>)}
+        </div>}
+        {data.gpuProcs && data.gpuProcs.length > 0 && <div className="border-t border-line pt-4">
+          <div className="mb-2 flex items-center gap-2 font-semibold"><Cpu size={14} />{tr("Apps using the NVIDIA graphics card right now")}</div>
+          {data.gpuProcs.map((p, i) => (
+            <div key={i} className="flex items-center justify-between gap-2">
+              <span>{p.stack && <span className="text-muted">{p.stack} · </span>}{p.container}</span>
+              <span className="mono text-[12px] text-muted">{tr("Video memory")}: {bytes(p.memMiB * 1024 * 1024)}</span>
+            </div>
+          ))}
         </div>}
       </div>
     </Card>

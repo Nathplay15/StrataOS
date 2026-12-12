@@ -6434,5 +6434,7 @@
  "Set a speed limit (KiB/s)…": "Snelheidslimiet instellen (KiB/s)…",
  "Start, stop or restart a VM or a container, or pause/resume/limit the download queue": "Een VM of container starten, stoppen of herstarten, of de downloadwachtrij pauzeren/hervatten/limiteren",
  "The download queue": "De downloadwachtrij",
- "The whole queue": "De hele wachtrij"
+ "The whole queue": "De hele wachtrij",
+ "Video memory": "Videogeheugen",
+ "Apps using the NVIDIA graphics card right now": "Apps die nu de NVIDIA-grafische kaart gebruiken"
 }
