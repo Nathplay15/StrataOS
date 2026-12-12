@@ -244,11 +244,13 @@ Done in 0.17.2 (ticked).
 
 ## 0.18 — features the other NAS OSes have, and the rest of the promises
 
+Done in 0.18.0 (ticked); the items left unticked come in a later 0.18.x.
+
 From the comparison with Umbrel, TrueNAS, TerraMaster TOS, Synology DSM and ZimaOS, plus what 0.16/0.17 promised and did not finish:
 
 ### What the other NAS OSes have and StrataOS does not (yet)
 
-- [ ] **Cloud folders mounted as local folders** (rclone): S3, WebDAV, any remote — `/srv/strata/<name>`, shareable. *(PR #102 ready.)*
+- [x] **Cloud folders mounted as local folders** (rclone): S3, WebDAV, any remote — `/srv/strata/<name>`, shareable (0.18, PR #102).
 - [ ] **Backup agent for client computers** (Windows/macOS/Linux push to the NAS, scheduled, file-level restore), like Synology Active Backup for Business / TOS Centralized Backup.
 - [x] **Integrated download manager** (HTTP/FTP/BitTorrent/magnet/.torrent, optional yt-dlp for video pages; queue with pause/resume/remove, global + night speed limits, watched RSS/Atom feeds with a title filter, scheduled pause/resume/limit actions), like Download Station. aria2 runs on the NAS as a component, its RPC API on the loopback interface only with a 0600 secret (0.18, PR #121).
 - [ ] **SaaS backup** (Microsoft 365, Google Workspace), like Active Backup for M365.
@@ -256,7 +258,7 @@ From the comparison with Umbrel, TrueNAS, TerraMaster TOS, Synology DSM and Zima
 - [ ] **File locking and advanced collaboration** on shares (Synology Drive file locking, shared labels).
 - [ ] **Cloud tiering**: a dataset folder automatically offloaded to S3 (DSM 7.3 data tiering).
 - [ ] **Mail server** as a first-class component (not only an app-store container).
-- [ ] **Windows ACL editor** in the file manager (getfacl/setfacl, per user/group, validated).
+- [x] **Windows ACL editor** in the file manager (getfacl/setfacl, per user/group, validated) (0.18, PR #103).
 - [ ] **Spotlight search from macOS** (SMB spotlight), and universal search of file contents everywhere.
 - [ ] **GPU per app with VRAM tracking** (attach /dev/dri to any app, show usage per app), like Umbrel's Live Usage.
 
