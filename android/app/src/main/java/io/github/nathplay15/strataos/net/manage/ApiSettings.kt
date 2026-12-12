@@ -55,6 +55,8 @@ fun Api.setUpdateChannel(channel: String): NasJob? {
     val notifyEmail: String = "", val smtpHost: String = "", val telegramToken: String = "", val telegramChatId: String = "",
     val ntfyUrl: String = "", val webhookUrl: String = "", val notifyChannels: NotifyChannels = NotifyChannels(),
     val quietHours: QuietHours = QuietHours(), val monthlyReport: Boolean = false,
+    /** Reminder of a problem that stays (NAS 0.17.1): -1 never, 0 every week, 1 every day, 30 every month; null: older NAS. */
+    val alertRemindDays: Int? = null,
 )
 @Serializable data class TestNotification(val sent: List<String> = emptyList())
 
@@ -65,13 +67,13 @@ fun Api.notifySettings(): NotifySettings = call(get("/api/settings"), NotifySett
  * setting: the current ones are sent back as they came (secrets masked, which
  * the NAS keeps) with only these fields replaced.
  */
-fun Api.saveNotifySettings(channels: NotifyChannels, quiet: QuietHours, monthlyReport: Boolean) {
+fun Api.saveNotifySettings(channels: NotifyChannels, quiet: QuietHours, monthlyReport: Boolean, remindDays: Int? = null) {
     val cur = call(get("/api/settings"), JsonObject.serializer())
     val body = mergeJson(cur, mapOf(
         "notifyChannels" to json.encodeToJsonElement(NotifyChannels.serializer(), channels),
         "quietHours" to json.encodeToJsonElement(QuietHours.serializer(), quiet),
         "monthlyReport" to kotlinx.serialization.json.JsonPrimitive(monthlyReport),
-    ))
+    ) + (if (remindDays != null) mapOf("alertRemindDays" to kotlinx.serialization.json.JsonPrimitive(remindDays)) else emptyMap()))
     call(send("PUT", "/api/settings", body.toString()), okSer)
 }
 

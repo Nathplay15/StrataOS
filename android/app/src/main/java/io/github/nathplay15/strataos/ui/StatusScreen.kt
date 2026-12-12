@@ -17,6 +17,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Warning
@@ -26,8 +28,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
@@ -53,6 +59,9 @@ fun LevelIcon(level: String, modifier: Modifier = Modifier) = when (level) {
 @Composable
 fun StatusScreen(onBack: (() -> Unit)? = null) {
     val admin = Graph.prefs.server?.isAdmin == true
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val res = androidx.compose.ui.platform.LocalResources.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     val loader = rememberLoad(Unit) {
         val api = api()
         Status(api.systemInfo(), api.overview(), if (admin) api.events(0) else null)
@@ -80,7 +89,29 @@ fun StatusScreen(onBack: (() -> Unit)? = null) {
                         Icon(Icons.Default.CheckCircle, null, tint = Tone.OK.color())
                         Text(stringResource(R.string.status_all_good), Modifier.padding(start = 10.dp))
                     }
-                    alerts.forEach { a -> Row(verticalAlignment = Alignment.CenterVertically) { LevelIcon(a.level); Text(a.message, Modifier.padding(start = 10.dp)) } }
+                    alerts.forEach { a ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            LevelIcon(a.level)
+                            Text(a.message, Modifier.padding(start = 10.dp).weight(1f))
+                            if (a.known) Chip(stringResource(R.string.al_known), Tone.NEUTRAL)
+                        }
+                        // "I know, stop reminding me" (administrators, NAS 0.17.1: the alerts carry an id).
+                        if (admin && a.id.isNotEmpty()) TextButton(onClick = {
+                            scope.launch {
+                                try {
+                                    withContext(Dispatchers.IO) { api().setAlertKnown(a.id, !a.known) }
+                                    toast(ctx, res.getString(if (a.known) R.string.al_reminders_on else R.string.al_reminders_off))
+                                    loader.reload()
+                                } catch (e: Exception) {
+                                    if (e is kotlinx.coroutines.CancellationException) throw e
+                                    toast(ctx, errorText(ctx, e))
+                                }
+                            }
+                        }, modifier = Modifier.padding(start = 24.dp)) {
+                            Icon(if (a.known) Icons.Default.NotificationsActive else Icons.Default.NotificationsOff, null, Modifier.size(18.dp))
+                            Text(stringResource(if (a.known) R.string.al_remind_again else R.string.al_stop_reminding), Modifier.padding(start = 6.dp))
+                        }
+                    }
                 }
                 if (st.overview.volumes.isNotEmpty()) SectionCard(stringResource(R.string.status_storage)) {
                     st.overview.volumes.forEachIndexed { i, v ->

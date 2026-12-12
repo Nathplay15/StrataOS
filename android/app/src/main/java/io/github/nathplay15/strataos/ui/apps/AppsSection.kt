@@ -99,7 +99,7 @@ fun AppsSection(back: () -> Unit) {
     val updates = rememberLoad(tick) { runCatching { api().dockerUpdates() }.getOrDefault(DockerUpdates()) }
     // The check runs on the NAS: follow it while it runs.
     LaunchedEffect(updates.value?.running) { if (updates.value?.running == true) { delay(3000); tick++ } }
-    val tabs = listOf(R.string.a_app_center, R.string.a_containers, R.string.a_stacks, R.string.a_images).map { stringResource(it) }
+    val tabs = listOf(R.string.a_app_center, R.string.st_tab, R.string.a_containers, R.string.a_stacks, R.string.a_images).map { stringResource(it) }
     SectionScaffold(stringResource(R.string.a_applications), back, actions = { RefreshAction { info.reload(); tick++ } }, tabs = tabs, tab = tab, onTab = { tab = it }) { m ->
         Box(m) {
             when (val s = info.state) {
@@ -109,8 +109,9 @@ fun AppsSection(back: () -> Unit) {
                     val refreshUpdates: () -> Unit = { tick++ }
                     when (tab) {
                         0 -> AppCenter(u, refreshUpdates)
-                        1 -> ContainersTab(u, refreshUpdates)
-                        2 -> StacksTab(u, refreshUpdates)
+                        1 -> StoresTab()
+                        2 -> ContainersTab(u, refreshUpdates)
+                        3 -> StacksTab(u, refreshUpdates)
                         else -> ImagesTab()
                     }
                 }
@@ -280,7 +281,7 @@ private fun AppDetail(a: CatalogApp, c: AppCatalog, stack: String?, u: DockerUpd
 }
 
 @Composable
-private fun UninstallDialog(stack: String, name: String, act: Actions, onDismiss: () -> Unit, done: () -> Unit) {
+internal fun UninstallDialog(stack: String, name: String, act: Actions, onDismiss: () -> Unit, done: () -> Unit) {
     val ctx = LocalContext.current
     val res = androidx.compose.ui.platform.LocalResources.current
     val plan: Load<io.github.nathplay15.strataos.net.AppPlan> = rememberLoad(stack) { api().uninstallPlan(stack) }
