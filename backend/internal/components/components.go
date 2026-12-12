@@ -11,6 +11,8 @@ import (
 	"slices"
 	"sort"
 	"strings"
+
+	"strataos/internal/sys"
 )
 
 // Component is an optional component that can be uninstalled.
@@ -144,6 +146,87 @@ var All = []Component{
 	{ID: "ocr", Name: "Text recognition (OCR)",
 		Packages: []string{"tesseract-ocr", "tesseract-ocr-eng", "tesseract-ocr-fra", "poppler-utils"},
 		Caches:   []string{"/var/lib/strata/fulltext/ocr"}},
+}
+
+// TV are the components of the TV home screen whose packages StrataOS can
+// update on their own (Kodi, RetroArch, Android/Waydroid), apart from the
+// system updates.
+var TV = []string{"kodi", "retroarch", "android"}
+
+// PkgUpdate is one package APT has a newer candidate for.
+type PkgUpdate struct {
+	Component string `json:"component"`
+	Name      string `json:"name"`
+	Installed string `json:"installed"`
+	Candidate string `json:"candidate"`
+}
+
+// AptCache runs apt-cache policy for one package (a variable for tests).
+var AptCache = func(pkg string) (string, error) { return sys.Run("apt-cache", "policy", pkg) }
+
+// AptUpdate refreshes the APT package lists quietly (a variable for tests).
+var AptUpdate = func() error {
+	_, err := sys.Run("apt-get", "update", "-qq")
+	return err
+}
+
+// policyVersion reads the Installed and Candidate lines of apt-cache policy.
+func policyVersion(out string) (installed, candidate string) {
+	for _, ln := range strings.Split(out, "\n") {
+		f := strings.TrimSpace(ln)
+		if strings.HasPrefix(f, "Installed:") {
+			installed = strings.TrimSpace(strings.TrimPrefix(f, "Installed:"))
+		}
+		if strings.HasPrefix(f, "Candidate:") {
+			candidate = strings.TrimSpace(strings.TrimPrefix(f, "Candidate:"))
+		}
+	}
+	return installed, candidate
+}
+
+// TVUpdates lists the packages of the installed TV components that APT has a
+// newer candidate for, and the installed TV components themselves.
+func TVUpdates() (updates []PkgUpdate, installed []string, err error) {
+	for _, id := range TV {
+		c := Find(id)
+		if c == nil {
+			continue
+		}
+		compInstalled := false
+		for _, pkg := range c.Packages {
+			out, aerr := AptCache(pkg)
+			if aerr != nil {
+				return nil, nil, aerr
+			}
+			inst, cand := policyVersion(out)
+			if inst == "(none)" || inst == "" {
+				continue
+			}
+			compInstalled = true
+			if cand != "(none)" && cand != "" && cand != inst {
+				updates = append(updates, PkgUpdate{Component: id, Name: pkg, Installed: inst, Candidate: cand})
+			}
+		}
+		if compInstalled {
+			installed = append(installed, id)
+		}
+	}
+	sort.Slice(updates, func(i, j int) bool { return updates[i].Name < updates[j].Name })
+	return updates, installed, nil
+}
+
+// TVPackageNames is every package name of the TV components, used to
+// validate what may be installed (never a free-form name).
+func TVPackageNames() map[string]string {
+	out := map[string]string{}
+	for _, id := range TV {
+		if c := Find(id); c != nil {
+			for _, p := range c.Packages {
+				out[p] = id
+			}
+		}
+	}
+	return out
 }
 
 // Find returns the component with this id.

@@ -214,6 +214,10 @@ interface TvAppsAdmin {
     auto: boolean; version: number; source: string; updated?: string; checked?: string; error: string; apps: number;
     widevine: { checked?: string; latest: string; updated?: string; error: string };
   };
+  components: {
+    checked?: string; error: string; auto: boolean;
+    updates: { component: string; name: string; installed: string; candidate: string }[];
+  };
   android: { enabled: boolean; checks: WaydroidCheck[]; ready: boolean; hardware: boolean; refusal: string; apps: { name: string; package: string }[] };
 }
 type RowEntry = { id: string; hidden: string[]; server: string };
@@ -246,6 +250,9 @@ export function TvAppsCard() {
   const unWidevine = useAction(() => api.del("/api/system/hdmi/widevine"), { success: tr("Protected video removed"), onDone: done });
   const queue = useAction(() => api.post("/api/system/hdmi/android/apk", { path: apk }), { success: tr("The app will be installed the next time Android starts on the TV"), onDone: () => setApk("") });
   const auto = useAction((on: boolean) => api.put("/api/system/hdmi/apps", { autoUpdate: on }), { onDone: done });
+  const compCheck = useAction(() => api.post("/api/system/hdmi/components/check"), { onDone: done });
+  const compUpdate = useAction(() => api.post("/api/system/hdmi/components/update", {}), { success: tr("The TV components are being updated (see the task)"), onDone: done });
+  const autoComp = useAction((on: boolean) => api.put("/api/system/hdmi/apps", { autoComponents: on }), { onDone: done });
   const check = useAction(() => api.post<{ updated: boolean; added: number; error: string; apps: number }>("/api/tv/apps/check"), {
     success: (r) => r.error ? srv(r.error) : r.updated ? trn(r.added, "The list of apps was updated: {0} new app.", "The list of apps was updated: {0} new apps.", r.added) : tr("The list of apps is up to date ({0} apps).", r.apps),
     onDone: done,
@@ -340,7 +347,25 @@ export function TvAppsCard() {
             <Button size="sm" loading={check.isPending} onClick={() => check.mutate()}>{tr("Check for new apps")}</Button>
           </div>
           {d.updates.error && <Notice tone="warn">{srv(d.updates.error)}</Notice>}
-          <p className="text-[12px] text-muted">{tr("The apps stay up to date by themselves: web services are always their latest version; Kodi, RetroArch and Android are Debian packages updated with the system updates (Updates page); media servers installed from the NAS Store update with the Store.")}</p>
+          <p className="text-[12px] text-muted">{tr("The apps stay up to date by themselves: web services are always their latest version; media servers installed from the NAS Store update with the Store.")}</p>
+          <div className="mt-2 space-y-2 border-t border-line pt-2">
+            <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
+              <span className="text-muted">{tr("TV components (Kodi, RetroArch, Android):")}</span>
+              {(d.components.updates ?? []).length === 0
+                ? <span className="text-muted">{tr("up to date")}</span>
+                : d.components.updates.map((u) => (
+                  <Badge key={u.name} tone="warn">{u.component === "android" ? "Android" : u.component === "kodi" ? "Kodi" : "RetroArch"} {tr("{0} → {1}", u.installed, u.candidate)}</Badge>
+                ))}
+              {d.components.checked && <span className="text-muted">· {tr("last check {0}", dateTime(d.components.checked))}</span>}
+              <div className="flex-1" />
+              <Button size="sm" variant="ghost" loading={compCheck.isPending} onClick={() => compCheck.mutate()}>{tr("Check now")}</Button>
+              {(d.components.updates ?? []).length > 0 && <Button size="sm" loading={compUpdate.isPending} onClick={() => compUpdate.mutate()}>{tr("Update now")}</Button>}
+            </div>
+            {d.components.error && <Notice tone="warn">{srv(d.components.error)}</Notice>}
+            <Switch checked={d.components.auto} disabled={autoComp.isPending} onChange={(v) => autoComp.mutate(v)}
+              label={tr("Update the TV components automatically")}
+              hint={tr("Every day the NAS asks APT for newer packages of Kodi, RetroArch and Android (the Debian packages of the TV apps) and installs them by itself; they are also updated with the system updates (Updates page).")} />
+          </div>
         </div>
         {!d.xdotool && <InstallTools text={tr("The TV remote drives the apps once the TV remote and accessories component is installed (small download).")} />}
 

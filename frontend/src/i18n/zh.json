@@ -6260,5 +6260,13 @@
  "You asked not to be reminded: you will be notified again only if it gets worse.": "您已要求不再提醒：只有在情况恶化时才会再次通知您。",
  "ZimaOS and CasaOS store": "ZimaOS 和 CasaOS 商店",
  "ZimaOS store": "ZimaOS 商店",
- "{0} apps of this store cannot be installed on StrataOS: see why": "此商店有 {0} 个应用无法安装到 StrataOS：查看原因"
+ "{0} apps of this store cannot be installed on StrataOS: see why": "此商店有 {0} 个应用无法安装到 StrataOS：查看原因",
+ "Every day the NAS asks APT for newer packages of Kodi, RetroArch and Android (the Debian packages of the TV apps) and installs them by itself; they are also updated with the system updates (Updates page).": "每天，NAS 会向 APT 询问 Kodi、RetroArch 和 Android 的较新软件包（电视应用的 Debian 软件包）并自动安装；它们也会随系统更新一并更新（更新页面）。",
+ "TV components (Kodi, RetroArch, Android):": "电视组件（Kodi、RetroArch、Android）：",
+ "The TV components are being updated (see the task)": "电视组件正在更新（请查看任务）",
+ "The apps stay up to date by themselves: web services are always their latest version; media servers installed from the NAS Store update with the Store.": "应用会自行保持最新：网络服务始终是最新版本；从 NAS 商店安装的媒体服务器随商店一起更新。",
+ "Update now": "立即更新",
+ "Update the TV components automatically": "自动更新电视组件",
+ "up to date": "已是最新",
+ "{0} → {1}": "{0} → {1}"
 }

@@ -31,6 +31,9 @@ type HDMIApps struct {
 	// NoCatalogUpdate: the list of apps is not updated automatically (it is
 	// by default, from the StrataOS website, signed).
 	NoCatalogUpdate bool `json:"noCatalogUpdate,omitempty"`
+	// AutoComponents: Kodi, RetroArch and Android (the TV components)
+	// are updated by themselves when APT has newer packages.
+	AutoComponents bool `json:"autoComponents,omitempty"`
 }
 
 // HDMIApp is one app of the row, in order.
