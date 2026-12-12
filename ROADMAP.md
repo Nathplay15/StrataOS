@@ -218,8 +218,8 @@ Done in 0.17.0 (ticked); the items left unticked come in a later 0.17.x.
 
 ### Assistant
 
-- [ ] **Limits per account.** Tokens or cost per user and per month.
-- [ ] **Memory.** What the assistant learns about the NAS, visible and erasable by its owner.
+- [x] **Limits per account.** Tokens per user and per month (0.18, PR #114): default quota plus per-account overrides, enforced with a 429 on every chat turn, usage shown in the Memory panel.
+- [x] **Memory.** What the assistant learns about each account, visible, editable and erasable by its owner (0.18, PR #114), injected in the system prompt and savable by the model through `memory_remember` after confirmation.
 
 ### Video surveillance
 
@@ -264,7 +264,7 @@ From the comparison with Umbrel, TrueNAS, TerraMaster TOS, Synology DSM and Zima
 
 - [ ] **WiFi access point** (hostapd) on an isolated guest network, optional captive portal.
 - [ ] **WiFi, more.** Several saved networks with priorities, and WPA3.
-- [ ] **Assistant limits per account** (tokens or cost per user and per month) and **memory** (visible, erasable).
+- [x] **Assistant limits per account** (tokens per account and per month, enforced on every chat turn with a 429 when reached; usage shown in the Memory panel of the assistant page; per-account overrides in Settings) and **memory** (visible, editable and erasable by its owner, injected in the system prompt, saved by the model through the `memory_remember` tool after the user's confirmation, also exposed to AI clients over MCP).
 - [ ] **Real local detection** in video surveillance (people and vehicles, model installed from the interface), then faces, 100 % local.
 - [ ] **Desktop app on Tauri 3** once stable: newer GTK bindings, and the patched vendored glib removed.
 - [ ] **The web app at the level of the Android app** on iPhone and iPad (no native iOS app: it needs a paid Apple developer account).

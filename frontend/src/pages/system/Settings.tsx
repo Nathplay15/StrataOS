@@ -4,7 +4,7 @@ import { Activity, Bell, Bot, Captions, Clock, Download, Gauge, Settings as Cog,
 import { SpeechToTextCard } from "../../components/SpeechToText";
 import { api } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
-import type { Me, NotifyChannel, NotifyChannelId, NotifyLevel, Settings, SystemInfo } from "../../lib/types";
+import type { Me, NotifyChannel, NotifyChannelId, NotifyLevel, Settings, SystemInfo, User } from "../../lib/types";
 import { AdvancedFeaturesCard } from "../../components/AdvancedFeatures";
 import { Badge, Button, Card, ErrorBox, Field, Input, Modal, Notice, PageHeader, Select, Spinner, Switch, Tabs, useUI } from "../../components/ui";
 import { tr, locale, languages } from "../../lib/i18n";
@@ -191,6 +191,7 @@ export default function SettingsPage({ me }: { me?: Me }) {
   const info = useQuery({ queryKey: ["sysinfo"], queryFn: () => api.get<SystemInfo>("/api/system/info") });
   const tz = useQuery({ queryKey: ["timezones"], queryFn: () => api.get<string[]>("/api/system/timezones"), staleTime: Infinity });
   const comps = useQuery({ queryKey: ["components"], queryFn: () => api.get<Record<string, boolean>>("/api/system/components") });
+  const users = useQuery({ queryKey: ["users"], queryFn: () => api.get<User[]>("/api/users"), enabled: me?.role === "admin" });
   const [s, setS] = useState<Settings | null>(null);
   // An assistant provider is ready (api/h_uilevel.go).
   const assistantReady = useUILevel(me).assistant;
@@ -349,6 +350,36 @@ export default function SettingsPage({ me }: { me?: Me }) {
             </SetupGuide>
             <p className="mt-3 text-[12.5px] text-muted">{tr("The assistant answers questions about this NAS in the interface. It only sees what the signed-in user can, and every modifying action requires an explicit confirmation.")}</p>
             <p className="mt-3 text-[12.5px] text-muted">{tr("Local models need no key. The provider and the model can also be chosen for each conversation on the assistant page.")}</p>
+            {me?.role === "admin" && (
+              <div className="mt-5 border-t border-line pt-4">
+                <div className="text-[13px] font-medium">{tr("Monthly token quota")}</div>
+                <p className="mt-1 text-[12.5px] text-muted">{tr("How many tokens the assistant may use per account and per month. 0 = unlimited. Each account's usage is shown in its Memory panel on the assistant page.")}</p>
+                <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                  <Field label={tr("Default quota (all accounts)")} hint={tr("Tokens per account and per month; 0 = unlimited")}>
+                    <Input type="number" min={0} step={1000} value={s.assistantQuotaDefault ?? 0}
+                      onChange={(e) => set("assistantQuotaDefault", Math.max(0, parseInt(e.target.value, 10) || 0))} />
+                  </Field>
+                  <Field label={tr("Per-account overrides")} hint={tr("Empty = the default quota; 0 = unlimited for this account")}>
+                    <div className="max-h-40 space-y-1.5 overflow-y-auto pr-1">
+                      {(users.data ?? []).map((u) => (
+                        <div key={u.username} className="flex items-center gap-2">
+                          <span className="flex-1 truncate text-[12.5px]">{u.username}</span>
+                          <Input type="number" min={0} step={1000} className="!w-28" aria-label={tr("Quota for {0}", u.username)}
+                            value={s.assistantQuotas?.[u.username] ?? ""}
+                            onChange={(e) => {
+                              const raw = e.target.value;
+                              const q = s.assistantQuotas ?? {};
+                              if (raw === "") { const rest = { ...q }; delete rest[u.username]; set("assistantQuotas", rest); }
+                              else set("assistantQuotas", { ...q, [u.username]: Math.max(0, parseInt(raw, 10) || 0) });
+                            }} />
+                        </div>
+                      ))}
+                      {!users.data?.length && <span className="text-[12px] text-muted">{tr("No account yet")}</span>}
+                    </div>
+                  </Field>
+                </div>
+              </div>
+            )}
           </Card>
           <Card id="settings-subtitles" title={<span className="flex items-center gap-2"><Captions size={16} /> {" "}{tr("Subtitles (OpenSubtitles)")}</span>}>
             <SetupGuide configured={!!data?.osApiKey} benefit={tr("Finds subtitles for your films in your language: a Fetch subtitles button in the video player.")} steps={[

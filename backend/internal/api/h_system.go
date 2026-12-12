@@ -362,6 +362,18 @@ func (s *Server) systemRoutes() {
 		if err := validNotifyPrefs(req); err != nil {
 			return nil, err
 		}
+		// Assistant quotas: non-negative, per existing account.
+		if req.AssistantQuotaDefault < 0 {
+			return nil, badRequest("the default assistant quota cannot be negative (0 = unlimited)")
+		}
+		for u, q := range req.AssistantQuotas {
+			if q < 0 {
+				return nil, badRequest("an assistant quota cannot be negative (0 = unlimited)")
+			}
+			if _, err := s.usersExist([]string{u}); err != nil {
+				return nil, err
+			}
+		}
 		smtpAddr := ""
 		if req.SMTPHost != "" && req.SMTPSecurity != "none" {
 			smtpAddr = smtpAddress(req.SMTPHost, req.SMTPPort, req.SMTPSecurity)
