@@ -6462,5 +6462,7 @@
  "Import started as a job — watch it in Jobs": "Import gestart als taak — volg deze bij Taken",
  "Users CSV": "Gebruikers-CSV",
  "Import users and shared folders (Synology DSM, TrueNAS)": "Gebruikers en gedeelde mappen importeren (Synology DSM, TrueNAS)",
- "Load a file…": "Bestand laden…"
+ "Load a file…": "Bestand laden…",
+ "Install StrataOS on this device: the dashboard then opens like an app, with its icon, even without network for the interface.": "Installeer StrataOS op dit apparaat: het dashboard opent dan als een app, met eigen pictogram, ook zonder netwerk voor de interface.",
+ "Add StrataOS to your home screen: Share button, then “Add to Home Screen”.": "Zet StrataOS op uw beginscherm: deelknop, dan “Zet op beginscherm”."
 }

@@ -6462,5 +6462,7 @@
  "Import started as a job — watch it in Jobs": "导入已作为任务启动 — 请在“任务”中查看",
  "Users CSV": "用户 CSV",
  "Import users and shared folders (Synology DSM, TrueNAS)": "导入用户和共享文件夹（Synology DSM、TrueNAS）",
- "Load a file…": "加载文件…"
+ "Load a file…": "加载文件…",
+ "Install StrataOS on this device: the dashboard then opens like an app, with its icon, even without network for the interface.": "在此设备上安装 StrataOS：控制面板将像应用一样打开，带有图标，即使没有网络也能显示界面。",
+ "Add StrataOS to your home screen: Share button, then “Add to Home Screen”.": "将 StrataOS 添加到主屏幕：點擊分享按鈕，然後選擇「添加到主屏幕」。"
 }

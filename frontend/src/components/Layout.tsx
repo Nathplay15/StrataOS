@@ -31,6 +31,7 @@ import { useAccountDialog } from "../lib/intent";
 import { useAccent } from "../lib/appearance";
 import { assistantShown, shown, useUILevel, type Leveled } from "../lib/uilevel";
 import { AdvancedBanner, AdvancedSwitchItem } from "./AdvancedFeatures";
+import { InstallBanner } from "./InstallBanner";
 
 type NavItem = Leveled & { to: string; label: string; icon: ReactNode; admin?: boolean };
 
@@ -387,6 +388,7 @@ export function Layout({ me }: { me: Me }) {
         </header>
         <main className="flex-1 overflow-y-auto">
           <div className="mx-auto max-w-[1400px] px-4 py-6 sm:px-6 lg:px-8">
+            <InstallBanner />
             <div key={loc.pathname} className="shell-page">{hiddenPage && <AdvancedBanner me={me} />}<PageBoundary><Outlet /></PageBoundary></div>
             <div className="shell-tab-space lg:hidden" aria-hidden />
           </div>
