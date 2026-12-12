@@ -4307,5 +4307,10 @@
  "le service de mise à jour de Google n'a pas de Widevine pour cette version du navigateur ; mettez à jour le navigateur du kiosk": "Googles Updatedienst hat kein Widevine für diese Browserversion; aktualisieren Sie den Kiosk-Browser",
  "Mise à jour des composants TV": "TV-Komponenten aktualisieren",
  "pas un paquet de composant TV : {0}": "kein TV-Komponentenpaket: {0}",
- "rien à mettre à jour": "nichts zu aktualisieren"
+ "rien à mettre à jour": "nichts zu aktualisieren",
+ "accès en lecture seule à ce dossier": "nur Lesezugriff auf diesen Ordner",
+ "fichier ou dossier introuvable": "Datei oder Ordner nicht gefunden",
+ "impossible de définir une ACL sur un lien symbolique": "Auf einem symbolischen Link kann keine ACL gesetzt werden",
+ "les outils acl (getfacl/setfacl) ne sont pas installés sur ce NAS": "Die ACL-Werkzeuge (getfacl/setfacl) sind auf diesem NAS nicht installiert",
+ "ACL modifiée sur {0}": "ACL geändert für {0}"
 }

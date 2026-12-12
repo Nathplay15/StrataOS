@@ -239,6 +239,7 @@ var inlineTypes = map[string]string{
 }
 
 func (s *Server) fileRoutes() {
+	s.aclRoutes()
 	s.user("GET /api/files", func(r *http.Request) (any, error) {
 		t, err := s.locate(r, r.URL.Query().Get("path"))
 		if err != nil {

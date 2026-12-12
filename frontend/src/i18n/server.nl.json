@@ -4307,5 +4307,10 @@
  "le service de mise à jour de Google n'a pas de Widevine pour cette version du navigateur ; mettez à jour le navigateur du kiosk": "de updateservice van Google heeft geen Widevine voor deze browserversie; werk de kioskbrowser bij",
  "Mise à jour des composants TV": "TV-componenten bijwerken",
  "pas un paquet de composant TV : {0}": "geen tv-componentpakket: {0}",
- "rien à mettre à jour": "niets bij te werken"
+ "rien à mettre à jour": "niets bij te werken",
+ "accès en lecture seule à ce dossier": "alleen-lezen toegang tot deze map",
+ "fichier ou dossier introuvable": "bestand of map niet gevonden",
+ "impossible de définir une ACL sur un lien symbolique": "er kan geen ACL worden ingesteld op een symbolische koppeling",
+ "les outils acl (getfacl/setfacl) ne sont pas installés sur ce NAS": "de acl-tools (getfacl/setfacl) zijn niet op deze NAS geïnstalleerd",
+ "ACL modifiée sur {0}": "ACL gewijzigd op {0}"
 }

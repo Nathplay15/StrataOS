@@ -6269,5 +6269,17 @@
  "up to date": "actualizado",
  "{0} → {1}": "{0} → {1}",
  "The HDMI menu runs in its own kiosk browser on a private display: one click installs them (chromium and Xorg). Until then, a TV plugged into the NAS shows the console screen — address, QR code, health — instead of the menu.": "El menú HDMI se ejecuta en su propio navegador de quiosco en una pantalla privada: un clic los instala (Chromium y Xorg). Hasta entonces, un televisor conectado al NAS muestra la pantalla de consola —dirección, código QR, estado— en lugar del menú.",
- "HDMI kiosk (browser and Xorg)": "Quiosco HDMI (navegador y Xorg)"
+ "HDMI kiosk (browser and Xorg)": "Quiosco HDMI (navegador y Xorg)",
+ "A kiosk browser (chromium or firefox) is required for the HDMI menu.": "Se necesita un navegador en modo kiosco (chromium o firefox) para el menú HDMI.",
+ "ACL saved": "ACL guardada",
+ "Add an entry": "Añadir una entrada",
+ "Advanced (ACL)…": "Avanzado (ACL)…",
+ "Hide advanced (ACL)": "Ocultar avanzado (ACL)",
+ "Mask": "Máscara",
+ "Owning group": "Grupo propietario",
+ "POSIX ACL of this file: named users and groups next to owner, group and other (like Windows permissions). Saved with setfacl, validated on the NAS.": "ACL POSIX de este archivo: usuarios y grupos nombrados junto al propietario, grupo y otros (como los permisos de Windows). Se guarda con setfacl, validado en el NAS.",
+ "Save ACL": "Guardar ACL",
+ "The acl tools (getfacl/setfacl) are not installed on this NAS.": "Las herramientas acl (getfacl/setfacl) no están instaladas en este NAS.",
+ "group name": "nombre del grupo",
+ "user name": "nombre de usuario"
 }

@@ -4307,5 +4307,10 @@
  "le service de mise à jour de Google n'a pas de Widevine pour cette version du navigateur ; mettez à jour le navigateur du kiosk": "Google 的更新服务没有此浏览器版本的 Widevine；请更新信息亭浏览器",
  "Mise à jour des composants TV": "更新电视组件",
  "pas un paquet de composant TV : {0}": "不是电视组件软件包：{0}",
- "rien à mettre à jour": "没有需要更新的内容"
+ "rien à mettre à jour": "没有需要更新的内容",
+ "accès en lecture seule à ce dossier": "对该文件夹只有只读访问权限",
+ "fichier ou dossier introuvable": "找不到文件或文件夹",
+ "impossible de définir une ACL sur un lien symbolique": "无法在符号链接上设置 ACL",
+ "les outils acl (getfacl/setfacl) ne sont pas installés sur ce NAS": "此 NAS 上未安装 acl 工具（getfacl/setfacl）",
+ "ACL modifiée sur {0}": "已更改 {0} 的 ACL"
 }

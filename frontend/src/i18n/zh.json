@@ -6269,5 +6269,17 @@
  "up to date": "已是最新",
  "{0} → {1}": "{0} → {1}",
  "The HDMI menu runs in its own kiosk browser on a private display: one click installs them (chromium and Xorg). Until then, a TV plugged into the NAS shows the console screen — address, QR code, health — instead of the menu.": "HDMI 菜单在自己的 kiosk 浏览器中运行，使用独立屏幕：一键安装（Chromium 和 Xorg）。在此之前，接在 NAS 上的电视显示的是控制台屏幕——地址、二维码、健康状态——而不是菜单。",
- "HDMI kiosk (browser and Xorg)": "HDMI kiosk（浏览器与 Xorg）"
+ "HDMI kiosk (browser and Xorg)": "HDMI kiosk（浏览器与 Xorg）",
+ "A kiosk browser (chromium or firefox) is required for the HDMI menu.": "HDMI 菜单需要 kiosk 浏览器（chromium 或 firefox）。",
+ "ACL saved": "ACL 已保存",
+ "Add an entry": "添加一条",
+ "Advanced (ACL)…": "高级 (ACL)…",
+ "Hide advanced (ACL)": "隐藏高级 (ACL)",
+ "Mask": "掩码",
+ "Owning group": "所属组",
+ "POSIX ACL of this file: named users and groups next to owner, group and other (like Windows permissions). Saved with setfacl, validated on the NAS.": "此文件的 POSIX ACL：命名的用户和组，与所有者、组和其他并列（类似 Windows 权限）。通过 setfacl 保存，并在 NAS 上验证。",
+ "Save ACL": "保存 ACL",
+ "The acl tools (getfacl/setfacl) are not installed on this NAS.": "此 NAS 上未安装 acl 工具（getfacl/setfacl）。",
+ "group name": "组名",
+ "user name": "用户名"
 }
