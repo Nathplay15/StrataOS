@@ -133,6 +133,34 @@ func Standby(ctx context.Context, dev string) error {
 	return err
 }
 
+// VolumeArgs press and release a volume key of the TV's remote (key:
+// volumeup, volumedown or mute); "" when key is not one. The TV passes it
+// to its sound bar or amplifier when one is in use (HDMI ARC).
+func VolumeArgs(dev, key string) [][]string {
+	cmd := map[string]string{"volumeup": "volume-up", "volumedown": "volume-down", "mute": "mute"}[key]
+	if cmd == "" {
+		return nil
+	}
+	return [][]string{
+		{"-d", dev, "--to", "0", "--user-control-pressed", "ui-cmd=" + cmd},
+		{"-d", dev, "--to", "0", "--user-control-released"},
+	}
+}
+
+// Volume sends a volume key to the TV.
+func Volume(ctx context.Context, dev, key string) error {
+	args := VolumeArgs(dev, key)
+	if args == nil {
+		return errors.New("not a volume key")
+	}
+	for _, a := range args {
+		if _, err := run(ctx, a...); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // keys maps the CEC user control codes (CEC 1.4/2.0, "UI command") to the
 // keys of the TV menu (the ones the phone remote sends).
 var keys = map[byte]string{

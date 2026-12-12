@@ -163,3 +163,25 @@ func TestMonitorLongPress(t *testing.T) {
 		t.Errorf("keys %v, want %v", got, want)
 	}
 }
+
+func TestVolume(t *testing.T) {
+	calls := fakeRun(t, "1.0.0.0")
+	if err := Volume(context.Background(), "/dev/cec0", "volumeup"); err != nil {
+		t.Fatal(err)
+	}
+	if err := Volume(context.Background(), "/dev/cec0", "mute"); err != nil {
+		t.Fatal(err)
+	}
+	want := [][]string{
+		{"-d", "/dev/cec0", "--to", "0", "--user-control-pressed", "ui-cmd=volume-up"},
+		{"-d", "/dev/cec0", "--to", "0", "--user-control-released"},
+		{"-d", "/dev/cec0", "--to", "0", "--user-control-pressed", "ui-cmd=mute"},
+		{"-d", "/dev/cec0", "--to", "0", "--user-control-released"},
+	}
+	if !reflect.DeepEqual(*calls, want) {
+		t.Errorf("commands:\n%v\nwant\n%v", *calls, want)
+	}
+	if err := Volume(context.Background(), "/dev/cec0", "up"); err == nil || len(*calls) != 4 {
+		t.Errorf("not a volume key: %v, %d commands", err, len(*calls))
+	}
+}

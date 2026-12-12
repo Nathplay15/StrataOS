@@ -6309,5 +6309,9 @@
  "Save ACL": "Enregistrer l’ACL",
  "The acl tools (getfacl/setfacl) are not installed on this NAS.": "Les outils acl (getfacl/setfacl) ne sont pas installés sur ce NAS.",
  "group name": "nom du groupe",
- "user name": "nom d’utilisateur"
+ "user name": "nom d’utilisateur",
+ "Volume down": "Baisser le son",
+ "Volume up": "Monter le son",
+ "Muted": "Son coupé",
+ "Without HDMI-CEC, the volume keys change the sound of the TV menu, Kodi and Android apps, not the TV's own volume.": "Sans HDMI-CEC, les touches de volume règlent le son du menu TV, de Kodi et des apps Android, pas le volume de la TV elle-même."
 }
