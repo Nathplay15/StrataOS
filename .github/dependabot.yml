@@ -33,8 +33,10 @@ updates:
       - dependency-name: "atk-sys"
       - dependency-name: "tauri"
       - dependency-name: "tauri-build"
-      - dependency-name: "tauri-plugin-global-shortcut"
-      - dependency-name: "tauri-plugin-single-instance"
+      # All tauri plugins move with the tauri crate: a newer plugin (e.g.
+      # tauri-plugin-dialog) can drag gtk-rs 0.19+ into the lock, which leaves
+      # the vendored glib patch unused and breaks the desktop build (PR #116).
+      - dependency-name: "tauri-plugin-*"
       - dependency-name: "wry"
       - dependency-name: "tao"
       - dependency-name: "tray-icon"
