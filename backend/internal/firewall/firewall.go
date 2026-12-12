@@ -97,6 +97,10 @@ func DefaultHost() Host {
 	}}
 }
 
+// LANPrefixes are the private ranges the firewall treats as "lan" (also used
+// by the WiFi access point to isolate its guest network).
+var LANPrefixes = lanPrefixes
+
 // Guest returns the firewall of a guest (zero when it has none).
 func (c Config) Guest(kind, name string) Guest {
 	for _, g := range c.Guests {

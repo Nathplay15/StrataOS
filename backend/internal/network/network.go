@@ -70,6 +70,8 @@ type Config struct {
 	// WiFi: WPA authentication of the wireless links (wifi.go); the IP
 	// configuration of those links stays in Interfaces.
 	WiFi []WiFi `json:"wifi,omitempty"`
+	// AP: the WiFi access point of the NAS (ap.go), on its own subnet.
+	AP *AP `json:"ap,omitempty"`
 }
 
 var (
@@ -374,6 +376,7 @@ type Pending struct {
 	Deadline time.Time `json:"deadline"`
 	Links    []string  `json:"links"`
 	WiFi     []string  `json:"wifi,omitempty"`   // wireless links whose wpa_supplicant follows the change
+	AP       []string  `json:"ap,omitempty"`     // wireless links whose access point follows the change
 	Config   *Config   `json:"config,omitempty"` // configuration being tried
 	// ReadyAt is when the new configuration has been active long enough for a
 	// confirmation to prove anything; earlier confirmations are refused.
@@ -411,7 +414,19 @@ func managedFiles() ([]string, error) {
 			}
 		}
 	}
-	out = append(out, InterfacesF)
+	for _, dir := range []string{APDir, DNSMasqDir} {
+		if m, err := filepath.Glob(filepath.Join(dir, apPrefix+"*.conf")); err == nil {
+			for _, f := range m {
+				if oursAP(f) {
+					out = append(out, f)
+				}
+			}
+		}
+	}
+	if m, err := filepath.Glob(filepath.Join(NetworkdDir, filePrefix+"ap-*.network")); err == nil {
+		out = append(out, m...)
+	}
+	out = append(out, InterfacesF, APSysctl)
 	if fi, err := os.Lstat(ResolvConf); err == nil && fi.Mode().IsRegular() {
 		out = append(out, ResolvConf)
 	}
@@ -460,7 +475,7 @@ func restore() error {
 	current, _ := managedFiles()
 	for _, f := range current {
 		base := filepath.Base(f)
-		if !index[f] && (strings.HasPrefix(base, filePrefix) || strings.HasPrefix(base, wpaPrefix) || strings.HasPrefix(base, wpaOldPrefix)) {
+		if !index[f] && (strings.HasPrefix(base, filePrefix) || strings.HasPrefix(base, wpaPrefix) || strings.HasPrefix(base, wpaOldPrefix) || strings.HasPrefix(base, apPrefix)) {
 			_ = os.Remove(f)
 		}
 	}
@@ -470,8 +485,8 @@ func restore() error {
 			return err
 		}
 		mode := os.FileMode(0o644)
-		if filepath.Dir(f) == WPAConfDir {
-			mode = 0o600 // WiFi keys
+		if filepath.Dir(f) == WPAConfDir || filepath.Dir(f) == APDir {
+			mode = 0o600 // WiFi/hotspot keys
 		}
 		if err := sys.WriteFileAtomic(f, data, mode); err != nil {
 			return err
@@ -510,6 +525,9 @@ func links(c Config) []string {
 	for _, w := range c.WiFi {
 		set[w.Name] = true
 	}
+	for _, a := range apIfaces(c) {
+		set[a] = true
+	}
 	out := make([]string, 0, len(set))
 	for k := range set {
 		out = append(out, k)
@@ -538,18 +556,23 @@ func Apply(next, prev Config, timeout time.Duration) (*Pending, error) {
 			return nil, fmt.Errorf("wpa_supplicant is not installed: apt install wpasupplicant to use WiFi")
 		}
 	}
+	if next.AP != nil && next.AP.Enabled && (!sys.Has("hostapd") || !sys.Has("dnsmasq")) {
+		return nil, fmt.Errorf("hostapd and dnsmasq are not installed: install the WiFi access point component to run a hotspot")
+	}
 	if err := snapshot(); err != nil {
 		return nil, fmt.Errorf("rollback point: %w", err)
 	}
 	touched := append(links(next), links(prev)...)
 	wifiTouched := append(wifiLinks(next), wpaLinks()...)
+	apTouched := append(apIfaces(next), apIfaces(prev)...)
+	apTouched = append(apTouched, apLinks()...)
 	if err := write(next, mgr); err != nil {
 		_ = restore()
 		return nil, err
 	}
 	tok := make([]byte, 24)
 	_, _ = rand.Read(tok)
-	p := &Pending{Token: hex.EncodeToString(tok), Deadline: time.Now().Add(timeout), Links: dedupe(touched), WiFi: dedupe(wifiTouched), Config: &next}
+	p := &Pending{Token: hex.EncodeToString(tok), Deadline: time.Now().Add(timeout), Links: dedupe(touched), WiFi: dedupe(wifiTouched), AP: dedupe(apTouched), Config: &next}
 	b, _ := json.Marshal(p)
 	if err := os.WriteFile(pendingPath(), b, 0o600); err != nil {
 		_ = restore()
@@ -561,7 +584,7 @@ func Apply(next, prev Config, timeout time.Duration) (*Pending, error) {
 	// and the browser must receive its confirmation token first.
 	go func() {
 		time.Sleep(1500 * time.Millisecond)
-		activate(p.Links, mgr, p.WiFi)
+		activate(p.Links, mgr, p.WiFi, p.AP)
 		mu.Lock()
 		if pending == p {
 			p.ReadyAt = time.Now().Add(settle)
@@ -597,12 +620,20 @@ func write(c Config, mgr string) error {
 		_ = os.Remove(f)
 	}
 	files := Render(c)
+	// The access point owns its link: its networkd file is the static AP one.
+	if c.AP != nil && c.AP.Enabled {
+		delete(files, filePrefix+c.AP.Iface+".network")
+		files[apNetworkFileName(c.AP.Iface)] = apNetwork(c.AP.Iface)
+	}
 	for name, content := range files {
 		if err := sys.WriteFileAtomic(filepath.Join(NetworkdDir, name), []byte(content), 0o644); err != nil {
 			return err
 		}
 	}
 	if err := writeWPA(c); err != nil {
+		return err
+	}
+	if err := writeAP(c); err != nil {
 		return err
 	}
 	// Changed tunnels are created again at the reload (see changedTunnels).
@@ -685,9 +716,10 @@ func releaseFromIfupdown(names []string) error {
 	return sys.WriteFileAtomic(InterfacesF, []byte(strings.Join(out, "\n")), 0o644)
 }
 
-// activate reloads networkd, reconfigures the links involved and (re)starts
-// wpa_supplicant on the wireless links that got credentials.
-func activate(names []string, mgr string, wifi []string) {
+// activate reloads networkd, reconfigures the links involved, (re)starts
+// wpa_supplicant on the wireless links that got credentials, and the access
+// point services of the AP links.
+func activate(names []string, mgr string, wifi []string, ap []string) {
 	_, _ = sys.Run("systemctl", "enable", "--now", "systemd-networkd.service")
 	// Links that are no longer bonds/VLANs must disappear before reconfiguration.
 	for _, n := range names {
@@ -704,6 +736,7 @@ func activate(names []string, mgr string, wifi []string) {
 		}
 	}
 	activateWiFi(wifi)
+	activateAP(ap)
 	if mgr == "ifupdown" {
 		_, _ = sys.Run("systemctl", "try-restart", "networking.service")
 	}
@@ -742,16 +775,16 @@ func Rollback(reason string) error {
 		}
 	}
 	var names []string
-	var wifi []string
+	var wifi, ap []string
 	if pending != nil {
-		names, wifi = pending.Links, pending.WiFi
+		names, wifi, ap = pending.Links, pending.WiFi, pending.AP
 		if pending.Config != nil {
 			wifi = append(wifi, wifiLinks(*pending.Config)...)
 		}
 	} else if b, err := os.ReadFile(pendingPath()); err == nil {
 		var p Pending
 		_ = json.Unmarshal(b, &p)
-		names, wifi = p.Links, p.WiFi
+		names, wifi, ap = p.Links, p.WiFi, p.AP
 		if p.Config != nil {
 			wifi = append(wifi, wifiLinks(*p.Config)...)
 		}
@@ -766,7 +799,7 @@ func Rollback(reason string) error {
 	_ = os.Remove(pendingPath())
 	// Every wireless link of either side: restarted on the old network and
 	// password, or stopped when it had none (a wrong password is undone).
-	activate(names, Manager(), append(wifi, wpaLinks()...))
+	activate(names, Manager(), append(wifi, wpaLinks()...), append(ap, apLinks()...))
 	if OnRollback != nil {
 		OnRollback(reason)
 	}

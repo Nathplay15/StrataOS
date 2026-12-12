@@ -1,0 +1,17 @@
+# The captive portal of a guest WiFi access point (%i = the wireless link):
+# answers on the hotspot's address (10.99.0.1) port 80 and redirects every
+# request (including the captive-portal probes of phones and computers) to the
+# web interface of the NAS over HTTPS. Started and stopped by the network
+# trial apply/rollback with the access point.
+[Unit]
+Description=StrataOS captive portal (access point on %i)
+After=network.target strata.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/strata portal
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
