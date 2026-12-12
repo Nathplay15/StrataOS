@@ -6434,5 +6434,22 @@
  "Set a speed limit (KiB/s)…": "设置速度限制（KiB/s）…",
  "Start, stop or restart a VM or a container, or pause/resume/limit the download queue": "启动、停止或重启虚拟机或容器，或暂停/恢复/限速下载队列",
  "The download queue": "下载队列",
- "The whole queue": "整个队列"
+ "The whole queue": "整个队列",
+ "Note": "备注",
+ "Row": "行",
+ "Skip": "跳过",
+ "{0} to create, {1} skipped, {2} with errors": "{0} 个待创建，{1} 个跳过，{2} 个出错",
+ "Export the user list and the shared-folder list as CSV on the old NAS, then load them here. Nothing is created until you click Import.": "在旧 NAS 上将用户列表和共享文件夹列表导出为 CSV，然后加载到这里。在点击“导入”之前不会创建任何内容。",
+ "Kind of CSV": "CSV 类型",
+ "CSV content": "CSV 内容",
+ "Shared folders CSV": "共享文件夹 CSV",
+ "What will happen": "将会发生什么",
+ "{0} characters": "{0} 个字符",
+ "Dry run": "试运行",
+ "Paste the CSV here or load a file…": "在此粘贴 CSV 或加载文件…",
+ "Import started as a job — watch it in Jobs": "导入已作为任务启动 — 请在“任务”中查看",
+ "Users CSV": "用户 CSV",
+ "Import users and shared folders (Synology DSM, TrueNAS)": "导入用户和共享文件夹（Synology DSM、TrueNAS）",
+ "Load a file…": "加载文件…",
+ "(disabled)": "（已禁用）"
 }

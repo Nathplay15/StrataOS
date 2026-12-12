@@ -6434,5 +6434,22 @@
  "Set a speed limit (KiB/s)…": "Imposta un limite di velocità (KiB/s)…",
  "Start, stop or restart a VM or a container, or pause/resume/limit the download queue": "Avviare, arrestare o riavviare una VM o un container, oppure mettere in pausa/riprendere/limitare la coda dei download",
  "The download queue": "La coda dei download",
- "The whole queue": "Tutta la coda"
+ "The whole queue": "Tutta la coda",
+ "Note": "Nota",
+ "Row": "Riga",
+ "Skip": "Salta",
+ "{0} to create, {1} skipped, {2} with errors": "{0} da creare, {1} saltati, {2} con errori",
+ "Export the user list and the shared-folder list as CSV on the old NAS, then load them here. Nothing is created until you click Import.": "Esporta l'elenco utenti e quello delle cartelle condivise in CSV sul vecchio NAS e caricali qui. Non viene creato nulla finché non clicchi Importa.",
+ "Kind of CSV": "Tipo di CSV",
+ "CSV content": "Contenuto del CSV",
+ "Shared folders CSV": "CSV cartelle condivise",
+ "What will happen": "Cosa succederà",
+ "{0} characters": "{0} caratteri",
+ "Dry run": "Prova",
+ "Paste the CSV here or load a file…": "Incolla il CSV qui o carica un file…",
+ "Import started as a job — watch it in Jobs": "Importazione avviata come attività: seguila in Attività",
+ "Users CSV": "CSV utenti",
+ "Import users and shared folders (Synology DSM, TrueNAS)": "Importa utenti e cartelle condivise (Synology DSM, TrueNAS)",
+ "Load a file…": "Carica un file…",
+ "(disabled)": "(disattivata)"
 }

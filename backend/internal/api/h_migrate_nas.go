@@ -1,0 +1,389 @@
+package api
+
+// Migration wizard for Synology DSM and TrueNAS: import the users and the
+// shared folders from a CSV export. Parse is a dry run (preview with
+// warnings); apply validates every row against the current state and runs
+// the creations in a job, so the admin sees each row's result.
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"os/user"
+	"strings"
+	"time"
+
+	"strataos/internal/accounts"
+	"strataos/internal/jobs"
+	"strataos/internal/migrate"
+	"strataos/internal/shares"
+	"strataos/internal/store"
+)
+
+const nasCSVMax = 4 << 20 // 4 MiB of CSV is plenty for users/shares lists
+
+// pathOnVolumeFn is the volume check of the share save path, replaceable in
+// tests (no real mount in a unit test).
+var pathOnVolumeFn = func(s *Server, p string) bool { return s.pathOnVolume(p) }
+
+// nasPlanRow is one CSV row and what the import would do with it.
+type nasPlanRow struct {
+	Row    any    `json:"row"` // migrate.NASUser or migrate.NASShare (password masked)
+	Action string `json:"action"`
+	Note   string `json:"note,omitempty"`
+}
+
+// nasPlan is the dry-run answer and the summary of an apply.
+type nasPlan struct {
+	Kind     string       `json:"kind"`
+	Rows     []nasPlanRow `json:"rows"`
+	Warnings []string     `json:"warnings,omitempty"`
+	Created  int          `json:"created"`
+	Skipped  int          `json:"skipped"`
+	Errors   int          `json:"errors"`
+}
+
+// validateNASUsers checks every row against the current state. It returns the
+// plan; rows with action "create" are safe to apply.
+func (s *Server) validateNASUsers(rows []migrate.NASUser) *nasPlan {
+	p := &nasPlan{Kind: "users", Rows: []nasPlanRow{}}
+	for _, u := range rows {
+		row := nasPlanRow{Row: u}
+		if u.Password != "" {
+			masked := u
+			masked.Password = "********"
+			row.Row = masked
+		}
+		switch {
+		case u.Username == "":
+			row.Action, row.Note = "error", "empty user name"
+		default:
+			if err := accounts.ValidName(u.Username); err != nil {
+				row.Action, row.Note = "error", err.Error()
+			} else if s.storeUser(u.Username) || accounts.LinuxUserExists(u.Username) {
+				row.Action, row.Note = "skip", "already exists"
+			} else if u.Password == "" {
+				row.Action, row.Note = "create", "no password in the CSV: a random one will be set (reset it after the import)"
+			} else if err := accounts.ValidPassword(u.Password); err != nil {
+				row.Action, row.Note = "error", "password: "+err.Error()
+			} else {
+				row.Action = "create"
+			}
+		}
+		for _, g := range u.Groups {
+			if err := accounts.ValidMemberGroup(g); err != nil {
+				row.Action, row.Note = "error", "group "+g+": "+err.Error()
+				break
+			}
+			if _, err := user.LookupGroup(g); err != nil {
+				row.Note = strings.TrimSpace(row.Note + "; group " + g + " will be created")
+			}
+		}
+		p.Rows = append(p.Rows, row)
+		switch row.Action {
+		case "create":
+			p.Created++
+		case "skip":
+			p.Skipped++
+		default:
+			p.Errors++
+		}
+	}
+	return p
+}
+
+func (s *Server) storeUser(name string) bool {
+	var exists bool
+	s.store.Read(func(st *store.State) { exists = st.User(name) != nil })
+	return exists
+}
+
+// validateNASShares checks every row: name, path (mapped under /srv/strata),
+// conflicts and ACL (unknown users/groups are dropped with a note).
+func (s *Server) validateNASShares(rows []migrate.NASShare) *nasPlan {
+	p := &nasPlan{Kind: "shares", Rows: []nasPlanRow{}}
+	for _, sh := range rows {
+		row := nasPlanRow{Row: sh}
+		v := sh // the row may be adjusted (path mapped, ACL filtered)
+		switch {
+		case sh.Name == "":
+			row.Action, row.Note = "error", "empty share name"
+		default:
+			switch {
+			case !shareNameRe.MatchString(sh.Name):
+				row.Action, row.Note = "error", shareNameRule
+			case reservedShares[strings.ToLower(sh.Name)]:
+				row.Action, row.Note = "error", "reserved name"
+			default:
+				v.Path = sh.Path
+				if v.Path == "" {
+					v.Path = "/srv/strata/" + sh.Name
+				} else if clean, err := shares.ValidatePath(v.Path); err != nil || !strings.HasPrefix(clean, "/srv/strata/") {
+					// A DSM/TrueNAS path (/volume1/...) means nothing here: the
+					// share is created under the default root with its name.
+					v.Path = "/srv/strata/" + sh.Name
+					row.Note = "path " + sh.Path + " is not under /srv/strata: mapped to " + v.Path
+				} else {
+					v.Path = clean
+				}
+				if _, err := shares.ValidatePath(v.Path); err != nil {
+					row.Action, row.Note = "error", err.Error()
+					break
+				}
+				if !pathOnVolumeFn(s, v.Path) {
+					row.Action, row.Note = "error", "the path is not inside a mounted volume"
+					break
+				}
+				var conflict error
+				s.store.Read(func(st *store.State) { conflict = shareSaveConflict(st, "", v.Name, true) })
+				if conflict != nil {
+					row.Action, row.Note = "skip", "a share with this name already exists"
+					break
+				}
+				// ACL: keep only existing users/groups and valid rights.
+				acl := map[string]string{}
+				for who, perm := range sh.ACL {
+					if perm != "rw" && perm != "ro" && perm != "none" {
+						row.Note += "; right " + perm + " for " + who + " not understood"
+						continue
+					}
+					if strings.HasPrefix(who, "@") {
+						if _, err := user.LookupGroup(strings.TrimPrefix(who, "@")); err != nil {
+							row.Note += "; group " + who + " does not exist, dropped"
+							continue
+						}
+					} else if !s.storeUser(who) && !accounts.LinuxUserExists(who) {
+						row.Note += "; user " + who + " does not exist, dropped"
+						continue
+					}
+					acl[who] = perm
+				}
+				if len(acl) == 0 && len(sh.ACL) > 0 {
+					row.Note += "; no valid right left"
+				}
+				if len(acl) == 0 {
+					row.Note += "; no permissions: only administrators will have access"
+				}
+				v.ACL = acl
+				row.Row = v
+				row.Action = "create"
+			}
+		}
+		row.Note = strings.TrimSpace(strings.TrimPrefix(row.Note, "; "))
+		p.Rows = append(p.Rows, row)
+		switch row.Action {
+		case "create":
+			p.Created++
+		case "skip":
+			p.Skipped++
+		default:
+			p.Errors++
+		}
+	}
+	return p
+}
+
+// applyNASUsers creates the accounts (system + StrataOS) in the job.
+func (s *Server) applyNASUsers(j *jobs.Job, rows []migrate.NASUser) error {
+	// Groups first, so useradd can add the users to them.
+	for _, u := range rows {
+		for _, g := range u.Groups {
+			if _, err := user.LookupGroup(g); err != nil {
+				if err := accounts.CreateGroup(g); err != nil {
+					j.Logf("group %s: %v", g, err)
+					return fmt.Errorf("group %s: %w", g, err)
+				}
+				j.Logf("group %s created", g)
+			}
+		}
+	}
+	for _, u := range rows {
+		pass := u.Password
+		if pass == "" {
+			pass = randHex(16) // 32 hex chars, meets the password policy
+		}
+		if err := accounts.Create(u.Username, u.FullName, pass, u.Groups, false); err != nil {
+			j.Logf("%s: %v", u.Username, err)
+			return fmt.Errorf("user %s: %w", u.Username, err)
+		}
+		hash, err := hashPassword(pass)
+		if err != nil {
+			return fmt.Errorf("user %s: %w", u.Username, err)
+		}
+		_ = s.store.Update(func(st *store.State) error {
+			st.Users = append(st.Users, &store.User{Username: u.Username, FullName: u.FullName, Email: u.Email, Role: "user", PasswordHash: hash, Disabled: u.Disabled, CreatedAt: time.Now()})
+			return nil
+		})
+		j.Logf("user %s created%s", u.Username, map[bool]string{true: " (disabled)", false: ""}[u.Disabled])
+	}
+	return s.applyFileServices()
+}
+
+// applyNASShares creates the folders and stores the shares, then publishes.
+func (s *Server) applyNASShares(j *jobs.Job, rows []migrate.NASShare) error {
+	for _, sh := range rows {
+		st := store.Share{
+			Name:        sh.Name,
+			Path:        sh.Path,
+			Description: sh.Description,
+			SMB:         true,
+			Browseable:  true,
+			RecycleBin:  true,
+			Permissions: sh.ACL,
+		}
+		if st.Permissions == nil {
+			st.Permissions = map[string]string{}
+		}
+		if err := shares.Prepare(&st); err != nil {
+			j.Logf("share %s: %v", sh.Name, err)
+			return fmt.Errorf("share %s: %w", sh.Name, err)
+		}
+		_ = s.store.Update(func(s2 *store.State) error {
+			s2.Shares = append(s2.Shares, &st)
+			return nil
+		})
+		j.Logf("share %s created at %s", sh.Name, sh.Path)
+	}
+	return s.applyShares()
+}
+
+func (s *Server) migrateNASRoutes() {
+	// Parse a CSV export: preview + warnings, nothing is written (dry run).
+	s.admin("POST /api/migrate/nas/parse", func(r *http.Request) (any, error) {
+		var req struct {
+			Kind string `json:"kind"` // users | shares
+			CSV  string `json:"csv"`
+		}
+		if err := decode(r, &req); err != nil {
+			return nil, err
+		}
+		if len(req.CSV) > nasCSVMax {
+			return nil, badRequest("CSV too large (4 MiB max)")
+		}
+		switch req.Kind {
+		case "users":
+			rows, warnings, err := migrate.ParseUsersCSV(strings.NewReader(req.CSV))
+			if err != nil {
+				return nil, badRequest(err.Error())
+			}
+			for i := range rows {
+				if rows[i].Password != "" {
+					rows[i].Password = "********"
+				}
+			}
+			return map[string]any{"kind": "users", "rows": rows, "warnings": warnings}, nil
+		case "shares":
+			rows, warnings, err := migrate.ParseSharesCSV(strings.NewReader(req.CSV))
+			if err != nil {
+				return nil, badRequest(err.Error())
+			}
+			return map[string]any{"kind": "shares", "rows": rows, "warnings": warnings}, nil
+		}
+		return nil, badRequest("kind must be users or shares")
+	})
+
+	// Validate the CSV against the current state (dryRun) or create the rows
+	// in a job. The CSV is parsed again here: the parse answer masks the
+	// passwords, so the apply always works from the original file and the
+	// plaintext never leaves the request. "only" restricts the import to the
+	// given user/share names.
+	s.admin("POST /api/migrate/nas/apply", func(r *http.Request) (any, error) {
+		var req struct {
+			Kind   string   `json:"kind"`
+			DryRun bool     `json:"dryRun"`
+			CSV    string   `json:"csv"`
+			Only   []string `json:"only,omitempty"`
+		}
+		if err := decode(r, &req); err != nil {
+			return nil, err
+		}
+		if len(req.CSV) > nasCSVMax {
+			return nil, badRequest("CSV too large (4 MiB max)")
+		}
+		if len(req.Only) > 10000 {
+			return nil, badRequest("too many names in only")
+		}
+		only := map[string]bool{}
+		for _, n := range req.Only {
+			only[n] = true
+		}
+		user := userOf(r)
+		switch req.Kind {
+		case "users":
+			rows, warnings, err := migrate.ParseUsersCSV(strings.NewReader(req.CSV))
+			if err != nil {
+				return nil, badRequest(err.Error())
+			}
+			if len(only) > 0 {
+				kept := rows[:0]
+				for _, u := range rows {
+					if only[u.Username] {
+						kept = append(kept, u)
+					}
+				}
+				rows = kept
+			}
+			if len(rows) == 0 || len(rows) > 10000 {
+				return nil, badRequest("between 1 and 10000 rows")
+			}
+			plan := s.validateNASUsers(rows)
+			plan.Warnings = append(plan.Warnings, warnings...)
+			if req.DryRun {
+				return plan, nil
+			}
+			var todo []migrate.NASUser
+			for i, pr := range plan.Rows {
+				if pr.Action == "create" {
+					todo = append(todo, rows[i]) // real password, never the mask
+				}
+			}
+			if len(todo) == 0 {
+				return plan, nil
+			}
+			s.audit(r, "migrate", fmt.Sprintf("DSM/TrueNAS import: %d user(s) requested", len(todo)))
+			j := s.jobs.Start("migrate", fmt.Sprintf("Import of %d user(s) (DSM/TrueNAS)", len(todo)), user, func(ctx context.Context, j *jobs.Job) error {
+				return s.applyNASUsers(j, todo)
+			})
+			return map[string]any{"plan": plan, "job": j}, nil
+		case "shares":
+			rows, warnings, err := migrate.ParseSharesCSV(strings.NewReader(req.CSV))
+			if err != nil {
+				return nil, badRequest(err.Error())
+			}
+			if len(only) > 0 {
+				kept := rows[:0]
+				for _, sh := range rows {
+					if only[sh.Name] {
+						kept = append(kept, sh)
+					}
+				}
+				rows = kept
+			}
+			if len(rows) == 0 || len(rows) > 10000 {
+				return nil, badRequest("between 1 and 10000 rows")
+			}
+			plan := s.validateNASShares(rows)
+			plan.Warnings = append(plan.Warnings, warnings...)
+			if req.DryRun {
+				return plan, nil
+			}
+			var todo []migrate.NASShare
+			for _, pr := range plan.Rows {
+				if pr.Action == "create" {
+					if v, ok := pr.Row.(migrate.NASShare); ok {
+						todo = append(todo, v) // mapped path, filtered ACL
+					}
+				}
+			}
+			if len(todo) == 0 {
+				return plan, nil
+			}
+			s.audit(r, "migrate", fmt.Sprintf("DSM/TrueNAS import: %d share(s) requested", len(todo)))
+			j := s.jobs.Start("migrate", fmt.Sprintf("Import of %d share(s) (DSM/TrueNAS)", len(todo)), user, func(ctx context.Context, j *jobs.Job) error {
+				return s.applyNASShares(j, todo)
+			})
+			return map[string]any{"plan": plan, "job": j}, nil
+		}
+		return nil, badRequest("kind must be users or shares")
+	})
+}
