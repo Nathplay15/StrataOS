@@ -1,6 +1,7 @@
 package api
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -126,5 +127,79 @@ func TestMigrateNASRoutes(t *testing.T) {
 	rec = do("/api/migrate/nas/apply", `{"kind":"users","csv":"username,password\nbob,Secret123\n"}`)
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"skipped":1`) || strings.Contains(rec.Body.String(), `"job"`) {
 		t.Fatalf("apply all-skip: %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestValidateNASSharesACLFormat(t *testing.T) {
+	s := newTestServer(t)
+	old := pathOnVolumeFn
+	pathOnVolumeFn = func(s *Server, p string) bool { return true }
+	t.Cleanup(func() { pathOnVolumeFn = old })
+	_ = s.store.Update(func(st *store.State) error {
+		st.Users = append(st.Users, &store.User{Username: "alice", Role: "user"})
+		return nil
+	})
+	plan := s.validateNASShares([]migrate.NASShare{{
+		Name: "docs",
+		ACL:  map[string]string{"alice": "rw", `bad"name`: "ro", "new\nline": "rw", "@nosuchgroup": "ro"},
+	}})
+	if plan.Errors != 0 || plan.Created != 1 {
+		t.Fatalf("plan=%+v", plan)
+	}
+	row := plan.Rows[0].Row.(migrate.NASShare)
+	if len(row.ACL) != 1 || row.ACL["alice"] != "rw" {
+		t.Fatalf("acl=%v note=%q", row.ACL, plan.Rows[0].Note)
+	}
+	// The crafted names must be reported as dropped (invalid name / missing).
+	if !strings.Contains(plan.Rows[0].Note, "invalid name") || !strings.Contains(plan.Rows[0].Note, "does not exist") {
+		t.Fatalf("note=%q", plan.Rows[0].Note)
+	}
+}
+
+func TestCreateNASUserSkipsExisting(t *testing.T) {
+	s := newTestServer(t)
+	_ = s.store.Update(func(st *store.State) error {
+		st.Users = append(st.Users, &store.User{Username: "alice", Role: "user"})
+		return nil
+	})
+	logs := []string{}
+	logf := func(f string, a ...any) { logs = append(logs, fmt.Sprintf(f, a...)) }
+	// Already in the StrataOS store: skipped, no system call.
+	if ok, err := s.createNASUser(logf, migrate.NASUser{Username: "alice", Password: "Secret123"}); ok || err != nil {
+		t.Fatalf("store user: ok=%v err=%v", ok, err)
+	}
+	// A system user (root exists everywhere): skipped too.
+	if ok, err := s.createNASUser(logf, migrate.NASUser{Username: "root", Password: "Secret123"}); ok || err != nil {
+		t.Fatalf("system user: ok=%v err=%v", ok, err)
+	}
+	if len(logs) != 2 || !strings.Contains(logs[0], "skipped") {
+		t.Fatalf("logs=%v", logs)
+	}
+	var n int
+	s.store.Read(func(st *store.State) { n = len(st.Users) })
+	if n != 1 {
+		t.Fatalf("store changed: %d users", n)
+	}
+}
+
+func TestCreateNASShareSkips(t *testing.T) {
+	s := newTestServer(t)
+	_ = s.store.Update(func(st *store.State) error {
+		st.Shares = append(st.Shares, &store.Share{Name: "photos", Path: "/srv/strata/photos"})
+		return nil
+	})
+	logf := func(f string, a ...any) {}
+	// Conflict re-checked at apply time: skipped.
+	if ok, err := s.createNASShare(logf, migrate.NASShare{Name: "photos", Path: "/srv/strata/photos"}); ok || err != nil {
+		t.Fatalf("conflict: ok=%v err=%v", ok, err)
+	}
+	// Rights failing the smb.conf-safe format check: skipped, nothing stored.
+	if ok, err := s.createNASShare(logf, migrate.NASShare{Name: "evil", Path: "/srv/strata/evil", ACL: map[string]string{`bad"name`: "rw"}}); ok || err != nil {
+		t.Fatalf("bad acl: ok=%v err=%v", ok, err)
+	}
+	var n int
+	s.store.Read(func(st *store.State) { n = len(st.Shares) })
+	if n != 1 {
+		t.Fatalf("store changed: %d shares", n)
 	}
 }
