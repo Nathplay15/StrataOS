@@ -152,6 +152,14 @@ func mcpCheckWrite(tool string, in mcpWriteIn) (mcpWriteIn, error) {
 		if in.Dataset == "" || in.SnapshotName == "" {
 			return in, fmt.Errorf("a dataset and a snapshot name are required")
 		}
+	case "memory_remember":
+		in.Note = strings.TrimSpace(in.Note)
+		if in.Note == "" {
+			return in, fmt.Errorf("a note is required")
+		}
+		if len(in.Note) > 2000 {
+			return in, fmt.Errorf("the note is too long (2000 characters max)")
+		}
 	case "create_schedule":
 		// Scheduled actions ("stop the test VM every evening at 11 pm") and
 		// scheduled AI reports ("every Monday, summarize the NAS health…").
@@ -305,6 +313,9 @@ func (s *Server) mcpAddReadTools(srv *mcp.Server) {
 	tool("list_notifications", "List the recent notifications of the NAS (alerts, job results).", func(r *http.Request) (*mcp.CallToolResult, any, error) {
 		return s.mcpGet(r, "/api/notifications")
 	})
+	tool("memory_read", "Read what the assistant remembers about your account (notes and preferences saved in the assistant memory).", func(r *http.Request) (*mcp.CallToolResult, any, error) {
+		return s.mcpGet(r, "/api/assistant/memory")
+	})
 
 	mcp.AddTool(srv, &mcp.Tool{
 		Name:        "list_files",
@@ -352,6 +363,7 @@ func (s *Server) mcpAddReadTools(srv *mcp.Server) {
 // tool uses matter) plus the confirmation token.
 type mcpWriteIn struct {
 	Path         string `json:"path,omitempty"`
+	Note         string `json:"note,omitempty"` // memory_remember
 	ID           string `json:"id,omitempty"`
 	Action       string `json:"action,omitempty"`
 	Dataset      string `json:"dataset,omitempty"`
@@ -432,6 +444,11 @@ func (s *Server) mcpAddWriteTools(srv *mcp.Server) {
 		func(in mcpWriteIn) string { return "Create the ZFS snapshot " + in.Dataset + "@" + in.SnapshotName },
 		func(r *http.Request, in mcpWriteIn) (*mcp.CallToolResult, any, error) {
 			return s.mcpCall(r, http.MethodPost, "/api/storage/zfs-snapshots", map[string]any{"dataset": in.Dataset, "name": in.SnapshotName})
+		})
+	gated("memory_remember", "Save a note in the assistant memory of the token's account (note: one or two sentences).",
+		func(in mcpWriteIn) string { return "Remember: " + in.Note },
+		func(r *http.Request, in mcpWriteIn) (*mcp.CallToolResult, any, error) {
+			return s.mcpCall(r, http.MethodPost, "/api/assistant/memory/notes", map[string]string{"note": in.Note})
 		})
 	gated("create_schedule", "Create a scheduled task at a cron time. An action: type \"action\" with targetKind vm | lxc | docker, target (its name) and action start | stop | restart. An AI report: type \"report\" with an optional prompt (what the assistant summarizes and sends as a notification). Both need name and cron such as '0 23 * * *'.",
 		func(in mcpWriteIn) string {

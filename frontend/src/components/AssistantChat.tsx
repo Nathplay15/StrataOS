@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bot, CircleCheck, CircleX, History, MessageSquarePlus, SendHorizonal, Square, Trash2, User } from "lucide-react";
 import { api } from "../lib/api";
+import { AssistantMemoryButton } from "./AssistantMemory";
 import { ModelPicker, useProviderModels } from "./AssistantProviders";
 import type { Me } from "../lib/types";
 import { Badge, Button, ErrorBox, Input, Notice, Select, Spinner, useUI } from "./ui";
@@ -232,6 +233,7 @@ export function AssistantChat({ header, onOpen, setup }: AssistantChatProps) {
               <ModelPicker className="!w-auto text-[12.5px]" ariaLabel={tr("Model")} models={models.data?.models} loading={models.isFetching}
                 value={model || current.model} onChange={(v) => setModel(v === current.model ? "" : v)} />
             )}
+            <AssistantMemoryButton />
             <Button size="sm" icon={<MessageSquarePlus size={14} />} disabled={!messages.length && !actions.length} onClick={newConversation}>
               {tr("New conversation")}
             </Button>

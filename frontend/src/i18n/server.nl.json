@@ -4318,5 +4318,12 @@
  "fichier ou dossier introuvable": "bestand of map niet gevonden",
  "impossible de définir une ACL sur un lien symbolique": "er kan geen ACL worden ingesteld op een symbolische koppeling",
  "les outils acl (getfacl/setfacl) ne sont pas installés sur ce NAS": "de acl-tools (getfacl/setfacl) zijn niet op deze NAS geïnstalleerd",
- "ACL modifiée sur {0}": "ACL gewijzigd op {0}"
+ "ACL modifiée sur {0}": "ACL gewijzigd op {0}",
+ "la mémoire est trop longue ({0} caractères max)": "het geheugen is te lang (max. {0} tekens)",
+ "le quota d'assistant par défaut ne peut pas être négatif (0 = illimité)": "het standaardquotum van de assistent mag niet negatief zijn (0 = onbeperkt)",
+ "un quota d'assistant ne peut pas être négatif (0 = illimité)": "een quotum van de assistent mag niet negatief zijn (0 = onbeperkt)",
+ "quota mensuel de l'assistant atteint pour ce compte : {0} jetons ce mois-ci (limite {1}). Demandez à un administrateur de l'augmenter dans Réglages, Assistant.": "Maandelijks quotum van de assistent bereikt voor dit account: {0} tokens deze maand (limiet {1}). Vraag een beheerder om het te verhogen in Instellingen, Assistent.",
+ "Mémoire de l'assistant de {0} modifiée": "Assistent-geheugen van {0} bewerkt",
+ "Mémoire de l'assistant de {0} complétée": "Assistent-geheugen van {0} aangevuld",
+ "Mémoire de l'assistant de {0} effacée": "Assistent-geheugen van {0} gewist"
 }
