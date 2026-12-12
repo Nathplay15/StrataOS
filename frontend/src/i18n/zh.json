@@ -6434,5 +6434,7 @@
  "Set a speed limit (KiB/s)…": "设置速度限制（KiB/s）…",
  "Start, stop or restart a VM or a container, or pause/resume/limit the download queue": "启动、停止或重启虚拟机或容器，或暂停/恢复/限速下载队列",
  "The download queue": "下载队列",
- "The whole queue": "整个队列"
+ "The whole queue": "整个队列",
+ "Video memory": "显存",
+ "Apps using the NVIDIA graphics card right now": "正在使用 NVIDIA 显卡的应用"
 }

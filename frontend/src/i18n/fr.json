@@ -6434,5 +6434,7 @@
  "Set a speed limit (KiB/s)…": "Définir une limite de vitesse (Kio/s)…",
  "Start, stop or restart a VM or a container, or pause/resume/limit the download queue": "Démarrer, arrêter ou redémarrer une VM ou un conteneur, ou mettre en pause/reprendre/limiter la file de téléchargements",
  "The download queue": "La file de téléchargements",
- "The whole queue": "Toute la file"
+ "The whole queue": "Toute la file",
+ "Video memory": "Mémoire vidéo",
+ "Apps using the NVIDIA graphics card right now": "Apps qui utilisent la carte graphique NVIDIA en ce moment"
 }

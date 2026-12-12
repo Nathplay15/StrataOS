@@ -149,6 +149,62 @@ func gpuOverride(service string, gids []string) (string, error) {
 	return "# Written by StrataOS: graphics card for video conversion (Hardware page). Do not edit.\n" + string(b), nil
 }
 
+// gpuProcView is one container process using the NVIDIA GPU, with its memory.
+type gpuProcView struct {
+	Container string `json:"container"`
+	Stack     string `json:"stack,omitempty"`
+	MemMiB    int64  `json:"memMiB"`
+}
+
+// gpuProcsView maps nvidia-smi's compute processes to their containers (via
+// the cgroup of each PID and the Docker container list). Empty when there is
+// no NVIDIA card or no process uses it.
+func (s *Server) gpuProcsView() []gpuProcView {
+	out := []gpuProcView{}
+	if !docker.Available() {
+		return out
+	}
+	procs, err := gpu.NVIDIAProcesses()
+	if err != nil || len(procs) == 0 {
+		return out
+	}
+	var list []struct {
+		Id     string            `json:"Id"`
+		Names  []string          `json:"Names"`
+		Labels map[string]string `json:"Labels"`
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := s.docker.Call(ctx, "GET", "/containers/json", nil, nil, &list); err != nil {
+		return out
+	}
+	seen := map[string]bool{}
+	for _, p := range procs {
+		cid := gpu.ContainerOfPID(p.PID)
+		if cid == "" {
+			continue
+		}
+		for _, c := range list {
+			if c.Id != cid && !strings.HasPrefix(c.Id, cid) && !strings.HasPrefix(cid, c.Id) {
+				continue
+			}
+			name := ""
+			if len(c.Names) > 0 {
+				name = strings.TrimPrefix(c.Names[0], "/")
+			}
+			stack := c.Labels["com.docker.compose.project"]
+			key := c.Id
+			if seen[key] {
+				continue
+			}
+			seen[key] = true
+			out = append(out, gpuProcView{Container: name, Stack: stack, MemMiB: p.MemMiB})
+			break
+		}
+	}
+	return out
+}
+
 // gpuAppView is an installed media server on the hardware page.
 type gpuAppView struct {
 	Stack   string `json:"stack"`
@@ -258,6 +314,7 @@ func (s *Server) gpuRoutes() {
 			"ffmpeg": mediaplay.Installed(), "vainfo": vainfo, "nonFree": nonFree,
 			"renderGroup": len(renderGIDs()) > 0,
 			"apps":        s.gpuAppsView(), "appSettings": appSettingsFor(gpus),
+			"usage": gpu.Usage(), "gpuProcs": s.gpuProcsView(),
 		}, nil
 	})
 
