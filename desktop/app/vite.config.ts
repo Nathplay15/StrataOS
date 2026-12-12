@@ -30,6 +30,8 @@ export default defineConfig({
     alias: {
       "@nas": nasSrc,
       "@catalog": fileURLToPath(new URL("../internal/i18n/catalog", import.meta.url)),
+      // The shared files' links to web pages (no router here: see src/lib/router-shim.tsx).
+      "react-router-dom": fileURLToPath(new URL("./src/lib/router-shim.tsx", import.meta.url)),
     },
     // One copy of each library for the app and the shared NAS files.
     dedupe: ["react", "react-dom", "@tanstack/react-query", "lucide-react"],

@@ -3,11 +3,13 @@
 // other screens (web, TV, phone), played in the app or on the TV.
 import { useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Clapperboard, Play, Search, Tv } from "lucide-react";
+import { Clapperboard, Maximize, Pause, Play, Search, Tv } from "lucide-react";
 import { Button, Empty, ErrorBox, Input, Modal, Notice, Spinner, useUI } from "@nas/components/ui";
 import { caps } from "@nas/components/files/MediaPlayer";
 import { cx } from "@nas/lib/format";
-import { nas, nasURL } from "../lib/agent";
+import { nas, nasURL, qs } from "../lib/agent";
+import { clock, type VideoProbe } from "@nas/components/media/SeekVideo";
+import { seekKey, seekPlan } from "@nas/lib/seek";
 import { useApp } from "../lib/state";
 import { usePlayer } from "../lib/player";
 import { t } from "../lib/i18n";
@@ -171,41 +173,102 @@ function PlayButtons({ d, item, start, onPlay, small }: { d?: CinemaData; item: 
 
 /** Plays one video; its position goes to the NAS every 10 s and at the
  *  end, so the web interface, the TV and the phone resume there too. A
- *  converted stream starts at "start" (its clock at 0), a file played as
- *  it is seeks there. */
+ *  file the NAS sends as it is plays with the webview's own controls. A
+ *  file it converts on the fly is a stream that starts at a given second
+ *  (start=): the webview only knows what it received, so the time bar is
+ *  the app's own, as long as the film; seeking inside what was received
+ *  moves in it, further restarts the stream there (as the web interface
+ *  does since 0.17.1). */
 function Video({ item, start, known }: { item: CinemaItem; start: number; known: number }) {
   const { accountId } = useApp();
-  const offset = useRef(start);
+  const probe = useQuery({
+    queryKey: ["probe", accountId, item.path],
+    queryFn: () => nas(accountId).get<VideoProbe>(`/api/files/probe${qs({ path: item.path, ...caps })}`),
+    retry: false, staleTime: 60_000,
+  });
+  if (probe.isLoading) return <div className="flex h-40 items-center justify-center"><Spinner /></div>;
+  const streamed = !!probe.data?.installed && !!probe.data.plan && probe.data.plan.mode !== "native";
+  return <VideoPlayer item={item} start={start} streamed={streamed} duration={probe.data?.duration || known} />;
+}
+
+function VideoPlayer({ item, start, streamed, duration }: { item: CinemaItem; start: number; streamed: boolean; duration: number }) {
+  const { accountId } = useApp();
+  const ref = useRef<HTMLVideoElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  // Converted: the second the stream starts at.
+  const [offset, setOffset] = useState(() => (streamed && start > 0 && (!duration || start < duration - 3) ? Math.floor(start) : 0));
+  const [current, setCurrent] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [drag, setDrag] = useState<number | null>(null);
   const last = useRef(0);
-  const [err, setErr] = useState<string>("");
-  const save = (at: number, duration: number) => {
-    if (!duration || !isFinite(duration)) return;
-    void nas(accountId).put("/api/cinema/position", { path: item.path, at: Math.floor(at), duration: Math.floor(duration) }).catch(() => {});
+  const [err, setErr] = useState("");
+  const pos = streamed ? offset + current : current;
+  const src = nasURL(accountId, "/api/files/play", { path: item.path, start: streamed && offset ? offset : undefined, ...caps });
+  const total = () => {
+    const v = ref.current;
+    return streamed ? duration : v && isFinite(v.duration) ? v.duration : duration;
+  };
+  const save = (at: number, dur: number) => {
+    if (!dur || !isFinite(dur)) return;
+    void nas(accountId).put("/api/cinema/position", { path: item.path, at: Math.floor(at), duration: Math.floor(dur) }).catch(() => {});
+  };
+  const seekTo = (target: number) => {
+    const v = ref.current;
+    if (!v) return;
+    if (!streamed) { v.currentTime = Math.max(0, target); return; }
+    const buffered = v.buffered.length ? v.buffered.end(v.buffered.length - 1) : 0;
+    const p = seekPlan(target, offset, buffered, duration);
+    if (p.restart) { setCurrent(0); setOffset(p.at); } else v.currentTime = p.at;
+  };
+  const toggle = () => { const v = ref.current; if (!v) return; if (v.paused) void v.play().catch(() => {}); else v.pause(); };
+  const onKey = (e: React.KeyboardEvent) => {
+    if (!streamed) return;
+    const d = seekKey(e);
+    if (d) { e.preventDefault(); seekTo(pos + d); } else if (e.key === " ") { e.preventDefault(); toggle(); }
   };
   return (
     <div>
-      <video controls autoPlay className="max-h-[70vh] w-full rounded-xl bg-black"
-        src={nasURL(accountId, "/api/files/play", { path: item.path, start: start || undefined, ...caps })}
-        onLoadedMetadata={(e) => {
-          const v = e.currentTarget;
-          if (start && isFinite(v.duration) && v.duration > start + 5) {
+      <div ref={box} tabIndex={0} onKeyDown={onKey} className="relative overflow-hidden rounded-xl bg-black outline-none">
+        <video key={src} ref={ref} controls={!streamed} autoPlay className="max-h-[70vh] w-full bg-black" src={src}
+          onClick={streamed ? toggle : undefined}
+          onLoadedMetadata={(e) => {
             // The file as it is: its own clock.
-            offset.current = 0;
-            v.currentTime = start;
-          }
-        }}
-        onTimeUpdate={(e) => {
-          const v = e.currentTarget;
-          const total = isFinite(v.duration) && offset.current === 0 ? v.duration : known;
-          const now = Date.now();
-          if (now - last.current > 10_000) {
-            last.current = now;
-            save(offset.current + v.currentTime, total);
-          }
-        }}
-        onPause={(e) => save(offset.current + e.currentTarget.currentTime, isFinite(e.currentTarget.duration) && offset.current === 0 ? e.currentTarget.duration : known)}
-        onEnded={() => save(known || 1, known || 1)}
-        onError={() => setErr(t("This video cannot be played here. Try it in the web interface."))} />
+            const v = e.currentTarget;
+            if (!streamed && start && isFinite(v.duration) && v.duration > start + 5) v.currentTime = start;
+          }}
+          onTimeUpdate={(e) => {
+            const v = e.currentTarget;
+            setCurrent(v.currentTime);
+            const now = Date.now();
+            if (now - last.current > 10_000) {
+              last.current = now;
+              save((streamed ? offset : 0) + v.currentTime, total());
+            }
+          }}
+          onPlay={() => setPlaying(true)}
+          onPause={(e) => { setPlaying(false); save((streamed ? offset : 0) + e.currentTarget.currentTime, total()); }}
+          onEnded={() => { const d = total() || 1; save(d, d); }}
+          onError={() => setErr(t("This video cannot be played here. Try it in the web interface."))} />
+        {streamed && (
+          <div className="flex items-center gap-2 bg-black/85 px-3 py-2 text-[12px] text-white">
+            <button type="button" className="rounded-lg p-1.5 hover:bg-white/15" title={playing ? t("Pause") : t("Play")} aria-label={playing ? t("Pause") : t("Play")} onClick={toggle}>
+              {playing ? <Pause size={16} /> : <Play size={16} />}
+            </button>
+            <span className="mono w-14 text-right tabular-nums">{clock(drag ?? pos)}</span>
+            <input type="range" min={0} max={Math.max(1, Math.floor(duration))} step={1} value={Math.floor(drag ?? pos)} aria-label={t("Position")}
+              className="min-w-0 flex-1 accent-[var(--accent)]"
+              onChange={(e) => setDrag(+e.target.value)}
+              onPointerUp={() => { if (drag !== null) { seekTo(drag); setDrag(null); } }}
+              onKeyUp={() => { if (drag !== null) { seekTo(drag); setDrag(null); } }} />
+            <span className="mono w-14 tabular-nums">{duration ? clock(duration) : "—"}</span>
+            <button type="button" className="rounded-lg p-1.5 hover:bg-white/15" title={t("Full screen")} aria-label={t("Full screen")}
+              onClick={() => { const b = box.current; if (!b) return; if (document.fullscreenElement) void document.exitFullscreen(); else void b.requestFullscreen?.().catch(() => {}); }}>
+              <Maximize size={16} />
+            </button>
+          </div>
+        )}
+      </div>
+      {streamed && <p className="mt-1.5 text-[11.5px] text-muted">{t("Converted by the NAS while it plays: ←/→ move 10 seconds, Shift+←/→ one minute.")}</p>}
       {err && <div className="mt-2"><Notice tone="warn">{err}</Notice></div>}
     </div>
   );

@@ -12,10 +12,13 @@ import { NowPlaying } from "./pages/Music";
 import { t } from "./lib/i18n";
 import { pages, groups, type PageId } from "./pages";
 import { PairingPage } from "./pages/Pairing";
-import { useShellBridge } from "./lib/shell";
+import { openWeb, useShellBridge } from "./lib/shell";
 import { NavCtx, useNav, type Nav } from "./lib/nav";
 import logo from "@nas/logo.svg";
 import { useUIStyleRoot } from "@nas/lib/uistyle";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { OpenPath } from "@nas/desktop/context";
+import { currentAccount } from "./lib/nasapi";
 
 
 export function App() {
@@ -42,6 +45,19 @@ function Shell() {
   const [volume, setVolume] = useState<{ id: string; name: string } | null>(null);
   const go = (page: PageId, params?: Record<string, string>) => setNav({ page, params });
   useShellBridge({ go, pair: (link) => { setPairLink(link); setAdding(true); } });
+  const openWebPath = (path: string) => { void openWeb(currentAccount(), path).catch(() => {}); return true; };
+  // Links to other sites (an app's website in the shared dialogs of the
+  // NAS web interface) open in the browser, not in the window.
+  useEffect(() => {
+    const h = (e: MouseEvent) => {
+      const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
+      if (!a || !/^https?:$/.test(a.protocol) || a.origin === location.origin) return;
+      e.preventDefault();
+      void openUrl(a.href).catch(() => {});
+    };
+    document.addEventListener("click", h, true);
+    return () => document.removeEventListener("click", h, true);
+  }, []);
   // A camera plugged: ask (the agent asks once per device).
   useEffect(() => onVolume((id, name) => setVolume({ id, name })), []);
   // Coming to the window after a notification opens its page (desktop
@@ -77,6 +93,8 @@ function Shell() {
   const Page = page.component;
   return (
     <NavCtx.Provider value={{ nav, go, addNas: () => setAdding(true) }}>
+    {/* Links of the shared web interface files open that page in a web interface window. */}
+    <OpenPath.Provider value={openWebPath}>
       <div className="flex h-full">
         <Sidebar current={page.id} />
         <main className="min-w-0 flex-1 overflow-y-auto">
@@ -92,6 +110,7 @@ function Shell() {
         </main>
       </div>
       <VolumePrompt vol={volume} onClose={() => setVolume(null)} />
+    </OpenPath.Provider>
     </NavCtx.Provider>
   );
 }
