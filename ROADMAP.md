@@ -246,6 +246,8 @@ Done in 0.17.2 (ticked).
 
 Done in 0.18.0 (ticked); the items left unticked come in a later 0.18.x.
 
+0.18.1 (PR #122–#126): Widevine on the TV kiosk (the real browser version is sent to Google's update service), live GPU usage per card and per app, fleet routines/backups, DSM/TrueNAS import wizards, PWA install banner and shortcuts.
+
 From the comparison with Umbrel, TrueNAS, TerraMaster TOS, Synology DSM and ZimaOS, plus what 0.16/0.17 promised and did not finish:
 
 ### What the other NAS OSes have and StrataOS does not (yet)
@@ -260,7 +262,7 @@ From the comparison with Umbrel, TrueNAS, TerraMaster TOS, Synology DSM and Zima
 - [ ] **Mail server** as a first-class component (not only an app-store container).
 - [x] **Windows ACL editor** in the file manager (getfacl/setfacl, per user/group, validated) (0.18, PR #103).
 - [ ] **Spotlight search from macOS** (SMB spotlight), and universal search of file contents everywhere.
-- [ ] **GPU per app with VRAM tracking** (attach /dev/dri to any app, show usage per app), like Umbrel's Live Usage.
+- [x] **GPU usage per card and per app** (utilization + VRAM of every render node, and the apps using the NVIDIA card with their video memory, live on the Hardware page), like Umbrel's Live Usage (0.18.1, PR #123). Attaching `/dev/dri` to *any* app (not only Jellyfin/Plex) remains for later.
 
 ### Still promised
 
@@ -269,9 +271,19 @@ From the comparison with Umbrel, TrueNAS, TerraMaster TOS, Synology DSM and Zima
 - [x] **Assistant limits per account** (tokens per account and per month, enforced on every chat turn with a 429 when reached; usage shown in the Memory panel of the assistant page; per-account overrides in Settings) and **memory** (visible, editable and erasable by its owner, injected in the system prompt, saved by the model through the `memory_remember` tool after the user's confirmation, also exposed to AI clients over MCP).
 - [ ] **Real local detection** in video surveillance (people and vehicles, model installed from the interface), then faces, 100 % local.
 - [ ] **Desktop app on Tauri 3** once stable: newer GTK bindings, and the patched vendored glib removed.
-- [ ] **The web app at the level of the Android app** on iPhone and iPad (no native iOS app: it needs a paid Apple developer account).
-- [ ] **Fleet orchestration**: routines and backups started on several NAS at once, one report for the whole fleet.
-- [ ] **Migration from Synology DSM and TrueNAS**: guided wizards for shared folders, users and permissions.
+- [ ] **The web app at the level of the Android app** on iPhone and iPad (no native iOS app: it needs a paid Apple developer account). Install banner, iOS home-screen hint and app shortcuts done in 0.18.1 (PR #126); the rest of the parity later.
+- [x] **Fleet orchestration**: routines and backups started on several NAS at once (new "actions" permission on each NAS), one aggregated report for the whole fleet (0.18.1, PR #124).
+- [x] **Migration from Synology DSM and TrueNAS**: guided wizards importing the users and shared folders (with their rights) from a CSV export, with preview, dry run and a job per import (0.18.1, PR #125).
+
+### Parked, with the reason
+
+- **Backup agent for client computers** and **SaaS backup** (Microsoft 365, Google Workspace): need a signed agent and per-tenant OAuth consents; the NAS's own backups (restic/rsync/ZFS/vault) already cover the server side.
+- **Bare-metal restore of the NAS itself**: restore points (snapshots) and config export already exist; a full image restored from a USB stick needs an offline flasher — later.
+- **Spotlight search from macOS** (SMB): needs the Spotlight-over-SMB protocol in Samba — later.
+- **Cloud tiering** (cold data automatically offloaded to S3): rclone mounts already give S3 as a folder; automatic offload policies are a separate engine — later.
+- **Mail server as a first-class component**: stays an app-store container (Mailcow & co).
+- **File locking / collaboration labels** (Synology Drive style): SMB locking is on; Drive-style shared locking needs its own client — later.
+- **Real local detection in surveillance**: the `strata-detect` hook is ready; the detection model install comes with 0.19.
 
 ## Later
 
