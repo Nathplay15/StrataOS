@@ -4307,5 +4307,11 @@
  "le service de mise à jour de Google n'a pas de Widevine pour cette version du navigateur ; mettez à jour le navigateur du kiosk": "el servicio de actualización de Google no tiene Widevine para esta versión del navegador; actualice el navegador del quiosco",
  "Mise à jour des composants TV": "Actualizar los componentes de TV",
  "pas un paquet de composant TV : {0}": "no es un paquete de componente de TV: {0}",
- "rien à mettre à jour": "nada que actualizar"
+ "rien à mettre à jour": "nada que actualizar",
+ "aucun dossier cloud nommé {0}": "no hay ninguna carpeta de la nube llamada {0}",
+ "dossier cloud ajouté : {0}": "carpeta de la nube añadida: {0}",
+ "dossier cloud modifié : {0}": "carpeta de la nube cambiada: {0}",
+ "dossier cloud supprimé : {0}": "carpeta de la nube eliminada: {0}",
+ "un partage utilise encore ce dossier : retirez-le ou déplacez-le d’abord": "esta carpeta todavía la usa un recurso compartido: quítelo o muévalo primero",
+ "rclone n’est pas installé : installez d’abord le composant Dossiers cloud (Paramètres → Composants)": "rclone no está instalado: instale primero el componente Carpetas de la nube (Configuración → Componentes)"
 }

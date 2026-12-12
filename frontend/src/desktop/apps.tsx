@@ -48,6 +48,7 @@ const FleetPage = lazy(() => import("../pages/Fleet"));
 const HelpPage = lazy(() => import("../pages/Help"));
 const VirtualMachines = lazy(() => import("../pages/vms/VirtualMachines"));
 const CloudSync = lazy(() => import("../pages/system/CloudSync"));
+const CloudMounts = lazy(() => import("../pages/system/CloudMounts"));
 const FileServicesPage = lazy(() => import("../pages/system/FileServices"));
 const DirectoryPage = lazy(() => import("../pages/system/Directory"));
 const AntivirusPage = lazy(() => import("../pages/system/Antivirus"));
@@ -134,6 +135,7 @@ export const APPS: AppDef[] = [
   { id: "backup", title: tr("Backup"), icon: DatabaseBackup, colors: ["#14b8a6", "#0d9488"], admin: true, size: [1040, 720], component: page(Backups), path: "/backup" },
   { id: "migration", title: tr("Migration"), icon: FolderInput, colors: ["#6366f1", "#4f46e5"], admin: true, size: [1040, 720], component: page(Migration), path: "/migration", level: "advanced" },
   { id: "cloudsync", title: tr("Cloud sync"), icon: CloudCog, colors: ["#38bdf8", "#0ea5e9"], admin: true, size: [1040, 720], component: page(CloudSync), path: "/cloudsync", level: "advanced" },
+  { id: "cloudmounts", title: tr("Cloud folders"), icon: CloudCog, colors: ["#38bdf8", "#0ea5e9"], admin: true, size: [900, 640], component: page(CloudMounts), path: "/cloudmounts", level: "advanced" },
   { id: "appcenter", title: tr("App Center"), icon: AppWindow, colors: ["#ec4899", "#f43f5e"], admin: true, size: [1120, 760], component: page(AppStore), path: "/apps" },
   {
     id: "docker", title: tr("Docker"), icon: Container, colors: ["#06b6d4", "#0284c7"], admin: true, size: [1120, 720], level: "advanced",

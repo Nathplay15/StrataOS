@@ -4307,5 +4307,11 @@
  "le service de mise à jour de Google n'a pas de Widevine pour cette version du navigateur ; mettez à jour le navigateur du kiosk": "Google 的更新服务没有此浏览器版本的 Widevine；请更新信息亭浏览器",
  "Mise à jour des composants TV": "更新电视组件",
  "pas un paquet de composant TV : {0}": "不是电视组件软件包：{0}",
- "rien à mettre à jour": "没有需要更新的内容"
+ "rien à mettre à jour": "没有需要更新的内容",
+ "aucun dossier cloud nommé {0}": "没有名为 {0} 的云文件夹",
+ "dossier cloud ajouté : {0}": "已添加云文件夹：{0}",
+ "dossier cloud modifié : {0}": "云文件夹已更改：{0}",
+ "dossier cloud supprimé : {0}": "云文件夹已删除：{0}",
+ "un partage utilise encore ce dossier : retirez-le ou déplacez-le d’abord": "此文件夹仍被某个共享使用：请先移除或移动该共享",
+ "rclone n’est pas installé : installez d’abord le composant Dossiers cloud (Paramètres → Composants)": "未安装 rclone：请先安装“云文件夹”组件（设置 → 组件）"
 }
