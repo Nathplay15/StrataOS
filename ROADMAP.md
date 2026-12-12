@@ -234,12 +234,42 @@ Done in 0.17.1 (ticked), with the desktop app StrataOS Sync 0.14.1.
 - [x] **Alerts told once.** Not again after a restart or an update; again when worse, or as a reminder at the interval chosen; "I know, stop reminding me" per alert, shown as "Known".
 - [x] **Desktop app 0.14.1.** The Cinema page no longer crashes on the positions the NAS sends.
 
-## 0.18 — bigger bets
+## 0.17.2
 
-- [ ] **Desktop app on Tauri 3**, once it is stable: newer GTK bindings, and the patched copy of glib removed.
-- [ ] **The web app at the level of the Android app** on iPhone and iPad (a native iOS app needs a paid Apple developer account).
-- [ ] **Fleet orchestration.** Routines and backups started on several NAS at once, and one report for the whole fleet.
-- [ ] **Migration from Synology DSM and TrueNAS.** Guided wizards that bring shared folders, users and permissions over.
+Done in 0.17.2 (ticked).
+
+- [x] **Protected video (Widevine) again on the TV.** The updater request now sends the kiosk browser's own version; the answer is read tolerantly; "no update for this browser version" has its own translated sentence.
+- [x] **TV components update themselves.** Daily APT check of Kodi, RetroArch and Android, shown in the TV settings, one-click update, optional automatic install.
+- [x] **Maintenance without a release.** Dependabot PRs merged automatically when every check is green; gtk-rs 0.18 / Tauri 2 crates ignored until the Tauri 3 migration; the visual CI job fixed.
+
+## 0.18 — features the other NAS OSes have, and the rest of the promises
+
+From the comparison with Umbrel, TrueNAS, TerraMaster TOS, Synology DSM and ZimaOS, plus what 0.16/0.17 promised and did not finish:
+
+### What the other NAS OSes have and StrataOS does not (yet)
+
+- [ ] **Cloud folders mounted as local folders** (rclone): S3, WebDAV, any remote — `/srv/strata/<name>`, shareable. *(PR #102 ready.)*
+- [ ] **Backup agent for client computers** (Windows/macOS/Linux push to the NAS, scheduled, file-level restore), like Synology Active Backup for Business / TOS Centralized Backup.
+- [ ] **Integrated download manager** (HTTP/FTP/BitTorrent/yt-dlp, queue, RSS watcher, scheduler), like Download Station.
+- [ ] **SaaS backup** (Microsoft 365, Google Workspace), like Active Backup for M365.
+- [ ] **Bare-metal restore of the NAS itself** (system image to a vault, restored from a USB stick).
+- [ ] **File locking and advanced collaboration** on shares (Synology Drive file locking, shared labels).
+- [ ] **Cloud tiering**: a dataset folder automatically offloaded to S3 (DSM 7.3 data tiering).
+- [ ] **Mail server** as a first-class component (not only an app-store container).
+- [ ] **Windows ACL editor** in the file manager (getfacl/setfacl, per user/group, validated).
+- [ ] **Spotlight search from macOS** (SMB spotlight), and universal search of file contents everywhere.
+- [ ] **GPU per app with VRAM tracking** (attach /dev/dri to any app, show usage per app), like Umbrel's Live Usage.
+
+### Still promised
+
+- [ ] **WiFi access point** (hostapd) on an isolated guest network, optional captive portal.
+- [ ] **WiFi, more.** Several saved networks with priorities, and WPA3.
+- [ ] **Assistant limits per account** (tokens or cost per user and per month) and **memory** (visible, erasable).
+- [ ] **Real local detection** in video surveillance (people and vehicles, model installed from the interface), then faces, 100 % local.
+- [ ] **Desktop app on Tauri 3** once stable: newer GTK bindings, and the patched vendored glib removed.
+- [ ] **The web app at the level of the Android app** on iPhone and iPad (no native iOS app: it needs a paid Apple developer account).
+- [ ] **Fleet orchestration**: routines and backups started on several NAS at once, one report for the whole fleet.
+- [ ] **Migration from Synology DSM and TrueNAS**: guided wizards for shared folders, users and permissions.
 
 ## Later
 
