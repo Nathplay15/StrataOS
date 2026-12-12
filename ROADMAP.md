@@ -213,8 +213,8 @@ Done in 0.17.0 (ticked); the items left unticked come in a later 0.17.x.
 
 ### Network
 
-- [ ] **WiFi access point.** The NAS as a hotspot (hostapd) for connected objects, on an isolated guest network with an optional captive portal.
-- [ ] **WiFi, more.** Several saved networks with priorities, and WPA3.
+- [x] **WiFi access point.** The NAS as a hotspot (hostapd) for connected objects, on an isolated guest network (nftables: no access to the LAN or the NAS, DNS/DHCP only) with an optional captive portal redirecting to the web interface (0.18, PR #113).
+- [x] **WiFi, more.** Several saved networks per radio with priorities, and WPA3 (SAE) / WPA2+WPA3 transition (0.18, PR #113).
 
 ### Assistant
 
@@ -262,8 +262,8 @@ From the comparison with Umbrel, TrueNAS, TerraMaster TOS, Synology DSM and Zima
 
 ### Still promised
 
-- [ ] **WiFi access point** (hostapd) on an isolated guest network, optional captive portal.
-- [ ] **WiFi, more.** Several saved networks with priorities, and WPA3.
+- [x] **WiFi access point** (hostapd) on an isolated guest network, optional captive portal (PR #113).
+- [x] **WiFi, more.** Several saved networks with priorities, and WPA3 (PR #113).
 - [x] **Assistant limits per account** (tokens per account and per month, enforced on every chat turn with a 429 when reached; usage shown in the Memory panel of the assistant page; per-account overrides in Settings) and **memory** (visible, editable and erasable by its owner, injected in the system prompt, saved by the model through the `memory_remember` tool after the user's confirmation, also exposed to AI clients over MCP).
 - [ ] **Real local detection** in video surveillance (people and vehicles, model installed from the interface), then faces, 100 % local.
 - [ ] **Desktop app on Tauri 3** once stable: newer GTK bindings, and the patched vendored glib removed.
