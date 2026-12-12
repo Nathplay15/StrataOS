@@ -6434,5 +6434,17 @@
  "Set a speed limit (KiB/s)…": "Definir un límite de velocidad (KiB/s)…",
  "Start, stop or restart a VM or a container, or pause/resume/limit the download queue": "Iniciar, detener o reiniciar una VM o un contenedor, o pausar/reanudar/limitar la cola de descargas",
  "The download queue": "La cola de descargas",
- "The whole queue": "Toda la cola"
+ "The whole queue": "Toda la cola",
+ "Video memory": "Memoria de vídeo",
+ "Apps using the NVIDIA graphics card right now": "Apps que usan la tarjeta gráfica NVIDIA ahora mismo",
+ "Routines and backups": "Rutinas y copias de seguridad",
+ "Routines and backups of the fleet": "Rutinas y copias de seguridad de la flota",
+ "Not allowed on this NAS": "No permitido en este NAS",
+ "(disabled)": "(desactivada)",
+ "Running…": "En curso…",
+ "Allow it to run the routines and backups of this NAS": "Permitirle ejecutar las rutinas y copias de seguridad de este NAS",
+ "Started on {0} NAS, {1} failed": "Iniciado en {0} NAS, {1} con error",
+ "Run on all allowed ({0})": "Ejecutar todas ({0})",
+ "Run the routines and backup tasks of your NAS from here. A NAS runs them only if it allows it (on that NAS: Multi-NAS Console → Authorized access).": "Ejecute desde aquí las rutinas y copias de seguridad de sus NAS. Un NAS solo las ejecuta si lo permite (en ese NAS: Consola multi-NAS → Acceso autorizado).",
+ "No routine or backup on any NAS yet: create them on a NAS (Routines, Backups), they appear here.": "Aún no hay ninguna rutina ni copia de seguridad en ningún NAS: créalas en un NAS (Rutinas, Copias de seguridad), aparecerán aquí."
 }

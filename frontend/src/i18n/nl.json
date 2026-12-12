@@ -6434,5 +6434,17 @@
  "Set a speed limit (KiB/s)…": "Snelheidslimiet instellen (KiB/s)…",
  "Start, stop or restart a VM or a container, or pause/resume/limit the download queue": "Een VM of container starten, stoppen of herstarten, of de downloadwachtrij pauzeren/hervatten/limiteren",
  "The download queue": "De downloadwachtrij",
- "The whole queue": "De hele wachtrij"
+ "The whole queue": "De hele wachtrij",
+ "Video memory": "Videogeheugen",
+ "Apps using the NVIDIA graphics card right now": "Apps die nu de NVIDIA-grafische kaart gebruiken",
+ "Routines and backups": "Routines en back-ups",
+ "Routines and backups of the fleet": "Routines en back-ups van de vloot",
+ "Not allowed on this NAS": "Niet toegestaan op deze NAS",
+ "(disabled)": "(uitgeschakeld)",
+ "Running…": "Bezig…",
+ "Allow it to run the routines and backups of this NAS": "Mag de routines en back-ups van deze NAS uitvoeren",
+ "Started on {0} NAS, {1} failed": "Gestart op {0} NAS, {1} mislukt",
+ "Run on all allowed ({0})": "Alles uitvoeren ({0})",
+ "Run the routines and backup tasks of your NAS from here. A NAS runs them only if it allows it (on that NAS: Multi-NAS Console → Authorized access).": "Voer vanaf hier de routines en back-ups van je NASsen uit. Een NAS voert ze alleen uit als hij dat toestaat (op die NAS: Multi-NAS-console → Geautoriseerde toegang).",
+ "No routine or backup on any NAS yet: create them on a NAS (Routines, Backups), they appear here.": "Nog geen routine of back-up op enige NAS: maak ze aan op een NAS (Routines, Back-ups), ze verschijnen hier."
 }

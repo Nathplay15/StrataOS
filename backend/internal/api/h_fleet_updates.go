@@ -77,10 +77,11 @@ type fleetAccess struct {
 	Reboot   bool `json:"reboot"`
 	VMs      bool `json:"vms"`
 	Networks bool `json:"networks"`
+	Actions  bool `json:"actions"`
 }
 
 func accessOf(m store.FleetManager) fleetAccess {
-	return fleetAccess{Updates: m.AllowUpdates, Reboot: m.AllowUpdates && m.AllowReboot, VMs: m.AllowVMs, Networks: m.AllowNetworks}
+	return fleetAccess{Updates: m.AllowUpdates, Reboot: m.AllowUpdates && m.AllowReboot, VMs: m.AllowVMs, Networks: m.AllowNetworks, Actions: m.AllowActions}
 }
 
 // strataPolicy reads the installed and candidate versions of StrataOS.
@@ -851,6 +852,7 @@ func (s *Server) fleetUpdateRoutes() {
 			AllowReboot  bool  `json:"allowReboot"`
 			AllowVMs     *bool `json:"allowVms"` // absent: unchanged (older clients)
 			AllowNets    *bool `json:"allowNetworks"`
+			AllowActions *bool `json:"allowActions"`
 		}
 		if err := decode(r, &req); err != nil {
 			return nil, err
@@ -868,6 +870,9 @@ func (s *Server) fleetUpdateRoutes() {
 					if req.AllowNets != nil {
 						m.AllowNetworks = *req.AllowNets
 					}
+					if req.AllowActions != nil {
+						m.AllowActions = *req.AllowActions
+					}
 					return nil
 				}
 			}
@@ -884,6 +889,9 @@ func (s *Server) fleetUpdateRoutes() {
 		}
 		if req.AllowNets != nil && before.AllowNetworks != *req.AllowNets {
 			s.audit(r, "fleet", fmt.Sprintf(map[bool]string{true: "The console %s may now manage shared virtual networks on this NAS", false: "The console %s may no longer manage shared virtual networks"}[*req.AllowNets], before.Name))
+		}
+		if req.AllowActions != nil && before.AllowActions != *req.AllowActions {
+			s.audit(r, "fleet", fmt.Sprintf(map[bool]string{true: "The console %s may now run the routines and backups of this NAS", false: "The console %s may no longer run the routines and backups of this NAS"}[*req.AllowActions], before.Name))
 		}
 		if before.AllowReboot != req.AllowReboot {
 			s.audit(r, "fleet", fmt.Sprintf(map[bool]string{true: "The console %s may now restart this NAS after an update", false: "The console %s may no longer restart this NAS"}[req.AllowReboot], before.Name))

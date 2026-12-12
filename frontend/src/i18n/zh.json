@@ -6434,5 +6434,17 @@
  "Set a speed limit (KiB/s)…": "设置速度限制（KiB/s）…",
  "Start, stop or restart a VM or a container, or pause/resume/limit the download queue": "启动、停止或重启虚拟机或容器，或暂停/恢复/限速下载队列",
  "The download queue": "下载队列",
- "The whole queue": "整个队列"
+ "The whole queue": "整个队列",
+ "Video memory": "显存",
+ "Apps using the NVIDIA graphics card right now": "正在使用 NVIDIA 显卡的应用",
+ "Routines and backups": "例程与备份",
+ "Routines and backups of the fleet": "机队的例程与备份",
+ "Not allowed on this NAS": "此 NAS 不允许",
+ "(disabled)": "（已禁用）",
+ "Running…": "运行中…",
+ "Allow it to run the routines and backups of this NAS": "允许它运行此 NAS 的例程和备份",
+ "Started on {0} NAS, {1} failed": "已在 {0} 台 NAS 上启动，{1} 台失败",
+ "Run on all allowed ({0})": "全部运行 ({0})",
+ "Run the routines and backup tasks of your NAS from here. A NAS runs them only if it allows it (on that NAS: Multi-NAS Console → Authorized access).": "从这里运行您各台 NAS 的例程和备份。NAS 只有在允许的情况下才会运行（在该 NAS 上：多 NAS 控制台 → 已授权访问）。",
+ "No routine or backup on any NAS yet: create them on a NAS (Routines, Backups), they appear here.": "各台 NAS 上还没有例程或备份：请在某台 NAS 上创建（例程、备份），它们会显示在这里。"
 }
