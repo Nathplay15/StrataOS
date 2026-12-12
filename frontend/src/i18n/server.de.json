@@ -4313,5 +4313,10 @@
  "dossier cloud modifié : {0}": "Cloud-Ordner geändert: {0}",
  "dossier cloud supprimé : {0}": "Cloud-Ordner entfernt: {0}",
  "un partage utilise encore ce dossier : retirez-le ou déplacez-le d’abord": "dieser Ordner wird noch von einer Freigabe verwendet: entfernen oder verschieben Sie sie zuerst",
- "rclone n’est pas installé : installez d’abord le composant Dossiers cloud (Paramètres → Composants)": "rclone ist nicht installiert: installieren Sie zuerst die Komponente Cloud-Ordner (Einstellungen → Komponenten)"
+ "rclone n’est pas installé : installez d’abord le composant Dossiers cloud (Paramètres → Composants)": "rclone ist nicht installiert: installieren Sie zuerst die Komponente Cloud-Ordner (Einstellungen → Komponenten)",
+ "accès en lecture seule à ce dossier": "nur Lesezugriff auf diesen Ordner",
+ "fichier ou dossier introuvable": "Datei oder Ordner nicht gefunden",
+ "impossible de définir une ACL sur un lien symbolique": "Auf einem symbolischen Link kann keine ACL gesetzt werden",
+ "les outils acl (getfacl/setfacl) ne sont pas installés sur ce NAS": "Die ACL-Werkzeuge (getfacl/setfacl) sind auf diesem NAS nicht installiert",
+ "ACL modifiée sur {0}": "ACL geändert für {0}"
 }

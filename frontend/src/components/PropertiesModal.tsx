@@ -1,11 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Copy, Info } from "lucide-react";
+import { Copy, Info, ShieldPlus, Trash2 } from "lucide-react";
 import { api, q } from "../lib/api";
 import { useAction } from "../lib/hooks";
 import { bytes, dateTime } from "../lib/format";
 import { fileKind } from "../lib/filetypes";
-import { Button, ErrorBox, Input, Modal, Spinner, useUI } from "./ui";
+import { Button, ErrorBox, Input, Modal, Select, Spinner, useUI } from "./ui";
 import { tr } from "../lib/i18n";
 
 export type FileProps = {
@@ -64,6 +64,16 @@ export function PropertiesModal({ path, writable, onClose }: { path: string; wri
     success: tr("Permissions updated"),
     onDone: () => qc.invalidateQueries({ queryKey: ["file-props"] }),
   });
+  const [showAcl, setShowAcl] = useState(false);
+  const aclq = useQuery({
+    queryKey: ["file-acl", path],
+    queryFn: () => api.get<{ available: boolean; entries: AclEntry[] }>(`/api/files/acl${q({ path })}`),
+    enabled: showAcl,
+  });
+  const aclSave = useAction((entries: AclEntry[]) => api.put("/api/files/acl", { path, entries }), {
+    success: tr("ACL saved"),
+    onDone: () => qc.invalidateQueries({ queryKey: ["file-acl"] }),
+  });
   const p = data;
   return (
     <Modal open onClose={onClose} title={<span className="flex items-center gap-2"><Info size={17} />{tr("Properties")}</span>} footer={<Button onClick={onClose}>{tr("Close")}</Button>}>
@@ -92,7 +102,15 @@ export function PropertiesModal({ path, writable, onClose }: { path: string; wri
                   <span className="mono text-muted text-[12px]">{p.mode}</span>
                 </span>
               ) : <span className="mono">{p.octal} · {p.mode}</span>}
+              {writable && !p.link && (
+                <Button size="sm" variant="ghost" className="ml-2" onClick={() => setShowAcl((v) => !v)}>{showAcl ? tr("Hide advanced (ACL)") : tr("Advanced (ACL)…")}</Button>
+              )}
             </Row>
+            {showAcl && (
+              <AclEditor entries={aclq.data?.entries ?? []} available={aclq.data?.available ?? false}
+                loading={aclq.isLoading} error={aclq.error ?? aclSave.error}
+                onSave={(es) => aclSave.mutate(es)} saving={aclSave.isPending} />
+            )}
             {p.link && <Row label={tr("Symlink target")}>{p.linkTarget || "?"}</Row>}
             {!p.dir && !p.link && (
               <Row label={tr("SHA-256 checksum")}>
@@ -110,5 +128,59 @@ export function PropertiesModal({ path, writable, onClose }: { path: string; wri
         </>
       )}
     </Modal>
+  );
+}
+
+export type AclEntry = { type: "user" | "group" | "mask" | "other"; name?: string; perms: string };
+
+const permBits = ["r", "w", "x"] as const;
+
+function AclEditor({ entries, available, loading, error, onSave, saving }: {
+  entries: AclEntry[]; available: boolean; loading: boolean; error: unknown;
+  onSave: (es: AclEntry[]) => void; saving: boolean;
+}) {
+  const [es, setEs] = useState<AclEntry[] | null>(null);
+  useEffect(() => { if (es === null) setEs(entries.map((e) => ({ ...e }))); }, [entries, es]);
+  if (!available) return <p className="py-2 text-[12.5px] text-muted">{tr("The acl tools (getfacl/setfacl) are not installed on this NAS.")}</p>;
+  if (loading || !es) return <Spinner />;
+  const set = (i: number, e: Partial<AclEntry>) => setEs(es.map((x, k) => (k === i ? { ...x, ...e } : x)));
+  const toggle = (i: number, bit: string) => {
+    const cur = es[i].perms;
+    // rebuild in rwx order
+    const want = permBits.map((b) => (b === bit ? (cur.includes(b) ? "-" : b) : cur.includes(b) ? b : "-")).join("");
+    set(i, { perms: want });
+  };
+  const add = () => setEs([...es, { type: "user", name: "", perms: "---" }]);
+  const del = (i: number) => setEs(es.filter((_, k) => k !== i));
+  const base = (e: AclEntry) => !e.name;
+  return (
+    <div className="mb-2 space-y-2 rounded-lg border border-line p-2">
+      <ErrorBox error={error} />
+      {es.map((e, i) => (
+        <div key={i} className="flex flex-wrap items-center gap-2">
+          <Select value={e.type} disabled={base(e)} onChange={(ev) => set(i, { type: ev.target.value as AclEntry["type"], name: ev.target.value === "mask" || ev.target.value === "other" ? "" : e.name })}>
+            <option value="user">{tr("User")}</option>
+            <option value="group">{tr("Group")}</option>
+            <option value="mask">{tr("Mask")}</option>
+            <option value="other">{tr("Other")}</option>
+          </Select>
+          {(e.type === "user" || e.type === "group") && (
+            <Input className="mono w-40" value={e.name ?? ""} disabled={base(e)} onChange={(ev) => set(i, { name: ev.target.value })} placeholder={e.type === "user" ? tr("user name") : tr("group name")} />
+          )}
+          {base(e) && <span className="text-[12px] text-muted">{e.type === "user" ? tr("Owner") : e.type === "group" ? tr("Owning group") : tr("Other")}</span>}
+          {permBits.map((b) => (
+            <label key={b} className="flex items-center gap-1 text-[12px]"><input type="checkbox" checked={e.perms.includes(b)} onChange={() => toggle(i, b)} />{b}</label>
+          ))}
+          <span className="mono text-[12px] text-muted">{e.perms}</span>
+          {!base(e) && <Button size="sm" variant="ghost" className="text-danger" icon={<Trash2 size={13} />} onClick={() => del(i)} />}
+        </div>
+      ))}
+      <div className="flex items-center gap-2">
+        <Button size="sm" variant="ghost" icon={<ShieldPlus size={13} />} onClick={add} disabled={es.length >= 64}>{tr("Add an entry")}</Button>
+        <div className="flex-1" />
+        <Button size="sm" variant="primary" loading={saving} onClick={() => onSave(es)}>{tr("Save ACL")}</Button>
+      </div>
+      <p className="text-[11.5px] text-muted">{tr("POSIX ACL of this file: named users and groups next to owner, group and other (like Windows permissions). Saved with setfacl, validated on the NAS.")}</p>
+    </div>
   );
 }

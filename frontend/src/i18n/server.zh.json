@@ -4313,5 +4313,10 @@
  "dossier cloud modifié : {0}": "云文件夹已更改：{0}",
  "dossier cloud supprimé : {0}": "云文件夹已删除：{0}",
  "un partage utilise encore ce dossier : retirez-le ou déplacez-le d’abord": "此文件夹仍被某个共享使用：请先移除或移动该共享",
- "rclone n’est pas installé : installez d’abord le composant Dossiers cloud (Paramètres → Composants)": "未安装 rclone：请先安装“云文件夹”组件（设置 → 组件）"
+ "rclone n’est pas installé : installez d’abord le composant Dossiers cloud (Paramètres → Composants)": "未安装 rclone：请先安装“云文件夹”组件（设置 → 组件）",
+ "accès en lecture seule à ce dossier": "对该文件夹只有只读访问权限",
+ "fichier ou dossier introuvable": "找不到文件或文件夹",
+ "impossible de définir une ACL sur un lien symbolique": "无法在符号链接上设置 ACL",
+ "les outils acl (getfacl/setfacl) ne sont pas installés sur ce NAS": "此 NAS 上未安装 acl 工具（getfacl/setfacl）",
+ "ACL modifiée sur {0}": "已更改 {0} 的 ACL"
 }

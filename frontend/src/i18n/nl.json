@@ -6298,5 +6298,16 @@
  "rclone configuration of the remote": "rclone-configuratie van de remote",
  "rclone is not installed: install the “Cloud folders” component in Settings → Components first.": "rclone is niet geïnstalleerd: installeer eerst de component “Cloudmappen” in Instellingen → Componenten.",
  "remote:path, e.g. gdrive:Photos": "remote:pad, bijv. gdrive:Foto's",
- "starting…": "wordt gestart…"
+ "starting…": "wordt gestart…",
+ "ACL saved": "ACL opgeslagen",
+ "Add an entry": "Item toevoegen",
+ "Advanced (ACL)…": "Geavanceerd (ACL)…",
+ "Hide advanced (ACL)": "Geavanceerd (ACL) verbergen",
+ "Mask": "Masker",
+ "Owning group": "Eigendomsgroep",
+ "POSIX ACL of this file: named users and groups next to owner, group and other (like Windows permissions). Saved with setfacl, validated on the NAS.": "POSIX-ACL van dit bestand: benoemde gebruikers en groepen naast eigenaar, groep en anderen (zoals Windows-rechten). Opgeslagen met setfacl, gevalideerd op de NAS.",
+ "Save ACL": "ACL opslaan",
+ "The acl tools (getfacl/setfacl) are not installed on this NAS.": "De acl-tools (getfacl/setfacl) zijn niet op deze NAS geïnstalleerd.",
+ "group name": "groepsnaam",
+ "user name": "gebruikersnaam"
 }

@@ -6298,5 +6298,16 @@
  "rclone configuration of the remote": "远程的 rclone 配置",
  "rclone is not installed: install the “Cloud folders” component in Settings → Components first.": "未安装 rclone：请先在“设置 → 组件”中安装“云文件夹”组件。",
  "remote:path, e.g. gdrive:Photos": "remote:路径，例如 gdrive:Photos",
- "starting…": "正在启动…"
+ "starting…": "正在启动…",
+ "ACL saved": "ACL 已保存",
+ "Add an entry": "添加一条",
+ "Advanced (ACL)…": "高级 (ACL)…",
+ "Hide advanced (ACL)": "隐藏高级 (ACL)",
+ "Mask": "掩码",
+ "Owning group": "所属组",
+ "POSIX ACL of this file: named users and groups next to owner, group and other (like Windows permissions). Saved with setfacl, validated on the NAS.": "此文件的 POSIX ACL：命名的用户和组，与所有者、组和其他并列（类似 Windows 权限）。通过 setfacl 保存，并在 NAS 上验证。",
+ "Save ACL": "保存 ACL",
+ "The acl tools (getfacl/setfacl) are not installed on this NAS.": "此 NAS 上未安装 acl 工具（getfacl/setfacl）。",
+ "group name": "组名",
+ "user name": "用户名"
 }

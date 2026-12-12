@@ -4313,5 +4313,10 @@
  "dossier cloud modifié : {0}": "carpeta de la nube cambiada: {0}",
  "dossier cloud supprimé : {0}": "carpeta de la nube eliminada: {0}",
  "un partage utilise encore ce dossier : retirez-le ou déplacez-le d’abord": "esta carpeta todavía la usa un recurso compartido: quítelo o muévalo primero",
- "rclone n’est pas installé : installez d’abord le composant Dossiers cloud (Paramètres → Composants)": "rclone no está instalado: instale primero el componente Carpetas de la nube (Configuración → Componentes)"
+ "rclone n’est pas installé : installez d’abord le composant Dossiers cloud (Paramètres → Composants)": "rclone no está instalado: instale primero el componente Carpetas de la nube (Configuración → Componentes)",
+ "accès en lecture seule à ce dossier": "solo lectura en esta carpeta",
+ "fichier ou dossier introuvable": "archivo o carpeta no encontrado",
+ "impossible de définir une ACL sur un lien symbolique": "no se puede establecer una ACL en un enlace simbólico",
+ "les outils acl (getfacl/setfacl) ne sont pas installés sur ce NAS": "las herramientas acl (getfacl/setfacl) no están instaladas en este NAS",
+ "ACL modifiée sur {0}": "ACL cambiada en {0}"
 }

@@ -4313,5 +4313,10 @@
  "dossier cloud modifié : {0}": "cartella cloud modificata: {0}",
  "dossier cloud supprimé : {0}": "cartella cloud rimossa: {0}",
  "un partage utilise encore ce dossier : retirez-le ou déplacez-le d’abord": "questa cartella è ancora usata da una condivisione: rimuovila o spostala prima",
- "rclone n’est pas installé : installez d’abord le composant Dossiers cloud (Paramètres → Composants)": "rclone non è installato: installa prima il componente Cartelle cloud (Impostazioni → Componenti)"
+ "rclone n’est pas installé : installez d’abord le composant Dossiers cloud (Paramètres → Composants)": "rclone non è installato: installa prima il componente Cartelle cloud (Impostazioni → Componenti)",
+ "accès en lecture seule à ce dossier": "accesso in sola lettura a questa cartella",
+ "fichier ou dossier introuvable": "file o cartella non trovato",
+ "impossible de définir une ACL sur un lien symbolique": "impossibile impostare una ACL su un collegamento simbolico",
+ "les outils acl (getfacl/setfacl) ne sont pas installés sur ce NAS": "gli strumenti acl (getfacl/setfacl) non sono installati su questo NAS",
+ "ACL modifiée sur {0}": "ACL modificata su {0}"
 }
