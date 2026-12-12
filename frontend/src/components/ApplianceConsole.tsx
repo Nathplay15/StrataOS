@@ -5,7 +5,7 @@ import { api } from "../lib/api";
 import { useAction } from "../lib/hooks";
 import { tr } from "../lib/i18n";
 import { Badge, Button, Card, ErrorBox, Field, IconButton, Modal, Notice, Select, Switch } from "./ui";
-import { useHdmiInfo } from "./TvSettings";
+import { InstallTools, useHdmiInfo } from "./TvSettings";
 import { AppTile, type TvAppsInfo } from "../pages/tv/TvApps";
 
 interface ConsoleInfo { enabled: boolean; recovery: boolean; graphical: boolean; installed: boolean; active: boolean }
@@ -119,7 +119,9 @@ export function HDMIOutputCard() {
         {d?.display
           ? <p className="text-[12.5px] text-muted">{tr("TV detected: {0} ({1})", d.display.connector, d.display.mode)}</p>
           : <p className="text-[12.5px] text-muted">{tr("No TV detected")}</p>}
-        {d && !d.browser && <Notice tone="warn">{tr("A kiosk browser (chromium or firefox) is required for the HDMI menu.")}</Notice>}
+        {d && (!d.browser || !d.xorg) && (
+          <InstallTools component="kiosk" text={tr("The HDMI menu runs in its own kiosk browser on a private display: one click installs them (chromium and Xorg). Until then, a TV plugged into the NAS shows the console screen — address, QR code, health — instead of the menu.")} />
+        )}
         <Field label={tr("Library shown on the TV")} hint={tr("The TV shows, read-only, the films, series, photos and music this account can read, with its age limit. Nothing is shown until an account is chosen.")}>
           <Select value={account} onChange={(e) => setAccount(e.target.value)} className="w-56">
             <option value="">{tr("None")}</option>

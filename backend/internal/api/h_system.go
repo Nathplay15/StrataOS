@@ -19,6 +19,7 @@ import (
 	"strataos/internal/events"
 	"strataos/internal/fileservices"
 	"strataos/internal/ha"
+	"strataos/internal/hdmi"
 	"strataos/internal/i18n"
 	"strataos/internal/media"
 	"strataos/internal/netdiag"
@@ -507,7 +508,7 @@ func (s *Server) systemRoutes() {
 			s.audit(r, "system", "Installing component stt (fast)")
 			return s.jobs.Start("install", "Install speech to text", userOf(r), s.sttInstallJob(*stt.FindModel("fast"))), nil
 		}
-		script := map[string]string{"zfs": "install-zfs.sh", "docker": "install-docker.sh", "nut": "install-nut.sh", "vms": "install-vms.sh", "lxc": "install-lxc.sh", "rclone": "install-rclone.sh", "ftp": "install-ftp.sh", "directory": "install-directory.sh", "antivirus": "install-antivirus.sh", "ha": "install-ha.sh", "vpn": "install-vpn.sh", "photos": "install-photos.sh", "tailscale": "install-tailscale.sh", "tunnel": "install-cloudflared.sh", "iscsi": "install-iscsi.sh", "dlna": "install-dlna.sh", "nvr": "install-surveillance.sh", "docpreview": "install-docpreview.sh", "ocr": "install-ocr.sh", "tv": "install-tv.sh", "kodi": "install-kodi.sh", "retroarch": "install-retroarch.sh", "android": "install-waydroid.sh", "photoml": "install-photoml.sh", "ceph": "install-ceph.sh", "s3": "install-s3.sh"}[name]
+		script := map[string]string{"zfs": "install-zfs.sh", "docker": "install-docker.sh", "nut": "install-nut.sh", "vms": "install-vms.sh", "lxc": "install-lxc.sh", "rclone": "install-rclone.sh", "ftp": "install-ftp.sh", "directory": "install-directory.sh", "antivirus": "install-antivirus.sh", "ha": "install-ha.sh", "vpn": "install-vpn.sh", "photos": "install-photos.sh", "tailscale": "install-tailscale.sh", "tunnel": "install-cloudflared.sh", "iscsi": "install-iscsi.sh", "dlna": "install-dlna.sh", "nvr": "install-surveillance.sh", "docpreview": "install-docpreview.sh", "ocr": "install-ocr.sh", "tv": "install-tv.sh", "kiosk": "install-kiosk.sh", "kodi": "install-kodi.sh", "retroarch": "install-retroarch.sh", "android": "install-waydroid.sh", "photoml": "install-photoml.sh", "ceph": "install-ceph.sh", "s3": "install-s3.sh"}[name]
 		if script == "" {
 			return nil, badRequest("unknown component")
 		}
@@ -573,6 +574,7 @@ func componentsInstalled() map[string]bool {
 		"docpreview": preview.OfficeInstalled(),
 		"ocr":        sys.Has("tesseract"),
 		"tv":         cec.Installed() && bluetooth.Installed(),
+		"kiosk":      sys.Has("chromium") && hdmi.XorgPath() != "",
 		"kodi":       nativeInstalled("kodi"),
 		"retroarch":  nativeInstalled("retroarch"),
 		"android":    sys.Has("waydroid"),

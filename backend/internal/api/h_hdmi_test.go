@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"strataos/internal/components"
 	"strataos/internal/hdmi"
 	"strataos/internal/store"
 )
@@ -79,5 +80,27 @@ func TestHDMIRemoteAllowed(t *testing.T) {
 	}
 	if s.hdmiRemoteAllowed(with(&session{User: "bob", Role: "user", Scopes: []string{hdmiKioskScope}})) {
 		t.Error("kiosk allowed to drive itself")
+	}
+}
+
+func TestHDMISettingsReportKioskBits(t *testing.T) {
+	s := newTestServer(t)
+	s.hdmiRoutes()
+	addTestUsers(s)
+	admin := albumClient(t, s, "admin", "admin")
+	oldB, oldX := hdmi.Browser, hdmi.XorgPath
+	hdmi.Browser = func() string { return "/usr/bin/chromium" }
+	hdmi.XorgPath = func() string { return "" }
+	t.Cleanup(func() { hdmi.Browser, hdmi.XorgPath = oldB, oldX })
+	code, out := admin.do("GET", "/api/system/hdmi", nil)
+	if code != http.StatusOK {
+		t.Fatalf("GET /api/system/hdmi: %d %v", code, out)
+	}
+	if out["browser"] != true || out["xorg"] != false {
+		t.Fatalf("browser/xorg not reported as booleans: %v", out)
+	}
+	// The kiosk component exists and names real packages (installable).
+	if c := components.Find("kiosk"); c == nil || len(c.Packages) == 0 || c.Packages[0] != "chromium" {
+		t.Fatalf("kiosk component: %+v", c)
 	}
 }

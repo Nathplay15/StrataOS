@@ -103,6 +103,16 @@ var Browser = func() string {
 	return ""
 }
 
+// XorgPath is the X server binary the kiosk's private display needs ("" if
+// absent; a variable so tests can stub it).
+var XorgPath = func() string {
+	p, err := exec.LookPath("Xorg")
+	if err != nil {
+		return ""
+	}
+	return p
+}
+
 // KioskURL is the address the kiosk page opens: the local web interface,
 // /hdmi page, token in the fragment (never sent to the server).
 func KioskURL(token string) string {

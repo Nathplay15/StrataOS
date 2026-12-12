@@ -5522,7 +5522,6 @@
  "While a screen is connected to the HDMI output, the NAS runs a full-screen menu on it (films, series, photos), driven with a keyboard, a gamepad or the arrows of a TV remote.": "Zolang er een scherm op de HDMI-uitgang is aangesloten, draait de NAS daarop een fullscreen menu (films, series, foto's), bediend met toetsenbord, gamepad of de pijlen van een TV-afstandsbediening.",
  "TV detected: {0} ({1})": "TV gedetecteerd: {0} ({1})",
  "No TV detected": "Geen TV gedetecteerd",
- "A kiosk browser (chromium or firefox) is required for the HDMI menu.": "Voor het HDMI-menu is een kioskbrowser (chromium of firefox) nodig.",
  "No kiosk token: this page is opened by the NAS HDMI console.": "Geen kiosk-token: deze pagina wordt geopend door de NAS-HDMI-console.",
  "Filter by label": "Filter op label",
  "All events": "Alle events",
@@ -6268,5 +6267,7 @@
  "Update now": "Nu bijwerken",
  "Update the TV components automatically": "TV-componenten automatisch bijwerken",
  "up to date": "bijgewerkt",
- "{0} → {1}": "{0} → {1}"
+ "{0} → {1}": "{0} → {1}",
+ "The HDMI menu runs in its own kiosk browser on a private display: one click installs them (chromium and Xorg). Until then, a TV plugged into the NAS shows the console screen — address, QR code, health — instead of the menu.": "Het HDMI-menu draait in een eigen kioskbrowser op een privescherm: één klik installeert ze (Chromium en Xorg). Tot dan toont een op de NAS aangesloten tv het console scherm — adres, QR-code, status — in plaats van het menu.",
+ "HDMI kiosk (browser and Xorg)": "HDMI-kiosk (browser en Xorg)"
 }

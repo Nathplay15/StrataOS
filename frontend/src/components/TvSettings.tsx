@@ -11,7 +11,7 @@ import { dateTime } from "../lib/format";
 
 /** GET /api/system/hdmi: the HDMI menu and the TV around it. */
 export interface HdmiInfo {
-  enabled: boolean; display: { connector: string; mode: string } | null; installed: boolean; active: boolean; browser: boolean; account: string; remote: string[];
+  enabled: boolean; display: { connector: string; mode: string } | null; installed: boolean; active: boolean; browser: boolean; xorg: boolean; account: string; remote: string[];
   cecStatus: { installed: boolean; devices: string[]; tv: boolean; listening: boolean; error: string };
   tools: boolean;
   bluetooth: { installed: boolean; adapter: boolean };
@@ -22,7 +22,7 @@ export interface HdmiInfo {
 export const useHdmiInfo = () => useQuery({ queryKey: ["hdmi-settings"], queryFn: () => api.get<HdmiInfo>("/api/system/hdmi") });
 
 /** The component that brings cec-ctl and BlueZ (or another one), installed from here. */
-function InstallTools({ text, component = "tv" }: { text: string; component?: string }) {
+export function InstallTools({ text, component = "tv" }: { text: string; component?: string }) {
   const install = useAction(() => api.post(`/api/system/components/${component}/install`));
   return (
     <div className="flex flex-wrap items-center gap-3 rounded-lg bg-panel-2 px-3 py-2">
