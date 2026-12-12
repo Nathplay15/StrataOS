@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -276,4 +277,64 @@ func TestUpdate(t *testing.T) {
 	if Newer("4.10.3112.0", "4.10.3112.0") {
 		t.Error("same version is not newer")
 	}
+}
+
+// ProdVersion reads the installed kiosk browser's version: its own report
+// first (--no-sandbox first, since the StrataOS service runs as root), then
+// the APT package version when the binary cannot be run. The fallback is a
+// version Google answers "noupdate" to, so detection must succeed.
+func TestProdVersionDetection(t *testing.T) {
+	oldHas, oldRun := hasCmd, runCmd
+	t.Cleanup(func() { hasCmd, runCmd = oldHas, oldRun })
+
+	t.Run("binary report", func(t *testing.T) {
+		hasCmd = func(name string) bool { return name == "chromium" }
+		runCmd = func(name string, args ...string) (string, error) {
+			if name == "chromium" && len(args) > 0 && args[len(args)-1] == "--version" {
+				return "Chromium 141.0.7390.65 built on Debian 13 (trixie)\n", nil
+			}
+			return "", errors.New("nope")
+		}
+		if v := ProdVersion(); v != "141.0.7390.65" {
+			t.Fatalf("got %q", v)
+		}
+	})
+
+	t.Run("root refuses --version, dpkg answers", func(t *testing.T) {
+		hasCmd = func(name string) bool { return name == "chromium" }
+		runCmd = func(name string, args ...string) (string, error) {
+			if name == "chromium" {
+				return "", errors.New("Running as root without --no-sandbox is not supported.")
+			}
+			if name == "dpkg-query" && args[len(args)-1] == "chromium" {
+				return "141.0.7390.65-1\n", nil
+			}
+			return "", errors.New("nope")
+		}
+		if v := ProdVersion(); v != "141.0.7390.65" {
+			t.Fatalf("dpkg fallback: got %q", v)
+		}
+	})
+
+	t.Run("no browser at all: fallback", func(t *testing.T) {
+		hasCmd = func(name string) bool { return false }
+		runCmd = func(name string, args ...string) (string, error) { return "", errors.New("nope") }
+		if v := ProdVersion(); v != fallbackProdVersion {
+			t.Fatalf("fallback: got %q", v)
+		}
+	})
+
+	t.Run("versionFromOutput", func(t *testing.T) {
+		for in, want := range map[string]string{
+			"Chromium 140.0.7339.82 built on Debian": "140.0.7339.82",
+			"Google Chrome 144.0.7049.52 ":           "144.0.7049.52",
+			"141.0.7390.65-1":                        "141.0.7390.65",
+			"Firefox 145.0":                          "", // two-part version is not a prodversion
+			"no version here":                        "",
+		} {
+			if got := versionFromOutput(in); got != want {
+				t.Errorf("versionFromOutput(%q) = %q, want %q", in, got, want)
+			}
+		}
+	})
 }

@@ -52,21 +52,56 @@ var browsers = []string{"chromium", "chromium-browser", "google-chrome-stable", 
 
 var prodVersionRe = regexp.MustCompile(`\d+\.\d+\.\d+(\.\d+)?`)
 
-// fallbackProdVersion is sent when no browser version can be read.
+// fallbackProdVersion is sent when no browser version can be read at all.
+// Google answers "noupdate" for it (it is not a real browser build), so the
+// detection below must find the real one: a fake or too-old prodversion is
+// exactly what makes the update service refuse the Widevine component.
 const fallbackProdVersion = "140.0.0.0"
+
+// browserPkgs maps a kiosk browser binary to its APT package, to read the
+// version from dpkg when the binary cannot be run (e.g. as root, where
+// Chromium refuses to start without --no-sandbox).
+var browserPkgs = map[string]string{
+	"chromium":             "chromium",
+	"chromium-browser":     "chromium",
+	"google-chrome-stable": "google-chrome-stable",
+	"google-chrome":        "google-chrome-stable",
+}
+
+// runCmd and hasCmd wrap sys for tests.
+var (
+	runCmd = sys.Run
+	hasCmd = sys.Has
+)
+
+// versionFromOutput extracts the first version-looking token of a
+// "<browser> --version" answer or of a package version ("140.0.7339.82-1").
+func versionFromOutput(out string) string { return prodVersionRe.FindString(out) }
 
 // ProdVersion is the browser version sent to Google's update service as
 // prodversion: the Widevine component Google offers matches the browser
 // version, and a hardcoded old one can be answered "noupdate" (which used
-// to surface as an "unexpected answer"). Tests replace it.
+// to surface as an "unexpected answer"). It reads the installed kiosk
+// browser's own version: its own report first (with --no-sandbox, since the
+// StrataOS service runs as root and Chromium may refuse to print anything
+// else), then the APT package version, which works even then. Tests replace it.
 var ProdVersion = func() string {
 	for _, b := range browsers {
-		if !sys.Has(b) {
+		if !hasCmd(b) {
 			continue
 		}
-		if out, err := sys.Run(b, "--version"); err == nil {
-			if m := prodVersionRe.FindString(out); m != "" {
-				return m
+		for _, args := range [][]string{{"--no-sandbox", "--version"}, {"--version"}} {
+			if out, err := runCmd(b, args...); err == nil {
+				if v := versionFromOutput(out); v != "" {
+					return v
+				}
+			}
+		}
+		if pkg, ok := browserPkgs[b]; ok {
+			if out, err := runCmd("dpkg-query", "-W", "-f=${Version}", pkg); err == nil {
+				if v := versionFromOutput(out); v != "" {
+					return v
+				}
 			}
 		}
 	}
