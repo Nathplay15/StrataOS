@@ -17,6 +17,8 @@ import (
 	"sync"
 	"time"
 
+	"golang.org/x/sys/unix"
+
 	"strataos/internal/docker"
 	"strataos/internal/jobs"
 	"strataos/internal/market"
@@ -351,12 +353,13 @@ func communityEnv(a *market.App, values map[string]string) (string, map[string]s
 	return env, final, dirs, err
 }
 
-// hostCheck moves to HostPaths the folders that only look allowed: an
-// existing path under /srv/strata that resolves (symlinks) elsewhere.
+// hostCheck moves to HostPaths the folders that only look allowed: a path
+// under /srv/strata that resolves (symlinks, including through a leaf that
+// does not exist yet) elsewhere.
 func hostCheck(g *market.Grants, stackDir string) {
 	var keep []market.Mount
 	for _, m := range g.Folders {
-		if real, err := filepath.EvalSymlinks(m.Source); err == nil && !market.Inside(real, stackDir) {
+		if real := market.Resolve(m.Source, stackDir); !market.Inside(real, stackDir) {
 			m.Source = real
 			g.HostPaths = append(g.HostPaths, m)
 			continue
@@ -407,7 +410,10 @@ func deployCommunity(ctx context.Context, j *jobs.Job, stack, compose, env strin
 	}
 	for _, d := range dirs {
 		// Only data folders are created (and given to the usual app user);
-		// an approved path elsewhere must already exist.
+		// an approved path elsewhere must already exist. Inside resolves
+		// symlinks through missing leaves, and the creation itself never
+		// follows a link: a data folder planted as data -> /etc creates
+		// nothing outside.
 		d = filepath.Clean(d)
 		if !market.Inside(d, stackDir) {
 			continue
@@ -415,10 +421,9 @@ func deployCommunity(ctx context.Context, j *jobs.Job, stack, compose, env strin
 		if _, err := os.Lstat(d); err == nil {
 			continue
 		}
-		if err := os.MkdirAll(d, 0o755); err != nil {
+		if err := mkdirAllNoSymlink(d); err != nil {
 			return err
 		}
-		_ = os.Chown(d, 1000, 1000)
 	}
 	if err := docker.SaveStack(ctx, stack, compose, env, ""); err != nil {
 		if !update {
@@ -439,6 +444,18 @@ func deployCommunity(ctx context.Context, j *jobs.Job, stack, compose, env strin
 	if err != nil {
 		undo()
 		return fmt.Errorf("refused after the compose check: %v", err)
+	}
+	// Re-check the resolved paths right before starting: a folder swapped
+	// for a symlink since the analysis must not slip through.
+	if g2, err := market.Analyze(out, nil, stackDir, false); err != nil {
+		undo()
+		return fmt.Errorf("refused after the compose check: %v", err)
+	} else {
+		hostCheck(g2, stackDir)
+		if err := approve.Covers(g2.Required()); err != nil {
+			undo()
+			return fmt.Errorf("refused after the compose check: %v", err)
+		}
 	}
 	if update {
 		j.Logf("Updating %s...", stack)
@@ -842,4 +859,42 @@ func approvalText(a market.Approval) string {
 	p = append(p, a.Capabilities...)
 	p = append(p, a.SecurityOpts...)
 	return strings.Join(p, ", ")
+}
+
+// mkdirAllNoSymlink creates d component by component through directory
+// descriptors opened without following symlinks, and gives the created
+// folder to the usual app user (1000). A component that is (or becomes) a
+// symlink aborts instead of creating anything at its target.
+func mkdirAllNoSymlink(d string) error {
+	if !filepath.IsAbs(d) {
+		return fmt.Errorf("not an absolute path: %s", d)
+	}
+	fd, err := unix.Open("/", unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
+	if err != nil {
+		return err
+	}
+	defer unix.Close(fd)
+	created := false
+	for _, part := range strings.Split(strings.TrimPrefix(d, "/"), "/") {
+		if part == "" || part == "." {
+			continue
+		}
+		cfd, err := unix.Openat(fd, part, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
+		if err != nil {
+			if err := unix.Mkdirat(fd, part, 0o755); err != nil {
+				return err
+			}
+			created = true
+			cfd, err = unix.Openat(fd, part, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
+			if err != nil {
+				return err
+			}
+		}
+		unix.Close(fd)
+		fd = cfd
+	}
+	if created {
+		_ = unix.Fchown(fd, 1000, 1000)
+	}
+	return nil
 }

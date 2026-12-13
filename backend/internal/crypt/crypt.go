@@ -21,13 +21,58 @@ const Dir = ".strata-crypt"
 // Installed reports whether gocryptfs is available.
 func Installed() bool { return sys.Has("gocryptfs") }
 
+// cipherName encodes a share-relative path as one folder name: "_" is escaped
+// as "_u" before "/" becomes "__", so that "a/b" and "a__b" (which the old
+// scheme mapped to the same folder) get different names.
+func cipherName(rel string) string {
+	rel = filepath.ToSlash(rel)
+	rel = strings.ReplaceAll(rel, "_", "_u")
+	return strings.ReplaceAll(rel, "/", "__")
+}
+
+// legacyCipherName is the encoding used before the escaping: kept to find the
+// encrypted folders of existing installs.
+func legacyCipherName(rel string) string {
+	return strings.ReplaceAll(filepath.ToSlash(rel), "/", "__")
+}
+
+// cipherPath joins an encoded folder name under the volume's hidden
+// folder, refusing anything that is not exactly one entry of it.
+func cipherPath(volume, name string) (string, error) {
+	root := filepath.Join(volume, Dir)
+	d := filepath.Join(root, name)
+	if volume == "" || name == "" || name == "." || name == ".." ||
+		strings.Contains(name, "/") || filepath.Dir(d) != root {
+		return "", fmt.Errorf("the share must be inside a volume")
+	}
+	return d, nil
+}
+
 // CipherDir returns where the encrypted data of a share folder lives.
 func CipherDir(volume, sharePath string) (string, error) {
 	rel, err := filepath.Rel(volume, sharePath)
 	if err != nil || rel == "." || strings.HasPrefix(rel, "..") {
 		return "", fmt.Errorf("the share must be inside a volume")
 	}
-	return filepath.Join(volume, Dir, strings.ReplaceAll(filepath.ToSlash(rel), "/", "__")), nil
+	return cipherPath(volume, cipherName(rel))
+}
+
+// LegacyCipherDir is the folder name this share had before the escaping (nil
+// when it is the same): used to rename an existing encrypted folder on the
+// first apply after the upgrade.
+func LegacyCipherDir(volume, sharePath string) (string, error) {
+	rel, err := filepath.Rel(volume, sharePath)
+	if err != nil || rel == "." || strings.HasPrefix(rel, "..") {
+		return "", fmt.Errorf("the share must be inside a volume")
+	}
+	old, err := cipherPath(volume, legacyCipherName(rel))
+	if err != nil {
+		return "", err
+	}
+	if newd, err := CipherDir(volume, sharePath); err == nil && newd != old {
+		return old, nil
+	}
+	return "", nil
 }
 
 func checkPass(p string) error {

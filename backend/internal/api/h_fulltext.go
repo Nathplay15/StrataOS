@@ -35,18 +35,19 @@ func (s *Server) fulltextRoutes() {
 		}
 		// Overfetch: hits the user may not read are dropped below.
 		hits := ftsearch.Default.Search(terms, limit*4)
-		roots := s.readableRoots(r)
+		allow := s.aclAllow(r)
 		if p := r.URL.Query().Get("path"); p != "" {
 			t, err := s.locate(r, p)
 			if err != nil {
 				return nil, err
 			}
-			roots = narrowRoots(roots, t.abs)
+			prev := allow
+			allow = func(h string) bool { return prev(h) && under([]string{t.abs}, h) }
 		}
 		out := make([]fulltextHit, 0, limit)
 		truncated := false
 		for _, h := range hits {
-			if !under(roots, h.Path) {
+			if !allow(h.Path) {
 				continue
 			}
 			size, mtime := h.Size, time.Unix(h.Mtime, 0)

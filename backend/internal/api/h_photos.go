@@ -6,12 +6,14 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
 
 	"strataos/internal/accounts"
+	"strataos/internal/acl"
 	"strataos/internal/events"
 	"strataos/internal/jobs"
 	"strataos/internal/photos"
@@ -49,6 +51,56 @@ func under(roots []string, p string) bool {
 		}
 	}
 	return false
+}
+
+// aclAllow returns an allow(p) predicate for the caller: readable share (as
+// readableRoots) plus the POSIX ACLs of every folder from the share root down
+// to the file — the daemon reads the shares as root, so the ACLs that a SMB
+// client would get must be checked here explicitly. The getfacl calls are
+// cached for the request. Used for everything listed from an index (photos,
+// albums, cinema, full-text search), so that a subfolder closed by ACL stays
+// hidden, snippets included.
+func (s *Server) aclAllow(r *http.Request) func(string) bool {
+	return s.aclAllowFor(userOf(r), isAdmin(r))
+}
+
+// aclAllowFor is aclAllow for an account: background work and received
+// albums, where the predicate that matters is the owner's, not the
+// caller's. Create it once per request (or per owner) and reuse it: the
+// getfacl cache lives in the closure.
+func (s *Server) aclAllowFor(me string, admin bool) func(string) bool {
+	roots := s.readableRootsFor(me, admin)
+	if admin || !acl.CanRead() {
+		return func(p string) bool { return under(roots, p) }
+	}
+	uid, gid, err := accounts.LookupIDs(me)
+	if err != nil {
+		return func(string) bool { return false }
+	}
+	gnames := accounts.AllGroupNames(me)
+	sorted := slices.Clone(roots)
+	slices.SortFunc(sorted, func(a, b string) int { return len(b) - len(a) })
+	cache := map[string][]acl.Entry{}
+	return func(p string) bool {
+		if !under(roots, p) {
+			return false
+		}
+		root := ""
+		for _, rt := range sorted {
+			if p == rt || strings.HasPrefix(p, rt+"/") {
+				root = rt
+				break
+			}
+		}
+		if root == "" {
+			return false
+		}
+		rel := strings.TrimPrefix(p, root+"/")
+		if p == root {
+			rel = "."
+		}
+		return acl.ReadAllowedCache(root, rel, uid, gid, me, gnames, cache)
+	}
 }
 
 func (s *Server) photoFolders() []string {
@@ -149,8 +201,7 @@ func (s *Server) photoLoop() {
 
 func (s *Server) photoRoutes() {
 	s.user("GET /api/photos", func(r *http.Request) (any, error) {
-		roots := s.readableRoots(r)
-		allow := func(p string) bool { return under(roots, p) }
+		allow := s.aclAllow(r)
 		if id := r.URL.Query().Get("album"); id != "" {
 			a, err := s.album(r, id)
 			if err != nil {
@@ -161,11 +212,15 @@ func (s *Server) photoRoutes() {
 				in[p] = true
 			}
 			if a.Owner == userOf(r) {
-				allow = func(p string) bool { return in[p] && under(roots, p) }
+				prev := allow
+				allow = func(p string) bool { return in[p] && prev(p) }
 			} else {
 				// Received album: the owner shared exactly these photos, they
-				// are listed even when this account does not have the folders.
-				allow = func(p string) bool { return in[p] }
+				// are listed even when this account does not have the folders
+				// — but only while the owner can still read them (share and
+				// ACLs), so closing a folder closes the album photo too.
+				ownerAllow := s.ownerAllow(a.Owner)
+				allow = func(p string) bool { return in[p] && ownerAllow(p) }
 			}
 		}
 		// People, things and places of the smart features.
@@ -206,15 +261,15 @@ func (s *Server) photoRoutes() {
 	})
 
 	s.user("GET /api/photos/duplicates", func(r *http.Request) (any, error) {
-		roots := s.readableRoots(r)
-		groups := photos.Default.Duplicates(func(p string) bool { return under(roots, p) })
+		allow := s.aclAllow(r)
+		groups := photos.Default.Duplicates(allow)
 		return map[string]any{"installed": photos.Installed(), "groups": groups}, nil
 	})
 
 	s.userRaw("GET /api/photos/thumb", func(w http.ResponseWriter, r *http.Request) {
 		p := filepath.Clean(r.URL.Query().Get("path"))
 		it, ok := photos.Default.Get(p)
-		if !ok || (!under(s.readableRoots(r), p) && !s.sharedWithMe(r, p)) {
+		if !ok || (!s.aclAllow(r)(p) && !s.sharedWithMe(r, p)) {
 			writeErr(w, notFound("photo not found"))
 			return
 		}

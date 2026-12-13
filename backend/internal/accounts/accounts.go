@@ -237,6 +237,68 @@ func UserGroups(name string) []string {
 	return out
 }
 
+// LookupIDs returns the numeric uid and gid of an account, through NSS when
+// the account is not in /etc/passwd (directory accounts: winbind, sssd).
+func LookupIDs(name string) (int, int, error) {
+	if u, err := user.Lookup(name); err == nil {
+		uid, e1 := strconv.Atoi(u.Uid)
+		gid, e2 := strconv.Atoi(u.Gid)
+		if e1 == nil && e2 == nil {
+			return uid, gid, nil
+		}
+	}
+	if strings.HasPrefix(name, "-") {
+		return 0, 0, fmt.Errorf("bad account name")
+	}
+	u, err := sys.Run("id", "-u", "--", name)
+	if err != nil {
+		return 0, 0, err
+	}
+	g, err := sys.Run("id", "-g", "--", name)
+	if err != nil {
+		return 0, 0, err
+	}
+	uid, e1 := strconv.Atoi(strings.TrimSpace(u))
+	gid, e2 := strconv.Atoi(strings.TrimSpace(g))
+	if e1 != nil || e2 != nil {
+		return 0, 0, fmt.Errorf("bad ids for %s", name)
+	}
+	return uid, gid, nil
+}
+
+// AllGroupNames returns the names of every group of an account, the primary
+// group and the base group included: it feeds the POSIX ACL evaluation,
+// where g:strata:... and the owning group must match like they do for SMB.
+// (UserGroups, the supplementary groups shown in the interface, excludes
+// the base group on purpose.)
+func AllGroupNames(name string) []string {
+	var ids []string
+	if u, err := user.Lookup(name); err == nil {
+		ids, _ = u.GroupIds()
+	} else if !strings.HasPrefix(name, "-") {
+		// Directory accounts (winbind, sssd): ask NSS through id(1).
+		if out, err := sys.Run("id", "-G", "--", name); err == nil {
+			ids = strings.Fields(out)
+		}
+	}
+	seen := map[string]bool{}
+	out := []string{}
+	for _, id := range ids {
+		gname := ""
+		if g, err := user.LookupGroupId(id); err == nil {
+			gname = g.Name
+		} else if line, err := sys.Run("getent", "group", id); err == nil {
+			gname, _, _ = strings.Cut(strings.TrimSpace(line), ":")
+		}
+		if gname != "" && !seen[gname] {
+			seen[gname] = true
+			out = append(out, gname)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
 func nssGroups(name string) []string {
 	out := []string{}
 	if strings.HasPrefix(name, "-") {

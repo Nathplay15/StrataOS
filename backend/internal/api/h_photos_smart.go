@@ -298,8 +298,7 @@ func (s *Server) groupAll(db *photoml.DB) {
 		}
 	})
 	for _, u := range users {
-		roots := s.readableRootsFor(u.name, u.admin)
-		if _, err := db.Group(u.name, func(p string) bool { return under(roots, p) }); err != nil {
+		if _, err := db.Group(u.name, s.aclAllowFor(u.name, u.admin)); err != nil {
 			slog.Warn("smart photos: grouping", "user", u.name, "err", err)
 		}
 	}
@@ -328,10 +327,10 @@ func textVec(q string) (photoml.Vec, error) {
 
 // visibleFaces returns the faces of the pictures the user can see.
 func (s *Server) visibleFaces(r *http.Request, db *photoml.DB) ([]photoml.FaceRow, error) {
-	roots := s.readableRoots(r)
+	allow := s.aclAllow(r)
 	return db.Faces(userOf(r), func(p string) bool {
 		_, ok := photos.Default.Get(p)
-		return ok && under(roots, p)
+		return ok && allow(p)
 	}, false)
 }
 
@@ -634,7 +633,7 @@ func (s *Server) smartRoutes() {
 		}
 		f, err := db.Face(id)
 		it, ok := photos.Default.Get(f.Path)
-		if err != nil || !ok || !under(s.readableRoots(r), f.Path) {
+		if err != nil || !ok || !s.aclAllow(r)(f.Path) {
 			writeErr(w, notFound("face not found"))
 			return
 		}
@@ -659,7 +658,7 @@ func (s *Server) smartRoutes() {
 		if err != nil {
 			return nil, err
 		}
-		roots := s.readableRoots(r)
+		allow := s.aclAllow(r)
 		type tagView struct {
 			Tag   string `json:"tag"`
 			Count int    `json:"count"`
@@ -669,7 +668,7 @@ func (s *Server) smartRoutes() {
 		by := map[string]*tagView{}
 		err = db.Photos(func(p string, info photoml.PhotoInfo) {
 			it, ok := photos.Default.Get(p)
-			if !ok || !under(roots, p) {
+			if !ok || !allow(p) {
 				return
 			}
 			for _, t := range info.Tags {
@@ -698,14 +697,14 @@ func (s *Server) smartRoutes() {
 	})
 
 	s.user("GET /api/photos/places", func(r *http.Request) (any, error) {
-		roots := s.readableRoots(r)
+		allow := s.aclAllow(r)
 		type placeView struct {
 			photos.Place
 			Count int    `json:"count"`
 			Cover string `json:"cover"`
 		}
 		by := map[int]*placeView{}
-		for _, it := range photos.Default.List(func(p string) bool { return under(roots, p) }) {
+		for _, it := range photos.Default.List(allow) {
 			if !it.HasGPS() {
 				continue
 			}
@@ -734,8 +733,8 @@ func (s *Server) smartRoutes() {
 	})
 
 	s.user("GET /api/photos/memories", func(r *http.Request) (any, error) {
-		roots := s.readableRoots(r)
-		return photos.Memories(photos.Default.List(func(p string) bool { return under(roots, p) }), time.Now()), nil
+		allow := s.aclAllow(r)
+		return photos.Memories(photos.Default.List(allow), time.Now()), nil
 	})
 
 	// Monthly recaps: one card per past month with a spread of its photos.
@@ -744,8 +743,8 @@ func (s *Server) smartRoutes() {
 		if limit < 1 || limit > 36 {
 			limit = 12
 		}
-		roots := s.readableRoots(r)
-		recaps := photos.Recaps(photos.Default.List(func(p string) bool { return under(roots, p) }), time.Now(), 24)
+		allow := s.aclAllow(r)
+		recaps := photos.Recaps(photos.Default.List(allow), time.Now(), 24)
 		if len(recaps) > limit {
 			recaps = recaps[:limit]
 		}
@@ -758,8 +757,8 @@ func (s *Server) smartRoutes() {
 		if q == "" || utf8.RuneCountInString(q) > 200 {
 			return nil, badRequest("invalid search")
 		}
-		roots := s.readableRoots(r)
-		list := photos.Default.List(func(p string) bool { return under(roots, p) })
+		allow := s.aclAllow(r)
+		list := photos.Default.List(allow)
 		byPath := make(map[string]int, len(list))
 		for i, it := range list {
 			byPath[it.Path] = i

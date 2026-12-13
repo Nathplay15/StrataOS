@@ -47,11 +47,13 @@ func (s *Server) searchRoots(r *http.Request, t target) []target {
 // searchTarget walks t for names containing q (lower case), skipping hidden
 // entries and recycle bins. visited counts entries across roots.
 func searchTarget(ctx context.Context, t target, q string, out *[]fileEntry, visited *int) error {
-	return searchTargetN(ctx, t, q, out, visited, maxSearchResults)
+	return searchTargetN(ctx, t, q, out, visited, maxSearchResults, nil)
 }
 
 // searchTargetN is searchTarget stopping at max results.
-func searchTargetN(ctx context.Context, t target, q string, out *[]fileEntry, visited *int, max int) error {
+// allow, when set, is the caller's ACL predicate: folders it closes are
+// pruned from the walk, so their names never surface in search results.
+func searchTargetN(ctx context.Context, t target, q string, out *[]fileEntry, visited *int, max int, allow func(string) bool) error {
 	rt, err := t.open()
 	if err != nil {
 		return err
@@ -69,6 +71,12 @@ func searchTargetN(ctx context.Context, t target, q string, out *[]fileEntry, vi
 			return fs.SkipAll
 		}
 		if p == t.rel {
+			return nil
+		}
+		if allow != nil && !allow(filepath.Join(t.root, filepath.FromSlash(p))) {
+			if d.IsDir() {
+				return fs.SkipDir
+			}
 			return nil
 		}
 		name := d.Name()
@@ -157,7 +165,7 @@ func (s *Server) fileMoreRoutes() {
 		out := []fileEntry{}
 		visited := 0
 		for _, root := range s.searchRoots(r, t) {
-			if err := searchTargetN(r.Context(), root, q, &out, &visited, limit); err != nil && !errors.Is(err, fs.SkipAll) {
+			if err := searchTargetN(r.Context(), root, q, &out, &visited, limit, s.aclAllow(r)); err != nil && !errors.Is(err, fs.SkipAll) {
 				return nil, err
 			}
 			if len(out) >= limit {

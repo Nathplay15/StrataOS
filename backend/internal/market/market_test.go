@@ -362,3 +362,102 @@ func TestFetchGit(t *testing.T) {
 		t.Error("a symlink of the repository was followed")
 	}
 }
+
+// A link created inside the app's folder at runtime (data -> /etc) must not be
+// classified as an app folder: the mount is classified on the resolved target
+// and lands in HostPaths, which needs an explicit approval.
+func TestAnalyzeSymlinkMountIsHostPath(t *testing.T) {
+	stack := t.TempDir()
+	outside := t.TempDir()
+	if err := os.Symlink(outside, filepath.Join(stack, "data")); err != nil {
+		t.Fatal(err)
+	}
+	real := filepath.Join(stack, "conf")
+	if err := os.MkdirAll(real, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	compose := `services:
+  app:
+    image: demo/app:1
+    volumes:
+      - ./conf:/conf
+      - ./data:/data
+`
+	g, err := Analyze(compose, nil, stack, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(g.Folders) != 1 || g.Folders[0].Source != real {
+		t.Errorf("folders: %+v, want only the real ./conf", g.Folders)
+	}
+	if len(g.HostPaths) != 1 || g.HostPaths[0].Source != filepath.Join(stack, "data") {
+		t.Errorf("hostPaths: %+v, want the ./data link", g.HostPaths)
+	}
+	// Inside resolves symlinks.
+	if Inside(filepath.Join(stack, "data"), stack) {
+		t.Error("link to outside reported inside")
+	}
+	if !Inside(real, stack) {
+		t.Error("real subfolder refused")
+	}
+	if !Inside("/srv/strata/main/apps/demo", stack) {
+		t.Error("allowed root refused")
+	}
+}
+
+// The leaf does not exist yet under a symlinked parent: ./data/sub with
+// data -> outside must still be a host path, not an app folder.
+func TestAnalyzeSymlinkParentMissingLeafIsHostPath(t *testing.T) {
+	stack := t.TempDir()
+	outside := t.TempDir()
+	if err := os.Symlink(outside, filepath.Join(stack, "data")); err != nil {
+		t.Fatal(err)
+	}
+	compose := "services:\n  app:\n    image: demo/app:1\n    volumes:\n      - ./data/sub:/data\n"
+	g, err := Analyze(compose, nil, stack, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(g.Folders) != 0 || len(g.HostPaths) != 1 {
+		t.Errorf("folders=%+v hostPaths=%+v, want only a host path", g.Folders, g.HostPaths)
+	}
+	if Inside(filepath.Join(stack, "data", "sub"), stack) {
+		t.Error("missing leaf under a link to outside reported inside")
+	}
+	if got := Resolve(filepath.Join(stack, "data", "sub"), stack); got != filepath.Join(outside, "sub") {
+		t.Errorf("Resolve = %q, want %q", got, filepath.Join(outside, "sub"))
+	}
+	// A path outside the allowed roots is never followed on disk: it comes
+	// back unchanged (and stays a host path), even through a symlink.
+	link := filepath.Join(outside, "link")
+	if err := os.Symlink(stack, link); err != nil {
+		t.Fatal(err)
+	}
+	if got := Resolve(link, stack); got != link {
+		t.Errorf("Resolve outside the roots = %q, want %q unchanged", got, link)
+	}
+	if Inside(link, stack) {
+		t.Error("symlink outside the roots reported inside")
+	}
+	// A relative symlink escaping through .. resolves outside too.
+	rel, err := filepath.Rel(stack, outside)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(rel, filepath.Join(stack, "rel")); err != nil {
+		t.Fatal(err)
+	}
+	if got := Resolve(filepath.Join(stack, "rel", "sub"), stack); got != filepath.Join(outside, "sub") {
+		t.Errorf("Resolve relative link = %q, want %q", got, filepath.Join(outside, "sub"))
+	}
+	if Inside(filepath.Join(stack, "rel", "sub"), stack) {
+		t.Error("relative link to outside reported inside")
+	}
+	// A missing leaf under a real folder stays inside.
+	if err := os.MkdirAll(filepath.Join(stack, "real"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if !Inside(filepath.Join(stack, "real", "sub"), stack) {
+		t.Error("missing leaf under a real folder refused")
+	}
+}
