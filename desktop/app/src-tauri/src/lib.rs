@@ -9,6 +9,7 @@ mod integration;
 mod logic;
 mod syncroot;
 
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use serde::Deserialize;
@@ -32,6 +33,41 @@ struct Tray {
 }
 
 struct TrayHolder(Mutex<Option<Tray>>);
+
+/// The path picked in the last save dialog (opened by `pick_save`): the
+/// only path `save_text`/`save_bytes` may write to, once. A path coming from
+/// the frontend is otherwise arbitrary (a compromised renderer could write
+/// anywhere).
+static PENDING_SAVE: Mutex<Option<PathBuf>> = Mutex::new(None);
+
+/// Opens the save dialog (server side) and remembers the chosen path for one
+/// `save_text`/`save_bytes` call.
+#[tauri::command]
+fn pick_save(app: AppHandle, default_path: String) -> Result<Option<String>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let name = PathBuf::from(&default_path)
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "strataos".into());
+    let picked = app
+        .dialog()
+        .file()
+        .set_file_name(name)
+        .blocking_save_file();
+    let out = picked.as_ref().map(|p| p.to_string());
+    *PENDING_SAVE.lock().unwrap() = picked.and_then(|p| p.into_path().ok());
+    Ok(out)
+}
+
+/// Takes the pending save path: only the path of the last save dialog is
+/// accepted, and only once.
+fn take_pending_save(path: &str) -> Result<(), String> {
+    let mut g = PENDING_SAVE.lock().unwrap();
+    match g.take() {
+        Some(p) if p == PathBuf::from(path) => Ok(()),
+        _ => Err("the path was not chosen in a save dialog".into()),
+    }
+}
 
 fn tray_png(name: &str) -> Image<'static> {
     let bytes: &'static [u8] = match name {
@@ -319,17 +355,19 @@ fn integration_set(on: bool, labels: integration::Labels) -> Result<(), String> 
     integration::set(on, &labels)
 }
 
-/// Writes a text chosen by the user to a file chosen in the save dialog
-/// (recovery keys).
+/// Writes a text chosen by the user to the file chosen in the save dialog
+/// opened by `pick_save` (recovery keys).
 #[tauri::command]
 fn save_text(path: String, text: String) -> Result<(), String> {
+    take_pending_save(&path)?;
     std::fs::write(&path, text).map_err(|e| e.to_string())
 }
 
 /// Writes a file fetched by the window (an earlier version of a NAS file)
-/// to the path chosen in the save dialog.
+/// to the path chosen in the save dialog opened by `pick_save`.
 #[tauri::command]
 fn save_bytes(path: String, data: Vec<u8>) -> Result<(), String> {
+    take_pending_save(&path)?;
     std::fs::write(&path, data).map_err(|e| e.to_string())
 }
 
@@ -420,6 +458,7 @@ pub fn run() {
             integration_set,
             ondemand_register,
             ondemand_unregister,
+            pick_save,
             save_text,
             save_bytes,
             show_assistant,

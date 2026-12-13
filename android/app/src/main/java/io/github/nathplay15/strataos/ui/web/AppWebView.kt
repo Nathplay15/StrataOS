@@ -9,6 +9,7 @@ import android.webkit.CookieManager
 import android.webkit.SslErrorHandler
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -59,11 +60,26 @@ fun AppWebView(title: String, url: String, onBack: () -> Unit) {
     val base = remember(cfg?.url) { cfg?.url?.trimEnd('/')?.toHttpUrlOrNull() }
     var web by remember { mutableStateOf<WebView?>(null) }
     var progress by remember { mutableIntStateOf(0) }
+    // The cookies of the NAS host saved before they were stripped for an app
+    // page (cookies ignore the port: the session cookie must not be sent to
+    // an app on another port, where its page could read it).
+    var savedCookies by remember { mutableStateOf<String?>(null) }
 
     // System back goes back in the pages first; the arrow leaves.
     val pageBack: () -> Unit = { val w = web; if (w != null && w.canGoBack()) w.goBack() else onBack() }
     androidx.activity.compose.BackHandler(onBack = pageBack)
-    DisposableEffect(Unit) { onDispose { web?.destroy() } }
+    DisposableEffect(Unit) {
+        onDispose {
+            web?.destroy()
+            // Put the NAS cookies back for the embedded web interface.
+            val s = savedCookies
+            if (cfg != null && base != null && s != null) {
+                CookieManager.getInstance().setCookie(base.toString(), s)
+                CookieManager.getInstance().flush()
+            }
+            savedCookies = null
+        }
+    }
 
     Scaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0), topBar = {
         TopAppBar(
@@ -77,7 +93,18 @@ fun AppWebView(title: String, url: String, onBack: () -> Unit) {
                 AndroidView(modifier = Modifier.fillMaxSize(), factory = { c ->
                     WebView(c).apply {
                         layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-                        CookieManager.getInstance().setAcceptCookie(true)
+                        val cm = CookieManager.getInstance()
+                        cm.setAcceptCookie(true)
+                        cm.setAcceptThirdPartyCookies(this, false)
+                        // Strip the StrataOS session and device cookies for the
+                        // NAS host while an app page is shown.
+                        val hostUrl = base.toString()
+                        savedCookies = cm.getCookie(hostUrl)
+                        val kept = savedCookies?.split(";")?.map { it.trim() }?.filter {
+                            it.isNotEmpty() && !it.startsWith("strata_session=") && !it.startsWith("strata_device=")
+                        }
+                        cm.setCookie(hostUrl, if (kept.isNullOrEmpty()) "" else kept.joinToString("; "))
+                        cm.flush()
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
                         settings.allowFileAccess = false
@@ -99,6 +126,17 @@ fun AppWebView(title: String, url: String, onBack: () -> Unit) {
                                 if (u != null && u.scheme == base.scheme && u.host.equals(base.host, true)) return false
                                 try { c.startActivity(Intent(Intent.ACTION_VIEW, request.url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: ActivityNotFoundException) {}
                                 return true
+                            }
+
+                            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                                // Frames and sub-resources of another origin are not loaded.
+                                if (!request.isForMainFrame) {
+                                    val h = request.url.host
+                                    if (h != null && !h.equals(base.host, true)) {
+                                        return WebResourceResponse("text/plain", "utf-8", java.io.ByteArrayInputStream(ByteArray(0)))
+                                    }
+                                }
+                                return null
                             }
                         }
                         webChromeClient = object : WebChromeClient() {

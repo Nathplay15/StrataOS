@@ -158,14 +158,37 @@ fun Onboarding(initialLink: PairLink?, onLinkUsed: () -> Unit, onDone: () -> Uni
         }
     }
 
-    // A pairing link opened from outside the app (QR code scanned with the camera app).
+    // A pairing link (opened from outside the app, or a QR code) is never
+    // acted on silently: the address and the certificate fingerprint are
+    // shown for confirmation first (and plain HTTP is called out).
+    var pendingPair by remember { mutableStateOf<PairLink?>(null) }
     var intro by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(initialLink == null) }
-    LaunchedEffect(initialLink) { initialLink?.let { intro = false; pairWith(it); onLinkUsed() } }
+    LaunchedEffect(initialLink) { initialLink?.let { intro = false; pendingPair = it; onLinkUsed() } }
 
     val scan = androidx.activity.compose.rememberLauncherForActivityResult(ScanContract()) { res ->
         val l = res.contents?.let { parsePairLink(it) }
         if (res.contents != null && l == null) error = appRes.getString(R.string.err_qr_invalid)
-        if (l != null) pairWith(l)
+        if (l != null) pendingPair = l
+    }
+
+    pendingPair?.let { l ->
+        AlertDialog(
+            onDismissRequest = { pendingPair = null },
+            title = { Text(stringResource(R.string.pair_confirm_title)) },
+            text = {
+                Column {
+                    Text(stringResource(R.string.pair_confirm_text, l.url, if (l.fingerprint.isEmpty()) "—" else l.fingerprint.take(16) + "…"))
+                    if (l.url.startsWith("http://")) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(stringResource(R.string.pair_confirm_http), color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { pendingPair = null; pairWith(l) }) { Text(stringResource(R.string.pair_confirm_ok)) }
+            },
+            dismissButton = { TextButton(onClick = { pendingPair = null }) { Text(stringResource(R.string.cancel)) } },
+        )
     }
 
     if (intro) {

@@ -35,6 +35,10 @@
     <string name="err_unreachable">Não foi possível acessar o NAS. Fora de casa, use a VPN ou um nome de domínio.</string>
     <string name="err_qr_invalid">Este não é um código de pareamento do StrataOS.</string>
     <string name="err_qr_fingerprint">O certificado não corresponde ao QR code (recebido: %1$s). Pareamento interrompido.</string>
+    <string name="pair_confirm_title">Vincular a este NAS?</string>
+    <string name="pair_confirm_text">Endereço: %1$s\nImpressão digital do certificado: %2$s\n\nUm código de vinculação de uso único é enviado a este NAS. Vincule apenas a um NAS em que confia.</string>
+    <string name="pair_confirm_http">Aviso: este endereço usa HTTP sem criptografia — o código de vinculação viajará sem criptografia na rede.</string>
+    <string name="pair_confirm_ok">Vincular</string>
     <string name="retry">Tentar novamente</string>
     <string name="locked">O StrataOS está bloqueado</string>
     <string name="unlock">Desbloquear</string>

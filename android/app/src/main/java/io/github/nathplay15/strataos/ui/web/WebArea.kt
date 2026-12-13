@@ -16,6 +16,7 @@ import android.webkit.URLUtil
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -213,6 +214,19 @@ fun WebArea(back: () -> Unit, path: String = "/", title: String? = null) {
                                 // The NAS's apps (other ports) and outside links open in the browser.
                                 try { c.startActivity(Intent(Intent.ACTION_VIEW, request.url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: ActivityNotFoundException) {}
                                 return true
+                            }
+
+                            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                                // Frames and sub-resources of another origin are not loaded:
+                                // the StrataApp JS bridge must not be reachable from a
+                                // third-party iframe.
+                                if (!request.isForMainFrame) {
+                                    val h = request.url.host
+                                    if (h != null && !h.equals(base.host, true)) {
+                                        return WebResourceResponse("text/plain", "utf-8", java.io.ByteArrayInputStream(ByteArray(0)))
+                                    }
+                                }
+                                return null
                             }
 
                             override fun onPageFinished(view: WebView, url: String?) {

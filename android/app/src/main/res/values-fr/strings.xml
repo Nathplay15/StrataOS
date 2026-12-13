@@ -37,6 +37,10 @@
     <string name="err_unreachable">Le NAS est injoignable. Hors de chez vous, utilisez le VPN ou un nom de domaine.</string>
     <string name="err_qr_invalid">Ce n\'est pas un code d\'association StrataOS.</string>
     <string name="err_qr_fingerprint">Le certificat ne correspond pas au QR code (reçu %1$s). Association interrompue.</string>
+    <string name="pair_confirm_title">Appairer avec ce NAS ?</string>
+    <string name="pair_confirm_text">Adresse : %1$s\nEmpreinte du certificat : %2$s\n\nUn code d'appairage à usage unique est envoyé à ce NAS. N'appairez qu'un NAS de confiance.</string>
+    <string name="pair_confirm_http">Attention : cette adresse utilise HTTP en clair — le code d'appairage circulera non chiffré sur le réseau.</string>
+    <string name="pair_confirm_ok">Appairer</string>
     <string name="retry">Réessayer</string>
 
     <string name="locked">StrataOS est verrouillé</string>

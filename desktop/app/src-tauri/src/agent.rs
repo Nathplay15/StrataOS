@@ -38,7 +38,7 @@ fn sidecar_path() -> PathBuf {
 }
 
 /// Folder of the settings (the same as the former app and the headless mode).
-fn config_dir() -> Option<PathBuf> {
+pub(crate) fn config_dir() -> Option<PathBuf> {
     if let Ok(d) = std::env::var("STRATAOS_CONFIG_DIR") {
         if !d.is_empty() {
             return Some(PathBuf::from(d));

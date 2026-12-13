@@ -44,6 +44,20 @@ pub fn register(id: &str, path: &str, name: &str) -> Result<(), String> {
     if !valid_id(id) || !valid_path(path) {
         return Err("invalid sync root".into());
     }
+    // A link as the sync root would sync whatever it points at — including
+    // the settings folder (device token, E2E keys) if it is pointed there.
+    let meta = std::fs::symlink_metadata(path).map_err(|e| e.to_string())?;
+    if meta.file_type().is_symlink() {
+        return Err("the sync root cannot be a symbolic link".into());
+    }
+    let canon = std::fs::canonicalize(path).map_err(|e| e.to_string())?;
+    if let Some(cfg) = crate::agent::config_dir() {
+        if let Ok(c) = std::fs::canonicalize(&cfg) {
+            if canon.starts_with(&c) {
+                return Err("the sync root cannot be inside the settings folder".into());
+            }
+        }
+    }
     imp::register(id, path, name.trim())
 }
 
