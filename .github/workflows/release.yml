@@ -176,10 +176,18 @@ jobs:
           [ -f dist/latest.json ] && legacy+=(dist/latest.json)
           # Every release ends with how to check its files.
           cat "packaging/release-notes/$FV.md" packaging/release-notes/footer.md > release-notes.md
-          gh release create "$GITHUB_REF_NAME" "${pre[@]}" --title "StrataOS $FV" --notes-file release-notes.md \
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" --clobber \
+              "dist/strataos_${FV}_amd64.deb" "dist/strataos_${FV}_arm64.deb" \
+              "dist/strataos-${FV}-amd64.iso" "dist/strataos-${FV}-arm64.iso" \
+              "dist/strataos-${FV}-raspberrypi.img.xz" \
+              "${legacy[@]}" dist/SHA256SUMS dist/SHA256SUMS.asc
+          else
+            gh release create "$GITHUB_REF_NAME" "${pre[@]}" --title "StrataOS $FV" --notes-file release-notes.md \
             "dist/strataos_${FV}_amd64.deb" "dist/strataos_${FV}_arm64.deb" \
             "dist/strataos-${FV}-amd64.iso" "dist/strataos-${FV}-arm64.iso" "dist/strataos-${FV}-raspberrypi.img.xz" \
             "${legacy[@]}" dist/SHA256SUMS dist/SHA256SUMS.asc
+          fi
 
       - name: Update the website and APT repository
         env:
