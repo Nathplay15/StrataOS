@@ -170,12 +170,21 @@ func TestReadAllowedCache(t *testing.T) {
 	if !ReadAllowed(dir, ".", 1002, 1002, "bob", nil) {
 		t.Error("root rel allowed for bob (other::r-x)")
 	}
-	// Closing the root by ACL closes everything under it, alice included.
-	acls[dir] = "# file: " + dir + "\nuser::rwx\nuser:alice:---\ngroup::rwx\nmask::rwx\nother::---\n"
-	if ReadAllowed(dir, "sub/doc.txt", 1001, 1001, "alice", nil) {
-		t.Error("alice read through a root closed by ACL")
+	// Closing the root by ACL closes everything under it: with the sub
+	// and the file open to bob (other), only the root can deny him.
+	acls[sub] = "# file: " + sub + "\nuser::rwx\ngroup::r-x\nmask::rwx\nother::r-x\n"
+	acls[f] = "# file: " + f + "\nuser::rw-\ngroup::r--\nmask::rwx\nother::r--\n"
+	acls[dir] = "# file: " + dir + "\nuser::rwx\ngroup::rwx\nmask::rwx\nother::---\n"
+	if ReadAllowed(dir, "sub/doc.txt", 1002, 1002, "bob", nil) {
+		t.Error("bob read through a root closed by ACL")
 	}
 	acls[dir] = "# file: " + dir + "\nuser::rwx\ngroup::rwx\nmask::rwx\nother::r-x\n"
+	if !ReadAllowed(dir, "sub/doc.txt", 1002, 1002, "bob", nil) {
+		t.Error("bob should read once the root is open again")
+	}
+	// Restore the original ACLs for the cache check below.
+	acls[sub] = "# file: " + sub + "\nuser::rwx\ngroup::r-x\nuser:alice:rwx\nmask::rwx\nother::---\n"
+	acls[f] = "# file: " + f + "\nuser::rw-\nuser:alice:r--\ngroup::r--\nmask::rwx\nother::---\n"
 	// A symlink on the way is not followed.
 	if err := os.Symlink(f, filepath.Join(dir, "lnk.txt")); err != nil {
 		t.Fatal(err)
