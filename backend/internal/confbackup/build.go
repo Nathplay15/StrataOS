@@ -410,6 +410,7 @@ func Build(src Source) (Config, Secrets) {
 		ha := st.HA
 		put(sec.HA, "authPass", mask(&ha.AuthPass))
 		put(sec.HA, "token", mask(&ha.Token))
+		ha.PrevToken, ha.PrevUntil = "", time.Time{} // transient rotation window, never exported
 		ha.LastSync, ha.LastResult = time.Time{}, ""
 		c.HA = &ha
 	}

@@ -88,6 +88,9 @@ func (m *Manager) Files() (cert, key string) {
 
 // GetCertificate picks Let's Encrypt for its domain, then the imported certificate, then self-signed.
 func (m *Manager) GetCertificate(hello *tls.ClientHelloInfo) (*tls.Certificate, error) {
+	if hello == nil { // fingerprint lookup: no SNI, serve the default certificate
+		hello = &tls.ClientHelloInfo{}
+	}
 	m.mu.RLock()
 	acme, domain, custom, self := m.acme, m.domain, m.custom, m.selfSigned
 	dnsCert, dnsDomain := m.dnsCert, m.dnsDomain

@@ -9,6 +9,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"crypto/subtle"
+	"crypto/tls"
 	"encoding/hex"
 	"fmt"
 	"net"
@@ -33,7 +34,7 @@ func (s *Server) selfCertFingerprint() string {
 	if s.certs == nil {
 		return ""
 	}
-	c, err := s.certs.GetCertificate(nil)
+	c, err := s.certs.GetCertificate(&tls.ClientHelloInfo{})
 	if err != nil || c == nil || len(c.Certificate) == 0 {
 		return ""
 	}
@@ -48,6 +49,47 @@ var clusterPairing struct {
 	expires time.Time
 }
 
+// clusterMu serializes membership changes (add, remove, leave, rotation)
+// on this NAS, so two of them cannot interleave token/member pushes.
+var clusterMu sync.Mutex
+
+// rotateClusterTokenLocked pushes a fresh token to the remaining members
+// (others of rest, whose Token field still holds the current token), then
+// switches this NAS and pushes the member list with the new token. The
+// caller holds clusterMu and has already decided rest.Members. Warnings
+// name every member that did not converge; the previous token stays
+// accepted on the repair endpoints for a few minutes.
+func (s *Server) rotateClusterTokenLocked(ctx context.Context, rest store.Cluster) []string {
+	newTok := randHex(32)
+	var warn []string
+	for _, m := range cluster.Others(rest) {
+		if err := s.clusterCall(ctx, m, 15*time.Second, "token", map[string]string{"token": newTok}, nil); err != nil {
+			warn = append(warn, m.Name+" did not get the new token: "+err.Error())
+		}
+	}
+	_ = s.store.Update(func(st *store.State) error {
+		st.Cluster.Members = rest.Members
+		st.Cluster.PrevToken, st.Cluster.PrevUntil = st.Cluster.Token, time.Now().Add(10*time.Minute)
+		st.Cluster.Token = newTok
+		rest = st.Cluster
+		rest.Members = slices.Clone(st.Cluster.Members)
+		return nil
+	})
+	warn = append(warn, s.pushClusterMembers(ctx, rest)...)
+	go s.refreshVMTrust()
+	return warn
+}
+
+// refreshVMTrust rebuilds the libvirt trust list from the current members
+// (a departed member's CA drops out, libvirtd restarts if it changed).
+func (s *Server) refreshVMTrust() {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	if err := s.vmcEnsureTLS(ctx); err != nil {
+		s.store.Log("warning", "cluster", "", "VM cluster trust refresh: "+err.Error())
+	}
+}
+
 func (s *Server) clusterState() store.Cluster {
 	var c store.Cluster
 	s.store.Read(func(st *store.State) {
@@ -59,7 +101,7 @@ func (s *Server) clusterState() store.Cluster {
 
 // maskCluster removes the shared token.
 func maskCluster(c store.Cluster) store.Cluster {
-	c.Token = ""
+	c.Token, c.PrevToken = "", ""
 	c.VMs = store.VMCluster{} // shown by /api/vmcluster
 	return c
 }
@@ -185,7 +227,7 @@ func (s *Server) clusterRoutes() {
 			Error  string           `json:"error,omitempty"`
 			Info   *clusterPeerInfo `json:"info,omitempty"`
 		}
-		out := map[string]any{"hostname": host, "networks": nonNil(cluster.Networks(addrs)), "addresses": nonNil(addrs), "cephInstalled": ceph.Installed()}
+		out := map[string]any{"hostname": host, "fingerprint": s.selfCertFingerprint(), "networks": nonNil(cluster.Networks(addrs)), "addresses": nonNil(addrs), "cephInstalled": ceph.Installed()}
 		if err := cluster.ValidDaemonName(host); err != nil {
 			out["nameProblem"] = err.Error()
 		}
@@ -371,6 +413,8 @@ func (s *Server) clusterRoutes() {
 
 	// Removes another member (it must not be a Ceph node any more).
 	s.admin("DELETE /api/cluster/members/{id}", func(r *http.Request) (any, error) {
+		clusterMu.Lock()
+		defer clusterMu.Unlock()
 		id := r.PathValue("id")
 		c := s.clusterState()
 		m, ok := cluster.Member(c, id)
@@ -393,29 +437,13 @@ func (s *Server) clusterRoutes() {
 		if err := s.clusterCall(ctx, m, 15*time.Second, "leave", nil, nil); err != nil {
 			warn = m.Name + " could not be reached: make it leave the cluster there too"
 		}
-		// Rotate the shared token: the removed member must not keep a valid
-		// one. The remaining members get the new token first (they still
-		// accept the old one), then this NAS switches.
-		newTok := randHex(32)
-		rest := store.Cluster{ID: c.ID, Name: c.Name, Token: c.Token, PublicNet: c.PublicNet, PrivateNet: c.PrivateNet, Self: c.Self}
-		for _, x := range c.Members {
-			if x.ID != id {
-				rest.Members = append(rest.Members, x)
-			}
+		// Rotate the shared token through the remaining members: the removed
+		// member never learns the new one.
+		rest := c
+		rest.Members = slices.DeleteFunc(slices.Clone(c.Members), func(x store.ClusterMember) bool { return x.ID == id })
+		for _, w := range s.rotateClusterTokenLocked(ctx, rest) {
+			warn = strings.TrimPrefix(warn+"; "+w, "; ")
 		}
-		for _, rm := range cluster.Others(rest) {
-			if err := s.clusterCall(ctx, rm, 15*time.Second, "token", map[string]string{"token": newTok}, nil); err != nil {
-				warn = strings.TrimPrefix(warn+"; "+rm.Name+" did not get the new token (its old one stays valid there)", "; ")
-			}
-		}
-		_ = s.store.Update(func(st *store.State) error {
-			st.Cluster.Members = slices.DeleteFunc(st.Cluster.Members, func(x store.ClusterMember) bool { return x.ID == id })
-			st.Cluster.Token = newTok
-			c = st.Cluster
-			c.Members = slices.Clone(st.Cluster.Members)
-			return nil
-		})
-		s.pushClusterMembers(ctx, c)
 		s.audit(r, "cluster", "NAS removed from the cluster: "+m.Name)
 		if warn != "" {
 			return map[string]string{"warning": warn}, nil
@@ -423,8 +451,12 @@ func (s *Server) clusterRoutes() {
 		return nil, nil
 	})
 
-	// This NAS leaves the cluster (the last one dissolves it).
+	// This NAS leaves the cluster (the last one dissolves it). A remaining
+	// member coordinates the rotation, so this NAS never learns the new
+	// token; if none answers, we stay in the cluster and say so.
 	s.admin("POST /api/cluster/leave", func(r *http.Request) (any, error) {
+		clusterMu.Lock()
+		defer clusterMu.Unlock()
 		c := s.clusterState()
 		if c.ID == "" {
 			return nil, badRequest("this NAS is not in a cluster")
@@ -437,20 +469,52 @@ func (s *Server) clusterRoutes() {
 		if len(vmcluster.Owned(c.VMs, c.Self)) > 0 {
 			return nil, badRequest("VMs of this NAS are under high availability: turn it off or move them first")
 		}
-		ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
-		defer cancel()
-		rest := c
-		rest.Members = slices.DeleteFunc(slices.Clone(c.Members), func(x store.ClusterMember) bool { return x.ID == c.Self })
-		// The remaining members rotate the token: this NAS must not keep a
-		// valid one after leaving.
-		newTok := randHex(32)
-		for _, m := range cluster.Others(rest) {
-			_ = s.clusterCall(ctx, m, 15*time.Second, "token", map[string]string{"token": newTok}, nil)
+		others := cluster.Others(c)
+		if len(others) > 0 {
+			ctx, cancel := context.WithTimeout(r.Context(), 90*time.Second)
+			defer cancel()
+			var errs []string
+			done := false
+			for _, m := range others {
+				var res struct {
+					Warnings []string `json:"warnings"`
+				}
+				if err := s.clusterCall(ctx, m, 45*time.Second, "depart", nil, &res); err != nil {
+					errs = append(errs, m.Name+": "+err.Error())
+					continue
+				}
+				done = true
+				for _, w := range res.Warnings {
+					s.store.Log("warning", "cluster", "", "Leave rotation: "+w)
+				}
+				break
+			}
+			if !done {
+				return nil, badRequest("no remaining member could coordinate the departure (" + strings.Join(errs, "; ") + "): this NAS is still in the cluster")
+			}
 		}
-		s.pushClusterMembers(ctx, rest)
 		_ = s.store.Update(func(st *store.State) error { st.Cluster = store.Cluster{}; return nil })
-		vmcluster.RemoveTLS() // the VM-cluster transport files go with the cluster
+		vmcluster.RemoveTLS()
 		s.audit(r, "cluster", "Left the cluster "+c.Name)
+		return nil, nil
+	})
+
+	// Admin repair: rotate the token now and re-push the member list, to
+	// converge members a partial rotation left behind.
+	s.admin("POST /api/cluster/rotate", func(r *http.Request) (any, error) {
+		clusterMu.Lock()
+		defer clusterMu.Unlock()
+		c := s.clusterState()
+		if c.ID == "" {
+			return nil, badRequest("this NAS is not in a cluster")
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 90*time.Second)
+		defer cancel()
+		warn := s.rotateClusterTokenLocked(ctx, c)
+		s.audit(r, "cluster", "Cluster token rotated")
+		if len(warn) > 0 {
+			return map[string]string{"warning": strings.Join(warn, "; ")}, nil
+		}
 		return nil, nil
 	})
 
@@ -462,7 +526,8 @@ func (s *Server) clusterRoutes() {
 func (s *Server) clusterPeer(pattern string, needToken bool, h func(r *http.Request) (any, error)) {
 	s.mux.Handle(pattern, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, 16<<20)
-		if needToken && !cluster.TokenOK(s.clusterState(), r.Header.Get(cluster.Header)) {
+		repair := strings.HasSuffix(pattern, "/peer/token") || strings.HasSuffix(pattern, "/peer/members")
+		if needToken && !cluster.TokenOK(s.clusterState(), r.Header.Get(cluster.Header), repair) {
 			s.guardFail(clientIP(r), "cluster", "")
 			writeErr(w, &Error{Status: http.StatusUnauthorized, Msg: "unknown NAS"})
 			return
@@ -506,15 +571,19 @@ func (s *Server) clusterPeerRoutes() {
 		}
 		s.limiter.reset(ip)
 		c := req.Cluster
-		if c.ID == "" || len(c.Token) != 64 || cluster.ValidName(c.Name) != nil || cluster.ValidNet(c.PublicNet, false) != nil || cluster.ValidNet(c.PrivateNet, true) != nil || len(c.Members) == 0 || len(c.Members) > 32 {
+		if c.ID == "" || !cluster.ValidToken(c.Token) || cluster.ValidName(c.Name) != nil || cluster.ValidNet(c.PublicNet, false) != nil || cluster.ValidNet(c.PrivateNet, true) != nil || cluster.ValidMemberList(c.Members) != nil {
 			return nil, badRequest("invalid cluster data")
 		}
+		c.PrevToken, c.PrevUntil = "", time.Time{}
 		if s.clusterState().ID != "" {
 			return nil, badRequest("this NAS is already in a cluster")
 		}
 		adder, ok := cluster.Member(c, req.Adder)
-		if !ok || cluster.ValidHost(adder.Host) != nil {
+		if !ok {
 			return nil, badRequest("invalid cluster data")
+		}
+		if sender, found := cluster.SenderMember(r.Context(), ip, []store.ClusterMember{adder}); !found || sender.ID != adder.ID {
+			return nil, badRequest("the sender is not the member adding this NAS")
 		}
 		host := sysHostname()
 		if err := cluster.ValidDaemonName(host); err != nil {
@@ -573,35 +642,32 @@ func (s *Server) clusterPeerRoutes() {
 		if err := decode(r, &req); err != nil {
 			return nil, err
 		}
-		if len(req.Members) == 0 || len(req.Members) > 32 {
-			return nil, badRequest("invalid member list")
+		if err := cluster.ValidMemberList(req.Members); err != nil {
+			return nil, badRequest("invalid member list: " + err.Error())
 		}
-		// Every field is format-checked (no injection, no arbitrary entries),
-		// IDs are unique, and the sender's address — the one of the TCP
-		// connection — must be one of the listed members: a token holder
-		// cannot push a member list under someone else's address.
-		sender, _, _ := net.SplitHostPort(r.RemoteAddr)
-		inList := false
-		seen := map[string]bool{}
-		for _, m := range req.Members {
-			if err := cluster.ValidMember(m); err != nil {
-				return nil, badRequest("invalid member " + m.Name)
-			}
-			if seen[m.ID] {
-				return nil, badRequest("duplicate member ID")
-			}
-			seen[m.ID] = true
-			if m.Host == sender {
-				inList = true
-			}
-		}
+		senderIP, _, _ := net.SplitHostPort(r.RemoteAddr)
+		sender, inList := cluster.SenderMember(r.Context(), senderIP, req.Members)
 		if !inList {
+			s.store.Log("warning", "cluster", "", "Member list refused: sender "+senderIP+" is not in it")
 			return nil, badRequest("the sender is not in the member list")
 		}
-		return nil, s.store.Update(func(st *store.State) error {
+		cur := s.clusterState()
+		if _, known := cluster.Member(cur, sender.ID); !known {
+			return nil, badRequest("the sender is not a known member")
+		}
+		// Identity binding: a known member's name/host/cert/addresses cannot
+		// be rewritten by a push (roles may change); only additions and
+		// removals are accepted.
+		for _, m := range req.Members {
+			if old, ok := cluster.Member(cur, m.ID); ok {
+				if old.Name != m.Name || old.Host != m.Host || old.Cert != m.Cert || old.Addr != m.Addr || old.PrivAddr != m.PrivAddr {
+					return nil, badRequest("member identity of " + m.Name + " cannot be changed by a push")
+				}
+			}
+		}
+		err := s.store.Update(func(st *store.State) error {
 			self := st.Cluster.Self
 			if !slices.ContainsFunc(req.Members, func(m store.ClusterMember) bool { return m.ID == self }) {
-				// Our own entry is missing: keep it (we leave through /leave only).
 				if me, ok := cluster.Member(st.Cluster, self); ok {
 					req.Members = append(req.Members, me)
 				}
@@ -609,10 +675,15 @@ func (s *Server) clusterPeerRoutes() {
 			st.Cluster.Members = req.Members
 			return nil
 		})
+		if err == nil {
+			go s.refreshVMTrust()
+		}
+		return nil, err
 	})
 
-	// Token rotation: a member removed from the cluster pushes a fresh token
-	// here, so the old one stops working everywhere at once.
+	// Token rotation: only a known remaining member may push it, with a
+	// strict hex token. The replaced token keeps working on the repair
+	// endpoints for a few minutes (partial rotation can be finished).
 	s.clusterPeer("POST /api/cluster/peer/token", true, func(r *http.Request) (any, error) {
 		var req struct {
 			Token string `json:"token"`
@@ -620,24 +691,70 @@ func (s *Server) clusterPeerRoutes() {
 		if err := decode(r, &req); err != nil {
 			return nil, err
 		}
-		if len(req.Token) != 64 {
+		if !cluster.ValidToken(req.Token) {
 			return nil, badRequest("invalid token")
 		}
+		senderIP, _, _ := net.SplitHostPort(r.RemoteAddr)
+		cur := s.clusterState()
+		sender, ok := cluster.SenderMember(r.Context(), senderIP, cur.Members)
+		if !ok || sender.ID == cur.Self {
+			s.store.Log("warning", "cluster", "", "Token rotation refused: sender "+senderIP+" is not a known member")
+			return nil, badRequest("the sender is not a known member")
+		}
 		return nil, s.store.Update(func(st *store.State) error {
-			st.Cluster.Token = req.Token
+			if st.Cluster.Token != req.Token {
+				st.Cluster.PrevToken, st.Cluster.PrevUntil = st.Cluster.Token, time.Now().Add(10*time.Minute)
+				st.Cluster.Token = req.Token
+			}
 			return nil
 		})
 	})
 
+	// Departure coordinated by a remaining member: the leaver asks, this
+	// NAS generates the new token and rotates it among the remaining
+	// members only — the leaver never learns it.
+	s.clusterPeer("POST /api/cluster/peer/depart", true, func(r *http.Request) (any, error) {
+		senderIP, _, _ := net.SplitHostPort(r.RemoteAddr)
+		cur := s.clusterState()
+		sender, ok := cluster.SenderMember(r.Context(), senderIP, cur.Members)
+		if !ok || sender.ID == cur.Self {
+			return nil, badRequest("the sender is not a known member")
+		}
+		if len(sender.Roles) > 0 {
+			return nil, badRequest("this NAS is still a Ceph node: remove it from Ceph first")
+		}
+		clusterMu.Lock()
+		defer clusterMu.Unlock()
+		cur = s.clusterState()
+		if _, still := cluster.Member(cur, sender.ID); !still {
+			return map[string]any{"warnings": []string{}}, nil // already gone
+		}
+		rest := cur
+		rest.Members = slices.DeleteFunc(slices.Clone(cur.Members), func(x store.ClusterMember) bool { return x.ID == sender.ID })
+		ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
+		defer cancel()
+		warn := s.rotateClusterTokenLocked(ctx, rest)
+		s.store.Log("warning", "cluster", "", "NAS left the cluster: "+sender.Name)
+		if warn == nil {
+			warn = []string{}
+		}
+		return map[string]any{"warnings": warn}, nil
+	})
+
 	s.clusterPeer("POST /api/cluster/peer/leave", true, func(r *http.Request) (any, error) {
+		senderIP, _, _ := net.SplitHostPort(r.RemoteAddr)
+		cur := s.clusterState()
+		if sender, ok := cluster.SenderMember(r.Context(), senderIP, cur.Members); !ok || sender.ID == cur.Self {
+			return nil, badRequest("the sender is not a known member")
+		}
 		var node bool
 		s.store.Read(func(st *store.State) { node = st.Ceph.Local != nil })
 		if node {
 			return nil, badRequest("this NAS is still a Ceph node")
 		}
-		name := s.clusterState().Name
+		name := cur.Name
 		_ = s.store.Update(func(st *store.State) error { st.Cluster = store.Cluster{}; return nil })
-		vmcluster.RemoveTLS() // the VM-cluster transport files go with the cluster
+		vmcluster.RemoveTLS()
 		s.store.Log("warning", "cluster", "", "Removed from the cluster "+name)
 		return nil, nil
 	})
