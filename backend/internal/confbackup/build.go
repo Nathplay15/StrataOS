@@ -2,6 +2,9 @@ package confbackup
 
 import (
 	"encoding/json"
+	"fmt"
+	"log/slog"
+	"reflect"
 	"regexp"
 	"slices"
 	"sort"
@@ -35,6 +38,71 @@ type Secrets struct {
 	S3Keys     map[string]string        `json:"s3Keys,omitempty"`     // access key → secret key
 	Datastores map[string]BackupSecrets `json:"datastores,omitempty"` // by repository ID
 	SSO        map[string]string        `json:"sso,omitempty"`        // client ID → secret
+	// Network: wireless passphrases of the exported network configuration
+	// ("wifi:<iface>", "ap", "vnet:<id>:<peer>").
+	Network map[string]string `json:"network,omitempty"`
+}
+
+// secretNameRe matches the Go field names that hold a secret in an exported
+// structure (password, token, key, PSK, refresh token…).
+var secretNameRe = regexp.MustCompile(`(?i)(pass|secret|token|key|psk|credential|refresh)`)
+
+// notSecrets are the field names that match secretNameRe but hold no secret
+// (identifiers or public material): they stay in the readable part.
+var notSecrets = map[string]bool{
+	"AccessKey":  true, // S3 access key: an identifier, the secret is SecretKey
+	"PublicKey":  true,
+	"KeyUV":      true, // two-factor policy: a key is required, not a key itself
+	"OriginKey":  true, // "fleet:<id>" / "cluster:<id>": a link identifier
+	"WebhookTLS": true,
+	"NtfyTLS":    true,
+	"TokenHash":  true, // already masked at export
+	"SSOSubject": true,
+	"WebAuthnID": true,
+	"KeyFile":    true, // a path, not a key
+}
+
+// findPlainSecrets walks an exported structure and returns the paths of every
+// string value whose owning field name looks like a secret and whose value is
+// neither empty nor Masked. Used by Build (a loud warning) and by the tests
+// (a failure: a new secret field must be masked explicitly, in Build and Merge).
+func findPlainSecrets(v any) []string {
+	var out []string
+	var walk func(rv reflect.Value, path, owner string, depth int)
+	walk = func(rv reflect.Value, path, owner string, depth int) {
+		if depth > 14 {
+			return
+		}
+		switch rv.Kind() {
+		case reflect.Pointer, reflect.Interface:
+			if !rv.IsNil() {
+				walk(rv.Elem(), path, owner, depth+1)
+			}
+		case reflect.Struct:
+			t := rv.Type()
+			for i := 0; i < rv.NumField(); i++ {
+				f := t.Field(i)
+				if f.PkgPath != "" { // unexported
+					continue
+				}
+				walk(rv.Field(i), path+"."+f.Name, f.Name, depth+1)
+			}
+		case reflect.Slice, reflect.Array:
+			for i := 0; i < rv.Len(); i++ {
+				walk(rv.Index(i), fmt.Sprintf("%s[%d]", path, i), owner, depth+1)
+			}
+		case reflect.Map:
+			for _, k := range rv.MapKeys() {
+				walk(rv.MapIndex(k), path+"["+fmt.Sprint(k.Interface())+"]", owner, depth+1)
+			}
+		case reflect.String:
+			if s := rv.String(); s != "" && s != Masked && secretNameRe.MatchString(owner) && !notSecrets[owner] && !strings.HasSuffix(owner, "PublicKey") {
+				out = append(out, path+" = "+s)
+			}
+		}
+	}
+	walk(reflect.ValueOf(v), "Config", "", 0)
+	return out
 }
 
 // UserSecrets lets an account sign in again without a new password.
@@ -51,9 +119,11 @@ type UserSecrets struct {
 }
 
 type BackupSecrets struct {
-	Password   string `json:"password,omitempty"`
-	SecretKey  string `json:"secretKey,omitempty"`
-	VaultToken string `json:"vaultToken,omitempty"`
+	Password       string `json:"password,omitempty"`
+	SecretKey      string `json:"secretKey,omitempty"`
+	VaultToken     string `json:"vaultToken,omitempty"`
+	RemotePassword string `json:"remotePassword,omitempty"` // rsync daemon or SMB password
+	SSHPassword    string `json:"sshPassword,omitempty"`    // sshpass fallback
 }
 
 type VPNSecrets struct {
@@ -137,13 +207,27 @@ func MergeEnv(env, cur string) string {
 func Build(src Source) (Config, Secrets) {
 	st := src.State
 	sec := Secrets{Settings: map[string]string{}, Users: map[string]UserSecrets{}, Backups: map[string]BackupSecrets{}, Clouds: map[string]map[string]string{}, Stacks: map[string]string{}, UPS: map[string]string{}, HA: map[string]string{}, Vaults: map[string]map[string]string{}, Fleet: map[string]string{}}
-	c := Config{System: src.System, Groups: src.Groups, Quotas: src.Quotas, Network: exportNetwork(src.Network)}
+	c := Config{System: src.System, Groups: src.Groups, Quotas: src.Quotas, Network: exportNetwork(src.Network, &sec)}
 
 	set := st.Settings
 	put(sec.Settings, "smtpPassword", mask(&set.SMTPPassword))
 	put(sec.Settings, "telegramToken", mask(&set.TelegramToken))
 	put(sec.Settings, "ntfyToken", mask(&set.NtfyToken))
 	put(sec.Settings, "metricsToken", mask(&set.MetricsToken))
+	// Every other secret of the settings goes to the encrypted section too
+	// (the readable part only ever holds "********" for them).
+	put(sec.Settings, "acmeToken", mask(&set.ACMEToken))
+	put(sec.Settings, "assistantKey", mask(&set.AssistantKey))
+	put(sec.Settings, "webhookUrl", mask(&set.WebhookURL)) // may embed a credential
+	put(sec.Settings, "ntfyUrl", mask(&set.NtfyURL))
+	put(sec.Settings, "osApiKey", mask(&set.OSApiKey))
+	put(sec.Settings, "osPass", mask(&set.OSPass))
+	for i := range set.AssistantProviders {
+		p := &set.AssistantProviders[i]
+		put(sec.Settings, "provider:"+p.ID+":key", mask(&p.Key))
+		put(sec.Settings, "provider:"+p.ID+":access", mask(&p.ChatGPTAccess))
+		put(sec.Settings, "provider:"+p.ID+":refresh", mask(&p.ChatGPTRefresh))
+	}
 	c.Settings = &set
 
 	c.Users = []User{}
@@ -189,7 +273,13 @@ func Build(src Source) (Config, Secrets) {
 		x := *b
 		x.History = nil
 		x.Sources, x.Excludes = slices.Clone(b.Sources), slices.Clone(b.Excludes)
-		bs := BackupSecrets{Password: mask(&x.Password), SecretKey: mask(&x.SecretKey), VaultToken: mask(&x.VaultToken)}
+		bs := BackupSecrets{
+			Password:       mask(&x.Password),
+			SecretKey:      mask(&x.SecretKey),
+			VaultToken:     mask(&x.VaultToken),
+			RemotePassword: mask(&x.RemotePassword),
+			SSHPassword:    mask(&x.SSHPassword),
+		}
 		if bs != (BackupSecrets{}) {
 			sec.Backups[x.ID] = bs
 		}
@@ -410,7 +500,53 @@ func Build(src Source) (Config, Secrets) {
 			c.Desktop = append(c.Desktop, p)
 		}
 	}
+	// Last line of defense: no secret may stay in the readable part. A new
+	// secret field that slipped through is masked here AND reported loudly
+	// (the test fails until it is wired into Build/Merge properly).
+	if plain := findPlainSecrets(c); len(plain) > 0 {
+		slog.Error("config export: secrets found in the readable part (masked, but wire them into Build/Merge)", "fields", plain)
+		maskAllSecrets(&c)
+	}
 	return c, sec
+}
+
+// maskAllSecrets replaces by Masked every string value of v whose owning field
+// name looks like a secret (see findPlainSecrets).
+func maskAllSecrets(v any) {
+	var walk func(rv reflect.Value, owner string, depth int)
+	walk = func(rv reflect.Value, owner string, depth int) {
+		if depth > 14 {
+			return
+		}
+		switch rv.Kind() {
+		case reflect.Pointer, reflect.Interface:
+			if !rv.IsNil() {
+				walk(rv.Elem(), owner, depth+1)
+			}
+		case reflect.Struct:
+			t := rv.Type()
+			for i := 0; i < rv.NumField(); i++ {
+				f := t.Field(i)
+				if f.PkgPath != "" { // unexported
+					continue
+				}
+				walk(rv.Field(i), f.Name, depth+1)
+			}
+		case reflect.Slice, reflect.Array:
+			for i := 0; i < rv.Len(); i++ {
+				walk(rv.Index(i), owner, depth+1)
+			}
+		case reflect.Map:
+			for _, k := range rv.MapKeys() {
+				walk(rv.MapIndex(k), owner, depth+1)
+			}
+		case reflect.String:
+			if rv.CanSet() && rv.String() != "" && rv.String() != Masked && secretNameRe.MatchString(owner) && !notSecrets[owner] && !strings.HasSuffix(owner, "PublicKey") {
+				rv.SetString(Masked)
+			}
+		}
+	}
+	walk(reflect.ValueOf(v).Elem(), "", 0)
 }
 
 // exportNetwork copies the network configuration without what belongs to
@@ -418,13 +554,25 @@ func Build(src Source) (Config, Secrets) {
 // another NAS (that NAS manages them and sends them again once its link is
 // back), and the tunnel side of shared VXLAN networks (peers, local address,
 // WireGuard mesh: computed again by the share loop, with keys made here).
-func exportNetwork(n *network.Config) *network.Config {
+// Wireless passphrases (WiFi, access point, mesh peers) are secrets: they are
+// masked here and recorded in sec.Network for the encrypted section.
+func exportNetwork(n *network.Config, sec *Secrets) *network.Config {
 	if n == nil {
 		return nil
 	}
 	var out network.Config
 	b, _ := json.Marshal(n)
 	_ = json.Unmarshal(b, &out)
+	if sec.Network == nil {
+		sec.Network = map[string]string{}
+	}
+	for i := range out.WiFi {
+		w := &out.WiFi[i]
+		put(sec.Network, "wifi:"+w.Name, mask(&w.PSK))
+	}
+	if out.AP != nil {
+		put(sec.Network, "ap", mask(&out.AP.PSK))
+	}
 	out.Virtual = slices.DeleteFunc(out.Virtual, func(v network.VNet) bool { return v.OriginKey != "" })
 	for i := range out.Virtual {
 		if v := &out.Virtual[i]; len(v.Members) > 0 {
@@ -462,6 +610,18 @@ func Merge(c *Config, sec *Secrets) {
 		unmask(&s.TelegramToken, sec.Settings["telegramToken"])
 		unmask(&s.NtfyToken, sec.Settings["ntfyToken"])
 		unmask(&s.MetricsToken, sec.Settings["metricsToken"])
+		unmask(&s.ACMEToken, sec.Settings["acmeToken"])
+		unmask(&s.AssistantKey, sec.Settings["assistantKey"])
+		unmask(&s.WebhookURL, sec.Settings["webhookUrl"])
+		unmask(&s.NtfyURL, sec.Settings["ntfyUrl"])
+		unmask(&s.OSApiKey, sec.Settings["osApiKey"])
+		unmask(&s.OSPass, sec.Settings["osPass"])
+		for i := range s.AssistantProviders {
+			p := &s.AssistantProviders[i]
+			unmask(&p.Key, sec.Settings["provider:"+p.ID+":key"])
+			unmask(&p.ChatGPTAccess, sec.Settings["provider:"+p.ID+":access"])
+			unmask(&p.ChatGPTRefresh, sec.Settings["provider:"+p.ID+":refresh"])
+		}
 	}
 	for i := range c.Backups {
 		b := &c.Backups[i]
@@ -469,6 +629,16 @@ func Merge(c *Config, sec *Secrets) {
 		unmask(&b.Password, bs.Password)
 		unmask(&b.SecretKey, bs.SecretKey)
 		unmask(&b.VaultToken, bs.VaultToken)
+		unmask(&b.RemotePassword, bs.RemotePassword)
+		unmask(&b.SSHPassword, bs.SSHPassword)
+	}
+	if n := c.Network; n != nil {
+		for i := range n.WiFi {
+			unmask(&n.WiFi[i].PSK, sec.Network["wifi:"+n.WiFi[i].Name])
+		}
+		if n.AP != nil {
+			unmask(&n.AP.PSK, sec.Network["ap"])
+		}
 	}
 	for i := range c.CloudSyncs {
 		cs := &c.CloudSyncs[i]

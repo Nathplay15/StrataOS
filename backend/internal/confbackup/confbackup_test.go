@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"strataos/internal/guard"
+	"strataos/internal/network"
 	"strataos/internal/store"
 )
 
@@ -25,7 +26,7 @@ func testSource() Source {
 			{Name: "Fast", Path: "/srv/strata/fast/Fast", SMB: true},
 		},
 		Schedules: []*store.Schedule{{ID: "s1", Name: "Snap fast", Type: "snapshot", Cron: "0 * * * *", TargetKind: "btrfs", Target: "v2", KeepCount: 5, History: []store.ScheduleRun{{Status: "success"}}}},
-		Backups:   []*store.BackupTask{{ID: "b1", Name: "Offsite", Kind: "restic", Sources: []string{"/srv/strata/main/Photos"}, DestType: "s3", DestPath: "bucket/x", AccessKey: "AK", SecretKey: "SK", Password: "repo-pass"}},
+		Backups:   []*store.BackupTask{{ID: "b1", Name: "Offsite", Kind: "restic", Sources: []string{"/srv/strata/main/Photos"}, DestType: "s3", DestPath: "bucket/x", AccessKey: "AK", SecretKey: "SK", Password: "repo-pass", RemotePassword: "RSYNCPASS", SSHPassword: "SSHPASS"}},
 		Clouds:    []*store.CloudSync{{ID: "c1", Name: "Drive", Provider: "s3", LocalPath: "/srv/strata/main/Photos", Params: map[string]string{"region": "eu"}, Secrets: map[string]string{"secret_access_key": "CS"}, Synced: true}},
 		VPN: store.VPN{Port: 51820, Subnet: "10.8.0.0/24", PrivateKey: "SRVPRIV", PublicKey: "SRVPUB", Peers: []store.VPNPeer{{ID: "p1", Name: "phone", Mode: "nas", IP: "10.8.0.2", PublicKey: "PEERPUB", PrivateKey: "PEERPRIV", PresharedKey: "PSK"}},
 			Links:  []store.VPNLink{{ID: "l1", Name: "Office", Iface: "strata-l1", PrivateKey: "LINKPRIV", PresharedKey: "LINKPSK", PeerPublicKey: "LPUB"}},
@@ -36,9 +37,12 @@ func testSource() Source {
 			{IP: "203.0.113.10", Until: now.Add(time.Hour)},                // automatic: runtime
 			{IP: "203.0.113.11", Until: now.Add(-time.Hour), Manual: true}, // over
 		}},
-		Ransom:       store.Ransomware{Enabled: true, Threshold: 100, Blocked: []string{"bob"}},
-		Events:       []store.Event{{Message: "secret event"}},
-		Settings:     store.Settings{Workgroup: "HOME", SMTPHost: "smtp.example.com", SMTPPassword: "smtp-pass", TelegramToken: "tg"},
+		Ransom: store.Ransomware{Enabled: true, Threshold: 100, Blocked: []string{"bob"}},
+		Events: []store.Event{{Message: "secret event"}},
+		Settings: store.Settings{Workgroup: "HOME", SMTPHost: "smtp.example.com", SMTPPassword: "smtp-pass", TelegramToken: "tg",
+			ACMEToken: "ACME-TOK", AssistantKey: "AIKEY", WebhookURL: "https://hooks.example/HOOKSECRET", NtfyURL: "https://ntfy.example/NTFYTOPIC", OSApiKey: "OSKEY", OSPass: "OSPASS",
+			AssistantProviders: []store.AssistantProvider{{ID: "p1", Name: "Local", Kind: "endpoint", Key: "PROVKEY", ChatGPTAccess: "CGACCESS", ChatGPTRefresh: "CGREFRESH"}}},
+		Network:      &network.Config{WiFi: []network.WiFi{{Name: "wlan0", SSID: "Home", PSK: "WIFIPSK"}}, AP: &network.AP{Enabled: true, Iface: "wlan0", SSID: "StrataOS", PSK: "APPSK"}},
 		ConfigBackup: store.ConfigBackup{Enabled: true, Folder: "/srv/strata/main/cfg", Keep: 7, Secrets: true, Passphrase: "auto-passphrase", LastResult: "OK"},
 	}
 	return Source{
@@ -49,10 +53,11 @@ func testSource() Source {
 			"admin": {UID: 1000, GID: 1000, Shadow: "$y$j9T$adminshadow"},
 			"alice": {UID: 1002, GID: 1002, Groups: []string{"famille"}, Shadow: "$y$j9T$aliceshadow"},
 		},
-		SMB:    map[string]string{"alice": "alice:1002:XXXX:NTHASH:[U          ]:LCT-00000000:"},
-		Quotas: []Quota{{User: "alice", Kind: "ext4", MountPoint: "/srv/strata/main", Limit: 1 << 30}},
-		Stacks: []Stack{{Name: "nextcloud", App: "nextcloud", Compose: "services: {}\n", Env: "WEB_PORT=8080\nDATA_DIR=/srv/strata/main/apps/nc\nDB_PASSWORD=s3cret\n"}},
-		Now:    now,
+		SMB:     map[string]string{"alice": "alice:1002:XXXX:NTHASH:[U          ]:LCT-00000000:"},
+		Quotas:  []Quota{{User: "alice", Kind: "ext4", MountPoint: "/srv/strata/main", Limit: 1 << 30}},
+		Stacks:  []Stack{{Name: "nextcloud", App: "nextcloud", Compose: "services: {}\n", Env: "WEB_PORT=8080\nDATA_DIR=/srv/strata/main/apps/nc\nDB_PASSWORD=s3cret\n"}},
+		Network: &network.Config{WiFi: []network.WiFi{{Name: "wlan0", SSID: "Home", PSK: "WIFIPSK"}}, AP: &network.AP{Enabled: true, Iface: "wlan0", SSID: "StrataOS", PSK: "APPSK"}},
+		Now:     now,
 	}
 }
 
@@ -76,7 +81,7 @@ func export(t *testing.T, pass string) []byte {
 
 func TestPlainExportHasNoSecretsNorRuntime(t *testing.T) {
 	b := string(export(t, ""))
-	for _, s := range []string{"smtp-pass", "repo-pass", "SK", "CS", "SRVPRIV", "PEERPRIV", "LINKPRIV", "LINKPSK", "CLIPRIV", "PSK", "DDTOK", "s3cret", "adminhash", "aliceshadow", "NTHASH", "TOTPKEY", "auto-passphrase", "secret event", "1.2.3.4", `"bob"`, "203.0.113.10", "203.0.113.11", `"status"`} {
+	for _, s := range []string{"smtp-pass", "repo-pass", "SK", "CS", "SRVPRIV", "PEERPRIV", "LINKPRIV", "LINKPSK", "CLIPRIV", "PSK", "DDTOK", "s3cret", "adminhash", "aliceshadow", "NTHASH", "TOTPKEY", "auto-passphrase", "secret event", "1.2.3.4", `"bob"`, "203.0.113.10", "203.0.113.11", `"status"`, "ACME-TOK", "AIKEY", "HOOKSECRET", "NTFYTOPIC", "OSKEY", "OSPASS", "PROVKEY", "CGACCESS", "CGREFRESH", "RSYNCPASS", "SSHPASS", "WIFIPSK", "APPSK"} {
 		if strings.Contains(b, s) {
 			t.Errorf("plain export contains %q", s)
 		}
@@ -322,5 +327,50 @@ func TestRedactEnv(t *testing.T) {
 	want := "# comment with password=x\nWEB_PORT=80\nAPI_KEY=" + Masked + "\nadmin_pwd=" + Masked + "\nEMPTY_PASSWORD=\n"
 	if got := RedactEnv(in); got != want {
 		t.Errorf("RedactEnv:\n%q\nwant\n%q", got, want)
+	}
+}
+
+// No secret may appear in the readable part of an export, whatever the field:
+// the walker fails the test when a new secret field is added without being
+// masked in Build (and restored in Merge).
+func TestNoPlainSecretsAnywhere(t *testing.T) {
+	src := testSource()
+	cfg, sec := Build(src)
+	if plain := findPlainSecrets(cfg); len(plain) > 0 {
+		t.Fatalf("secrets in the readable part: %v", plain)
+	}
+	b, err := json.Marshal(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range []string{"ACME-TOK", "AIKEY", "HOOKSECRET", "NTFYTOPIC", "OSKEY", "OSPASS", "PROVKEY", "CGACCESS", "CGREFRESH", "RSYNCPASS", "SSHPASS", "WIFIPSK", "APPSK"} {
+		if strings.Contains(string(b), s) {
+			t.Errorf("readable export contains %q", s)
+		}
+	}
+	// The encrypted section holds them, and Merge restores them.
+	want := map[string]string{
+		"acmeToken": "ACME-TOK", "assistantKey": "AIKEY", "webhookUrl": "https://hooks.example/HOOKSECRET",
+		"ntfyUrl": "https://ntfy.example/NTFYTOPIC", "osApiKey": "OSKEY", "osPass": "OSPASS",
+		"provider:p1:key": "PROVKEY", "provider:p1:access": "CGACCESS", "provider:p1:refresh": "CGREFRESH",
+	}
+	for k, v := range want {
+		if sec.Settings[k] != v {
+			t.Errorf("sec.Settings[%q] = %q, want %q", k, sec.Settings[k], v)
+		}
+	}
+	if sec.Backups["b1"].RemotePassword != "RSYNCPASS" || sec.Backups["b1"].SSHPassword != "SSHPASS" {
+		t.Errorf("backup secrets: %+v", sec.Backups["b1"])
+	}
+	if sec.Network["wifi:wlan0"] != "WIFIPSK" || sec.Network["ap"] != "APPSK" {
+		t.Errorf("network secrets: %v", sec.Network)
+	}
+	if cfg.Settings.ACMEToken != Masked || cfg.Backups[0].RemotePassword != Masked || cfg.Network.WiFi[0].PSK != Masked || cfg.Network.AP.PSK != Masked {
+		t.Fatal("readable part not masked")
+	}
+	Merge(&cfg, &sec)
+	if cfg.Settings.ACMEToken != "ACME-TOK" || cfg.Settings.AssistantProviders[0].ChatGPTRefresh != "CGREFRESH" ||
+		cfg.Backups[0].SSHPassword != "SSHPASS" || cfg.Network.WiFi[0].PSK != "WIFIPSK" || cfg.Network.AP.PSK != "APPSK" {
+		t.Fatalf("Merge did not restore: %+v %+v %+v", cfg.Settings.ACMEToken, cfg.Backups[0].SSHPassword, cfg.Network.WiFi[0].PSK)
 	}
 }
