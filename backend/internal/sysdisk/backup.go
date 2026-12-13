@@ -2,6 +2,11 @@ package sysdisk
 
 import (
 	"context"
+	"crypto/ed25519"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -38,6 +43,13 @@ type Manifest struct {
 	Archive  string    `json:"archive"`
 	Size     int64     `json:"size"`
 	SHA256   string    `json:"sha256"`
+	// SigningKey is the base64 Ed25519 public key that signed manifest.json
+	// (the signature itself is in manifest.sig, over the exact bytes of
+	// manifest.json). KeyFingerprint is the SHA-256 of the public key, hex:
+	// the operator compares it at restore time with the value shown when
+	// the backup was made.
+	SigningKey     string `json:"signingKey,omitempty"`
+	KeyFingerprint string `json:"keyFingerprint,omitempty"`
 	// Mounts: the file systems the archive holds besides "/".
 	Mounts []string `json:"mounts,omitempty"`
 }
@@ -192,7 +204,7 @@ func Backup(ctx context.Context, logf func(string, ...any), l Layout, folder, ve
 	m.Archive = "system." + ext
 	archive := filepath.Join(dir, m.Archive)
 	args := []string{"--create", "--file", archive, comp, "--one-file-system", "--numeric-owner", "--acls", "--xattrs", "--xattrs-include=*", "--sparse",
-		"-C", backupRoot, "--exclude=./var/cache/apt/archives/*.deb", "--exclude=./run/*", "--exclude=./tmp/*"}
+		"-C", backupRoot, "--exclude=./var/cache/apt/archives/*.deb", "--exclude=./run/*", "--exclude=./tmp/*", "--exclude=." + SigningKeyPath}
 	for _, f := range l.SwapFiles {
 		args = append(args, "--exclude=."+f)
 	}
@@ -214,11 +226,23 @@ func Backup(ctx context.Context, logf func(string, ...any), l Layout, folder, ve
 	if fi, err := os.Stat(archive); err == nil {
 		m.Size = fi.Size()
 	}
+	priv, err := signingKey()
+	if err != nil {
+		return m, "", err
+	}
+	pub := priv.Public().(ed25519.PublicKey)
+	m.SigningKey = base64.StdEncoding.EncodeToString(pub)
+	m.KeyFingerprint = KeyFingerprint(pub)
 	b, _ := json.MarshalIndent(m, "", "  ")
+	b = append(b, '\n')
 	if err := os.WriteFile(filepath.Join(dir, "manifest.json"), b, 0o600); err != nil {
 		return m, "", err
 	}
-	logf("System backup written to %s (%s)", dir, human(m.Size))
+	sig := ed25519.Sign(priv, b)
+	if err := os.WriteFile(filepath.Join(dir, "manifest.sig"), []byte(base64.StdEncoding.EncodeToString(sig)+"\n"), 0o600); err != nil {
+		return m, "", err
+	}
+	logf("System backup written to %s (%s), signing key fingerprint %s", dir, human(m.Size), m.KeyFingerprint)
 	return m, dir, nil
 }
 
@@ -233,4 +257,82 @@ func safeName(s string) string {
 		return "strataos"
 	}
 	return b.String()
+}
+
+// SigningKeyPath holds the Ed25519 private key that signs system backup
+// manifests. It is deliberately excluded from the backup archive itself:
+// anyone able to read a backup must not be able to sign a forged one.
+// After a restore the key is absent, so the next backup generates a fresh
+// key and its fingerprint changes (shown in the job log and the manifest).
+const SigningKeyPath = "/var/lib/strata/system-backup-signing.key"
+
+// KeyFingerprint is the SHA-256 of a signing public key, hex.
+func KeyFingerprint(pub ed25519.PublicKey) string {
+	sum := sha256.Sum256(pub)
+	return hex.EncodeToString(sum[:])
+}
+
+// signingKey loads the backup signing key, generating it on first use.
+func signingKey() (ed25519.PrivateKey, error) {
+	return signingKeyAt(SigningKeyPath)
+}
+
+func signingKeyAt(path string) (ed25519.PrivateKey, error) {
+	if b, err := os.ReadFile(path); err == nil {
+		raw, err := base64.StdEncoding.DecodeString(strings.TrimSpace(string(b)))
+		if err != nil || len(raw) != ed25519.PrivateKeySize {
+			return nil, fmt.Errorf("the system backup signing key %s is unreadable; move it aside to generate a new one (the fingerprint will change)", path)
+		}
+		return ed25519.PrivateKey(raw), nil
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	}
+	_, priv, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		return nil, err
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return nil, err
+	}
+	// O_EXCL: two backups at once must not end up with different keys.
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		if errors.Is(err, os.ErrExist) {
+			return signingKeyAt(path)
+		}
+		return nil, err
+	}
+	if _, err := f.WriteString(base64.StdEncoding.EncodeToString(priv) + "\n"); err != nil {
+		f.Close()
+		return nil, err
+	}
+	if err := f.Close(); err != nil {
+		return nil, err
+	}
+	return priv, nil
+}
+
+// VerifyManifest checks manifest.sig over the exact bytes of manifest.json
+// against the public key the manifest carries, and that the fingerprint
+// matches that key. It proves the manifest (hence the archive checksum and
+// identity fields) was written by the holder of the NAS signing key; the
+// operator still compares KeyFingerprint with the expected value, since a
+// forged backup carries its own key.
+func VerifyManifest(manifest, sigB64 []byte) (Manifest, error) {
+	var m Manifest
+	if err := json.Unmarshal(manifest, &m); err != nil {
+		return m, err
+	}
+	pub, err := base64.StdEncoding.DecodeString(m.SigningKey)
+	if err != nil || len(pub) != ed25519.PublicKeySize {
+		return m, errors.New("manifest carries no valid signing key")
+	}
+	if KeyFingerprint(ed25519.PublicKey(pub)) != m.KeyFingerprint {
+		return m, errors.New("manifest key fingerprint does not match its signing key")
+	}
+	sig, err := base64.StdEncoding.DecodeString(strings.TrimSpace(string(sigB64)))
+	if err != nil || !ed25519.Verify(ed25519.PublicKey(pub), manifest, sig) {
+		return m, errors.New("manifest signature is invalid")
+	}
+	return m, nil
 }

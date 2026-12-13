@@ -188,6 +188,11 @@ restore() {
   check "settings on their own subvolume" "$(rvm "findmnt -n -o SOURCE /var/lib/strata")" "@strata"
   check "data volume of the backup mounted" "$(rvm "findmnt -n -o TARGET /srv/strata/bk")" "/srv/strata/bk"
   check "system on the new disk" "$(rvm "findmnt -n -o SOURCE,FSTYPE /")" "btrfs"
+  # The setuid strip must not break sudo (rvm itself goes through sudo),
+  # and the signed manifest + rollback snapshot must be in the log.
+  check "sudo kept its setuid bit" "$(rvm "stat -c %a /usr/bin/sudo")" "4755"
+  check "signed backup restored" "$(rvm "grep -c 'fingerprint=' /var/log/strataos-restore.log")" "1"
+  check "rollback snapshot taken" "$(rvm "grep -c 'rollback point: @strata-fresh-' /var/log/strataos-restore.log")" "1"
 }
 
 case "${1:-}" in
