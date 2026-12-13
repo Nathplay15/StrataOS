@@ -4374,5 +4374,7 @@
  "partage {0} créé dans {1}": "carpeta compartida {0} creada en {1}",
  "partage {0} : {1}": "carpeta compartida {0}: {1}",
  "Configuration déjà en cours": "La configuración ya está en curso",
- "Ce nom est déjà utilisé par un compte système": "Este nombre ya lo usa una cuenta del sistema"
+ "Ce nom est déjà utilisé par un compte système": "Este nombre ya lo usa una cuenta del sistema",
+ "Révocation de client.{0} : {1}": "Revocación de client.{0}: {1}",
+ "Clé de client.{0} révoquée": "Clave de client.{0} revocada"
 }

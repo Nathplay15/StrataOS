@@ -4374,5 +4374,7 @@
  "partage {0} créé dans {1}": "Freigabe {0} in {1} erstellt",
  "partage {0} : {1}": "Freigabe {0}: {1}",
  "Configuration déjà en cours": "Einrichtung läuft bereits",
- "Ce nom est déjà utilisé par un compte système": "Dieser Name wird bereits von einem Systemkonto verwendet"
+ "Ce nom est déjà utilisé par un compte système": "Dieser Name wird bereits von einem Systemkonto verwendet",
+ "Révocation de client.{0} : {1}": "Widerruf von client.{0}: {1}",
+ "Clé de client.{0} révoquée": "Schlüssel von client.{0} widerrufen"
 }

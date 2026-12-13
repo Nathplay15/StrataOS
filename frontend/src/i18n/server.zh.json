@@ -4374,5 +4374,7 @@
  "partage {0} créé dans {1}": "共享文件夹 {0} 已在 {1} 中创建",
  "partage {0} : {1}": "共享文件夹 {0}：{1}",
  "Configuration déjà en cours": "设置已在进行中",
- "Ce nom est déjà utilisé par un compte système": "该名称已被系统账户占用"
+ "Ce nom est déjà utilisé par un compte système": "该名称已被系统账户占用",
+ "Révocation de client.{0} : {1}": "正在撤销 client.{0}：{1}",
+ "Clé de client.{0} révoquée": "client.{0} 的密钥已撤销"
 }

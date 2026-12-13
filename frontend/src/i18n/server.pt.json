@@ -4374,5 +4374,7 @@
  "partage {0} créé dans {1}": "pasta partilhada {0} criada em {1}",
  "partage {0} : {1}": "pasta partilhada {0}: {1}",
  "Configuration déjà en cours": "A configuração já está em andamento",
- "Ce nom est déjà utilisé par un compte système": "Este nome já é usado por uma conta do sistema"
+ "Ce nom est déjà utilisé par un compte système": "Este nome já é usado por uma conta do sistema",
+ "Révocation de client.{0} : {1}": "Revogação de client.{0}: {1}",
+ "Clé de client.{0} révoquée": "Chave de client.{0} revogada"
 }

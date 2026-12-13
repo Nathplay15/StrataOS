@@ -4463,4 +4463,6 @@ export const serverTexts: [string, string][] = [
   ["partage {0} : {1}", "share {0}: {1}"],
   ["Configuration déjà en cours", "setup already in progress"],
   ["Ce nom est déjà utilisé par un compte système", "this name is already used by a system account"],
+  ["Révocation de client.{0} : {1}", "Revoking client.{0}: {1}"],
+  ["Clé de client.{0} révoquée", "Key of client.{0} revoked"],
 ];
