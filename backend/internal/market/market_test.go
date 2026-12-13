@@ -362,3 +362,45 @@ func TestFetchGit(t *testing.T) {
 		t.Error("a symlink of the repository was followed")
 	}
 }
+
+// A link created inside the app's folder at runtime (data -> /etc) must not be
+// classified as an app folder: the mount is classified on the resolved target
+// and lands in HostPaths, which needs an explicit approval.
+func TestAnalyzeSymlinkMountIsHostPath(t *testing.T) {
+	stack := t.TempDir()
+	outside := t.TempDir()
+	if err := os.Symlink(outside, filepath.Join(stack, "data")); err != nil {
+		t.Fatal(err)
+	}
+	real := filepath.Join(stack, "conf")
+	if err := os.MkdirAll(real, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	compose := `services:
+  app:
+    image: demo/app:1
+    volumes:
+      - ./conf:/conf
+      - ./data:/data
+`
+	g, err := Analyze(compose, nil, stack, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(g.Folders) != 1 || g.Folders[0].Source != real {
+		t.Errorf("folders: %+v, want only the real ./conf", g.Folders)
+	}
+	if len(g.HostPaths) != 1 || g.HostPaths[0].Source != filepath.Join(stack, "data") {
+		t.Errorf("hostPaths: %+v, want the ./data link", g.HostPaths)
+	}
+	// Inside resolves symlinks.
+	if Inside(filepath.Join(stack, "data"), stack) {
+		t.Error("link to outside reported inside")
+	}
+	if !Inside(real, stack) {
+		t.Error("real subfolder refused")
+	}
+	if !Inside("/srv/strata/main/apps/demo", stack) {
+		t.Error("allowed root refused")
+	}
+}

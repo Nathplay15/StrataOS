@@ -648,10 +648,24 @@ func bindSource(src, stackDir string) (string, error) {
 	return "", nil // a named volume
 }
 
-// Inside tells whether p (clean, absolute) is in an allowed root.
+// Inside tells whether p (clean, absolute) is really in an allowed root:
+// symlinks are resolved first, so that a link created inside the app's folder
+// at runtime (data -> /etc) is not classified as an app folder and then mounted
+// read-write by Docker.
 func Inside(p, stackDir string) bool {
+	rp, err := filepath.EvalSymlinks(p)
+	if err != nil {
+		rp = filepath.Clean(p)
+	}
 	for _, r := range []string{AllowedRoot, stackDir} {
-		if r != "" && (p == r || strings.HasPrefix(p, r+"/")) {
+		if r == "" {
+			continue
+		}
+		rr, err := filepath.EvalSymlinks(r)
+		if err != nil {
+			rr = filepath.Clean(r)
+		}
+		if rp == rr || strings.HasPrefix(rp, rr+"/") {
 			return true
 		}
 	}

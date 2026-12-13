@@ -4375,5 +4375,12 @@
  "partage {0} : {1}": "Freigabe {0}: {1}",
  "Configuration déjà en cours": "Einrichtung läuft bereits",
  "Ce nom est déjà utilisé par un compte système": "Dieser Name wird bereits von einem Systemkonto verwendet",
- "seules les adresses http et https sont autorisées": "nur http- und https-Adressen sind erlaubt"
+ "seules les adresses http et https sont autorisées": "nur http- und https-Adressen sind erlaubt",
+ "Le conteneur importé était privilégié : il est importé non privilégié (réactivez-le dans ses réglages s'il en a vraiment besoin)": "Der importierte Container war privilegiert: er wird unprivilegiert importiert (im Container aktivieren, falls er es wirklich braucht)",
+ "Les id transmis de NAS source ({0} / {1}) sont supprimés": "Die ID-Weitergaben des Quell-NAS ({0} / {1}) werden verworfen",
+ "Le montage de {0} n'est pas dans un volume de ce NAS : il est supprimé": "Das Mount von {0} liegt in keinem Volume dieses NAS: es wird entfernt",
+ "compte inconnu": "unbekanntes Konto",
+ "seul le propriétaire d'un fichier peut modifier ses permissions avancées": "nur der Eigentümer einer Datei darf ihre erweiterten Rechte ändern",
+ "le dossier chiffré de ce partage est déjà utilisé par {0}": "der verschlüsselte Ordner dieses Freigabe ist bereits von {0} belegt",
+ "un dossier chiffré existe déjà à {0}": "an {0} existiert bereits ein verschlüsselter Ordner"
 }

@@ -372,17 +372,44 @@ func ReadArchiveSpec(ctx context.Context, archive string) (*Spec, error) {
 	return parseSpec([]byte(out))
 }
 
+// sanitizeImported strips what an imported container.json must not keep: a
+// privileged container runs with the host's root as its root, and id
+// passthroughs tuned for the accounts of another NAS would hand it their files
+// here. Both are dropped; the administrator can re-enable them explicitly.
+func sanitizeImported(s *Spec, logf func(string, ...any)) {
+	if s.Privileged {
+		logf("The imported container ran privileged: it is imported unprivileged (re-enable it in its settings if it really needs it)")
+		s.Privileged = false
+	}
+	if len(s.IDMap.UIDs) > 0 || len(s.IDMap.GIDs) > 0 {
+		logf("The id passthroughs of the source NAS (%v / %v) are dropped", s.IDMap.UIDs, s.IDMap.GIDs)
+		s.IDMap.UIDs, s.IDMap.GIDs = nil, nil
+	}
+}
+
 // fitSpec adapts an imported spec to this NAS: mounts of folders that are
-// not here are dropped, a missing bridge falls back to NAT, a MAC address
-// already in use is replaced.
+// not here (or that resolve outside the volumes through a link) are dropped,
+// a missing bridge falls back to NAT, a MAC address already in use is replaced.
 func fitSpec(s *Spec, logf func(string, ...any)) {
 	var mounts []Mount
 	for _, m := range s.Mounts {
-		if fi, err := os.Stat(m.Source); err == nil && fi.IsDir() {
-			mounts = append(mounts, m)
-		} else {
+		src := m.Source
+		if fi, err := os.Stat(src); err != nil || !fi.IsDir() {
 			logf("Shared folder %s (%s) is not on this NAS: its mount is removed", m.Share, m.Source)
+			continue
 		}
+		// A link (left in the archive, or made by the container at runtime)
+		// must not point outside the volumes: resolve it before the check.
+		if real, err := filepath.EvalSymlinks(src); err == nil {
+			src = real
+		}
+		inside, err := insideStrata(src)
+		if err != nil {
+			logf("The mount of %s is not inside a volume of this NAS: it is removed", m.Source)
+			continue
+		}
+		m.Source = inside
+		mounts = append(mounts, m)
 	}
 	s.Mounts = mounts
 	if s.Network.Mode == "bridge" {
@@ -435,6 +462,7 @@ func Import(ctx context.Context, r ImportReq, logf func(string, ...any)) (err er
 	if _, err := os.Stat(Dir(s.Name)); err == nil {
 		return fmt.Errorf("a container named %s already exists", s.Name)
 	}
+	sanitizeImported(s, logf)
 	if r.Location == "" {
 		r.Location, r.Backend = s.Storage.Location, s.Storage.Backend
 	}
@@ -558,6 +586,7 @@ func adopt(ctx context.Context, base string, r ImportReq, logf func(string, ...a
 	if err != nil {
 		return err
 	}
+	sanitizeImported(s, logf)
 	if filepath.Base(base) != s.Name {
 		return fmt.Errorf("the folder of %s must be named after it", s.Name)
 	}

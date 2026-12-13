@@ -6,12 +6,14 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
 
 	"strataos/internal/accounts"
+	"strataos/internal/acl"
 	"strataos/internal/events"
 	"strataos/internal/jobs"
 	"strataos/internal/photos"
@@ -49,6 +51,45 @@ func under(roots []string, p string) bool {
 		}
 	}
 	return false
+}
+
+// aclAllow returns an allow(p) predicate for the caller: readable share (as
+// readableRoots) plus the POSIX ACLs of every folder from the share root down
+// to the file — the daemon reads the shares as root, so the ACLs that a SMB
+// client would get must be checked here explicitly. The getfacl calls are
+// cached for the request. Used for everything listed from an index (photos,
+// albums, cinema, full-text search), so that a subfolder closed by ACL stays
+// hidden, snippets included.
+func (s *Server) aclAllow(r *http.Request) func(string) bool {
+	me, admin := userOf(r), isAdmin(r)
+	roots := s.readableRoots(r)
+	if admin || !acl.Has() {
+		return func(p string) bool { return under(roots, p) }
+	}
+	uid, gid, err := accounts.LookupIDs(me)
+	if err != nil {
+		return func(string) bool { return false }
+	}
+	gnames := accounts.AllGroupNames(me)
+	sorted := slices.Clone(roots)
+	slices.SortFunc(sorted, func(a, b string) int { return len(b) - len(a) })
+	cache := map[string][]acl.Entry{}
+	return func(p string) bool {
+		if !under(roots, p) {
+			return false
+		}
+		root := ""
+		for _, rt := range sorted {
+			if p == rt || strings.HasPrefix(p, rt+"/") {
+				root = rt
+				break
+			}
+		}
+		if root == "" {
+			return false
+		}
+		return acl.ReadAllowedCache(root, strings.TrimPrefix(p, root+"/"), uid, gid, me, gnames, cache)
+	}
 }
 
 func (s *Server) photoFolders() []string {
@@ -149,8 +190,7 @@ func (s *Server) photoLoop() {
 
 func (s *Server) photoRoutes() {
 	s.user("GET /api/photos", func(r *http.Request) (any, error) {
-		roots := s.readableRoots(r)
-		allow := func(p string) bool { return under(roots, p) }
+		allow := s.aclAllow(r)
 		if id := r.URL.Query().Get("album"); id != "" {
 			a, err := s.album(r, id)
 			if err != nil {
@@ -161,7 +201,8 @@ func (s *Server) photoRoutes() {
 				in[p] = true
 			}
 			if a.Owner == userOf(r) {
-				allow = func(p string) bool { return in[p] && under(roots, p) }
+				prev := allow
+				allow = func(p string) bool { return in[p] && prev(p) }
 			} else {
 				// Received album: the owner shared exactly these photos, they
 				// are listed even when this account does not have the folders.
@@ -206,8 +247,8 @@ func (s *Server) photoRoutes() {
 	})
 
 	s.user("GET /api/photos/duplicates", func(r *http.Request) (any, error) {
-		roots := s.readableRoots(r)
-		groups := photos.Default.Duplicates(func(p string) bool { return under(roots, p) })
+		allow := s.aclAllow(r)
+		groups := photos.Default.Duplicates(allow)
 		return map[string]any{"installed": photos.Installed(), "groups": groups}, nil
 	})
 

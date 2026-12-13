@@ -58,6 +58,7 @@ func rewriteClone(doc string, o cloneOpts) (string, error) {
 	if devs == nil {
 		return "", fmt.Errorf("domain without devices")
 	}
+	drop := map[*node]bool{}
 	for _, d := range devs.children("disk") {
 		src := d.child("source")
 		file := ""
@@ -69,6 +70,12 @@ func rewriteClone(doc string, o cloneOpts) (string, error) {
 			rbd = RBDPrefix + src.attr("name")
 		}
 		switch {
+		case d.attr("type") == "block" || (src != nil && src.attr("dev") != ""):
+			// A host block device (/dev/sda…): never given to a copy.
+			drop[d] = true
+		case d.attr("type") == "network" && rbd == "":
+			// A network disk that is not Ceph (iSCSI…): not copied, dropped.
+			drop[d] = true
 		case d.attr("device") == "disk" && rbd != "" && o.Disks[rbd] != "":
 			// A disk on Ceph restored from an image backup: a qcow2 file now.
 			src.attrs = nil
@@ -106,8 +113,23 @@ func rewriteClone(doc string, o cloneOpts) (string, error) {
 		}
 		n.remove(func(c *node) bool { return c.name == "target" || c.name == "alias" })
 	}
+	// An imported, restored or cloned definition is not trusted: host block
+	// devices, non-Ceph network disks, virtiofs mounts, arbitrary qemu
+	// command lines and PCI/SCSI/block host devices are dropped (a StrataOS
+	// VM uses file disks inside the volumes, and USB hostdevs only).
 	devs.remove(func(c *node) bool {
-		return c.name == "hostdev" && (c.attr("type") == "pci" || !o.KeepUSB)
+		if drop[c] {
+			return true
+		}
+		switch {
+		case c.name == "filesystem":
+			return true
+		case strings.HasPrefix(c.name, "qemu:"):
+			return true
+		case c.name == "hostdev":
+			return c.attr("type") != "usb" || !o.KeepUSB
+		}
+		return false
 	})
 	// Runtime paths (guest agent socket) and files of the source folder (console log).
 	root.walk(func(n *node) {

@@ -1,6 +1,8 @@
 package acl
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -88,5 +90,99 @@ func TestSet(t *testing.T) {
 	}
 	if len(calls) != 0 || !strings.Contains("", "") {
 		t.Errorf("setfacl ran on invalid input: %v", calls)
+	}
+}
+
+func TestEval(t *testing.T) {
+	entries := []Entry{
+		{Type: "user", Perms: "rwx"},              // owner
+		{Type: "user", Name: "alice", Perms: "r--"}, // named user
+		{Type: "group", Perms: "r-x"},              // owning group
+		{Type: "group", Name: "staff", Perms: "rwx"},
+		{Type: "mask", Perms: "r-x"},
+		{Type: "other", Perms: "---"},
+	}
+	// The owner: the mask does not apply.
+	if got := Eval(entries, 1000, 1000, 1000, 1000, "alice", nil); got != "rwx" {
+		t.Errorf("owner: %q", got)
+	}
+	// A named user: limited by the mask.
+	if got := Eval(entries, 1000, 1000, 1001, 1000, "alice", nil); got != "r--" {
+		t.Errorf("named user: %q", got)
+	}
+	// The owning group, limited by the mask.
+	if got := Eval(entries, 1000, 1000, 1001, 1000, "bob", nil); got != "r-x" {
+		t.Errorf("owning group: %q", got)
+	}
+	// A named group the user is in: union with the owning group, then mask.
+	if got := Eval(entries, 1000, 1000, 1002, 1000, "bob", []string{"staff"}); got != "r-x" {
+		t.Errorf("named group: %q, want r-x (rwx & r-x mask)", got)
+	}
+	// Nobody: other.
+	if got := Eval(entries, 1000, 1000, 1003, 1001, "carol", []string{"users"}); got != "---" {
+		t.Errorf("other: %q", got)
+	}
+	// Without mask entry: mask is rwx.
+	noMask := []Entry{{Type: "user", Perms: "rwx"}, {Type: "group", Name: "staff", Perms: "rwx"}, {Type: "other", Perms: "---"}}
+	if got := Eval(noMask, 1000, 1000, 1002, 1001, "bob", []string{"staff"}); got != "rwx" {
+		t.Errorf("no mask: %q", got)
+	}
+}
+
+func TestReadAllowedCache(t *testing.T) {
+	dir := t.TempDir()
+	sub := filepath.Join(dir, "sub")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	f := filepath.Join(sub, "doc.txt")
+	if err := os.WriteFile(f, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	oldG, oldH := Getfacl, Has
+	Has = func() bool { return true }
+	acls := map[string]string{
+		dir: "# file: " + dir + "\nuser::rwx\ngroup::rwx\nmask::rwx\nother::r-x\n",
+		sub: "# file: " + sub + "\nuser::rwx\ngroup::r-x\nuser:alice:rwx\nmask::rwx\nother::---\n",
+		f:   "# file: " + f + "\nuser::rw-\nuser:alice:r--\ngroup::r--\nmask::rwx\nother::---\n",
+	}
+	calls := 0
+	Getfacl = func(p string) (string, error) {
+		calls++
+		s, ok := acls[p]
+		if !ok {
+			return "", os.ErrNotExist
+		}
+		return s, nil
+	}
+	t.Cleanup(func() { Getfacl, Has = oldG, oldH })
+
+	// alice is in the sub's named user entry: full path allowed.
+	if !ReadAllowed(dir, "sub/doc.txt", 1001, 1001, "alice", nil) {
+		t.Error("alice should read sub/doc.txt")
+	}
+	// bob: the sub's group entry is r-x but other is ---, and the file's group
+	// is r-- ... bob is in no group of the sub: other --- → denied at sub.
+	if ReadAllowed(dir, "sub/doc.txt", 1002, 1002, "bob", []string{"users"}) {
+		t.Error("bob should not read sub/doc.txt (other::--- on sub)")
+	}
+	// The share root itself is always allowed (share permission checked by caller).
+	if !ReadAllowed(dir, ".", 1002, 1002, "bob", nil) {
+		t.Error("root rel allowed")
+	}
+	// A symlink on the way is not followed.
+	if err := os.Symlink(f, filepath.Join(dir, "lnk.txt")); err != nil {
+		t.Fatal(err)
+	}
+	if ReadAllowed(dir, "lnk.txt", 1001, 1001, "alice", nil) {
+		t.Error("symlink followed")
+	}
+	// The getfacl cache is used between calls.
+	c := map[string][]Entry{}
+	ReadAllowedCache(dir, "sub/doc.txt", 1001, 1001, "alice", nil, c)
+	n := calls
+	ReadAllowedCache(dir, "sub/doc.txt", 1001, 1001, "alice", nil, c)
+	if calls != n {
+		t.Errorf("cache not used: %d then %d", n, calls)
 	}
 }

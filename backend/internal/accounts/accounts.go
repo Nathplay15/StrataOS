@@ -215,6 +215,61 @@ func UserGroups(name string) []string {
 	return out
 }
 
+// LookupIDs returns the numeric uid and gid of an account, through NSS when
+// the account is not in /etc/passwd (directory accounts: winbind, sssd).
+func LookupIDs(name string) (int, int, error) {
+	if u, err := user.Lookup(name); err == nil {
+		uid, e1 := strconv.Atoi(u.Uid)
+		gid, e2 := strconv.Atoi(u.Gid)
+		if e1 == nil && e2 == nil {
+			return uid, gid, nil
+		}
+	}
+	if strings.HasPrefix(name, "-") {
+		return 0, 0, fmt.Errorf("bad account name")
+	}
+	u, err := sys.Run("id", "-u", "--", name)
+	if err != nil {
+		return 0, 0, err
+	}
+	g, err := sys.Run("id", "-g", "--", name)
+	if err != nil {
+		return 0, 0, err
+	}
+	uid, e1 := strconv.Atoi(strings.TrimSpace(u))
+	gid, e2 := strconv.Atoi(strings.TrimSpace(g))
+	if e1 != nil || e2 != nil {
+		return 0, 0, fmt.Errorf("bad ids for %s", name)
+	}
+	return uid, gid, nil
+}
+
+// AllGroupNames returns the names of every group of an account, the primary
+// group included (NSS-aware for directory accounts).
+func AllGroupNames(name string) []string {
+	gid := 0
+	if u, err := user.Lookup(name); err == nil {
+		gid, _ = strconv.Atoi(u.Gid)
+	} else if g, err := sys.Run("id", "-g", "--", name); err == nil {
+		gid, _ = strconv.Atoi(strings.TrimSpace(g))
+	}
+	out := []string{}
+	if gid != 0 {
+		if g, err := user.LookupGroupId(strconv.Itoa(gid)); err == nil {
+			if g.Name != BaseGroup {
+				out = append(out, g.Name)
+			}
+		} else if line, err := sys.Run("getent", "group", strconv.Itoa(gid)); err == nil && line != "" {
+			if n, _, ok := strings.Cut(strings.TrimSpace(line), ":"); ok && n != BaseGroup {
+				out = append(out, n)
+			}
+		}
+	}
+	out = append(out, UserGroups(name)...)
+	sort.Strings(out)
+	return out
+}
+
 func nssGroups(name string) []string {
 	out := []string{}
 	if strings.HasPrefix(name, "-") {

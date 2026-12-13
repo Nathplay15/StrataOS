@@ -46,6 +46,31 @@ var (
 	nfsOptionsRe = regexp.MustCompile(`^[A-Za-z0-9_=:.,/@-]{0,512}$`)
 )
 
+// nfsClientsOpts returns the clients and options of an NFS export. With no
+// client given the export is wildcard ("*"): read-only by default, because NFS
+// in AUTH_SYS trusts the UIDs the clients claim — a wildcard write export
+// would let any host on the network write as any user. The administrator sets
+// explicit clients (and rw in the options) to allow writing.
+func nfsClientsOpts(sh *store.Share) ([]string, string) {
+	clients := strings.Fields(strings.ReplaceAll(sh.NFSClients, ",", " "))
+	wildcard := len(clients) == 0
+	if wildcard {
+		clients = []string{"*"}
+	}
+	opts := sh.NFSOptions
+	if opts == "" {
+		opts = "rw,sync,no_subtree_check,root_squash"
+		if wildcard {
+			opts = "ro,sync,no_subtree_check,root_squash"
+		}
+	}
+	if sh.ReadOnly() {
+		opts = strings.Replace(","+opts+",", ",rw,", ",ro,", 1)
+		opts = strings.Trim(opts, ",")
+	}
+	return clients, opts
+}
+
 // ValidateNFS checks the client list and option string of an NFS export. Both
 // are written to /etc/exports.d: a client starting with "-" sets default options,
 // and parentheses, quotes, spaces or line breaks would add exports of their own.
@@ -116,6 +141,11 @@ func Prepare(sh *store.Share) error {
 	other := "---"
 	if sh.Guest {
 		other = "rwx"
+		if sh.ReadOnly() {
+			// Frozen (ransomware protection) or over quota: the guest may
+			// still read, but the POSIX "other" entry must not stay writable.
+			other = "r-x"
+		}
 	}
 	if !sys.Has("setfacl") {
 		mode := os.FileMode(0o700) | os.ModeSetgid
@@ -124,6 +154,10 @@ func Prepare(sh *store.Share) error {
 		}
 		if sh.Guest {
 			mode |= 0o007
+			if sh.ReadOnly() {
+				mode &^= 0o002
+				mode |= 0o005
+			}
 		}
 		return f.Chmod(mode)
 	}
@@ -426,18 +460,7 @@ func Apply(st *store.State) error {
 			skipped = append(skipped, fmt.Sprintf("share %s not exported: %v", sh.Name, err))
 			continue
 		}
-		clients := strings.Fields(strings.ReplaceAll(sh.NFSClients, ",", " "))
-		if len(clients) == 0 {
-			clients = []string{"*"}
-		}
-		opts := sh.NFSOptions
-		if opts == "" {
-			opts = "rw,sync,no_subtree_check,root_squash"
-		}
-		if sh.ReadOnly() {
-			opts = strings.Replace(","+opts+",", ",rw,", ",ro,", 1)
-			opts = strings.Trim(opts, ",")
-		}
+		clients, opts := nfsClientsOpts(sh)
 		var parts []string
 		for _, c := range clients {
 			if strings.ContainsAny(c, "()\"") {

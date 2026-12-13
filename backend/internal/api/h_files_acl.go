@@ -9,6 +9,9 @@ package api
 import (
 	"io/fs"
 	"net/http"
+	"os/user"
+	"strconv"
+	"syscall"
 
 	"strataos/internal/acl"
 )
@@ -37,6 +40,25 @@ func (s *Server) aclTarget(r *http.Request, p string, write bool) (target, error
 		}
 	}
 	return t, nil
+}
+
+// ownerUID returns the uid owning the target (for the ownership check on ACL
+// changes: any writer on a share must not be able to rewrite the permissions
+// of the files of the other accounts).
+func ownerUID(t target) (int, error) {
+	rt, err := t.open()
+	if err != nil {
+		return 0, err
+	}
+	defer rt.Close()
+	fi, err := rt.Lstat(t.rel)
+	if err != nil {
+		return 0, err
+	}
+	if st, ok := fi.Sys().(*syscall.Stat_t); ok {
+		return int(st.Uid), nil
+	}
+	return 0, nil
 }
 
 func (s *Server) aclRoutes() {
@@ -69,6 +91,22 @@ func (s *Server) aclRoutes() {
 		t, err := s.aclTarget(r, req.Path, true)
 		if err != nil {
 			return nil, err
+		}
+		if !isAdmin(r) {
+			// Only the owner of the file (or an administrator) may change its
+			// ACL: write access to the share is not enough.
+			me, err := user.Lookup(userOf(r))
+			if err != nil {
+				return nil, &Error{Status: http.StatusForbidden, Msg: "unknown account"}
+			}
+			uid, _ := strconv.Atoi(me.Uid)
+			owner, err := ownerUID(t)
+			if err != nil {
+				return nil, err
+			}
+			if owner != uid {
+				return nil, &Error{Status: http.StatusForbidden, Msg: "only the owner of a file can change its advanced permissions"}
+			}
 		}
 		if !acl.Has() {
 			return nil, &Error{Status: http.StatusConflict, Msg: "the acl tools (getfacl/setfacl) are not installed on this NAS"}

@@ -1,8 +1,11 @@
 package shares
 
 import (
+	"io/fs"
 	"os"
 	"path/filepath"
+	"strataos/internal/store"
+	"strings"
 	"testing"
 	"time"
 )
@@ -79,5 +82,66 @@ func TestSmbConfValues(t *testing.T) {
 	}
 	if got := clean("desc\\\n[global]"); got != "desc/ (global)" {
 		t.Errorf("clean = %q", got)
+	}
+}
+
+func TestNfsClientsOpts(t *testing.T) {
+	// No client given: wildcard, read-only by default (AUTH_SYS trusts the
+	// clients' UIDs).
+	c, o := nfsClientsOpts(&store.Share{Path: "/srv/strata/main/x"})
+	if len(c) != 1 || c[0] != "*" || !strings.Contains(o, "ro,") || strings.Contains(o, "rw,") {
+		t.Errorf("wildcard: %v %q", c, o)
+	}
+	// Explicit clients, no options: rw kept.
+	c, o = nfsClientsOpts(&store.Share{Path: "/srv/strata/main/x", NFSClients: "192.168.1.0/24"})
+	if c[0] != "192.168.1.0/24" || !strings.Contains(o, "rw,") {
+		t.Errorf("explicit clients: %v %q", c, o)
+	}
+	// Explicit options are respected even on a wildcard.
+	_, o = nfsClientsOpts(&store.Share{Path: "/srv/strata/main/x", NFSOptions: "rw,sync"})
+	if !strings.Contains(o, "rw,") {
+		t.Errorf("explicit opts: %q", o)
+	}
+	// A frozen share is read-only for everyone, wildcard or not.
+	_, o = nfsClientsOpts(&store.Share{Path: "/srv/strata/main/x", Frozen: true, NFSClients: "10.0.0.0/8"})
+	if strings.Contains(o, "rw,") {
+		t.Errorf("frozen: %q", o)
+	}
+}
+
+// A frozen (anti-ransomware) guest share keeps a read-only POSIX "other" entry:
+// no writes for the guest account through the base permissions either.
+func TestPrepareFrozenGuestOtherBits(t *testing.T) {
+	root := "/srv/strata/main"
+	if err := os.MkdirAll(root, 0o755); err != nil {
+		t.Skip("cannot create /srv/strata in the test environment")
+	}
+	t.Cleanup(func() { os.RemoveAll(root) })
+	mk := func(frozen bool) fs.FileMode {
+		p := filepath.Join(root, "s")
+		sh := &store.Share{Name: "s", Path: p, Guest: true, Frozen: frozen, Permissions: map[string]string{}}
+		if err := os.MkdirAll(p, 0o775); err != nil {
+			t.Fatal(err)
+		}
+		if err := Prepare(sh); err != nil {
+			t.Skip("Prepare needs setfacl or system tools: " + err.Error())
+		}
+		fi, err := os.Lstat(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		os.RemoveAll(p)
+		return fi.Mode()
+	}
+	rw := mk(false)
+	ro := mk(true)
+	if rw.Perm()&0o002 == 0 {
+		t.Errorf("guest rw share lost other-w: %v", rw)
+	}
+	if ro.Perm()&0o002 != 0 {
+		t.Errorf("frozen guest share still other-writable: %v", ro)
+	}
+	if ro.Perm()&0o004 == 0 {
+		t.Errorf("frozen guest share not other-readable: %v", ro)
 	}
 }

@@ -4375,5 +4375,12 @@
  "partage {0} : {1}": "共享文件夹 {0}：{1}",
  "Configuration déjà en cours": "设置已在进行中",
  "Ce nom est déjà utilisé par un compte système": "该名称已被系统账户占用",
- "seules les adresses http et https sont autorisées": "只允许 http 和 https 地址"
+ "seules les adresses http et https sont autorisées": "只允许 http 和 https 地址",
+ "Le conteneur importé était privilégié : il est importé non privilégié (réactivez-le dans ses réglages s'il en a vraiment besoin)": "导入的容器是特权容器：将以非特权方式导入（如确需特权，请在其设置中重新启用）",
+ "Les id transmis de NAS source ({0} / {1}) sont supprimés": "源 NAS 的 id 直通（{0} / {1}）已被丢弃",
+ "Le montage de {0} n'est pas dans un volume de ce NAS : il est supprimé": "{0} 的挂载不在此 NAS 的任何卷中：已移除",
+ "compte inconnu": "未知账户",
+ "seul le propriétaire d'un fichier peut modifier ses permissions avancées": "只有文件所有者才能更改其高级权限",
+ "le dossier chiffré de ce partage est déjà utilisé par {0}": "此共享的加密文件夹已被 {0} 使用",
+ "un dossier chiffré existe déjà à {0}": "{0} 处已存在加密文件夹"
 }

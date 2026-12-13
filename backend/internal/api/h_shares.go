@@ -27,7 +27,52 @@ const shareNameRule = "Invalid name: up to 63 letters, digits, spaces, dots, - o
 var reservedShares = map[string]bool{"global": true, "homes": true, "printers": true, "print$": true, "ipc$": true}
 
 // applyShares regenerates Samba and NFS configuration; errors are logged.
+// migrateCipherDirs renames the encrypted folders of the shares created
+// before the collision-free name encoding (only when the old folder is there and
+// the new one is not), so that "a/b" and "a__b" can no longer share one.
+func (s *Server) migrateCipherDirs() {
+	type mig struct{ name, old, new string }
+	var todo []mig
+	s.store.Read(func(st *store.State) {
+		for _, sh := range st.Shares {
+			if !sh.Encrypted || sh.CipherDir == "" {
+				continue
+			}
+			vol := storage.MountOf(sh.Path)
+			newd, err := crypt.CipherDir(vol, sh.Path)
+			if err != nil || newd == sh.CipherDir {
+				continue
+			}
+			old, err := crypt.LegacyCipherDir(vol, sh.Path)
+			if err != nil || old == "" || old != sh.CipherDir {
+				continue
+			}
+			if _, err := os.Lstat(filepath.Join(old, "gocryptfs.conf")); err != nil {
+				continue
+			}
+			if _, err := os.Lstat(filepath.Join(newd, "gocryptfs.conf")); err == nil {
+				continue
+			}
+			todo = append(todo, mig{sh.Name, old, newd})
+		}
+	})
+	for _, m := range todo {
+		if err := os.Rename(m.old, m.new); err != nil {
+			slog.Warn("cipher folder migration", "share", m.name, "err", err)
+			continue
+		}
+		_ = s.store.Update(func(st *store.State) error {
+			if sh := st.Share(m.name); sh != nil {
+				sh.CipherDir = m.new
+			}
+			return nil
+		})
+		slog.Info("encrypted folder renamed to the collision-free encoding", "share", m.name, "dir", m.new)
+	}
+}
+
 func (s *Server) applyShares() error {
+	s.migrateCipherDirs()
 	var err error
 	passive := s.haPassive()
 	s.store.Read(func(st *store.State) {
@@ -212,6 +257,24 @@ func shareConflict(st *store.State, name string, create bool) error {
 	return nil
 }
 
+// cipherConflict refuses two encrypted shares whose encrypted folders would
+// be the same (the name encoding is injective, but a folder made by an older
+// version or by hand may collide).
+func cipherConflict(st *store.State, except string, dataPath string) error {
+	if dataPath == "" {
+		return nil
+	}
+	for _, sh := range st.Shares {
+		if sh.Name == except || !sh.Encrypted {
+			continue
+		}
+		if sh.DataPath() == dataPath {
+			return badRequest("the encrypted folder of this share is already used by " + sh.Name)
+		}
+	}
+	return nil
+}
+
 // shareSaveConflict checks a save: a new name must be free; an updated share
 // (from) must exist, and a new name for it must be free.
 func shareSaveConflict(st *store.State, from, name string, create bool) error {
@@ -383,6 +446,17 @@ func (s *Server) saveShare(r *http.Request, req store.Share, passphrase string, 
 		cipher, err := crypt.CipherDir(storage.MountOf(req.Path), req.Path)
 		if err != nil {
 			return nil, badErr(err)
+		}
+		s.store.Read(func(st *store.State) {
+			if err == nil {
+				err = cipherConflict(st, "", cipher)
+			}
+		})
+		if err != nil {
+			return nil, err
+		}
+		if _, err := os.Lstat(filepath.Join(cipher, "gocryptfs.conf")); err == nil {
+			return nil, badRequest("an encrypted folder already exists at " + cipher)
 		}
 		if recovery, err = crypt.Init(cipher, passphrase); err != nil {
 			return nil, badErr(err)

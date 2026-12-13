@@ -4464,4 +4464,11 @@ export const serverTexts: [string, string][] = [
   ["Configuration déjà en cours", "setup already in progress"],
   ["Ce nom est déjà utilisé par un compte système", "this name is already used by a system account"],
   ["seules les adresses http et https sont autorisées", "only http and https addresses are allowed"],
+  ["Le conteneur importé était privilégié : il est importé non privilégié (réactivez-le dans ses réglages s'il en a vraiment besoin)", "The imported container ran privileged: it is imported unprivileged (re-enable it in its settings if it really needs it)"],
+  ["Les id transmis de NAS source ({0} / {1}) sont supprimés", "The id passthroughs of the source NAS ({0} / {1}) are dropped"],
+  ["Le montage de {0} n'est pas dans un volume de ce NAS : il est supprimé", "The mount of {0} is not inside a volume of this NAS: it is removed"],
+  ["compte inconnu", "unknown account"],
+  ["seul le propriétaire d'un fichier peut modifier ses permissions avancées", "only the owner of a file can change its advanced permissions"],
+  ["le dossier chiffré de ce partage est déjà utilisé par {0}", "the encrypted folder of this share is already used by {0}"],
+  ["un dossier chiffré existe déjà à {0}", "an encrypted folder already exists at {0}"],
 ];

@@ -125,3 +125,54 @@ func TestPreviewAndList(t *testing.T) {
 		t.Fatal("not truncated")
 	}
 }
+
+// A restore must not hand back setuid/setgid bits, absolute symlinks or links
+// leaving the share (a backup of a system file or of a hostile tree).
+func TestApplyUntrustedMetadata(t *testing.T) {
+	dir := t.TempDir()
+	snap, live := filepath.Join(dir, "snap"), filepath.Join(dir, "live")
+	if err := os.MkdirAll(live, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	old := time.Now().Add(-time.Hour).Truncate(time.Second)
+	write(t, snap+"/Docs/setuid.sh", "#!/bin/sh\n", old)
+	os.Chmod(snap+"/Docs/setuid.sh", 0o4755)
+	write(t, snap+"/Docs/plain.txt", "ok", old)
+	os.Symlink("/etc/passwd", snap+"/Docs/abs.txt")
+	os.Symlink("../../outside.txt", snap+"/Docs/esc.txt")
+	os.Symlink("plain.txt", snap+"/Docs/ok.txt")
+	tr := tree{Root: snap, Base: "/v"}
+	loc := func(string) (tree, bool) { return tr, true }
+
+	res, err := Apply(context.Background(), loc, Plan{
+		Items: []protect.Entry{{Path: "/v/Docs", Dir: true}},
+		DstDir: live,
+		Dest:   func(abs string) string { return live + strings.TrimPrefix(abs, "/v") },
+		Policy: PolicyOverwrite,
+	}, Progress{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The setuid bit is gone, the plain permissions kept.
+	fi, err := os.Lstat(live + "/Docs/setuid.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fi.Mode()&os.ModeSetuid != 0 || fi.Mode().Perm() != 0o755 {
+		t.Errorf("setuid.sh mode: %v", fi.Mode())
+	}
+	// Absolute and escaping links are refused, a relative one inside is kept.
+	if _, err := os.Lstat(live + "/Docs/abs.txt"); !os.IsNotExist(err) {
+		t.Errorf("absolute link restored: %v", err)
+	}
+	if _, err := os.Lstat(live + "/Docs/esc.txt"); !os.IsNotExist(err) {
+		t.Errorf("escaping link restored: %v", err)
+	}
+	target, err := os.Readlink(live + "/Docs/ok.txt")
+	if err != nil || target != "plain.txt" {
+		t.Errorf("good link: %q %v", target, err)
+	}
+	if res.Files != 2 { // setuid.sh + plain.txt; the links failed
+		t.Errorf("files restored: %d (res=%+v)", res.Files, res)
+	}
+}

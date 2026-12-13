@@ -10,9 +10,13 @@ package acl
 
 import (
 	"fmt"
+	"os"
 	"os/user"
+	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
+	"syscall"
 
 	"strataos/internal/sys"
 )
@@ -165,4 +169,143 @@ func Set(path string, entries []Entry) error {
 		return err
 	}
 	return nil
+}
+
+// permAnd intersects two "rwx"-style permission strings, permOr unions them.
+func permAnd(a, b string) string {
+	out := []byte("---")
+	for i := 0; i < 3 && i < len(a) && i < len(b); i++ {
+		if a[i] != '-' && b[i] != '-' {
+			out[i] = a[i]
+		}
+	}
+	return string(out)
+}
+
+func permOr(a, b string) string {
+	out := []byte("---")
+	for i := 0; i < 3; i++ {
+		ca, cb := byte('-'), byte('-')
+		if i < len(a) {
+			ca = a[i]
+		}
+		if i < len(b) {
+			cb = b[i]
+		}
+		if ca != '-' {
+			out[i] = ca
+		} else if cb != '-' {
+			out[i] = cb
+		}
+	}
+	return string(out)
+}
+
+// grants reports whether perm ("rwx"-style) grants the need ("r", "x").
+func grants(perm, need string) bool {
+	switch need {
+	case "r":
+		return strings.HasPrefix(perm, "r")
+	case "x":
+		return len(perm) >= 3 && perm[2] == 'x'
+	case "w":
+		return len(perm) >= 2 && perm[1] == 'w'
+	}
+	return false
+}
+
+// Eval returns the effective permissions ("rwx"-style) of a user on a file:
+// POSIX 1003.1e draft 17 — the owner entry when the uid matches (the mask does
+// not apply to it), else a named user entry, else the union of the matching
+// group entries limited by the mask, else the other entry.
+func Eval(entries []Entry, ownerUID, ownerGID, uid, gid int, uname string, gnames []string) string {
+	mask := "rwx"
+	namedUser := ""
+	groups := ""
+	other := "---"
+	for _, e := range entries {
+		switch {
+		case e.Type == "mask":
+			mask = e.Perms
+		case e.Type == "user" && e.Name == "":
+			if uid == ownerUID {
+				return e.Perms
+			}
+		case e.Type == "user" && e.Name == uname:
+			namedUser = e.Perms
+		case e.Type == "group" && e.Name == "":
+			if gid == ownerGID {
+				groups = permOr(groups, e.Perms)
+			}
+		case e.Type == "group" && slices.Contains(gnames, e.Name):
+			groups = permOr(groups, e.Perms)
+		case e.Type == "other":
+			other = e.Perms
+		}
+	}
+	if namedUser != "" {
+		return permAnd(namedUser, mask)
+	}
+	if groups != "" {
+		return permAnd(groups, mask)
+	}
+	return other
+}
+
+// ReadAllowed reports whether the user may read rel inside root: the ACL of
+// every folder from root down to the file is evaluated (execute on the
+// folders, read on a file), because the NAS reads the shares as root and the
+// POSIX ACLs would otherwise not apply to the interface. A symlink on the way
+// is not followed: nothing is shown through it.
+func ReadAllowed(root, rel string, uid, gid int, uname string, gnames []string) bool {
+	return ReadAllowedCache(root, rel, uid, gid, uname, gnames, map[string][]Entry{})
+}
+
+// ReadAllowedCache is ReadAllowed with a getfacl cache shared between calls
+// (one per request listing many files).
+func ReadAllowedCache(root, rel string, uid, gid int, uname string, gnames []string, cache map[string][]Entry) bool {
+	if rel == "" || rel == "." {
+		return true
+	}
+	get := func(dir string) []Entry {
+		if e, ok := cache[dir]; ok {
+			return e
+		}
+		out, err := Getfacl(dir)
+		if err != nil {
+			cache[dir] = nil
+			return nil
+		}
+		e := Parse(out)
+		cache[dir] = e
+		return e
+	}
+	cur := root
+	parts := strings.Split(filepath.ToSlash(rel), "/")
+	for _, p := range parts {
+		if p == "" || p == "." {
+			continue
+		}
+		cur = filepath.Join(cur, p)
+		fi, err := os.Lstat(cur)
+		if err != nil {
+			return false
+		}
+		if fi.Mode()&os.ModeSymlink != 0 {
+			return false
+		}
+		ouid, ogid := -1, -1
+		if st, ok := fi.Sys().(*syscall.Stat_t); ok {
+			ouid, ogid = int(st.Uid), int(st.Gid)
+		}
+		perm := Eval(get(cur), ouid, ogid, uid, gid, uname, gnames)
+		need := "r"
+		if fi.IsDir() {
+			need = "x" // to go through the folder
+		}
+		if !grants(perm, need) {
+			return false
+		}
+	}
+	return true
 }

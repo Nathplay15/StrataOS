@@ -135,11 +135,11 @@ func cinemaAllowed(it cinema.Item, maxAge int) bool {
 // the shares it can read, within its age limit.
 func (s *Server) cinemaItems(r *http.Request) []cinema.Item {
 	statePath, _, _ := s.cinemaPaths()
-	roots := s.readableRoots(r)
+	allow := s.aclAllow(r)
 	maxAge := s.cinemaMaxAge(userOf(r))
 	out := []cinema.Item{}
 	for _, it := range cinema.LoadState(statePath).Items {
-		if under(roots, it.Path) && cinemaAllowed(it, maxAge) {
+		if allow(it.Path) && cinemaAllowed(it, maxAge) {
 			out = append(out, it)
 		}
 	}

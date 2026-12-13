@@ -56,7 +56,7 @@ func (s *Server) album(r *http.Request, id string) (store.Album, error) {
 
 func (s *Server) albumRoutes() {
 	s.user("GET /api/photos/albums", func(r *http.Request) (any, error) {
-		me, roots := userOf(r), s.readableRoots(r)
+		me, allow := userOf(r), s.aclAllow(r)
 		out := []albumView{}
 		s.store.Read(func(st *store.State) {
 			shared := map[string]bool{}
@@ -91,7 +91,7 @@ func (s *Server) albumRoutes() {
 					v.With = slices.Clone(a.With)
 					for _, p := range a.Items {
 						it, ok := photos.Default.Get(p)
-						if !ok || !under(roots, p) {
+						if !ok || !allow(p) {
 							continue
 						}
 						v.Count++
@@ -302,11 +302,11 @@ func (s *Server) checkAlbumItems(r *http.Request, items []string) ([]string, err
 	if len(items) > 50000 {
 		return nil, badRequest("too many photos")
 	}
-	roots := s.readableRoots(r)
+	allow := s.aclAllow(r)
 	out := []string{}
 	for _, p := range items {
 		p = filepath.Clean(p)
-		if _, ok := photos.Default.Get(p); !ok || !under(roots, p) {
+		if _, ok := photos.Default.Get(p); !ok || !allow(p) {
 			return nil, notFound("photo not found: " + filepath.Base(p))
 		}
 		if !slices.Contains(out, p) {

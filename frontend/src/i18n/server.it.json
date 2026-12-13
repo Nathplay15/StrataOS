@@ -4375,5 +4375,12 @@
  "partage {0} : {1}": "condivisione {0}: {1}",
  "Configuration déjà en cours": "Configurazione già in corso",
  "Ce nom est déjà utilisé par un compte système": "Questo nome è già usato da un account di sistema",
- "seules les adresses http et https sont autorisées": "sono consentiti solo indirizzi http e https"
+ "seules les adresses http et https sont autorisées": "sono consentiti solo indirizzi http e https",
+ "Le conteneur importé était privilégié : il est importé non privilégié (réactivez-le dans ses réglages s'il en a vraiment besoin)": "Il container importato era privilegiato: viene importato non privilegiato (riattivalo nelle sue impostazioni se ne ha davvero bisogno)",
+ "Les id transmis de NAS source ({0} / {1}) sont supprimés": "Gli id passati dal NAS di origine ({0} / {1}) vengono eliminati",
+ "Le montage de {0} n'est pas dans un volume de ce NAS : il est supprimé": "Il mount di {0} non è in un volume di questo NAS: viene rimosso",
+ "compte inconnu": "account sconosciuto",
+ "seul le propriétaire d'un fichier peut modifier ses permissions avancées": "solo il proprietario di un file può modificarne i permessi avanzati",
+ "le dossier chiffré de ce partage est déjà utilisé par {0}": "la cartella cifrata di questa condivisione è già usada da {0}",
+ "un dossier chiffré existe déjà à {0}": "esiste già una cartella cifrata in {0}"
 }
