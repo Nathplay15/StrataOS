@@ -32,6 +32,23 @@ type userView struct {
 	OIDC         []string `json:"oidc,omitempty"`
 }
 
+// deviceGrantDenied reports whether a mobile-device request would grant a
+// system way in the account does not already have: SSH shell, Docker (root
+// equivalence) or a sensitive group, whether asked through the dedicated
+// flags or smuggled in the groups list. Keeping an existing grant while
+// editing another field from the app stays allowed.
+func deviceGrantDenied(curSSH, curDocker bool, curGroups []string, ssh, docker bool, groups []string) bool {
+	if ssh && !curSSH || docker && !curDocker {
+		return true
+	}
+	for _, g := range groups {
+		if accounts.SensitiveGroup(g) && !slices.Contains(curGroups, g) {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *Server) addToDockerGroup(name string) error {
 	_, err := sys.Run("usermod", "-a", "-G", "docker", "--", name)
 	return err
@@ -100,7 +117,7 @@ func (s *Server) userRoutes() {
 		if req.Role == "admin" && fromDevice(r) {
 			return nil, errDeviceAdminDenied
 		}
-		if fromDevice(r) && (req.SSH || req.Docker) {
+		if fromDevice(r) && deviceGrantDenied(false, false, nil, req.SSH, req.Docker, req.Groups) {
 			// A phone (lost or stolen) must not be able to mint a system way
 			// in (SSH shell, Docker = root): no SSH or Docker grant from the
 			// mobile app.
@@ -163,6 +180,13 @@ func (s *Server) userRoutes() {
 			})
 			if cur.Role == "admin" && (req.Password != "" || req.Role != "admin" || req.Disabled != cur.Disabled) || cur.Role != "admin" && req.Role == "admin" {
 				return nil, errDeviceAdminDenied
+			}
+			// Nor mint a system way in on a plain account: no new SSH,
+			// Docker or sensitive-group grant from the mobile app (the
+			// groups list included). Keeping an existing grant is fine.
+			curGroups := accounts.UserGroups(name)
+			if deviceGrantDenied(cur.SSH, slices.Contains(curGroups, "docker"), curGroups, req.SSH, req.Docker, req.Groups) {
+				return nil, errDeviceDenied
 			}
 		}
 		var prev store.User

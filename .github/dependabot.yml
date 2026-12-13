@@ -4,6 +4,8 @@ updates:
     directory: "/desktop/app/src-tauri"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 5
     ignore:
       # glib 0.18.5 (RUSTSEC-2024-0429, unsound VariantStrIter) is a transitive
       # dependency of Tauri 2 (tao/wry/webkit2gtk -> gtk 0.18). The fix requires
@@ -54,7 +56,7 @@ updates:
       - dependency-name: "windows-*"
     groups:
       cargo:
-        patterns: ["*"]
+        update-types: ["minor", "patch"]
 
   # Everything else, grouped weekly so updates come as a few pull requests,
   # not dozens. Each pull request runs the CI like any other change.
@@ -62,22 +64,28 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 5
     groups:
       actions:
-        patterns: ["*"]
+        update-types: ["minor", "patch"]
 
   - package-ecosystem: "gomod"
     directories: ["/backend", "/desktop"]
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 5
     groups:
       go:
-        patterns: ["*"]
+        update-types: ["minor", "patch"]
 
   - package-ecosystem: "npm"
     directory: "/frontend"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 5
     ignore:
       # TypeScript 7 is the native (Go) compiler and no longer ships the JS
       # compiler API (require("typescript").createSourceFile, ScriptTarget...).
@@ -96,6 +104,8 @@ updates:
     directory: "/desktop/app"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 5
     ignore:
       # The @tauri-apps JS packages must match the Rust tauri crate version
       # exactly (tauri v2.12.7 here): a mismatch (e.g. @tauri-apps/api 2.13.0,
@@ -112,6 +122,8 @@ updates:
     directory: "/android"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 5
     groups:
       gradle:
-        patterns: ["*"]
+        update-types: ["minor", "patch"]

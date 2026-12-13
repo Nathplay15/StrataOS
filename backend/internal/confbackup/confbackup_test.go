@@ -352,7 +352,7 @@ func TestNoPlainSecretsAnywhere(t *testing.T) {
 	want := map[string]string{
 		"acmeToken": "ACME-TOK", "assistantKey": "AIKEY", "webhookUrl": "https://hooks.example/HOOKSECRET",
 		"ntfyUrl": "https://ntfy.example/NTFYTOPIC", "osApiKey": "OSKEY", "osPass": "OSPASS",
-		"provider:p1:key": "PROVKEY", "provider:p1:access": "CGACCESS", "provider:p1:refresh": "CGREFRESH",
+		"provider:p1#0:key": "PROVKEY", "provider:p1#0:access": "CGACCESS", "provider:p1#0:refresh": "CGREFRESH",
 	}
 	for k, v := range want {
 		if sec.Settings[k] != v {
@@ -362,7 +362,7 @@ func TestNoPlainSecretsAnywhere(t *testing.T) {
 	if sec.Backups["b1"].RemotePassword != "RSYNCPASS" || sec.Backups["b1"].SSHPassword != "SSHPASS" {
 		t.Errorf("backup secrets: %+v", sec.Backups["b1"])
 	}
-	if sec.Network["wifi:wlan0"] != "WIFIPSK" || sec.Network["ap"] != "APPSK" {
+	if sec.Network["wifi:wlan0#0"] != "WIFIPSK" || sec.Network["ap"] != "APPSK" {
 		t.Errorf("network secrets: %v", sec.Network)
 	}
 	if cfg.Settings.ACMEToken != Masked || cfg.Backups[0].RemotePassword != Masked || cfg.Network.WiFi[0].PSK != Masked || cfg.Network.AP.PSK != Masked {
@@ -372,5 +372,93 @@ func TestNoPlainSecretsAnywhere(t *testing.T) {
 	if cfg.Settings.ACMEToken != "ACME-TOK" || cfg.Settings.AssistantProviders[0].ChatGPTRefresh != "CGREFRESH" ||
 		cfg.Backups[0].SSHPassword != "SSHPASS" || cfg.Network.WiFi[0].PSK != "WIFIPSK" || cfg.Network.AP.PSK != "APPSK" {
 		t.Fatalf("Merge did not restore: %+v %+v %+v", cfg.Settings.ACMEToken, cfg.Backups[0].SSHPassword, cfg.Network.WiFi[0].PSK)
+	}
+}
+
+// Build is a read: masking the export must not destroy the live state it was
+// built from (the AssistantProviders slice used to be shared, so exporting
+// turned the live keys into "********").
+func TestBuildDoesNotMutateSource(t *testing.T) {
+	src := testSource()
+	src.State.Settings.ChatGPTAccess, src.State.Settings.ChatGPTRefresh = "TOPACCESS", "TOPREFRESH"
+	cfg, sec := Build(src)
+	if got := src.State.Settings.AssistantProviders[0]; got.Key != "PROVKEY" || got.ChatGPTAccess != "CGACCESS" || got.ChatGPTRefresh != "CGREFRESH" {
+		t.Fatalf("Build mutated live providers: %+v", got)
+	}
+	if src.State.Settings.SMTPPassword != "smtp-pass" || src.State.Settings.ChatGPTRefresh != "TOPREFRESH" {
+		t.Fatalf("Build mutated live settings: %+v", src.State.Settings.SMTPPassword)
+	}
+	if src.Network.WiFi[0].PSK != "WIFIPSK" || src.Stacks[0].Env == "" || !strings.Contains(src.Stacks[0].Env, "s3cret") {
+		t.Fatalf("Build mutated network/stacks: %q %q", src.Network.WiFi[0].PSK, src.Stacks[0].Env)
+	}
+	if sec.Settings["chatgptAccess"] != "TOPACCESS" || sec.Settings["chatgptRefresh"] != "TOPREFRESH" {
+		t.Fatalf("top-level ChatGPT secrets not exported: %v", sec.Settings)
+	}
+	Merge(&cfg, &sec)
+	if cfg.Settings.ChatGPTAccess != "TOPACCESS" || cfg.Settings.ChatGPTRefresh != "TOPREFRESH" {
+		t.Fatalf("Merge did not restore top-level ChatGPT secrets")
+	}
+}
+
+// The safety-net walker sees map values keyed by a secret name, []byte
+// secrets and credential-bearing URLs, reports paths only (never values),
+// and maskAllSecrets actually writes masked map values back.
+func TestSecretWalkerMapsBytesAndURLs(t *testing.T) {
+	type inner struct {
+		Env     map[string]string
+		Headers map[string]string
+		Seed    []byte
+		DSN     string
+		Home    string
+		Auth    string
+	}
+	v := struct{ In inner }{inner{
+		Env:     map[string]string{"API_KEY": "mapsecret", "PLAIN": "visible"},
+		Headers: map[string]string{"Authorization": "Bearer abc"},
+		Seed:    []byte("seedbytes"),
+		DSN:     "postgres://u:p@db/x",
+		Home:    "https://example.com/plain",
+		Auth:    "authvalue",
+	}}
+	plain := findPlainSecrets(v)
+	joined := strings.Join(plain, " ")
+	for _, want := range []string{"Env[API_KEY]", "Headers[Authorization]", "Seed", "DSN", "Auth"} {
+		if !strings.Contains(joined, want) {
+			t.Errorf("walker missed %s in %v", want, plain)
+		}
+	}
+	for _, secret := range []string{"mapsecret", "Bearer abc", "seedbytes", "authvalue"} {
+		if strings.Contains(joined, secret) {
+			t.Errorf("walker leaked a secret value: %v", plain)
+		}
+	}
+	maskAllSecrets(&v)
+	if v.In.Env["API_KEY"] != Masked || v.In.Env["PLAIN"] != "visible" || v.In.Headers["Authorization"] != Masked ||
+		string(v.In.Seed) != Masked || v.In.DSN != Masked || v.In.Auth != Masked || v.In.Home != "https://example.com/plain" {
+		t.Fatalf("maskAllSecrets incomplete: %+v", v.In)
+	}
+	if plain := findPlainSecrets(v); len(plain) > 0 {
+		t.Fatalf("still plain after masking: %v", plain)
+	}
+}
+
+// Two WiFi profiles on one interface and two providers sharing an ID keep
+// distinct secrets through Build/Merge.
+func TestDuplicateWifiAndProviderSecrets(t *testing.T) {
+	src := testSource()
+	src.Network.WiFi = []network.WiFi{
+		{Name: "wlan0", SSID: "Home", PSK: "PSK-HOME"},
+		{Name: "wlan0", SSID: "Work", PSK: "PSK-WORK"},
+	}
+	src.State.Settings.AssistantProviders = []store.AssistantProvider{
+		{ID: "p1", Key: "KEY-ONE"}, {ID: "p1", Key: "KEY-TWO"},
+	}
+	cfg, sec := Build(src)
+	Merge(&cfg, &sec)
+	if cfg.Network.WiFi[0].PSK != "PSK-HOME" || cfg.Network.WiFi[1].PSK != "PSK-WORK" {
+		t.Fatalf("wifi PSKs crossed: %+v", cfg.Network.WiFi)
+	}
+	if cfg.Settings.AssistantProviders[0].Key != "KEY-ONE" || cfg.Settings.AssistantProviders[1].Key != "KEY-TWO" {
+		t.Fatalf("provider keys crossed: %+v", cfg.Settings.AssistantProviders)
 	}
 }

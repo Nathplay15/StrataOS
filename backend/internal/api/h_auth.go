@@ -1,6 +1,8 @@
 package api
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"log/slog"
 	"net/http"
 	"os/user"
@@ -174,6 +176,12 @@ func (s *Server) authRoutes() {
 			writeErr(w, badErr(err))
 			return
 		}
+		claimID := make([]byte, 16)
+		if _, err := rand.Read(claimID); err != nil {
+			writeErr(w, err)
+			return
+		}
+		claim := hex.EncodeToString(claimID)
 		// Atomic reservation of the setup, before touching the system.
 		err := s.store.Update(func(st *store.State) error {
 			if len(st.Users) > 0 {
@@ -185,7 +193,7 @@ func (s *Server) authRoutes() {
 			if linuxUserExists(req.Username) {
 				return &Error{Status: http.StatusConflict, Msg: "this name is already used by a system account"}
 			}
-			st.SetupClaim = &store.SetupClaim{At: time.Now(), By: ip}
+			st.SetupClaim = &store.SetupClaim{ID: claim, At: time.Now(), By: ip}
 			return nil
 		})
 		if err != nil {
@@ -196,7 +204,12 @@ func (s *Server) authRoutes() {
 		// clears the reservation: no half-created account can remain.
 		rollback := func(cause error) {
 			_ = setupDelete(req.Username)
-			_ = s.store.Update(func(st *store.State) error { st.SetupClaim = nil; return nil })
+			_ = s.store.Update(func(st *store.State) error {
+				if st.SetupClaim != nil && st.SetupClaim.ID == claim {
+					st.SetupClaim = nil
+				}
+				return nil
+			})
 			slog.Warn("setup rolled back", "user", req.Username, "err", cause)
 		}
 		if err := setupCreate(req.Username, req.FullName, req.Password, nil, true); err != nil {
@@ -217,6 +230,11 @@ func (s *Server) authRoutes() {
 		err = s.store.Update(func(st *store.State) error {
 			if len(st.Users) > 0 {
 				return &Error{Status: http.StatusConflict, Msg: "setup already completed"}
+			}
+			if st.SetupClaim == nil || st.SetupClaim.ID != claim {
+				// Our reservation expired and another setup took over:
+				// completing now would race it (and clear its claim).
+				return &Error{Status: http.StatusConflict, Msg: "setup already in progress"}
 			}
 			st.Users = append(st.Users, &store.User{Username: req.Username, FullName: req.FullName, Role: "admin", PasswordHash: hash, SSH: true, CreatedAt: time.Now()})
 			// The wizard goes on with the storage: a reload or a closed tab

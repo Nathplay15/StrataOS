@@ -13,3 +13,23 @@ frontend/*.tsbuildinfo
 frontend/tsconfig.tsbuildinfo
 .claude/
 frontend/visual/node_modules/
+
+# Secrets: never commit credentials (test fixtures below are public test
+# material, already tracked, and stay tracked).
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.jks
+*.keystore
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+id_ecdsa*
+*.kdbx
+credentials.json
+!android/app/src/test/resources/nas.pem
+!android/app/src/test/resources/other.pem
+!packaging/catalog-example/example-signing-key.pem

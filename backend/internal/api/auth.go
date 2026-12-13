@@ -62,17 +62,28 @@ func (s *Server) refreshRole(ss *session) {
 	if u == nil {
 		return
 	}
-	if u.Role != ss.Role {
-		ss.Role = u.Role
+	refreshSessionRole(ss, u, dir, time.Now(), func() bool {
+		return directory.IsAdmin(dir, accounts.UserGroups(ss.User))
+	})
+}
+
+// refreshSessionRole is refreshRole's decision, split out for tests. For a
+// directory account the group-derived role wins over the stored role: syncing
+// from the stored role first made a downgrade oscillate (recomputed "user" on
+// one request, stored "admin" restored on the next, indefinitely).
+func refreshSessionRole(ss *session, u *store.User, dir store.Directory, now time.Time, isAdmin func() bool) {
+	if u.Source != "" && dir.AdminGroup != "" && !dir.JoinedAt.IsZero() {
+		if now.Sub(ss.RoleAt) > time.Minute {
+			ss.RoleAt = now
+			ss.Role = "user"
+			if isAdmin() {
+				ss.Role = "admin"
+			}
+		}
 		return
 	}
-	if u.Source != "" && dir.AdminGroup != "" && !dir.JoinedAt.IsZero() && time.Since(ss.RoleAt) > time.Minute {
-		ss.RoleAt = time.Now()
-		role := "user"
-		if directory.IsAdmin(dir, accounts.UserGroups(ss.User)) {
-			role = "admin"
-		}
-		ss.Role = role
+	if u.Role != ss.Role {
+		ss.Role = u.Role
 	}
 }
 
@@ -241,7 +252,9 @@ func (s *sessions) dropOtherUser(user, except string) int {
 		s.saveLocked()
 	}
 	s.mu.Unlock()
-	if n > 0 && s.onDrop != nil {
+	// SSO app sessions end even when no other web session was open: a
+	// password change from the only web session must still cut them.
+	if s.onDrop != nil {
 		s.onDrop(user)
 	}
 	return n

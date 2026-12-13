@@ -80,8 +80,12 @@ type Status struct {
 	ErrorCode       string `json:"errorCode,omitempty"`
 	ErrorMessage    string `json:"errorMessage,omitempty"`
 	InfoHash        string `json:"infoHash,omitempty"`
-	Files           []File `json:"files"`
-	Bittorrent      *BT    `json:"bittorrent,omitempty"`
+	// FollowedBy/Following link a magnet's metadata download to the real
+	// download aria2 spawns for it (ownership follows the chain).
+	FollowedBy []string `json:"followedBy,omitempty"`
+	Following  string   `json:"following,omitempty"`
+	Files      []File   `json:"files"`
+	Bittorrent *BT      `json:"bittorrent,omitempty"`
 }
 
 // File is one file of a download.
@@ -122,7 +126,7 @@ type Stats struct {
 }
 
 var statusKeys = []string{"gid", "status", "totalLength", "completedLength", "uploadLength",
-	"downloadSpeed", "uploadSpeed", "dir", "errorCode", "errorMessage", "infoHash", "files", "bittorrent"}
+	"downloadSpeed", "uploadSpeed", "dir", "errorCode", "errorMessage", "infoHash", "files", "bittorrent", "followedBy", "following"}
 
 // rpc calls one aria2 method. params are the method parameters after the token.
 func rpc(ctx context.Context, method string, params ...any) (json.RawMessage, error) {
@@ -210,7 +214,15 @@ func WriteConf(set store.DLSettings, absDir string) error {
 	// through the validating proxy of this daemon: internal addresses are
 	// refused at connect time (SSRF). If the proxy is down, downloads fail:
 	// fail closed, never unfiltered.
-	fmt.Fprintf(&b, "all-proxy=http://%s\n", ProxyAddr)
+	proxyURL, err := ProxyURL()
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(&b, "all-proxy=%s\n", proxyURL)
+	// Local peer discovery would contact LAN peers directly, outside the
+	// proxy: off. (DHT and peer connections remain direct by nature of
+	// BitTorrent; only HTTP(S) trackers go through the proxy.)
+	b.WriteString("bt-enable-lpd=false\n")
 	fmt.Fprintf(&b, "max-concurrent-downloads=%d\n", mc)
 	fmt.Fprintf(&b, "max-overall-download-limit=%s\n", limit(set.DownloadLimit))
 	fmt.Fprintf(&b, "max-overall-upload-limit=%s\n", limit(set.UploadLimit))
@@ -237,6 +249,11 @@ func Apply(ctx context.Context, set store.DLSettings, absDir string) error {
 		return err
 	}
 	if set.Enabled {
+		if err := ServeProxy(); err != nil {
+			// Never start aria2 pointing at a port we do not hold.
+			_ = Service(ctx, "stop")
+			return fmt.Errorf("download proxy unavailable, downloads stay off: %w", err)
+		}
 		_ = Service(ctx, "enable")
 		return Service(ctx, "restart")
 	}
@@ -247,6 +264,9 @@ func Apply(ctx context.Context, set store.DLSettings, absDir string) error {
 // AddURI adds one download by its addresses (several addresses = mirrors of the
 // same file) into dir (absolute path), with an optional output name.
 func AddURI(ctx context.Context, uris []string, dir, out string) (string, error) {
+	if err := proxyReady(); err != nil {
+		return "", err
+	}
 	if len(uris) == 0 {
 		return "", fmt.Errorf("no address given")
 	}
@@ -273,6 +293,9 @@ func AddURI(ctx context.Context, uris []string, dir, out string) (string, error)
 
 // AddTorrent adds a .torrent file (base64) into dir.
 func AddTorrent(ctx context.Context, b64, dir string) (string, error) {
+	if err := proxyReady(); err != nil {
+		return "", err
+	}
 	opts := map[string]string{}
 	if dir != "" {
 		opts["dir"] = dir
@@ -436,4 +459,18 @@ func InNightWindow(start, end string, t time.Time) bool {
 		return now >= s && now < e
 	}
 	return now >= s || now < e
+}
+
+// TellStatus returns one download's status (ownership of a magnet's real
+// gid is resolved through its Following link).
+func TellStatus(ctx context.Context, gid string) (Status, error) {
+	raw, err := rpc(ctx, "tellStatus", gid, statusKeys)
+	if err != nil {
+		return Status{}, err
+	}
+	var out Status
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return Status{}, err
+	}
+	return out, nil
 }

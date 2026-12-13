@@ -174,11 +174,15 @@ func fakeRcloneArgs(t *testing.T) string {
 	log := filepath.Join(dir, "args.log")
 	script := `#!/bin/sh
 echo "$@" >> "` + log + `"
-if [ "$1" = "obscure" ]; then
+case " $@ " in *" obscure "*)
   while IFS= read -r line; do printf '%s' "$line" | tr 'a-zA-Z0-9' 'nopqrstuvwxyzabcdefghijklmNOPQRSTUVWXYZABCDEFGHIJKLM5678901234'; echo; done
-  exit 0
-fi
-if [ "$1" = "lsf" ]; then exit 0; fi
+  exit 0 ;;
+esac
+case " $@ " in *" lsf "*)
+  if [ "$RC_LSF_FAIL" = "1" ]; then echo "listing failed" >&2; exit 1; fi
+  if [ "$RC_LSF_EMPTY" = "1" ]; then exit 0; fi
+  echo "remote-file.txt"; exit 0 ;;
+esac
 exit 0
 `
 	if err := os.WriteFile(filepath.Join(dir, "rclone"), []byte(script), 0o755); err != nil {
@@ -235,14 +239,35 @@ func TestMirrorGuards(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "refusing to empty") {
 		t.Fatalf("empty-source mirror not refused: %v", err)
 	}
-	if _, statErr := os.Stat(log); statErr == nil {
-		t.Fatal("rclone was called despite the empty source")
+	if b, _ := os.ReadFile(log); strings.Contains(string(b), "sync ") || strings.Contains(string(b), "bisync") {
+		t.Fatalf("sync ran despite the empty source:\n%s", b)
 	}
-	// sourceSideEmpty: local side.
-	if !sourceSideEmpty(ctx, &e, "") {
-		t.Error("empty local dir not detected")
+	// listEffectiveEmpty: local side, excludes applied.
+	if empty, err := listEffectiveEmpty(ctx, &e, "", e.LocalPath); err != nil || !empty {
+		t.Errorf("empty local dir: empty=%v err=%v", empty, err)
 	}
-	if sourceSideEmpty(ctx, &base, "") {
-		t.Error("non-empty local dir reported empty")
+	if empty, err := listEffectiveEmpty(ctx, &base, "", base.LocalPath); err != nil || empty {
+		t.Errorf("non-empty local dir: empty=%v err=%v", empty, err)
+	}
+	excl := base
+	excl.Mirror = true
+	excl.Excludes = []string{"*.txt"}
+	if err := mirrorGuard(ctx, &excl, ""); err == nil || !strings.Contains(err.Error(), "empty") {
+		t.Errorf("fully-excluded source not refused: %v", err)
+	}
+	// Bisync with an empty cloud side (once initialised) is refused, and a
+	// failed remote listing refuses too instead of syncing blind.
+	bi := base
+	bi.Direction, bi.Synced = "bisync", true
+	t.Setenv("RC_LSF_EMPTY", "1")
+	if err := mirrorGuard(ctx, &bi, ""); err == nil || !strings.Contains(err.Error(), "cloud side") {
+		t.Errorf("empty bisync remote not refused: %v", err)
+	}
+	t.Setenv("RC_LSF_EMPTY", "")
+	t.Setenv("RC_LSF_FAIL", "1")
+	dl := base
+	dl.Direction, dl.Mirror = "download", true
+	if err := mirrorGuard(ctx, &dl, ""); err == nil || !strings.Contains(err.Error(), "cannot list") {
+		t.Errorf("failed remote listing not refused: %v", err)
 	}
 }

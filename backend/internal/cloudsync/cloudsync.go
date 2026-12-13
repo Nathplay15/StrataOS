@@ -8,10 +8,12 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"net/url"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -471,27 +473,107 @@ func (w *lineWriter) Write(p []byte) (int, error) {
 // side silently.
 const maxDeleteCap = 1000
 
-// sourceSideEmpty reports whether the source side of a mirror/bisync run has
-// no entry at all (the unmounted-volume case: the mount point exists but is
-// empty). For the local side a plain ReadDir is enough; the remote side is
-// listed one level deep.
-func sourceSideEmpty(ctx context.Context, t *store.CloudSync, conf string) bool {
-	if t.Direction == "download" && t.Mirror {
-		// Source is the cloud: list the remote root one level deep.
-		out, err := sys.RunOpts(ctx, sys.Opts{Timeout: 2 * time.Minute}, "rclone", rcArgs(t, conf, "lsf", "--max-depth", "1", target(t))...)
-		if err != nil {
-			return false // cannot tell: the --max-delete guard still applies
+// listEffectiveEmpty lists one side with the sync's own excludes applied
+// and reports whether nothing would be synced from it: an empty folder, a
+// wrong path, or a source entirely covered by the exclude filters all look
+// the same to a mirror — and all must refuse. A listing error is an error,
+// never "probably fine": a mirror that cannot see its source must not
+// delete from the other side.
+func listEffectiveEmpty(ctx context.Context, t *store.CloudSync, conf, side string) (bool, error) {
+	if side == t.LocalPath {
+		return localEffectiveEmpty(t)
+	}
+	args := rcArgs(t, conf, "lsf", "-R", "--files-only")
+	for _, e := range t.Excludes {
+		args = append(args, "--exclude", e)
+	}
+	args = append(args, "--exclude", ".recycle/**", "--exclude", "#recycle/**", "--exclude", ".DS_Store", "--exclude", "@eaDir/**", side)
+	out, err := sys.RunOpts(ctx, sys.Opts{Timeout: 5 * time.Minute}, "rclone", args...)
+	if err != nil {
+		return false, err
+	}
+	for _, l := range strings.Split(out, "\n") {
+		if strings.TrimSpace(l) != "" {
+			return false, nil
 		}
-		for _, l := range strings.Split(out, "\n") {
-			if strings.TrimSpace(l) != "" {
-				return false
+	}
+	return true, nil
+}
+
+// localEffectiveEmpty walks the local folder applying the exclude filters
+// (user patterns plus the built-ins): a source whose every file is excluded
+// is as empty, for a mirror, as a bare mount point.
+func localEffectiveEmpty(t *store.CloudSync) (bool, error) {
+	excludes := append(append([]string{}, t.Excludes...), ".recycle/**", "#recycle/**", ".DS_Store", "@eaDir/**")
+	empty := true
+	err := filepath.WalkDir(t.LocalPath, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, rerr := filepath.Rel(t.LocalPath, path)
+		if rerr != nil || rel == "." {
+			return nil
+		}
+		rel = filepath.ToSlash(rel)
+		for _, pat := range excludes {
+			if matchExclude(pat, rel) {
+				if d.IsDir() {
+					return filepath.SkipDir
+				}
+				return nil
 			}
 		}
-		return true
+		if !d.IsDir() {
+			empty = false
+			return filepath.SkipAll
+		}
+		return nil
+	})
+	return empty, err
+}
+
+func matchExclude(pat, rel string) bool {
+	if strings.HasSuffix(pat, "/**") {
+		return rel == strings.TrimSuffix(pat, "/**") || strings.HasPrefix(rel, strings.TrimSuffix(pat, "**"))
 	}
-	// Source is the local folder (upload mirror, bisync).
-	entries, err := os.ReadDir(t.LocalPath)
-	return err == nil && len(entries) == 0
+	if !strings.Contains(pat, "/") {
+		ok, _ := path.Match(pat, path.Base(rel))
+		return ok
+	}
+	ok, _ := path.Match(pat, rel)
+	return ok
+}
+
+// mirrorGuard refuses a mirror/bisync run whose source side is effectively
+// empty (unmounted volume, wrong cloud path, everything excluded) or cannot
+// be listed. Bisync checks both sides once initialised: an empty remote
+// would otherwise propagate the deletion of the whole local side, and
+// --max-delete does not apply to bisync.
+func mirrorGuard(ctx context.Context, t *store.CloudSync, conf string) error {
+	if !t.Mirror && t.Direction != "bisync" {
+		return nil
+	}
+	source := t.LocalPath
+	if t.Direction == "download" {
+		source = target(t)
+	}
+	empty, err := listEffectiveEmpty(ctx, t, conf, source)
+	if err != nil {
+		return fmt.Errorf("cannot list the source of the mirror sync, refusing to sync (nothing was deleted): %v", err)
+	}
+	if empty {
+		return fmt.Errorf("the source of the mirror sync is empty: refusing to empty the other side (is the volume mounted? is the cloud path correct? do the exclude filters cover everything?)")
+	}
+	if t.Direction == "bisync" && t.Synced {
+		empty, err := listEffectiveEmpty(ctx, t, conf, target(t))
+		if err != nil {
+			return fmt.Errorf("cannot list the cloud side of the two-way sync, refusing to sync (nothing was deleted): %v", err)
+		}
+		if empty {
+			return fmt.Errorf("the cloud side of the two-way sync is empty: refusing to delete the local side (is the cloud path correct?)")
+		}
+	}
+	return nil
 }
 
 // Run performs one synchronisation. resync initialises a two-way sync.
@@ -511,14 +593,12 @@ func Run(ctx context.Context, t store.CloudSync, p Progress) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	// Mirror/bisync guard: an empty source side (unmounted volume, wrong
-	// remote path) must never empty the other side.
-	if (t.Mirror || t.Direction == "bisync") && sourceSideEmpty(ctx, &t, conf) {
-		return "", fmt.Errorf("the source of the mirror sync is empty: refusing to empty the other side (is the volume mounted? is the cloud path correct?)")
+	if err := mirrorGuard(ctx, &t, conf); err != nil {
+		return "", err
 	}
 	args := commonArgs(conf, &t)
-	if t.Mirror {
-		// Second guard: at most maxDeleteCap deletions per mirror run.
+	if t.Mirror || t.Direction == "bisync" {
+		// Second guard: at most maxDeleteCap deletions per run.
 		args = append(args, "--max-delete", strconv.Itoa(maxDeleteCap))
 	}
 	verb := "copy"
