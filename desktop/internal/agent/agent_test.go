@@ -288,6 +288,18 @@ func TestResolve(t *testing.T) {
 	if err := a.checkLocal(filepath.Join(a.Root, "accounts", "x")); err == nil {
 		t.Fatal("folder of the agent accepted")
 	}
+	if err := a.checkLocal(filepath.Dir(a.Root)); err == nil {
+		t.Fatal("parent of the agent folder accepted")
+	}
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(a.Root, link); err == nil {
+		if err := a.checkLocal(link); err == nil {
+			t.Fatal("symlink to the agent folder accepted")
+		}
+		if err := a.checkLocal(filepath.Join(link, "accounts")); err == nil {
+			t.Fatal("folder through a symlink to the agent folder accepted")
+		}
+	}
 }
 
 func TestEvents(t *testing.T) {

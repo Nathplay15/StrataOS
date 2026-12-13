@@ -343,7 +343,12 @@ func clientIP(r *http.Request) string {
 	}
 	// Through a tunnel running on the NAS (cloudflared…), the client is in
 	// the forwarding headers: otherwise every visitor would look local.
-	if f := proxy.ForwardedFor(host, r.Header); f != "" {
+	// A header that is present but refused (private, loopback, garbage)
+	// must not fall back to the loopback peer either: the stable marker
+	// keeps rate limiting and attribution off the NAS's own identity.
+	if f, refused := proxy.ForwardedAddr(host, r.Header); refused {
+		return proxy.ForwardedInvalid
+	} else if f != "" {
 		return f
 	}
 	return host

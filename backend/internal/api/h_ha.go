@@ -18,6 +18,7 @@ import (
 
 	"strataos/internal/accounts"
 	"strataos/internal/backup"
+	"strataos/internal/cluster"
 	"strataos/internal/ha"
 	"strataos/internal/jobs"
 	"strataos/internal/shares"
@@ -39,7 +40,7 @@ func randHex(n int) string {
 }
 
 func maskHA(c store.HA) store.HA {
-	c.Token, c.AuthPass = "", ""
+	c.Token, c.PrevToken, c.AuthPass = "", "", ""
 	return c
 }
 
@@ -91,11 +92,20 @@ func mapShare(sh store.Share, m map[string]string) store.Share {
 
 // clusterIPs lists every member but one (its unicast VRRP peers).
 func clusterIPs(c store.HA, self, except string) []string {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	resolve := func(h string) string {
+		if ip := ha.ResolveIPv4(ctx, h); ip != "" {
+			return ip
+		}
+		return h
+	}
+	self, except = resolve(self), resolve(except)
 	var out []string
 	for _, ip := range append([]string{self}, func() []string {
 		var l []string
 		for _, t := range haTargets(c) {
-			l = append(l, t.Host)
+			l = append(l, resolve(t.Host))
 		}
 		return l
 	}()...) {
@@ -231,6 +241,8 @@ func (s *Server) runReplication(user string) (jobs.Snapshot, error) {
 
 // haLoop follows the VRRP state: the NAS that holds the shared address
 // publishes the shares; the primary also replicates on schedule.
+var splitBrainLatch time.Time
+
 func (s *Server) haLoop() {
 	last := ha.State()
 	tick := 0
@@ -271,16 +283,18 @@ func (s *Server) haLoop() {
 		// Split-brain guard: if this secondary holds the shared address while
 		// the primary answers AND also holds it, step down (release the
 		// address): two masters serving the same data is worse than one.
-		if tick%15 == 0 && c.Role == "secondary" && cur == "MASTER" {
+		if tick%15 == 0 && c.Role == "secondary" && cur == "MASTER" && time.Now().After(splitBrainLatch) {
 			p, _ := s.peer()
 			var st struct {
 				State string `json:"state"`
 			}
 			ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 			if p.Call(ctx, "status", nil, &st) == nil && st.State == "MASTER" {
-				msg := fmt.Sprintf("Split-brain detected: both this NAS and %s answer as master of %s — this NAS steps down", c.PeerHost, c.VIP)
+				msg := fmt.Sprintf("Split-brain detected: both this NAS and %s answer as master of %s — this NAS steps down (data written here since the partition is NOT copied back automatically: check both NAS before handing back)", c.PeerHost, c.VIP)
 				s.store.Log("error", "ha", "", msg)
 				s.notify("error", "High availability", msg)
+				// Latch: one step-down per 10 minutes at most, no VIP flapping.
+				splitBrainLatch = time.Now().Add(10 * time.Minute)
 				_ = ha.Release()
 			}
 			cancel()
@@ -294,7 +308,7 @@ func (s *Server) haLoop() {
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 			if p.Call(ctx, "status", nil, &st) == nil && st.State == "BACKUP" {
 				s.store.Log("info", "ha", "", "The primary is back: automatic hand back after maintenance")
-				_, _ = s.startHandBack("ha")
+				_, _ = s.startHandBack("ha", false)
 			}
 			cancel()
 		}
@@ -402,7 +416,8 @@ func (s *Server) haRoutes() {
 			return nil, badRequest("this NAS is already paired")
 		}
 		c := req.HA
-		c.Extra, c.Peers, c.Priority = nil, []string{c.PeerHost}, 0
+		c.Extra, c.Priority = nil, 0
+		preparePairConfig(&c)
 		if err := validPathMap(c.PathMap); err != nil {
 			return nil, badErr(err)
 		}
@@ -418,6 +433,9 @@ func (s *Server) haRoutes() {
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), time.Minute)
 		defer cancel()
+		if peerIP := ha.ResolveIPv4(ctx, c.PeerHost); peerIP != "" {
+			c.Peers = []string{peerIP}
+		}
 		fp, err := ha.CertFingerprint(ctx, c.PeerHost)
 		if err != nil {
 			return nil, badErr(err)
@@ -427,7 +445,7 @@ func (s *Server) haRoutes() {
 			return nil, err
 		}
 		host, _ := hostname()
-		c.Role, c.Token, c.AuthPass, c.PeerCert, c.PairedAt = "primary", randHex(32), randHex(4), fp, time.Now()
+		c.Role, c.PeerCert, c.PairedAt = "primary", fp, time.Now()
 		var res struct {
 			Name      string `json:"name"`
 			PublicKey string `json:"publicKey"`
@@ -493,7 +511,11 @@ func (s *Server) haRoutes() {
 			return nil, badRequest("only an active secondary can hand control back")
 		}
 		s.audit(r, "ha", "Handing control back to "+c.PeerHost)
-		return s.startHandBack(userOf(r))
+		var req struct {
+			Force bool `json:"force"`
+		}
+		_ = decode(r, &req)
+		return s.startHandBack(userOf(r), req.Force)
 	})
 
 	// On the active primary: final replication, then hand the address over to
@@ -560,19 +582,20 @@ func (s *Server) haRoutes() {
 			warn = host + " could not be reached: unpair it there too"
 		}
 		targets = append(targets[:idx], targets[idx+1:]...)
-		// Rotate the shared token: the removed secondary must not keep a
-		// valid one (it could still call the peer API). The remaining
-		// secondaries get the new token first (they still accept the old one),
-		// then this NAS switches.
-		newTok := randHex(32)
+		// Rotate token AND VRRP password: the removed secondary must keep
+		// neither a valid peer token nor a way to steal the VIP. Remaining
+		// secondaries get both first, then this NAS switches.
+		newTok, newPass := randHex(32), randHex(4)
 		for _, t := range targets {
-			if err := t.peer(c.Token).Call(ctx, "settoken", map[string]string{"token": newTok}, nil); err != nil {
+			if err := t.peer(c.Token).Call(ctx, "settoken", map[string]string{"token": newTok, "authPass": newPass}, nil); err != nil {
 				warn = strings.TrimPrefix(warn+"; "+t.Host+" did not get the new token (its old one stays valid there)", "; ")
 			}
 		}
+		_ = ha.RevokeKey() // the removed secondary's rrsync key on this NAS
 		err := s.store.Update(func(st *store.State) error {
 			setTargets(&st.HA, targets)
-			st.HA.Token = newTok
+			st.HA.PrevToken, st.HA.PrevUntil = st.HA.Token, time.Now().Add(10*time.Minute)
+			st.HA.Token, st.HA.AuthPass = newTok, newPass
 			c = st.HA
 			return nil
 		})
@@ -615,16 +638,36 @@ func (s *Server) haRoutes() {
 
 	// ---- Calls from the other NAS (authenticated by the pairing code, then the shared token) ----
 
-	peerOK := func(r *http.Request) bool {
+	peerOK := func(r *http.Request, repair bool) bool {
 		var c store.HA
 		s.store.Read(func(st *store.State) { c = st.HA })
 		t := r.Header.Get("X-Strata-HA")
-		return c.Role != "" && c.Token != "" && subtle.ConstantTimeCompare([]byte(t), []byte(c.Token)) == 1
+		if c.Role == "" || !ha.ValidToken(t) {
+			return false
+		}
+		if subtle.ConstantTimeCompare([]byte(t), []byte(c.Token)) == 1 {
+			return true
+		}
+		return repair && ha.ValidToken(c.PrevToken) && time.Now().Before(c.PrevUntil) &&
+			subtle.ConstantTimeCompare([]byte(t), []byte(c.PrevToken)) == 1
+	}
+	// fromPrimary: the TCP sender is the primary this secondary is paired
+	// with (resolved, so DNS names and IPv6 forms match).
+	fromPrimary := func(r *http.Request) bool {
+		var c store.HA
+		s.store.Read(func(st *store.State) { c = st.HA })
+		if c.Role != "secondary" {
+			return false
+		}
+		senderIP, _, _ := net.SplitHostPort(r.RemoteAddr)
+		ok, _ := clusterSender(r.Context(), senderIP, c.PeerHost)
+		return ok
 	}
 	peerHandle := func(pattern string, needToken bool, h func(r *http.Request) (any, error)) {
 		s.mux.Handle(pattern, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			r.Body = http.MaxBytesReader(w, r.Body, 32<<20)
-			if needToken && !peerOK(r) {
+			repair := strings.HasSuffix(pattern, "/peer/settoken") || strings.HasSuffix(pattern, "/peer/members")
+			if needToken && !peerOK(r, repair) {
 				writeErr(w, &Error{Status: http.StatusUnauthorized, Msg: "unknown NAS"})
 				return
 			}
@@ -673,7 +716,7 @@ func (s *Server) haRoutes() {
 			return nil, &Error{Status: http.StatusForbidden, Msg: "wrong or expired pairing code"}
 		}
 		s.limiter.reset(ip)
-		if len(req.Token) != 64 || len(req.AuthPass) < 8 {
+		if !ha.ValidToken(req.Token) || len(req.AuthPass) != 8 {
 			return nil, badRequest("invalid pairing data")
 		}
 		if err := validPathMap(req.PathMap); err != nil {
@@ -819,12 +862,15 @@ func (s *Server) haRoutes() {
 				return nil, badRequest("invalid peer address")
 			}
 		}
-		// The sender must be one of the listed peers (its address is the one
-		// of the TCP connection): a token holder cannot push an arbitrary
-		// member list under someone else's name.
+		// Only the primary pushes the member list, and it must list itself.
+		if !fromPrimary(r) {
+			return nil, badRequest("only the primary may push the member list")
+		}
 		sender, _, _ := net.SplitHostPort(r.RemoteAddr)
 		if !slices.Contains(req.Peers, sender) {
-			return nil, badRequest("the sender is not in the member list")
+			if ip := ha.ResolveIPv4(r.Context(), sender); ip == "" || !slices.Contains(req.Peers, ip) {
+				return nil, badRequest("the sender is not in the member list")
+			}
 		}
 		var c store.HA
 		same := false
@@ -841,33 +887,113 @@ func (s *Server) haRoutes() {
 	})
 
 	peerHandle("POST /api/ha/peer/unpair", true, func(r *http.Request) (any, error) {
-		s.haReset()
+		var c store.HA
+		s.store.Read(func(st *store.State) { c = st.HA })
+		senderIP, _, _ := net.SplitHostPort(r.RemoteAddr)
+		if c.Role == "secondary" {
+			if !fromPrimary(r) {
+				return nil, badRequest("only the primary may unpair this NAS")
+			}
+			s.haReset()
+		} else if c.Role == "primary" {
+			// A secondary leaves: remove only it, rotate token+password for
+			// the remaining ones, keep the pairing.
+			targets := haTargets(c)
+			idx := -1
+			for i, tg := range targets {
+				if ok, _ := clusterSender(r.Context(), senderIP, tg.Host); ok {
+					idx = i
+				}
+			}
+			if idx < 0 {
+				return nil, badRequest("the sender is not a known secondary")
+			}
+			removed := targets[idx].Host
+			targets = append(targets[:idx], targets[idx+1:]...)
+			if len(targets) == 0 {
+				s.haReset()
+			} else {
+				ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+				defer cancel()
+				newTok, newPass := randHex(32), randHex(4)
+				for _, tg := range targets {
+					_ = tg.peer(c.Token).Call(ctx, "settoken", map[string]string{"token": newTok, "authPass": newPass}, nil)
+				}
+				_ = ha.RevokeKey()
+				_ = s.store.Update(func(st *store.State) error {
+					setTargets(&st.HA, targets)
+					st.HA.PrevToken, st.HA.PrevUntil = st.HA.Token, time.Now().Add(10*time.Minute)
+					st.HA.Token, st.HA.AuthPass = newTok, newPass
+					c = st.HA
+					return nil
+				})
+				_ = ha.ApplyKeepalived(c)
+				s.pushMembers(ctx, c)
+			}
+			s.store.Log("warning", "ha", "", "Secondary left the pairing: "+removed)
+			return nil, nil
+		}
 		s.store.Log("warning", "ha", "", "Unpaired by the other NAS")
 		return nil, nil
 	})
 
-	// Token rotation: the primary pushes a fresh token after a secondary was
-	// removed, so the removed NAS cannot call the peer API any more.
+	// Token rotation: only the primary, strict hex token, optional new
+	// VRRP password applied to keepalived at once.
 	peerHandle("POST /api/ha/peer/settoken", true, func(r *http.Request) (any, error) {
 		var req struct {
-			Token string `json:"token"`
+			Token    string `json:"token"`
+			AuthPass string `json:"authPass"`
 		}
 		if err := decode(r, &req); err != nil {
 			return nil, err
 		}
-		if len(req.Token) != 64 {
+		if !ha.ValidToken(req.Token) {
 			return nil, badRequest("invalid token")
 		}
-		return nil, s.store.Update(func(st *store.State) error {
-			st.HA.Token = req.Token
+		if !fromPrimary(r) {
+			s.store.Log("warning", "ha", "", "Token rotation refused: sender is not the primary")
+			return nil, badRequest("only the primary may rotate the token")
+		}
+		var c store.HA
+		err := s.store.Update(func(st *store.State) error {
+			if st.HA.Token != req.Token {
+				st.HA.PrevToken, st.HA.PrevUntil = st.HA.Token, time.Now().Add(10*time.Minute)
+				st.HA.Token = req.Token
+			}
+			if req.AuthPass != "" {
+				if len(req.AuthPass) != 8 {
+					return badRequest("invalid VRRP password")
+				}
+				st.HA.AuthPass = req.AuthPass
+			}
+			c = st.HA
 			return nil
 		})
+		if err != nil {
+			return nil, err
+		}
+		if req.AuthPass != "" {
+			return nil, ha.ApplyKeepalived(c)
+		}
+		return nil, nil
 	})
+}
+
+// clusterSender reports whether senderIP matches host (IP or DNS name).
+func clusterSender(ctx context.Context, senderIP, host string) (bool, error) {
+	_, ok := cluster.SenderMember(ctx, senderIP, []store.ClusterMember{{Host: host}})
+	return ok, nil
+}
+
+// preparePairConfig fills the secrets pairing generates (never typed by
+// the admin) before validation.
+func preparePairConfig(c *store.HA) {
+	c.Token, c.AuthPass = randHex(32), randHex(4)
 }
 
 // startHandBack copies the changes made on the active secondary to the
 // primary, then releases the shared address so the primary takes it again.
-func (s *Server) startHandBack(user string) (jobs.Snapshot, error) {
+func (s *Server) startHandBack(user string, force bool) (jobs.Snapshot, error) {
 	if _, busy := running.LoadOrStore("ha-handback", true); busy {
 		return jobs.Snapshot{}, &Error{Status: http.StatusConflict, Msg: "already handing back"}
 	}
@@ -880,10 +1006,11 @@ func (s *Server) startHandBack(user string) (jobs.Snapshot, error) {
 		if err := p.Call(ctx, "status", nil, &st); err != nil {
 			return fmt.Errorf("the primary %s does not answer: %w", c.PeerHost, err)
 		}
-		if st.State == "MASTER" {
+		if st.State == "MASTER" && !force {
 			// The primary still serves the shared address: copying back with
-			// rsync --delete now would be a split-brain write.
-			return fmt.Errorf("the primary %s still holds the shared address: wait until it is BACKUP", c.PeerHost)
+			// rsync --delete now would be a split-brain write. force is the
+			// admin's explicit choice after comparing both sides.
+			return fmt.Errorf("the primary %s still holds the shared address: wait until it is BACKUP (or hand back with force after checking both sides)", c.PeerHost)
 		}
 		var list []store.Share
 		s.store.Read(func(x *store.State) {
@@ -895,6 +1022,16 @@ func (s *Server) startHandBack(user string) (jobs.Snapshot, error) {
 		known := filepath.Join(backup.KeyDir, "known_hosts")
 		j.Logf("Copying the changes to %s…", c.PeerHost)
 		for _, sh := range list {
+			if !force {
+				// Re-check before every share: the primary may have taken
+				// the address back while we were copying (TOCTOU).
+				var cur struct {
+					State string `json:"state"`
+				}
+				if err := p.Call(ctx, "status", nil, &cur); err != nil || cur.State == "MASTER" {
+					return fmt.Errorf("the primary %s took the shared address back during the hand-back: stopped before %s", c.PeerHost, sh.Name)
+				}
+			}
 			// Back to the primary's paths (its volumes may be named differently).
 			if err := ha.SyncDirTo(ctx, key, known, c.PeerHost, sh.DataPath(), ha.MapPath(sh.DataPath(), ha.Reverse(c.PathMap)), true, j.Logf); err != nil {
 				return err
@@ -985,7 +1122,9 @@ func (s *Server) addSecondary(r *http.Request, c store.HA, host, code string, pa
 	peers := append([]string{self}, func() []string {
 		var l []string
 		for _, t := range targets {
-			l = append(l, t.Host)
+			if ip := ha.ResolveIPv4(ctx, t.Host); ip != "" {
+				l = append(l, ip)
+			}
 		}
 		return l
 	}()...)

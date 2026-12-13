@@ -468,11 +468,13 @@ func deployCommunity(ctx context.Context, j *jobs.Job, stack, compose, env strin
 type communityInstalled struct {
 	Stack string `json:"stack"`
 	communityMeta
-	Status   string `json:"status"`
-	Latest   string `json:"latest,omitempty"`
-	Update   bool   `json:"update"`
-	Port     string `json:"port,omitempty"`
-	Orphaned bool   `json:"orphaned,omitempty"` // its source was removed or no longer lists it
+	Status   string       `json:"status"`
+	Latest   string       `json:"latest,omitempty"`
+	Update   bool         `json:"update"`
+	Port     string       `json:"port,omitempty"`
+	URL      string       `json:"url,omitempty"`      // HTTPS domain already published for this stack, if any
+	Exposure *appExposure `json:"exposure,omitempty"` // per-app exposure choice and status
+	Orphaned bool         `json:"orphaned,omitempty"` // its source was removed or no longer lists it
 }
 
 func (s *Server) marketRoutes() {
@@ -681,12 +683,24 @@ func (s *Server) marketRoutes() {
 				status[st.Name] = st.Status
 			}
 		}
+		urls := s.appHTTPSURLs()
+		exposures, exposureMeta := s.appExposures(r, nil)
 		for _, name := range docker.StackNames() {
 			m := readCommunity(name)
 			if m == nil {
 				continue
 			}
-			ci := communityInstalled{Stack: name, communityMeta: *m, Status: status[name]}
+			ci := communityInstalled{Stack: name, communityMeta: *m, Status: status[name], URL: urls[name]}
+			if e, ok := exposures[name]; ok {
+				ci.Exposure = &e
+			} else {
+				local := ""
+				if u, err := appExternal(r, name); err == nil {
+					local = u.String()
+				}
+				e := appExposure{Mode: "local", URL: local, Status: "ok", LocalURL: local}
+				ci.Exposure = &e
+			}
 			if v, ok := latest[m.Source+"/"+m.App]; ok {
 				ci.Latest, ci.Update = v, v != m.Version
 			} else {
@@ -701,7 +715,7 @@ func (s *Server) marketRoutes() {
 			}
 			installed = append(installed, ci)
 		}
-		return map[string]any{"sources": views, "apps": apps, "installed": installed}, nil
+		return map[string]any{"sources": views, "apps": apps, "installed": installed, "exposureMeta": exposureMeta}, nil
 	})
 
 	// What an install would grant, with these values.

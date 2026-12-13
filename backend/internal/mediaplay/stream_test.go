@@ -139,3 +139,22 @@ func TestStreamStartOffset(t *testing.T) {
 		}
 	}
 }
+
+func TestWithWhitelist(t *testing.T) {
+	for _, args := range [][]string{
+		{"-v", "error", "-show_streams", "-i", "fd:"},                                  // probe
+		{"-nostdin", "-ss", "12.5", "-i", "fd:", "-map", "0:0", "-f", "mp4", "pipe:1"}, // stream plan
+		{"-nostdin", "-i", "fd:", "-map", "0:2", "-c:s", "webvtt", "pipe:1"},           // subtitles
+	} {
+		got := strings.Join(withWhitelist(args), " ")
+		if !strings.Contains(got, "-protocol_whitelist fd,pipe -i fd:") {
+			t.Errorf("whitelist not before the input: %s", got)
+		}
+	}
+	// The original slice is left alone.
+	args := []string{"-i", "fd:"}
+	_ = withWhitelist(args)
+	if len(args) != 2 {
+		t.Error("withWhitelist mutated its input")
+	}
+}

@@ -12,6 +12,20 @@
 . /usr/share/debconf/confmodule
 set -u
 log() { logger -t strata-sysdisk "$*"; }
+# Abort the installation: neutralise every preseeded partitioning answer
+# first, so that if partman tolerates the early_command failure it cannot
+# continue with a rejected or stale disk marked seen.
+abort() {
+  log "aborting: $*"
+  db_set partman-auto/disk "" 2>/dev/null || true
+  db_fset partman-auto/disk seen false 2>/dev/null || true
+  db_set grub-installer/bootdev "" 2>/dev/null || true
+  db_fset grub-installer/bootdev seen false 2>/dev/null || true
+  db_fset partman-auto/method seen false 2>/dev/null || true
+  db_set partman/confirm false 2>/dev/null || true
+  db_set partman/confirm_nooverwrite false 2>/dev/null || true
+  exit 10
+}
 
 debconf-loadtemplate strata /cdrom/strata/system-disk.templates
 
@@ -59,7 +73,11 @@ for w in $(cat /proc/cmdline); do
 done
 [ -n "$chosen" ] && chosen=/dev/${chosen#/dev/}
 if [ -n "$chosen" ]; then
-  case " $(echo "$devs" | tr ',' ' ') " in *" $chosen "*) ;; *) log "cmdline disk $chosen is not a candidate disk ($devs)"; exit 10 ;; esac
+  # Exact string comparison against the candidates: the chosen value must
+  # never be used as a shell pattern ("strata_system_disk=*" would match).
+  ok=0
+  for d in $(echo "$devs" | tr ',' ' '); do [ "$d" = "$chosen" ] && ok=1; done
+  [ "$ok" = 1 ] || abort "cmdline disk $chosen is not a candidate disk ($devs)"
 fi
 # A single candidate disk is NOT taken without asking: booting the ISO by
 # mistake must not erase the only disk. The operator confirms (the disk is
@@ -70,7 +88,7 @@ if [ -z "$chosen" ]; then
   db_set strata/system-disk "$best"
   db_fset strata/system-disk seen false
   db_input critical strata/system-disk || true
-  db_go || exit 10
+  db_go || abort "the operator did not confirm a system disk"
   db_get strata/system-disk
   chosen=$RET
 fi

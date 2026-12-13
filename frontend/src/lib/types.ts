@@ -392,10 +392,35 @@ export interface CustomAppEntry extends CustomApp {
   status: Stack["status"];
 }
 
+/** Per-app exposure choice: local (default), NAS reverse proxy domain, or Cloudflare Tunnel. */
+export interface AppExposure {
+  mode: "local" | "domain" | "tunnel";
+  url?: string;
+  status: "ok" | "proxy-off" | "tunnel-down" | "cert-error";
+  host?: string;
+  sso?: boolean;
+  lanOnly?: boolean;
+  allowedIPs?: string[];
+  localUrl?: string;
+}
+
+export interface ExposureMeta {
+  ssoConfigured: boolean;
+  tunnelConfigured: boolean;
+  tunnelConnected: boolean;
+  proxyEnabled: boolean;
+  proxyRunning: boolean;
+}
+
 export interface AppStoreData {
   apps: App[];
   installed: Record<string, string>;
   ports: Record<string, string>;
+  /** HTTPS domain already published for a stack (by stack name); absent = plain HTTP port. */
+  urls?: Record<string, string>;
+  /** Exposure of every installed stack, by stack name. */
+  exposure?: Record<string, AppExposure>;
+  exposureMeta?: ExposureMeta;
   /** Defaults taken from other installed apps (passwords: "" = filled in by the server). */
   linked?: Record<string, Record<string, string>>;
   custom?: CustomAppEntry[];

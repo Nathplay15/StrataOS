@@ -357,7 +357,7 @@ private fun InstalledDialog(i: CommunityInstalled, onClose: () -> Unit, changed:
     FullDialog(i.name, onClose) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { CommunityChip(); if (i.status.isNotEmpty()) Chip(i.status) }
         Text(if (i.orphaned) stringResource(R.string.st_orphaned) else stringResource(R.string.st_from, i.sourceName, i.stack), style = MaterialTheme.typography.bodySmall)
-        appUrl(i.port)?.let { url -> Button(onClick = { web = url }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.a_open_in_app)) } }
+        appUrl(i.port, i.exposure)?.let { url -> Button(onClick = { web = url }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.a_open_in_app)) } }
         val c = check
         if (i.update && c == null) OutlinedButton(onClick = { run { check = api().communityStackCheck(i.stack); ticked = emptySet() } }, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.st_update_to, i.latest))

@@ -59,4 +59,10 @@ type AppDomain struct {
 	// authentication, api/sso_forward.go; the access rules are those of the
 	// SSOClient whose Domain is this ID).
 	SSO bool `json:"sso,omitempty"`
+	// Ingress: where the traffic of this name comes from: "" or "direct"
+	// (ports 80/443 of the NAS, forwarded by the router) or "tunnel" (a
+	// Cloudflare Tunnel public hostname pointing at https://localhost:443,
+	// so this proxy still applies SSO, restrictions and cookie stripping).
+	// Empty means direct: domains created before the field keep working.
+	Ingress string `json:"ingress,omitempty"`
 }

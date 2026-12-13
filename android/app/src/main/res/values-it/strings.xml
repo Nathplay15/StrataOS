@@ -35,6 +35,11 @@
     <string name="err_unreachable">Il NAS non è raggiungibile. Fuori casa, usa la VPN o un nome di dominio.</string>
     <string name="err_qr_invalid">Questo non è un codice di abbinamento StrataOS.</string>
     <string name="err_qr_fingerprint">Il certificato non corrisponde al codice QR (ricevuto %1$s). Abbinamento interrotto.</string>
+    <string name="pair_confirm_title">Associare a questo NAS?</string>
+    <string name="pair_confirm_text">Indirizzo: %1$s\nImpronta del certificato: %2$s\n\nUn codice di accoppiamento usa e getta viene inviato a questo NAS. Associa solo NAS attendibili.</string>
+    <string name="pair_confirm_user">Account: %1$s</string>
+    <string name="pair_confirm_http">Attenzione: questo indirizzo usa HTTP in chiaro — il codice di accoppiamento viaggerà non cifrato in rete.</string>
+    <string name="pair_confirm_ok">Associa</string>
     <string name="retry">Riprova</string>
     <string name="locked">StrataOS è bloccato</string>
     <string name="unlock">Sblocca</string>
@@ -126,4 +131,8 @@
     <string name="widget_desc">CPU, RAM, uso e salute dell\'archiviazione del NAS</string>
     <string name="widget_load">CPU %1$s · RAM %2$s</string>
     <string name="action_mark_read">Segna come letto</string>
+    <string name="a_exposure_proxy_off">Pubblicata, ma i domini delle app non vengono serviti (reverse proxy spento o porte 80/443 occupate).</string>
+    <string name="a_exposure_tunnel_down">Pubblicata tramite Cloudflare Tunnel, ma il tunnel non è connesso.</string>
+    <string name="a_exposure_cert_error">Pubblicata, ma il certificato Let\'s Encrypt non è stato ottenuto.</string>
+    <string name="a_open_local">Apri l\'indirizzo locale</string>
 </resources>

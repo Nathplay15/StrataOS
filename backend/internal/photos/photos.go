@@ -484,6 +484,18 @@ var thumbSem = make(chan struct{}, 2)
 // Sizes: small for the grid, large for the viewer (formats browsers cannot show, e.g. HEIC).
 var sizes = map[string]int{"s": 360, "l": 1600}
 
+// thumbArgs is the ffmpeg command extracting one frame of a video. The
+// file is untrusted and ffmpeg runs as root: the protocol whitelist
+// keeps it on local files, so a crafted container or playlist cannot
+// make it open a URL, a pipe or a device.
+func thumbArgs(path, tmp string, px int, seek bool) []string {
+	args := []string{"-nostdin", "-loglevel", "error", "-y", "-protocol_whitelist", "file"}
+	if seek {
+		args = append(args, "-ss", "1")
+	}
+	return append(args, "-i", path, "-frames:v", "1", "-vf", fmt.Sprintf("scale='min(%d,iw)':-2", px), tmp)
+}
+
 // Thumb returns the path of the cached thumbnail of it, making it if needed.
 func Thumb(ctx context.Context, it Item, size string) (string, error) {
 	px, ok := sizes[size]
@@ -511,9 +523,9 @@ func Thumb(ctx context.Context, it Item, size string) (string, error) {
 	tmp := out + ".tmp.jpg"
 	var err error
 	if it.Video {
-		_, err = sys.RunOpts(ctx, sys.Opts{Timeout: time.Minute}, "ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-ss", "1", "-i", it.Path, "-frames:v", "1", "-vf", fmt.Sprintf("scale='min(%d,iw)':-2", px), tmp)
+		_, err = sys.RunOpts(ctx, sys.Opts{Timeout: time.Minute}, "ffmpeg", thumbArgs(it.Path, tmp, px, true)...)
 		if err != nil { // shorter than one second
-			_, err = sys.RunOpts(ctx, sys.Opts{Timeout: time.Minute}, "ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", it.Path, "-frames:v", "1", "-vf", fmt.Sprintf("scale='min(%d,iw)':-2", px), tmp)
+			_, err = sys.RunOpts(ctx, sys.Opts{Timeout: time.Minute}, "ffmpeg", thumbArgs(it.Path, tmp, px, false)...)
 		}
 	} else {
 		// vipsthumbnail applies the EXIF orientation and never upscales.

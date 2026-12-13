@@ -161,3 +161,22 @@ func TestSameDuration(t *testing.T) {
 		}
 	}
 }
+
+func TestRecodeArgsWhitelist(t *testing.T) {
+	for name, args := range map[string][]string{
+		"probe":  probeArgs("/v/a.mp4", "-show_entries", "format=duration"),
+		"encode": encodeArgs("/v/a.mp4", "/v/.tmp", ".mp4", []string{"-c:a", "copy"}),
+		"check":  checkArgs("/v/.tmp"),
+	} {
+		joined := strings.Join(args, " ")
+		if !strings.Contains(joined, "-protocol_whitelist file") ||
+			strings.Index(joined, "-protocol_whitelist") > strings.Index(joined, " -i ") {
+			t.Errorf("%s args lack the file whitelist before -i: %s", name, joined)
+		}
+		for _, bad := range []string{"pipe", "crypto", "data", "http"} {
+			if strings.Contains(joined, bad) {
+				t.Errorf("%s args mention %s: %s", name, bad, joined)
+			}
+		}
+	}
+}

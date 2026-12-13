@@ -35,6 +35,11 @@
     <string name="err_unreachable">De NAS is niet bereikbaar. Gebruik onderweg de VPN of een domeinnaam.</string>
     <string name="err_qr_invalid">Dit is geen StrataOS-koppelcode.</string>
     <string name="err_qr_fingerprint">Het certificaat komt niet overeen met de QR-code (ontvangen: %1$s). Koppelen gestopt.</string>
+    <string name="pair_confirm_title">Koppelen met deze NAS?</string>
+    <string name="pair_confirm_text">Adres: %1$s\nVingerafdruk van het certificaat: %2$s\n\nEr wordt een eenmalige koppelcode naar deze NAS gestuurd. Koppel alleen met een NAS die u vertrouwt.</string>
+    <string name="pair_confirm_user">Account: %1$s</string>
+    <string name="pair_confirm_http">Waarschuwing: dit adres gebruikt plain HTTP — de koppelcode reist ongecodeerd over het netwerk.</string>
+    <string name="pair_confirm_ok">Koppelen</string>
     <string name="retry">Opnieuw proberen</string>
     <string name="locked">StrataOS is vergrendeld</string>
     <string name="unlock">Ontgrendelen</string>
@@ -126,4 +131,8 @@
     <string name="widget_desc">CPU, RAM, opslaggebruik en gezondheid van de NAS</string>
     <string name="widget_load">CPU %1$s · RAM %2$s</string>
     <string name="action_mark_read">Markeren als gelezen</string>
+    <string name="a_exposure_proxy_off">Gepubliceerd, maar de app-domeinen worden niet geserveerd (reverse proxy uit of poorten 80/443 bezet).</string>
+    <string name="a_exposure_tunnel_down">Gepubliceerd via Cloudflare Tunnel, maar de tunnel is niet verbonden.</string>
+    <string name="a_exposure_cert_error">Gepubliceerd, maar het Let\'s Encrypt-certificaat kon niet worden verkregen.</string>
+    <string name="a_open_local">Lokaal adres openen</string>
 </resources>

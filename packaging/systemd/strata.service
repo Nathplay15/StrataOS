@@ -13,8 +13,20 @@ Environment=STRATA_DATA=/var/lib/strata
 Restart=on-failure
 RestartSec=3
 # StrataOS manages disks, users and services: it must run as root.
+# Deliberately no filesystem sandbox here: the daemon writes system
+# configuration (/etc, networkd, Samba, systemd units), mounts and
+# formats volumes, creates accounts and setgid share folders, and runs
+# setuid helpers (sudo, mount) on behalf of the administrator.
+# ProtectSystem/NoNewPrivileges/RestrictSUIDSGID or a reduced capability
+# set would break those functions. The network-facing helpers it spawns
+# (aria2, portal, hostapd, DLNA, tunnel, S3) are sandboxed in their own
+# units instead; only measures that cannot break system management are
+# applied to the daemon itself.
 User=root
 LimitNOFILE=65536
+ProtectKernelLogs=yes
+LockPersonality=yes
+SystemCallArchitectures=native
 
 [Install]
 WantedBy=multi-user.target

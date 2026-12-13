@@ -119,3 +119,14 @@ func TestImageWithFFmpeg(t *testing.T) {
 		t.Errorf("not cached: %s %v", p2, err)
 	}
 }
+
+func TestFFmpegArgsWhitelist(t *testing.T) {
+	args := ffmpegArgs("/w/out.jpg", 800)
+	want := []string{"-protocol_whitelist", "fd,file", "-i", "fd:"}
+	for i := 0; i+len(want) <= len(args); i++ {
+		if reflect.DeepEqual(args[i:i+len(want)], want) {
+			return
+		}
+	}
+	t.Errorf("ffmpeg args %v lack %v before the input", args, want)
+}

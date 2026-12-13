@@ -288,11 +288,11 @@ func FileMatches(path, sum string) (bool, error) {
 
 // ExtractAudioArgs builds the ffmpeg command that turns a media file into a
 // 16 kHz mono WAV for the model. The protocol whitelist keeps ffmpeg on
-// local files only: a crafted media file cannot make it open a URL, a pipe
-// or a device.
+// local files only: a crafted media file cannot make it open a URL, a pipe,
+// a device, or embedded crypto/data segments.
 func ExtractAudioArgs(in, out string) []string {
 	return []string{"-hide_banner", "-nostdin", "-loglevel", "error", "-y",
-		"-protocol_whitelist", "file,pipe,crypto,data",
+		"-protocol_whitelist", "file",
 		"-i", in, "-vn", "-ac", "1", "-ar", "16000", "-f", "wav", out}
 }
 

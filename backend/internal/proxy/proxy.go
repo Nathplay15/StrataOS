@@ -137,36 +137,66 @@ func (t Table) Lookup(host string) (*Route, bool) {
 // forwardedOK accepts only a public global-unicast address: a forwarded
 // value that is private, loopback or otherwise not global-unicast is refused
 // (a local process or a host-network app must not be able to impersonate the
-// NAS itself or a LAN client through these headers).
+// NAS itself or a LAN client through these headers). That refusal is
+// deliberate even for a genuine local reverse proxy forwarding a LAN
+// client: nothing distinguishes it from a local app spoofing that client,
+// so LAN addresses are never taken from these headers.
 func forwardedOK(v netip.Addr) bool {
 	v = v.Unmap()
 	return v.IsValid() && v.IsGlobalUnicast() && !v.IsPrivate() && !v.IsLoopback() && !v.IsLinkLocalUnicast()
 }
 
-func ForwardedFor(peer string, h http.Header) string {
+// ForwardedInvalid is the stable marker for a request whose forwarded
+// header was present but refused: rate limiting and attribution use it
+// instead of the loopback peer, which would look like the NAS itself.
+const ForwardedInvalid = "forwarded-invalid"
+
+// ForwardedAddr is ForwardedFor plus whether a forwarded header was present
+// but refused (private, loopback or garbage, from a loopback peer). A
+// refused header must not fall back to the loopback identity: the caller
+// treats the client as unknown (invalid address / ForwardedInvalid), so
+// LAN-only and allowed-address routes refuse it. Cf-Connecting-IP, when
+// present, decides alone: a refused value does not fall through to
+// X-Forwarded-For.
+func ForwardedAddr(peer string, h http.Header) (addr string, refused bool) {
 	a, err := netip.ParseAddr(peer)
 	if err != nil || !a.Unmap().IsLoopback() {
-		return ""
+		return "", false
 	}
-	if v, err := netip.ParseAddr(strings.TrimSpace(h.Get("Cf-Connecting-IP"))); err == nil && forwardedOK(v) {
-		return v.Unmap().String()
-	}
-	if xff := h.Values("X-Forwarded-For"); len(xff) > 0 {
-		parts := strings.Split(xff[len(xff)-1], ",")
-		if v, err := netip.ParseAddr(strings.TrimSpace(parts[len(parts)-1])); err == nil && forwardedOK(v) {
-			return v.Unmap().String()
+	if cf := strings.TrimSpace(h.Get("Cf-Connecting-IP")); cf != "" {
+		if v, err := netip.ParseAddr(cf); err == nil && forwardedOK(v) {
+			return v.Unmap().String(), false
 		}
+		return "", true
 	}
-	return ""
+	if xff := h.Values("X-Forwarded-For"); len(xff) > 0 && strings.TrimSpace(xff[len(xff)-1]) != "" {
+		parts := strings.Split(xff[len(xff)-1], ",")
+		last := strings.TrimSpace(parts[len(parts)-1])
+		if v, err := netip.ParseAddr(last); err == nil && forwardedOK(v) {
+			return v.Unmap().String(), false
+		}
+		return "", true
+	}
+	return "", false
 }
 
-// RealIP is the address of the client of a request.
+func ForwardedFor(peer string, h http.Header) string {
+	addr, _ := ForwardedAddr(peer, h)
+	return addr
+}
+
+// RealIP is the address of the client of a request. It is the invalid
+// address when a forwarded header was present but refused: LANOnly and
+// AllowedIPs then refuse, and Allow receives the invalid address rather
+// than the NAS's own loopback.
 func RealIP(r *http.Request) netip.Addr {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
 		host = r.RemoteAddr
 	}
-	if f := ForwardedFor(host, r.Header); f != "" {
+	if f, refused := ForwardedAddr(host, r.Header); refused {
+		return netip.Addr{}
+	} else if f != "" {
 		host = f
 	}
 	a, _ := netip.ParseAddr(host)
@@ -195,9 +225,10 @@ type Server struct {
 	Fallback80 func() http.Handler
 	// FallbackCert is the certificate for unknown names.
 	FallbackCert func(*tls.ClientHelloInfo) (*tls.Certificate, error)
-	// StripCookie is never passed to the apps nor set by them (the session
-	// cookie of the interface, which browsers also send to other ports).
-	StripCookie string
+	// StripCookies are never passed to the apps nor set by them (the session
+	// and device cookies of the interface, which browsers also send to other
+	// ports of the same host and to a domain equal to the interface host).
+	StripCookies []string
 	// ForwardAuth decides the requests of routes with Auth: it answers
 	// itself (sign-in redirect, refusal, its own paths) and returns done, or
 	// returns the identity headers to pass to the app.
@@ -213,7 +244,7 @@ const FwdCookie = "__Host-strata_fwd"
 // identityHeaders are the request headers apps may take as the signed-in
 // user (Remote-User and the like): a client never gets to send them, only
 // the forward authentication of a protected host sets them.
-var identityPrefixes = []string{"Remote-", "X-Remote-", "X-Forwarded-User", "X-Forwarded-Email", "X-Forwarded-Groups", "X-Forwarded-Preferred-Username", "X-Webauth-", "X-Auth-Request-", "X-Authentik-"}
+var identityPrefixes = []string{"Remote-", "X-Remote-", "X-Forwarded-User", "X-Forwarded-Email", "X-Forwarded-Groups", "X-Forwarded-Preferred-Username", "X-Webauth-", "X-Auth-Request-", "X-Authentik-", "Cf-Access-"}
 
 // StripIdentity removes every identity header from a request, whatever its
 // case and with underscores for dashes (CGI and WSGI servers map Remote_User
@@ -234,7 +265,7 @@ func StripIdentity(h http.Header) {
 func (s *Server) SetRoutes(t Table) {
 	for _, r := range t {
 		if r.Target != nil && r.proxy == nil {
-			r.proxy = s.newProxy(r.Target, r.SelfSigned)
+			r.proxy = s.newProxy(r)
 		}
 	}
 	s.mu.Lock()
@@ -420,7 +451,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	rt.proxy.ServeHTTP(w, r)
 }
 
-func (s *Server) newProxy(target *url.URL, selfSigned bool) *httputil.ReverseProxy {
+func (s *Server) newProxy(rt *Route) *httputil.ReverseProxy {
+	target, selfSigned := rt.Target, rt.SelfSigned
 	tr := http.DefaultTransport.(*http.Transport).Clone()
 	tr.Proxy = nil // never through the environment's proxy
 	tr.DialContext = (&net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second, Control: localOnly}).DialContext
@@ -440,12 +472,20 @@ func (s *Server) newProxy(target *url.URL, selfSigned bool) *httputil.ReversePro
 			pr.SetURL(target)
 			pr.Out.Host = pr.In.Host
 			Forwarded(pr.Out.Header, pr.In)
-			StripCookie(pr.Out.Header, s.StripCookie)
+			for _, name := range s.StripCookies {
+				StripCookie(pr.Out.Header, name)
+			}
 			StripCookie(pr.Out.Header, FwdCookie)
 		},
 		ModifyResponse: func(resp *http.Response) error {
-			StripSetCookie(resp.Header, s.StripCookie)
+			for _, name := range s.StripCookies {
+				StripSetCookie(resp.Header, name)
+			}
 			StripSetCookie(resp.Header, FwdCookie)
+			SecureAppCookies(resp.Header)
+			if loc := resp.Header.Get("Location"); loc != "" {
+				resp.Header.Set("Location", RewriteLocation(loc, rt.Host, target))
+			}
 			return nil
 		},
 		Transport:     tr,
@@ -536,6 +576,70 @@ func StripSetCookie(h http.Header, name string) {
 	for _, v := range keep {
 		h.Add("Set-Cookie", v)
 	}
+}
+
+// SecureAppCookies makes the cookies an app sets host-only on its HTTPS
+// domain: a Domain attribute (which could widen them to sibling app domains
+// or to the interface) is dropped, and Secure is added when missing. The
+// app only ever sees HTTPS through this proxy, so Secure cannot break it.
+func SecureAppCookies(h http.Header) {
+	vals := h.Values("Set-Cookie")
+	if len(vals) == 0 {
+		return
+	}
+	h.Del("Set-Cookie")
+	for _, v := range vals {
+		parts := strings.Split(v, ";")
+		keep := []string{strings.TrimSpace(parts[0])}
+		secure := false
+		for _, p := range parts[1:] {
+			p = strings.TrimSpace(p)
+			name, _, _ := strings.Cut(p, "=")
+			switch strings.ToLower(strings.TrimSpace(name)) {
+			case "domain":
+				continue
+			case "secure":
+				secure = true
+			}
+			if p != "" {
+				keep = append(keep, p)
+			}
+		}
+		if !secure {
+			keep = append(keep, "Secure")
+		}
+		h.Add("Set-Cookie", strings.Join(keep, "; "))
+	}
+}
+
+// RewriteLocation sends an app redirect that points at the app itself
+// (its loopback target, or the published domain on the app's plain port)
+// back to the HTTPS domain, instead of leaking the client to
+// http://127.0.0.1:<port> or downgrading it to cleartext. Any other
+// absolute redirect (an identity provider, say) is left alone.
+func RewriteLocation(loc, host string, target *url.URL) string {
+	u, err := url.Parse(loc)
+	if err != nil || u.Host == "" || (u.Scheme != "" && u.Scheme != "http" && u.Scheme != "https") {
+		return loc
+	}
+	name := strings.ToLower(u.Hostname())
+	self := target != nil && strings.EqualFold(u.Host, target.Host)
+	if ip, err := netip.ParseAddr(name); err == nil && ip.IsLoopback() {
+		self = true
+	}
+	if name == "localhost" {
+		self = true
+	}
+	// http://<domain>:<app port> is the app addressing itself by the name
+	// the proxy gave it in Host, with its own port.
+	if name == strings.ToLower(host) && target != nil && u.Port() == target.Port() && u.Port() != "" {
+		self = true
+	}
+	if !self {
+		return loc
+	}
+	u.Scheme, u.Host, u.User = "https", host, nil
+	return u.String()
 }
 
 func page(w http.ResponseWriter, status int, title, text string) {

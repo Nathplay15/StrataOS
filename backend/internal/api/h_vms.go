@@ -103,11 +103,11 @@ func (s *Server) vmRoutes() {
 	})
 
 	// VNC console: the browser (noVNC) talks RFB over a websocket that we relay
-	// to the VM's VNC server (a unix socket in a root-only dir, or the loopback
-	// port of VMs created before that).
+	// to the VM's VNC server (its unix socket in VNCSockDir, or the loopback
+	// TCP port of a legacy VM still running on one).
 	s.adminRaw("GET /api/vms/{name}/vnc", func(w http.ResponseWriter, r *http.Request) {
 		vm, err := vms.Get(r.PathValue("name"))
-		if err != nil || vm.VNC <= 0 && vm.VNCSock == "" {
+		if err != nil || vm.VNCSock == "" && !vm.VNCLegacy {
 			writeErr(w, notFound("console unavailable (is the VM running?)"))
 			return
 		}
@@ -135,11 +135,21 @@ func (s *Server) vmRoutes() {
 	s.vmMoreRoutes()
 }
 
-// dialVNC connects to the VM's VNC server: its unix socket (root-only
-// directory) when it has one, else the loopback port of older VMs.
+// dialVNC connects to the VM's VNC server. The socket is re-validated here
+// (defense in depth, Get already filters): only the exact
+// VNCSockPath(vm.Name) is ever dialed, never an arbitrary socket path from
+// the domain XML. TCP is dialed only for a legacy VM (VNCLegacy, created
+// before the unix socket and not yet restarted from shut off, which
+// migrates it) and only on the loopback autoport range libvirt allocated.
 func dialVNC(vm *vms.VM) (net.Conn, error) {
 	if vm.VNCSock != "" {
+		if vm.VNCSock != vms.VNCSockPath(vm.Name) {
+			return nil, fmt.Errorf("refusing VNC socket %q: not the console socket of %s", vm.VNCSock, vm.Name)
+		}
 		return net.DialTimeout("unix", vm.VNCSock, 5*time.Second)
 	}
-	return net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", vm.VNC), 5*time.Second)
+	if vm.VNCLegacy && vm.VNC >= 5900 && vm.VNC <= 65535 {
+		return net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", vm.VNC), 5*time.Second)
+	}
+	return nil, fmt.Errorf("no VNC console for %s", vm.Name)
 }

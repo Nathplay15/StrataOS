@@ -3,7 +3,7 @@ export type NIC = { type: string; source: string; mac: string; model: string; ip
 export type USBDevice = { vendor: string; product: string; serial?: string; name?: string; bus?: number; device?: number; speed?: string; usedBy?: string; internal?: boolean };
 export type VM = {
   name: string; state: string; vcpus: number; memoryMb: number; autostart: boolean; autostartOrder?: number; autostartDelay?: number;
-  firmware: string; os?: string; disks: Disk[]; nics: NIC[]; vncPort: number; dir?: string;
+  firmware: string; os?: string; disks: Disk[]; nics: NIC[]; vncPort: number; vncSock?: string; vncLegacy?: boolean; dir?: string;
   template: boolean; cloud?: string; usb: USBDevice[]; pci: string[]; snapshots: number;
 };
 export type VMData = { installed: boolean; kvm: boolean; vms: VM[]; bridges?: string[]; stats?: Record<string, [number, number]> };

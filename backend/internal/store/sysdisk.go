@@ -90,6 +90,9 @@ type SysBackup struct {
 	Hostname string    `json:"hostname,omitempty"`
 	Version  string    `json:"version,omitempty"`
 	SHA256   string    `json:"sha256,omitempty"`
+	// KeyFingerprint identifies the key that signed the backup manifest;
+	// compare it with the one shown by the installer at restore time.
+	KeyFingerprint string `json:"keyFingerprint,omitempty"`
 }
 
 // MaxSysDiskOps bounds the operations kept in the state file.

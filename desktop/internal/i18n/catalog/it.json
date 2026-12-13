@@ -48,6 +48,7 @@
   "err.local.absolute": "Scegli il percorso completo di una cartella locale.",
   "err.local.appdir": "Questa cartella contiene le impostazioni dell'app: scegline un'altra.",
   "err.local.notdir": "Questo percorso è un file, non una cartella.",
+  "err.local.symlink": "Questa cartella è un collegamento simbolico: scegli la cartella reale.",
   "err.local.overlap": "Questa cartella si sovrappone a una cartella già sincronizzata: {0}",
   "err.notpaired": "Abbina prima questo computer al NAS.",
   "err.remote.choose": "Scegli una cartella del NAS.",

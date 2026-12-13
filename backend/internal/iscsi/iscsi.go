@@ -251,17 +251,12 @@ func Validate(t *store.ISCSITarget, others []*store.ISCSITarget) error {
 	if err := ValidCHAP(t.CHAP); err != nil {
 		return err
 	}
-	// A target open to every initiator (no ACL) must use CHAP: without either,
-	// any host on the network can mount its LUNs read-write.
-	if t.AllowAny && t.CHAP.User == "" {
-		return fmt.Errorf("a target open to every initiator needs CHAP credentials (no ACL, no authentication = writable by anyone on the network)")
-	}
 	if len(t.LUNs) > maxLUNs {
 		return fmt.Errorf("a target holds %d LUNs at most", maxLUNs)
 	}
 	seen := map[int]bool{}
 	backing := map[string]bool{}
-	allRO, anyRO := len(t.LUNs) > 0, false
+	allRO, anyRO, anyWritable := len(t.LUNs) > 0, false, false
 	for _, l := range t.LUNs {
 		if l.LUN < 0 || l.LUN > 255 || seen[l.LUN] {
 			return fmt.Errorf("invalid or duplicate LUN number %d", l.LUN)
@@ -276,6 +271,17 @@ func Validate(t *store.ISCSITarget, others []*store.ISCSITarget) error {
 		}
 		allRO = allRO && l.ReadOnly
 		anyRO = anyRO || l.ReadOnly
+		anyWritable = anyWritable || !l.ReadOnly
+	}
+	// A writable LUN needs CHAP, with or without an initiator ACL: an IQN is
+	// just a name the initiator claims, any host on the network can spoof
+	// the allowed one and mount the LUN read-write. A target whose LUNs are
+	// all read-only may stay without CHAP (nothing can be overwritten).
+	if anyWritable && t.CHAP.User == "" {
+		if t.AllowAny {
+			return fmt.Errorf("a target open to every initiator needs CHAP credentials (no ACL, no authentication = writable by anyone on the network)")
+		}
+		return fmt.Errorf("a target with writable LUNs needs CHAP credentials (an initiator name alone can be spoofed by any host on the network); add CHAP under Access, or make every LUN read-only")
 	}
 	// Without ACLs the kernel only knows one write protection for the whole target.
 	if t.AllowAny && anyRO && !allRO {
@@ -540,16 +546,25 @@ func allocHBAs(t store.ISCSITarget) map[int]string {
 }
 
 // Build (re)creates a target in the kernel. On failure nothing of it is left.
+// The target is validated before any configfs write: a stored target that no
+// longer passes (e.g. writable LUNs without CHAP, from before that rule) is
+// refused here, so reconcile, the settings toggle and a restore can never
+// (re)create it in the kernel — nor save it for targetctl to restore at boot.
 func Build(t store.ISCSITarget) error {
+	v := t
+	if err := Validate(&v, nil); err != nil {
+		return err
+	}
 	if err := Load(); err != nil {
 		return err
 	}
-	Teardown(t)
-	hbas := allocHBAs(t)
-	for _, o := range Plan(t, func(l store.ISCSILUN) string { return hbas[l.LUN] }) {
+	Teardown(t) // as stored, in case its name or IQN was not normalised
+	Teardown(v)
+	hbas := allocHBAs(v)
+	for _, o := range Plan(v, func(l store.ISCSILUN) string { return hbas[l.LUN] }) {
 		if err := run(o); err != nil && !o.Optional {
-			Teardown(t)
-			return fmt.Errorf("target %s: %s failed: %v", t.Name, o.Path, err)
+			Teardown(v)
+			return fmt.Errorf("target %s: %s failed: %v", v.Name, o.Path, err)
 		}
 	}
 	return nil

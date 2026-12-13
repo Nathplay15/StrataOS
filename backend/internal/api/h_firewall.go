@@ -267,11 +267,13 @@ func (s *Server) guestBinding(ctx context.Context, kind, name string, idx map[in
 
 // fwEnv gathers what the rules depend on.
 func (s *Server) fwEnv(ctx context.Context, c firewall.Config, resolve bool) firewall.Env {
-	env := firewall.Env{NAS: nasAddrs()}
+	env := firewall.Env{NAS: nasAddrs(), SSHPort: 22}
 	if p, err := strconv.Atoi(s.httpPort); err == nil && p != 7070 && p != 7443 && p != 22 {
 		env.WebPorts = append(env.WebPorts, p) // listed once (the page showed "7070, 7070")
 	}
-	env.WebPorts = append(env.WebPorts, 7070, 7443, 22)
+	// Admin web only: SSH is separate (SSHPort) so it is never opened to
+	// the internal bridges or the guest hotspot with the web ports.
+	env.WebPorts = append(env.WebPorts, 7070, 7443)
 	s.store.Read(func(st *store.State) {
 		for _, m := range st.Cluster.Members {
 			for _, a := range []string{m.Addr, m.PrivAddr, hostOnly(m.Host)} {
@@ -297,6 +299,7 @@ func (s *Server) fwEnv(ctx context.Context, c firewall.Config, resolve bool) fir
 	}
 	// A guest (isolated) WiFi hotspot must not reach the NAS itself.
 	if ap := netCfg.AP; ap != nil && ap.Enabled && ap.Guest {
+		env.APIface = ap.Iface
 		env.APSubnet = network.APNet
 		env.APPortal = ap.Portal
 	}

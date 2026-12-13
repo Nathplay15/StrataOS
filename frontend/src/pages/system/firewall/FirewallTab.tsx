@@ -68,7 +68,7 @@ export function FirewallTab() {
           <Switch checked={h.enabled} onChange={(v) => setHost(v && h.rules.length === 0 ? { ...data.defaultHost, enabled: true } : { enabled: v })} label={tr("Filter the traffic reaching the NAS")} hint={tr("Incoming connections to the NAS itself (shares, web interface, SSH…). Docker apps' published ports and guests are not concerned.")} />
           {h.enabled && (
             <>
-              <Notice>{tr("Always allowed, whatever the rules: the web interface and SSH (ports {0}) from the local network, replies, the other NAS of the cluster and VXLAN peers, ping, DHCP and the virtual networks of guests (each guest has its own firewall).", data.webPorts.join(", "))}</Notice>
+              <Notice>{tr("Always allowed, whatever the rules: the web interface and SSH (ports {0}) from the local network, never from container or guest bridges, plus replies, the other NAS of the cluster and VXLAN peers, ping and DHCP. Container and guest bridges only reach DHCP and DNS on the NAS unless a rule below opens more.", [...data.webPorts, 22].join(", "))}</Notice>
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label={tr("Traffic not matched")}>
                   <Select value={h.policyIn || "drop"} onChange={(e) => setHost({ policyIn: e.target.value })}>
