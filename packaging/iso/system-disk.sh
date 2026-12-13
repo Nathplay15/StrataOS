@@ -47,13 +47,23 @@ log "disks: $devs (proposed: $best)"
 [ -n "$devs" ] || exit 0 # partman says there is no disk
 
 chosen=""
-# Test images only: the disk can be given on the kernel command line.
+# Test images only: the disk can be given on the kernel command line (either
+# hook) — but it is validated like a typed one (a candidate disk, >= 8 GB,
+# not the media): a bogus value aborts the installation instead of wiping the
+# wrong disk.
 for w in $(cat /proc/cmdline); do
-  case "$w" in strata_system_disk=*) chosen=/dev/${w#*=} ;; esac
+  case "$w" in
+    strata_system_disk=*) chosen=/dev/${w#*=} ;;
+    partman-auto/disk=*) chosen=${w#*=} ;;
+  esac
 done
-if [ -z "$chosen" ] && [ "$(echo "$devs" | tr ',' '\n' | wc -l)" -eq 1 ]; then
-  chosen=$devs
+[ -n "$chosen" ] && chosen=/dev/${chosen#/dev/}
+if [ -n "$chosen" ]; then
+  case " $(echo "$devs" | tr ',' ' ') " in *" $chosen "*) ;; *) log "cmdline disk $chosen is not a candidate disk ($devs)"; exit 10 ;; esac
 fi
+# A single candidate disk is NOT taken without asking: booting the ISO by
+# mistake must not erase the only disk. The operator confirms (the disk is
+# listed with its model and serial).
 if [ -z "$chosen" ]; then
   db_subst strata/system-disk DEVS "$devs"
   db_subst strata/system-disk CHOICES "$choices"

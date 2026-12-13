@@ -38,10 +38,19 @@ done
 log "disks: $devs"
 
 chosen=""
-# Test images only: the disks can be given on the kernel command line.
+# Test images only: the disks can be given on the kernel command line — but
+# every one is validated like a typed one (a candidate disk, not the media):
+# a bogus value aborts the installation instead of wiping the wrong disks.
 for w in $(cat /proc/cmdline); do
   case "$w" in "$arg"=*) chosen=$(echo "${w#*=}" | sed 's|\([a-z0-9]*\)|/dev/\1|g; s|,| |g') ;; esac
 done
+if [ -n "$chosen" ]; then
+  bad=""
+  for d in $chosen; do
+    case " $(echo "$devs" | tr ',' ' ') " in *" $d "*) ;; *) bad="$bad $d" ;; esac
+  done
+  [ -z "$bad" ] || { log "$arg picked non-candidate disks:$bad (candidates: $devs)"; exit 10; }
+fi
 while [ -z "$chosen" ]; do
   db_subst "$q" DEVS "$devs"
   db_subst "$q" CHOICES "$choices"

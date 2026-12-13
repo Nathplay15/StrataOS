@@ -54,9 +54,8 @@ boot() { # ISO_DETACH as given
   ./vm/iso-test.sh stop; sleep 3
   ./vm/iso-test.sh boot && wait_api
 }
-iso() { # entry [bootargs]
-  local out=dist/strataos-${VERSION}-amd64.iso
-  [ "$1" = install ] || out=dist/strataos-${VERSION}-amd64-$1-test.iso
+iso() { # entry [bootargs] — test images always get the -test suffix
+  local out=dist/strataos-${VERSION}-amd64-test.iso
   ISO_TEST_SSH_KEY="$KEYDIR/id.pub" ISO_TEST_DEFAULT=$1 ISO_TEST_BOOTARGS=${2:-} ARCH=amd64 ./packaging/iso/build-iso.sh >/dev/null || { echo "ISO build failed"; exit 1; }
   echo "$out"
 }

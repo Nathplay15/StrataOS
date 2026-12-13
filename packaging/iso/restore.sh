@@ -44,8 +44,14 @@ dir=$(dirname "$best")
 log "restoring $dir"
 arch=$(sed -n 's/.*"arch": *"\([^"]*\)".*/\1/p' "$best")
 [ "$arch" = "$(dpkg --print-architecture)" ] || fail "the backup is for $arch"
-archive="$dir/$(sed -n 's/.*"archive": *"\([^"]*\)".*/\1/p' "$best")"
+# The archive name comes from the manifest: a file name only, never a path
+# (no "../"), and the checksum a 64-hex string.
+archname=$(sed -n 's/.*"archive": *"\([^"]*\)".*/\1/p' "$best")
+case "$archname" in ""|*/*|*..*|*" "*|*"	"*) fail "invalid archive name in the manifest" ;; esac
+archive="$dir/$archname"
 sum=$(sed -n 's/.*"sha256": *"\([^"]*\)".*/\1/p' "$best")
+[ "${#sum}" -eq 64 ] || fail "invalid checksum in the manifest"
+case "$sum" in *[!0-9a-fA-F]*) fail "invalid checksum in the manifest" ;; esac
 [ -f "$archive" ] || fail "archive missing"
 log "checking $archive"
 [ "$(sha256sum "$archive" | cut -d' ' -f1)" = "$sum" ] || fail "the archive is damaged (checksum)"
@@ -55,6 +61,10 @@ case "$archive" in *.zst) comp=--zstd ;; *) comp=--gzip ;; esac
 log "extracting"
 tar -x $comp -f "$archive" --numeric-owner --acls --xattrs --xattrs-include='*' -C "$S" || fail "extraction failed"
 [ -f "$S/etc/fstab" ] && [ -d "$S/usr/bin" ] || fail "the archive holds no system"
+# A backup is data from another machine: strip the setuid/setgid bits it
+# carries (they would be restored as-is onto the new system).
+find "$S" -xdev -type f \( -perm -4000 -o -perm -2000 -o -perm -6000 \) -exec chmod ug-s {} + 2>/dev/null || true
+log "setuid/setgid bits stripped"
 # fstab: the new disk's own lines (/, /boot, /boot/efi, settings subvolume,
 # swap), the backup's other lines (data volumes).
 cp /etc/fstab /root/fstab.fresh
@@ -66,6 +76,16 @@ cp /etc/fstab /root/fstab.fresh
 # postinst) must receive the backup's settings, not the folder under it.
 if awk '!/^[[:space:]]*#/ && $2 == "/var/lib/strata"' /etc/fstab | grep -q . && ! mountpoint -q /var/lib/strata; then
   mount /var/lib/strata || fail "the settings subvolume could not be mounted"
+fi
+# Rollback point: on a btrfs system, snapshot the fresh installation first,
+# so a failed copy leaves a way back (btrfs subvolume snapshot /@rootfs ...).
+if [ -d /sys/fs/btrfs ] && findmnt -n -o FSTYPE / | grep -qx btrfs; then
+  snap="/.strata-fresh-$(date +%Y%m%d-%H%M%S)"
+  if btrfs subvolume snapshot / "$snap" >/dev/null 2>&1; then
+    log "rollback point: $snap"
+  else
+    log "warning: no rollback snapshot could be made"
+  fi
 fi
 log "copying the backup onto the new system"
 rsync -aHAX --numeric-ids --delete --exclude=/.strata-restore --exclude=/proc --exclude=/sys --exclude=/dev --exclude=/run \
