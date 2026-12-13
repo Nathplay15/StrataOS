@@ -1,0 +1,5 @@
+StrataOS Android 0.14.1: apps published by your NAS open over HTTPS, and the NAS session is never shared with them. It works with StrataOS 0.18.4 for the per-app exposure choice; installed apps find this update by themselves.
+
+- **Published apps open over HTTPS**: an app your administrator published through the NAS reverse proxy or a Cloudflare Tunnel (StrataOS 0.18.4) opens at its HTTPS address instead of the cleartext local port. If the published address is broken, the app says so and offers the local address explicitly — no silent fallback to HTTP. Local-only apps keep opening over local HTTP as before.
+- **Session isolation**: the NAS session and device cookies are removed before a Docker app opens and restored afterwards with their original attributes, so an app never sees your NAS session and you stay signed in when you come back. Navigation inside an app is bounded to the app's own origin, never the admin interface.
+- **Pairing**: the full fingerprint and account are shown when pairing, and the pairing state survives rotating the phone.
