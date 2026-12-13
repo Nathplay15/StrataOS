@@ -38,13 +38,16 @@ class RemoteTest {
     }
 
     @Test
-    fun domainOnlyWhenTheProxyServesIt() {
+    fun publishedDomainKeptEvenWhenTheProxyIsDown() {
         val s = RemoteState(
             enabled = true, running = false,
             domains = listOf(PublishedDomain(host = "jellyfin.example.com", kind = "app", app = "jellyfin")),
             apps = listOf(PublishedApp(stack = "jellyfin", name = "Jellyfin", address = "http://192.168.1.10:8096", status = "running")),
         )
-        assertEquals(listOf(PublishedLink("Jellyfin", "http://192.168.1.10:8096")), publishedApps(s))
+        // A published app keeps its HTTPS name even when the proxy is down:
+        // its broken status is shown in the App Center, never a silent
+        // fallback to the plain-HTTP local address.
+        assertEquals(listOf(PublishedLink("Jellyfin", "https://jellyfin.example.com")), publishedApps(s))
     }
 
     @Test
