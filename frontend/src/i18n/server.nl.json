@@ -4376,11 +4376,22 @@
  "Configuration déjà en cours": "Installatie is al bezig",
  "Ce nom est déjà utilisé par un compte système": "Deze naam wordt al gebruikt door een systeemaccount",
  "seules les adresses http et https sont autorisées": "alleen http- en https-adressen zijn toegestaan",
+ "Révocation de client.{0} : {1}": "Intrekken van client.{0}: {1}",
+ "Clé de client.{0} révoquée": "Sleutel van client.{0} ingetrokken",
+ "liste de membres invalide": "ongeldige ledenlijst",
+ "identifiant de membre en double": "dubbel lid-ID",
+ "l'expéditeur ne figure pas dans la liste des membres": "de afzender staat niet in de ledenlijst",
+ "adresse de pair invalide": "ongeldig peer-adres",
  "Le conteneur importé était privilégié : il est importé non privilégié (réactivez-le dans ses réglages s'il en a vraiment besoin)": "De geïmporteerde container was bevoorrecht: hij wordt onbevoorrecht geïmporteerd (schakel hem in de instellingen in als hij het echt nodig heeft)",
  "Les id transmis de NAS source ({0} / {1}) sont supprimés": "De id-doorvoer van de bron-NAS ({0} / {1}) wordt verwijderd",
  "Le montage de {0} n'est pas dans un volume de ce NAS : il est supprimé": "De koppeling van {0} zit niet in een volume van deze NAS: deze wordt verwijderd",
  "compte inconnu": "onbekend account",
  "seul le propriétaire d'un fichier peut modifier ses permissions avancées": "alleen de eigenaar van een bestand kan de geavanceerde rechten wijzigen",
  "le dossier chiffré de ce partage est déjà utilisé par {0}": "de versleutelde map van deze share wordt al gebruikt door {0}",
- "un dossier chiffré existe déjà à {0}": "er bestaat al een versleutelde map op {0}"
+ "un dossier chiffré existe déjà à {0} : il contient peut-être les données d'un partage supprimé ; déplacez ou supprimez d'abord ce dossier si vous n'en avez pas besoin": "er bestaat al een versleutelde map op {0}: deze bevat mogelijk de gegevens van een verwijderde share; verplaats of verwijder die map eerst als u ze niet nodig hebt",
+ "aucune bande-annonce": "geen trailer",
+ "Les fonctions noyau du conteneur importé (nesting, FUSE, TUN, keyctl) sont supprimées : réactivez-les dans ses réglages s'il en a vraiment besoin": "De kernelfuncties van de geïmporteerde container (nesting, FUSE, TUN, keyctl) worden verwijderd: schakel ze opnieuw in in de instellingen als hij ze echt nodig heeft",
+ "Le conteneur importé était sur le pont {0} : il est importé en NAT (remettez-le sur un pont dans ses réglages s'il en a vraiment besoin)": "De geïmporteerde container zat op bridge {0}: hij wordt geïmporteerd met NAT (zet hem in de instellingen terug op een bridge als hij die echt nodig heeft)",
+ "Le dossier partagé {0} n'est pas un dossier partagé de ce NAS : son montage est supprimé": "Gedeelde map {0} is geen gedeelde map van deze NAS: de koppeling wordt verwijderd",
+ "Le montage de {0} ne se résout pas dans le dossier partagé {1} de ce NAS : il est supprimé": "De koppeling van {0} komt niet uit in de gedeelde map {1} van deze NAS: ze wordt verwijderd"
 }

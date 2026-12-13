@@ -4376,11 +4376,22 @@
  "Configuration déjà en cours": "A configuração já está em andamento",
  "Ce nom est déjà utilisé par un compte système": "Este nome já é usado por uma conta do sistema",
  "seules les adresses http et https sont autorisées": "apenas endereços http e https são permitidos",
+ "Révocation de client.{0} : {1}": "Revogação de client.{0}: {1}",
+ "Clé de client.{0} révoquée": "Chave de client.{0} revogada",
+ "liste de membres invalide": "lista de membros inválida",
+ "identifiant de membre en double": "ID de membro duplicado",
+ "l'expéditeur ne figure pas dans la liste des membres": "o remetente não está na lista de membros",
+ "adresse de pair invalide": "endereço de par inválido",
  "Le conteneur importé était privilégié : il est importé non privilégié (réactivez-le dans ses réglages s'il en a vraiment besoin)": "O contentor importado era privilegiado: é importado sem privilégios (ative-o nas definições se realmente precisar)",
  "Les id transmis de NAS source ({0} / {1}) sont supprimés": "Os id de passagem do NAS de origem ({0} / {1}) são descartados",
  "Le montage de {0} n'est pas dans un volume de ce NAS : il est supprimé": "A montagem de {0} não está num volume deste NAS: é removida",
  "compte inconnu": "conta desconhecida",
  "seul le propriétaire d'un fichier peut modifier ses permissions avancées": "apenas o proprietário de um ficheiro pode alterar as suas permissões avançadas",
  "le dossier chiffré de ce partage est déjà utilisé par {0}": "a pasta cifrada desta partilha já é usada por {0}",
- "un dossier chiffré existe déjà à {0}": "já existe uma pasta cifrada em {0}"
+ "un dossier chiffré existe déjà à {0} : il contient peut-être les données d'un partage supprimé ; déplacez ou supprimez d'abord ce dossier si vous n'en avez pas besoin": "já existe uma pasta encriptada em {0}: pode conter os dados de uma partilha eliminada; mova ou elimine primeiro essa pasta se não precisar dela",
+ "aucune bande-annonce": "sem trailer",
+ "Les fonctions noyau du conteneur importé (nesting, FUSE, TUN, keyctl) sont supprimées : réactivez-les dans ses réglages s'il en a vraiment besoin": "As funcionalidades do kernel do contentor importado (nesting, FUSE, TUN, keyctl) são removidas: volte a ativá-las nas definições se ele realmente precisar delas",
+ "Le conteneur importé était sur le pont {0} : il est importé en NAT (remettez-le sur un pont dans ses réglages s'il en a vraiment besoin)": "O contentor importado estava na bridge {0}: é importado com NAT (volte a colocá-lo numa bridge nas definições se ele realmente precisar dela)",
+ "Le dossier partagé {0} n'est pas un dossier partagé de ce NAS : son montage est supprimé": "A pasta partilhada {0} não é uma pasta partilhada deste NAS: a sua montagem é removida",
+ "Le montage de {0} ne se résout pas dans le dossier partagé {1} de ce NAS : il est supprimé": "A montagem de {0} não se resolve dentro da pasta partilhada {1} deste NAS: é removida"
 }
