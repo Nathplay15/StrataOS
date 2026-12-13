@@ -4381,5 +4381,8 @@
  "liste de membres invalide": "elenco membri non valido",
  "identifiant de membre en double": "ID membro duplicato",
  "l'expéditeur ne figure pas dans la liste des membres": "il mittente non è nell'elenco dei membri",
- "adresse de pair invalide": "indirizzo peer non valido"
+ "adresse de pair invalide": "indirizzo peer non valido",
+ "confirmez la limite de suppression plus élevée pour l'utiliser": "conferma il limite di eliminazione più alto per usarlo",
+ "la limite de suppression doit être entre 1000 et 1000000 fichiers": "il limite di eliminazione deve essere tra 1000 e 1000000 file",
+ "Synchronisation cloud lancée avec une limite de suppression unique de {0} fichiers": "Sincronizzazione cloud eseguita con un limite di eliminazione una tantum di {0} file"
 }

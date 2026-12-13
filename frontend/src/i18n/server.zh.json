@@ -4381,5 +4381,8 @@
  "liste de membres invalide": "成员列表无效",
  "identifiant de membre en double": "成员 ID 重复",
  "l'expéditeur ne figure pas dans la liste des membres": "发送方不在成员列表中",
- "adresse de pair invalide": "对等节点地址无效"
+ "adresse de pair invalide": "对等节点地址无效",
+ "confirmez la limite de suppression plus élevée pour l'utiliser": "请确认更高的删除上限以使用它",
+ "la limite de suppression doit être entre 1000 et 1000000 fichiers": "删除上限必须在 1000 到 1000000 个文件之间",
+ "Synchronisation cloud lancée avec une limite de suppression unique de {0} fichiers": "云同步已以 {0} 个文件的一次性删除上限运行"
 }

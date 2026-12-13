@@ -4381,5 +4381,8 @@
  "liste de membres invalide": "ungültige Mitgliederliste",
  "identifiant de membre en double": "doppelte Mitglieds-ID",
  "l'expéditeur ne figure pas dans la liste des membres": "der Absender ist nicht in der Mitgliederliste",
- "adresse de pair invalide": "ungültige Peer-Adresse"
+ "adresse de pair invalide": "ungültige Peer-Adresse",
+ "confirmez la limite de suppression plus élevée pour l'utiliser": "Bestätigen Sie die höhere Löschgrenze, um sie zu verwenden",
+ "la limite de suppression doit être entre 1000 et 1000000 fichiers": "die Löschgrenze muss zwischen 1000 und 1000000 Dateien liegen",
+ "Synchronisation cloud lancée avec une limite de suppression unique de {0} fichiers": "Cloud-Synchronisierung mit einer einmaligen Löschgrenze von {0} Dateien gestartet"
 }

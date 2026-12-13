@@ -4381,5 +4381,8 @@
  "liste de membres invalide": "ongeldige ledenlijst",
  "identifiant de membre en double": "dubbel lid-ID",
  "l'expéditeur ne figure pas dans la liste des membres": "de afzender staat niet in de ledenlijst",
- "adresse de pair invalide": "ongeldig peer-adres"
+ "adresse de pair invalide": "ongeldig peer-adres",
+ "confirmez la limite de suppression plus élevée pour l'utiliser": "bevestig de hogere verwijderingslimiet om deze te gebruiken",
+ "la limite de suppression doit être entre 1000 et 1000000 fichiers": "de verwijderingslimiet moet tussen 1000 en 1000000 bestanden liggen",
+ "Synchronisation cloud lancée avec une limite de suppression unique de {0} fichiers": "Cloudsynchronisatie uitgevoerd met een eenmalige verwijderingslimiet van {0} bestanden"
 }
