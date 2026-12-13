@@ -221,7 +221,13 @@ func TestShortPairingCodes(t *testing.T) {
 
 func TestDeviceDenied(t *testing.T) {
 	for p, want := range map[string]bool{"/api/me/devices": true, "/api/me/devices/pairing": true, "/api/me/password": true, "/api/me/2fa/disable": true,
-		"/api/me/passkeys": true, "/api/logout": true, "/api/me/quotas": false, "/api/me/badge": false, "/api/me": false, "/api/files": false, "/api/mobile/device": false} {
+		"/api/me/passkeys": true, "/api/logout": true, "/api/me/quotas": false, "/api/me/badge": false, "/api/me": false, "/api/files": false, "/api/mobile/device": false,
+		// A device token must not hand out a credential that survives its own
+		// revocation (SSO approvals, assistant self-approvals).
+		"/api/sso/requests": true, "/api/sso/requests/abc": true, "/api/sso/logouts": true, "/api/sso/logouts/x": true,
+		"/api/assistant/approvals": true, "/api/assistant/approvals/x": true,
+		// Used by the mobile app itself; a lost phone is covered by revoking the device.
+		"/api/sessions": false, "/api/system/terminal": false} {
 		if deviceDenied(p) != want {
 			t.Errorf("%s: %v", p, !want)
 		}

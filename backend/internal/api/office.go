@@ -349,6 +349,11 @@ func (s *Server) officeRoutes() {
 		etag := fileETag(fi)
 		key := s.officeDocKey(t.abs, etag)
 		edit := officeEditable[ext] && s.readOnlyReason(t) == "" && r.URL.Query().Get("mode") != "view"
+		// A read-only API token never gets the edit mode: its callback token
+		// stays valid for days and would outlive the token's own scope.
+		if ss := sessionFrom(r.Context()); ss != nil && ss.Scopes != nil && !hasScope(ss.Scopes, "write") {
+			edit = false
+		}
 		now := time.Now()
 		fileTok, err := s.signOffice(officeClaims{Use: "file", Path: t.abs, User: me}, officeFileTTL, now)
 		if err != nil {

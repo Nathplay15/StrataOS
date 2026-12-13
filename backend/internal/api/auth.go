@@ -17,6 +17,8 @@ import (
 
 	"golang.org/x/crypto/bcrypt"
 
+	"strataos/internal/accounts"
+	"strataos/internal/directory"
 	"strataos/internal/gate"
 	"strataos/internal/proxy"
 	"strataos/internal/store"
@@ -40,6 +42,54 @@ type session struct {
 	// Scopes: what a scoped API token (stt_, h_tokens.go) may reach; nil for
 	// cookie and mobile-device sessions, which are unrestricted.
 	Scopes []string `json:"scopes,omitempty"`
+	// RoleAt is when the role of a directory account was last recomputed from
+	// its groups (throttled, see refreshRole).
+	RoleAt time.Time `json:"roleAt,omitzero"`
+}
+
+// refreshRole keeps the role of a session in step with the account: a role
+// changed by an administrator applies at once, and a directory account's role
+// is recomputed from its current groups (at most once a minute), so removing
+// the account from the directory's admin group ends its admin rights without
+// waiting for the session to expire.
+func (s *Server) refreshRole(ss *session) {
+	var u *store.User
+	var dir store.Directory
+	s.store.Read(func(st *store.State) {
+		u = st.User(ss.User)
+		dir = st.Directory
+	})
+	if u == nil {
+		return
+	}
+	if u.Role != ss.Role {
+		ss.Role = u.Role
+		return
+	}
+	if u.Source != "" && dir.AdminGroup != "" && !dir.JoinedAt.IsZero() && time.Since(ss.RoleAt) > time.Minute {
+		ss.RoleAt = time.Now()
+		role := "user"
+		if directory.IsAdmin(dir, accounts.UserGroups(ss.User)) {
+			role = "admin"
+		}
+		ss.Role = role
+	}
+}
+
+// bearerGate is the two-factor gate of the web sessions (authenticate), applied
+// to bearer requests too: an API or device token of an administrator must not
+// bypass a required second factor. Returns true when the request may proceed.
+func (s *Server) bearerGate(w http.ResponseWriter, r *http.Request, ss *session) bool {
+	var setup bool
+	s.store.Read(func(st *store.State) {
+		u := st.User(ss.User)
+		setup = u != nil && !u.Disabled && setupOnly(st, u, time.Now(), ss.MFA)
+	})
+	if setup && !gate.SetupAllowed(r.Pattern) {
+		writeJSON(w, http.StatusForbidden, map[string]any{"error": errSetupFirst, "twoFactorSetup": true})
+		return false
+	}
+	return true
 }
 
 // sessions are keyed by the SHA-256 of the cookie token and persisted to disk
@@ -176,10 +226,10 @@ func (s *sessions) list(current string) []sessionView {
 }
 
 // dropOtherUser ends every web session of user except except (the SHA-256 of
-// its token); it returns how many were ended.
+// its token); it returns how many were ended. The single sign-on app sessions
+// of the user end too (a password change must end them like a full drop).
 func (s *sessions) dropOtherUser(user, except string) int {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	n := 0
 	for k, v := range s.m {
 		if v.User == user && k != except {
@@ -189,6 +239,10 @@ func (s *sessions) dropOtherUser(user, except string) int {
 	}
 	if n > 0 {
 		s.saveLocked()
+	}
+	s.mu.Unlock()
+	if n > 0 && s.onDrop != nil {
+		s.onDrop(user)
 	}
 	return n
 }
@@ -355,6 +409,9 @@ func (s *Server) authenticate(next http.Handler, adminOnly bool) http.Handler {
 			writeErr(w, errUnauthorized)
 			return
 		}
+		// The role of the session follows the account (demotion at once,
+		// directory group change within a minute).
+		s.refreshRole(ss)
 		if adminOnly && ss.Role != "admin" {
 			writeErr(w, errForbidden)
 			return

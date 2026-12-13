@@ -4372,5 +4372,7 @@
  "groupe {0} créé": "gruppo {0} creato",
  "groupe {0} : {1}": "gruppo {0}: {1}",
  "partage {0} créé dans {1}": "condivisione {0} creata in {1}",
- "partage {0} : {1}": "condivisione {0}: {1}"
+ "partage {0} : {1}": "condivisione {0}: {1}",
+ "Configuration déjà en cours": "Configurazione già in corso",
+ "Ce nom est déjà utilisé par un compte système": "Questo nome è già usato da un account di sistema"
 }

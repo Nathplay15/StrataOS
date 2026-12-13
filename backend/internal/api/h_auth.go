@@ -111,15 +111,46 @@ type meResp struct {
 	UI *uiInfo `json:"ui,omitempty"`
 }
 
+// Test hooks for the first-run setup: the tests never create real system
+// accounts.
+var (
+	linuxUserExists = accounts.LinuxUserExists
+	setPassword     = accounts.SetPassword
+	setupCreate     = accounts.CreateStrict
+	setupDelete     = func(name string) error { return accounts.Delete(name, true) }
+	setupGrantSudo  = func(name string) error {
+		// The first administrator also gets sudo: on systems installed from
+		// the StrataOS ISO, root has no password and this account is the
+		// console/SSH way in. (sudo is a reserved group that StrataOS never
+		// lets users pick.)
+		if _, err := user.LookupGroup("sudo"); err != nil {
+			return nil
+		}
+		_, err := sys.Run("usermod", "-a", "-G", "sudo", "--", name)
+		return err
+	}
+	setupGrantDocker = func(s *Server, name string) error { return s.addToDockerGroup(name) }
+)
+
 func (s *Server) authRoutes() {
 	s.public("GET /api/setup", func(r *http.Request) (any, error) {
 		host, _ := hostname()
 		return map[string]any{"needed": s.setupNeeded(), "hostname": host, "version": s.version}, nil
 	})
 
-	// First-run wizard: creates the initial administrator.
+	// First-run wizard: creates the initial administrator. The setup is
+	// reserved atomically BEFORE any system change (State.SetupClaim), so
+	// two concurrent first setups cannot both create a system account: the
+	// loser gets 409 here and changes nothing. A pre-existing Linux account
+	// of the same name is refused (no adoption, no password reset), and any
+	// failure after the reservation rolls the account back completely.
 	s.mux.Handle("POST /api/setup", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, maxAuthBody)
+		ip := clientIP(r)
+		if !s.limiter.attempt(ip) {
+			writeErr(w, &Error{Status: http.StatusTooManyRequests, Msg: "too many failed attempts, try again in a few minutes"})
+			return
+		}
 		var req struct {
 			Username string `json:"username"`
 			Password string `json:"password"`
@@ -143,21 +174,43 @@ func (s *Server) authRoutes() {
 			writeErr(w, badErr(err))
 			return
 		}
-		if err := accounts.Create(req.Username, req.FullName, req.Password, nil, true); err != nil {
+		// Atomic reservation of the setup, before touching the system.
+		err := s.store.Update(func(st *store.State) error {
+			if len(st.Users) > 0 {
+				return &Error{Status: http.StatusConflict, Msg: "setup already completed"}
+			}
+			if st.SetupClaim.Live(time.Now()) {
+				return &Error{Status: http.StatusConflict, Msg: "setup already in progress"}
+			}
+			if linuxUserExists(req.Username) {
+				return &Error{Status: http.StatusConflict, Msg: "this name is already used by a system account"}
+			}
+			st.SetupClaim = &store.SetupClaim{At: time.Now(), By: ip}
+			return nil
+		})
+		if err != nil {
 			writeErr(w, err)
 			return
 		}
-		// The first administrator also gets sudo: on systems installed from the StrataOS
-		// ISO, root has no password and this account is the console/SSH way in.
-		// (sudo is a reserved group that StrataOS never lets users pick.)
-		if _, err := user.LookupGroup("sudo"); err == nil {
-			if _, err := sys.Run("usermod", "-a", "-G", "sudo", "--", req.Username); err != nil {
-				slog.Warn("add first admin to sudo", "err", err)
-			}
+		// From here on, every failure rolls the system account back and
+		// clears the reservation: no half-created account can remain.
+		rollback := func(cause error) {
+			_ = setupDelete(req.Username)
+			_ = s.store.Update(func(st *store.State) error { st.SetupClaim = nil; return nil })
+			slog.Warn("setup rolled back", "user", req.Username, "err", cause)
 		}
-		_ = s.addToDockerGroup(req.Username)
+		if err := setupCreate(req.Username, req.FullName, req.Password, nil, true); err != nil {
+			rollback(err)
+			writeErr(w, err)
+			return
+		}
+		if err := setupGrantSudo(req.Username); err != nil {
+			slog.Warn("add first admin to sudo", "err", err)
+		}
+		_ = setupGrantDocker(s, req.Username)
 		hash, err := hashPassword(req.Password)
 		if err != nil {
+			rollback(err)
 			writeErr(w, err)
 			return
 		}
@@ -174,10 +227,12 @@ func (s *Server) authRoutes() {
 			st.UI.Level = store.UILevelSimple
 			// …with the getting-started list on the Overview (h_start.go).
 			st.UI.Start = "show"
+			st.SetupClaim = nil
 			newNASDefaults(st)
 			return nil
 		})
 		if err != nil {
+			rollback(err)
 			writeErr(w, err)
 			return
 		}
@@ -394,6 +449,11 @@ func (s *Server) authRoutes() {
 		if err := s.changePassword(name, req.New); err != nil {
 			return nil, err
 		}
+		// A password change ends the account's other sessions (a stolen
+		// session must not survive it); only the current one stays.
+		if c, cerr := r.Cookie(cookieName); cerr == nil {
+			s.sessions.dropOtherUser(name, key(c.Value))
+		}
 		s.audit(r, "auth", "Changed own password")
 		return nil, nil
 	})
@@ -430,7 +490,7 @@ func (s *Server) changePassword(name, pw string) error {
 	}
 	// After a system restore point, accounts created later exist in StrataOS
 	// but not in the system: setting the password recreates them.
-	if !accounts.LinuxUserExists(name) {
+	if !linuxUserExists(name) {
 		var u store.User
 		s.store.Read(func(st *store.State) {
 			if x := st.User(name); x != nil {
@@ -444,7 +504,7 @@ func (s *Server) changePassword(name, pw string) error {
 			s.store.Log("info", "users", name, "System account recreated")
 		}
 	}
-	if err := accounts.SetPassword(name, pw); err != nil {
+	if err := setPassword(name, pw); err != nil {
 		return err
 	}
 	h, err := hashPassword(pw)
