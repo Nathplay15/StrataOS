@@ -13,8 +13,11 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
+
+	"strataos/internal/plainerr"
 )
 
 // fakeELF is the smallest ELF header of a 64-bit shared object for machine.
@@ -61,7 +64,7 @@ func update(codebase, name, hash string, size int) string {
 
 func TestParseUpdate(t *testing.T) {
 	h := strings.Repeat("ab", 32)
-	r, err := ParseUpdate([]byte(update("https://dl.google.com/release2/chrome_component/abc_4.10.3112.0/", "cdm.crx3", h, 21970001)))
+	r, err := ParseUpdate([]byte(update("https://dl.google.com/release2/chrome_component/abc_4.10.3112.0/", "cdm.crx3", h, 21970001)), "156.0.8078.149")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,13 +81,13 @@ func TestParseUpdate(t *testing.T) {
 		"http only":       strings.Replace(update("http://dl.google.com/x/", "cdm.crx3", h, 10), "https", "http", 1),
 		"no crx3 package": update("https://dl.google.com/x/", "cdm.zip", h, 10),
 	} {
-		if _, err := ParseUpdate([]byte(body)); err == nil {
+		if _, err := ParseUpdate([]byte(body), "156.0.8078.149"); err == nil {
 			t.Errorf("%s: accepted", name)
 		}
 	}
 	// Several packages listed: the CRX3 one is chosen.
 	multi := `)]}'{"response":{"protocol":"3.1","app":[{"appid":"` + AppID + `","status":"ok","updatecheck":{"status":"ok","urls":{"url":[{"codebase":"https://dl.google.com/x/"}]},"manifest":{"version":"4.10.3112.0","packages":{"package":[{"name":"notes.txt","hash_sha256":"` + h + `","size":10},{"name":"cdm.crx3","hash_sha256":"` + h + `","size":21970001}]}}}}]}}`
-	r2, err := ParseUpdate([]byte(multi))
+	r2, err := ParseUpdate([]byte(multi), "156.0.8078.149")
 	if err != nil || r2.URL != "https://dl.google.com/x/cdm.crx3" {
 		t.Errorf("multi-package: %v %+v", err, r2)
 	}
@@ -92,7 +95,7 @@ func TestParseUpdate(t *testing.T) {
 	oldPV := ProdVersion
 	ProdVersion = func() string { return "140.0.0.0" }
 	defer func() { ProdVersion = oldPV }()
-	if _, err := ParseUpdate([]byte(`)]}'{"response":{"app":[{"appid":"` + AppID + `","updatecheck":{"status":"noupdate"}}]}}`)); err == nil ||
+	if _, err := ParseUpdate([]byte(`)]}'{"response":{"app":[{"appid":"`+AppID+`","updatecheck":{"status":"noupdate"}}]}}`), "156.0.8078.149"); err == nil ||
 		!strings.Contains(err.Error(), "no Widevine for this browser version") {
 		t.Errorf("noupdate: %v", err)
 	}
@@ -337,4 +340,56 @@ func TestProdVersionDetection(t *testing.T) {
 			}
 		}
 	})
+}
+
+// A browser build newer than any release Google knows gets "noupdate" for
+// its own prodversion: Query then retries with the current stable Chrome
+// version from the Omaha proxy, for which Google always has a Widevine.
+func TestQueryFallsBackToStable(t *testing.T) {
+	oldPV := ProdVersion
+	ProdVersion = func() string { return "156.0.8078.149" } // newer than any release
+	t.Cleanup(func() { ProdVersion = oldPV })
+	oldOmaha := OmahaURL
+	t.Cleanup(func() { OmahaURL = oldOmaha })
+
+	var prods []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		m := regexp.MustCompile(`"prodversion":"([^"]+)"`).FindSubmatch(b)
+		prods = append(prods, string(m[1]))
+		if strings.Contains(string(b), "156.0.8078.149") {
+			fmt.Fprint(w, `)]}'{"response":{"app":[{"appid":"`+AppID+`","updatecheck":{"status":"noupdate"}}]}}`)
+			return
+		}
+		fmt.Fprint(w, update("http://"+r.Host+"/dl/", "cdm.crx3", strings.Repeat("ab", 32), 10))
+	}))
+	defer srv.Close()
+	omaha := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, "144.0.7539.84\n")
+	}))
+	defer omaha.Close()
+	OmahaURL = omaha.URL
+
+	rel, err := Query(t.Context(), srv.Client(), srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rel.Version != "4.10.3112.0" {
+		t.Errorf("release: %+v", rel)
+	}
+	if len(prods) != 2 || prods[0] != "156.0.8078.149" || prods[1] != "144.0.7539.84" {
+		t.Errorf("prodversions sent: %v", prods)
+	}
+
+	// If the proxy is unreachable, the original noupdate error is kept.
+	OmahaURL = "http://127.0.0.1:9/"
+	prods = nil
+	_, err = Query(t.Context(), srv.Client(), srv.URL)
+	var pe *plainerr.Error
+	if !errors.As(err, &pe) || pe.Code != "noupdate" || !strings.Contains(pe.Detail, "156.0.8078.149") {
+		t.Errorf("fallback failed, want original noupdate: %v", err)
+	}
+	if len(prods) != 1 {
+		t.Errorf("only the first query should have run: %v", prods)
+	}
 }

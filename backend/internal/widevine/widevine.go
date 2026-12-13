@@ -111,6 +111,10 @@ var ProdVersion = func() string {
 var (
 	// UpdateURL is Google's component update service.
 	UpdateURL = "https://update.googleapis.com/service/update2/json"
+	// OmahaURL names the current stable Chrome version (plain text), used
+	// when the kiosk browser's own version is unknown to the component
+	// service (a build newer than the latest release gets "noupdate").
+	OmahaURL = "https://omahaproxy.appspot.com/linux?channel=stable"
 	// Dir holds the installed CDM (readable by the kiosk account).
 	Dir = "/usr/local/lib/strata/widevine"
 	// ChromiumDir is where Debian's Chromium looks for a bundled CDM.
@@ -171,10 +175,61 @@ type Release struct {
 	Size    int64
 }
 
+// StableProdVersion reads the current stable Chrome version from the Omaha
+// proxy (a plain-text answer), for the fallback below.
+func StableProdVersion(ctx context.Context, client *http.Client) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, 15*time.Second) // best effort, short
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, OmahaURL, nil)
+	if err != nil {
+		return "", err
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		return "", offline(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("the version proxy answered %d", resp.StatusCode)
+	}
+	b, err := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+	if err != nil {
+		return "", offline(err)
+	}
+	v := versionFromOutput(string(b))
+	if v == "" || !versionRe.MatchString(v) {
+		return "", errors.New("unexpected answer from the version proxy")
+	}
+	return v, nil
+}
+
 // Query asks the update service for the current CDM of arch (amd64 only).
+// It first sends the kiosk browser's own version as prodversion. When Google
+// answers "noupdate" for it — a build newer (or older) than any release its
+// server knows, which is exactly the case for a recent distro Chromium — it
+// asks again with the current stable Chrome version: Google always has a
+// Widevine component for that one, and a CDM loads in any newer browser.
 func Query(ctx context.Context, client *http.Client, endpoint string) (*Release, error) {
+	prod := ProdVersion()
+	rel, err := queryProd(ctx, client, endpoint, prod)
+	if err == nil {
+		return rel, nil
+	}
+	var pe *plainerr.Error
+	if !errors.As(err, &pe) || pe.Code != "noupdate" {
+		return nil, err
+	}
+	stable, serr := StableProdVersion(ctx, client)
+	if serr != nil || stable == "" || stable == prod {
+		return nil, err // keep the original noupdate error
+	}
+	return queryProd(ctx, client, endpoint, stable)
+}
+
+// queryProd is one updatecheck with the given prodversion.
+func queryProd(ctx context.Context, client *http.Client, endpoint, prod string) (*Release, error) {
 	body := `{"request":{"@os":"linux","@updater":"chromium","acceptformat":"crx3","app":[{"appid":"` + AppID + `","updatecheck":{}}],` +
-		`"arch":"x64","os":{"arch":"x86_64","platform":"Linux"},"prodversion":"` + ProdVersion() + `","protocol":"3.1"}}`
+		`"arch":"x64","os":{"arch":"x86_64","platform":"Linux"},"prodversion":"` + prod + `","protocol":"3.1"}}`
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, strings.NewReader(body))
 	if err != nil {
 		return nil, err
@@ -192,12 +247,13 @@ func Query(ctx context.Context, client *http.Client, endpoint string) (*Release,
 	if err != nil {
 		return nil, offline(err)
 	}
-	return ParseUpdate(b)
+	return ParseUpdate(b, prod)
 }
 
 // ParseUpdate reads the answer of the update service (JSON after the
-// ")]}'" guard line).
-func ParseUpdate(b []byte) (*Release, error) {
+// ")]}'" guard line); prod is the prodversion that was sent, named in the
+// "noupdate" detail.
+func ParseUpdate(b []byte, prod string) (*Release, error) {
 	b = bytes.TrimPrefix(bytes.TrimSpace(b), []byte(")]}'"))
 	var r struct {
 		Response struct {
@@ -237,7 +293,7 @@ func ParseUpdate(b []byte) (*Release, error) {
 	if uc.Status == "noupdate" {
 		return nil, plainerr.New("noupdate",
 			"Google's update service has no Widevine for this browser version; update the kiosk browser",
-			fmt.Sprintf("updatecheck status noupdate, prodversion %s", ProdVersion()))
+			fmt.Sprintf("updatecheck status noupdate, prodversion %s", prod))
 	}
 	if uc.Status != "ok" || !versionRe.MatchString(uc.Manifest.Version) {
 		return nil, bad
