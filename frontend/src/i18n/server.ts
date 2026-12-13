@@ -4470,4 +4470,5 @@ export const serverTexts: [string, string][] = [
   ["identifiant de membre en double", "duplicate member ID"],
   ["l'expéditeur ne figure pas dans la liste des membres", "the sender is not in the member list"],
   ["adresse de pair invalide", "invalid peer address"],
+  ["Sauvegarde du système écrite dans {0} ({1}), empreinte de la clé de signature {2}", "System backup written to {0} ({1}), signing key fingerprint {2}"],
 ];

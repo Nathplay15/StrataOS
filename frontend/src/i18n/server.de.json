@@ -4381,5 +4381,6 @@
  "liste de membres invalide": "ungültige Mitgliederliste",
  "identifiant de membre en double": "doppelte Mitglieds-ID",
  "l'expéditeur ne figure pas dans la liste des membres": "der Absender ist nicht in der Mitgliederliste",
- "adresse de pair invalide": "ungültige Peer-Adresse"
+ "adresse de pair invalide": "ungültige Peer-Adresse",
+ "Sauvegarde du système écrite dans {0} ({1}), empreinte de la clé de signature {2}": "System-Backup nach {0} geschrieben ({1}), Fingerabdruck des Signaturschlüssels {2}"
 }
