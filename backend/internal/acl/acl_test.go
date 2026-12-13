@@ -171,7 +171,7 @@ func TestReadAllowedCache(t *testing.T) {
 		t.Error("root rel allowed for bob (other::r-x)")
 	}
 	// Closing the root by ACL closes everything under it, alice included.
-	acls[dir] = "# file: " + dir + "\nuser::rwx\ngroup::rwx\nmask::rwx\nother::---\n"
+	acls[dir] = "# file: " + dir + "\nuser::rwx\nuser:alice:---\ngroup::rwx\nmask::rwx\nother::---\n"
 	if ReadAllowed(dir, "sub/doc.txt", 1001, 1001, "alice", nil) {
 		t.Error("alice read through a root closed by ACL")
 	}
