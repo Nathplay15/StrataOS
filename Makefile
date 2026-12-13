@@ -24,7 +24,7 @@ backend:
 build: frontend backend
 
 deb: build
-	ARCH=$(ARCH) REPO_URL=$(REPO_URL) ./packaging/build-deb.sh
+	ARCH=$(ARCH) REPO_URL=$(REPO_URL) bash ./packaging/build-deb.sh
 
 # Installer ISO (Debian 13 netinst + automated StrataOS installation), built with Docker.
 iso: deb
