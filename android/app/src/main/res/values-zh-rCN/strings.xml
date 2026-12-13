@@ -37,6 +37,7 @@
     <string name="err_qr_fingerprint">证书与二维码不一致（收到 %1$s）。配对已中止。</string>
     <string name="pair_confirm_title">要与此 NAS 配对吗？</string>
     <string name="pair_confirm_text">地址：%1$s\n证书指纹：%2$s\n\n一次性配对码将发送到此 NAS。请只与您信任的 NAS 配对。</string>
+    <string name="pair_confirm_user">账户：%1$s</string>
     <string name="pair_confirm_http">警告：此地址使用明文 HTTP —— 配对码将在网络上未加密传输。</string>
     <string name="pair_confirm_ok">配对</string>
     <string name="retry">重试</string>

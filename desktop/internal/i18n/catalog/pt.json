@@ -48,6 +48,7 @@
   "err.local.absolute": "Escolha o caminho completo de uma pasta local.",
   "err.local.appdir": "Esta pasta contém as configurações do app: escolha outra.",
   "err.local.notdir": "Este caminho é um arquivo, não uma pasta.",
+  "err.local.symlink": "Esta pasta é um link simbólico: escolha a pasta real.",
   "err.local.overlap": "Esta pasta se sobrepõe a uma pasta já sincronizada: {0}",
   "err.notpaired": "Pareie primeiro este computador com o NAS.",
   "err.remote.choose": "Escolha uma pasta do NAS.",

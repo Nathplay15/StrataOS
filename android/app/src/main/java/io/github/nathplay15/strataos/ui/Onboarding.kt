@@ -126,18 +126,33 @@ fun Onboarding(initialLink: PairLink?, onLinkUsed: () -> Unit, onDone: () -> Uni
         onDone()
     }
 
+    // The pending pairing link, kept in saveable state so a rotation while
+    // the confirmation dialog is up does not lose the one-time code.
+    var pendingUrl by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    var pendingFp by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    var pendingCode by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    var pendingUser by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    val pendingPair = if (pendingCode.isEmpty()) null else PairLink(pendingUrl, pendingFp, pendingCode, pendingUser)
+    fun setPending(l: PairLink?) {
+        pendingUrl = l?.url ?: ""; pendingFp = l?.fingerprint ?: ""
+        pendingCode = l?.code ?: ""; pendingUser = l?.user ?: ""
+    }
+
     // QR code: the address, the fingerprint and a one-time code; no password typed.
-    fun pairWith(l: PairLink) {
+    // trusted is set when the user just accepted the certificate in the trust
+    // dialog: the code is then sent without probing again (it was kept, above).
+    fun pairWith(l: PairLink, trusted: Target? = null) {
         error = null
         busy = true
         scope.launch {
             try {
-                var fp = l.fingerprint
-                if (l.url.startsWith("https://")) {
+                var fp = trusted?.fingerprint ?: l.fingerprint
+                if (trusted == null && l.url.startsWith("https://")) {
                     val (h, p) = hostPort(l.url)
                     val info = withContext(Dispatchers.IO) { CertProbe.probe(h, p) }
                     if (fp.isNotEmpty() && info.fingerprint != fp) {
                         error = appRes.getString(R.string.err_qr_fingerprint, info.fingerprint)
+                        setPending(null)
                         return@launch
                     }
                     if (fp.isEmpty()) {
@@ -145,10 +160,11 @@ fun Onboarding(initialLink: PairLink?, onLinkUsed: () -> Unit, onDone: () -> Uni
                         fp = info.fingerprint
                     }
                 }
-                val t = Target(l.url, fp, false)
+                val t = trusted ?: Target(l.url, fp, false)
                 val r = withContext(Dispatchers.IO) {
-                    Api(t.url, Graph.client(ServerConfig(t.url, t.fingerprint)), null).pairWithCode(l.code, Graph.deviceModel, Graph.deviceModel, BuildConfig.VERSION_NAME)
+                    Api(t.url, Graph.client(ServerConfig(t.url, t.fingerprint, t.caOnly)), null).pairWithCode(l.code, Graph.deviceModel, Graph.deviceModel, BuildConfig.VERSION_NAME)
                 }
+                setPending(null)
                 finish(t, r)
             } catch (e: Exception) {
                 error = errorText(ctx, e)
@@ -161,23 +177,40 @@ fun Onboarding(initialLink: PairLink?, onLinkUsed: () -> Unit, onDone: () -> Uni
     // A pairing link (opened from outside the app, or a QR code) is never
     // acted on silently: the address and the certificate fingerprint are
     // shown for confirmation first (and plain HTTP is called out).
-    var pendingPair by remember { mutableStateOf<PairLink?>(null) }
     var intro by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(initialLink == null) }
-    LaunchedEffect(initialLink) { initialLink?.let { intro = false; pendingPair = it; onLinkUsed() } }
+    LaunchedEffect(initialLink) { initialLink?.let { intro = false; setPending(it); onLinkUsed() } }
+
+    // A link without fingerprint: probe the real one so the confirmation
+    // shows what will actually be trusted, before the code is sent.
+    var probedFp by remember { mutableStateOf<Pair<String, String>?>(null) }
+    LaunchedEffect(pendingCode, pendingUrl) {
+        val l = pendingPair
+        if (l != null && l.fingerprint.isEmpty() && l.url.startsWith("https://")) {
+            probedFp = runCatching {
+                val (h, port) = hostPort(l.url)
+                l.url to withContext(Dispatchers.IO) { CertProbe.probe(h, port).fingerprint }
+            }.getOrNull()
+        }
+    }
 
     val scan = androidx.activity.compose.rememberLauncherForActivityResult(ScanContract()) { res ->
         val l = res.contents?.let { parsePairLink(it) }
         if (res.contents != null && l == null) error = appRes.getString(R.string.err_qr_invalid)
-        if (l != null) pendingPair = l
+        if (l != null) setPending(l)
     }
 
-    pendingPair?.let { l ->
+    pendingPair?.takeIf { !busy }?.let { l ->
+        val shownFp = l.fingerprint.ifEmpty { probedFp?.takeIf { it.first == l.url }?.second ?: "…" }
         AlertDialog(
-            onDismissRequest = { pendingPair = null },
+            onDismissRequest = { setPending(null) },
             title = { Text(stringResource(R.string.pair_confirm_title)) },
             text = {
                 Column {
-                    Text(stringResource(R.string.pair_confirm_text, l.url, if (l.fingerprint.isEmpty()) "—" else l.fingerprint.take(16) + "…"))
+                    Text(stringResource(R.string.pair_confirm_text, l.url, shownFp), fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+                    if (l.user.isNotEmpty()) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(stringResource(R.string.pair_confirm_user, l.user))
+                    }
                     if (l.url.startsWith("http://")) {
                         Spacer(Modifier.height(8.dp))
                         Text(stringResource(R.string.pair_confirm_http), color = MaterialTheme.colorScheme.error)
@@ -185,9 +218,14 @@ fun Onboarding(initialLink: PairLink?, onLinkUsed: () -> Unit, onDone: () -> Uni
                 }
             },
             confirmButton = {
-                TextButton(onClick = { pendingPair = null; pairWith(l) }) { Text(stringResource(R.string.pair_confirm_ok)) }
+                // The pending link is cleared by pairWith on success (or a
+                // fingerprint mismatch); it survives the trust dialog.
+                TextButton(
+                    onClick = { pairWith(l) },
+                    enabled = !l.url.startsWith("https://") || l.fingerprint.isNotEmpty() || probedFp?.first == l.url,
+                ) { Text(stringResource(R.string.pair_confirm_ok)) }
             },
-            dismissButton = { TextButton(onClick = { pendingPair = null }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { TextButton(onClick = { setPending(null) }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 
@@ -242,7 +280,12 @@ fun Onboarding(initialLink: PairLink?, onLinkUsed: () -> Unit, onDone: () -> Uni
     }
 
     cert?.let { (url, info) ->
-        TrustDialog(info, onTrust = { caOnly -> cert = null; target = Target(url, if (caOnly) "" else info.fingerprint, caOnly) }, onCancel = { cert = null })
+        TrustDialog(info, onTrust = { caOnly ->
+            cert = null
+            val t = Target(url, if (caOnly) "" else info.fingerprint, caOnly)
+            val l = pendingPair
+            if (l != null && l.url == url) pairWith(l, t) else target = t
+        }, onCancel = { cert = null; setPending(null) })
     }
 }
 

@@ -37,6 +37,7 @@
     <string name="err_qr_fingerprint">Il certificato non corrisponde al codice QR (ricevuto %1$s). Abbinamento interrotto.</string>
     <string name="pair_confirm_title">Associare a questo NAS?</string>
     <string name="pair_confirm_text">Indirizzo: %1$s\nImpronta del certificato: %2$s\n\nUn codice di accoppiamento usa e getta viene inviato a questo NAS. Associa solo NAS attendibili.</string>
+    <string name="pair_confirm_user">Account: %1$s</string>
     <string name="pair_confirm_http">Attenzione: questo indirizzo usa HTTP in chiaro — il codice di accoppiamento viaggerà non cifrato in rete.</string>
     <string name="pair_confirm_ok">Associa</string>
     <string name="retry">Riprova</string>

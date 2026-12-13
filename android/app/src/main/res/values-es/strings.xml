@@ -37,6 +37,7 @@
     <string name="err_qr_fingerprint">El certificado no coincide con el código QR (recibido: %1$s). Emparejamiento detenido.</string>
     <string name="pair_confirm_title">¿Vincular con este NAS?</string>
     <string name="pair_confirm_text">Dirección: %1$s\nHuella del certificado: %2$s\n\nSe envía un código de emparejamiento de un solo uso a este NAS. Vincule solo con un NAS de confianza.</string>
+    <string name="pair_confirm_user">Cuenta: %1$s</string>
     <string name="pair_confirm_http">Aviso: esta dirección usa HTTP sin cifrar — el código de emparejamiento viajará sin cifrar por la red.</string>
     <string name="pair_confirm_ok">Vincular</string>
     <string name="retry">Reintentar</string>

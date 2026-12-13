@@ -37,6 +37,7 @@
     <string name="err_qr_fingerprint">Het certificaat komt niet overeen met de QR-code (ontvangen: %1$s). Koppelen gestopt.</string>
     <string name="pair_confirm_title">Koppelen met deze NAS?</string>
     <string name="pair_confirm_text">Adres: %1$s\nVingerafdruk van het certificaat: %2$s\n\nEr wordt een eenmalige koppelcode naar deze NAS gestuurd. Koppel alleen met een NAS die u vertrouwt.</string>
+    <string name="pair_confirm_user">Account: %1$s</string>
     <string name="pair_confirm_http">Waarschuwing: dit adres gebruikt plain HTTP — de koppelcode reist ongecodeerd over het netwerk.</string>
     <string name="pair_confirm_ok">Koppelen</string>
     <string name="retry">Opnieuw proberen</string>

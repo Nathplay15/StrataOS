@@ -48,6 +48,7 @@
   "err.local.absolute": "Geben Sie den vollständigen Pfad eines lokalen Ordners an.",
   "err.local.appdir": "Dieser Ordner enthält die Einstellungen der App: Wählen Sie einen anderen.",
   "err.local.notdir": "Dieser Pfad ist eine Datei, kein Ordner.",
+  "err.local.symlink": "Dieser Ordner ist ein symbolischer Link: Wählen Sie den echten Ordner.",
   "err.local.overlap": "Dieser Ordner überschneidet sich mit einem bereits synchronisierten Ordner: {0}",
   "err.notpaired": "Koppeln Sie diesen Computer zuerst mit dem NAS.",
   "err.remote.choose": "Wählen Sie einen Ordner des NAS.",

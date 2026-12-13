@@ -35,15 +35,29 @@ struct Tray {
 struct TrayHolder(Mutex<Option<Tray>>);
 
 /// The path picked in the last save dialog (opened by `pick_save`): the
-/// only path `save_text`/`save_bytes` may write to, once. A path coming from
-/// the frontend is otherwise arbitrary (a compromised renderer could write
+/// only path `save_text`/`save_bytes` may write to, once, from the window
+/// that opened the dialog, and only briefly. A path coming from the
+/// frontend is otherwise arbitrary (a compromised renderer could write
 /// anywhere).
-static PENDING_SAVE: Mutex<Option<PathBuf>> = Mutex::new(None);
+struct PendingSave {
+    path: PathBuf,
+    window: String,
+    expires: std::time::Instant,
+}
+
+static PENDING_SAVE: Mutex<Option<PendingSave>> = Mutex::new(None);
+
+/// How long a picked path stays writable.
+const PENDING_SAVE_TTL: std::time::Duration = std::time::Duration::from_secs(120);
 
 /// Opens the save dialog (server side) and remembers the chosen path for one
-/// `save_text`/`save_bytes` call.
+/// `save_text`/`save_bytes` call from the same window.
 #[tauri::command]
-fn pick_save(app: AppHandle, default_path: String) -> Result<Option<String>, String> {
+fn pick_save(
+    app: AppHandle,
+    window: tauri::WebviewWindow,
+    default_path: String,
+) -> Result<Option<String>, String> {
     use tauri_plugin_dialog::DialogExt;
     let name = PathBuf::from(&default_path)
         .file_name()
@@ -51,17 +65,130 @@ fn pick_save(app: AppHandle, default_path: String) -> Result<Option<String>, Str
         .unwrap_or_else(|| "strataos".into());
     let picked = app.dialog().file().set_file_name(name).blocking_save_file();
     let out = picked.as_ref().map(|p| p.to_string());
-    *PENDING_SAVE.lock().unwrap() = picked.and_then(|p| p.into_path().ok());
+    *PENDING_SAVE.lock().unwrap() =
+        picked
+            .and_then(|p| p.into_path().ok())
+            .map(|path| PendingSave {
+                path,
+                window: window.label().to_string(),
+                expires: std::time::Instant::now() + PENDING_SAVE_TTL,
+            });
     Ok(out)
 }
 
+/// Whether a pending save may be used for this path from this window now.
+fn pending_save_usable(p: &PendingSave, path: &str, window: &str, now: std::time::Instant) -> bool {
+    p.path.as_os_str() == path && p.window == window && now < p.expires
+}
+
 /// Takes the pending save path: only the path of the last save dialog is
-/// accepted, and only once.
-fn take_pending_save(path: &str) -> Result<(), String> {
+/// accepted, only once, only from its window. A wrong path or window does
+/// not consume it (the legitimate save can still follow); an expired one
+/// is dropped.
+fn take_pending_save(path: &str, window: &str) -> Result<(), String> {
     let mut g = PENDING_SAVE.lock().unwrap();
-    match g.take() {
-        Some(p) if p.as_os_str() == path => Ok(()),
+    let now = std::time::Instant::now();
+    match g.as_ref() {
+        Some(p) if pending_save_usable(p, path, window, now) => {
+            *g = None;
+            Ok(())
+        }
+        Some(p) if now >= p.expires => {
+            *g = None;
+            Err("the save dialog choice has expired".into())
+        }
         _ => Err("the path was not chosen in a save dialog".into()),
+    }
+}
+
+/// Downloads a NAS file (a folder: as a ZIP) to a path chosen in a save
+/// dialog opened here, then asks the agent to write it there. The renderer
+/// never supplies the destination: through the agent route directly it
+/// could write anywhere on this computer. (The agent token itself is known
+/// to the renderer for its other calls; this keeps the destination choice
+/// in the shell, like `pick_save`.)
+#[tauri::command]
+fn download_to_computer(
+    app: AppHandle,
+    state: tauri::State<'_, Arc<AgentState>>,
+    account: String,
+    path: String,
+    name: String,
+    dir: bool,
+    size: u64,
+) -> Result<bool, String> {
+    use tauri_plugin_dialog::DialogExt;
+    if account.is_empty()
+        || !account
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    {
+        return Err("invalid account".into());
+    }
+    let default_name = if dir { format!("{name}.zip") } else { name };
+    let Some(dest) = app
+        .dialog()
+        .file()
+        .set_file_name(default_name)
+        .blocking_save_file()
+        .and_then(|p| p.into_path().ok())
+    else {
+        return Ok(false);
+    };
+    let info = state
+        .info
+        .lock()
+        .unwrap()
+        .clone()
+        .ok_or("the sync engine is not ready")?;
+    agent_download(&info, &account, &path, &dest, size)?;
+    Ok(true)
+}
+
+/// POSTs the download to the local agent (plain HTTP on 127.0.0.1).
+fn agent_download(
+    info: &AgentInfo,
+    account: &str,
+    path: &str,
+    dest: &std::path::Path,
+    size: u64,
+) -> Result<(), String> {
+    use std::io::{Read, Write};
+    let authority = info
+        .url
+        .strip_prefix("http://")
+        .ok_or("unexpected agent address")?;
+    let body = serde_json::json!({
+        "path": path,
+        "dest": dest.to_string_lossy(),
+        "size": size,
+    })
+    .to_string();
+    let req = format!(
+        "POST /v1/accounts/{account}/download HTTP/1.1\r\nHost: {authority}\r\nAuthorization: Bearer {}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        info.token,
+        body.len()
+    );
+    let mut stream = std::net::TcpStream::connect(authority).map_err(|e| e.to_string())?;
+    stream
+        .set_read_timeout(Some(std::time::Duration::from_secs(30)))
+        .map_err(|e| e.to_string())?;
+    stream
+        .write_all(req.as_bytes())
+        .map_err(|e| e.to_string())?;
+    let mut resp = String::new();
+    stream
+        .read_to_string(&mut resp)
+        .map_err(|e| e.to_string())?;
+    let status: u32 = resp
+        .split_whitespace()
+        .nth(1)
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(0);
+    if (200..300).contains(&status) {
+        Ok(())
+    } else {
+        Err(format!("the sync engine refused the download ({status})"))
     }
 }
 
@@ -354,16 +481,16 @@ fn integration_set(on: bool, labels: integration::Labels) -> Result<(), String> 
 /// Writes a text chosen by the user to the file chosen in the save dialog
 /// opened by `pick_save` (recovery keys).
 #[tauri::command]
-fn save_text(path: String, text: String) -> Result<(), String> {
-    take_pending_save(&path)?;
+fn save_text(window: tauri::WebviewWindow, path: String, text: String) -> Result<(), String> {
+    take_pending_save(&path, window.label())?;
     std::fs::write(&path, text).map_err(|e| e.to_string())
 }
 
 /// Writes a file fetched by the window (an earlier version of a NAS file)
 /// to the path chosen in the save dialog opened by `pick_save`.
 #[tauri::command]
-fn save_bytes(path: String, data: Vec<u8>) -> Result<(), String> {
-    take_pending_save(&path)?;
+fn save_bytes(window: tauri::WebviewWindow, path: String, data: Vec<u8>) -> Result<(), String> {
+    take_pending_save(&path, window.label())?;
     std::fs::write(&path, data).map_err(|e| e.to_string())
 }
 
@@ -455,6 +582,7 @@ pub fn run() {
             ondemand_register,
             ondemand_unregister,
             pick_save,
+            download_to_computer,
             save_text,
             save_bytes,
             show_assistant,
@@ -529,4 +657,28 @@ pub fn run() {
         RunEvent::Reopen { .. } => show_main(handle),
         _ => {}
     });
+}
+
+#[cfg(test)]
+mod pending_save_tests {
+    use super::*;
+
+    #[test]
+    fn usable_only_for_its_path_window_and_ttl() {
+        let now = std::time::Instant::now();
+        let p = PendingSave {
+            path: PathBuf::from("/tmp/recovery.txt"),
+            window: "main".into(),
+            expires: now + PENDING_SAVE_TTL,
+        };
+        assert!(pending_save_usable(&p, "/tmp/recovery.txt", "main", now));
+        assert!(!pending_save_usable(&p, "/tmp/other.txt", "main", now));
+        assert!(!pending_save_usable(&p, "/tmp/recovery.txt", "web-1", now));
+        assert!(!pending_save_usable(
+            &p,
+            "/tmp/recovery.txt",
+            "main",
+            now + PENDING_SAVE_TTL + std::time::Duration::from_secs(1)
+        ));
+    }
 }
