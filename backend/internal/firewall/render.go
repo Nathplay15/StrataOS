@@ -35,6 +35,12 @@ type Env struct {
 	WebPorts []int              // web interface (and SSH): never closed to the LAN
 	Peers    []string           // other NAS (cluster, VXLAN): always let in
 	VNets    []VNet
+	// APSubnet is the subnet of the WiFi access point when it is a guest
+	// hotspot (isolated): those clients must not reach the NAS itself.
+	APSubnet string
+	// APPortal: the guest hotspot runs the captive portal, so its clients may
+	// reach the web ports of the NAS (and DNS/DHCP) — nothing else.
+	APPortal bool
 }
 
 // Ruleset is the rendered firewall: each table is empty when it has
@@ -483,8 +489,14 @@ func (r *renderer) bridge(c Config, env Env) string {
 const guestHead = "\t\tether type arp accept\n\t\tct state established,related accept\n\t\tmeta protocol { ip, ip6 } ct state invalid drop\n"
 
 // Internal bridges of guests: their traffic to the NAS is the business of
-// each guest's firewall and of the virtual networks' isolation.
-var guestBridges = []string{"lxcbr*", "virbr*", "docker*", "br-*", "vn*"}
+// each guest's firewall and of the virtual networks' isolation. VMs (virbr)
+// and virtual networks (vn) keep the broad accept: they are defined by the
+// administrator and have their own chains. Container and app bridges
+// (lxcbr, docker, br-) only get DNS and the web ports of the NAS: a
+// compromised app must not reach the other ports of the NAS (SSH, SMB, a
+// custom admin port) even when the policy is drop.
+var guestBridges = []string{"virbr*", "vn*"}
+var containerBridges = []string{"lxcbr*", "docker*", "br-*"}
 
 // host renders the firewall of the NAS (incoming traffic).
 func (r *renderer) host(c Config, env Env) string {
@@ -500,15 +512,33 @@ func (r *renderer) host(c Config, env Env) string {
 	set(&b, "peers6", true, p6)
 	b.WriteString("\tchain input {\n\t\ttype filter hook input priority filter + 5; policy accept;\n")
 	b.WriteString("\t\tiif \"lo\" accept\n\t\tct state established,related accept\n\t\tct state invalid drop\n")
-	for _, g := range guestBridges {
-		fmt.Fprintf(&b, "\t\tiifname %q accept\n", g)
-	}
 	// Anti-lockout: the web interface and SSH from the local network.
 	var web []string
 	for _, p := range env.WebPorts {
 		if p > 0 && p < 65536 && !slices.Contains(web, strconv.Itoa(p)) {
 			web = append(web, strconv.Itoa(p))
 		}
+	}
+	for _, g := range guestBridges {
+		fmt.Fprintf(&b, "\t\tiifname %q accept\n", g)
+	}
+	for _, g := range containerBridges {
+		if len(web) > 0 {
+			fmt.Fprintf(&b, "\t\tiifname %q tcp dport { %s } accept\n", g, strings.Join(web, ", "))
+		}
+		fmt.Fprintf(&b, "\t\tiifname %q udp dport 53 accept\n\t\tiifname %q tcp dport 53 accept\n", g, g)
+		fmt.Fprintf(&b, "\t\tiifname %q drop\n", g)
+	}
+	// A guest WiFi hotspot is isolated: its clients never reach the NAS
+	// itself (except the captive portal's web ports and DNS/DHCP).
+	if env.APSubnet != "" {
+		if env.APPortal && len(web) > 0 {
+			fmt.Fprintf(&b, "\t\tip saddr %s tcp dport { %s } accept\n", env.APSubnet, strings.Join(web, ", "))
+			fmt.Fprintf(&b, "\t\tip saddr %s udp dport { 53, 67 } accept\n", env.APSubnet)
+		} else {
+			fmt.Fprintf(&b, "\t\tip saddr %s udp dport { 53, 67 } accept\n", env.APSubnet)
+		}
+		fmt.Fprintf(&b, "\t\tip saddr %s drop\n", env.APSubnet)
 	}
 	if len(web) > 0 {
 		fmt.Fprintf(&b, "\t\ttcp dport { %s } ip saddr @lan4 accept\n", strings.Join(web, ", "))

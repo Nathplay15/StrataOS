@@ -534,13 +534,23 @@ func renderVNet(files map[string]string, v VNet) {
 			fmt.Fprintf(&nd, "Local=%s\n", v.Local)
 		}
 		files[filePrefix+l+".netdev"] = nd.String()
-		port := portFile(l, v.Bridge, mtu)
-		if !strings.Contains(port, "MTUBytes") {
-			port = strings.Replace(port, "RequiredForOnline=no\n", fmt.Sprintf("RequiredForOnline=no\nMTUBytes=%d\n", mtu), 1)
+		var port string
+		if v.Encrypt && v.WG == nil {
+			// Fail closed: the network is encrypted, but the mesh keys are not
+			// exchanged yet — the VXLAN link is configured but NOT enslaved to
+			// the bridge, so no cleartext tunnel traffic can flow.
+			port = fmt.Sprintf("# Managed by StrataOS (virtual network %s, waiting for the encryption keys)\n[Match]\nName=%s\n\n[Network]\nConfigureWithoutCarrier=yes\nLinkLocalAddressing=no\nIPv6AcceptRA=no\n", v.ID, l)
+		} else {
+			port = portFile(l, v.Bridge, mtu)
+			if !strings.Contains(port, "MTUBytes") {
+				port = strings.Replace(port, "RequiredForOnline=no\n", fmt.Sprintf("RequiredForOnline=no\nMTUBytes=%d\n", mtu), 1)
+			}
 		}
-		// Head-end replication: broadcasts and unknown destinations go to every peer.
-		for _, p := range v.Peers {
-			port += fmt.Sprintf("\n[BridgeFDB]\nMACAddress=00:00:00:00:00:00\nDestination=%s\n", p)
+		if !strings.HasPrefix(port, "# Managed by StrataOS (virtual network "+v.ID+", waiting") {
+			// Head-end replication: broadcasts and unknown destinations go to every peer.
+			for _, p := range v.Peers {
+				port += fmt.Sprintf("\n[BridgeFDB]\nMACAddress=00:00:00:00:00:00\nDestination=%s\n", p)
+			}
 		}
 		files[filePrefix+l+".network"] = port
 		if v.Encrypt && v.WG != nil {

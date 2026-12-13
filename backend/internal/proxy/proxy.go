@@ -134,17 +134,26 @@ func (t Table) Lookup(host string) (*Route, bool) {
 // this machine (cloudflared sets Cf-Connecting-IP; others X-Forwarded-For,
 // whose last entry is the address the forwarder saw). Only trusted when the
 // direct peer is the loopback: it can only lower the trust given to it.
+// forwardedOK accepts only a public global-unicast address: a forwarded
+// value that is private, loopback or otherwise not global-unicast is refused
+// (a local process or a host-network app must not be able to impersonate the
+// NAS itself or a LAN client through these headers).
+func forwardedOK(v netip.Addr) bool {
+	v = v.Unmap()
+	return v.IsValid() && v.IsGlobalUnicast() && !v.IsPrivate() && !v.IsLoopback() && !v.IsLinkLocalUnicast()
+}
+
 func ForwardedFor(peer string, h http.Header) string {
 	a, err := netip.ParseAddr(peer)
 	if err != nil || !a.Unmap().IsLoopback() {
 		return ""
 	}
-	if v, err := netip.ParseAddr(strings.TrimSpace(h.Get("Cf-Connecting-IP"))); err == nil {
+	if v, err := netip.ParseAddr(strings.TrimSpace(h.Get("Cf-Connecting-IP"))); err == nil && forwardedOK(v) {
 		return v.Unmap().String()
 	}
 	if xff := h.Values("X-Forwarded-For"); len(xff) > 0 {
 		parts := strings.Split(xff[len(xff)-1], ",")
-		if v, err := netip.ParseAddr(strings.TrimSpace(parts[len(parts)-1])); err == nil {
+		if v, err := netip.ParseAddr(strings.TrimSpace(parts[len(parts)-1])); err == nil && forwardedOK(v) {
 			return v.Unmap().String()
 		}
 	}

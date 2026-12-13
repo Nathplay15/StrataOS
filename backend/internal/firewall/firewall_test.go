@@ -108,7 +108,12 @@ func TestRenderHost(t *testing.T) {
 		"table inet strata_host {",
 		"type filter hook input priority filter + 5; policy accept;",
 		"ct state established,related accept",
-		"iifname \"lxcbr*\" accept",
+		// container bridges are restricted: DNS + web ports only, then drop
+		"iifname \"lxcbr*\" tcp dport { 7070, 7443, 22 } accept",
+		"iifname \"lxcbr*\" udp dport 53 accept",
+		"iifname \"lxcbr*\" drop",
+		// VM bridges keep the broad accept (they have their own chains)
+		"iifname \"virbr*\" accept",
 		// anti-lockout before any user rule
 		"tcp dport { 7070, 7443, 22 } ip saddr @lan4 accept",
 		"ip saddr @peers4 accept",
@@ -257,4 +262,22 @@ func TestSetGuest(t *testing.T) {
 	if len(c.Guests) != 0 {
 		t.Error("removal")
 	}
+}
+
+// A guest (isolated) WiFi hotspot never reaches the NAS itself: the AP subnet
+// is dropped in the host input chain before the LAN accepts (with the captive
+// portal, only the web ports and DNS/DHCP stay open).
+func TestRenderHostAPGuestIsolated(t *testing.T) {
+	c, env := sample()
+	env.APSubnet = "10.99.0.0/24"
+	h := Render(c, env).Host
+	has(t, h, "ip saddr 10.99.0.0/24 udp dport { 53, 67 } accept", "ip saddr 10.99.0.0/24 drop")
+	// The drop comes BEFORE the LAN web accept (the AP subnet is inside 10/8).
+	if strings.Index(h, "ip saddr 10.99.0.0/24 drop") > strings.Index(h, "ip saddr @lan4 accept") {
+		t.Error("the AP drop is after the LAN accept: a guest client could reach the admin")
+	}
+	hasNot(t, h, "ip saddr 10.99.0.0/24 tcp dport { 7070, 7443, 22 } accept")
+	env.APPortal = true
+	h = Render(c, env).Host
+	has(t, h, "ip saddr 10.99.0.0/24 tcp dport { 7070, 7443, 22 } accept", "ip saddr 10.99.0.0/24 drop")
 }
