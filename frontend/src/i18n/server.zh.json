@@ -4376,5 +4376,9 @@
  "Configuration déjà en cours": "设置已在进行中",
  "Ce nom est déjà utilisé par un compte système": "该名称已被系统账户占用",
  "Révocation de client.{0} : {1}": "正在撤销 client.{0}：{1}",
- "Clé de client.{0} révoquée": "client.{0} 的密钥已撤销"
+ "Clé de client.{0} révoquée": "client.{0} 的密钥已撤销",
+ "liste de membres invalide": "成员列表无效",
+ "identifiant de membre en double": "成员 ID 重复",
+ "l'expéditeur ne figure pas dans la liste des membres": "发送方不在成员列表中",
+ "adresse de pair invalide": "对等节点地址无效"
 }

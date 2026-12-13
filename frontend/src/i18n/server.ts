@@ -4465,4 +4465,8 @@ export const serverTexts: [string, string][] = [
   ["Ce nom est déjà utilisé par un compte système", "this name is already used by a system account"],
   ["Révocation de client.{0} : {1}", "Revoking client.{0}: {1}"],
   ["Clé de client.{0} révoquée", "Key of client.{0} revoked"],
+  ["liste de membres invalide", "invalid member list"],
+  ["identifiant de membre en double", "duplicate member ID"],
+  ["l'expéditeur ne figure pas dans la liste des membres", "the sender is not in the member list"],
+  ["adresse de pair invalide", "invalid peer address"],
 ];

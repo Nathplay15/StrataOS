@@ -4376,5 +4376,9 @@
  "Configuration déjà en cours": "A configuração já está em andamento",
  "Ce nom est déjà utilisé par un compte système": "Este nome já é usado por uma conta do sistema",
  "Révocation de client.{0} : {1}": "Revogação de client.{0}: {1}",
- "Clé de client.{0} révoquée": "Chave de client.{0} revogada"
+ "Clé de client.{0} révoquée": "Chave de client.{0} revogada",
+ "liste de membres invalide": "lista de membros inválida",
+ "identifiant de membre en double": "ID de membro duplicado",
+ "l'expéditeur ne figure pas dans la liste des membres": "o remetente não está na lista de membros",
+ "adresse de pair invalide": "endereço de par inválido"
 }

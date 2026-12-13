@@ -4376,5 +4376,9 @@
  "Configuration déjà en cours": "Installatie is al bezig",
  "Ce nom est déjà utilisé par un compte système": "Deze naam wordt al gebruikt door een systeemaccount",
  "Révocation de client.{0} : {1}": "Intrekken van client.{0}: {1}",
- "Clé de client.{0} révoquée": "Sleutel van client.{0} ingetrokken"
+ "Clé de client.{0} révoquée": "Sleutel van client.{0} ingetrokken",
+ "liste de membres invalide": "ongeldige ledenlijst",
+ "identifiant de membre en double": "dubbel lid-ID",
+ "l'expéditeur ne figure pas dans la liste des membres": "de afzender staat niet in de ledenlijst",
+ "adresse de pair invalide": "ongeldig peer-adres"
 }
