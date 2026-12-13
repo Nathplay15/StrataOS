@@ -23,7 +23,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"os"
 	"runtime"
@@ -558,7 +557,7 @@ func (s *Server) vmcOnOut(ctx context.Context, m store.ClusterMember, path strin
 // vncRelay relays the browser's websocket to a local VM's VNC server.
 func (s *Server) vncRelay(w http.ResponseWriter, r *http.Request, name string) {
 	vm, err := vms.Get(name)
-	if err != nil || vm.VNC <= 0 {
+	if err != nil || vm.VNC <= 0 && vm.VNCSock == "" {
 		writeErr(w, notFound("console unavailable (is the VM running?)"))
 		return
 	}
@@ -569,7 +568,7 @@ func (s *Server) vncRelay(w http.ResponseWriter, r *http.Request, name string) {
 	defer c.CloseNow()
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
-	tcp, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", vm.VNC), 5*time.Second)
+	tcp, err := dialVNC(vm)
 	if err != nil {
 		c.Close(websocket.StatusInternalError, "VNC unreachable")
 		return

@@ -7,12 +7,12 @@ package api
 // outside the share. Writing needs write access to the share.
 
 import (
+	"errors"
 	"io/fs"
 	"net/http"
-	"os/user"
-	"strconv"
 	"syscall"
 
+	"strataos/internal/accounts"
 	"strataos/internal/acl"
 )
 
@@ -22,6 +22,11 @@ func (s *Server) aclTarget(r *http.Request, p string, write bool) (target, error
 	t, err := s.locate(r, p)
 	if err != nil {
 		return t, err
+	}
+	if t.acc.ancestor {
+		// Above a share (volume root…): its ACL is not the caller's to
+		// read or change just because a share lives below it.
+		return t, &Error{Status: http.StatusForbidden, Msg: "access denied"}
 	}
 	if write && !t.acc.write {
 		return t, &Error{Status: http.StatusForbidden, Msg: "read-only access to this folder"}
@@ -58,7 +63,7 @@ func ownerUID(t target) (int, error) {
 	if st, ok := fi.Sys().(*syscall.Stat_t); ok {
 		return int(st.Uid), nil
 	}
-	return 0, nil
+	return 0, errors.New("cannot determine the owner of this file")
 }
 
 func (s *Server) aclRoutes() {
@@ -67,6 +72,15 @@ func (s *Server) aclRoutes() {
 		t, err := s.aclTarget(r, p, false)
 		if err != nil {
 			return nil, err
+		}
+		if !isAdmin(r) && !s.aclAllow(r)(t.abs) {
+			// Closed to the caller by ACL: only its owner may still see
+			// (and fix) the entries.
+			uid, _, err := accounts.LookupIDs(userOf(r))
+			owner, oerr := ownerUID(t)
+			if err != nil || oerr != nil || owner != uid {
+				return nil, &Error{Status: http.StatusForbidden, Msg: "access denied"}
+			}
 		}
 		if !acl.Has() {
 			return map[string]any{"available": false, "entries": []acl.Entry{}}, nil
@@ -95,11 +109,11 @@ func (s *Server) aclRoutes() {
 		if !isAdmin(r) {
 			// Only the owner of the file (or an administrator) may change its
 			// ACL: write access to the share is not enough.
-			me, err := user.Lookup(userOf(r))
+			// NSS-aware: directory accounts (winbind, sssd) own files too.
+			uid, _, err := accounts.LookupIDs(userOf(r))
 			if err != nil {
 				return nil, &Error{Status: http.StatusForbidden, Msg: "unknown account"}
 			}
-			uid, _ := strconv.Atoi(me.Uid)
 			owner, err := ownerUID(t)
 			if err != nil {
 				return nil, err

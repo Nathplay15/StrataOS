@@ -2,6 +2,7 @@ package market
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -648,23 +649,45 @@ func bindSource(src, stackDir string) (string, error) {
 	return "", nil // a named volume
 }
 
+// Resolve resolves the symlinks of the longest existing ancestor of p and
+// appends the rest unchanged: a mount on ./data/sub where data is a link to
+// /etc and sub does not exist yet resolves to /etc/sub, not to the lexical
+// path inside the app folder. (EvalSymlinks alone fails on the missing
+// leaf and would fall back to the lexical path.)
+func Resolve(p string) string {
+	p = filepath.Clean(p)
+	rest := ""
+	for q := p; ; q = filepath.Dir(q) {
+		if _, err := os.Lstat(q); err == nil {
+			r, err := filepath.EvalSymlinks(q)
+			if err != nil {
+				return p
+			}
+			if rest == "" {
+				return r
+			}
+			return filepath.Join(r, rest)
+		}
+		parent := filepath.Dir(q)
+		if parent == q {
+			return p
+		}
+		rest = filepath.Join(filepath.Base(q), rest)
+	}
+}
+
 // Inside tells whether p (clean, absolute) is really in an allowed root:
-// symlinks are resolved first, so that a link created inside the app's folder
-// at runtime (data -> /etc) is not classified as an app folder and then mounted
+// symlinks are resolved first (see Resolve, including through a missing
+// leaf), so that a link created inside the app's folder at runtime
+// (data -> /etc) is not classified as an app folder and then mounted
 // read-write by Docker.
 func Inside(p, stackDir string) bool {
-	rp, err := filepath.EvalSymlinks(p)
-	if err != nil {
-		rp = filepath.Clean(p)
-	}
+	rp := Resolve(p)
 	for _, r := range []string{AllowedRoot, stackDir} {
 		if r == "" {
 			continue
 		}
-		rr, err := filepath.EvalSymlinks(r)
-		if err != nil {
-			rr = filepath.Clean(r)
-		}
+		rr := Resolve(r)
 		if rp == rr || strings.HasPrefix(rp, rr+"/") {
 			return true
 		}

@@ -29,9 +29,10 @@ func newTestServer(t *testing.T) *Server {
 	// path of aclAllow could not resolve them; run the suite as if the acl
 	// tools were absent (share-level filtering). Tests that exercise the
 	// ACL path stub acl.Has themselves.
-	oldHas := acl.Has
+	oldHas, oldCanRead := acl.Has, acl.CanRead
 	acl.Has = func() bool { return false }
-	t.Cleanup(func() { acl.Has = oldHas })
+	acl.CanRead = func() bool { return false }
+	t.Cleanup(func() { acl.Has, acl.CanRead = oldHas, oldCanRead })
 	// Notifications sent in the background may still write to dir (VAPID key…).
 	t.Cleanup(s.bg.Wait)
 	t.Cleanup(func() { close(s.loopStop) })

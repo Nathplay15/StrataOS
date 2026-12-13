@@ -10,11 +10,13 @@ package acl
 
 import (
 	"fmt"
+	"log/slog"
 	"os"
 	"os/user"
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 
@@ -30,6 +32,11 @@ type Entry struct {
 
 // Has reports whether the acl tools are installed.
 var Has = func() bool { return sys.Has("getfacl") && sys.Has("setfacl") }
+
+// CanRead reports whether ACLs can be read: the index filtering only needs
+// getfacl, so a missing setfacl must not disable it (ACLs set through SMB
+// would otherwise stay invisible to the filter).
+var CanRead = func() bool { return sys.Has("getfacl") }
 
 // Getfacl/Setfacl are variables so tests can fake them.
 var (
@@ -264,21 +271,28 @@ func ReadAllowed(root, rel string, uid, gid int, uname string, gnames []string) 
 // ReadAllowedCache is ReadAllowed with a getfacl cache shared between calls
 // (one per request listing many files).
 func ReadAllowedCache(root, rel string, uid, gid int, uname string, gnames []string, cache map[string][]Entry) bool {
-	if rel == "" || rel == "." {
-		return true
-	}
 	get := func(dir string) []Entry {
 		if e, ok := cache[dir]; ok {
 			return e
 		}
 		out, err := Getfacl(dir)
 		if err != nil {
+			// Fail closed (Eval of no entries is other ---), but say so:
+			// a whole share silently vanishing from the indexes is
+			// otherwise undebuggable.
+			slog.Warn("getfacl failed, treating the folder as closed", "dir", dir, "err", err)
 			cache[dir] = nil
 			return nil
 		}
 		e := Parse(out)
 		cache[dir] = e
 		return e
+	}
+	// The share root itself is evaluated too (execute): an ACL closing the
+	// root must close everything under it.
+	if fi, err := os.Lstat(root); err != nil || fi.Mode()&os.ModeSymlink != 0 ||
+		!grants(evalFor(get(root), fi, uid, gid, uname, gnames), "x") {
+		return false
 	}
 	cur := root
 	parts := strings.Split(filepath.ToSlash(rel), "/")
@@ -294,11 +308,7 @@ func ReadAllowedCache(root, rel string, uid, gid int, uname string, gnames []str
 		if fi.Mode()&os.ModeSymlink != 0 {
 			return false
 		}
-		ouid, ogid := -1, -1
-		if st, ok := fi.Sys().(*syscall.Stat_t); ok {
-			ouid, ogid = int(st.Uid), int(st.Gid)
-		}
-		perm := Eval(get(cur), ouid, ogid, uid, gid, uname, gnames)
+		perm := evalFor(get(cur), fi, uid, gid, uname, gnames)
 		need := "r"
 		if fi.IsDir() {
 			need = "x" // to go through the folder
@@ -308,4 +318,20 @@ func ReadAllowedCache(root, rel string, uid, gid int, uname string, gnames []str
 		}
 	}
 	return true
+}
+
+// evalFor evaluates entries for fi, recognising the owning group also when
+// it is only a supplementary group of the user (Eval alone only compares
+// the primary gid).
+func evalFor(entries []Entry, fi os.FileInfo, uid, gid int, uname string, gnames []string) string {
+	ouid, ogid := -1, -1
+	if st, ok := fi.Sys().(*syscall.Stat_t); ok {
+		ouid, ogid = int(st.Uid), int(st.Gid)
+	}
+	if gid != ogid && ogid >= 0 {
+		if g, err := user.LookupGroupId(strconv.Itoa(ogid)); err == nil && slices.Contains(gnames, g.Name) {
+			gid = ogid
+		}
+	}
+	return Eval(entries, ouid, ogid, uid, gid, uname, gnames)
 }

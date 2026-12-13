@@ -785,7 +785,7 @@ func (s *Server) xferReceive(ctx context.Context, e *xferEntry, j *jobs.Job) err
 		if spec.Network.Mode == "bridge" {
 			bridge = st.Bridges[spec.Network.Bridge]
 		}
-		req := lxc.ImportReq{Source: archive, Name: st.NewName, Location: st.Storage, Backend: backend, Start: st.Start, Bridge: bridge, NewMAC: !st.Move}
+		req := lxc.ImportReq{Source: archive, Name: st.NewName, Location: st.Storage, Backend: backend, Start: st.Start, Bridge: bridge, NewMAC: !st.Move, Shares: s.lxcSharePaths(), KeepNetworkFeatures: true}
 		if err := lxc.Import(ctx, req, j.Logf); err != nil {
 			return noSpace(err, st.Dir)
 		}

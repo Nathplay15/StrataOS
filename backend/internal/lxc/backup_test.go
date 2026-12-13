@@ -17,7 +17,7 @@ func TestSanitizeImported(t *testing.T) {
 	}
 	var logs []string
 	logf := func(f string, a ...any) { logs = append(logs, f) }
-	sanitizeImported(s, logf)
+	sanitizeImported(s, logf, false)
 	if s.Privileged {
 		t.Error("still privileged")
 	}
@@ -30,7 +30,7 @@ func TestSanitizeImported(t *testing.T) {
 	// Nothing to strip: no log.
 	s2 := &Spec{Name: "ok", IDMap: IDMap{Base: 100000, Count: 65536}}
 	logs = nil
-	sanitizeImported(s2, logf)
+	sanitizeImported(s2, logf, false)
 	if s2.Privileged || len(logs) != 0 {
 		t.Errorf("clean spec touched: %v %v", s2.Privileged, logs)
 	}
@@ -49,7 +49,7 @@ func TestFitSpecMounts(t *testing.T) {
 	}
 	var logs []string
 	logf := func(f string, a ...any) { logs = append(logs, f) }
-	fitSpec(s, logf)
+	fitSpec(s, nil, logf)
 	if len(s.Mounts) != 0 {
 		t.Errorf("mounts kept: %+v", s.Mounts)
 	}
@@ -75,11 +75,66 @@ func TestFitSpecMounts(t *testing.T) {
 			{Share: "link", Source: link},
 		},
 	}
-	fitSpec(s2, logf)
+	fitSpec(s2, map[string]string{"share": MountRoot + "/main/share", "link": MountRoot + "/main/share"}, logf)
 	if len(s2.Mounts) != 1 || s2.Mounts[0].Source != MountRoot+"/main/share" {
 		t.Errorf("mounts: %+v", s2.Mounts)
 	}
-	if !strings.Contains(strings.Join(logs, "\n"), "not inside a volume") {
+	if !strings.Contains(strings.Join(logs, "\n"), "does not resolve inside") {
 		t.Errorf("no log about the link: %v", logs)
+	}
+}
+
+// A mount is only kept when it is a shared folder of this NAS: a whole
+// volume, a hidden StrataOS folder or another folder of the volume that is
+// not a share are refused even though they exist inside a volume.
+func TestFitSpecMountsOnlyKnownShares(t *testing.T) {
+	if err := os.MkdirAll(MountRoot+"/main/share/sub", 0o755); err != nil {
+		t.Skip("cannot create " + MountRoot + " in the test environment")
+	}
+	t.Cleanup(func() { os.RemoveAll(MountRoot + "/main") })
+	for _, d := range []string{"/main/.strata-crypt", "/main/other"} {
+		if err := os.MkdirAll(MountRoot+d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s := &Spec{
+		Name: "web",
+		Mounts: []Mount{
+			{Share: "share", Source: MountRoot + "/main/share"},
+			{Share: "share", Source: MountRoot + "/main/share/sub"},
+			{Share: "share", Source: MountRoot + "/main"},               // whole volume
+			{Share: "share", Source: MountRoot + "/main/.strata-crypt"}, // hidden folder
+			{Share: "share", Source: MountRoot + "/main/other"},         // not the share
+			{Share: "unknown", Source: MountRoot + "/main/share"},       // unknown share name
+		},
+	}
+	var logs []string
+	fitSpec(s, map[string]string{"share": MountRoot + "/main/share"}, func(f string, a ...any) { logs = append(logs, f) })
+	if len(s.Mounts) != 2 {
+		t.Errorf("mounts kept: %+v, want the share and its subfolder", s.Mounts)
+	}
+	if len(logs) != 4 {
+		t.Errorf("logs: %v", logs)
+	}
+}
+
+// Kernel features and a bridge are dropped on a plain import, kept on an
+// internal transfer.
+func TestSanitizeImportedFeaturesBridge(t *testing.T) {
+	mk := func() *Spec {
+		return &Spec{Name: "web", Features: Features{Nesting: true, TUN: true},
+			Network: Network{Mode: "bridge", Bridge: "br0"}}
+	}
+	var logs []string
+	logf := func(f string, a ...any) { logs = append(logs, f) }
+	s := mk()
+	sanitizeImported(s, logf, false)
+	if s.Features != (Features{}) || s.Network.Mode != "nat" || s.Network.Bridge != "" {
+		t.Errorf("features/bridge kept: %+v %+v", s.Features, s.Network)
+	}
+	s = mk()
+	sanitizeImported(s, logf, true)
+	if !s.Features.Nesting || s.Network.Mode != "bridge" {
+		t.Errorf("internal transfer lost features/bridge: %+v %+v", s.Features, s.Network)
 	}
 }

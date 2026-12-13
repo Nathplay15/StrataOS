@@ -166,10 +166,16 @@ func TestReadAllowedCache(t *testing.T) {
 	if ReadAllowed(dir, "sub/doc.txt", 1002, 1002, "bob", []string{"users"}) {
 		t.Error("bob should not read sub/doc.txt (other::--- on sub)")
 	}
-	// The share root itself is always allowed (share permission checked by caller).
+	// The share root is evaluated too: bob gets other::r-x there.
 	if !ReadAllowed(dir, ".", 1002, 1002, "bob", nil) {
-		t.Error("root rel allowed")
+		t.Error("root rel allowed for bob (other::r-x)")
 	}
+	// Closing the root by ACL closes everything under it, alice included.
+	acls[dir] = "# file: " + dir + "\nuser::rwx\ngroup::rwx\nmask::rwx\nother::---\n"
+	if ReadAllowed(dir, "sub/doc.txt", 1001, 1001, "alice", nil) {
+		t.Error("alice read through a root closed by ACL")
+	}
+	acls[dir] = "# file: " + dir + "\nuser::rwx\ngroup::rwx\nmask::rwx\nother::r-x\n"
 	// A symlink on the way is not followed.
 	if err := os.Symlink(f, filepath.Join(dir, "lnk.txt")); err != nil {
 		t.Fatal(err)

@@ -136,3 +136,30 @@ func TestACLOwnership(t *testing.T) {
 		t.Fatalf("admin put: %d %s", w.Code, w.Body.String())
 	}
 }
+
+// A folder above a share (volume root) is not readable through the ACL
+// route just because the caller has a share below it.
+func TestACLAncestorRefused(t *testing.T) {
+	s := newTestServer(t)
+	s.fileRoutes()
+	addTestUsers(s)
+	root := "/srv/strata/main"
+	if err := os.MkdirAll(root, 0o755); err != nil {
+		t.Skip("cannot create /srv/strata in the test environment")
+	}
+	t.Cleanup(func() { os.RemoveAll(root) })
+	_ = s.store.Update(func(st *store.State) error {
+		st.Shares = append(st.Shares, &store.Share{Name: "main", Path: root, Permissions: map[string]string{"bob": "rw"}})
+		return nil
+	})
+	oldHas := acl.Has
+	acl.Has = func() bool { return true }
+	t.Cleanup(func() { acl.Has = oldHas })
+	bob := albumClient(t, s, "bob", "user")
+	for _, p := range []string{"/srv/strata", "/srv/strata/other"} {
+		w := bob.req("GET", "/api/files/acl?path="+p, nil)
+		if w.Code != 403 {
+			t.Errorf("GET acl %s: %d %s, want 403", p, w.Code, w.Body.String())
+		}
+	}
+}

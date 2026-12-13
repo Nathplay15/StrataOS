@@ -404,3 +404,34 @@ func TestAnalyzeSymlinkMountIsHostPath(t *testing.T) {
 		t.Error("allowed root refused")
 	}
 }
+
+// The leaf does not exist yet under a symlinked parent: ./data/sub with
+// data -> outside must still be a host path, not an app folder.
+func TestAnalyzeSymlinkParentMissingLeafIsHostPath(t *testing.T) {
+	stack := t.TempDir()
+	outside := t.TempDir()
+	if err := os.Symlink(outside, filepath.Join(stack, "data")); err != nil {
+		t.Fatal(err)
+	}
+	compose := "services:\n  app:\n    image: demo/app:1\n    volumes:\n      - ./data/sub:/data\n"
+	g, err := Analyze(compose, nil, stack, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(g.Folders) != 0 || len(g.HostPaths) != 1 {
+		t.Errorf("folders=%+v hostPaths=%+v, want only a host path", g.Folders, g.HostPaths)
+	}
+	if Inside(filepath.Join(stack, "data", "sub"), stack) {
+		t.Error("missing leaf under a link to outside reported inside")
+	}
+	if got := Resolve(filepath.Join(stack, "data", "sub")); got != filepath.Join(outside, "sub") {
+		t.Errorf("Resolve = %q, want %q", got, filepath.Join(outside, "sub"))
+	}
+	// A missing leaf under a real folder stays inside.
+	if err := os.MkdirAll(filepath.Join(stack, "real"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if !Inside(filepath.Join(stack, "real", "sub"), stack) {
+		t.Error("missing leaf under a real folder refused")
+	}
+}

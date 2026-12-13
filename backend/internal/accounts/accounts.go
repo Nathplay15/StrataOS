@@ -245,27 +245,34 @@ func LookupIDs(name string) (int, int, error) {
 }
 
 // AllGroupNames returns the names of every group of an account, the primary
-// group included (NSS-aware for directory accounts).
+// group and the base group included: it feeds the POSIX ACL evaluation,
+// where g:strata:... and the owning group must match like they do for SMB.
+// (UserGroups, the supplementary groups shown in the interface, excludes
+// the base group on purpose.)
 func AllGroupNames(name string) []string {
-	gid := 0
+	var ids []string
 	if u, err := user.Lookup(name); err == nil {
-		gid, _ = strconv.Atoi(u.Gid)
-	} else if g, err := sys.Run("id", "-g", "--", name); err == nil {
-		gid, _ = strconv.Atoi(strings.TrimSpace(g))
-	}
-	out := []string{}
-	if gid != 0 {
-		if g, err := user.LookupGroupId(strconv.Itoa(gid)); err == nil {
-			if g.Name != BaseGroup {
-				out = append(out, g.Name)
-			}
-		} else if line, err := sys.Run("getent", "group", strconv.Itoa(gid)); err == nil && line != "" {
-			if n, _, ok := strings.Cut(strings.TrimSpace(line), ":"); ok && n != BaseGroup {
-				out = append(out, n)
-			}
+		ids, _ = u.GroupIds()
+	} else if !strings.HasPrefix(name, "-") {
+		// Directory accounts (winbind, sssd): ask NSS through id(1).
+		if out, err := sys.Run("id", "-G", "--", name); err == nil {
+			ids = strings.Fields(out)
 		}
 	}
-	out = append(out, UserGroups(name)...)
+	seen := map[string]bool{}
+	out := []string{}
+	for _, id := range ids {
+		gname := ""
+		if g, err := user.LookupGroupId(id); err == nil {
+			gname = g.Name
+		} else if line, err := sys.Run("getent", "group", id); err == nil {
+			gname, _, _ = strings.Cut(strings.TrimSpace(line), ":")
+		}
+		if gname != "" && !seen[gname] {
+			seen[gname] = true
+			out = append(out, gname)
+		}
+	}
 	sort.Strings(out)
 	return out
 }

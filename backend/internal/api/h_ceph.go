@@ -1061,6 +1061,13 @@ func (s *Server) cephRoutes() {
 					j.Logf("Clean-up on %s: %v", m.Name, err)
 				}
 			}
+			// Revoke the node's own key: it must not keep a way into Ceph
+			// after leaving (client.<hostname> was given admin caps at join).
+			if _, err := ceph.Local.Ceph(ctx, "auth", "del", "client."+m.Name); err != nil {
+				j.Logf("Revoking client.%s: %v", m.Name, err)
+			} else {
+				j.Logf("Key of client.%s revoked", m.Name)
+			}
 			_ = s.store.Update(func(st *store.State) error { st.Ceph.Local.Mons = l.Mons; return nil })
 			for _, w := range s.cephPushConf(ctx, *l) {
 				j.Logf("Configuration not updated on %s", w)

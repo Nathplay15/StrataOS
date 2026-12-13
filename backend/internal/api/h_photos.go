@@ -61,9 +61,16 @@ func under(roots []string, p string) bool {
 // albums, cinema, full-text search), so that a subfolder closed by ACL stays
 // hidden, snippets included.
 func (s *Server) aclAllow(r *http.Request) func(string) bool {
-	me, admin := userOf(r), isAdmin(r)
-	roots := s.readableRoots(r)
-	if admin || !acl.Has() {
+	return s.aclAllowFor(userOf(r), isAdmin(r))
+}
+
+// aclAllowFor is aclAllow for an account: background work and received
+// albums, where the predicate that matters is the owner's, not the
+// caller's. Create it once per request (or per owner) and reuse it: the
+// getfacl cache lives in the closure.
+func (s *Server) aclAllowFor(me string, admin bool) func(string) bool {
+	roots := s.readableRootsFor(me, admin)
+	if admin || !acl.CanRead() {
 		return func(p string) bool { return under(roots, p) }
 	}
 	uid, gid, err := accounts.LookupIDs(me)
@@ -88,7 +95,11 @@ func (s *Server) aclAllow(r *http.Request) func(string) bool {
 		if root == "" {
 			return false
 		}
-		return acl.ReadAllowedCache(root, strings.TrimPrefix(p, root+"/"), uid, gid, me, gnames, cache)
+		rel := strings.TrimPrefix(p, root+"/")
+		if p == root {
+			rel = "."
+		}
+		return acl.ReadAllowedCache(root, rel, uid, gid, me, gnames, cache)
 	}
 }
 
@@ -205,8 +216,11 @@ func (s *Server) photoRoutes() {
 				allow = func(p string) bool { return in[p] && prev(p) }
 			} else {
 				// Received album: the owner shared exactly these photos, they
-				// are listed even when this account does not have the folders.
-				allow = func(p string) bool { return in[p] }
+				// are listed even when this account does not have the folders
+				// — but only while the owner can still read them (share and
+				// ACLs), so closing a folder closes the album photo too.
+				ownerAllow := s.ownerAllow(a.Owner)
+				allow = func(p string) bool { return in[p] && ownerAllow(p) }
 			}
 		}
 		// People, things and places of the smart features.
@@ -255,7 +269,7 @@ func (s *Server) photoRoutes() {
 	s.userRaw("GET /api/photos/thumb", func(w http.ResponseWriter, r *http.Request) {
 		p := filepath.Clean(r.URL.Query().Get("path"))
 		it, ok := photos.Default.Get(p)
-		if !ok || (!under(s.readableRoots(r), p) && !s.sharedWithMe(r, p)) {
+		if !ok || (!s.aclAllow(r)(p) && !s.sharedWithMe(r, p)) {
 			writeErr(w, notFound("photo not found"))
 			return
 		}

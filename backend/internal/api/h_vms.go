@@ -102,11 +102,12 @@ func (s *Server) vmRoutes() {
 		return nil, nil
 	})
 
-	// VNC console: the browser (noVNC) talks RFB over a websocket that we relay to
-	// the VM's VNC server, which only listens on 127.0.0.1.
+	// VNC console: the browser (noVNC) talks RFB over a websocket that we relay
+	// to the VM's VNC server (a unix socket in a root-only dir, or the loopback
+	// port of VMs created before that).
 	s.adminRaw("GET /api/vms/{name}/vnc", func(w http.ResponseWriter, r *http.Request) {
 		vm, err := vms.Get(r.PathValue("name"))
-		if err != nil || vm.VNC <= 0 {
+		if err != nil || vm.VNC <= 0 && vm.VNCSock == "" {
 			writeErr(w, notFound("console unavailable (is the VM running?)"))
 			return
 		}
@@ -117,8 +118,8 @@ func (s *Server) vmRoutes() {
 		defer c.CloseNow()
 		ctx, cancel := context.WithCancel(r.Context())
 		defer cancel()
-		tcp, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", vm.VNC), 5*time.Second)
-		if err != nil {
+		tcp, derr := dialVNC(vm)
+		if derr != nil {
 			c.Close(websocket.StatusInternalError, "VNC unreachable")
 			return
 		}
@@ -132,4 +133,13 @@ func (s *Server) vmRoutes() {
 	})
 
 	s.vmMoreRoutes()
+}
+
+// dialVNC connects to the VM's VNC server: its unix socket (root-only
+// directory) when it has one, else the loopback port of older VMs.
+func dialVNC(vm *vms.VM) (net.Conn, error) {
+	if vm.VNCSock != "" {
+		return net.DialTimeout("unix", vm.VNCSock, 5*time.Second)
+	}
+	return net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", vm.VNC), 5*time.Second)
 }

@@ -17,6 +17,10 @@ setup=0
 [ "${1:-}" = --setup ] && setup=1
 ESP_TYPE=c12a7328-f81f-11d2-ba4b-00a0c93ec93b
 
+# One run at a time (start, apt hook, installer): a second one exits quietly.
+exec 9>/run/strata-esp.lock
+flock -n 9 || exit 0
+
 [ -d /sys/firmware/efi ] || exit 0
 src=$(findmnt -n -o SOURCE /boot/efi 2>/dev/null) || exit 0
 root=$(findmnt -n -o SOURCE -T / | sed 's/\[.*//')
@@ -49,8 +53,14 @@ for disk in $disks; do
   [ -n "$esp" ] || { echo "esp-sync: no EFI system partition on $disk" >&2; continue; }
   # The copy has the same FAT volume ID as the mounted ESP: the UUID= line of
   # /etc/fstab then finds /boot/efi whichever disk is left. Only the copy is
-  # formatted: a power cut here leaves the mounted ESP intact.
+  # formatted: a power cut here leaves the mounted ESP intact. A partition
+  # that already holds a filesystem is NEVER formatted: it may be the ESP of
+  # another OS (dual boot) — an unformatted partition is the only one touched.
   if [ "$setup" = 1 ] && [ -n "$srcid" ] && [ "$(blkid -c /dev/null -o value -s UUID "$esp" 2>/dev/null | tr -d -)" != "$srcid" ]; then
+    if [ -n "$(blkid -c /dev/null -o value -s TYPE "$esp" 2>/dev/null)" ]; then
+      echo "esp-sync: $esp holds a filesystem, not touching it (not a StrataOS ESP?)" >&2
+      continue
+    fi
     echo "esp-sync: formatting $esp (FAT, volume ID $srcid)"
     mkfs.vfat -F 32 -n EFI -i "$srcid" "$esp" >/dev/null
     udevadm settle 2>/dev/null || true

@@ -6,7 +6,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 VERSION=$(cat VERSION)
-PARTITIONING=lvm ARCH=amd64 ./packaging/iso/build-iso.sh >/dev/null || exit 1
+PARTITIONING=lvm ISO_TEST_DEFAULT=install ARCH=amd64 ./packaging/iso/build-iso.sh >/dev/null || exit 1
 ./vm/iso-test.sh "dist/strataos-${VERSION}-amd64-lvm-test.iso" 0 bios >/dev/null || exit 1
 B=http://localhost:7071 J=$(mktemp) FAILS=0
 trap 'rm -f "$J"; ./vm/iso-test.sh stop' EXIT

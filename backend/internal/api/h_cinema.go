@@ -156,10 +156,16 @@ func (s *Server) cinemaRoutes() {
 	s.user("GET /api/cinema", func(r *http.Request) (any, error) {
 		st := cinema.LoadState(statePath)
 		items := s.cinemaItems(r)
+		visible := map[string]bool{}
+		for _, it := range items {
+			visible[it.Path] = true
+		}
 		pos := map[string]store.PlayPos{}
 		s.store.Read(func(st *store.State) {
 			for p, v := range st.Media.Positions[userOf(r)] {
-				pos[p] = v
+				if visible[p] {
+					pos[p] = v
+				}
 			}
 		})
 		return struct {
@@ -521,6 +527,16 @@ func (s *Server) cinemaRoutes() {
 		if err != nil || id <= 0 {
 			return nil, badRequest("invalid id")
 		}
+		known := false
+		for _, it := range s.cinemaItems(r) {
+			if it.TMDB == id {
+				known = true
+				break
+			}
+		}
+		if !known {
+			return nil, notFound("no trailer")
+		}
 		key := cinema.LoadKey(keyPath)
 		if key == "" {
 			return nil, &Error{Status: http.StatusConflict, Msg: "no TMDB API key"}
@@ -556,20 +572,21 @@ func (s *Server) cinemaRoutes() {
 			writeErr(w, badRequest("invalid id"))
 			return
 		}
+		// Only posters of items the caller may see (share, ACLs, age),
+		// cache hit or not.
+		var poster string
+		for _, it := range s.cinemaItems(r) {
+			if it.TMDB == id {
+				poster = it.Poster
+				break
+			}
+		}
+		if poster == "" {
+			writeErr(w, notFound("no poster"))
+			return
+		}
 		p := filepath.Join(posterDir, cinema.PosterFile(id))
 		if _, err := os.Stat(p); err != nil {
-			// Not cached yet: fetch it now when the library knows its path.
-			var poster string
-			for _, it := range s.cinemaItems(r) {
-				if it.TMDB == id {
-					poster = it.Poster
-					break
-				}
-			}
-			if poster == "" {
-				writeErr(w, notFound("no poster"))
-				return
-			}
 			cl := &cinema.Client{Key: cinema.LoadKey(keyPath)}
 			b, err := cl.Poster(r.Context(), poster)
 			if err != nil {

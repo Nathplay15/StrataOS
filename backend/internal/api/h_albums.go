@@ -58,51 +58,58 @@ func (s *Server) albumRoutes() {
 	s.user("GET /api/photos/albums", func(r *http.Request) (any, error) {
 		me, allow := userOf(r), s.aclAllow(r)
 		out := []albumView{}
+		shared := map[string]bool{}
+		var albums []store.Album
 		s.store.Read(func(st *store.State) {
-			shared := map[string]bool{}
 			for _, l := range st.Links {
 				if l.Album != "" && (l.Expires.IsZero() || time.Now().Before(l.Expires)) {
 					shared[l.Album] = true
 				}
 			}
 			for _, a := range st.Photos.Albums {
-				received := a.Owner != me && slices.Contains(a.With, me)
-				if a.Owner != me && !received {
-					continue
-				}
-				v := albumView{ID: a.ID, Name: a.Name, Created: a.Created}
-				var newest int64
-				if received {
-					// Received: it says who shared it. The owner chose who
-					// sees it; like a share by link, its photos are shown
-					// even when this account does not have the folders
-					// they live in.
-					v.From = a.Owner
-					for _, p := range a.Items {
-						if it, ok := photos.Default.Get(p); ok {
-							v.Count++
-							if it.Date > newest {
-								newest, v.Cover = it.Date, p
-							}
-						}
-					}
-				} else {
-					v.Shared = shared[a.ID] || len(a.With) > 0
-					v.With = slices.Clone(a.With)
-					for _, p := range a.Items {
-						it, ok := photos.Default.Get(p)
-						if !ok || !allow(p) {
-							continue
-						}
-						v.Count++
-						if it.Date > newest {
-							newest, v.Cover = it.Date, p
-						}
-					}
-				}
-				out = append(out, v)
+				cp := *a
+				cp.Items = slices.Clone(a.Items)
+				cp.With = slices.Clone(a.With)
+				albums = append(albums, cp)
 			}
 		})
+		// Received albums are filtered by their owner's current access
+		// (share and ACLs), one predicate per owner.
+		ownerAllows := map[string]func(string) bool{}
+		for _, a := range albums {
+			received := a.Owner != me && slices.Contains(a.With, me)
+			if a.Owner != me && !received {
+				continue
+			}
+			v := albumView{ID: a.ID, Name: a.Name, Created: a.Created}
+			pred := allow
+			if received {
+				// Received: it says who shared it. The owner chose who
+				// sees it; like a share by link, its photos are shown
+				// even when this account does not have the folders
+				// they live in — while the owner can still read them.
+				v.From = a.Owner
+				if ownerAllows[a.Owner] == nil {
+					ownerAllows[a.Owner] = s.ownerAllow(a.Owner)
+				}
+				pred = ownerAllows[a.Owner]
+			} else {
+				v.Shared = shared[a.ID] || len(a.With) > 0
+				v.With = slices.Clone(a.With)
+			}
+			var newest int64
+			for _, p := range a.Items {
+				it, ok := photos.Default.Get(p)
+				if !ok || !pred(p) {
+					continue
+				}
+				v.Count++
+				if it.Date > newest {
+					newest, v.Cover = it.Date, p
+				}
+			}
+			out = append(out, v)
+		}
 		slices.SortFunc(out, func(a, b albumView) int { return b.Created.Compare(a.Created) })
 		return out, nil
 	})
@@ -259,6 +266,22 @@ func (s *Server) usersExist(names []string) ([]string, error) {
 	return out, nil
 }
 
+// ownerAllow is the ACL predicate of an album owner: a received album (or
+// a public album link) only shows photos the owner can still read, and a
+// disabled or deleted owner shows nothing.
+func (s *Server) ownerAllow(owner string) func(string) bool {
+	admin, ok := false, false
+	s.store.Read(func(st *store.State) {
+		if u := st.User(owner); u != nil && !u.Disabled {
+			admin, ok = u.Role == "admin", true
+		}
+	})
+	if !ok {
+		return func(string) bool { return false }
+	}
+	return s.aclAllowFor(owner, admin)
+}
+
 // sharedWithMe reports whether path is a photo of an album shared with the
 // caller whose owner can still read it now (see sharedTarget).
 func (s *Server) sharedWithMe(r *http.Request, path string) bool {
@@ -280,7 +303,7 @@ func (s *Server) sharedTarget(r *http.Request, path string) (target, bool) {
 		for _, a := range st.Photos.Albums {
 			if a.Owner != me && slices.Contains(a.With, me) && slices.Contains(a.Items, path) {
 				u := st.User(a.Owner)
-				if u != nil {
+				if u != nil && !u.Disabled {
 					owners = append(owners, owner{a.Owner, u.Role == "admin"})
 				}
 			}
@@ -290,6 +313,9 @@ func (s *Server) sharedTarget(r *http.Request, path string) (target, bool) {
 		t, err := s.locateFor(o.name, o.admin, path)
 		if err != nil || !t.acc.read || t.acc.ancestor || t.rel == "." {
 			continue
+		}
+		if !s.aclAllowFor(o.name, o.admin)(path) {
+			continue // closed to the owner by ACL since the album was shared
 		}
 		t.acc.write, t.acc.e2eWrite = false, false
 		return t, true

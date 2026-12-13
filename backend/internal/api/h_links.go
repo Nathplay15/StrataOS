@@ -153,10 +153,11 @@ func (s *Server) albumItems(l *store.ShareLink, admin bool) (store.Album, []phot
 	if !found {
 		return a, nil, errLinkGone
 	}
+	allow := s.aclAllowFor(l.Owner, admin)
 	var out []photos.Item
 	for _, p := range a.Items {
 		it, ok := photos.Default.Get(p)
-		if !ok {
+		if !ok || !allow(p) {
 			continue
 		}
 		if t, err := s.locateFor(l.Owner, admin, p); err != nil || !t.acc.read || t.acc.ancestor {
