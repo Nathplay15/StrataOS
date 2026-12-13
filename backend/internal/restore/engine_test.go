@@ -145,7 +145,7 @@ func TestApplyUntrustedMetadata(t *testing.T) {
 	loc := func(string) (tree, bool) { return tr, true }
 
 	res, err := Apply(context.Background(), loc, Plan{
-		Items: []protect.Entry{{Path: "/v/Docs", Dir: true}},
+		Items:  []protect.Entry{{Path: "/v/Docs", Dir: true}},
 		DstDir: live,
 		Dest:   func(abs string) string { return live + strings.TrimPrefix(abs, "/v") },
 		Policy: PolicyOverwrite,

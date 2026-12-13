@@ -519,7 +519,7 @@ func TestRewriteCloneUntrustedDevices(t *testing.T) {
 	out, err := rewriteClone(doc, cloneOpts{
 		Name: "evil2", OldDir: "/srv/strata/main/VMs/evil", NewDir: "/srv/strata/main/VMs/evil2",
 		Disks: map[string]string{"/srv/strata/main/VMs/evil/disk0.qcow2": "/srv/strata/main/VMs/evil2/disk0.qcow2"},
-		MAC: func() string { return "52:54:00:aa:bb:cc" },
+		MAC:   func() string { return "52:54:00:aa:bb:cc" },
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -538,7 +538,7 @@ func TestRewriteCloneUntrustedDevices(t *testing.T) {
 	out, err = rewriteClone(doc, cloneOpts{
 		Name: "evil", OldDir: "/srv/strata/main/VMs/evil", NewDir: "/srv/strata/main/VMs/evil",
 		Disks: map[string]string{"/srv/strata/main/VMs/evil/disk0.qcow2": "/srv/strata/main/VMs/evil/disk0.qcow2"},
-		MAC: randomMAC, KeepUSB: true, KeepIdentity: true,
+		MAC:   randomMAC, KeepUSB: true, KeepIdentity: true,
 	})
 	if err != nil {
 		t.Fatal(err)

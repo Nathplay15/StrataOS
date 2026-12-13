@@ -95,9 +95,9 @@ func TestSet(t *testing.T) {
 
 func TestEval(t *testing.T) {
 	entries := []Entry{
-		{Type: "user", Perms: "rwx"},              // owner
+		{Type: "user", Perms: "rwx"},                // owner
 		{Type: "user", Name: "alice", Perms: "r--"}, // named user
-		{Type: "group", Perms: "r-x"},              // owning group
+		{Type: "group", Perms: "r-x"},               // owning group
 		{Type: "group", Name: "staff", Perms: "rwx"},
 		{Type: "mask", Perms: "r-x"},
 		{Type: "other", Perms: "---"},

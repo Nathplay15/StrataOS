@@ -42,8 +42,8 @@ func TestFitSpecMounts(t *testing.T) {
 		Name: "web",
 		Mounts: []Mount{
 			{Share: "gone", Source: "/does/not/exist"},
-			{Share: "etc", Source: "/etc"},     // exists, but not a volume
-			{Share: "tmp", Source: outside},    // exists, outside the volumes
+			{Share: "etc", Source: "/etc"},  // exists, but not a volume
+			{Share: "tmp", Source: outside}, // exists, outside the volumes
 		},
 		Network: Network{Mode: "bridge", Bridge: "br-does-not-exist"},
 	}
