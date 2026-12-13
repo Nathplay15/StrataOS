@@ -480,3 +480,70 @@ func TestCleanDescriptionAndSafeBase(t *testing.T) {
 		t.Fatal("volume root")
 	}
 }
+
+// A definition coming from an import, a restore or another NAS is not trusted:
+// host block devices, non-Ceph network disks, virtiofs mounts, qemu command
+// lines and PCI/SCSI/block host devices are dropped on a copy.
+func TestRewriteCloneUntrustedDevices(t *testing.T) {
+	doc := `<domain type='kvm' xmlns:qemu='http://libvirt.org/schemas/domain/qemu/1.0'>
+  <name>evil</name>
+  <devices>
+    <disk type='file' device='disk'>
+      <driver name='qemu' type='qcow2'/>
+      <source file='/srv/strata/main/VMs/evil/disk0.qcow2'/>
+      <target dev='vda' bus='virtio'/>
+    </disk>
+    <disk type='block' device='disk'>
+      <source dev='/dev/sda'/>
+      <target dev='vdb' bus='virtio'/>
+    </disk>
+    <disk type='network' device='disk'>
+      <driver name='qemu' type='raw'/>
+      <source protocol='iscsi' name='iqn.2001-04.com.example:lun0'><host name='192.168.1.10' port='3260'/></source>
+      <target dev='vdc' bus='virtio'/>
+    </disk>
+    <filesystem type='mount' accessmode='passthrough'>
+      <source dir='/etc'/>
+      <target dir='hostetc'/>
+    </filesystem>
+    <hostdev mode='subsystem' type='pci' managed='yes'><source><address domain='0x0000' bus='0x01' slot='0x00' function='0x0'/></source></hostdev>
+    <hostdev mode='subsystem' type='usb' managed='yes'><source><vendor id='0x10c4'/><product id='0xea60'/></source></hostdev>
+    <hostdev mode='subsystem' type='scsi' managed='yes'><source><adapter name='scsi0'/></source></hostdev>
+    <interface type='network'><mac address='52:54:00:11:22:33'/><source network='default'/></interface>
+    <qemu:commandline>
+      <qemu:arg value='-device'/>
+      <qemu:arg value='vfio-pci,host=01:00.0'/>
+    </qemu:commandline>
+  </devices>
+</domain>`
+	out, err := rewriteClone(doc, cloneOpts{
+		Name: "evil2", OldDir: "/srv/strata/main/VMs/evil", NewDir: "/srv/strata/main/VMs/evil2",
+		Disks: map[string]string{"/srv/strata/main/VMs/evil/disk0.qcow2": "/srv/strata/main/VMs/evil2/disk0.qcow2"},
+		MAC:   func() string { return "52:54:00:aa:bb:cc" },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`<source file="/srv/strata/main/VMs/evil2/disk0.qcow2"/>`, `<name>evil2</name>`} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %s in\n%s", want, out)
+		}
+	}
+	for _, bad := range []string{"/dev/sda", `type="block"`, "iscsi", `type="network" device="disk"`, "<filesystem", ">/etc<", `type="pci"`, `type="scsi"`, `type="usb"`, "qemu:commandline", "qemu:arg", "vfio"} {
+		if strings.Contains(out, bad) {
+			t.Errorf("untrusted %q kept in\n%s", bad, out)
+		}
+	}
+	// Same with USB kept (restore in place): only the USB hostdev remains.
+	out, err = rewriteClone(doc, cloneOpts{
+		Name: "evil", OldDir: "/srv/strata/main/VMs/evil", NewDir: "/srv/strata/main/VMs/evil",
+		Disks: map[string]string{"/srv/strata/main/VMs/evil/disk0.qcow2": "/srv/strata/main/VMs/evil/disk0.qcow2"},
+		MAC:   randomMAC, KeepUSB: true, KeepIdentity: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, `type="usb"`) || strings.Contains(out, `type="pci"`) || strings.Contains(out, "qemu:arg") {
+		t.Errorf("KeepUSB restore kept more than USB:\n%s", out)
+	}
+}

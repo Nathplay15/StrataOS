@@ -333,6 +333,10 @@ func (s *Server) ransomRoutes() {
 		}
 		s.audit(r, "ransomware", "Share released: "+req.Share)
 		wakeTraps()
+		// Root and default ACL become writable again right away; the
+		// existing tree keeps its stripped other-write (see
+		// shares.RemoveOtherWrite).
+		s.reprepareShare(req.Share)
 		return nil, s.applyShares()
 	})
 	s.admin("POST /api/ransomware/nfs-resume", func(r *http.Request) (any, error) {

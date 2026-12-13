@@ -354,6 +354,14 @@ type ImportReq struct {
 	// still runs on another NAS).
 	Bridge string `json:"-"`
 	NewMAC bool   `json:"-"`
+	// Shares are the shared folders of this NAS (name -> path): an imported
+	// mount is only kept when it is one of them. The lxc package cannot
+	// read the store, so the caller provides them.
+	Shares map[string]string `json:"-"`
+	// KeepNetworkFeatures keeps the bridge and kernel features of the spec:
+	// internal transfers between the user's own NASes only. A plain import
+	// drops them (the administrator can re-enable them in the settings).
+	KeepNetworkFeatures bool `json:"-"`
 }
 
 // ReadArchiveSpec reads container.json from a backup.
@@ -372,17 +380,64 @@ func ReadArchiveSpec(ctx context.Context, archive string) (*Spec, error) {
 	return parseSpec([]byte(out))
 }
 
-// fitSpec adapts an imported spec to this NAS: mounts of folders that are
-// not here are dropped, a missing bridge falls back to NAT, a MAC address
-// already in use is replaced.
-func fitSpec(s *Spec, logf func(string, ...any)) {
+// sanitizeImported strips what an imported container.json must not keep: a
+// privileged container runs with the host's root as its root, and id
+// passthroughs tuned for the accounts of another NAS would hand it their files
+// here. Both are dropped; the administrator can re-enable them explicitly.
+func sanitizeImported(s *Spec, logf func(string, ...any), keepNetworkFeatures bool) {
+	if s.Privileged {
+		logf("The imported container ran privileged: it is imported unprivileged (re-enable it in its settings if it really needs it)")
+		s.Privileged = false
+	}
+	if len(s.IDMap.UIDs) > 0 || len(s.IDMap.GIDs) > 0 {
+		logf("The id passthroughs of the source NAS (%v / %v) are dropped", s.IDMap.UIDs, s.IDMap.GIDs)
+		s.IDMap.UIDs, s.IDMap.GIDs = nil, nil
+	}
+	if !keepNetworkFeatures {
+		if s.Features != (Features{}) {
+			logf("The kernel features of the imported container (nesting, FUSE, TUN, keyctl) are dropped: re-enable them in its settings if it really needs them")
+			s.Features = Features{}
+		}
+		if s.Network.Mode == "bridge" {
+			logf("The imported container was on bridge %s: it is imported on NAT (put it back on a bridge in its settings if it really needs it)", s.Network.Bridge)
+			s.Network.Mode, s.Network.Bridge = "nat", ""
+		}
+	}
+}
+
+// fitSpec adapts an imported spec to this NAS: a mount is only kept when it
+// is a shared folder of this NAS (shares: name -> path) and resolves inside
+// that share — never a whole volume, another account's folder that is not a
+// share, or a hidden StrataOS folder. A missing bridge falls back to NAT, a
+// MAC address already in use is replaced.
+func fitSpec(s *Spec, shares map[string]string, logf func(string, ...any)) {
 	var mounts []Mount
 	for _, m := range s.Mounts {
-		if fi, err := os.Stat(m.Source); err == nil && fi.IsDir() {
-			mounts = append(mounts, m)
-		} else {
-			logf("Shared folder %s (%s) is not on this NAS: its mount is removed", m.Share, m.Source)
+		sharePath, known := shares[m.Share]
+		if !known {
+			logf("Shared folder %s is not a shared folder of this NAS: its mount is removed", m.Share)
+			continue
 		}
+		src := m.Source
+		if fi, err := os.Stat(src); err != nil || !fi.IsDir() {
+			logf("Shared folder %s (%s) is not on this NAS: its mount is removed", m.Share, m.Source)
+			continue
+		}
+		// Resolve links (left in the archive, or made by the container at
+		// runtime) on both sides before comparing.
+		realSrc, err1 := filepath.EvalSymlinks(src)
+		realShare, err2 := filepath.EvalSymlinks(sharePath)
+		if err1 != nil || err2 != nil ||
+			(realSrc != realShare && !strings.HasPrefix(realSrc, realShare+"/")) {
+			logf("The mount of %s does not resolve inside the shared folder %s of this NAS: it is removed", m.Source, m.Share)
+			continue
+		}
+		if _, err := insideStrata(realSrc); err != nil {
+			logf("The mount of %s is not inside a volume of this NAS: it is removed", m.Source)
+			continue
+		}
+		m.Source = realSrc
+		mounts = append(mounts, m)
 	}
 	s.Mounts = mounts
 	if s.Network.Mode == "bridge" {
@@ -435,6 +490,8 @@ func Import(ctx context.Context, r ImportReq, logf func(string, ...any)) (err er
 	if _, err := os.Stat(Dir(s.Name)); err == nil {
 		return fmt.Errorf("a container named %s already exists", s.Name)
 	}
+	wasBridge := s.Network.Mode == "bridge"
+	sanitizeImported(s, logf, r.KeepNetworkFeatures)
 	if r.Location == "" {
 		r.Location, r.Backend = s.Storage.Location, s.Storage.Backend
 	}
@@ -458,7 +515,7 @@ func Import(ctx context.Context, r ImportReq, logf func(string, ...any)) (err er
 			return err
 		}
 	}
-	if s.Network.Mode == "bridge" && r.Bridge != "" {
+	if wasBridge && r.Bridge != "" {
 		if r.Bridge == "nat" {
 			s.Network.Mode, s.Network.Bridge = "nat", ""
 		} else {
@@ -468,7 +525,7 @@ func Import(ctx context.Context, r ImportReq, logf func(string, ...any)) (err er
 	if r.NewMAC {
 		s.Network.MAC = NewMAC()
 	}
-	fitSpec(s, logf)
+	fitSpec(s, r.Shares, logf)
 	if err := s.Validate(); err != nil {
 		return err
 	}
@@ -558,6 +615,10 @@ func adopt(ctx context.Context, base string, r ImportReq, logf func(string, ...a
 	if err != nil {
 		return err
 	}
+	// The owners on disk were written with this mapping, passthroughs
+	// included: keep it for the shift, strip it from the final spec.
+	oldIDMap := s.IDMap
+	sanitizeImported(s, logf, r.KeepNetworkFeatures)
 	if filepath.Base(base) != s.Name {
 		return fmt.Errorf("the folder of %s must be named after it", s.Name)
 	}
@@ -589,20 +650,22 @@ func adopt(ctx context.Context, base string, r ImportReq, logf func(string, ...a
 		return err
 	}
 	if !s.Privileged {
-		old := s.IDMap
-		m, err := EnsureIDMap(old.UIDs, old.GIDs)
+		m, err := EnsureIDMap(oldIDMap.UIDs, oldIDMap.GIDs)
 		if err != nil {
 			return err
 		}
-		if m.Base != old.Base {
-			logf("Shifting the owners of the files from %d to %d", old.Base, m.Base)
-			if err := shiftOwners(ctx, s, old, m); err != nil {
+		if m.Base != oldIDMap.Base {
+			logf("Shifting the owners of the files from %d to %d", oldIDMap.Base, m.Base)
+			if err := shiftOwners(ctx, s, oldIDMap, m); err != nil {
 				return err
 			}
 		}
+		// The passthroughs of the source NAS served the shift; they are
+		// not kept on this NAS.
+		m.UIDs, m.GIDs = nil, nil
 		s.IDMap = m
 	}
-	fitSpec(s, logf)
+	fitSpec(s, r.Shares, logf)
 	if err := s.Validate(); err != nil {
 		return err
 	}

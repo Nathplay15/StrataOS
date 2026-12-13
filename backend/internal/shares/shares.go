@@ -2,6 +2,8 @@
 package shares
 
 import (
+	"encoding/binary"
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -13,6 +15,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"golang.org/x/sys/unix"
 
 	"strataos/internal/accounts"
 	"strataos/internal/crypt"
@@ -45,6 +49,50 @@ var (
 	nfsClientRe  = regexp.MustCompile(`^[A-Za-z0-9*?.:\[\]_@/][A-Za-z0-9*?.:\[\]_@/-]{0,254}$`)
 	nfsOptionsRe = regexp.MustCompile(`^[A-Za-z0-9_=:.,/@-]{0,512}$`)
 )
+
+// nfsClientsOpts returns the clients and options of an NFS export. With no
+// client given the export is wildcard ("*"): read-only by default, because NFS
+// in AUTH_SYS trusts the UIDs the clients claim — a wildcard write export
+// would let any host on the network write as any user. The administrator sets
+// explicit clients (and rw in the options) to allow writing.
+func nfsClientsOpts(sh *store.Share) ([]string, string) {
+	clients := strings.Fields(strings.ReplaceAll(sh.NFSClients, ",", " "))
+	wildcard := len(clients) == 0
+	if wildcard {
+		clients = []string{"*"}
+	}
+	for _, c := range clients {
+		if c == "*" {
+			wildcard = true
+		}
+	}
+	opts := sh.NFSOptions
+	if opts == "" {
+		opts = "rw,sync,no_subtree_check,root_squash"
+		if wildcard {
+			opts = "ro,sync,no_subtree_check,root_squash"
+		}
+	}
+	has := func(want string) bool {
+		for _, o := range strings.Split(opts, ",") {
+			if o == want {
+				return true
+			}
+		}
+		return false
+	}
+	// NFS exports read-write when neither ro nor rw is given: explicit options
+	// such as "sync,root_squash" must not silently turn a wildcard (or a
+	// frozen/full) export writable. Only an explicit rw opts in.
+	if (wildcard || sh.ReadOnly()) && !has("rw") && !has("ro") {
+		opts = "ro," + opts
+	}
+	if sh.ReadOnly() {
+		opts = strings.Replace(","+opts+",", ",rw,", ",ro,", 1)
+		opts = strings.Trim(opts, ",")
+	}
+	return clients, opts
+}
 
 // ValidateNFS checks the client list and option string of an NFS export. Both
 // are written to /etc/exports.d: a client starting with "-" sets default options,
@@ -116,6 +164,11 @@ func Prepare(sh *store.Share) error {
 	other := "---"
 	if sh.Guest {
 		other = "rwx"
+		if sh.ReadOnly() {
+			// Frozen (ransomware protection) or over quota: the guest may
+			// still read, but the POSIX "other" entry must not stay writable.
+			other = "r-x"
+		}
 	}
 	if !sys.Has("setfacl") {
 		mode := os.FileMode(0o700) | os.ModeSetgid
@@ -124,6 +177,10 @@ func Prepare(sh *store.Share) error {
 		}
 		if sh.Guest {
 			mode |= 0o007
+			if sh.ReadOnly() {
+				mode &^= 0o002
+				mode |= 0o005
+			}
 		}
 		return f.Chmod(mode)
 	}
@@ -164,6 +221,132 @@ func Prepare(sh *store.Share) error {
 	}
 	_, err = sys.Run("setfacl", "-m", strings.Join(specs, ","), "--", byFD)
 	return err
+}
+
+// maxFreezeEntries bounds RemoveOtherWrite: a frozen share is an emergency,
+// and walking an unbounded tree as root must stay predictable. Entries past
+// the bound keep their bits and the caller logs the error.
+const maxFreezeEntries = 200000
+
+// RemoveOtherWrite strips the POSIX "other" write bit from a share tree
+// (root, existing sub-folders and files) when the share becomes read-only
+// (frozen or full). Prepare alone only fixes the root and its default ACL,
+// so existing sub-folders would keep the inherited other-rwx. The walk is
+// descriptor-based and never follows symlinks: a link planted in the share
+// cannot redirect the chmod outside. Default ACLs of existing folders are
+// fixed too, so files created later in them do not regain other-write.
+// Unfreezing deliberately does not restore other-write in the existing
+// tree (Prepare restores the root and the default ACL for new files):
+// widening permissions back file by file would also widen entries that
+// were never writable.
+func RemoveOtherWrite(root string) error {
+	fd, err := unix.Open(root, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
+	if err != nil {
+		return fmt.Errorf("open share folder: %w", err)
+	}
+	defer unix.Close(fd)
+	n := 0
+	return stripOtherWrite(fd, &n)
+}
+
+func stripOtherWrite(dirfd int, n *int) error {
+	var errs []error
+	var st unix.Stat_t
+	if err := unix.Fstat(dirfd, &st); err == nil {
+		if st.Mode&0o002 != 0 {
+			if err := unix.Fchmod(dirfd, st.Mode&^0o002); err != nil {
+				errs = append(errs, err)
+			}
+		}
+		stripDefaultACLOther(dirfd)
+	}
+	dup, err := unix.Dup(dirfd)
+	if err != nil {
+		return errors.Join(append(errs, err)...)
+	}
+	f := os.NewFile(uintptr(dup), "share")
+	names, err := f.Readdirnames(-1)
+	f.Close()
+	if err != nil {
+		return errors.Join(append(errs, err)...)
+	}
+	for _, name := range names {
+		*n++
+		if *n > maxFreezeEntries {
+			return errors.Join(append(errs, fmt.Errorf("more than %d entries: other-write not stripped everywhere", maxFreezeEntries))...)
+		}
+		var cst unix.Stat_t
+		if err := unix.Fstatat(dirfd, name, &cst, unix.AT_SYMLINK_NOFOLLOW); err != nil {
+			continue // vanished meanwhile
+		}
+		switch cst.Mode & unix.S_IFMT {
+		case unix.S_IFDIR:
+			cfd, err := unix.Openat(dirfd, name, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
+			if err != nil {
+				errs = append(errs, err)
+				continue
+			}
+			if err := stripOtherWrite(cfd, n); err != nil {
+				errs = append(errs, err)
+			}
+			unix.Close(cfd)
+		case unix.S_IFREG:
+			if cst.Mode&0o002 == 0 {
+				continue
+			}
+			cfd, err := unix.Openat(dirfd, name, unix.O_RDONLY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
+			if err != nil {
+				errs = append(errs, err)
+				continue
+			}
+			if err := unix.Fchmod(cfd, cst.Mode&^0o002); err != nil {
+				errs = append(errs, err)
+			}
+			unix.Close(cfd)
+		}
+		// Symlinks and special files are left alone.
+	}
+	return errors.Join(errs...)
+}
+
+// stripDefaultACLOther removes write from the "other" entry of a folder's
+// default ACL (when it has one), via setfacl on the open descriptor.
+func stripDefaultACLOther(dirfd int) {
+	if !sys.Has("setfacl") {
+		return
+	}
+	buf := make([]byte, 4096)
+	sz, err := unix.Fgetxattr(dirfd, "system.posix_acl_default", buf)
+	if err != nil || sz <= 0 {
+		return // no default ACL: the chmod above is enough
+	}
+	perm, ok := aclOtherPerm(buf[:sz])
+	if !ok || perm&0o2 == 0 {
+		return
+	}
+	bits := "---"
+	for i, c := range "rwx" {
+		if (perm&^0o2)&(0o4>>i) != 0 {
+			bits = bits[:i] + string(c) + bits[i+1:]
+		}
+	}
+	byFD := fmt.Sprintf("/proc/%d/fd/%d", os.Getpid(), dirfd)
+	_, _ = sys.Run("setfacl", "-m", "d:o::"+bits, "--", byFD)
+}
+
+// aclOtherPerm reads the ACL_OTHER entry of a posix_acl xattr value:
+// a u32 version then entries of {tag u16, perm u16, id u32}, little-endian.
+func aclOtherPerm(b []byte) (uint16, bool) {
+	const aclOther = 0x20
+	if len(b) < 4 {
+		return 0, false
+	}
+	for off := 4; off+8 <= len(b); off += 8 {
+		if binary.LittleEndian.Uint16(b[off:]) == aclOther {
+			return binary.LittleEndian.Uint16(b[off+2:]), true
+		}
+	}
+	return 0, false
 }
 
 func smbList(sh *store.Share, perm string) []string {
@@ -426,18 +609,7 @@ func Apply(st *store.State) error {
 			skipped = append(skipped, fmt.Sprintf("share %s not exported: %v", sh.Name, err))
 			continue
 		}
-		clients := strings.Fields(strings.ReplaceAll(sh.NFSClients, ",", " "))
-		if len(clients) == 0 {
-			clients = []string{"*"}
-		}
-		opts := sh.NFSOptions
-		if opts == "" {
-			opts = "rw,sync,no_subtree_check,root_squash"
-		}
-		if sh.ReadOnly() {
-			opts = strings.Replace(","+opts+",", ",rw,", ",ro,", 1)
-			opts = strings.Trim(opts, ",")
-		}
+		clients, opts := nfsClientsOpts(sh)
 		var parts []string
 		for _, c := range clients {
 			if strings.ContainsAny(c, "()\"") {

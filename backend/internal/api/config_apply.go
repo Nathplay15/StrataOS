@@ -506,11 +506,18 @@ func (im *importer) encryptedShare(sh store.Share) error {
 		return err
 	}
 	want, err := crypt.CipherDir(storage.MountOf(p), p)
-	if err != nil || want != sh.CipherDir || !im.s.pathOnVolume(p) {
+	if err != nil || !im.s.pathOnVolume(p) {
 		return fmt.Errorf("the encrypted folder of %s does not match its share", sh.Name)
 	}
-	if fi, err := os.Lstat(want + "/gocryptfs.conf"); err != nil || !fi.Mode().IsRegular() {
-		return fmt.Errorf("encrypted data not found: %s", want)
+	// Backups made before the collision-free encoding store the old folder
+	// name: accepted (the on-disk folder is looked up at the stored path).
+	if want != sh.CipherDir {
+		if legacy, lerr := crypt.LegacyCipherDir(storage.MountOf(p), p); lerr != nil || legacy != sh.CipherDir {
+			return fmt.Errorf("the encrypted folder of %s does not match its share", sh.Name)
+		}
+	}
+	if fi, err := os.Lstat(sh.CipherDir + "/gocryptfs.conf"); err != nil || !fi.Mode().IsRegular() {
+		return fmt.Errorf("encrypted data not found: %s", sh.CipherDir)
 	}
 	if sh.Permissions == nil {
 		sh.Permissions = map[string]string{}

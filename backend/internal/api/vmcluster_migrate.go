@@ -966,7 +966,7 @@ func (s *Server) vmcMigratePeerRoutes() {
 		}
 		return s.vmcStartPeerJob("Receiving container "+req.Name, func(ctx context.Context, j *jobs.Job) error {
 			defer os.Remove(src)
-			if err := lxc.Import(ctx, lxc.ImportReq{Source: src, Name: req.Name, Location: req.Location, Backend: req.Backend, Start: req.Start}, j.Logf); err != nil {
+			if err := lxc.Import(ctx, lxc.ImportReq{Source: src, Name: req.Name, Location: req.Location, Backend: req.Backend, Start: req.Start, Shares: s.lxcSharePaths(), KeepNetworkFeatures: true}, j.Logf); err != nil {
 				return err
 			}
 			if req.Autostart {
