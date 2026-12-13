@@ -68,7 +68,7 @@ func (s *Server) schedulerLoop() {
 			s.runMigration(id, "", false)
 		}
 		for _, id := range s.dueClouds(tick) {
-			s.runCloud(id, "", false)
+			s.runCloud(id, "", false, 0)
 		}
 		if p := s.reportDue(tick); p != "" {
 			go func() {

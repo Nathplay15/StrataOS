@@ -200,3 +200,19 @@ func TestNeedsYTDLP(t *testing.T) {
 		t.Fatal("a peertube page needs resolution")
 	}
 }
+
+// Magnets keep only HTTP(S) trackers: UDP trackers and embedded peer
+// addresses would bypass the validating proxy.
+func TestSanitizeMagnet(t *testing.T) {
+	in := "magnet:?xt=urn:btih:abc&dn=Name&tr=udp%3A%2F%2Ftracker.example%3A6969&tr=https%3A%2F%2Ftracker.example%2Fannounce&x.pe=192.168.1.10%3A6881"
+	out := sanitizeMagnet(in)
+	if strings.Contains(out, "udp") || strings.Contains(out, "192.168") {
+		t.Errorf("udp tracker or peer kept: %s", out)
+	}
+	if !strings.Contains(out, "xt=urn%3Abtih%3Aabc") || !strings.Contains(out, "https") {
+		t.Errorf("info hash or https tracker lost: %s", out)
+	}
+	if got := sanitizeMagnet("https://example.com/file.iso"); got != "https://example.com/file.iso" {
+		t.Errorf("plain address changed: %s", got)
+	}
+}
