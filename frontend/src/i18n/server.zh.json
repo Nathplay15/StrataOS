@@ -4381,5 +4381,8 @@
  "liste de membres invalide": "成员列表无效",
  "identifiant de membre en double": "成员 ID 重复",
  "l'expéditeur ne figure pas dans la liste des membres": "发送方不在成员列表中",
- "adresse de pair invalide": "对等节点地址无效"
+ "adresse de pair invalide": "对等节点地址无效",
+ "Une cible avec des LUN inscriptibles exige des identifiants CHAP (un nom d'initiateur seul peut être usurpé par n'importe quel hôte du réseau) ; ajoutez CHAP dans Accès, ou passez tous les LUN en lecture seule": "具有可写 LUN 的目标需要 CHAP 凭据（网络上的任何主机都可以冒充启动器名称）；请在“访问”中添加 CHAP，或将所有 LUN 设为只读",
+ "La cible iSCSI {0} est désactivée : {1}": "iSCSI 目标 {0} 已禁用：{1}",
+ "Aucune console VNC pour {0}": "{0} 没有 VNC 控制台"
 }
