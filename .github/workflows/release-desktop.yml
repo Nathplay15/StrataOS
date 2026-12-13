@@ -188,8 +188,12 @@ jobs:
             } > release-notes.md
             cat packaging/release-notes/footer.md >> release-notes.md
           fi
-          gh release create "$GITHUB_REF_NAME" "${pre[@]}" --title "StrataOS Sync $FV" --notes-file release-notes.md \
-            $(ls dist/strataos-sync-"${FV}"-*) $(ls dist/latest.json 2>/dev/null) dist/SHA256SUMS dist/SHA256SUMS.asc
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" --clobber $(ls dist/strataos-sync-"${FV}"-*) $(ls dist/latest.json 2>/dev/null) dist/SHA256SUMS dist/SHA256SUMS.asc
+          else
+            gh release create "$GITHUB_REF_NAME" "${pre[@]}" --title "StrataOS Sync $FV" --notes-file release-notes.md \
+              $(ls dist/strataos-sync-"${FV}"-*) $(ls dist/latest.json 2>/dev/null) dist/SHA256SUMS dist/SHA256SUMS.asc
+          fi
 
       - name: Update the website (desktop updater manifest)
         env:
