@@ -4470,4 +4470,7 @@ export const serverTexts: [string, string][] = [
   ["identifiant de membre en double", "duplicate member ID"],
   ["l'expéditeur ne figure pas dans la liste des membres", "the sender is not in the member list"],
   ["adresse de pair invalide", "invalid peer address"],
+  ["confirmez la limite de suppression plus élevée pour l'utiliser", "confirm the larger deletion limit to run with it"],
+  ["la limite de suppression doit être entre 1000 et 1000000 fichiers", "the deletion limit must be between 1000 and 1000000 files"],
+  ["Synchronisation cloud lancée avec une limite de suppression unique de {0} fichiers", "Cloud sync run with a one-time deletion limit of {0} files"],
 ];
