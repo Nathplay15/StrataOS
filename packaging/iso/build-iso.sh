@@ -66,13 +66,26 @@ grep -q mirror-disks.sh "$STAGE/strata/preseed-mirror.cfg" && grep -q restore.sh
 # that public key; ISO_TEST_DEFAULT=mirror|datadisks|restore starts that entry by
 # default; ISO_TEST_BOOTARGS are added to the kernel command line (e.g.
 # strata_mirror_disks=sda,sdb answers the question of the mirror entry).
+# A test image NEVER carries the release name (an ISO with a root SSH key or
+# test boot args that looks like a release would be distributed by mistake),
+# and a release image never starts by itself: the menu waits for a keypress.
+TEST=0
+if [ -n "${ISO_TEST_SSH_KEY:-}" ] || [ -n "${ISO_TEST_BOOTARGS:-}" ] || [ -n "${ISO_TEST_DEFAULT:-}" ]; then
+  TEST=1
+  case "$OUT" in *-test.iso) ;; *) OUT=${OUT%.iso}-test.iso ;; esac
+fi
 if [ -n "${ISO_TEST_SSH_KEY:-}" ]; then
-  key=$(cat "$ISO_TEST_SSH_KEY")
+  # One ssh- line only: the key lands in a preseed line, no injection.
+  key=$(grep -m1 '^ssh-' "$ISO_TEST_SSH_KEY" 2>/dev/null || true)
+  [ -n "$key" ] || { echo "ISO_TEST_SSH_KEY holds no ssh- public key line"; exit 1; }
   for f in "$STAGE"/strata/preseed*.cfg; do
     sed -i "s|in-target bash /root/strataos/install.sh|mkdir -p /target/root/.ssh; echo '$key' > /target/root/.ssh/authorized_keys; &|" "$f"
   done
 fi
 args="auto=true priority=critical language=$LANGUAGE country=$COUNTRY locale=$LOCALE keymap=$KEYMAP ${ISO_TEST_BOOTARGS:-}"
+# Menu timer: test images keep the short auto-start; a release image waits
+# for the operator to pick an entry (booting it by mistake wipes nothing).
+if [ "$TEST" = 1 ]; then T_GRUB=5; T_ISO=100; else T_GRUB=-1; T_ISO=0; fi
 # Boot menu in the language of the installation. GRUB (UEFI) shows UTF-8; the
 # BIOS menu (isolinux) only ASCII: accents dropped there, English for Chinese.
 V=$VERSION
@@ -114,9 +127,9 @@ A_AUTO=$(ascii "$L_AUTO" "Installing StrataOS in # second{,s}... (press a key to
 grep -q "preseed-restore.cfg" "$STAGE/entries" && ! cut -d"|" -f3 "$STAGE/entries" | LC_ALL=C grep -q "[^ -~]" # isolinux labels are ASCII
 DEFAULT=${ISO_TEST_DEFAULT:-install}
 grep -q "^$DEFAULT|" "$STAGE/entries" || { echo "unknown ISO_TEST_DEFAULT $DEFAULT"; exit 1; }
-[ "$DEFAULT" = install ] || OUT=${OUT%.iso}-$DEFAULT-test.iso
 
 docker run --rm -v "$PWD:/w" -v "$STAGE:/stage" -w /w -e VERSION="$VERSION" -e SRC="$SRC" -e OUT="$OUT" -e ARCH="$ARCH" -e KDIR="$KDIR" -e DEFAULT="$DEFAULT" -e A_AUTO="$A_AUTO" \
+  -e T_GRUB="$T_GRUB" -e T_ISO="$T_ISO" \
   -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" debian:trixie bash -euo pipefail ${ISO_DEBUG:+-x} -c '
   apt-get update -qq >/dev/null && apt-get install -y -qq xorriso >/dev/null
   BOOT=$(grep "^$DEFAULT|" /stage/entries | cut -d"|" -f4)
@@ -131,7 +144,7 @@ docker run --rm -v "$PWD:/w" -v "$STAGE:/stage" -w /w -e VERSION="$VERSION" -e S
   # BIOS (isolinux): our entry first and the only default. Debian arms a 30 s timer
   # that starts the speech-synthesis installer: make it start StrataOS after 10 s.
   sed -i "/^default installgui/d; /menu default/d" /stage/gtk.cfg
-  sed -i "s/^timeout 300/timeout 100/; s|^ontimeout .*|ontimeout /install.amd/vmlinuz vga=788 initrd=/install.amd/initrd.gz ${BOOT} --- quiet loglevel=3|; s/^menu autoboot .*/menu autoboot ${A_AUTO}/" /stage/spkgtk.cfg
+  sed -i "s/^timeout 300/timeout ${T_ISO}/; s|^ontimeout .*|ontimeout /install.amd/vmlinuz vga=788 initrd=/install.amd/initrd.gz ${BOOT} --- quiet loglevel=3|; s/^menu autoboot .*/menu autoboot ${A_AUTO}/" /stage/spkgtk.cfg
   sed -i "s/^include gtk.cfg/include strata.cfg\ninclude gtk.cfg/; s/Debian GNU\/Linux installer menu/StrataOS ${VERSION} (Debian 13)/" /stage/menu.cfg
   : > /stage/strata.cfg
   while IFS="|" read -r id _ label args; do
@@ -142,8 +155,9 @@ docker run --rm -v "$PWD:/w" -v "$STAGE:/stage" -w /w -e VERSION="$VERSION" -e S
   maps=(-map /stage/menu.cfg /isolinux/menu.cfg -map /stage/strata.cfg /isolinux/strata.cfg -map /stage/gtk.cfg /isolinux/gtk.cfg -map /stage/spkgtk.cfg /isolinux/spkgtk.cfg)
   fi
 
-  # UEFI (GRUB): same entries, the default one first, 5 s.
-  entry="set default=0\nset timeout=5"
+  # UEFI (GRUB): same entries, the default one first, $T_GRUB s on test
+  # images, waiting for a keypress on a release image.
+  entry="set default=0\nset timeout=${T_GRUB}"
   while IFS="|" read -r id label _ args; do
     e="menuentry \"$label\" {\n    set background_color=black\n    linux    /${KDIR}/vmlinuz vga=788 $args --- quiet loglevel=3\n    initrd   /${KDIR}/initrd.gz\n}"
     if [ "$id" = "$DEFAULT" ]; then entry="$entry\n$e"; else rest="${rest:-}\n$e"; fi
