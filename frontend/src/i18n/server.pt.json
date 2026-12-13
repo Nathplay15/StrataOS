@@ -4381,5 +4381,8 @@
  "liste de membres invalide": "lista de membros inválida",
  "identifiant de membre en double": "ID de membro duplicado",
  "l'expéditeur ne figure pas dans la liste des membres": "o remetente não está na lista de membros",
- "adresse de pair invalide": "endereço de par inválido"
+ "adresse de pair invalide": "endereço de par inválido",
+ "Une cible avec des LUN inscriptibles exige des identifiants CHAP (un nom d'initiateur seul peut être usurpé par n'importe quel hôte du réseau) ; ajoutez CHAP dans Accès, ou passez tous les LUN en lecture seule": "Um destino com LUNs graváveis precisa de credenciais CHAP (qualquer host da rede pode falsificar um nome de iniciador); adicione CHAP em Acesso ou torne todos os LUNs somente leitura",
+ "La cible iSCSI {0} est désactivée : {1}": "O destino iSCSI {0} está desativado: {1}",
+ "Aucune console VNC pour {0}": "Sem console VNC para {0}"
 }

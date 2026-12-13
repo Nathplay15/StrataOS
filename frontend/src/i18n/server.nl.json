@@ -4381,5 +4381,8 @@
  "liste de membres invalide": "ongeldige ledenlijst",
  "identifiant de membre en double": "dubbel lid-ID",
  "l'expéditeur ne figure pas dans la liste des membres": "de afzender staat niet in de ledenlijst",
- "adresse de pair invalide": "ongeldig peer-adres"
+ "adresse de pair invalide": "ongeldig peer-adres",
+ "Une cible avec des LUN inscriptibles exige des identifiants CHAP (un nom d'initiateur seul peut être usurpé par n'importe quel hôte du réseau) ; ajoutez CHAP dans Accès, ou passez tous les LUN en lecture seule": "Een doel met beschrijfbare LUN's heeft CHAP-inloggegevens nodig (elke host op het netwerk kan een initiatornaam vervalsen); voeg CHAP toe onder Toegang of maak alle LUN's alleen-lezen",
+ "La cible iSCSI {0} est désactivée : {1}": "iSCSI-doel {0} is uitgeschakeld: {1}",
+ "Aucune console VNC pour {0}": "Geen VNC-console voor {0}"
 }
