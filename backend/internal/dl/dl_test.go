@@ -51,6 +51,9 @@ func useTempConf(t *testing.T) {
 	ConfPath = filepath.Join(dir, "aria2.conf")
 	StateDir = dir
 	t.Cleanup(func() { ConfPath, StateDir = oldConf, oldState })
+	oldReady := proxyReady
+	proxyReady = func() error { return nil }
+	t.Cleanup(func() { proxyReady = oldReady })
 	if err := os.WriteFile(ConfPath, []byte("dir=/tmp\nrpc-secret=deadbeef\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -125,6 +128,9 @@ func TestWriteConfKeepsTokenAndPerms(t *testing.T) {
 	ConfPath = filepath.Join(dir, "aria2.conf")
 	StateDir = dir
 	t.Cleanup(func() { ConfPath, StateDir = oldConf, oldState })
+	oldReady := proxyReady
+	proxyReady = func() error { return nil }
+	t.Cleanup(func() { proxyReady = oldReady })
 
 	set := store.DLSettings{Enabled: true, Dir: "/Documents/dl", MaxConcurrent: 3, DownloadLimit: 512, UploadLimit: 64}
 	if err := WriteConf(set, "/srv/strata/Documents/dl"); err != nil {

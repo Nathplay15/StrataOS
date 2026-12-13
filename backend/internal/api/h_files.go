@@ -191,8 +191,30 @@ func (t target) protected() bool {
 // inside a folder the caller may write to, out of every recycle bin but their
 // own, and out of end-to-end encrypted folders (their content is ciphertext;
 // the web interface must not write plaintext there).
+// resolveAncestor resolves symlinks in the longest existing ancestor of p
+// and reattaches the rest: authorization must judge the physical destination,
+// not the lexical path through a symlink inside the share.
+func resolveAncestor(p string) string {
+	p = filepath.Clean(p)
+	rest := ""
+	for {
+		if real, err := filepath.EvalSymlinks(p); err == nil {
+			if rest == "" {
+				return real
+			}
+			return filepath.Join(real, rest)
+		}
+		parent := filepath.Dir(p)
+		if parent == p {
+			return filepath.Join(p, rest)
+		}
+		rest = filepath.Join(filepath.Base(p), rest)
+		p = parent
+	}
+}
+
 func (s *Server) uploadFinalPath(r *http.Request, base target, rel string) error {
-	abs := filepath.Join(base.root, filepath.FromSlash(rel))
+	abs := resolveAncestor(filepath.Join(base.root, filepath.FromSlash(rel)))
 	t, err := s.locateFor(userOf(r), isAdmin(r), abs)
 	if err != nil {
 		return err

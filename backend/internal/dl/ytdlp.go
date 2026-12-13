@@ -39,7 +39,14 @@ func NeedsYTDLP(uri string) bool {
 var runYTDLP = func(ctx context.Context, uri string) (string, error) {
 	// yt-dlp fetches the page itself: route it through the validating proxy
 	// too, so a page address can never reach an internal service (SSRF).
-	out, err := sys.RunOpts(ctx, sys.Opts{Timeout: 90 * time.Second}, "yt-dlp", "--no-playlist", "--no-warnings", "--proxy", "http://"+ProxyAddr, "--get-url", uri)
+	if err := proxyReady(); err != nil {
+		return "", err
+	}
+	proxyURL, err := ProxyURL()
+	if err != nil {
+		return "", err
+	}
+	out, err := sys.RunOpts(ctx, sys.Opts{Timeout: 90 * time.Second}, "yt-dlp", "--no-playlist", "--no-warnings", "--proxy", proxyURL, "--get-url", uri)
 	if err != nil {
 		return "", fmt.Errorf("yt-dlp could not resolve this page: %v", err)
 	}

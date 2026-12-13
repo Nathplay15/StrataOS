@@ -8,7 +8,7 @@ func TestValidMemberGroup(t *testing.T) {
 			t.Errorf("%q rejected: %v", g, err)
 		}
 	}
-	for _, g := range []string{"sudo", "root", "disk", "shadow", "adm", "-x", "a,sudo", "strata-no-such-group"} {
+	for _, g := range []string{"sudo", "root", "disk", "shadow", "adm", "libvirt", "lxd", "systemd-journal", "wheel", "-x", "a,sudo", "strata-no-such-group"} {
 		if ValidMemberGroup(g) == nil {
 			t.Errorf("%q accepted", g)
 		}

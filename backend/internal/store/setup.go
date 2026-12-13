@@ -40,6 +40,10 @@ const SetupClaimTTL = 15 * time.Minute
 
 // SetupClaim reserves the first-run setup atomically (see State.SetupClaim).
 type SetupClaim struct {
+	// ID identifies the reserving request: completion and rollback only act
+	// on their own claim, so a request that outlived the TTL cannot clear
+	// (or complete over) a newer reservation.
+	ID string    `json:"id,omitempty"`
 	At time.Time `json:"at"`
 	// By is the address the reserving request came from (audit only).
 	By string `json:"by,omitempty"`

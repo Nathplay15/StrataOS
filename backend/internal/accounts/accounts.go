@@ -48,12 +48,34 @@ func ValidPassword(p string) error {
 	return nil
 }
 
+// sensitiveGroups grant system-level access (root equivalence, raw devices,
+// journals, VM/container control): never granted through StrataOS group
+// management, whatever the caller. "docker" is the one exception, granted
+// only through the explicit Docker option of the user form.
+var sensitiveGroups = map[string]bool{
+	"sudo": true, "wheel": true, "adm": true, "disk": true, "shadow": true,
+	"root": true, "staff": true, "kvm": true, "libvirt": true, "libvirt-qemu": true,
+	"lxd": true, "lxc": true, "incus": true, "podman": true, "systemd-journal": true,
+	"systemd-network": true, "systemd-resolve": true, "netdev": true, "plugdev": true,
+	"render": true, "video": true, "audio": true, "cdrom": true, "dip": true,
+	"lpadmin": true, "scanner": true, "bluetooth": true, "sambashare": true,
+	"tty": true, "dialout": true, "fax": true, "voice": true, "tape": true,
+	"backup": true, "operator": true, "games": true, "nogroup": true,
+}
+
+// SensitiveGroup reports whether membership in g grants system-level access
+// (docker included: it is root equivalence).
+func SensitiveGroup(g string) bool { return g == "docker" || sensitiveGroups[g] }
+
 // ValidMemberGroup accepts the supplementary groups StrataOS manages: groups
 // created from the interface, "users", and "docker" (Docker access option).
 // Privileged system groups (sudo, disk, shadow, adm...) are never granted.
 func ValidMemberGroup(g string) error {
 	if g == "users" || g == "docker" {
 		return nil
+	}
+	if sensitiveGroups[g] {
+		return fmt.Errorf("group %s is a privileged system group", g)
 	}
 	if err := ValidName(g); err != nil {
 		return err
