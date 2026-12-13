@@ -4381,5 +4381,17 @@
  "liste de membres invalide": "成员列表无效",
  "identifiant de membre en double": "成员 ID 重复",
  "l'expéditeur ne figure pas dans la liste des membres": "发送方不在成员列表中",
- "adresse de pair invalide": "对等节点地址无效"
+ "adresse de pair invalide": "对等节点地址无效",
+ "Le conteneur importé était privilégié : il est importé non privilégié (réactivez-le dans ses réglages s'il en a vraiment besoin)": "导入的容器是特权容器：将以非特权方式导入（如确需特权，请在其设置中重新启用）",
+ "Les id transmis de NAS source ({0} / {1}) sont supprimés": "源 NAS 的 id 直通（{0} / {1}）已被丢弃",
+ "Le montage de {0} n'est pas dans un volume de ce NAS : il est supprimé": "{0} 的挂载不在此 NAS 的任何卷中：已移除",
+ "compte inconnu": "未知账户",
+ "seul le propriétaire d'un fichier peut modifier ses permissions avancées": "只有文件所有者才能更改其高级权限",
+ "le dossier chiffré de ce partage est déjà utilisé par {0}": "此共享的加密文件夹已被 {0} 使用",
+ "un dossier chiffré existe déjà à {0} : il contient peut-être les données d'un partage supprimé ; déplacez ou supprimez d'abord ce dossier si vous n'en avez pas besoin": "加密文件夹已存在于 {0}：它可能包含已删除共享的数据；如果不需要，请先移动或删除该文件夹",
+ "aucune bande-annonce": "没有预告片",
+ "Les fonctions noyau du conteneur importé (nesting, FUSE, TUN, keyctl) sont supprimées : réactivez-les dans ses réglages s'il en a vraiment besoin": "导入容器的内核功能（nesting、FUSE、TUN、keyctl）已被移除：如果确实需要，请在其设置中重新启用",
+ "Le conteneur importé était sur le pont {0} : il est importé en NAT (remettez-le sur un pont dans ses réglages s'il en a vraiment besoin)": "导入的容器原先位于网桥 {0}：现以 NAT 方式导入（如果确实需要，请在其设置中将其放回网桥）",
+ "Le dossier partagé {0} n'est pas un dossier partagé de ce NAS : son montage est supprimé": "共享文件夹 {0} 不是此 NAS 的共享文件夹：其挂载已被移除",
+ "Le montage de {0} ne se résout pas dans le dossier partagé {1} de ce NAS : il est supprimé": "{0} 的挂载无法解析到此 NAS 的共享文件夹 {1} 内：已被移除"
 }
