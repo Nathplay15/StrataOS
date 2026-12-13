@@ -3,6 +3,7 @@ package cloudsync
 import (
 	"context"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -162,5 +163,86 @@ func TestEncrypted(t *testing.T) {
 	raw, _ = os.ReadFile(conf)
 	if strings.Contains(string(raw), "crypt") {
 		t.Errorf("crypt section kept:\n%s", raw)
+	}
+}
+
+// fakeRcloneArgs puts an rclone in PATH that records its arguments in
+// $RCLOG and answers obscure/lsf minimally.
+func fakeRcloneArgs(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	log := filepath.Join(dir, "args.log")
+	script := `#!/bin/sh
+echo "$@" >> "` + log + `"
+if [ "$1" = "obscure" ]; then
+  while IFS= read -r line; do printf '%s' "$line" | tr 'a-zA-Z0-9' 'nopqrstuvwxyzabcdefghijklmNOPQRSTUVWXYZABCDEFGHIJKLM5678901234'; echo; done
+  exit 0
+fi
+if [ "$1" = "lsf" ]; then exit 0; fi
+exit 0
+`
+	if err := os.WriteFile(filepath.Join(dir, "rclone"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	return log
+}
+
+// A mirror (sync) run carries --max-delete and refuses an empty source side
+// (unmounted volume) instead of emptying the other side.
+func TestMirrorGuards(t *testing.T) {
+	log := fakeRcloneArgs(t)
+	oldDir := Dir
+	Dir = t.TempDir()
+	t.Cleanup(func() { Dir = oldDir })
+
+	local := t.TempDir()
+	if err := os.WriteFile(filepath.Join(local, "f.txt"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	base := store.CloudSync{ID: "t1", Name: "T", Provider: "s3", LocalPath: local, RemotePath: "bucket/x",
+		Direction: "upload", Params: map[string]string{"region": "eu"}, Secrets: map[string]string{"secret_access_key": "SK"}}
+	p := Progress{Set: func(float64) {}, Log: func(string, ...any) {}}
+	ctx := context.Background()
+
+	// One-way copy: no --max-delete.
+	if _, err := Run(ctx, base, p); err != nil {
+		t.Fatalf("copy run: %v", err)
+	}
+	b, _ := os.ReadFile(log)
+	if strings.Contains(string(b), "--max-delete") {
+		t.Fatalf("copy run carries --max-delete:\n%s", b)
+	}
+	// Mirror: --max-delete present.
+	os.Remove(log)
+	m := base
+	m.Mirror = true
+	if _, err := Run(ctx, m, p); err != nil {
+		t.Fatalf("mirror run: %v", err)
+	}
+	b, _ = os.ReadFile(log)
+	if !strings.Contains(string(b), "--max-delete 1000") {
+		t.Fatalf("mirror run lacks --max-delete:\n%s", b)
+	}
+	// Mirror with an empty local folder (unmounted volume): refused before
+	// rclone runs.
+	os.Remove(log)
+	empty := t.TempDir()
+	e := base
+	e.Mirror = true
+	e.LocalPath = empty
+	_, err := Run(ctx, e, p)
+	if err == nil || !strings.Contains(err.Error(), "refusing to empty") {
+		t.Fatalf("empty-source mirror not refused: %v", err)
+	}
+	if _, statErr := os.Stat(log); statErr == nil {
+		t.Fatal("rclone was called despite the empty source")
+	}
+	// sourceSideEmpty: local side.
+	if !sourceSideEmpty(ctx, &e, "") {
+		t.Error("empty local dir not detected")
+	}
+	if sourceSideEmpty(ctx, &base, "") {
+		t.Error("non-empty local dir reported empty")
 	}
 }

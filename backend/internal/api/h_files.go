@@ -187,6 +187,22 @@ func (t target) protected() bool {
 	return t.rel == "." || filepath.Dir(t.abs) == storage.MountRoot || storage.IsMountpoint(t.abs)
 }
 
+// uploadTarget re-authorizes the final path of one upload part: it must stay
+// inside a folder the caller may write to, out of every recycle bin but their
+// own, and out of end-to-end encrypted folders (their content is ciphertext;
+// the web interface must not write plaintext there).
+func (s *Server) uploadFinalPath(r *http.Request, base target, rel string) error {
+	abs := filepath.Join(base.root, filepath.FromSlash(rel))
+	t, err := s.locateFor(userOf(r), isAdmin(r), abs)
+	if err != nil {
+		return err
+	}
+	if !t.acc.write || t.acc.e2e != "" {
+		return errForbidden
+	}
+	return nil
+}
+
 // ownerFor is the owner of the files the caller creates: their account, or
 // the daemon for administrators (like chownForUser).
 func (s *Server) ownerFor(r *http.Request) rootio.Owner {
@@ -431,6 +447,14 @@ func (s *Server) fileRoutes() {
 			rel := path.Join(t.rel, path.Clean("/" + filepath.ToSlash(name))[1:])
 			if rel == t.rel {
 				continue
+			}
+			// The upload folder is authorized, but the file name may push the
+			// final path into a nested read-only share, another user's recycle
+			// bin (.recycle/<other>) or an end-to-end encrypted folder: the
+			// final path is re-authorized before anything is written.
+			if err := s.uploadFinalPath(r, t, rel); err != nil {
+				writeErr(w, err)
+				return
 			}
 			if err := rt.MkdirAll(path.Dir(rel), 0o775); err != nil {
 				writeErr(w, badErr(err))

@@ -465,6 +465,35 @@ func (w *lineWriter) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
+// maxDeleteCap bounds how many files a mirror (sync) run may delete: past
+// that, rclone aborts the sync before deleting. A mirror whose source is
+// suddenly empty (unmounted volume, wrong path) can never empty the other
+// side silently.
+const maxDeleteCap = 1000
+
+// sourceSideEmpty reports whether the source side of a mirror/bisync run has
+// no entry at all (the unmounted-volume case: the mount point exists but is
+// empty). For the local side a plain ReadDir is enough; the remote side is
+// listed one level deep.
+func sourceSideEmpty(ctx context.Context, t *store.CloudSync, conf string) bool {
+	if t.Direction == "download" && t.Mirror {
+		// Source is the cloud: list the remote root one level deep.
+		out, err := sys.RunOpts(ctx, sys.Opts{Timeout: 2 * time.Minute}, "rclone", rcArgs(t, conf, "lsf", "--max-depth", "1", target(t))...)
+		if err != nil {
+			return false // cannot tell: the --max-delete guard still applies
+		}
+		for _, l := range strings.Split(out, "\n") {
+			if strings.TrimSpace(l) != "" {
+				return false
+			}
+		}
+		return true
+	}
+	// Source is the local folder (upload mirror, bisync).
+	entries, err := os.ReadDir(t.LocalPath)
+	return err == nil && len(entries) == 0
+}
+
 // Run performs one synchronisation. resync initialises a two-way sync.
 func Run(ctx context.Context, t store.CloudSync, p Progress) (string, error) {
 	if !Installed() {
@@ -482,7 +511,16 @@ func Run(ctx context.Context, t store.CloudSync, p Progress) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	// Mirror/bisync guard: an empty source side (unmounted volume, wrong
+	// remote path) must never empty the other side.
+	if (t.Mirror || t.Direction == "bisync") && sourceSideEmpty(ctx, &t, conf) {
+		return "", fmt.Errorf("the source of the mirror sync is empty: refusing to empty the other side (is the volume mounted? is the cloud path correct?)")
+	}
 	args := commonArgs(conf, &t)
+	if t.Mirror {
+		// Second guard: at most maxDeleteCap deletions per mirror run.
+		args = append(args, "--max-delete", strconv.Itoa(maxDeleteCap))
+	}
 	verb := "copy"
 	if t.Mirror {
 		verb = "sync"
@@ -526,6 +564,9 @@ func Run(ctx context.Context, t store.CloudSync, p Progress) (string, error) {
 			if ex := explainTLS(&t, firstErr+"\n"+last+"\n"+err.Error()); ex != nil {
 				return "", ex
 			}
+		}
+		if all := firstErr + last + err.Error(); strings.Contains(all, "max-delete") || strings.Contains(all, "max deletion") || strings.Contains(all, "maxDelete") {
+			return "", fmt.Errorf("the mirror would delete more than %d files: refused — check that the source folder is mounted and the cloud path is correct (turn the mirror off for a one-way copy)", maxDeleteCap)
 		}
 		if strings.Contains(firstErr+last, "modification time support is missing") {
 			return "", fmt.Errorf("this cloud does not keep file modification times, which a two-way sync needs: choose a one-way sync (for WebDAV, pick Nextcloud or ownCloud if that is the server)")
