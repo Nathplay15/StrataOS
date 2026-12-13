@@ -40,6 +40,11 @@
     <string name="err_unreachable">The NAS cannot be reached. Away from home, use the VPN or a domain name.</string>
     <string name="err_qr_invalid">This is not a StrataOS pairing code.</string>
     <string name="err_qr_fingerprint">The certificate does not match the QR code (got %1$s). Pairing stopped.</string>
+    <string name="pair_confirm_title">Pair with this NAS?</string>
+    <string name="pair_confirm_text">Address: %1$s\nCertificate fingerprint: %2$s\n\nA one-time pairing code is sent to this NAS. Pair only with a NAS you trust.</string>
+    <string name="pair_confirm_user">Account: %1$s</string>
+    <string name="pair_confirm_http">Warning: this address uses plain HTTP — the pairing code travels unencrypted on the network.</string>
+    <string name="pair_confirm_ok">Pair</string>
     <string name="retry">Retry</string>
 
     <!-- Lock -->
@@ -147,4 +152,8 @@
     <string name="widget_desc">CPU, RAM, storage use and health of the NAS</string>
     <string name="widget_load">CPU %1$s · RAM %2$s</string>
     <string name="action_mark_read">Mark as read</string>
+    <string name="a_exposure_proxy_off">Published, but the app domains are not being served (reverse proxy off or ports 80/443 busy).</string>
+    <string name="a_exposure_tunnel_down">Published through Cloudflare Tunnel, but the tunnel is not connected.</string>
+    <string name="a_exposure_cert_error">Published, but its Let's Encrypt certificate could not be obtained.</string>
+    <string name="a_open_local">Open the local address</string>
 </resources>

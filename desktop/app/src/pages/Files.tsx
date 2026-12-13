@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { invoke } from "@tauri-apps/api/core";
-import { open, save } from "@tauri-apps/plugin-dialog";
+import { open } from "@tauri-apps/plugin-dialog";
 import { ArrowUp, ChevronRight, Copy, Download, File, FileImage, FileVideo, Folder, FolderInput, FolderPlus, FolderUp, History, Link2, Lock, Pencil, RefreshCw, Search, Trash2, Upload, X } from "lucide-react";
 import { Badge, Button, Card, Empty, ErrorBox, Field, IconButton, Input, Modal, Spinner, useUI } from "@nas/components/ui";
 import { useAction } from "@nas/lib/hooks";
@@ -252,7 +252,7 @@ function VersionsModal({ entry, onClose }: { entry: FileEntry; onClose: () => vo
   const restore = useAction((v: { snapshot: string; replace: boolean }) => api.post<{ path: string }>("/api/files/versions/restore", { path: entry.path, ...v }), { success: (r) => t("Version restored: {0}", baseName(r.path)) });
   // A version is fetched by the window and written by the shell (no agent route for it).
   const download = async (v: Version) => {
-    const dest = await save({ defaultPath: entry.name });
+    const dest = await invoke<string | null>("pick_save", { defaultPath: entry.name });
     if (!dest) return;
     try {
       const res = await fetch(nasURL(currentAccount(), "/api/files/versions/download", { path: entry.path, snapshot: v.snapshot }));

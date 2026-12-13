@@ -156,8 +156,7 @@ export function CloudflareTunnel() {
         </ol>
         <div className="mt-3 space-y-1.5 text-[13px]">
           <div><span className="mono rounded bg-panel-2 px-1.5 py-0.5">http://localhost:7070</span> — {tr("the StrataOS interface")}</div>
-          <div><span className="mono rounded bg-panel-2 px-1.5 py-0.5">http://localhost:&lt;port&gt;</span> — {tr("an app (its port is shown in the App Center)")}</div>
-          <div><span className="mono rounded bg-panel-2 px-1.5 py-0.5">https://localhost:443</span> — {tr("the app domains of the NAS (enable \"No TLS Verify\" in the tunnel, and use the same host names)")}</div>
+          <div><span className="mono rounded bg-panel-2 px-1.5 py-0.5">https://localhost:443</span> — {tr("an app: choose Cloudflare Tunnel in its Exposure in the App Center, then use the same host name here (enable \"No TLS Verify\" in the tunnel). The NAS reverse proxy then applies sign-in and restrictions.")}</div>
         </div>
         <Notice tone="warn">{tr("Everything you publish this way is reachable from the whole Internet: keep sign-in and two-factor authentication on. StrataOS sees the real address of the visitors (blocked addresses and countries apply).")}</Notice>
       </Card>
@@ -168,14 +167,14 @@ export function CloudflareTunnel() {
 /* ---------- App domains ---------- */
 
 type Domain = {
-  id: string; host: string; kind: "app" | "url" | "ui"; app?: string; target?: string; lanOnly?: boolean; selfSigned?: boolean; created: string;
+  id: string; host: string; kind: "app" | "url" | "ui"; app?: string; target?: string; lanOnly?: boolean; selfSigned?: boolean; sso?: boolean; ingress?: string; created: string;
   allowedIPs?: string[];
   certError?: string; certTried?: string; cert: { source: "letsencrypt" | "self-signed" | "none"; issuer?: string; notAfter?: string };
   address?: string; problem?: string; localName?: boolean; obtaining?: boolean;
 };
 type AppRef = { stack: string; name: string; address: string; status: string };
 type DomainsData = { enabled: boolean; running: boolean; email: string; domains: Domain[]; apps: AppRef[]; dnsChallenge: boolean; publicIp: string; wildcard?: string };
-type Edit = { id?: string; host: string; kind: Domain["kind"]; app: string; target: string; lanOnly: boolean; selfSigned?: boolean; allowedIPs: string };
+type Edit = { id?: string; host: string; kind: Domain["kind"]; app: string; target: string; lanOnly: boolean; selfSigned?: boolean; sso: boolean; ingress?: string; allowedIPs: string };
 
 function DomainModal({ edit, apps, onClose }: { edit: Edit; apps: AppRef[]; onClose: () => void }) {
   const [d, setD] = useState(edit);
@@ -209,7 +208,7 @@ function DomainModal({ edit, apps, onClose }: { edit: Edit; apps: AppRef[]; onCl
         <Field label={tr("Restrict to addresses (optional)")} hint={tr("IP addresses or networks (CIDR), separated by commas: 192.168.1.0/24, 100.64.0.5. Leave empty to allow everyone.")}>
           <Input className="mono" value={d.allowedIPs} onChange={(e) => setD({ ...d, allowedIPs: e.target.value })} placeholder="192.168.1.0/24, 100.64.0.5" />
         </Field>
-        <Notice>{tr("\"Require StrataOS sign-in\" is not offered: it would mean sharing the interface's session cookie with every name of the parent domain, so that any published app (or another site of the domain) could read or reuse an administrator session. Use \"Local network only\", the VPN or Tailscale for apps without their own sign-in.")}</Notice>
+        {d.kind !== "ui" && <Switch checked={d.sso} onChange={(v) => setD({ ...d, sso: v })} label={tr("Require StrataOS sign-in")} hint={tr("Visitors sign in to the NAS before reaching the app. Needs single sign-on configured on this NAS; the session cookie stays on this host name only.")} />}
       </div>
     </Modal>
   );
@@ -247,7 +246,7 @@ export function AppDomains() {
           {data.wildcard && <div className="text-[12.5px] text-muted"><ShieldCheck size={13} className="mr-1 inline shrink-0" />{tr("Names of {0} share the wildcard certificate *.{0} (DNS-01): new sub-domains get a valid certificate right away.", data.wildcard)}</div>}
         </div>
       </Card>
-      <Card title={tr("Published names")} actions={<Button size="sm" icon={<Plus size={14} />} onClick={() => setEdit({ host: "", kind: "app", app: data.apps[0]?.stack ?? "", target: "", lanOnly: false, allowedIPs: "" })}>{tr("Add")}</Button>}>
+      <Card title={tr("Published names")} actions={<Button size="sm" icon={<Plus size={14} />} onClick={() => setEdit({ host: "", kind: "app", app: data.apps[0]?.stack ?? "", target: "", lanOnly: false, sso: false, allowedIPs: "" })}>{tr("Add")}</Button>}>
         {data.domains.length === 0 ? <Empty icon={<Globe2 />} title={tr("No published name")} text={tr("Add a host name and choose the app it opens.")} /> : (
           <div className="divide-y divide-line rounded-xl border border-line">
             {data.domains.map((d) => (
@@ -256,7 +255,7 @@ export function AppDomains() {
                   <div className="flex flex-wrap items-center gap-2">
                     <a className="mono font-medium hover:underline" href={`https://${d.host}`} target="_blank" rel="noreferrer noopener">{d.host}</a>
                     {certBadge(d)}
-                    {d.lanOnly && <Badge tone="accent">{tr("Local network only")}</Badge>}
+                    {d.lanOnly && <Badge tone="accent">{tr("Local network only")}</Badge>}{d.ingress === "tunnel" && <Badge tone="accent">{tr("Cloudflare Tunnel")}</Badge>}{d.sso && <Badge tone="accent">{tr("Require StrataOS sign-in")}</Badge>}
                     {!!d.allowedIPs?.length && <Badge tone="warn">{tr("Address allowlist")}</Badge>}
                   </div>
                   <div className="text-muted text-[12px]">
@@ -266,7 +265,7 @@ export function AppDomains() {
                   {d.certError && d.cert.source !== "letsencrypt" && <div className="text-danger text-[12px] break-words">{tr("Certificate not obtained ({0}): {1}", d.certTried ? dateTime(d.certTried) : "", srv(d.certError))}</div>}
                 </div>
                 {!d.localName && data.running && <IconButton title={tr("Request the certificate again")} onClick={() => cert.mutate(d.id)}><RefreshCw size={15} /></IconButton>}
-                <IconButton title={tr("Edit")} onClick={() => setEdit({ id: d.id, host: d.host, kind: d.kind, app: d.app ?? "", target: d.target ?? "", lanOnly: !!d.lanOnly, selfSigned: !!d.selfSigned, allowedIPs: (d.allowedIPs ?? []).join(", ") })}><Pencil size={15} /></IconButton>
+                <IconButton title={tr("Edit")} onClick={() => setEdit({ id: d.id, host: d.host, kind: d.kind, app: d.app ?? "", target: d.target ?? "", lanOnly: !!d.lanOnly, selfSigned: !!d.selfSigned, sso: !!d.sso, ingress: d.ingress, allowedIPs: (d.allowedIPs ?? []).join(", ") })}><Pencil size={15} /></IconButton>
                 <IconButton title={tr("Delete")} className="hover:!text-danger" onClick={async () => { if (await confirm({ title: tr("Stop publishing {0}?", d.host), text: tr("The name and its certificate are removed."), danger: true })) del.mutate(d.id); }}><Trash2 size={15} /></IconButton>
               </div>
             ))}

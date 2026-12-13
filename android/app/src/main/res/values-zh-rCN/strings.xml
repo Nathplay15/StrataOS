@@ -35,6 +35,11 @@
     <string name="err_unreachable">无法连接到 NAS。不在家时，请使用 VPN 或域名。</string>
     <string name="err_qr_invalid">这不是 StrataOS 配对码。</string>
     <string name="err_qr_fingerprint">证书与二维码不一致（收到 %1$s）。配对已中止。</string>
+    <string name="pair_confirm_title">要与此 NAS 配对吗？</string>
+    <string name="pair_confirm_text">地址：%1$s\n证书指纹：%2$s\n\n一次性配对码将发送到此 NAS。请只与您信任的 NAS 配对。</string>
+    <string name="pair_confirm_user">账户：%1$s</string>
+    <string name="pair_confirm_http">警告：此地址使用明文 HTTP —— 配对码将在网络上未加密传输。</string>
+    <string name="pair_confirm_ok">配对</string>
     <string name="retry">重试</string>
     <string name="locked">StrataOS 已锁定</string>
     <string name="unlock">解锁</string>
@@ -126,4 +131,8 @@
     <string name="widget_desc">NAS 的 CPU、内存、存储使用情况与健康状态</string>
     <string name="widget_load">CPU %1$s · 内存 %2$s</string>
     <string name="action_mark_read">标记为已读</string>
+    <string name="a_exposure_proxy_off">已发布，但应用域名未在提供服务（反向代理已关闭或 80/443 端口被占用）。</string>
+    <string name="a_exposure_tunnel_down">已通过 Cloudflare Tunnel 发布，但隧道未连接。</string>
+    <string name="a_exposure_cert_error">已发布，但无法获取其 Let's Encrypt 证书。</string>
+    <string name="a_open_local">打开本地地址</string>
 </resources>

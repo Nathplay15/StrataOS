@@ -409,6 +409,7 @@ func (s *Server) routes() {
 	s.shareRoutes()
 	s.dockerRoutes()
 	s.customAppRoutes()
+	s.exposureRoutes()
 	s.fileRoutes()
 	s.fileVersionsRoutes()
 	s.migrateRoutes()

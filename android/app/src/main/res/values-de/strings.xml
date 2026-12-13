@@ -35,6 +35,11 @@
     <string name="err_unreachable">Das NAS ist nicht erreichbar. Verwenden Sie unterwegs das VPN oder einen Domainnamen.</string>
     <string name="err_qr_invalid">Dies ist kein StrataOS-Kopplungscode.</string>
     <string name="err_qr_fingerprint">Das Zertifikat stimmt nicht mit dem QR-Code überein (erhalten: %1$s). Kopplung abgebrochen.</string>
+    <string name="pair_confirm_title">Mit diesem NAS koppeln?</string>
+    <string name="pair_confirm_text">Adresse: %1$s\nZertifikat-Fingerprint: %2$s\n\nEin Einmal-Code wird an diesen NAS gesendet. Koppeln Sie nur mit einem NAS, dem Sie vertrauen.</string>
+    <string name="pair_confirm_user">Konto: %1$s</string>
+    <string name="pair_confirm_http">Warnung: diese Adresse nutzt unverschlüsseltes HTTP — der Koppelcode wird unverschlüsselt im Netz übertragen.</string>
+    <string name="pair_confirm_ok">Koppeln</string>
     <string name="retry">Erneut versuchen</string>
     <string name="locked">StrataOS ist gesperrt</string>
     <string name="unlock">Entsperren</string>
@@ -126,4 +131,8 @@
     <string name="widget_desc">CPU, RAM, Speichernutzung und Zustand des NAS</string>
     <string name="widget_load">CPU %1$s · RAM %2$s</string>
     <string name="action_mark_read">Als gelesen markieren</string>
+    <string name="a_exposure_proxy_off">Veröffentlicht, aber die App-Domains werden nicht ausgeliefert (Reverse Proxy aus oder Ports 80/443 belegt).</string>
+    <string name="a_exposure_tunnel_down">Über Cloudflare Tunnel veröffentlicht, aber der Tunnel ist nicht verbunden.</string>
+    <string name="a_exposure_cert_error">Veröffentlicht, aber das Let's-Encrypt-Zertifikat konnte nicht bezogen werden.</string>
+    <string name="a_open_local">Lokale Adresse öffnen</string>
 </resources>

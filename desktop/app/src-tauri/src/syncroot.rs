@@ -44,7 +44,43 @@ pub fn register(id: &str, path: &str, name: &str) -> Result<(), String> {
     if !valid_id(id) || !valid_path(path) {
         return Err("invalid sync root".into());
     }
+    // A link as the sync root would sync whatever it points at — including
+    // the settings folder (device token, E2E keys) if it is pointed there.
+    let meta = std::fs::symlink_metadata(path).map_err(|e| e.to_string())?;
+    if meta.file_type().is_symlink() {
+        return Err("the sync root cannot be a symbolic link".into());
+    }
+    let canon = std::fs::canonicalize(path).map_err(|e| e.to_string())?;
+    if let Some(cfg) = crate::agent::config_dir() {
+        // Resolve the settings folder even before it exists (longest
+        // existing ancestor): silently skipping the check when it cannot
+        // be canonicalized would let the root swallow it later. A root
+        // that is the settings folder, inside it, or a parent of it (the
+        // whole settings tree would sync) is refused.
+        let c = resolve_path(&cfg);
+        if canon.starts_with(&c) || c.starts_with(&canon) {
+            return Err("the sync root cannot be or contain the settings folder".into());
+        }
+    }
     imp::register(id, path, name.trim())
+}
+
+/// Canonicalizes the longest existing ancestor of `p` and appends the rest.
+fn resolve_path(p: &std::path::Path) -> std::path::PathBuf {
+    let mut rest = std::path::PathBuf::new();
+    let mut cur = p;
+    loop {
+        if let Ok(c) = std::fs::canonicalize(cur) {
+            return c.join(rest);
+        }
+        match (cur.parent(), cur.file_name()) {
+            (Some(parent), Some(name)) => {
+                rest = std::path::PathBuf::from(name).join(rest);
+                cur = parent;
+            }
+            _ => return p.to_path_buf(),
+        }
+    }
 }
 
 /// Removes the sync root of an account (files on demand turned off).

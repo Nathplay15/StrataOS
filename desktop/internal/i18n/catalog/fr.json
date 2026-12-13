@@ -48,6 +48,7 @@
   "err.local.absolute": "Choisissez le chemin complet d'un dossier local.",
   "err.local.appdir": "Ce dossier contient les réglages de l'application : choisissez-en un autre.",
   "err.local.notdir": "Ce chemin est un fichier, pas un dossier.",
+  "err.local.symlink": "Ce dossier est un lien symbolique : choisissez le dossier réel.",
   "err.local.overlap": "Ce dossier chevauche un dossier déjà synchronisé : {0}",
   "err.notpaired": "Associez d'abord cet ordinateur au NAS.",
   "err.remote.choose": "Choisissez un dossier du NAS.",

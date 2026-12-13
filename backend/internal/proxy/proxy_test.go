@@ -204,6 +204,23 @@ func TestStripCookie(t *testing.T) {
 	}
 }
 
+func TestRewriteLocation(t *testing.T) {
+	target, _ := url.Parse("http://127.0.0.1:8096")
+	for loc, want := range map[string]string{
+		"http://127.0.0.1:8096/login":        "https://app.example.com/login",
+		"//localhost:8096/login":             "https://app.example.com/login",
+		"http://app.example.com:8096/login":  "https://app.example.com/login",
+		"https://idp.example.com/authorize":  "https://idp.example.com/authorize",
+		"http://192.168.1.20:8096/login":     "http://192.168.1.20:8096/login",
+		"/login?next=/":                      "/login?next=/",
+		"https://app.example.com/already-ok": "https://app.example.com/already-ok",
+	} {
+		if got := RewriteLocation(loc, "app.example.com", target); got != want {
+			t.Errorf("RewriteLocation(%q) = %q, want %q", loc, got, want)
+		}
+	}
+}
+
 // testServer puts the proxy in front of an app, over TLS.
 func testServer(t *testing.T, app http.Handler, route *Route) (*Server, *httptest.Server, *httptest.Server) {
 	t.Helper()
@@ -212,7 +229,7 @@ func testServer(t *testing.T, app http.Handler, route *Route) (*Server, *httptes
 	cs, _ := NewCertStore(t.TempDir())
 	u, _ := url.Parse(backend.URL)
 	route.Target = u
-	s := &Server{Certs: cs, StripCookie: "strata_session", Private: func(a netip.Addr) bool { return a.IsLoopback() }}
+	s := &Server{Certs: cs, StripCookies: []string{"strata_session", "strata_device"}, Private: func(a netip.Addr) bool { return a.IsLoopback() }}
 	s.SetRoutes(Table{route.Host: route})
 	front := httptest.NewUnstartedServer(s)
 	front.TLS = &tls.Config{GetCertificate: s.getCertificate}
@@ -236,7 +253,9 @@ func TestProxyHeaders(t *testing.T) {
 	app := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		got = r.Clone(r.Context())
 		http.SetCookie(w, &http.Cookie{Name: "strata_session", Value: "fixation"})
-		http.SetCookie(w, &http.Cookie{Name: "app", Value: "1"})
+		http.SetCookie(w, &http.Cookie{Name: "strata_device", Value: "fixation"})
+		w.Header().Add("Set-Cookie", "app=1; Path=/; Domain=example.com")
+		w.Header().Set("Location", "http://127.0.0.1:8096/login?next=/")
 		io.WriteString(w, "hello")
 	})
 	_, _, front := testServer(t, app, &Route{Host: "app.example.com"})
@@ -244,7 +263,7 @@ func TestProxyHeaders(t *testing.T) {
 	// From the loopback, as cloudflared does: the header names the visitor.
 	req.Header.Set("Cf-Connecting-IP", "203.0.113.9")
 	req.Header.Set("X-Real-IP", "6.6.6.6")
-	req.Header.Set("Cookie", "strata_session=secret; app=1")
+	req.Header.Set("Cookie", "strata_session=secret; strata_device=dev; app=1")
 	resp, err := client(front).Do(req)
 	if err != nil {
 		t.Fatal(err)
@@ -263,9 +282,15 @@ func TestProxyHeaders(t *testing.T) {
 		}
 	}
 	for _, c := range resp.Cookies() {
-		if c.Name == "strata_session" {
-			t.Error("app could set the session cookie of the interface")
+		if c.Name == "strata_session" || c.Name == "strata_device" {
+			t.Errorf("app could set the %s cookie of the interface", c.Name)
 		}
+		if c.Name == "app" && (!c.Secure || c.Domain != "") {
+			t.Errorf("app cookie not host-only Secure: %+v", c)
+		}
+	}
+	if loc := resp.Header.Get("Location"); loc != "https://app.example.com/login?next=/" {
+		t.Errorf("Location = %q, want the HTTPS domain", loc)
 	}
 	if resp.Header.Get("Strict-Transport-Security") == "" {
 		t.Error("no HSTS")
@@ -435,7 +460,7 @@ func TestForwardAuthHeaders(t *testing.T) {
 	s.SetRoutes(Table{"open.example.com": open, "app.example.com": prot})
 	spoof := func(host string) *http.Response {
 		req, _ := http.NewRequest("GET", "https://"+host+"/", nil)
-		for _, h := range []string{"Remote-User", "remote-groups", "Remote-Email", "X-Forwarded-User", "X-WEBAUTH-USER", "X-Remote-User", "X-Authentik-Username", "X-Auth-Request-User"} {
+		for _, h := range []string{"Remote-User", "remote-groups", "Remote-Email", "X-Forwarded-User", "X-WEBAUTH-USER", "X-Remote-User", "X-Authentik-Username", "X-Auth-Request-User", "Cf-Access-Jwt-Assertion", "Cf-Access-Authenticated-User-Email"} {
 			req.Header.Set(h, "admin")
 		}
 		req.Header["Remote_user"] = []string{"admin"}
@@ -451,7 +476,7 @@ func TestForwardAuthHeaders(t *testing.T) {
 	}
 	check := func(want map[string]string) {
 		t.Helper()
-		for _, h := range []string{"Remote-User", "Remote-Groups", "Remote-Email", "X-Forwarded-User", "X-Webauth-User", "X-Remote-User", "X-Authentik-Username", "X-Auth-Request-User"} {
+		for _, h := range []string{"Remote-User", "Remote-Groups", "Remote-Email", "X-Forwarded-User", "X-Webauth-User", "X-Remote-User", "X-Authentik-Username", "X-Auth-Request-User", "Cf-Access-Jwt-Assertion", "Cf-Access-Authenticated-User-Email"} {
 			if got.Header.Get(h) != want[h] {
 				t.Errorf("%s = %q, want %q", h, got.Header.Get(h), want[h])
 			}
@@ -501,7 +526,7 @@ func TestProxySelfSignedOptIn(t *testing.T) {
 	s := &Server{}
 	tls := func(target string, self bool) bool {
 		u, _ := url.Parse(target)
-		tr := s.newProxy(u, self).Transport.(*http.Transport)
+		tr := s.newProxy(&Route{Host: "app.example.com", Target: u, SelfSigned: self}).Transport.(*http.Transport)
 		return tr.TLSClientConfig != nil && tr.TLSClientConfig.InsecureSkipVerify
 	}
 	if !tls("https://127.0.0.1:8443", false) {

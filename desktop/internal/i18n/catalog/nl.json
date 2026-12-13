@@ -48,6 +48,7 @@
   "err.local.absolute": "Kies het volledige pad van een lokale map.",
   "err.local.appdir": "Deze map bevat de instellingen van de app: kies een andere.",
   "err.local.notdir": "Dit pad is een bestand, geen map.",
+  "err.local.symlink": "Deze map is een symbolische link: kies de echte map.",
   "err.local.overlap": "Deze map overlapt een map die al wordt gesynchroniseerd: {0}",
   "err.notpaired": "Koppel deze computer eerst aan de NAS.",
   "err.remote.choose": "Kies een map van de NAS.",
