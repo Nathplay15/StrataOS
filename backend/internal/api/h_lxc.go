@@ -125,6 +125,18 @@ func lxcIDs(users, groups []string) (uids, gids []int, err error) {
 	return uids, gids, nil
 }
 
+// lxcSharePaths are the shared folders of this NAS (name -> path), for
+// validating the mounts of an imported container.
+func (s *Server) lxcSharePaths() map[string]string {
+	out := map[string]string{}
+	s.store.Read(func(st *store.State) {
+		for _, sh := range st.Shares {
+			out[sh.Name] = sh.Path
+		}
+	})
+	return out
+}
+
 // lxcMounts fills in the path of each mounted shared folder: only shared
 // folders of StrataOS can be mounted.
 func (s *Server) lxcMounts(mounts []lxc.Mount) ([]lxc.Mount, error) {
@@ -261,6 +273,7 @@ func (s *Server) lxcRoutes() {
 				return nil, badErr(err)
 			}
 		}
+		req.Shares = s.lxcSharePaths()
 		s.audit(r, "vms", "Importing container from "+req.Source)
 		return s.jobs.Start("lxc", "Importing container", userOf(r), func(ctx context.Context, j *jobs.Job) error {
 			return lxc.Import(ctx, req, j.Logf)

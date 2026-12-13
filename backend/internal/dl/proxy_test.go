@@ -151,7 +151,40 @@ func TestWriteConfUsesProxy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(b), "all-proxy=http://127.0.0.1:6899") {
-		t.Fatalf("conf missing all-proxy:\n%s", b)
+	if !strings.Contains(string(b), "all-proxy=http://strata:") || !strings.Contains(string(b), "@127.0.0.1:6899") {
+		t.Fatalf("conf missing authenticated all-proxy:\n%s", b)
+	}
+	if !strings.Contains(string(b), "bt-enable-lpd=false") {
+		t.Fatalf("conf missing bt-enable-lpd=false:\n%s", b)
+	}
+}
+
+// The proxy requires its credential: no open forward proxy for other local
+// processes, and the health check answers only to the token holder.
+func TestProxyRequiresAuth(t *testing.T) {
+	proxy := httptest.NewServer(http.HandlerFunc(proxyHandler{token: "sekret"}.ServeHTTP))
+	defer proxy.Close()
+	addr := proxy.Listener.Addr().String()
+	resp, err := http.Get("http://" + addr + "/__strata_proxy_health")
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusProxyAuthRequired {
+		t.Fatalf("unauthenticated health: %d, want 407", resp.StatusCode)
+	}
+	req, _ := http.NewRequest(http.MethodGet, "http://"+addr+"/__strata_proxy_health", nil)
+	req.SetBasicAuth("strata", "sekret")
+	// Proxy-Authorization is what a proxy client sends; BasicAuth sets
+	// Authorization, so set the proxy header explicitly like aria2 does.
+	req.Header.Set("Proxy-Authorization", req.Header.Get("Authorization"))
+	resp, err = http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != 200 || string(body) != "strata-proxy" {
+		t.Fatalf("authenticated health: %d %q", resp.StatusCode, body)
 	}
 }

@@ -1,9 +1,9 @@
 #!/bin/bash
 # Fixture tests for the installer scripts (no root, no VM):
-#   packaging/iso/script-test.sh
+#   bash packaging/iso/script-test.sh
 # Covers the ESP classification of esp-sync (a foreign ESP must never be
 # emptied) and the signed-manifest verification of restore.sh. The full
-# restore and dual-boot flows need a VM: vm/sysdisk-iso-test.sh restore.
+# restore and dual-boot flows need a VM: bash vm/sysdisk-iso-test.sh restore.
 set -uo pipefail
 cd "$(dirname "$0")/../.."
 fails=0

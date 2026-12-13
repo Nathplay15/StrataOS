@@ -45,7 +45,16 @@ type Secrets struct {
 
 // secretNameRe matches the Go field names that hold a secret in an exported
 // structure (password, token, key, PSK, refresh token…).
-var secretNameRe = regexp.MustCompile(`(?i)(pass|secret|token|key|psk|credential|refresh)`)
+var secretNameRe = regexp.MustCompile(`(?i)(pass|secret|token|key|psk|credential|refresh|dsn|cookie|seed|bearer|privatekey|authpass)`)
+var authNameRe = regexp.MustCompile(`(?i)^(auth|authorization|oauth|basicauth)$`)
+var urlCredRe = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9+.-]*://[^/@\s:]+:[^/@\s]+@`)
+
+func looksSecret(owner string) bool {
+	return (secretNameRe.MatchString(owner) || authNameRe.MatchString(owner)) && !notSecrets[owner] && !strings.HasSuffix(owner, "PublicKey")
+}
+func plainSecretValue(owner, v string) bool {
+	return v != "" && v != Masked && (looksSecret(owner) || urlCredRe.MatchString(v))
+}
 
 // notSecrets are the field names that match secretNameRe but hold no secret
 // (identifiers or public material): they stay in the readable part.
@@ -88,16 +97,26 @@ func findPlainSecrets(v any) []string {
 				walk(rv.Field(i), path+"."+f.Name, f.Name, depth+1)
 			}
 		case reflect.Slice, reflect.Array:
+			if rv.Type().Elem().Kind() == reflect.Uint8 {
+				if rv.Len() > 0 && looksSecret(owner) && string(rv.Bytes()) != Masked {
+					out = append(out, path)
+				}
+				return
+			}
 			for i := 0; i < rv.Len(); i++ {
 				walk(rv.Index(i), fmt.Sprintf("%s[%d]", path, i), owner, depth+1)
 			}
 		case reflect.Map:
 			for _, k := range rv.MapKeys() {
-				walk(rv.MapIndex(k), path+"["+fmt.Sprint(k.Interface())+"]", owner, depth+1)
+				o := owner
+				if k.Kind() == reflect.String && looksSecret(k.String()) {
+					o = k.String()
+				}
+				walk(rv.MapIndex(k), path+"["+fmt.Sprint(k.Interface())+"]", o, depth+1)
 			}
 		case reflect.String:
-			if s := rv.String(); s != "" && s != Masked && secretNameRe.MatchString(owner) && !notSecrets[owner] && !strings.HasSuffix(owner, "PublicKey") {
-				out = append(out, path+" = "+s)
+			if plainSecretValue(owner, rv.String()) {
+				out = append(out, path)
 			}
 		}
 	}
@@ -203,9 +222,31 @@ func MergeEnv(env, cur string) string {
 	return strings.Join(lines, "\n")
 }
 
-// Build makes the readable configuration and its secrets.
+// cloneJSON deep-copies v through JSON. Build works on clones only: masking
+// must never write through a slice or map shared with the live state.
+func cloneJSON[T any](v T) T {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return v
+	}
+	var out T
+	if err := json.Unmarshal(b, &out); err != nil {
+		return v
+	}
+	return out
+}
+
+// Build makes the readable configuration and its secrets. It never mutates
+// src: the state (and the other slices it reads) are deep-cloned first, so
+// masking a secret in the export cannot destroy the live value.
 func Build(src Source) (Config, Secrets) {
-	st := src.State
+	st := cloneJSON(src.State)
+	st.Settings.AssistantProviderID = src.State.Settings.AssistantProviderID
+	src.System = cloneJSON(src.System)
+	src.Groups = cloneJSON(src.Groups)
+	src.Quotas = cloneJSON(src.Quotas)
+	src.Pools = cloneJSON(src.Pools)
+	src.Stacks = cloneJSON(src.Stacks)
 	sec := Secrets{Settings: map[string]string{}, Users: map[string]UserSecrets{}, Backups: map[string]BackupSecrets{}, Clouds: map[string]map[string]string{}, Stacks: map[string]string{}, UPS: map[string]string{}, HA: map[string]string{}, Vaults: map[string]map[string]string{}, Fleet: map[string]string{}}
 	c := Config{System: src.System, Groups: src.Groups, Quotas: src.Quotas, Network: exportNetwork(src.Network, &sec)}
 
@@ -222,11 +263,17 @@ func Build(src Source) (Config, Secrets) {
 	put(sec.Settings, "ntfyUrl", mask(&set.NtfyURL))
 	put(sec.Settings, "osApiKey", mask(&set.OSApiKey))
 	put(sec.Settings, "osPass", mask(&set.OSPass))
+	put(sec.Settings, "chatgptAccess", mask(&set.ChatGPTAccess))
+	put(sec.Settings, "chatgptRefresh", mask(&set.ChatGPTRefresh))
+	provSeen := map[string]int{}
 	for i := range set.AssistantProviders {
 		p := &set.AssistantProviders[i]
-		put(sec.Settings, "provider:"+p.ID+":key", mask(&p.Key))
-		put(sec.Settings, "provider:"+p.ID+":access", mask(&p.ChatGPTAccess))
-		put(sec.Settings, "provider:"+p.ID+":refresh", mask(&p.ChatGPTRefresh))
+		n := provSeen[p.ID]
+		provSeen[p.ID]++
+		base := fmt.Sprintf("provider:%s#%d", p.ID, n)
+		put(sec.Settings, base+":key", mask(&p.Key))
+		put(sec.Settings, base+":access", mask(&p.ChatGPTAccess))
+		put(sec.Settings, base+":refresh", mask(&p.ChatGPTRefresh))
 	}
 	c.Settings = &set
 
@@ -533,15 +580,32 @@ func maskAllSecrets(v any) {
 				walk(rv.Field(i), f.Name, depth+1)
 			}
 		case reflect.Slice, reflect.Array:
+			if rv.Type().Elem().Kind() == reflect.Uint8 {
+				if rv.CanSet() && rv.Len() > 0 && looksSecret(owner) && string(rv.Bytes()) != Masked {
+					rv.Set(reflect.ValueOf([]byte(Masked)))
+				}
+				return
+			}
 			for i := 0; i < rv.Len(); i++ {
 				walk(rv.Index(i), owner, depth+1)
 			}
 		case reflect.Map:
+			if rv.IsNil() {
+				return
+			}
 			for _, k := range rv.MapKeys() {
-				walk(rv.MapIndex(k), owner, depth+1)
+				o := owner
+				if k.Kind() == reflect.String && looksSecret(k.String()) {
+					o = k.String()
+				}
+				// Map values are not addressable: mask a copy and write it back.
+				cp := reflect.New(rv.Type().Elem())
+				cp.Elem().Set(rv.MapIndex(k))
+				walk(cp.Elem(), o, depth+1)
+				rv.SetMapIndex(k, cp.Elem())
 			}
 		case reflect.String:
-			if rv.CanSet() && rv.String() != "" && rv.String() != Masked && secretNameRe.MatchString(owner) && !notSecrets[owner] && !strings.HasSuffix(owner, "PublicKey") {
+			if rv.CanSet() && plainSecretValue(owner, rv.String()) {
 				rv.SetString(Masked)
 			}
 		}
@@ -566,9 +630,12 @@ func exportNetwork(n *network.Config, sec *Secrets) *network.Config {
 	if sec.Network == nil {
 		sec.Network = map[string]string{}
 	}
+	wifiSeen := map[string]int{}
 	for i := range out.WiFi {
 		w := &out.WiFi[i]
-		put(sec.Network, "wifi:"+w.Name, mask(&w.PSK))
+		n := wifiSeen[w.Name]
+		wifiSeen[w.Name]++
+		put(sec.Network, fmt.Sprintf("wifi:%s#%d", w.Name, n), mask(&w.PSK))
 	}
 	if out.AP != nil {
 		put(sec.Network, "ap", mask(&out.AP.PSK))
@@ -616,11 +683,24 @@ func Merge(c *Config, sec *Secrets) {
 		unmask(&s.NtfyURL, sec.Settings["ntfyUrl"])
 		unmask(&s.OSApiKey, sec.Settings["osApiKey"])
 		unmask(&s.OSPass, sec.Settings["osPass"])
+		unmask(&s.ChatGPTAccess, sec.Settings["chatgptAccess"])
+		unmask(&s.ChatGPTRefresh, sec.Settings["chatgptRefresh"])
+		provSeen := map[string]int{}
 		for i := range s.AssistantProviders {
 			p := &s.AssistantProviders[i]
-			unmask(&p.Key, sec.Settings["provider:"+p.ID+":key"])
-			unmask(&p.ChatGPTAccess, sec.Settings["provider:"+p.ID+":access"])
-			unmask(&p.ChatGPTRefresh, sec.Settings["provider:"+p.ID+":refresh"])
+			n := provSeen[p.ID]
+			provSeen[p.ID]++
+			base := fmt.Sprintf("provider:%s#%d", p.ID, n)
+			legacy := "provider:" + p.ID
+			get := func(suffix string) string {
+				if v, ok := sec.Settings[base+suffix]; ok {
+					return v
+				}
+				return sec.Settings[legacy+suffix]
+			}
+			unmask(&p.Key, get(":key"))
+			unmask(&p.ChatGPTAccess, get(":access"))
+			unmask(&p.ChatGPTRefresh, get(":refresh"))
 		}
 	}
 	for i := range c.Backups {
@@ -633,8 +713,16 @@ func Merge(c *Config, sec *Secrets) {
 		unmask(&b.SSHPassword, bs.SSHPassword)
 	}
 	if n := c.Network; n != nil {
+		wifiSeen := map[string]int{}
 		for i := range n.WiFi {
-			unmask(&n.WiFi[i].PSK, sec.Network["wifi:"+n.WiFi[i].Name])
+			name := n.WiFi[i].Name
+			k := wifiSeen[name]
+			wifiSeen[name]++
+			v, ok := sec.Network[fmt.Sprintf("wifi:%s#%d", name, k)]
+			if !ok {
+				v = sec.Network["wifi:"+name]
+			}
+			unmask(&n.WiFi[i].PSK, v)
 		}
 		if n.AP != nil {
 			unmask(&n.AP.PSK, sec.Network["ap"])

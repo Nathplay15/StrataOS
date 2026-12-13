@@ -76,11 +76,13 @@ func (s *Server) dlRoutes() {
 		if a, err := dl.Active(ctx); err == nil {
 			out["active"] = s.dlMine(r, a)
 		}
-		if w, err := dl.Waiting(ctx, 0, 100); err == nil {
-			out["waiting"] = s.dlMine(r, w)
+		// Fetch wide, filter by owner, then truncate: filtering after a
+		// narrow global page hid a user's downloads behind other people's.
+		if w, err := dl.Waiting(ctx, 0, 1000); err == nil {
+			out["waiting"] = truncateDL(s.dlMine(r, w), 100)
 		}
-		if st, err := dl.Stopped(ctx, 0, 50); err == nil {
-			out["stopped"] = s.dlMine(r, st)
+		if st, err := dl.Stopped(ctx, 0, 500); err == nil {
+			out["stopped"] = truncateDL(s.dlMine(r, st), 50)
 		}
 		return out, nil
 	})
@@ -147,7 +149,10 @@ func (s *Server) dlRoutes() {
 			if err != nil {
 				return nil, err
 			}
-			s.dlSetOwner(gid, userOf(r))
+			if err := s.dlSetOwner(gid, userOf(r)); err != nil {
+				_ = dl.Remove(ctx, gid, true)
+				return nil, err
+			}
 			s.audit(r, "downloads", "Torrent added ("+gid+") into "+dir)
 			return map[string]any{"gid": gid, "added": 1}, nil
 		}
@@ -169,7 +174,10 @@ func (s *Server) dlRoutes() {
 			if err != nil {
 				return nil, err
 			}
-			s.dlSetOwner(gid, userOf(r))
+			if err := s.dlSetOwner(gid, userOf(r)); err != nil {
+				_ = dl.Remove(ctx, gid, true)
+				return nil, err
+			}
 			gids = append(gids, gid)
 		}
 		s.audit(r, "downloads", fmt.Sprintf("%d download(s) added into %s", len(gids), dir))
@@ -220,7 +228,7 @@ func (s *Server) dlRoutes() {
 		}
 		ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 		defer cancel()
-		stopped, err := dl.Stopped(ctx, 0, 200)
+		stopped, err := dl.Stopped(ctx, 0, 1000)
 		if err != nil {
 			return nil, err
 		}
@@ -422,17 +430,39 @@ var validDLURI = func(ctx context.Context, u string) error {
 }
 
 // dlSetOwner records who added a download (aria2 gid → account).
-func (s *Server) dlSetOwner(gid, owner string) {
-	if gid == "" {
-		return
+func truncateDL(list []dl.Status, n int) []dl.Status {
+	if len(list) > n {
+		return list[:n]
 	}
-	_ = s.store.Update(func(st *store.State) error {
+	return list
+}
+
+func (s *Server) dlSetOwner(gid, owner string) error {
+	if gid == "" {
+		return nil
+	}
+	return s.store.Update(func(st *store.State) error {
 		if st.DLOwners == nil {
 			st.DLOwners = map[string]string{}
 		}
 		st.DLOwners[gid] = owner
-		if len(st.DLOwners) > 5000 { // keep the map bounded
-			st.DLOwners = map[string]string{gid: owner}
+		// Keep the map bounded by pruning old entries a batch at a time,
+		// never by forgetting every owner at once.
+		for len(st.DLOwners) > 5000 {
+			pruned := false
+			for k := range st.DLOwners {
+				if k == gid {
+					continue
+				}
+				delete(st.DLOwners, k)
+				pruned = true
+				if len(st.DLOwners) <= 4500 {
+					break
+				}
+			}
+			if !pruned {
+				break
+			}
 		}
 		return nil
 	})
@@ -457,7 +487,18 @@ func (s *Server) dlCanTouch(r *http.Request, gid string) bool {
 	var owner string
 	var ok bool
 	s.store.Read(func(st *store.State) { owner, ok = st.DLOwners[gid] })
-	return ok && owner == me
+	if ok {
+		return owner == me
+	}
+	// A magnet's real download has its own gid; its owner is recorded on
+	// the metadata gid it follows.
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	defer cancel()
+	if st, err := dl.TellStatus(ctx, gid); err == nil && st.Following != "" {
+		s.store.Read(func(state *store.State) { owner, ok = state.DLOwners[st.Following] })
+		return ok && owner == me
+	}
+	return false
 }
 
 // dlMine filters a download list to the caller's own downloads (an
@@ -468,11 +509,14 @@ func (s *Server) dlMine(r *http.Request, list []dl.Status) []dl.Status {
 	out := make([]dl.Status, 0, len(list))
 	s.store.Read(func(st *store.State) {
 		for _, x := range list {
-			owner := st.DLOwners[x.GID]
+			owner, ok := st.DLOwners[x.GID]
+			if !ok && x.Following != "" {
+				owner, ok = st.DLOwners[x.Following]
+			}
 			if admin {
 				x.Owner = owner
 				out = append(out, x)
-			} else if o, ok := st.DLOwners[x.GID]; ok && o == me {
+			} else if ok && owner == me {
 				out = append(out, x)
 			}
 		}

@@ -1,17 +1,17 @@
 #!/bin/bash
 # System disk protection on systems installed from the ISO (Btrfs system):
 #
-#   vm/sysdisk-iso-test.sh mirror-install [uefi|bios]
+#   bash vm/sysdisk-iso-test.sh mirror-install [uefi|bios]
 #       "System on two disks (mirror)" entry, start with each disk unplugged,
 #       replace a disk of the mirror with a blank one (replacement wizard)
-#   vm/sysdisk-iso-test.sh move-mirror [uefi|bios]
+#   bash vm/sysdisk-iso-test.sh move-mirror [uefi|bios]
 #       regular installation, move the system to data disk 2, start without
 #       the old disk, then mirror it onto data disk 1, start from disk 1 alone
-#   vm/sysdisk-iso-test.sh datadisks-install [uefi|bios]
+#   bash vm/sysdisk-iso-test.sh datadisks-install [uefi|bios]
 #       "System on the data disks" entry on two 40 GB disks: system mirror,
 #       a data partition on each, a data RAID 1 on them, start with each disk
 #       unplugged
-#   vm/sysdisk-iso-test.sh restore [uefi|bios] <data-disk.qcow2>
+#   bash vm/sysdisk-iso-test.sh restore [uefi|bios] <data-disk.qcow2>
 #       "Restore a StrataOS system backup" entry with that disk attached
 #
 # Builds test ISOs (root SSH key, entry started by default), uses its own
@@ -56,7 +56,7 @@ boot() { # ISO_DETACH as given
 }
 iso() { # entry [bootargs] — test images always get the -test suffix
   local out=dist/strataos-${VERSION}-amd64-test.iso
-  ISO_TEST_SSH_KEY="$KEYDIR/id.pub" ISO_TEST_DEFAULT=$1 ISO_TEST_BOOTARGS=${2:-} ARCH=amd64 ./packaging/iso/build-iso.sh >/dev/null || { echo "ISO build failed"; exit 1; }
+  ISO_TEST_SSH_KEY="$KEYDIR/id.pub" ISO_TEST_DEFAULT=$1 ISO_TEST_BOOTARGS=${2:-} ARCH=amd64 bash ./packaging/iso/build-iso.sh >/dev/null || { echo "ISO build failed"; exit 1; }
   echo "$out"
 }
 install() { # iso extra mode

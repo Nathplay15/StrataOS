@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
@@ -202,7 +203,10 @@ func setMeta(dst *os.Root, rel string, fi fs.FileInfo) {
 	if st, ok := fi.Sys().(*syscall.Stat_t); ok {
 		_ = dst.Lchown(rel, int(st.Uid), int(st.Gid))
 	}
-	_ = dst.Chmod(rel, fi.Mode().Perm()|fi.Mode()&(fs.ModeSetgid|fs.ModeSetuid|fs.ModeSticky))
+	// Only the plain permission bits: a restored file never gets setuid,
+	// setgid or sticky back (a backup of a system file must not hand out
+	// root or group rights on the NAS).
+	_ = dst.Chmod(rel, fi.Mode().Perm())
 	_ = dst.Chtimes(rel, fi.ModTime(), fi.ModTime())
 }
 
@@ -240,12 +244,21 @@ func restoreFile(src *os.Root, sp string, fi fs.FileInfo, dst *os.Root, to, poli
 		return 0, err
 	}
 	n, err := io.Copy(out, in)
+	if serr := out.Sync(); err == nil {
+		err = serr // the file is on disk before it is renamed into place
+	}
 	if cerr := out.Close(); err == nil {
 		err = cerr
 	}
 	if err == nil {
 		setMeta(dst, tmp, fi)
 		err = dst.Rename(tmp, to)
+	}
+	if err == nil {
+		if d, derr := dst.Open(path.Dir(to)); derr == nil {
+			_ = d.Sync() // the rename too, so a power cut leaves no half restore
+			d.Close()
+		}
 	}
 	if err != nil {
 		_ = dst.Remove(tmp)
@@ -259,6 +272,14 @@ func restoreLink(src *os.Root, sp string, dst *os.Root, to, policy string) error
 	target, err := src.Readlink(sp)
 	if err != nil {
 		return err
+	}
+	// A link from a backup is not trusted: absolute targets (toward /etc…)
+	// and relative ones leaving the share are refused, like at extraction.
+	if filepath.IsAbs(target) {
+		return fmt.Errorf("absolute symbolic link not restored: %s", target)
+	}
+	if clean := path.Clean(path.Join(path.Dir(to), target)); clean == ".." || strings.HasPrefix(clean, "../") {
+		return fmt.Errorf("symbolic link leaving the share not restored: %s", target)
 	}
 	if cur, err := dst.Readlink(to); err == nil {
 		if cur == target || policy != PolicyOverwrite {

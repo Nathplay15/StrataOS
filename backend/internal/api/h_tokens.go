@@ -254,6 +254,11 @@ func secretGET(path string) bool {
 	if strings.HasPrefix(path, "/api/vpn/my/devices/") && strings.HasSuffix(path, "/config") {
 		return true
 	}
+	// Automatic config-backup files: the whole configuration (sealed when a
+	// passphrase is set, readable otherwise) is not a read-scope download.
+	if strings.HasPrefix(path, "/api/config/auto/files/") {
+		return true
+	}
 	return false
 }
 

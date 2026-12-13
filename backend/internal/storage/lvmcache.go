@@ -7,6 +7,7 @@ package storage
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"strataos/internal/sys"
 )
@@ -179,8 +180,7 @@ func RemoveManagedVG(vg string) error {
 	rows, _ := lvmReport("pvs", "pv_name,vg_name")
 	Lock.Lock()
 	defer Lock.Unlock()
-	_, _ = sys.Run("lvremove", "-f", vg)
-	if _, err := sys.Run("vgremove", "-f", vg); err != nil {
+	if err := removeVG(sys.Run, time.Sleep, vg); err != nil {
 		return err
 	}
 	for _, r := range rows {
@@ -189,6 +189,31 @@ func RemoveManagedVG(vg string) error {
 		}
 	}
 	return nil
+}
+
+// removeVG removes the logical volumes of vg, then the group itself. Right
+// after an unmount, udev/systemd may briefly re-probe the device, so
+// lvremove/vgremove can fail with "contains a filesystem in use" for a
+// moment: retry with a bounded backoff (~10 s) instead of giving up, but
+// surface the last errors if the group is still busy after that.
+func removeVG(run func(name string, args ...string) (string, error), sleep func(time.Duration), vg string) error {
+	var lvErr, vgErr error
+	for _, delay := range []time.Duration{0, 250 * time.Millisecond, 500 * time.Millisecond, time.Second, 2 * time.Second, 3 * time.Second, 3 * time.Second} {
+		if delay > 0 {
+			sleep(delay)
+		}
+		// vgremove is attempted even when lvremove failed (a group with
+		// no logical volume left makes lvremove fail): only a vgremove
+		// success counts, and a persistent failure reports both errors.
+		_, lvErr = run("lvremove", "-f", vg)
+		if _, vgErr = run("vgremove", "-f", vg); vgErr == nil {
+			return nil
+		}
+	}
+	if lvErr != nil {
+		return fmt.Errorf("%v; %w", lvErr, vgErr)
+	}
+	return vgErr
 }
 
 // cacheDataDevice finds the device holding the cache data of vg/lv in an

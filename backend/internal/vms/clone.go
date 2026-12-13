@@ -54,10 +54,13 @@ func rewriteClone(doc string, o cloneOpts) (string, error) {
 			}
 		}
 	}
+	// qemu:commandline lives at domain level in real dumpxml output.
+	root.remove(func(c *node) bool { return strings.HasPrefix(c.name, "qemu:") })
 	devs := root.child("devices")
 	if devs == nil {
 		return "", fmt.Errorf("domain without devices")
 	}
+	drop := map[*node]bool{}
 	for _, d := range devs.children("disk") {
 		src := d.child("source")
 		file := ""
@@ -68,6 +71,10 @@ func rewriteClone(doc string, o cloneOpts) (string, error) {
 		if src != nil && d.attr("type") == "network" && src.attr("protocol") == "rbd" {
 			rbd = RBDPrefix + src.attr("name")
 		}
+		// Whitelist: only a copied file disk, a restored Ceph disk turned
+		// into a file, and a cdrom (seed replaced, anything else ejected).
+		// Every other shape — block, dir, volume, nvme, network, host file
+		// cdrom, floppy, lun… — is dropped, not enumerated.
 		switch {
 		case d.attr("device") == "disk" && rbd != "" && o.Disks[rbd] != "":
 			// A disk on Ceph restored from an image backup: a qcow2 file now.
@@ -79,36 +86,129 @@ func rewriteClone(doc string, o cloneOpts) (string, error) {
 			if drv := d.child("driver"); drv != nil {
 				drv.setAttr("type", "qcow2")
 			}
-		case d.attr("device") == "disk" && file != "":
+		case d.attr("device") == "disk" && d.attr("type") == "file" && file != "" &&
+			src.attr("dev") == "" && src.attr("dir") == "" && src.attr("name") == "" && src.attr("pool") == "" && src.attr("volume") == "":
 			n, ok := o.Disks[file]
 			if !ok {
 				return "", fmt.Errorf("disk %s was not copied", file)
 			}
+			src.attrs = nil
+			src.kids = nil
 			src.setAttr("file", n)
-			d.setAttr("type", "file")
 			if drv := d.child("driver"); drv != nil {
 				drv.setAttr("type", "qcow2")
 			}
-			d.remove(func(c *node) bool { return c.name == "backingStore" })
-		case d.attr("device") == "cdrom" && file != "" && o.OldDir != "" && strings.HasPrefix(file, o.OldDir+"/"):
-			// The cloud-init seed of the source: the copy gets its own (new
-			// instance id, so cloud-init renames it and regenerates its SSH host keys).
-			if o.Seed != "" {
-				src.setAttr("file", o.Seed)
+			d.remove(func(c *node) bool { return c.name == "backingStore" || c.name == "auth" })
+		case d.attr("device") == "cdrom":
+			if file != "" && o.OldDir != "" && strings.HasPrefix(file, o.OldDir+"/") {
+				if o.Seed == "" {
+					d.setAttr("type", "file")
+					d.remove(func(c *node) bool { return c.name == "source" || c.name == "backingStore" || c.name == "auth" })
+				} else {
+					// The cloud-init seed of the source: the copy gets its own
+					// (new instance id, so cloud-init renames it and
+					// regenerates its SSH host keys).
+					d.setAttr("type", "file")
+					src.attrs = nil
+					src.kids = nil
+					src.setAttr("file", o.Seed)
+				}
+			} else if d.attr("type") == "file" && strings.HasPrefix(file, "/srv/strata/") {
+				// An ISO from the volumes (the ISO library): kept read-only.
+				src.attrs = nil
+				src.kids = nil
+				src.setAttr("file", file)
+				d.remove(func(c *node) bool { return c.name == "backingStore" || c.name == "auth" })
 			} else {
-				d.remove(func(c *node) bool { return c.name == "source" })
+				// Any other cdrom source (host ISO, /dev/sr0…): ejected.
+				d.setAttr("type", "file")
+				d.remove(func(c *node) bool { return c.name == "source" || c.name == "backingStore" || c.name == "auth" })
 			}
+		default:
+			drop[d] = true
 		}
 	}
 	for _, n := range devs.children("interface") {
+		switch n.attr("type") {
+		case "network", "bridge", "user":
+		default:
+			// hostdev (PCI passthrough by interface), direct, ethernet,
+			// vhostuser, vdpa, socket types…: not a StrataOS network.
+			drop[n] = true
+			continue
+		}
 		if !o.KeepIdentity || n.child("mac") == nil {
 			n.ensure("mac").setAttr("address", o.MAC())
 		}
 		n.remove(func(c *node) bool { return c.name == "target" || c.name == "alias" })
 	}
+	// An imported, restored or cloned definition is not trusted: host block
+	// devices, non-Ceph network disks, virtiofs mounts, arbitrary qemu
+	// command lines and PCI/SCSI/block host devices are dropped (a StrataOS
+	// VM uses file disks inside the volumes, and USB hostdevs only).
 	devs.remove(func(c *node) bool {
-		return c.name == "hostdev" && (c.attr("type") == "pci" || !o.KeepUSB)
+		if drop[c] {
+			return true
+		}
+		switch {
+		case c.name == "filesystem", c.name == "redirdev", c.name == "smartcard",
+			c.name == "shmem", c.name == "lease":
+			return true
+		case strings.HasPrefix(c.name, "qemu:"):
+			return true
+		case c.name == "hostdev":
+			return c.attr("type") != "usb" || !o.KeepUSB
+		case c.name == "input":
+			// evdev/passthrough read a host input device.
+			switch c.attr("type") {
+			case "tablet", "mouse", "keyboard":
+				return false
+			}
+			return true
+		case c.name == "rng":
+			b := c.child("backend")
+			if b == nil || b.attr("type") != "random" {
+				return true
+			}
+			dev := strings.TrimSpace(b.text())
+			return dev != "/dev/urandom" && dev != "/dev/random" && dev != ""
+		case c.name == "tpm":
+			b := c.child("backend")
+			return b != nil && b.attr("type") == "passthrough"
+		case c.name == "serial", c.name == "parallel", c.name == "console":
+			// Only a pty/null/vc console: a dev/file/pipe/udp source is a
+			// host path or socket handed to the guest.
+			switch c.attr("type") {
+			case "pty", "null", "vc", "stdio", "":
+				c.remove(func(k *node) bool { return k.name == "source" })
+				return false
+			}
+			return true
+		case c.name == "channel":
+			// Guest-agent channel only, without a host socket path.
+			if tgt := c.child("target"); tgt != nil && tgt.attr("name") != "" &&
+				tgt.attr("name") != "org.qemu.guest_agent.0" {
+				return true
+			}
+			if s := c.child("source"); s != nil {
+				s.delAttr("path")
+			}
+			return false
+		}
+		return false
 	})
+	// Graphics: normalised to the StrataOS console — VNC on a unix socket
+	// in the root-only directory, never a TCP listen (0.0.0.0 included).
+	for _, g := range devs.children("graphics") {
+		g.setAttr("type", "vnc")
+		g.delAttr("listen")
+		g.delAttr("port")
+		g.delAttr("autoport")
+		g.delAttr("passwd")
+		g.delAttr("websocket")
+		g.remove(func(c *node) bool { return c.name == "listen" || c.name == "channel" })
+		g.setAttr("socket", VNCSockDir+"/"+o.Name+".vnc")
+	}
 	// Runtime paths (guest agent socket) and files of the source folder (console log).
 	root.walk(func(n *node) {
 		if n.name == "channel" {

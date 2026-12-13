@@ -176,6 +176,8 @@ func (s *Server) freezeShare(share, file string) {
 		}
 		return nil
 	})
+	// POSIX side too, immediately: root and existing tree lose other-write.
+	s.reprepareShare(share)
 	_ = s.applyShares()
 	_, _ = sys.Run("smbcontrol", "smbd", "close-share", share)
 	msg := fmt.Sprintf("Trap file modified in share %s: the share is now read-only. Check the computers, restore from the snapshots if needed, then release it in Antivirus", share)

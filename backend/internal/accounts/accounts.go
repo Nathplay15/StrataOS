@@ -48,12 +48,34 @@ func ValidPassword(p string) error {
 	return nil
 }
 
+// sensitiveGroups grant system-level access (root equivalence, raw devices,
+// journals, VM/container control): never granted through StrataOS group
+// management, whatever the caller. "docker" is the one exception, granted
+// only through the explicit Docker option of the user form.
+var sensitiveGroups = map[string]bool{
+	"sudo": true, "wheel": true, "adm": true, "disk": true, "shadow": true,
+	"root": true, "staff": true, "kvm": true, "libvirt": true, "libvirt-qemu": true,
+	"lxd": true, "lxc": true, "incus": true, "podman": true, "systemd-journal": true,
+	"systemd-network": true, "systemd-resolve": true, "netdev": true, "plugdev": true,
+	"render": true, "video": true, "audio": true, "cdrom": true, "dip": true,
+	"lpadmin": true, "scanner": true, "bluetooth": true, "sambashare": true,
+	"tty": true, "dialout": true, "fax": true, "voice": true, "tape": true,
+	"backup": true, "operator": true, "games": true, "nogroup": true,
+}
+
+// SensitiveGroup reports whether membership in g grants system-level access
+// (docker included: it is root equivalence).
+func SensitiveGroup(g string) bool { return g == "docker" || sensitiveGroups[g] }
+
 // ValidMemberGroup accepts the supplementary groups StrataOS manages: groups
 // created from the interface, "users", and "docker" (Docker access option).
 // Privileged system groups (sudo, disk, shadow, adm...) are never granted.
 func ValidMemberGroup(g string) error {
 	if g == "users" || g == "docker" {
 		return nil
+	}
+	if sensitiveGroups[g] {
+		return fmt.Errorf("group %s is a privileged system group", g)
 	}
 	if err := ValidName(g); err != nil {
 		return err
@@ -210,6 +232,68 @@ func UserGroups(name string) []string {
 			continue
 		}
 		out = append(out, g.Name)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// LookupIDs returns the numeric uid and gid of an account, through NSS when
+// the account is not in /etc/passwd (directory accounts: winbind, sssd).
+func LookupIDs(name string) (int, int, error) {
+	if u, err := user.Lookup(name); err == nil {
+		uid, e1 := strconv.Atoi(u.Uid)
+		gid, e2 := strconv.Atoi(u.Gid)
+		if e1 == nil && e2 == nil {
+			return uid, gid, nil
+		}
+	}
+	if strings.HasPrefix(name, "-") {
+		return 0, 0, fmt.Errorf("bad account name")
+	}
+	u, err := sys.Run("id", "-u", "--", name)
+	if err != nil {
+		return 0, 0, err
+	}
+	g, err := sys.Run("id", "-g", "--", name)
+	if err != nil {
+		return 0, 0, err
+	}
+	uid, e1 := strconv.Atoi(strings.TrimSpace(u))
+	gid, e2 := strconv.Atoi(strings.TrimSpace(g))
+	if e1 != nil || e2 != nil {
+		return 0, 0, fmt.Errorf("bad ids for %s", name)
+	}
+	return uid, gid, nil
+}
+
+// AllGroupNames returns the names of every group of an account, the primary
+// group and the base group included: it feeds the POSIX ACL evaluation,
+// where g:strata:... and the owning group must match like they do for SMB.
+// (UserGroups, the supplementary groups shown in the interface, excludes
+// the base group on purpose.)
+func AllGroupNames(name string) []string {
+	var ids []string
+	if u, err := user.Lookup(name); err == nil {
+		ids, _ = u.GroupIds()
+	} else if !strings.HasPrefix(name, "-") {
+		// Directory accounts (winbind, sssd): ask NSS through id(1).
+		if out, err := sys.Run("id", "-G", "--", name); err == nil {
+			ids = strings.Fields(out)
+		}
+	}
+	seen := map[string]bool{}
+	out := []string{}
+	for _, id := range ids {
+		gname := ""
+		if g, err := user.LookupGroupId(id); err == nil {
+			gname = g.Name
+		} else if line, err := sys.Run("getent", "group", id); err == nil {
+			gname, _, _ = strings.Cut(strings.TrimSpace(line), ":")
+		}
+		if gname != "" && !seen[gname] {
+			seen[gname] = true
+			out = append(out, gname)
+		}
 	}
 	sort.Strings(out)
 	return out

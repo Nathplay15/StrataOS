@@ -27,9 +27,105 @@ const shareNameRule = "Invalid name: up to 63 letters, digits, spaces, dots, - o
 var reservedShares = map[string]bool{"global": true, "homes": true, "printers": true, "print$": true, "ipc$": true}
 
 // applyShares regenerates Samba and NFS configuration; errors are logged.
+// migrateCipherDirs renames the encrypted folders of the shares created
+// before the collision-free name encoding (only when the old folder is there and
+// the new one is not), so that "a/b" and "a__b" can no longer share one.
+func (s *Server) migrateCipherDirs() {
+	s.migrateCipherDirsWith(storage.MountOf, func(name, old, newd string) error {
+		return s.store.Update(func(st *store.State) error {
+			sh := st.Share(name)
+			if sh == nil || sh.CipherDir != old {
+				return errors.New("share changed during cipher folder migration")
+			}
+			sh.CipherDir = newd
+			return nil
+		})
+	})
+}
+
+// migrateCipherDirsWith is migrateCipherDirs with the volume lookup and the
+// store update injected, so tests can run it on a temporary volume and
+// simulate a store failure.
+func (s *Server) migrateCipherDirsWith(mountOf func(string) string, update func(name, old, newd string) error) {
+	type mig struct{ name, old, new string }
+	var todo []mig
+	s.store.Read(func(st *store.State) {
+		// A real legacy collision ("a/b" and "a__b" on one volume) leaves
+		// two shares referencing the same old folder. Renaming it for one
+		// would steal the other's data: refuse and let the admin resolve
+		// the conflict by hand.
+		refs := map[string][]string{}
+		for _, sh := range st.Shares {
+			if sh.Encrypted && sh.CipherDir != "" {
+				refs[sh.CipherDir] = append(refs[sh.CipherDir], sh.Name)
+			}
+		}
+		for _, sh := range st.Shares {
+			if !sh.Encrypted || sh.CipherDir == "" {
+				continue
+			}
+			vol := mountOf(sh.Path)
+			newd, err := crypt.CipherDir(vol, sh.Path)
+			if err != nil || newd == sh.CipherDir {
+				continue
+			}
+			old, err := crypt.LegacyCipherDir(vol, sh.Path)
+			if err != nil || old == "" || old != sh.CipherDir {
+				continue
+			}
+			if others := refs[old]; len(others) > 1 {
+				slog.Warn("cipher folder migration skipped: the old folder is shared by several shares, resolve the collision manually",
+					"share", sh.Name, "dir", old, "shares", strings.Join(others, ", "))
+				continue
+			}
+			if others := refs[newd]; len(others) > 0 {
+				slog.Warn("cipher folder migration skipped: the new folder is already used by another share",
+					"share", sh.Name, "dir", newd, "shares", strings.Join(others, ", "))
+				continue
+			}
+			if crypt.Mounted(sh.Path) {
+				// Unlocked: gocryptfs holds the old folder open. The
+				// migration runs again on a later applyShares once locked.
+				continue
+			}
+			if _, err := os.Lstat(filepath.Join(old, "gocryptfs.conf")); err != nil {
+				continue
+			}
+			if _, err := os.Lstat(filepath.Join(newd, "gocryptfs.conf")); err == nil {
+				continue
+			}
+			todo = append(todo, mig{sh.Name, old, newd})
+		}
+	})
+	for _, m := range todo {
+		if err := os.Rename(m.old, m.new); err != nil {
+			slog.Warn("cipher folder migration", "share", m.name, "err", err)
+			continue
+		}
+		err := update(m.name, m.old, m.new)
+		if err != nil {
+			// Roll the folder back so the store keeps pointing at real
+			// data and a later applyShares can retry the migration.
+			if rbErr := os.Rename(m.new, m.old); rbErr != nil {
+				slog.Error("cipher folder migration: store update failed and rollback failed, the encrypted data is at the new path but the share still points at the old one",
+					"share", m.name, "old", m.old, "new", m.new, "err", err, "rollbackErr", rbErr)
+			} else {
+				slog.Warn("cipher folder migration rolled back", "share", m.name, "err", err)
+			}
+			continue
+		}
+		slog.Info("encrypted folder renamed to the collision-free encoding", "share", m.name, "dir", m.new)
+	}
+}
+
 func (s *Server) applyShares() error {
 	var err error
 	passive := s.haPassive()
+	if !passive {
+		// A passive HA secondary must not rename encrypted folders or
+		// update its local store: the primary owns the shares.
+		s.migrateCipherDirs()
+	}
 	s.store.Read(func(st *store.State) {
 		if passive {
 			// High availability: the other NAS holds the shared address and
@@ -54,6 +150,39 @@ func (s *Server) applyShares() error {
 		s.store.Log("error", "shares", "", "Applying the share configuration failed: "+err.Error())
 	}
 	return err
+}
+
+// reprepareShare re-applies the POSIX permissions of a share after its
+// read-only state changed (freeze, unfreeze, quota): applyShares only
+// rewrites the Samba/NFS configuration, so without this the guest "other"
+// entry would stay writable until the next restart. When the share just
+// became read-only the existing tree is stripped of other-write too.
+func (s *Server) reprepareShare(name string) {
+	var sh *store.Share
+	s.store.Read(func(st *store.State) {
+		if p := st.Share(name); p != nil {
+			cp := *p
+			sh = &cp
+		}
+	})
+	if sh == nil || !s.pathOnVolume(sh.Path) {
+		return
+	}
+	if sh.Encrypted && !crypt.Mounted(sh.Path) {
+		return // locked: leave the mount point alone
+	}
+	// Log the stored name, stripped of line breaks: the caller-supplied
+	// name is untrusted and must not forge log entries.
+	share := strings.ReplaceAll(strings.ReplaceAll(sh.Name, "\r", ""), "\n", "")
+	if err := shares.Prepare(sh); err != nil {
+		slog.Warn("re-prepare share", "share", share, "err", err)
+		return
+	}
+	if sh.ReadOnly() {
+		if err := shares.RemoveOtherWrite(sh.Path); err != nil {
+			slog.Warn("strip other-write from read-only share", "share", share, "err", err)
+		}
+	}
 }
 
 var (
@@ -207,6 +336,24 @@ func shareConflict(st *store.State, name string, create bool) error {
 	for _, sh := range st.Shares {
 		if strings.EqualFold(sh.Name, name) {
 			return badRequest("a share with this name already exists")
+		}
+	}
+	return nil
+}
+
+// cipherConflict refuses two encrypted shares whose encrypted folders would
+// be the same (the name encoding is injective, but a folder made by an older
+// version or by hand may collide).
+func cipherConflict(st *store.State, except string, dataPath string) error {
+	if dataPath == "" {
+		return nil
+	}
+	for _, sh := range st.Shares {
+		if sh.Name == except || !sh.Encrypted {
+			continue
+		}
+		if sh.DataPath() == dataPath {
+			return badRequest("the encrypted folder of this share is already used by " + sh.Name)
 		}
 	}
 	return nil
@@ -380,9 +527,28 @@ func (s *Server) saveShare(r *http.Request, req store.Share, passphrase string, 
 		if ents, err := os.ReadDir(req.Path); err == nil && len(ents) > 0 {
 			return nil, badRequest("an encrypted share needs a new or empty folder")
 		}
-		cipher, err := crypt.CipherDir(storage.MountOf(req.Path), req.Path)
+		vol := storage.MountOf(req.Path)
+		cipher, err := crypt.CipherDir(vol, req.Path)
 		if err != nil {
 			return nil, badErr(err)
+		}
+		// The cipher folder must be one entry of the volume's hidden
+		// folder, never a path the request can steer elsewhere.
+		cipherRoot := filepath.Join(vol, crypt.Dir)
+		conf := filepath.Join(cipher, "gocryptfs.conf")
+		if vol == "" || filepath.Dir(cipher) != cipherRoot || !strings.HasPrefix(conf, cipherRoot+"/") {
+			return nil, badRequest("the share must be inside a volume")
+		}
+		s.store.Read(func(st *store.State) {
+			if err == nil {
+				err = cipherConflict(st, "", cipher)
+			}
+		})
+		if err != nil {
+			return nil, err
+		}
+		if _, err := os.Lstat(conf); err == nil {
+			return nil, badRequest("an encrypted folder already exists at " + cipher + ": it may hold the data of a deleted share; move or delete that folder first if you do not need it")
 		}
 		if recovery, err = crypt.Init(cipher, passphrase); err != nil {
 			return nil, badErr(err)

@@ -9,7 +9,6 @@ import (
 	"sync"
 	"time"
 
-	"strataos/internal/shares"
 	"strataos/internal/store"
 	"strataos/internal/sys"
 )
@@ -68,20 +67,23 @@ func (s *Server) checkShareQuotas() {
 		case !full && sh.QuotaFull:
 			s.store.Log("info", "quota", "", fmt.Sprintf("Shared folder %s is under its quota again: writing restored", sh.Name))
 		}
+		flipped := false
 		_ = s.store.Update(func(st *store.State) error {
 			if x := st.Share(sh.Name); x != nil {
 				x.Used, x.UsedAt = used, time.Now()
 				if x.QuotaFull != full {
 					x.QuotaFull = full
 					changed = true
-					c := *x
-					if err := shares.Prepare(&c); err != nil {
-						slog.Warn("share quota", "share", sh.Name, "err", err)
-					}
+					flipped = true
 				}
 			}
 			return nil
 		})
+		if flipped {
+			// POSIX permissions follow (guest other entry, existing tree
+			// when the share just became full).
+			s.reprepareShare(sh.Name)
+		}
 	}
 	if changed {
 		_ = s.applyShares()

@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"golang.org/x/sys/unix"
 	"gopkg.in/yaml.v3"
 )
 
@@ -648,10 +649,117 @@ func bindSource(src, stackDir string) (string, error) {
 	return "", nil // a named volume
 }
 
-// Inside tells whether p (clean, absolute) is in an allowed root.
+// underRoot reports whether p is root itself or lexically inside it.
+func underRoot(p, root string) bool {
+	return root != "" && root != "." && (p == root || strings.HasPrefix(p, root+"/"))
+}
+
+// Resolve resolves the symlinks of the longest existing ancestor of p and
+// appends the rest unchanged: a mount on ./data/sub where data is a link to
+// /etc and sub does not exist yet resolves to /etc/sub, not to the lexical
+// path inside the app folder. (EvalSymlinks alone fails on the missing
+// leaf and would fall back to the lexical path.)
+//
+// Only paths lexically inside an allowed root (the data volumes or the
+// app's own stack folder) are touched on disk: anything else is returned
+// unchanged, without following it, and stays a host path needing approval.
+// The compose file is untrusted, so it must not make the daemon stat
+// arbitrary paths of the NAS just to classify them.
+//
+// The walk is component by component through directory descriptors opened
+// without following symlinks: each name is a single element looked up
+// relative to its parent descriptor, a symlink is read and its target
+// spliced into the remaining components, and a missing component ends the
+// walk with the rest appended unchanged. No whole path from the compose
+// file is ever handed to the filesystem.
+func Resolve(p, stackDir string) string {
+	p = filepath.Clean(p)
+	stackDir = filepath.Clean(stackDir)
+	if !underRoot(p, AllowedRoot) && !underRoot(p, stackDir) {
+		return p
+	}
+	root, err := unix.Open("/", unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
+	if err != nil {
+		return p
+	}
+	// fds[i] is the descriptor of the directory named by comps[:i].
+	fds := []int{root}
+	var comps []string
+	defer func() {
+		for _, fd := range fds {
+			unix.Close(fd)
+		}
+	}()
+	cur := func() string { return "/" + strings.Join(comps, "/") }
+	queue := strings.Split(strings.TrimPrefix(p, "/"), "/")
+	for links := 0; len(queue) > 0; {
+		comp := queue[0]
+		queue = queue[1:]
+		if comp == "" || comp == "." {
+			continue
+		}
+		if comp == ".." {
+			// Only from a symlink target: step back to the parent descriptor.
+			if len(comps) > 0 {
+				unix.Close(fds[len(fds)-1])
+				fds = fds[:len(fds)-1]
+				comps = comps[:len(comps)-1]
+			}
+			continue
+		}
+		fd := fds[len(fds)-1]
+		var st unix.Stat_t
+		if err := unix.Fstatat(fd, comp, &st, unix.AT_SYMLINK_NOFOLLOW); err != nil {
+			// Missing (or unreadable) component: the rest stays lexical.
+			return filepath.Join(append([]string{cur(), comp}, queue...)...)
+		}
+		if st.Mode&unix.S_IFMT == unix.S_IFLNK {
+			links++
+			if links > 40 {
+				return p
+			}
+			buf := make([]byte, 4096)
+			n, err := unix.Readlinkat(fd, comp, buf)
+			if err != nil {
+				return p
+			}
+			target := string(buf[:n])
+			if filepath.IsAbs(target) {
+				for _, f := range fds[1:] {
+					unix.Close(f)
+				}
+				fds = fds[:1]
+				comps = nil
+			}
+			queue = append(strings.Split(target, "/"), queue...)
+			continue
+		}
+		comps = append(comps, comp)
+		if st.Mode&unix.S_IFMT != unix.S_IFDIR {
+			return filepath.Join(append([]string{cur()}, queue...)...)
+		}
+		nfd, err := unix.Openat(fd, comp, unix.O_RDONLY|unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
+		if err != nil {
+			return filepath.Join(append([]string{cur()}, queue...)...)
+		}
+		fds = append(fds, nfd)
+	}
+	return cur()
+}
+
+// Inside tells whether p (clean, absolute) is really in an allowed root:
+// symlinks are resolved first (see Resolve, including through a missing
+// leaf), so that a link created inside the app's folder at runtime
+// (data -> /etc) is not classified as an app folder and then mounted
+// read-write by Docker.
 func Inside(p, stackDir string) bool {
+	rp := Resolve(p, stackDir)
 	for _, r := range []string{AllowedRoot, stackDir} {
-		if r != "" && (p == r || strings.HasPrefix(p, r+"/")) {
+		if r == "" {
+			continue
+		}
+		rr := Resolve(r, stackDir)
+		if rp == rr || strings.HasPrefix(rp, rr+"/") {
 			return true
 		}
 	}

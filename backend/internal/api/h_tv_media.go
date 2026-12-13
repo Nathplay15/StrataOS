@@ -211,11 +211,11 @@ func toTV(t otTrack) tvTrack {
 
 // readableTracks are the songs of the library this account may read.
 func (s *Server) readableTracks(r *http.Request, lib *musicLib) []otTrack {
-	roots := s.readableRoots(r)
+	allow := s.aclAllow(r)
 	var out []otTrack
 	for _, t := range lib.tracks {
 		p := filepath.Clean(t.Path)
-		if t.Path != "" && p == t.Path && under(roots, p) {
+		if t.Path != "" && p == t.Path && allow(p) {
 			out = append(out, t)
 		}
 	}

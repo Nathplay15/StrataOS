@@ -39,6 +39,14 @@ func TestDeviceCannotTouchAdminAccounts(t *testing.T) {
 		{"POST", "/api/users/root2/2fa/reset", `{}`},
 		{"DELETE", "/api/users/root2", ``},
 		{"PUT", "/api/security/2fa-policy", `{}`},
+		// No system way in minted from the phone, flags or groups list alike.
+		{"POST", "/api/users", `{"username":"eve","password":"Another-password-123","role":"user","groups":["docker"]}`},
+		{"POST", "/api/users", `{"username":"eve","password":"Another-password-123","role":"user","ssh":true}`},
+		{"POST", "/api/users", `{"username":"eve","password":"Another-password-123","role":"user","docker":true}`},
+		{"PUT", "/api/users/alice", `{"role":"user","groups":["docker"]}`},
+		{"PUT", "/api/users/alice", `{"role":"user","docker":true}`},
+		{"PUT", "/api/users/alice", `{"role":"user","ssh":true}`},
+		{"PUT", "/api/users/alice", `{"role":"user","groups":["sudo"]}`},
 	} {
 		if code := call(c.method, c.path, c.body); code != 403 {
 			t.Errorf("%s %s %s from the phone: %d, want 403", c.method, c.path, c.body, code)
