@@ -359,7 +359,7 @@ func communityEnv(a *market.App, values map[string]string) (string, map[string]s
 func hostCheck(g *market.Grants, stackDir string) {
 	var keep []market.Mount
 	for _, m := range g.Folders {
-		if real := market.Resolve(m.Source); !market.Inside(real, stackDir) {
+		if real := market.Resolve(m.Source, stackDir); !market.Inside(real, stackDir) {
 			m.Source = real
 			g.HostPaths = append(g.HostPaths, m)
 			continue

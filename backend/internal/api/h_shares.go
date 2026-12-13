@@ -171,13 +171,16 @@ func (s *Server) reprepareShare(name string) {
 	if sh.Encrypted && !crypt.Mounted(sh.Path) {
 		return // locked: leave the mount point alone
 	}
+	// Log the stored name, stripped of line breaks: the caller-supplied
+	// name is untrusted and must not forge log entries.
+	share := strings.ReplaceAll(strings.ReplaceAll(sh.Name, "\r", ""), "\n", "")
 	if err := shares.Prepare(sh); err != nil {
-		slog.Warn("re-prepare share", "share", name, "err", err)
+		slog.Warn("re-prepare share", "share", share, "err", err)
 		return
 	}
 	if sh.ReadOnly() {
 		if err := shares.RemoveOtherWrite(sh.Path); err != nil {
-			slog.Warn("strip other-write from read-only share", "share", name, "err", err)
+			slog.Warn("strip other-write from read-only share", "share", share, "err", err)
 		}
 	}
 }
@@ -524,9 +527,17 @@ func (s *Server) saveShare(r *http.Request, req store.Share, passphrase string, 
 		if ents, err := os.ReadDir(req.Path); err == nil && len(ents) > 0 {
 			return nil, badRequest("an encrypted share needs a new or empty folder")
 		}
-		cipher, err := crypt.CipherDir(storage.MountOf(req.Path), req.Path)
+		vol := storage.MountOf(req.Path)
+		cipher, err := crypt.CipherDir(vol, req.Path)
 		if err != nil {
 			return nil, badErr(err)
+		}
+		// The cipher folder must be one entry of the volume's hidden
+		// folder, never a path the request can steer elsewhere.
+		cipherRoot := filepath.Join(vol, crypt.Dir)
+		conf := filepath.Join(cipher, "gocryptfs.conf")
+		if vol == "" || filepath.Dir(cipher) != cipherRoot || !strings.HasPrefix(conf, cipherRoot+"/") {
+			return nil, badRequest("the share must be inside a volume")
 		}
 		s.store.Read(func(st *store.State) {
 			if err == nil {
@@ -536,7 +547,7 @@ func (s *Server) saveShare(r *http.Request, req store.Share, passphrase string, 
 		if err != nil {
 			return nil, err
 		}
-		if _, err := os.Lstat(filepath.Join(cipher, "gocryptfs.conf")); err == nil {
+		if _, err := os.Lstat(conf); err == nil {
 			return nil, badRequest("an encrypted folder already exists at " + cipher + ": it may hold the data of a deleted share; move or delete that folder first if you do not need it")
 		}
 		if recovery, err = crypt.Init(cipher, passphrase); err != nil {

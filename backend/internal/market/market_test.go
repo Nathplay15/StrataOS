@@ -424,8 +424,20 @@ func TestAnalyzeSymlinkParentMissingLeafIsHostPath(t *testing.T) {
 	if Inside(filepath.Join(stack, "data", "sub"), stack) {
 		t.Error("missing leaf under a link to outside reported inside")
 	}
-	if got := Resolve(filepath.Join(stack, "data", "sub")); got != filepath.Join(outside, "sub") {
+	if got := Resolve(filepath.Join(stack, "data", "sub"), stack); got != filepath.Join(outside, "sub") {
 		t.Errorf("Resolve = %q, want %q", got, filepath.Join(outside, "sub"))
+	}
+	// A path outside the allowed roots is never followed on disk: it comes
+	// back unchanged (and stays a host path), even through a symlink.
+	link := filepath.Join(outside, "link")
+	if err := os.Symlink(stack, link); err != nil {
+		t.Fatal(err)
+	}
+	if got := Resolve(link, stack); got != link {
+		t.Errorf("Resolve outside the roots = %q, want %q unchanged", got, link)
+	}
+	if Inside(link, stack) {
+		t.Error("symlink outside the roots reported inside")
 	}
 	// A missing leaf under a real folder stays inside.
 	if err := os.MkdirAll(filepath.Join(stack, "real"), 0o755); err != nil {

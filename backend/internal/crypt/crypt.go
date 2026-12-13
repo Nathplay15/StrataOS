@@ -36,13 +36,25 @@ func legacyCipherName(rel string) string {
 	return strings.ReplaceAll(filepath.ToSlash(rel), "/", "__")
 }
 
+// cipherPath joins an encoded folder name under the volume's hidden
+// folder, refusing anything that is not exactly one entry of it.
+func cipherPath(volume, name string) (string, error) {
+	root := filepath.Join(volume, Dir)
+	d := filepath.Join(root, name)
+	if volume == "" || name == "" || name == "." || name == ".." ||
+		strings.Contains(name, "/") || filepath.Dir(d) != root {
+		return "", fmt.Errorf("the share must be inside a volume")
+	}
+	return d, nil
+}
+
 // CipherDir returns where the encrypted data of a share folder lives.
 func CipherDir(volume, sharePath string) (string, error) {
 	rel, err := filepath.Rel(volume, sharePath)
 	if err != nil || rel == "." || strings.HasPrefix(rel, "..") {
 		return "", fmt.Errorf("the share must be inside a volume")
 	}
-	return filepath.Join(volume, Dir, cipherName(rel)), nil
+	return cipherPath(volume, cipherName(rel))
 }
 
 // LegacyCipherDir is the folder name this share had before the escaping (nil
@@ -53,7 +65,10 @@ func LegacyCipherDir(volume, sharePath string) (string, error) {
 	if err != nil || rel == "." || strings.HasPrefix(rel, "..") {
 		return "", fmt.Errorf("the share must be inside a volume")
 	}
-	old := filepath.Join(volume, Dir, legacyCipherName(rel))
+	old, err := cipherPath(volume, legacyCipherName(rel))
+	if err != nil {
+		return "", err
+	}
 	if newd, err := CipherDir(volume, sharePath); err == nil && newd != old {
 		return old, nil
 	}

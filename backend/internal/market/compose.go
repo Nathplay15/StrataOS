@@ -649,15 +649,33 @@ func bindSource(src, stackDir string) (string, error) {
 	return "", nil // a named volume
 }
 
+// underRoot reports whether p is root itself or lexically inside it.
+func underRoot(p, root string) bool {
+	return root != "" && root != "." && (p == root || strings.HasPrefix(p, root+"/"))
+}
+
 // Resolve resolves the symlinks of the longest existing ancestor of p and
 // appends the rest unchanged: a mount on ./data/sub where data is a link to
 // /etc and sub does not exist yet resolves to /etc/sub, not to the lexical
 // path inside the app folder. (EvalSymlinks alone fails on the missing
 // leaf and would fall back to the lexical path.)
-func Resolve(p string) string {
+//
+// Only paths lexically inside an allowed root (the data volumes or the
+// app's own stack folder) are touched on disk: anything else is returned
+// unchanged, without following it, and stays a host path needing approval.
+// The compose file is untrusted, so it must not make the daemon stat
+// arbitrary paths of the NAS just to classify them.
+func Resolve(p, stackDir string) string {
 	p = filepath.Clean(p)
+	stackDir = filepath.Clean(stackDir)
+	if !underRoot(p, AllowedRoot) && !underRoot(p, stackDir) {
+		return p
+	}
 	rest := ""
 	for q := p; ; q = filepath.Dir(q) {
+		if !underRoot(q, AllowedRoot) && !underRoot(q, stackDir) {
+			return p
+		}
 		if _, err := os.Lstat(q); err == nil {
 			r, err := filepath.EvalSymlinks(q)
 			if err != nil {
@@ -682,12 +700,12 @@ func Resolve(p string) string {
 // (data -> /etc) is not classified as an app folder and then mounted
 // read-write by Docker.
 func Inside(p, stackDir string) bool {
-	rp := Resolve(p)
+	rp := Resolve(p, stackDir)
 	for _, r := range []string{AllowedRoot, stackDir} {
 		if r == "" {
 			continue
 		}
-		rr := Resolve(r)
+		rr := Resolve(r, stackDir)
 		if rp == rr || strings.HasPrefix(rp, rr+"/") {
 			return true
 		}
