@@ -4381,5 +4381,6 @@
  "liste de membres invalide": "lista de membros inválida",
  "identifiant de membre en double": "ID de membro duplicado",
  "l'expéditeur ne figure pas dans la liste des membres": "o remetente não está na lista de membros",
- "adresse de pair invalide": "endereço de par inválido"
+ "adresse de pair invalide": "endereço de par inválido",
+ "Sauvegarde du système écrite dans {0} ({1}), empreinte de la clé de signature {2}": "Backup do sistema gravado em {0} ({1}), impressão digital da chave de assinatura {2}"
 }

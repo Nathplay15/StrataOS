@@ -4381,5 +4381,6 @@
  "liste de membres invalide": "elenco membri non valido",
  "identifiant de membre en double": "ID membro duplicato",
  "l'expéditeur ne figure pas dans la liste des membres": "il mittente non è nell'elenco dei membri",
- "adresse de pair invalide": "indirizzo peer non valido"
+ "adresse de pair invalide": "indirizzo peer non valido",
+ "Sauvegarde du système écrite dans {0} ({1}), empreinte de la clé de signature {2}": "Backup del sistema scritto in {0} ({1}), impronta della chiave di firma {2}"
 }

@@ -4381,5 +4381,6 @@
  "liste de membres invalide": "成员列表无效",
  "identifiant de membre en double": "成员 ID 重复",
  "l'expéditeur ne figure pas dans la liste des membres": "发送方不在成员列表中",
- "adresse de pair invalide": "对等节点地址无效"
+ "adresse de pair invalide": "对等节点地址无效",
+ "Sauvegarde du système écrite dans {0} ({1}), empreinte de la clé de signature {2}": "系统备份已写入 {0}（{1}），签名密钥指纹 {2}"
 }

@@ -4381,5 +4381,6 @@
  "liste de membres invalide": "ongeldige ledenlijst",
  "identifiant de membre en double": "dubbel lid-ID",
  "l'expéditeur ne figure pas dans la liste des membres": "de afzender staat niet in de ledenlijst",
- "adresse de pair invalide": "ongeldig peer-adres"
+ "adresse de pair invalide": "ongeldig peer-adres",
+ "Sauvegarde du système écrite dans {0} ({1}), empreinte de la clé de signature {2}": "Systeemback-up geschreven naar {0} ({1}), vingerafdruk van de ondertekeningssleutel {2}"
 }
