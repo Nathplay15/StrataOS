@@ -4463,4 +4463,5 @@ export const serverTexts: [string, string][] = [
   ["partage {0} : {1}", "share {0}: {1}"],
   ["Configuration déjà en cours", "setup already in progress"],
   ["Ce nom est déjà utilisé par un compte système", "this name is already used by a system account"],
+  ["seules les adresses http et https sont autorisées", "only http and https addresses are allowed"],
 ];

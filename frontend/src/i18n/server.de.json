@@ -4374,5 +4374,6 @@
  "partage {0} créé dans {1}": "Freigabe {0} in {1} erstellt",
  "partage {0} : {1}": "Freigabe {0}: {1}",
  "Configuration déjà en cours": "Einrichtung läuft bereits",
- "Ce nom est déjà utilisé par un compte système": "Dieser Name wird bereits von einem Systemkonto verwendet"
+ "Ce nom est déjà utilisé par un compte système": "Dieser Name wird bereits von einem Systemkonto verwendet",
+ "seules les adresses http et https sont autorisées": "nur http- und https-Adressen sind erlaubt"
 }

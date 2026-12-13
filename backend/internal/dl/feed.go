@@ -205,13 +205,22 @@ func PollFeeds(ctx context.Context, st *store.Store, set store.DLSettings, resol
 			if seen {
 				continue
 			}
-			if _, aerr := AddURI(ctx, []string{it.URL}, abs, ""); aerr != nil {
+			gid, aerr := AddURI(ctx, []string{it.URL}, abs, "")
+			if aerr != nil {
 				logf("feed %s: %q: %v", f.URL, it.Title, aerr)
 				if err == nil {
 					err = aerr
 				}
 				continue
 			}
+			// Feed downloads belong to the system (admin-managed), not to a user.
+			_ = st.Update(func(s *store.State) error {
+				if s.DLOwners == nil {
+					s.DLOwners = map[string]string{}
+				}
+				s.DLOwners[gid] = ""
+				return nil
+			})
 			added++
 			logf("feed %s: added %q", f.URL, it.Title)
 		}
