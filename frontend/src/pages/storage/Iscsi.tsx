@@ -11,7 +11,7 @@ type Kind = "fileio" | "lvm" | "zvol";
 type Session = { initiator: string; address?: string };
 type CHAP = { user?: string; secret?: string; mutualUser?: string; mutualSecret?: string };
 type LUN = { lun: number; kind: Kind; path: string; size: number; writeCache?: boolean; readOnly?: boolean; serial: string; created?: boolean; device: string; snapshots: boolean; missing?: boolean };
-type Target = { id: string; name: string; iqn: string; portalIp?: string; port?: number; allowAny?: boolean; initiators: string[]; chap: CHAP; luns: LUN[]; portal: string; live: boolean; sessions: Session[] };
+type Target = { id: string; name: string; iqn: string; portalIp?: string; port?: number; allowAny?: boolean; initiators: string[]; chap: CHAP; luns: LUN[]; portal: string; live: boolean; sessions: Session[]; warning?: string };
 type Data = { installed: boolean; supported: boolean; enabled: boolean; prefix: string; ports: number[]; targets: Target[] };
 type Loc = { path: string; label: string; free: number };
 type Blk = { path: string; size: number; busy?: string; target?: string };
@@ -353,6 +353,7 @@ function TargetCard({ t, enabled }: { t: Target; enabled: boolean }) {
       {enabled && (t.live ? <Badge tone="ok" dot>{tr("active")}</Badge> : <Badge tone="danger" dot>{tr("not running")}</Badge>)}
       {t.allowAny ? <Badge tone="danger"><ShieldAlert size={11} className="mr-1 inline" />{tr("any initiator")}</Badge> : <Badge><Users size={11} className="mr-1 inline" />{tr("{0} initiator(s)", t.initiators.length)}</Badge>}
       {t.chap.user && <Badge tone="accent"><KeyRound size={11} className="mr-1 inline" />CHAP{t.chap.mutualUser ? " " + tr("mutual") : ""}</Badge>}
+      {t.warning && <Badge tone="danger"><ShieldAlert size={11} className="mr-1 inline" />{tr("CHAP required")}</Badge>}
     </span>} actions={<>
       <Button size="sm" variant="ghost" icon={<Plus size={14} />} onClick={() => setAdd(true)}>LUN</Button>
       <Button size="sm" variant="ghost" icon={<Pencil size={14} />} onClick={() => setEdit(true)}>{tr("Access")}</Button>
@@ -363,6 +364,7 @@ function TargetCard({ t, enabled }: { t: Target; enabled: boolean }) {
         <span className="text-muted">{tr("Portal")} <span className="mono text-fg">{t.portal}</span></span>
       </div>
       {!t.allowAny && !t.initiators.length && <div className="mb-3"><Notice tone="warn">{tr("No initiator is allowed: nobody can connect. Add initiator names under Access.")}</Notice></div>}
+      {t.warning && <div className="mb-3"><Notice tone="warn">{tr("This target is disabled until it is fixed: writable LUNs need CHAP authentication, because an initiator name alone can be spoofed. Add CHAP under Access, or make every LUN read-only.")}</Notice></div>}
       <div className="overflow-x-auto rounded-xl border border-line">
         <table className="table">
           <thead><tr><th>LUN</th><th>{tr("Backing storage")}</th><th>{tr("Size")}</th><th>{tr("Options")}</th><th /></tr></thead>

@@ -89,6 +89,7 @@ func lun(n int, kind, path string) *store.ISCSILUN {
 
 func TestValidate(t *testing.T) {
 	tg := &store.ISCSITarget{ID: "a", Name: "VMs", IQN: " IQN.2026-01.lan.nas:vms ", PortalIP: "0.0.0.0", Initiators: []string{"iqn.1993-08.org.debian:01:AB", "iqn.1993-08.org.debian:01:ab", ""},
+		CHAP: store.ISCSICHAP{User: "nas", Secret: "sup3r-secret"},
 		LUNs: []*store.ISCSILUN{lun(0, "fileio", "/srv/strata/main/iscsi/a.img"), lun(1, "zvol", "tank/vm1"), lun(2, "lvm", "vg0/lv0")}}
 	tg.LUNs[1].WriteCache = true
 	if err := Validate(tg, nil); err != nil {
@@ -140,21 +141,65 @@ func TestValidate(t *testing.T) {
 	if err := Validate(ok, []*store.ISCSITarget{tg}); err != nil {
 		t.Error(err)
 	}
-	// An open target (no ACL) without CHAP is refused: writable by anyone.
-	open := cloneT(tg)
-	open.AllowAny = true
-	open.Initiators = nil
-	if err := Validate(open, nil); err == nil {
-		t.Error("AllowAny without CHAP accepted")
+	// CHAP matrix: a writable LUN needs CHAP, open or ACL (an IQN can be
+	// spoofed); all-read-only may stay without; CHAP always passes.
+	chap := store.ISCSICHAP{User: "nas", Secret: "sup3r-secret"}
+	for _, tc := range []struct {
+		name     string
+		allowAny bool
+		chap     bool
+		readOnly bool // every LUN
+		wantErr  bool
+	}{
+		{"allowAny writable no CHAP", true, false, false, true},
+		{"allowAny writable CHAP", true, true, false, false},
+		{"allowAny read-only no CHAP", true, false, true, false},
+		{"allowAny read-only CHAP", true, true, true, false},
+		{"ACL writable no CHAP", false, false, false, true},
+		{"ACL writable CHAP", false, true, false, false},
+		{"ACL read-only no CHAP", false, false, true, false},
+		{"ACL read-only CHAP", false, true, true, false},
+	} {
+		x := cloneT(tg)
+		x.AllowAny = tc.allowAny
+		if tc.allowAny {
+			x.Initiators = nil
+		}
+		if tc.chap {
+			x.CHAP = chap
+		} else {
+			x.CHAP = store.ISCSICHAP{}
+		}
+		for _, l := range x.LUNs {
+			l.ReadOnly = tc.readOnly
+		}
+		if err := Validate(x, nil); (err != nil) != tc.wantErr {
+			t.Errorf("%s: err=%v, wantErr=%v", tc.name, err, tc.wantErr)
+		}
 	}
-	// With CHAP, an open target is allowed (credentials are required).
-	open.CHAP = store.ISCSICHAP{User: "nas", Secret: "sup3r-secret"}
-	if err := Validate(open, nil); err != nil {
-		t.Errorf("AllowAny with CHAP refused: %v", err)
+	// Mixed LUNs under an ACL: one writable is enough to need CHAP.
+	mixed := cloneT(tg)
+	mixed.CHAP = store.ISCSICHAP{}
+	for _, l := range mixed.LUNs[1:] {
+		l.ReadOnly = true
 	}
-	// An initiator ACL without CHAP stays allowed.
-	if err := Validate(cloneT(tg), nil); err != nil {
-		t.Errorf("ACL without CHAP refused: %v", err)
+	if err := Validate(mixed, nil); err == nil {
+		t.Error("ACL mixed writable/read-only without CHAP accepted")
+	}
+	mixed.CHAP = chap
+	if err := Validate(mixed, nil); err != nil {
+		t.Errorf("ACL mixed with CHAP refused: %v", err)
+	}
+	// Build refuses an invalid stored target before touching configfs:
+	// reconcile/settings/restore cannot (re)create it.
+	legacy := cloneT(tg) // ACL, writable, no CHAP
+	legacy.CHAP = store.ISCSICHAP{}
+	if err := Build(*legacy); err == nil || !strings.Contains(err.Error(), "CHAP") {
+		t.Errorf("Build(legacy no CHAP) = %v", err)
+	}
+	legacy.AllowAny = true
+	if err := Build(*legacy); err == nil || !strings.Contains(err.Error(), "CHAP") {
+		t.Errorf("Build(AllowAny no CHAP) = %v", err)
 	}
 }
 

@@ -137,36 +137,66 @@ func (t Table) Lookup(host string) (*Route, bool) {
 // forwardedOK accepts only a public global-unicast address: a forwarded
 // value that is private, loopback or otherwise not global-unicast is refused
 // (a local process or a host-network app must not be able to impersonate the
-// NAS itself or a LAN client through these headers).
+// NAS itself or a LAN client through these headers). That refusal is
+// deliberate even for a genuine local reverse proxy forwarding a LAN
+// client: nothing distinguishes it from a local app spoofing that client,
+// so LAN addresses are never taken from these headers.
 func forwardedOK(v netip.Addr) bool {
 	v = v.Unmap()
 	return v.IsValid() && v.IsGlobalUnicast() && !v.IsPrivate() && !v.IsLoopback() && !v.IsLinkLocalUnicast()
 }
 
-func ForwardedFor(peer string, h http.Header) string {
+// ForwardedInvalid is the stable marker for a request whose forwarded
+// header was present but refused: rate limiting and attribution use it
+// instead of the loopback peer, which would look like the NAS itself.
+const ForwardedInvalid = "forwarded-invalid"
+
+// ForwardedAddr is ForwardedFor plus whether a forwarded header was present
+// but refused (private, loopback or garbage, from a loopback peer). A
+// refused header must not fall back to the loopback identity: the caller
+// treats the client as unknown (invalid address / ForwardedInvalid), so
+// LAN-only and allowed-address routes refuse it. Cf-Connecting-IP, when
+// present, decides alone: a refused value does not fall through to
+// X-Forwarded-For.
+func ForwardedAddr(peer string, h http.Header) (addr string, refused bool) {
 	a, err := netip.ParseAddr(peer)
 	if err != nil || !a.Unmap().IsLoopback() {
-		return ""
+		return "", false
 	}
-	if v, err := netip.ParseAddr(strings.TrimSpace(h.Get("Cf-Connecting-IP"))); err == nil && forwardedOK(v) {
-		return v.Unmap().String()
-	}
-	if xff := h.Values("X-Forwarded-For"); len(xff) > 0 {
-		parts := strings.Split(xff[len(xff)-1], ",")
-		if v, err := netip.ParseAddr(strings.TrimSpace(parts[len(parts)-1])); err == nil && forwardedOK(v) {
-			return v.Unmap().String()
+	if cf := strings.TrimSpace(h.Get("Cf-Connecting-IP")); cf != "" {
+		if v, err := netip.ParseAddr(cf); err == nil && forwardedOK(v) {
+			return v.Unmap().String(), false
 		}
+		return "", true
 	}
-	return ""
+	if xff := h.Values("X-Forwarded-For"); len(xff) > 0 && strings.TrimSpace(xff[len(xff)-1]) != "" {
+		parts := strings.Split(xff[len(xff)-1], ",")
+		last := strings.TrimSpace(parts[len(parts)-1])
+		if v, err := netip.ParseAddr(last); err == nil && forwardedOK(v) {
+			return v.Unmap().String(), false
+		}
+		return "", true
+	}
+	return "", false
 }
 
-// RealIP is the address of the client of a request.
+func ForwardedFor(peer string, h http.Header) string {
+	addr, _ := ForwardedAddr(peer, h)
+	return addr
+}
+
+// RealIP is the address of the client of a request. It is the invalid
+// address when a forwarded header was present but refused: LANOnly and
+// AllowedIPs then refuse, and Allow receives the invalid address rather
+// than the NAS's own loopback.
 func RealIP(r *http.Request) netip.Addr {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
 		host = r.RemoteAddr
 	}
-	if f := ForwardedFor(host, r.Header); f != "" {
+	if f, refused := ForwardedAddr(host, r.Header); refused {
+		return netip.Addr{}
+	} else if f != "" {
 		host = f
 	}
 	a, _ := netip.ParseAddr(host)

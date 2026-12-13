@@ -32,14 +32,20 @@ type VNet struct {
 type Env struct {
 	NAS      []string           // addresses of the NAS
 	Bindings map[string]Binding // by Guest.Key()
-	WebPorts []int              // web interface (and SSH): never closed to the LAN
+	WebPorts []int              // admin web interface only (never SSH): never closed to the LAN
+	SSHPort  int                // SSH port, anti-lockout from the LAN only; 0 means 22
 	Peers    []string           // other NAS (cluster, VXLAN): always let in
 	VNets    []VNet
-	// APSubnet is the subnet of the WiFi access point when it is a guest
-	// hotspot (isolated): those clients must not reach the NAS itself.
+	// APIface is the WiFi access point interface when it is a guest hotspot
+	// (isolated): those clients must not reach the NAS itself. Matching by
+	// interface covers IPv4 and IPv6 alike.
+	APIface string
+	// APSubnet is the IPv4 subnet of the guest hotspot, used as a fallback
+	// when APIface is not known.
 	APSubnet string
 	// APPortal: the guest hotspot runs the captive portal, so its clients may
-	// reach the web ports of the NAS (and DNS/DHCP) — nothing else.
+	// reach the portal ports of the NAS (80 and 7443, and DNS/DHCP) —
+	// nothing else.
 	APPortal bool
 }
 
@@ -488,20 +494,59 @@ func (r *renderer) bridge(c Config, env Env) string {
 // connection tracking (anything but IP) counts as "ct state invalid".
 const guestHead = "\t\tether type arp accept\n\t\tct state established,related accept\n\t\tmeta protocol { ip, ip6 } ct state invalid drop\n"
 
-// Internal bridges of guests: their traffic to the NAS is the business of
-// each guest's firewall and of the virtual networks' isolation. VMs (virbr)
-// and virtual networks (vn) keep the broad accept: they are defined by the
-// administrator and have their own chains. Container and app bridges
-// (lxcbr, docker, br-) only get DNS and the web ports of the NAS: a
-// compromised app must not reach the other ports of the NAS (SSH, SMB, a
-// custom admin port) even when the policy is drop.
-var guestBridges = []string{"virbr*", "vn*"}
-var containerBridges = []string{"lxcbr*", "docker*", "br-*"}
+// Internal bridges of guests and apps (containers, VMs, Kubernetes and
+// friends): by default they only get DHCP, DNS and neighbor discovery from
+// the NAS — never the web interface, SSH or any other port, so a compromised
+// app or guest cannot reach the admin even when the policy is accept. The
+// drop comes after the user's rules, so an explicit rule can still open a
+// port to them. Virtual networks (vn*) are not matched by pattern: each
+// isolated one is handled by its exact bridge (Env.VNets), with its own
+// NASPorts on top of DHCP/DNS.
+var internalBridges = []string{
+	"lxcbr*", "docker*", "br-*", "lxdbr*", "cni*", "podman*", "nerdctl*",
+	"flannel*", "calico*", "weave*", "kube*", "virbr*",
+}
+
+// ndTypes is neighbor discovery from a client of the NAS: without it, IPv6
+// DHCP and DNS on an internal bridge or the guest hotspot cannot even
+// resolve the NAS. Router advertisements are not in the list.
+const ndTypes = "nd-router-solicit, nd-neighbor-solicit, nd-neighbor-advert"
+
+// hostServices writes the default services of one internal interface
+// (match is an iifname or saddr expression): DHCP, DHCPv6, DNS and, when
+// the match can see IPv6, neighbor discovery.
+func hostServices(b *strings.Builder, match string, v6 bool) {
+	fmt.Fprintf(b, "\t\t%s udp sport 68 udp dport 67 accept\n", match)
+	if v6 {
+		fmt.Fprintf(b, "\t\t%s udp sport 546 udp dport 547 accept\n", match)
+	}
+	fmt.Fprintf(b, "\t\t%s udp dport 53 accept\n\t\t%s tcp dport 53 accept\n", match, match)
+	if v6 {
+		fmt.Fprintf(b, "\t\t%s icmpv6 type { %s } accept\n", match, ndTypes)
+	}
+}
 
 // host renders the firewall of the NAS (incoming traffic).
 func (r *renderer) host(c Config, env Env) string {
 	h := c.Host
-	if !h.Enabled {
+	// A guest WiFi hotspot is isolated by interface when known (IPv4 and
+	// IPv6), else by its IPv4 subnet.
+	apIface := ""
+	if ValidIface(env.APIface) {
+		apIface = env.APIface
+	}
+	apSubnet := ""
+	if p, err := parsePrefix(env.APSubnet); err == nil && p.Addr().Is4() {
+		apSubnet = p.String()
+	}
+	apGuest := apIface != "" || apSubnet != ""
+	apMatch := ""
+	if apIface != "" {
+		apMatch = fmt.Sprintf("iifname %q", apIface)
+	} else if apSubnet != "" {
+		apMatch = "ip saddr " + apSubnet
+	}
+	if !h.Enabled && !apGuest {
 		return ""
 	}
 	var b strings.Builder
@@ -511,44 +556,111 @@ func (r *renderer) host(c Config, env Env) string {
 	set(&b, "peers4", false, p4)
 	set(&b, "peers6", true, p6)
 	b.WriteString("\tchain input {\n\t\ttype filter hook input priority filter + 5; policy accept;\n")
-	b.WriteString("\t\tiif \"lo\" accept\n\t\tct state established,related accept\n\t\tct state invalid drop\n")
-	// Anti-lockout: the web interface and SSH from the local network.
+	b.WriteString("\t\tiif \"lo\" accept\n\t\tct state established,related accept\n")
+	// The guest hotspot stays isolated even when the NAS firewall is off:
+	// loopback, replies, DHCP/DNS (and the portal), then drop its clients.
+	apServices := func() {
+		hostServices(&b, apMatch, apIface != "")
+		if env.APPortal {
+			fmt.Fprintf(&b, "\t\t%s tcp dport { 80, 7443 } accept\n", apMatch)
+		}
+	}
+	if !h.Enabled {
+		apServices()
+		fmt.Fprintf(&b, "\t\t%s drop\n", apMatch)
+		b.WriteString("\t}\n}\n")
+		return b.String()
+	}
+	b.WriteString("\t\tct state invalid drop\n")
+
+	// Isolated virtual networks, by exact bridge.
+	var vnBridges []string
+	for _, v := range env.VNets {
+		if ValidIface(v.Bridge) && !slices.Contains(vnBridges, v.Bridge) {
+			vnBridges = append(vnBridges, v.Bridge)
+		}
+	}
+	// notInternal excludes the internal bridges, the isolated virtual
+	// networks and the guest hotspot from the LAN-wide accepts below:
+	// their sources are inside the LAN ranges, so a plain "saddr @lan"
+	// would let a container or a hotspot client into the admin and SSH.
+	var excl []string
+	for _, g := range internalBridges {
+		excl = append(excl, fmt.Sprintf("iifname != %q", g))
+	}
+	for _, n := range vnBridges {
+		excl = append(excl, fmt.Sprintf("iifname != %q", n))
+	}
+	if apIface != "" {
+		excl = append(excl, fmt.Sprintf("iifname != %q", apIface))
+	}
+	notInternal := strings.Join(excl, " ")
+	// Without the hotspot interface, its IPv4 subnet is excluded by source.
+	notAP4 := ""
+	if apGuest && apIface == "" {
+		notAP4 = " ip saddr != " + apSubnet
+	}
+
+	// Default services of the internal bridges, the isolated virtual
+	// networks (plus their NASPorts) and the guest hotspot.
+	for _, g := range internalBridges {
+		hostServices(&b, fmt.Sprintf("iifname %q", g), true)
+	}
+	for _, v := range env.VNets {
+		if !ValidIface(v.Bridge) {
+			continue
+		}
+		m := fmt.Sprintf("iifname %q", v.Bridge)
+		hostServices(&b, m, true)
+		if ports, err := parsePorts(v.NASPorts); err == nil && len(ports) > 0 {
+			fmt.Fprintf(&b, "\t\t%s meta l4proto { tcp, udp } th dport { %s } accept\n", m, strings.Join(ports, ", "))
+		}
+	}
+	if apGuest {
+		apServices()
+	}
+
+	// Anti-lockout: the web interface and SSH from the local network only,
+	// never from an internal bridge or the guest hotspot.
+	ssh := env.SSHPort
+	if ssh < 1 || ssh > 65535 {
+		ssh = 22
+	}
 	var web []string
 	for _, p := range env.WebPorts {
-		if p > 0 && p < 65536 && !slices.Contains(web, strconv.Itoa(p)) {
+		if p > 0 && p < 65536 && p != 22 && p != ssh && !slices.Contains(web, strconv.Itoa(p)) {
 			web = append(web, strconv.Itoa(p))
 		}
 	}
-	for _, g := range guestBridges {
-		fmt.Fprintf(&b, "\t\tiifname %q accept\n", g)
+	if len(web) > 0 {
+		fmt.Fprintf(&b, "\t\t%s tcp dport { %s }%s ip saddr @lan4 accept\n", notInternal, strings.Join(web, ", "), notAP4)
+		fmt.Fprintf(&b, "\t\t%s tcp dport { %s } ip6 saddr @lan6 accept\n", notInternal, strings.Join(web, ", "))
 	}
-	for _, g := range containerBridges {
-		if len(web) > 0 {
-			fmt.Fprintf(&b, "\t\tiifname %q tcp dport { %s } accept\n", g, strings.Join(web, ", "))
-		}
-		fmt.Fprintf(&b, "\t\tiifname %q udp dport 53 accept\n\t\tiifname %q tcp dport 53 accept\n", g, g)
+	fmt.Fprintf(&b, "\t\t%s tcp dport %d%s ip saddr @lan4 accept\n", notInternal, ssh, notAP4)
+	fmt.Fprintf(&b, "\t\t%s tcp dport %d ip6 saddr @lan6 accept\n", notInternal, ssh)
+	// The other NAS (cluster, VXLAN), never through an internal bridge.
+	fmt.Fprintf(&b, "\t\t%s%s ip saddr @peers4 accept\n", notInternal, notAP4)
+	fmt.Fprintf(&b, "\t\t%s ip6 saddr @peers6 accept\n", notInternal)
+	// Ping and ICMP errors from the local network (neighbor discovery of
+	// the internal bridges and of the hotspot is accepted above).
+	fmt.Fprintf(&b, "\t\t%s%s ip saddr @lan4 icmp type { echo-request, destination-unreachable, time-exceeded, parameter-problem } accept\n", notInternal, notAP4)
+	fmt.Fprintf(&b, "\t\t%s ip6 saddr @lan6 icmpv6 type { echo-request, destination-unreachable, packet-too-big, time-exceeded, parameter-problem, nd-router-advert, nd-neighbor-solicit, nd-neighbor-advert, mld-listener-query } accept\n", notInternal)
+	// DHCP replies when the NAS itself is a client on the LAN.
+	fmt.Fprintf(&b, "\t\t%s udp sport 67 udp dport 68 accept\n", notInternal)
+	fmt.Fprintf(&b, "\t\t%s udp sport 547 udp dport 546 accept\n", notInternal)
+
+	r.rules(&b, h.Rules, "in", true, "host:in")
+	// Isolation drops, after the user's rules so an explicit rule can open
+	// an exception, and before the policy so they hold even when it accepts.
+	for _, g := range internalBridges {
 		fmt.Fprintf(&b, "\t\tiifname %q drop\n", g)
 	}
-	// A guest WiFi hotspot is isolated: its clients never reach the NAS
-	// itself (except the captive portal's web ports and DNS/DHCP).
-	if env.APSubnet != "" {
-		if env.APPortal && len(web) > 0 {
-			fmt.Fprintf(&b, "\t\tip saddr %s tcp dport { %s } accept\n", env.APSubnet, strings.Join(web, ", "))
-			fmt.Fprintf(&b, "\t\tip saddr %s udp dport { 53, 67 } accept\n", env.APSubnet)
-		} else {
-			fmt.Fprintf(&b, "\t\tip saddr %s udp dport { 53, 67 } accept\n", env.APSubnet)
-		}
-		fmt.Fprintf(&b, "\t\tip saddr %s drop\n", env.APSubnet)
+	for _, n := range vnBridges {
+		fmt.Fprintf(&b, "\t\tiifname %q drop\n", n)
 	}
-	if len(web) > 0 {
-		fmt.Fprintf(&b, "\t\ttcp dport { %s } ip saddr @lan4 accept\n", strings.Join(web, ", "))
-		fmt.Fprintf(&b, "\t\ttcp dport { %s } ip6 saddr @lan6 accept\n", strings.Join(web, ", "))
+	if apGuest {
+		fmt.Fprintf(&b, "\t\t%s drop\n", apMatch)
 	}
-	b.WriteString("\t\tip saddr @peers4 accept\n\t\tip6 saddr @peers6 accept\n")
-	b.WriteString("\t\ticmp type { echo-request, destination-unreachable, time-exceeded, parameter-problem } accept\n")
-	b.WriteString("\t\ticmpv6 type { echo-request, destination-unreachable, packet-too-big, time-exceeded, parameter-problem, nd-router-advert, nd-neighbor-solicit, nd-neighbor-advert, mld-listener-query } accept\n")
-	b.WriteString("\t\tudp sport 67 udp dport 68 accept\n\t\tudp dport 546 accept\n")
-	r.rules(&b, h.Rules, "in", true, "host:in")
 	policy(&b, orDefault(h.PolicyIn, "drop"), true, h.LogDrops, "host:in")
 	b.WriteString("\t}\n}\n")
 	return b.String()

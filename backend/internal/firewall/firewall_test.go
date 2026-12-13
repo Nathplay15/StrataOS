@@ -36,7 +36,8 @@ func sample() (Config, Env) {
 	}
 	env := Env{
 		NAS:      []string{"192.168.1.10/24", "10.0.3.1", "fe80::1"},
-		WebPorts: []int{7070, 7443, 22},
+		WebPorts: []int{7070, 7443},
+		SSHPort:  22,
 		Peers:    []string{"192.168.1.11"},
 		Bindings: map[string]Binding{
 			"lxc:ha":   {MACs: []string{"00:16:3E:AA:BB:CC"}, Ifaces: []string{"veth1A2B3C"}},
@@ -108,14 +109,29 @@ func TestRenderHost(t *testing.T) {
 		"table inet strata_host {",
 		"type filter hook input priority filter + 5; policy accept;",
 		"ct state established,related accept",
-		// container bridges are restricted: DNS + web ports only, then drop
-		"iifname \"lxcbr*\" tcp dport { 7070, 7443, 22 } accept",
+		// internal bridges are restricted: DHCP + DNS only, then drop
+		// (after the user rules), never the web interface or SSH
+		"iifname \"lxcbr*\" udp sport 68 udp dport 67 accept",
+		"iifname \"lxcbr*\" udp sport 546 udp dport 547 accept",
 		"iifname \"lxcbr*\" udp dport 53 accept",
+		"iifname \"lxcbr*\" tcp dport 53 accept",
 		"iifname \"lxcbr*\" drop",
-		// VM bridges keep the broad accept (they have their own chains)
-		"iifname \"virbr*\" accept",
-		// anti-lockout before any user rule
-		"tcp dport { 7070, 7443, 22 } ip saddr @lan4 accept",
+		"iifname \"virbr*\" udp dport 53 accept",
+		"iifname \"virbr*\" drop",
+		// isolated virtual networks by exact bridge, with their NASPorts
+		"iifname \"vn0\" udp sport 68 udp dport 67 accept",
+		"iifname \"vn0\" meta l4proto { tcp, udp } th dport { 445 } accept",
+		"iifname \"vn0\" drop",
+		"iifname \"vn1\" drop",
+		// anti-lockout (web, then SSH) before any user rule, excluding the
+		// internal bridges and the virtual networks
+		"iifname != \"docker*\"",
+		"iifname != \"virbr*\"",
+		"iifname != \"vn0\"",
+		"tcp dport { 7070, 7443 } ip saddr @lan4 accept",
+		"tcp dport { 7070, 7443 } ip6 saddr @lan6 accept",
+		"tcp dport 22 ip saddr @lan4 accept",
+		"tcp dport 22 ip6 saddr @lan6 accept",
 		"ip saddr @peers4 accept",
 		"elements = { 192.168.1.11 }",
 		"ip saddr @lan4 accept\n\t\tip6 saddr @lan6 accept",
@@ -129,9 +145,23 @@ func TestRenderHost(t *testing.T) {
 		"log prefix \"strata-fw:host:in \" level info\n\t\tdrop\n\t}",
 		"elements = { 10.0.3.1, 192.168.1.10 }",
 	)
-	hasNot(t, h, "51820")
+	hasNot(t, h, "51820",
+		// no broad accept for VM or virtual-network bridges anymore
+		"iifname \"virbr*\" accept", "iifname \"vn*\"",
+		// a container never gets the web interface or SSH by default
+		"iifname \"docker*\" tcp dport { 7070", "iifname \"docker*\" tcp dport 22",
+		"tcp dport { 7070, 7443, 22 }",
+	)
 	if i, j := strings.Index(h, "tcp dport { 7070"), strings.Index(h, "tcp dport { 80, 443 }"); i < 0 || j < i {
 		t.Error("anti-lockout must come before the user rules")
+	}
+	// The isolation drops come after the user rules (an explicit rule can
+	// open an exception) and before the policy.
+	if i, j := strings.Index(h, "tcp dport { 80, 443 } accept"), strings.Index(h, "iifname \"docker*\" drop"); i < 0 || j < i {
+		t.Error("internal bridge drops must come after the user rules")
+	}
+	if i, j := strings.Index(h, "iifname \"docker*\" drop"), strings.Index(h, "log prefix \"strata-fw:host:in \""); i < 0 || j < i {
+		t.Error("internal bridge drops must come before the policy")
 	}
 	c.Host.Enabled = false
 	if Render(c, env).Host != "" {
@@ -264,20 +294,124 @@ func TestSetGuest(t *testing.T) {
 	}
 }
 
-// A guest (isolated) WiFi hotspot never reaches the NAS itself: the AP subnet
-// is dropped in the host input chain before the LAN accepts (with the captive
-// portal, only the web ports and DNS/DHCP stay open).
+// Every internal bridge pattern gets DHCP/DNS by default and a drop after
+// the user rules; none gets the web interface or SSH. A user rule can open
+// an explicit exception before the drop.
+func TestRenderHostInternalBridges(t *testing.T) {
+	c, env := sample()
+	// An explicit exception: containers may reach SMB on the NAS.
+	c.Host.Rules = append(c.Host.Rules, Rule{Dir: "in", Action: "accept", Proto: "tcp", Ports: "445", Source: "172.17.0.0/16"})
+	h := Render(c, env).Host
+	for _, g := range []string{"lxcbr*", "docker*", "br-*", "lxdbr*", "cni*", "podman*", "nerdctl*", "flannel*", "calico*", "weave*", "kube*", "virbr*"} {
+		has(t, h,
+			"iifname \""+g+"\" udp sport 68 udp dport 67 accept",
+			"iifname \""+g+"\" udp sport 546 udp dport 547 accept",
+			"iifname \""+g+"\" udp dport 53 accept",
+			"iifname \""+g+"\" tcp dport 53 accept",
+			"iifname \""+g+"\" drop",
+			"iifname != \""+g+"\"",
+		)
+		hasNot(t, h,
+			"iifname \""+g+"\" tcp dport { 7070",
+			"iifname \""+g+"\" tcp dport 22",
+			"iifname \""+g+"\" accept",
+		)
+	}
+	// The exception sits before the bridge drop, so it can take effect.
+	if i, j := strings.Index(h, "ip saddr { 172.17.0.0/16 } tcp dport { 445 } accept"), strings.Index(h, "iifname \"docker*\" drop"); i < 0 || j < i {
+		t.Error("user exception must come before the internal bridge drop")
+	}
+	// Peers and ICMP also exclude the internal bridges.
+	has(t, h, "iifname != \"vn1\" ip saddr @peers4 accept", "iifname != \"vn1\" ip6 saddr @peers6 accept")
+	if !strings.Contains(h, "iifname != \"docker*\"") || !strings.Contains(h, "ip saddr @lan4 icmp type { echo-request") {
+		t.Error("ICMP accept must exclude the internal bridges:\n" + h)
+	}
+	// 22 smuggled into WebPorts never reaches the web set.
+	env.WebPorts = []int{7070, 22, 7443}
+	h = Render(c, env).Host
+	has(t, h, "tcp dport { 7070, 7443 } ip saddr @lan4 accept", "tcp dport 22 ip saddr @lan4 accept")
+	hasNot(t, h, "tcp dport { 7070, 7443, 22 }", "iifname \"docker*\" tcp dport { 7070")
+}
+
+// A guest (isolated) WiFi hotspot never reaches the NAS itself: matched by
+// interface (IPv4 and IPv6), its clients get DHCP, DNS and neighbor
+// discovery, plus the portal ports with the captive portal — never SSH or
+// the admin port. The drop comes after the user rules, and the LAN
+// anti-lockout excludes the hotspot interface.
 func TestRenderHostAPGuestIsolated(t *testing.T) {
 	c, env := sample()
+	env.APIface = "wlan0"
 	env.APSubnet = "10.99.0.0/24"
 	h := Render(c, env).Host
-	has(t, h, "ip saddr 10.99.0.0/24 udp dport { 53, 67 } accept", "ip saddr 10.99.0.0/24 drop")
-	// The drop comes BEFORE the LAN web accept (the AP subnet is inside 10/8).
-	if strings.Index(h, "ip saddr 10.99.0.0/24 drop") > strings.Index(h, "ip saddr @lan4 accept") {
-		t.Error("the AP drop is after the LAN accept: a guest client could reach the admin")
+	has(t, h,
+		"iifname \"wlan0\" udp sport 68 udp dport 67 accept",
+		"iifname \"wlan0\" udp sport 546 udp dport 547 accept",
+		"iifname \"wlan0\" udp dport 53 accept",
+		"iifname \"wlan0\" tcp dport 53 accept",
+		"iifname \"wlan0\" icmpv6 type { nd-router-solicit, nd-neighbor-solicit, nd-neighbor-advert } accept",
+		"iifname \"wlan0\" drop",
+		"iifname != \"wlan0\"",
+	)
+	hasNot(t, h,
+		"iifname \"wlan0\" tcp dport { 80, 7443 } accept", // no portal
+		"iifname \"wlan0\" tcp dport { 7070",
+		"iifname \"wlan0\" tcp dport 22",
+		"ip saddr 10.99.0.0/24", // the interface match covers v4 and v6
+	)
+	// The drop is after the user rules but the anti-lockout cannot be used
+	// from the hotspot: it excludes the interface.
+	if i, j := strings.Index(h, "tcp dport { 80, 443 } accept"), strings.Index(h, "iifname \"wlan0\" drop"); i < 0 || j < i {
+		t.Error("the AP drop must come after the user rules")
 	}
-	hasNot(t, h, "ip saddr 10.99.0.0/24 tcp dport { 7070, 7443, 22 } accept")
+	// With the portal, only 80 and 7443 open — not 7070, not SSH.
 	env.APPortal = true
 	h = Render(c, env).Host
-	has(t, h, "ip saddr 10.99.0.0/24 tcp dport { 7070, 7443, 22 } accept", "ip saddr 10.99.0.0/24 drop")
+	has(t, h, "iifname \"wlan0\" tcp dport { 80, 7443 } accept", "iifname \"wlan0\" drop")
+	hasNot(t, h, "iifname \"wlan0\" tcp dport { 80, 7443, 7070 }", "iifname \"wlan0\" tcp dport 22")
+
+	// Fallback without the interface: the IPv4 subnet, excluded by source
+	// from the anti-lockout, peers and ICMP.
+	env.APIface = ""
+	h = Render(c, env).Host
+	has(t, h,
+		"ip saddr 10.99.0.0/24 udp sport 68 udp dport 67 accept",
+		"ip saddr 10.99.0.0/24 udp dport 53 accept",
+		"ip saddr 10.99.0.0/24 tcp dport 53 accept",
+		"ip saddr 10.99.0.0/24 tcp dport { 80, 7443 } accept",
+		"ip saddr 10.99.0.0/24 drop",
+		"ip saddr != 10.99.0.0/24 ip saddr @lan4 accept",
+	)
+	hasNot(t, h, "ip saddr 10.99.0.0/24 icmpv6", "ip saddr 10.99.0.0/24 udp sport 546")
+}
+
+// The guest hotspot stays isolated even when the NAS firewall is off: the
+// host table is rendered with policy accept and only the AP isolation.
+func TestRenderHostDisabledAPGuest(t *testing.T) {
+	c, env := sample()
+	c.Host.Enabled = false
+	env.APIface = "wlan0"
+	env.APSubnet = "10.99.0.0/24"
+	env.APPortal = true
+	h := Render(c, env).Host
+	has(t, h,
+		"table inet strata_host {",
+		"type filter hook input priority filter + 5; policy accept;",
+		"iif \"lo\" accept",
+		"ct state established,related accept",
+		"iifname \"wlan0\" udp sport 68 udp dport 67 accept",
+		"iifname \"wlan0\" tcp dport 53 accept",
+		"iifname \"wlan0\" tcp dport { 80, 7443 } accept",
+		"iifname \"wlan0\" drop",
+	)
+	hasNot(t, h,
+		"tcp dport 22", "@lan4 accept", "@peers4 accept", // no anti-lockout, no peers
+		"tcp dport { 80, 443 } accept", // no user rules
+		"iifname \"docker*\"",          // no internal bridge rules
+		"log prefix \"strata-fw:host:in \"",
+	)
+	// Without a guest hotspot, a disabled firewall renders nothing.
+	env.APIface, env.APSubnet = "", ""
+	if Render(c, env).Host != "" {
+		t.Error("host table rendered while off and no guest hotspot")
+	}
 }

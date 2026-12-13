@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -217,5 +218,19 @@ func TestMemories(t *testing.T) {
 	got := Memories([]Item{at(2026, 11, 11), at(2024, 11, 11), at(2024, 11, 11), at(2024, 11, 12), at(2019, 11, 11), at(2020, 10, 11)}, now)
 	if len(got) != 2 || got[0].Year != 2024 || got[0].Count != 2 || got[0].YearsAgo != 2 || got[1].Year != 2019 {
 		t.Errorf("memories: %+v", got)
+	}
+}
+
+func TestThumbArgsWhitelist(t *testing.T) {
+	for _, seek := range []bool{true, false} {
+		joined := strings.Join(thumbArgs("/v/movie.mp4", "/t/out.jpg", 360, seek), " ")
+		want := "-protocol_whitelist file"
+		if seek {
+			want += " -ss 1"
+		}
+		want += " -i /v/movie.mp4"
+		if !strings.Contains(joined, want) {
+			t.Errorf("seek=%v: %s lacks %q", seek, joined, want)
+		}
 	}
 }

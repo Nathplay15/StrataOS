@@ -50,6 +50,8 @@ const sampleDomain = `<domain type='kvm'>
     <channel type='unix'><source mode='bind' path='/run/libvirt/qemu/channel/1-web/org.qemu.guest_agent.0'/><target type='virtio' name='org.qemu.guest_agent.0'/></channel>
     <hostdev mode='subsystem' type='usb' managed='yes'><source><vendor id='0x10c4'/><product id='0xea60'/></source></hostdev>
     <hostdev mode='subsystem' type='pci' managed='yes'><source><address domain='0x0000' bus='0x01' slot='0x00' function='0x0'/></source></hostdev>
+    <graphics type='vnc' port='5901' autoport='yes' listen='127.0.0.1' passwd='secret'><listen type='address' address='127.0.0.1'/></graphics>
+    <graphics type='spice' port='5930' listen='127.0.0.1'/>
   </devices>
 </domain>`
 
@@ -92,12 +94,13 @@ func TestRewriteClone(t *testing.T) {
 		">/var/lib/libvirt/qemu/nvram/web2_VARS.fd</nvram>",
 		`<log file="/srv/strata/main/VMs/web2/console.log"/>`,
 		`<log file="/var/log/libvirt/qemu/web2-console.log"/>`,
+		`<graphics type="vnc" socket="/run/strataos-vms/web2.vnc"/>`,
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %s in\n%s", want, out)
 		}
 	}
-	for _, bad := range []string{"<uuid>", "backingStore", "52:54:00:11:22:33", "hostdev", "strata:vm", "channel/1-web", "/VMs/web/"} {
+	for _, bad := range []string{"<uuid>", "backingStore", "52:54:00:11:22:33", "hostdev", "strata:vm", "channel/1-web", "/VMs/web/", "5901", "5930", "spice", "passwd", "secret", "<listen", "web.vnc"} {
 		if strings.Contains(out, bad) {
 			t.Errorf("unexpected %s in\n%s", bad, out)
 		}

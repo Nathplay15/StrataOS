@@ -187,6 +187,65 @@ func TestForwardedFor(t *testing.T) {
 	}
 }
 
+func TestForwardedRefused(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		peer    string
+		headers map[string]string
+		addr    string
+		refused bool
+	}{
+		{"no header loopback", "127.0.0.1", nil, "", false},
+		{"no header lan", "192.168.1.50", nil, "", false},
+		{"public cf", "127.0.0.1", map[string]string{"Cf-Connecting-IP": "203.0.113.7"}, "203.0.113.7", false},
+		{"private cf", "127.0.0.1", map[string]string{"Cf-Connecting-IP": "192.168.1.50"}, "", true},
+		{"loopback cf", "127.0.0.1", map[string]string{"Cf-Connecting-IP": "127.0.0.1"}, "", true},
+		{"garbage cf", "127.0.0.1", map[string]string{"Cf-Connecting-IP": "garbage"}, "", true},
+		// A refused Cf-Connecting-IP does not fall through to XFF.
+		{"garbage cf, public xff", "127.0.0.1", map[string]string{"Cf-Connecting-IP": "garbage", "X-Forwarded-For": "203.0.113.7"}, "", true},
+		{"lan xff via local proxy", "127.0.0.1", map[string]string{"X-Forwarded-For": "192.168.1.50"}, "", true},
+		{"loopback xff", "::1", map[string]string{"X-Forwarded-For": "203.0.113.7, ::1"}, "", true},
+		{"garbage xff", "127.0.0.1", map[string]string{"X-Forwarded-For": "garbage"}, "", true},
+		{"public xff", "127.0.0.1", map[string]string{"X-Forwarded-For": "10.0.0.1, 198.51.100.4"}, "198.51.100.4", false},
+		// From a non-loopback peer the headers are ignored, not refused.
+		{"private cf from lan", "192.168.1.50", map[string]string{"Cf-Connecting-IP": "10.0.0.1"}, "", false},
+		{"garbage xff from lan", "192.168.1.50", map[string]string{"X-Forwarded-For": "garbage"}, "", false},
+	} {
+		h := http.Header{}
+		for k, v := range tc.headers {
+			h.Set(k, v)
+		}
+		addr, refused := ForwardedAddr(tc.peer, h)
+		if addr != tc.addr || refused != tc.refused {
+			t.Errorf("%s: ForwardedAddr = %q, %v; want %q, %v", tc.name, addr, refused, tc.addr, tc.refused)
+		}
+	}
+	// RealIP: refused means invalid, never the NAS loopback; LANOnly and
+	// AllowedIPs checks on it refuse.
+	req := func(peer string, headers map[string]string) *http.Request {
+		r := httptest.NewRequest("GET", "https://app.example.com/", nil)
+		r.RemoteAddr = peer
+		for k, v := range headers {
+			r.Header.Set(k, v)
+		}
+		return r
+	}
+	if ip := RealIP(req("127.0.0.1:1234", map[string]string{"X-Forwarded-For": "192.168.1.50"})); ip.IsValid() {
+		t.Errorf("refused forwarded: RealIP = %v, want invalid", ip)
+	} else if AddrAllowed(ip, []netip.Prefix{netip.MustParsePrefix("192.168.0.0/16"), netip.MustParsePrefix("127.0.0.0/8")}) {
+		t.Error("invalid address allowed by AllowedIPs")
+	}
+	if ip := RealIP(req("127.0.0.1:1234", nil)); ip.String() != "127.0.0.1" {
+		t.Errorf("plain loopback: %v", ip)
+	}
+	if ip := RealIP(req("127.0.0.1:1234", map[string]string{"Cf-Connecting-IP": "203.0.113.7"})); ip.String() != "203.0.113.7" {
+		t.Errorf("forwarded public: %v", ip)
+	}
+	if ip := RealIP(req("192.168.1.50:1234", map[string]string{"X-Forwarded-For": "127.0.0.1"})); ip.String() != "192.168.1.50" {
+		t.Errorf("lan peer with spoofed header: %v", ip)
+	}
+}
+
 func TestStripCookie(t *testing.T) {
 	h := http.Header{}
 	h.Add("Cookie", "a=1; strata_session=secret; b=2")

@@ -16,7 +16,7 @@ import (
 func TestArgs(t *testing.T) {
 	a := ExtractAudioArgs("/v/movie.mkv", "/w/audio.wav")
 	joined := strings.Join(a, " ")
-	for _, want := range []string{"-i /v/movie.mkv", "-vn", "-ac 1", "-ar 16000", "-f wav /w/audio.wav"} {
+	for _, want := range []string{"-protocol_whitelist file -i /v/movie.mkv", "-vn", "-ac 1", "-ar 16000", "-f wav /w/audio.wav"} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("extract args missing %q: %s", want, joined)
 		}

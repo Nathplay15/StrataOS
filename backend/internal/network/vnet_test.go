@@ -201,6 +201,17 @@ func TestSharedVXLAN(t *testing.T) {
 		"key":            {ID: "x", Kind: "vxlan", Bridge: "vn1", VNI: 9, Members: []string{"fleet:a"}, Encrypt: true, WG: &VNetWG{Port: 51900, Address: "fd00::1/64", Peers: []WGPeer{{PublicKey: "nope", Endpoint: "10.0.0.2:51900", Address: "fd00::2"}}}},
 		"endpoint":       {ID: "x", Kind: "vxlan", Bridge: "vn1", VNI: 9, Members: []string{"fleet:a"}, Encrypt: true, WG: &VNetWG{Port: 51900, Address: "fd00::1/64", Peers: []WGPeer{{PublicKey: key, Endpoint: "10.0.0.2", Address: "fd00::2"}}}},
 		"public mesh":    {ID: "x", Kind: "vxlan", Bridge: "vn1", VNI: 9, Members: []string{"fleet:a"}, Encrypt: true, WG: &VNetWG{Port: 51900, Address: "2001:db8::1/64"}},
+		// Mesh conformance: peer outside the /64, own address, duplicate,
+		// VXLAN peer outside the mesh, wrong/missing local address.
+		"peer outside /64":  {ID: "x", Kind: "vxlan", Bridge: "vn1", VNI: 9, Members: []string{"fleet:a"}, Encrypt: true, Peers: []string{"fd00:1::2"}, Local: "fd00::1", WG: &VNetWG{Port: 51900, Address: "fd00::1/64", Peers: []WGPeer{{PublicKey: key, Endpoint: "10.0.0.2:51900", Address: "fd00:1::2"}}}},
+		"peer is own":       {ID: "x", Kind: "vxlan", Bridge: "vn1", VNI: 9, Members: []string{"fleet:a"}, Encrypt: true, Peers: []string{"fd00::1"}, Local: "fd00::1", WG: &VNetWG{Port: 51900, Address: "fd00::1/64", Peers: []WGPeer{{PublicKey: key, Endpoint: "10.0.0.2:51900", Address: "fd00::1"}}}},
+		"peer twice":        {ID: "x", Kind: "vxlan", Bridge: "vn1", VNI: 9, Members: []string{"fleet:a"}, Encrypt: true, Peers: []string{"fd00::2"}, Local: "fd00::1", WG: &VNetWG{Port: 51900, Address: "fd00::1/64", Peers: []WGPeer{{PublicKey: key, Endpoint: "10.0.0.2:51900", Address: "fd00::2"}, {PublicKey: key, Endpoint: "10.0.0.3:51900", Address: "fd00::2"}}}},
+		"vxlan peer lan":    {ID: "x", Kind: "vxlan", Bridge: "vn1", VNI: 9, Members: []string{"fleet:a"}, Encrypt: true, Peers: []string{"192.168.1.20"}, Local: "fd00::1", WG: &VNetWG{Port: 51900, Address: "fd00::1/64", Peers: []WGPeer{{PublicKey: key, Endpoint: "10.0.0.2:51900", Address: "fd00::2"}}}},
+		"vxlan peer not wg": {ID: "x", Kind: "vxlan", Bridge: "vn1", VNI: 9, Members: []string{"fleet:a"}, Encrypt: true, Peers: []string{"fd00::3"}, Local: "fd00::1", WG: &VNetWG{Port: 51900, Address: "fd00::1/64", Peers: []WGPeer{{PublicKey: key, Endpoint: "10.0.0.2:51900", Address: "fd00::2"}}}},
+		"local missing":     {ID: "x", Kind: "vxlan", Bridge: "vn1", VNI: 9, Members: []string{"fleet:a"}, Encrypt: true, Peers: []string{"fd00::2"}, WG: &VNetWG{Port: 51900, Address: "fd00::1/64", Peers: []WGPeer{{PublicKey: key, Endpoint: "10.0.0.2:51900", Address: "fd00::2"}}}},
+		"local lan":         {ID: "x", Kind: "vxlan", Bridge: "vn1", VNI: 9, Members: []string{"fleet:a"}, Encrypt: true, Peers: []string{"fd00::2"}, Local: "192.168.1.10", WG: &VNetWG{Port: 51900, Address: "fd00::1/64", Peers: []WGPeer{{PublicKey: key, Endpoint: "10.0.0.2:51900", Address: "fd00::2"}}}},
+		"local prefix":      {ID: "x", Kind: "vxlan", Bridge: "vn1", VNI: 9, Members: []string{"fleet:a"}, Encrypt: true, Peers: []string{"fd00::2"}, Local: "fd00::1/64", WG: &VNetWG{Port: 51900, Address: "fd00::1/64", Peers: []WGPeer{{PublicKey: key, Endpoint: "10.0.0.2:51900", Address: "fd00::2"}}}},
+		"local peer":        {ID: "x", Kind: "vxlan", Bridge: "vn1", VNI: 9, Members: []string{"fleet:a"}, Encrypt: true, Peers: []string{"fd00::2"}, Local: "fd00::2", WG: &VNetWG{Port: 51900, Address: "fd00::1/64", Peers: []WGPeer{{PublicKey: key, Endpoint: "10.0.0.2:51900", Address: "fd00::2"}}}},
 	} {
 		if validVNet(&bad) == nil {
 			t.Error("accepted:", name)
@@ -229,13 +240,32 @@ func TestVXLANEncryptWithoutKeysFailsClosed(t *testing.T) {
 	if !strings.Contains(port, "Name=vn9vx") {
 		t.Errorf("link not configured:\n%s", port)
 	}
-	// With keys, the tunnel is enslaved and the WG link is rendered.
-	v.WG = &VNetWG{Port: 51821, Address: "fd42::1/64"}
+	// With keys but tunnel ends outside the mesh (LAN peer, no local mesh
+	// address), it still fails closed: no enslaving, no FDB, no WG link.
+	key := "YJqTsXV5pr6hSGBcIPbq1HqzaZhFzZ6vCk1cCUoT5lE="
+	v.WG = &VNetWG{Port: 51821, Address: "fd42::1/64", Peers: []WGPeer{{PublicKey: key, Endpoint: "192.168.1.20:51821", Address: "fd42::2"}}}
+	for name, mut := range map[string]func(*VNet){
+		"lan peer":             func(x *VNet) {},
+		"mesh peer, lan local": func(x *VNet) { x.Peers, x.Local = []string{"fd42::2"}, "192.168.1.10" },
+		"peer not in wg":       func(x *VNet) { x.Peers, x.Local = []string{"fd42::3"}, "fd42::1" },
+		"no local":             func(x *VNet) { x.Peers, x.Local = []string{"fd42::2"}, "" },
+	} {
+		x := v
+		mut(&x)
+		files = map[string]string{}
+		renderVNet(files, x)
+		port = files[filePrefix+"vn9vx.network"]
+		if strings.Contains(port, "Bridge=vn9") || strings.Contains(port, "BridgeFDB") || files[filePrefix+"vn9wg.netdev"] != "" {
+			t.Errorf("%s: rendered open:\n%s", name, port)
+		}
+	}
+	// Conforming mesh ends: the tunnel is enslaved and the WG link rendered.
+	v.Peers, v.Local = []string{"fd42::2"}, "fd42::1"
 	files = map[string]string{}
 	renderVNet(files, v)
 	port = files[filePrefix+"vn9vx.network"]
-	if !strings.Contains(port, "Bridge=vn9") || !strings.Contains(port, "Destination=192.168.1.20") {
-		t.Errorf("vxlan not enslaved with keys:\n%s", port)
+	if !strings.Contains(port, "Bridge=vn9") || !strings.Contains(port, "Destination=fd42::2") {
+		t.Errorf("vxlan not enslaved with conforming mesh:\n%s", port)
 	}
 	if files[filePrefix+"vn9wg.netdev"] == "" {
 		t.Error("wireguard link not rendered")

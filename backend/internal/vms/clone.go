@@ -109,6 +109,9 @@ func rewriteClone(doc string, o cloneOpts) (string, error) {
 	devs.remove(func(c *node) bool {
 		return c.name == "hostdev" && (c.attr("type") == "pci" || !o.KeepUSB)
 	})
+	// The copy gets its own console socket: the source's graphics (its
+	// socket, a legacy TCP port, SPICE…) never carry over.
+	sanitizeVNCGraphics(devs, o.Name)
 	// Runtime paths (guest agent socket) and files of the source folder (console log).
 	root.walk(func(n *node) {
 		if n.name == "channel" {
