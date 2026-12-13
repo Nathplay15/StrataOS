@@ -10,7 +10,7 @@ import (
 )
 
 func TestKeepalived(t *testing.T) {
-	c := store.HA{Role: "primary", PeerHost: "10.0.0.2", VIP: "10.0.0.100/24", Interface: "eth0", AuthPass: "abcdefgh"}
+	c := store.HA{Role: "primary", PeerHost: "10.0.0.2", VIP: "10.0.0.100/24", Interface: "eth0", AuthPass: "abcdef01"}
 	if err := Validate(&c); err != nil {
 		t.Fatal(err)
 	}
@@ -24,7 +24,27 @@ func TestKeepalived(t *testing.T) {
 	if s := RenderKeepalived(c, "10.0.0.2"); !strings.Contains(s, "priority 100") || !strings.Contains(s, "vrrp_startup_delay 30") {
 		t.Errorf("secondary config: %s", s)
 	}
-	for _, bad := range []store.HA{{PeerHost: "-oProxy", VIP: "10.0.0.1/24", Interface: "eth0"}, {PeerHost: "h", VIP: "10.0.0.1", Interface: "eth0"}, {PeerHost: "h", VIP: "10.0.0.1/24", Interface: "eth0;x"}} {
+	// keepalived runs as root and reads its configuration: a peer or a password
+	// with a newline would inject directives — both are refused/dropped.
+	bad := store.HA{PeerHost: "10.0.0.2", VIP: "10.0.0.1/24", Interface: "eth0", AuthPass: "abcdef01", Peers: []string{"10.0.0.3\n    notify /bin/sh", "10.0.0.4"}}
+	if err := Validate(&bad); err == nil {
+		t.Error("injected peer accepted by Validate")
+	}
+	p = RenderKeepalived(bad, "10.0.0.1")
+	if strings.Contains(p, "notify /bin/sh") {
+		t.Errorf("injected peer reached the configuration:\n%s", p)
+	}
+	if !strings.Contains(p, "10.0.0.4") {
+		t.Errorf("valid peer dropped:\n%s", p)
+	}
+	for _, bad := range []store.HA{
+		{PeerHost: "-oProxy", VIP: "10.0.0.1/24", Interface: "eth0", AuthPass: "abcdef01"},
+		{PeerHost: "h", VIP: "10.0.0.1", Interface: "eth0", AuthPass: "abcdef01"},
+		{PeerHost: "h", VIP: "10.0.0.1/24", Interface: "eth0;x", AuthPass: "abcdef01"},
+		{PeerHost: "h", VIP: "10.0.0.1/24", Interface: "eth0", AuthPass: "abc\ndef01"}, // newline in the password
+		{PeerHost: "h", VIP: "10.0.0.1/24", Interface: "eth0", AuthPass: "short"},
+		{PeerHost: "h", VIP: "10.0.0.1/24", Interface: "eth0", AuthPass: "abcdef01", Peers: []string{"10.0.0.2\n    x"}},
+	} {
 		if Validate(&bad) == nil {
 			t.Errorf("accepted %+v", bad)
 		}

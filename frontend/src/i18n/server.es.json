@@ -4375,5 +4375,11 @@
  "partage {0} : {1}": "carpeta compartida {0}: {1}",
  "Configuration déjà en cours": "La configuración ya está en curso",
  "Ce nom est déjà utilisé par un compte système": "Este nombre ya lo usa una cuenta del sistema",
- "seules les adresses http et https sont autorisées": "solo se permiten direcciones http y https"
+ "seules les adresses http et https sont autorisées": "solo se permiten direcciones http y https",
+ "Révocation de client.{0} : {1}": "Revocación de client.{0}: {1}",
+ "Clé de client.{0} révoquée": "Clave de client.{0} revocada",
+ "liste de membres invalide": "lista de miembros no válida",
+ "identifiant de membre en double": "ID de miembro duplicado",
+ "l'expéditeur ne figure pas dans la liste des membres": "el remitente no está en la lista de miembros",
+ "adresse de pair invalide": "dirección de par no válida"
 }

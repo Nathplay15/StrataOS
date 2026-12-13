@@ -4375,5 +4375,11 @@
  "partage {0} : {1}": "共享文件夹 {0}：{1}",
  "Configuration déjà en cours": "设置已在进行中",
  "Ce nom est déjà utilisé par un compte système": "该名称已被系统账户占用",
- "seules les adresses http et https sont autorisées": "只允许 http 和 https 地址"
+ "seules les adresses http et https sont autorisées": "只允许 http 和 https 地址",
+ "Révocation de client.{0} : {1}": "正在撤销 client.{0}：{1}",
+ "Clé de client.{0} révoquée": "client.{0} 的密钥已撤销",
+ "liste de membres invalide": "成员列表无效",
+ "identifiant de membre en double": "成员 ID 重复",
+ "l'expéditeur ne figure pas dans la liste des membres": "发送方不在成员列表中",
+ "adresse de pair invalide": "对等节点地址无效"
 }
