@@ -24,11 +24,14 @@ backend:
 build: frontend backend
 
 deb: build
-	ARCH=$(ARCH) REPO_URL=$(REPO_URL) ./packaging/build-deb.sh
+	# build-iso.sh lost its executable bit in a snapshot push; release.yml
+	# runs it directly after `make deb`, so restore the bit here.
+	chmod +x packaging/iso/build-iso.sh
+	ARCH=$(ARCH) REPO_URL=$(REPO_URL) bash ./packaging/build-deb.sh
 
 # Installer ISO (Debian 13 netinst + automated StrataOS installation), built with Docker.
 iso: deb
-	ARCH=$(ARCH) ./packaging/iso/build-iso.sh
+	ARCH=$(ARCH) bash ./packaging/iso/build-iso.sh
 
 # Signed APT repository in dist/apt (serve it, and build with REPO_URL=<its URL>).
 repo:

@@ -353,12 +353,14 @@ func validShare(v *VNet) error {
 	if w.Port < 1024 || w.Port > 65535 {
 		return fmt.Errorf("%s: invalid WireGuard port", v.ID)
 	}
-	if p, err := netip.ParsePrefix(w.Address); err != nil || !p.Addr().Is6() || p.Bits() != 64 || !p.Addr().IsPrivate() {
+	own, err := netip.ParsePrefix(w.Address)
+	if err != nil || !own.Addr().Is6() || own.Bits() != 64 || !own.Addr().IsPrivate() {
 		return fmt.Errorf("%s: invalid mesh address", v.ID)
 	}
 	if len(w.Peers) > 32 {
 		return fmt.Errorf("%s: too many WireGuard peers", v.ID)
 	}
+	mesh := map[netip.Addr]bool{}
 	for _, p := range w.Peers {
 		if !wgKeyRe.MatchString(p.PublicKey) {
 			return fmt.Errorf("%s: invalid WireGuard key", v.ID)
@@ -366,11 +368,41 @@ func validShare(v *VNet) error {
 		if ap, err := netip.ParseAddrPort(p.Endpoint); err != nil || ap.Port() == 0 || ap.Addr().IsLoopback() || ap.Addr().IsUnspecified() {
 			return fmt.Errorf("%s: invalid WireGuard endpoint %q", v.ID, p.Endpoint)
 		}
-		if a, err := netip.ParseAddr(p.Address); err != nil || !a.Is6() {
+		// Every mesh peer lives in this network's ULA /64, once, and is
+		// not this NAS: anything else would route VXLAN traffic outside
+		// the WireGuard mesh (AllowedIPs is the peer address /128).
+		a, err := netip.ParseAddr(p.Address)
+		if err != nil || !a.Is6() || a.Zone() != "" || !own.Masked().Contains(a) || a == own.Addr() || mesh[a] {
 			return fmt.Errorf("%s: invalid mesh address %q", v.ID, p.Address)
 		}
+		mesh[a] = true
+	}
+	// The VXLAN tunnel itself must stay inside the mesh: its peers are
+	// mesh addresses of WireGuard peers, and its local address is this
+	// NAS's own mesh address (no port, no prefix).
+	for _, p := range v.Peers {
+		a, err := netip.ParseAddr(strings.TrimSpace(p))
+		if err != nil || !mesh[a] {
+			return fmt.Errorf("%s: VXLAN peer %q is not a WireGuard mesh peer", v.ID, p)
+		}
+	}
+	if local, err := netip.ParseAddr(v.Local); err != nil || local.Zone() != "" || local != own.Addr() {
+		return fmt.Errorf("%s: the local VXLAN address must be this NAS's mesh address %s", v.ID, own.Addr())
+	} else {
+		v.Local = own.Addr().String()
 	}
 	return nil
+}
+
+// encryptReady reports whether an encrypted VXLAN network may carry
+// traffic: the mesh keys are exchanged and the tunnel ends conform to
+// the mesh (validShare). Otherwise rendering fails closed.
+func (v VNet) encryptReady() bool {
+	if !v.Encrypt || v.WG == nil {
+		return false
+	}
+	c := v
+	return validShare(&c) == nil
 }
 
 // validVNets checks the virtual networks of a configuration; used holds the
@@ -535,10 +567,12 @@ func renderVNet(files map[string]string, v VNet) {
 		}
 		files[filePrefix+l+".netdev"] = nd.String()
 		var port string
-		if v.Encrypt && v.WG == nil {
+		if v.Encrypt && !v.encryptReady() {
 			// Fail closed: the network is encrypted, but the mesh keys are not
-			// exchanged yet — the VXLAN link is configured but NOT enslaved to
-			// the bridge, so no cleartext tunnel traffic can flow.
+			// exchanged yet, or the tunnel ends do not conform to the mesh
+			// (a peer or the local address outside it) — the VXLAN link is
+			// configured but NOT enslaved to the bridge and gets no FDB
+			// entries, so no cleartext tunnel traffic can flow.
 			port = fmt.Sprintf("# Managed by StrataOS (virtual network %s, waiting for the encryption keys)\n[Match]\nName=%s\n\n[Network]\nConfigureWithoutCarrier=yes\nLinkLocalAddressing=no\nIPv6AcceptRA=no\n", v.ID, l)
 		} else {
 			port = portFile(l, v.Bridge, mtu)
@@ -553,7 +587,7 @@ func renderVNet(files map[string]string, v VNet) {
 			}
 		}
 		files[filePrefix+l+".network"] = port
-		if v.Encrypt && v.WG != nil {
+		if v.encryptReady() {
 			renderWG(files, v)
 		}
 	}

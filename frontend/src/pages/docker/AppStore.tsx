@@ -15,6 +15,7 @@ import { AppUninstallModal } from "../../components/Uninstall";
 import { AppSSOButton } from "../../components/AppSSO";
 import { AppGPUButton } from "../system/GPU";
 import { UpdateBadge, UpdatesBar, useApplyUpdate, useDockerUpdates } from "./updates";
+import { ExposureBadge, ExposureButton, exposureUrl } from "./Exposure";
 import { CommunityCards, CommunityInstallModal, CommunityUpdateModal, SourcesModal, useCommunity, type CommunityApp, type CommunityInstalled } from "./Community";
 
 function randomSecret(length = 18) {
@@ -177,9 +178,10 @@ export default function AppStore() {
     <>
       {updates.data?.stacks[stack] ? <span className="mr-auto"><UpdateBadge /></span> : <span className="mr-auto flex items-center gap-1 text-ok text-[12.5px]"><Check size={14} /> {" "}{tr("Installed")}</span>}
       {updates.data?.stacks[stack] && <Button size="sm" variant="primary" icon={<ArrowDownToLine size={13} />} onClick={() => update.mutate({ stack })}>{tr("Update")}</Button>}
-      {port ? <a href={`http://${host}:${port}`} target="_blank" rel="noreferrer"><Button size="sm" icon={<ExternalLink size={13} />}>{tr("Open")}</Button></a> : null}
+      {port ? <a href={exposureUrl(data?.exposure?.[stack], host, port)} target="_blank" rel="noreferrer"><Button size="sm" icon={<ExternalLink size={13} />}>{tr("Open")}</Button></a> : null}
       {!updates.data?.stacks[stack] && <Button size="sm" variant="ghost" icon={<ArrowDownToLine size={14} />} title={tr("Update")} onClick={() => update.mutate({ stack })} />}
       {extra}
+      {port ? <ExposureButton stack={stack} name={name} exposure={data?.exposure?.[stack]} meta={data?.exposureMeta} /> : null}
       <Button size="sm" variant="ghost" className="text-danger" icon={<Trash2 size={14} />} title={tr("Uninstall")} onClick={() => setRemoving({ stack, name })} />
     </>
   );
@@ -213,7 +215,7 @@ export default function AppStore() {
                   <AppIcon app={c} />
                   <div className="min-w-0">
                     <div className="font-semibold">{c.name}</div>
-                    <span className="flex flex-wrap items-center gap-1.5"><Badge tone="accent">{tr("My apps")}</Badge><Health value={c.status} /></span>
+                    <span className="flex flex-wrap items-center gap-1.5"><Badge tone="accent">{tr("My apps")}</Badge><Health value={c.status} /><ExposureBadge exposure={data?.exposure?.[c.stack]} /></span>
                     <p className="mt-2 text-[12.5px] text-muted">{c.description || tr("Custom app (stack {0})", c.stack)}</p>
                   </div>
                 </div>
@@ -231,7 +233,7 @@ export default function AppStore() {
                     <AppIcon app={a} />
                     <div className="min-w-0">
                       <div className="font-semibold">{a.name}</div>
-                      <Badge>{tr(a.category)}</Badge>
+                      <span className="flex flex-wrap items-center gap-1.5"><Badge>{tr(a.category)}</Badge>{inst && <ExposureBadge exposure={data?.exposure?.[inst]} />}</span>
                       <p className="mt-2 text-[12.5px] text-muted">{tr(a.description)}</p>
                     </div>
                   </div>

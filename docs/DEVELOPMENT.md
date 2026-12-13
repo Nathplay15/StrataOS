@@ -456,7 +456,7 @@ npx tsc -b && node scripts/i18n-check.mjs       # window types, translations
 scripts/sidecar.sh                              # the engine as src-tauri/binaries/strataos-sync-<triple>
 npx tauri dev                                   # the app, window from Vite (agent with STRATAOS_AGENT_DEV=1: Vite's origin allowed)
 (cd src-tauri && cargo test)                    # shell logic
-../packaging/build.sh app                       # dist/strataos-sync-<version>-<system>-…
+bash ../packaging/build.sh app                       # dist/strataos-sync-<version>-<system>-…
 scripts/docker-build.sh --bundles deb,appimage  # Linux without Rust here: in Docker (docker/Dockerfile)
 ```
 

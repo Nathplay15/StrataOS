@@ -6,11 +6,16 @@ import "time"
 // today, VM clustering later). Members trust each other: they share Token
 // (sent in X-Strata-Cluster on peer calls) and pin each other's certificate.
 type Cluster struct {
-	ID      string          `json:"id,omitempty"`
-	Name    string          `json:"name,omitempty"`
-	Token   string          `json:"token,omitempty"`
-	Self    string          `json:"self,omitempty"` // ID of this NAS among Members
-	Members []ClusterMember `json:"members,omitempty"`
+	ID    string `json:"id,omitempty"`
+	Name  string `json:"name,omitempty"`
+	Token string `json:"token,omitempty"`
+	// PrevToken is the token replaced by the last rotation, accepted for a
+	// few minutes on the rotation/membership endpoints only, so a rotation
+	// that only reached some members can be repaired by a remaining member.
+	PrevToken string          `json:"prevToken,omitempty"`
+	PrevUntil time.Time       `json:"prevUntil,omitzero"`
+	Self      string          `json:"self,omitempty"` // ID of this NAS among Members
+	Members   []ClusterMember `json:"members,omitempty"`
 	// Networks (CIDR): Public carries client and monitor traffic, Private the
 	// replication between nodes (optional, same as Public when empty).
 	PublicNet  string    `json:"publicNet,omitempty"`

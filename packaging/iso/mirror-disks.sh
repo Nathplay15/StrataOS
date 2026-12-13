@@ -16,6 +16,20 @@
 . /usr/share/debconf/confmodule
 set -u
 log() { logger -t strata-mirror "$*"; }
+# Abort the installation: neutralise every preseeded partitioning answer
+# first, so that if partman tolerates the early_command failure it cannot
+# continue with rejected or stale disks marked seen.
+abort() {
+  log "aborting: $*"
+  for q in partman-auto/disk partman-auto/method partman-auto/expert_recipe partman-auto-raid/recipe grub-installer/bootdev; do
+    db_set "$q" "" 2>/dev/null || true
+    db_fset "$q" seen false 2>/dev/null || true
+  done
+  db_set partman/confirm false 2>/dev/null || true
+  db_set partman/confirm_nooverwrite false 2>/dev/null || true
+  db_set partman-md/confirm false 2>/dev/null || true
+  exit 10
+}
 
 debconf-loadtemplate strata /cdrom/strata/mirror.templates
 mode=${1:-mirror}
@@ -42,24 +56,47 @@ chosen=""
 # every one is validated like a typed one (a candidate disk, not the media):
 # a bogus value aborts the installation instead of wiping the wrong disks.
 for w in $(cat /proc/cmdline); do
-  case "$w" in "$arg"=*) chosen=$(echo "${w#*=}" | sed 's|\([a-z0-9]*\)|/dev/\1|g; s|,| |g') ;; esac
+  case "$w" in
+    "$arg"=*)
+      # Plain disk names only, comma-separated: anything else (patterns,
+      # paths, duplicates handled below) aborts instead of being mangled
+      # into a device name.
+      chosen=""
+      for d in $(echo "${w#*=}" | tr ',' ' '); do
+        case "$d" in *[!a-zA-Z0-9_-]*|"") abort "$arg value $d is not a disk name" ;; esac
+        chosen="${chosen:+$chosen }/dev/$d"
+      done
+      ;;
+  esac
 done
 if [ -n "$chosen" ]; then
-  bad=""
+  # Exact comparison, no shell patterns; no duplicates (a mirror of a disk
+  # with itself is not a mirror); cardinality checked like the question.
+  bad="" seen="" n=0
   for d in $chosen; do
-    case " $(echo "$devs" | tr ',' ' ') " in *" $d "*) ;; *) bad="$bad $d" ;; esac
+    n=$((n + 1))
+    case " $seen " in *" $d "*) bad="$bad $d(duplicate)" ;; esac
+    seen="$seen $d"
+    ok=0
+    for c in $(echo "$devs" | tr ',' ' '); do [ "$c" = "$d" ] && ok=1; done
+    [ "$ok" = 1 ] || bad="$bad $d"
   done
-  [ -z "$bad" ] || { log "$arg picked non-candidate disks:$bad (candidates: $devs)"; exit 10; }
+  [ -z "$bad" ] || abort "$arg picked non-candidate disks:$bad (candidates: $devs)"
+  if { [ "$mode" = mirror ] && [ "$n" -ne 2 ]; } || { [ "$mode" = datadisks ] && { [ "$n" -lt 2 ] || [ "$n" -gt 8 ]; }; }; then
+    abort "$arg picked $n disks, $mode needs $([ "$mode" = mirror ] && echo 2 || echo '2 to 8')"
+  fi
 fi
 while [ -z "$chosen" ]; do
   db_subst "$q" DEVS "$devs"
   db_subst "$q" CHOICES "$choices"
   db_fset "$q" seen false
   db_input critical "$q" || true
-  db_go || exit 10
+  db_go || abort "the operator did not confirm the disks"
   db_get "$q"
   sel=$(echo "$RET" | sed 's/,/ /g')
   n=$(echo $sel | wc -w)
+  # A multiselect should not repeat a disk; if it does, ask again.
+  [ "$(echo $sel | tr ' ' '\n' | sort -u | wc -w)" = "$n" ] || n=0
   if { [ "$mode" = mirror ] && [ "$n" -eq 2 ]; } || { [ "$mode" = datadisks ] && [ "$n" -ge 2 ] && [ "$n" -le 8 ]; }; then
     chosen=$sel
   else

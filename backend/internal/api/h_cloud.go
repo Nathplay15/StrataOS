@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"slices"
+	"strconv"
 	"time"
 
 	"strataos/internal/cloudsync"
@@ -46,7 +47,7 @@ func (s *Server) unmaskCloud(c *store.CloudSync, id string) {
 	})
 }
 
-func (s *Server) runCloud(id, user string, manual bool) (jobs.Snapshot, error) {
+func (s *Server) runCloud(id, user string, manual bool, maxDelete int) (jobs.Snapshot, error) {
 	var t store.CloudSync
 	var found bool
 	s.store.Read(func(st *store.State) {
@@ -68,7 +69,7 @@ func (s *Server) runCloud(id, user string, manual bool) (jobs.Snapshot, error) {
 	return trackJob(key, s.jobs.Start("cloudsync", "Cloud sync: "+t.Name, user, func(ctx context.Context, j *jobs.Job) error {
 		defer running.Delete(key)
 		start := time.Now()
-		msg, err := cloudsync.Run(ctx, t, cloudsync.Progress{Set: j.SetProgress, Log: j.Logf})
+		msg, err := cloudsync.RunWithOptions(ctx, t, cloudsync.Progress{Set: j.SetProgress, Log: j.Logf}, cloudsync.RunOptions{MaxDelete: maxDelete})
 		run := store.ScheduleRun{Started: start, Duration: time.Since(start).Seconds(), Status: "success", Message: msg, Manual: manual}
 		stopped := stoppedRun(j, &run, err)
 		if err != nil && !stopped {
@@ -208,8 +209,30 @@ func (s *Server) cloudRoutes() {
 		return nil, err
 	})
 
+	// Manual run. An administrator may raise the deletion cap for this run
+	// only (a legitimate mass deletion the default guard refused): the
+	// request must carry the explicit confirmation the UI asks for, the
+	// override is audited, and nothing is persisted on the task.
 	s.admin("POST /api/cloudsync/{id}/run", func(r *http.Request) (any, error) {
-		return s.runCloud(r.PathValue("id"), userOf(r), true)
+		var req struct {
+			MaxDelete int  `json:"maxDelete"`
+			Confirm   bool `json:"confirm"`
+		}
+		if r.ContentLength > 0 {
+			if err := decode(r, &req); err != nil {
+				return nil, err
+			}
+		}
+		if req.MaxDelete != 0 {
+			if !req.Confirm {
+				return nil, badRequest("confirm the larger deletion limit to run with it")
+			}
+			if req.MaxDelete < 1000 || req.MaxDelete > cloudsync.MaxDeleteOverrideCap {
+				return nil, badRequest("the deletion limit must be between 1000 and 1000000 files")
+			}
+			s.audit(r, "cloudsync", "Cloud sync run with a one-time deletion limit of "+strconv.Itoa(req.MaxDelete)+" files")
+		}
+		return s.runCloud(r.PathValue("id"), userOf(r), true, req.MaxDelete)
 	})
 
 	// Starts a two-way sync over: both sides are merged again, nothing is deleted.
@@ -225,7 +248,7 @@ func (s *Server) cloudRoutes() {
 		}); err != nil {
 			return nil, err
 		}
-		return s.runCloud(id, userOf(r), true)
+		return s.runCloud(id, userOf(r), true, 0)
 	})
 
 	withTask := func(r *http.Request) (store.CloudSync, error) {

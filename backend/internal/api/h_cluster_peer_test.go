@@ -25,7 +25,7 @@ func peerReq(t *testing.T, s *Server, path, remoteAddr, body string) *httptest.R
 }
 
 func memberJSON(id, name, host string) string {
-	cert := strings.Repeat("ab", 32)
+	cert := strings.Repeat(id[:2], 32)
 	return `{"id":"` + id + `","name":"` + name + `","host":"` + host + `","cert":"` + cert + `"}`
 }
 
@@ -39,7 +39,8 @@ func TestClusterPeerMembersValidated(t *testing.T) {
 	_ = s.store.Update(func(st *store.State) error {
 		st.Cluster = store.Cluster{ID: "c1", Name: "lab", Token: testClusterToken, Self: "aaaaaaaaaaaa", PublicNet: "10.0.0.0/24"}
 		st.Cluster.Members = []store.ClusterMember{
-			{ID: "aaaaaaaaaaaa", Name: "nas1", Host: "10.0.0.1", Cert: strings.Repeat("ab", 32)},
+			{ID: "aaaaaaaaaaaa", Name: "nas1", Host: "10.0.0.1", Cert: strings.Repeat("aa", 32)},
+			{ID: "bbbbbbbbbbbb", Name: "nas2", Host: "10.0.0.5", Cert: strings.Repeat("bb", 32)},
 		}
 		return nil
 	})
@@ -89,11 +90,14 @@ func TestClusterPeerTokenRotation(t *testing.T) {
 	s := newTestServer(t)
 	s.clusterRoutes()
 	_ = s.store.Update(func(st *store.State) error {
-		st.Cluster = store.Cluster{ID: "c1", Token: testClusterToken, Self: "aaaaaaaaaaaa"}
+		st.Cluster = store.Cluster{ID: "c1", Token: testClusterToken, Self: "aaaaaaaaaaaa", Members: []store.ClusterMember{
+			{ID: "aaaaaaaaaaaa", Name: "nas1", Host: "10.0.0.1", Cert: strings.Repeat("ab", 32)},
+			{ID: "bbbbbbbbbbbb", Name: "nas2", Host: "10.0.0.5", Cert: strings.Repeat("cd", 32)},
+		}}
 		return nil
 	})
 	newTok := strings.Repeat("cd", 32)
-	rec := peerReq(t, s, "/api/cluster/peer/token", "10.0.0.1:4321", `{"token":"`+newTok+`"}`)
+	rec := peerReq(t, s, "/api/cluster/peer/token", "10.0.0.5:4321", `{"token":"`+newTok+`"}`)
 	if rec.Code != 200 {
 		t.Fatalf("set token: %d %s", rec.Code, rec.Body.String())
 	}
@@ -109,7 +113,7 @@ func TestClusterPeerTokenRotation(t *testing.T) {
 	}
 	// Short token refused.
 	req := httptest.NewRequest("POST", "/api/cluster/peer/token", strings.NewReader(`{"token":"short"}`))
-	req.RemoteAddr = "10.0.0.1:4321"
+	req.RemoteAddr = "10.0.0.5:4321"
 	req.Header.Set("X-Strata-Cluster", newTok)
 	rec2 := httptest.NewRecorder()
 	s.mux.ServeHTTP(rec2, req)
@@ -120,7 +124,7 @@ func TestClusterPeerTokenRotation(t *testing.T) {
 
 // ValidMember rejects injection attempts field by field.
 func TestValidMember(t *testing.T) {
-	ok := store.ClusterMember{ID: "aaaaaaaaaaaa", Name: "nas 1", Host: "10.0.0.2", Cert: strings.Repeat("ab", 32)}
+	ok := store.ClusterMember{ID: "aaaaaaaaaaaa", Name: "nas1", Host: "10.0.0.2", Cert: strings.Repeat("ab", 32)}
 	if err := cluster.ValidMember(ok); err != nil {
 		t.Fatal(err)
 	}

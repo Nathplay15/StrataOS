@@ -83,8 +83,19 @@ import io.github.nathplay15.strataos.ui.storage.FullDialog
 import io.github.nathplay15.strataos.ui.toast
 import kotlinx.coroutines.delay
 
-/** Address of the web page of an app on the NAS (same host as the API). */
-fun appUrl(port: String): String? {
+/** Address of the web page of an app: its published HTTPS domain when the
+ *  NAS gave one (httpsUrl, only for a domain the administrator already
+ *  published and the proxy serves), else its plain-HTTP port on the NAS host. */
+/** Address from the exposure choice: the published HTTPS name when the app
+ *  is published (even broken: the caller shows the status, no silent HTTP
+ *  fallback), else its plain-HTTP local port. */
+fun appUrl(port: String, exposure: io.github.nathplay15.strataos.net.AppExposure?): String? {
+    if (exposure != null && exposure.mode != "local" && exposure.url.startsWith("https://")) return exposure.url
+    return appUrl(port, null as String?)
+}
+
+fun appUrl(port: String, httpsUrl: String? = null): String? {
+    if (!httpsUrl.isNullOrBlank() && httpsUrl.startsWith("https://")) return httpsUrl
     val host = Graph.prefs.server?.url?.let { Uri.parse(it).host } ?: return null
     if (port.toIntOrNull() == null) return null
     return "http://" + (if (host.contains(':')) "[$host]" else host) + ":" + port
@@ -241,12 +252,23 @@ private fun AppDetail(a: CatalogApp, c: AppCatalog, stack: String?, u: DockerUpd
         if (stack != null) {
             Text(stringResource(R.string.a_installed_as, stack), style = MaterialTheme.typography.bodySmall)
             val port = c.ports[a.id] ?: a.webPort.takeIf { it.toIntOrNull() != null } ?: ""
-            appUrl(port)?.let { url ->
+            val exposure = c.exposure[stack]
+            appUrl(port, exposure)?.let { url ->
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     Button(onClick = { onOpenWeb(url) }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.a_open_in_app)) }
                     OutlinedButton(onClick = { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }) {
                         Icon(Icons.Default.OpenInNew, null, Modifier.size(18.dp))
                     }
+                }
+            }
+            if (exposure != null && exposure.mode != "local" && exposure.status != "ok") {
+                Text(stringResource(when (exposure.status) {
+                    "tunnel-down" -> R.string.a_exposure_tunnel_down
+                    "cert-error" -> R.string.a_exposure_cert_error
+                    else -> R.string.a_exposure_proxy_off
+                }), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                appUrl(port, null as String?)?.let { local ->
+                    OutlinedButton(onClick = { onOpenWeb(local) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.a_open_local)) }
                 }
             }
             if (u.stackHasUpdate(stack)) Card { Text(stringResource(R.string.a_update_ready), Modifier.padding(12.dp)) }

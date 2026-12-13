@@ -12,6 +12,32 @@ Type=simple
 ExecStart=/usr/bin/aria2c --conf-path=/var/lib/strata/dl/aria2.conf
 Restart=on-failure
 RestartSec=2
+# Sandboxed root: aria2 parses untrusted network content, so the whole
+# system is read-only and every capability is dropped. It still runs as
+# uid 0 because the download folder is a share folder whose ACLs name its
+# users (a dedicated account would be refused by private shares); the
+# mount namespace is what confines it: it can only write its state
+# directory and the data volumes (/srv/strata, where shares live).
+User=root
+UMask=0027
+CapabilityBoundingSet=
+ProtectSystem=strict
+ReadWritePaths=/var/lib/strata/dl -/srv/strata
+InaccessiblePaths=-/etc/shadow -/etc/gshadow -/root
+PrivateDevices=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
 
 [Install]
 WantedBy=multi-user.target

@@ -42,8 +42,18 @@ import okhttp3.WebSocketListener
     val webPort: String = "", val vars: List<AppVar> = emptyList(),
 )
 @Serializable data class CustomApp(val stack: String = "", val name: String = "", val description: String = "", val webPort: Int = 0, val status: String = "")
+/** Per-app exposure choice: local (default), NAS reverse proxy domain, or Cloudflare Tunnel. */
+@Serializable data class AppExposure(
+    val mode: String = "local", val url: String = "", val status: String = "ok", val host: String = "",
+    val sso: Boolean = false, val lanOnly: Boolean = false, val localUrl: String = "",
+)
+
 @Serializable data class AppCatalog(
     val apps: List<CatalogApp> = emptyList(), val installed: Map<String, String> = emptyMap(), val ports: Map<String, String> = emptyMap(),
+    // HTTPS domain already published for a stack (by stack name); absent for
+    // every app without one, which keeps its plain-HTTP port address.
+    val urls: Map<String, String> = emptyMap(),
+    val exposure: Map<String, AppExposure> = emptyMap(),
     val linked: Map<String, Map<String, String>> = emptyMap(), val custom: List<CustomApp> = emptyList(),
 )
 @Serializable data class AppPlan(

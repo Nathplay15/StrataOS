@@ -391,6 +391,9 @@ func DomainRBDSecrets(doc string) []RBDSecret {
 }
 
 // DefineDoc defines a VM from a definition received from another member.
+// The graphics are rewritten to this host's safe VNC socket first, so an
+// imported or cluster definition can never point the console at an
+// arbitrary socket or a TCP port.
 func DefineDoc(doc string) error {
 	name, err := DomainName(doc)
 	if err != nil {
@@ -398,6 +401,10 @@ func DefineDoc(doc string) error {
 	}
 	if _, err := virsh("dominfo", name); err == nil {
 		return fmt.Errorf("a VM named %s already exists", name)
+	}
+	doc, err = migrateVNCGraphics(doc, name)
+	if err != nil {
+		return err
 	}
 	return defineXML(doc)
 }

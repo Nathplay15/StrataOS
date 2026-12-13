@@ -1,8 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- HTTPS is the default and certificates are checked by the app itself
-     (pinning, PinningTrustManager). Plain HTTP stays possible for an address
-     the user typed with http:// (inside a VPN tunnel, for example): the sign-in
-     screen warns about it. -->
+     (pinning, PinningTrustManager). Cleartext stays permitted at the
+     platform level, reluctantly: a Docker app without a published HTTPS
+     domain is opened on its plain-HTTP port (direct local HTTP access is a
+     supported user choice), and a NAS explicitly configured with http://
+     must keep working, API included. Android offers no way to allow it only
+     for the paired host, which is known at runtime only. The session cookie
+     is protected another way: it is Secure on HTTPS and stripped while an
+     app page is shown (AppWebView), and apps with a published domain open
+     over HTTPS everywhere. Turning cleartext off needs every app reachable
+     over HTTPS and dropping http:// NAS addresses; the sign-in screen
+     already warns about http://. -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="true">
         <trust-anchors>

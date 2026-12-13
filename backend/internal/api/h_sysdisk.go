@@ -648,7 +648,7 @@ func (s *Server) sysDiskRoutes() {
 				return err
 			}
 			_ = s.store.Update(func(st *store.State) error {
-				st.SysBackups = append(st.SysBackups, &store.SysBackup{ID: shortID(), Path: dir, Size: m.Size, Created: m.Created, Hostname: m.Hostname, Version: m.Version, SHA256: m.SHA256})
+				st.SysBackups = append(st.SysBackups, &store.SysBackup{ID: shortID(), Path: dir, Size: m.Size, Created: m.Created, Hostname: m.Hostname, Version: m.Version, SHA256: m.SHA256, KeyFingerprint: m.KeyFingerprint})
 				if n := len(st.SysBackups); n > 20 {
 					st.SysBackups = st.SysBackups[n-20:]
 				}

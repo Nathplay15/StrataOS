@@ -69,10 +69,16 @@ type VM struct {
 	Disks     []Disk `json:"disks"`
 	NICs      []NIC  `json:"nics"`
 	VNC       int    `json:"vncPort"`
-	// VNCSock is the unix socket of the VNC console (new VMs); VNC is the
-	// loopback port of VMs created before that.
-	VNCSock string `json:"vncSock,omitempty"`
-	Dir     string `json:"dir,omitempty"`
+	// VNCSock is the unix socket of the VNC console, only ever the exact
+	// VNCSockPath(Name) (see applyVNC). VNC is the loopback TCP port of a
+	// VM created before the unix socket; VNCLegacy says so, and such a VM
+	// is migrated to the socket at its next start from shut off.
+	VNCSock   string `json:"vncSock,omitempty"`
+	VNCLegacy bool   `json:"vncLegacy,omitempty"`
+	// VNCNeedsMigration: the graphics are not (only) the safe VNC socket;
+	// Action start redefines them when the VM is shut off.
+	VNCNeedsMigration bool   `json:"-"`
+	Dir               string `json:"dir,omitempty"`
 	// Template VMs cannot start: they are cloned into new VMs.
 	Template bool `json:"template"`
 	// Cloud: created from a cloud image (cloud-init seed attached).
@@ -137,11 +143,7 @@ type domainXML struct {
 				Type string `xml:"type,attr"`
 			} `xml:"model"`
 		} `xml:"interface"`
-		Graphics []struct {
-			Type   string `xml:"type,attr"`
-			Port   int    `xml:"port,attr"`
-			Socket string `xml:"socket,attr"`
-		} `xml:"graphics"`
+		Graphics []graphicsXML `xml:"graphics"`
 		Hostdevs []struct {
 			Type   string `xml:"type,attr"`
 			Source struct {
@@ -225,16 +227,7 @@ func Get(name string) (*VM, error) {
 		}
 		vm.NICs = append(vm.NICs, nic)
 	}
-	for _, g := range d.Devices.Graphics {
-		if g.Type != "vnc" {
-			continue
-		}
-		if g.Socket != "" {
-			vm.VNCSock = g.Socket // unix socket in a root-only dir (new VMs)
-		} else if g.Port > 0 {
-			vm.VNC = g.Port // loopback TCP (VMs created before the unix socket)
-		}
-	}
+	applyVNC(vm, name, d.Devices.Graphics)
 	meta := readMeta(name)
 	vm.Template, vm.Cloud = meta.Template == "yes", meta.Cloud
 	for _, h := range d.Devices.Hostdevs {
@@ -454,24 +447,20 @@ func Create(ctx context.Context, r CreateReq, logf func(string, ...any)) error {
 	return nil
 }
 
-// VNCSockDir holds the unix sockets of the VM consoles (root only: 0700), so
-// no local process can reach a VM's VNC server.
-const VNCSockDir = "/run/strataos-vms"
-
 // install runs virt-install. The VM starts right away unless spec says otherwise.
 func install(ctx context.Context, r CreateReq, spec installSpec, logf func(string, ...any)) error {
 	video := spec.video
 	if video == "" {
 		video = "virtio"
 	}
-	// The VNC console listens on a unix socket in a root-only directory, not
-	// on a loopback TCP port: no local process (container with host network,
-	// shell user) can reach the console of a VM.
-	if err := os.MkdirAll(VNCSockDir, 0o700); err != nil {
+	// The VNC console listens on a unix socket in VNCSockDir
+	// (root:libvirt-qemu 2770), not on a loopback TCP port: no other local
+	// process (container with host network, shell user) can reach it.
+	if err := EnsureVNCSockDir(); err != nil {
 		return err
 	}
 	args := []string{"--connect", "qemu:///system", "--name", r.Name, "--memory", strconv.Itoa(r.MemoryMB), "--vcpus", strconv.Itoa(r.VCPUs),
-		"--graphics", "vnc,listen=unix:" + VNCSockDir + "/" + r.Name + ".vnc", "--video", video, "--noautoconsole", "--wait", "0", "--channel", "unix,target.type=virtio,target.name=org.qemu.guest_agent.0"}
+		"--graphics", "vnc,listen=unix:" + VNCSockPath(r.Name), "--video", video, "--noautoconsole", "--wait", "0", "--channel", "unix,target.type=virtio,target.name=org.qemu.guest_agent.0"}
 	variant := "generic"
 	switch r.OS {
 	case "linux":
@@ -558,11 +547,34 @@ func Action(name, action string) error {
 		return fmt.Errorf("unknown action")
 	}
 	if action == "start" {
+		// /run is cleared at boot: recreate the console socket directory
+		// (autostart reaches here too, StartAll calls Action). Fail-closed:
+		// no start with a console QEMU cannot open.
+		if err := EnsureVNCSockDir(); err != nil {
+			return err
+		}
 		ensureDefaultNetwork()
 		// Permissions of the shares may have been reset since the VM was created.
 		if vm, err := Get(name); err == nil {
 			if vm.Template {
 				return fmt.Errorf("%s is a template: create a VM from it instead", name)
+			}
+			// A legacy console (TCP port, foreign socket, SPICE…) is
+			// migrated to the safe VNC socket before starting, but only
+			// from shut off: a running or paused VM is never redefined
+			// live, its legacy console stays until it next starts.
+			if vm.State == "shut off" && vm.VNCNeedsMigration {
+				doc, err := virsh("dumpxml", name, "--inactive", "--security-info")
+				if err == nil {
+					var out string
+					out, err = migrateVNCGraphics(doc, name)
+					if err == nil {
+						err = defineXML(out)
+					}
+				}
+				if err != nil {
+					return fmt.Errorf("migrating the VNC console of %s to %s: %w (refusing to start it on its legacy console)", name, VNCSockPath(name), err)
+				}
 			}
 			refreshUSB(vm)
 			var bridges []string

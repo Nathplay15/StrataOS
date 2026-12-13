@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -227,6 +228,18 @@ func WriteConf(set store.DLSettings, absDir string) error {
 	fmt.Fprintf(&b, "max-overall-download-limit=%s\n", limit(set.DownloadLimit))
 	fmt.Fprintf(&b, "max-overall-upload-limit=%s\n", limit(set.UploadLimit))
 	b.WriteString("continue=true\nfile-allocation=none\ncheck-integrity=true\ndisk-cache=16M\nmax-tries=10\nretry-wait=5\nsummary-interval=0\nlog-level=warn\n")
+	// BitTorrent peer discovery stays on the trackers named by the torrent
+	// or magnet (HTTP(S) trackers go through the validating proxy above):
+	// DHT and local peer discovery are off, so a magnet cannot make the
+	// NAS probe the LAN or the DHT swarm looking for peers; UDP trackers
+	// named by a magnet are stripped in AddURI (aria2 has no switch for
+	// them, and UDP cannot go through the proxy). Trade-off: a magnet
+	// without a working HTTP(S) tracker finds no peers. Peer connections
+	// themselves remain direct TCP (aria2 has no option to refuse private
+	// peer addresses), so this does not claim to block a torrent whose
+	// tracker hands out LAN peer addresses; .torrent files keep the
+	// trackers embedded in their metadata.
+	b.WriteString("enable-dht=false\nenable-dht6=false\nbt-enable-lpd=false\nbt-tracker-connect-timeout=10\n")
 	return sys.WriteFileAtomic(ConfPath, []byte(b.String()), 0o600)
 }
 
@@ -273,6 +286,9 @@ func AddURI(ctx context.Context, uris []string, dir, out string) (string, error)
 	if len(uris) > 10 {
 		return "", fmt.Errorf("10 addresses at most per download (mirrors of the same file)")
 	}
+	for i, u := range uris {
+		uris[i] = sanitizeMagnet(u)
+	}
 	opts := map[string]string{}
 	if dir != "" {
 		opts["dir"] = dir
@@ -289,6 +305,36 @@ func AddURI(ctx context.Context, uris []string, dir, out string) (string, error)
 		return "", err
 	}
 	return gid, nil
+}
+
+// sanitizeMagnet strips what would let a magnet reach past the validating
+// proxy: trackers that are not HTTP(S) (UDP trackers are contacted
+// directly, unfiltered) and embedded peer addresses (x.pe). Everything
+// else (info hash, name, HTTP(S) trackers) is kept. A magnet that does
+// not parse is returned unchanged: aria2 will refuse it.
+func sanitizeMagnet(u string) string {
+	if !strings.HasPrefix(u, "magnet:") {
+		return u
+	}
+	parsed, err := url.Parse(u)
+	if err != nil {
+		return u
+	}
+	q := parsed.Query()
+	trackers := q["tr"][:0]
+	for _, tr := range q["tr"] {
+		if strings.HasPrefix(tr, "http://") || strings.HasPrefix(tr, "https://") {
+			trackers = append(trackers, tr)
+		}
+	}
+	if len(trackers) == 0 {
+		q.Del("tr")
+	} else {
+		q["tr"] = trackers
+	}
+	q.Del("x.pe")
+	parsed.RawQuery = q.Encode()
+	return parsed.String()
 }
 
 // AddTorrent adds a .torrent file (base64) into dir.

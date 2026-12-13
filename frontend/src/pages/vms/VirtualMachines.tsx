@@ -279,8 +279,9 @@ function VMCard({ vm, mem, onConsole, onEdit, onSnapshots, onClone, onLog, onFir
         <div><div className="text-muted">{tr("IP address")}</div><b className="mono">{ip ?? (running ? "…" : "—")}</b></div>
       </div></div>
       {cd && <div className="text-muted mt-3 flex items-center gap-1.5 truncate text-[12px]"><Disc3 size={13} />{cd.source.split("/").pop()}</div>}
-      {(vm.usb.length > 0 || vm.pci.length > 0) && (
+      {(vm.usb.length > 0 || vm.pci.length > 0 || vm.vncLegacy) && (
         <div className="mt-2 flex flex-wrap gap-1.5">
+          {vm.vncLegacy && <Badge tone="warn"><MonitorPlay size={11} className="mr-1 inline" />{tr("Console")} · TCP {vm.vncPort}</Badge>}
           {vm.usb.map((u) => <Badge key={`${u.vendor}:${u.product}`}><Usb size={11} className="mr-1 inline" />{u.vendor}:{u.product}</Badge>)}
           {vm.pci.map((a) => <Badge key={a} tone="warn"><Cpu size={11} className="mr-1 inline" />{a}</Badge>)}
         </div>

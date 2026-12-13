@@ -271,3 +271,32 @@ func TestMirrorGuards(t *testing.T) {
 		t.Errorf("failed remote listing not refused: %v", err)
 	}
 }
+
+// The administrator override raises --max-delete for one run only, within
+// bounds; nonsense values are refused before rclone runs.
+func TestMaxDeleteOverride(t *testing.T) {
+	log := fakeRcloneArgs(t)
+	oldDir := Dir
+	Dir = t.TempDir()
+	t.Cleanup(func() { Dir = oldDir })
+	local := t.TempDir()
+	if err := os.WriteFile(filepath.Join(local, "f.txt"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	m := store.CloudSync{ID: "t2", Name: "T", Provider: "s3", LocalPath: local, RemotePath: "bucket/x",
+		Direction: "upload", Mirror: true, Params: map[string]string{"region": "eu"}, Secrets: map[string]string{"secret_access_key": "SK"}}
+	p := Progress{Set: func(float64) {}, Log: func(string, ...any) {}}
+	ctx := context.Background()
+	if _, err := RunWithOptions(ctx, m, p, RunOptions{MaxDelete: 50000}); err != nil {
+		t.Fatalf("override run: %v", err)
+	}
+	b, _ := os.ReadFile(log)
+	if !strings.Contains(string(b), "--max-delete 50000") {
+		t.Fatalf("override not passed to rclone:\n%s", b)
+	}
+	for _, bad := range []int{-1, 10, MaxDeleteOverrideCap + 1} {
+		if _, err := RunWithOptions(ctx, m, p, RunOptions{MaxDelete: bad}); err == nil {
+			t.Errorf("MaxDelete %d accepted", bad)
+		}
+	}
+}

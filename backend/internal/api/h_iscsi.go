@@ -439,10 +439,21 @@ type iscsiTargetView struct {
 	Portal   string          `json:"portal"`
 	Live     bool            `json:"live"`
 	Sessions []iscsi.Session `json:"sessions"`
+	// Warning: why the stored target no longer passes validation (e.g.
+	// writable LUNs without CHAP): it is not (re)built in the kernel
+	// until it is fixed under Access.
+	Warning string `json:"warning,omitempty"`
 }
 
 func iscsiView(t *store.ISCSITarget, live bool) iscsiTargetView {
 	v := iscsiTargetView{ISCSITarget: *t, Portal: iscsi.Portal(*t), LUNs: []iscsiLUNView{}, Sessions: []iscsi.Session{}}
+	// The warning the interface shows is the CHAP one: writable LUNs
+	// without CHAP (a target stored before that rule).
+	if t.CHAP.User == "" && slices.ContainsFunc(t.LUNs, func(l *store.ISCSILUN) bool { return !l.ReadOnly }) {
+		if err := iscsi.Validate(cloneTarget(t), nil); err != nil {
+			v.Warning = err.Error()
+		}
+	}
 	if v.CHAP.Secret != "" {
 		v.CHAP.Secret = masked
 	}
@@ -518,6 +529,19 @@ func (s *Server) iscsiReconcile() []string {
 				iscsi.Teardown(*t)
 				changed = true
 			}
+			continue
+		}
+		// A stored target that no longer passes validation (writable LUNs
+		// without CHAP…) must not stay up just because targetctl restored
+		// it at boot: take it down, report it, and Save below so the next
+		// boot does not restore it either. Fixing it under Access (CHAP,
+		// or read-only LUNs) brings it back.
+		if err := iscsi.Validate(cloneTarget(t), nil); err != nil {
+			if _, serr := os.Stat(filepath.Join(iscsi.ConfigFS, "iscsi", t.IQN)); serr == nil {
+				iscsi.Teardown(*t)
+				changed = true
+			}
+			errs = append(errs, fmt.Sprintf("iSCSI target %s is disabled: %v", t.Name, err))
 			continue
 		}
 		if iscsi.Live(*t) {
@@ -660,6 +684,9 @@ func (s *Server) iscsiRoutes() {
 		if iscsi.Installed() {
 			for _, t := range targets {
 				iscsi.Teardown(*t)
+				// Build validates first: an invalid stored target (writable
+				// without CHAP) stays down and is reported, and the Save
+				// below keeps it out of the boot restore too.
 				if req.Enabled {
 					if err := iscsi.Build(*t); err != nil {
 						errs = append(errs, err.Error())
@@ -884,6 +911,10 @@ func (s *Server) iscsiRoutes() {
 			return nil, err
 		}
 		t.LUNs = slices.DeleteFunc(t.LUNs, func(x *store.ISCSILUN) bool { return x.LUN == l.LUN })
+		_, others := s.iscsiState()
+		if err := iscsi.Validate(t, others); err != nil {
+			return nil, badErr(err)
+		}
 		if err := s.iscsiReplace(old, t); err != nil {
 			return nil, err
 		}

@@ -1068,6 +1068,7 @@ func (s *Server) cephRoutes() {
 			} else {
 				j.Logf("Key of client.%s revoked", m.Name)
 			}
+			j.Logf("WARNING: %s also held the shared client.admin, bootstrap-osd and mon. keys; they are not rotated automatically — rotate them before trusting the remaining cluster against this NAS", m.Name)
 			_ = s.store.Update(func(st *store.State) error { st.Ceph.Local.Mons = l.Mons; return nil })
 			for _, w := range s.cephPushConf(ctx, *l) {
 				j.Logf("Configuration not updated on %s", w)
