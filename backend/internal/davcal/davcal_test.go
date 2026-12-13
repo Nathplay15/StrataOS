@@ -202,3 +202,50 @@ func TestMigrationFromSingleFiles(t *testing.T) {
 		t.Error("old file not set aside")
 	}
 }
+
+func TestQueryRangeBounded(t *testing.T) {
+	srv, _ := server(t)
+	ctx := context.Background()
+	hc := webdav.HTTPClientWithBasicAuth(srv.Client(), "alice", "pw")
+	c, _ := caldav.NewClient(hc, srv.URL+"/caldav/")
+	// A daily RRULE over millennia must be refused, not expanded.
+	_, err := c.QueryCalendar(ctx, "/caldav/alice/calendars/default/", &caldav.CalendarQuery{
+		CompFilter: caldav.CompFilter{Name: "VCALENDAR", Comps: []caldav.CompFilter{{Name: "VEVENT",
+			Start: time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC), End: time.Date(9999, 1, 1, 0, 0, 0, 0, time.UTC)}}},
+	})
+	if err == nil {
+		t.Error("unbounded calendar time range accepted")
+	}
+	if !validRange(time.Time{}, time.Time{}) || validRange(time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC), time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)) {
+		t.Error("validRange semantics broken")
+	}
+}
+
+func TestListTotalSizeBounded(t *testing.T) {
+	dir := t.TempDir()
+	h := &Handler{Dir: dir}
+	st := calStore
+	st.h = h
+	coll := filepath.Join(dir, "alice", "calendar")
+	if err := os.MkdirAll(coll, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	// Sparse files: the aggregate check runs on sizes, before reading.
+	for i := 0; i < 3; i++ {
+		f, err := os.Create(filepath.Join(coll, string(rune('a'+i))+".ics"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := f.Truncate(MaxTotalSize/2 + 1); err != nil {
+			t.Fatal(err)
+		}
+		f.Close()
+	}
+	if _, err := st.list("alice"); err == nil {
+		t.Error("oversize collection listed without bound")
+	}
+	// An oversize single object is not served either.
+	if _, err := st.read("alice", "/caldav/alice/calendars/default/a.ics"); err == nil {
+		t.Error("oversize object read without bound")
+	}
+}

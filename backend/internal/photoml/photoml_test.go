@@ -1,6 +1,7 @@
 package photoml
 
 import (
+	"bufio"
 	"math"
 	"math/rand"
 	"path/filepath"
@@ -315,5 +316,17 @@ func TestDBClipAndLabels(t *testing.T) {
 	got := d.LabelEmbeddings([]string{"a photo of a dog.", "a photo of a cat.", "x"})
 	if got[0] != nil || len(got[1]) != ClipDim || got[2] != nil {
 		t.Errorf("labels: %v", got)
+	}
+}
+
+func TestReadLineCapped(t *testing.T) {
+	r := bufio.NewReaderSize(strings.NewReader(strings.Repeat("x", 100)+"\n"), 16)
+	if _, err := readLineCapped(r, 32); err == nil {
+		t.Error("oversize worker answer accepted")
+	}
+	r = bufio.NewReaderSize(strings.NewReader("{\"ok\":true}\n"), 4)
+	b, err := readLineCapped(r, 32)
+	if err != nil || string(b) != "{\"ok\":true}\n" {
+		t.Errorf("normal answer: %q %v", b, err)
 	}
 }
