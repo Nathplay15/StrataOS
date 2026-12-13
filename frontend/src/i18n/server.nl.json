@@ -4372,5 +4372,7 @@
  "groupe {0} créé": "groep {0} aangemaakt",
  "groupe {0} : {1}": "groep {0}: {1}",
  "partage {0} créé dans {1}": "gedeelde map {0} aangemaakt in {1}",
- "partage {0} : {1}": "gedeelde map {0}: {1}"
+ "partage {0} : {1}": "gedeelde map {0}: {1}",
+ "Configuration déjà en cours": "Installatie is al bezig",
+ "Ce nom est déjà utilisé par un compte système": "Deze naam wordt al gebruikt door een systeemaccount"
 }

@@ -4372,5 +4372,7 @@
  "groupe {0} créé": "grupo {0} creado",
  "groupe {0} : {1}": "grupo {0}: {1}",
  "partage {0} créé dans {1}": "carpeta compartida {0} creada en {1}",
- "partage {0} : {1}": "carpeta compartida {0}: {1}"
+ "partage {0} : {1}": "carpeta compartida {0}: {1}",
+ "Configuration déjà en cours": "La configuración ya está en curso",
+ "Ce nom est déjà utilisé par un compte système": "Este nombre ya lo usa una cuenta del sistema"
 }

@@ -84,6 +84,18 @@ func LinuxUserExists(name string) bool {
 	return err == nil
 }
 
+// CreateStrict creates the Linux account and its Samba password like Create,
+// but refuses when a Linux account with that name already exists: no silent
+// adoption, no password reset of a pre-existing system account. The first-run
+// setup uses it, where adopting would let a losing concurrent setup request
+// reset the winner's password and keep SSH/sudo access to the account.
+func CreateStrict(name, fullName, password string, groups []string, ssh bool) error {
+	if LinuxUserExists(name) {
+		return fmt.Errorf("the system account %q already exists", name)
+	}
+	return Create(name, fullName, password, groups, ssh)
+}
+
 // Create creates (or adopts) the Linux account and its Samba password.
 func Create(name, fullName, password string, groups []string, ssh bool) error {
 	defer events.Publish(events.Accounts, name) // identities cached elsewhere (single sign-on)

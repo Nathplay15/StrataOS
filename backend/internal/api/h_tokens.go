@@ -244,6 +244,19 @@ func hasScope(sc []string, scope string) bool {
 // a token may never reach stay closed.
 type mcpInternalKey struct{}
 
+// secretGET lists the read routes that hand out durable credentials (a
+// WireGuard private key, a VPN device configuration): a read-only token must
+// not fetch them, the write scope is required.
+func secretGET(path string) bool {
+	if strings.HasPrefix(path, "/api/vpn/peers/") && strings.HasSuffix(path, "/config") {
+		return true
+	}
+	if strings.HasPrefix(path, "/api/vpn/my/devices/") && strings.HasSuffix(path, "/config") {
+		return true
+	}
+	return false
+}
+
 // tokenAllows checks the scopes of a token session against the request.
 func tokenAllows(ss *session, r *http.Request, adminOnly bool) bool {
 	if ss.Scopes == nil {
@@ -257,6 +270,9 @@ func tokenAllows(ss *session, r *http.Request, adminOnly bool) bool {
 		return false
 	}
 	if read {
+		if secretGET(r.URL.Path) {
+			return hasScope(ss.Scopes, "write")
+		}
 		if r.Context().Value(mcpInternalKey{}) != nil && hasScope(ss.Scopes, "mcp") {
 			return true
 		}

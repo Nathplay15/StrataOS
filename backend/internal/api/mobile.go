@@ -56,11 +56,23 @@ func deviceFrom(ctx context.Context) *deviceRef {
 
 // deviceDenied lists what a device token may not do even when its user may:
 // managing the account's sign-in methods (password, two-factor, passkeys,
-// devices and pairing codes, the devices of others for an administrator).
+// devices and pairing codes, the devices of others for an administrator),
+// and approving a single sign-on or an assistant action: those would hand out
+// a credential that survives the revocation of the device itself.
 // A stolen device must not be able to make itself a way back in once revoked.
 // The badge (/api/me/badge, the desktop app's tray) and quotas are allowed.
 func deviceDenied(p string) bool {
-	return strings.HasPrefix(p, "/api/me/") && p != "/api/me/quotas" && p != "/api/me/badge" || p == "/api/logout" || strings.HasPrefix(p, "/api/devices")
+	if strings.HasPrefix(p, "/api/me/") && p != "/api/me/quotas" && p != "/api/me/badge" {
+		return true
+	}
+	for _, pre := range []string{
+		"/api/logout", "/api/devices", "/api/sso/requests", "/api/sso/logouts", "/api/assistant/approvals",
+	} {
+		if p == pre || strings.HasPrefix(p, pre+"/") {
+			return true
+		}
+	}
+	return false
 }
 
 var (
@@ -123,6 +135,11 @@ func (s *Server) bearerAuth(w http.ResponseWriter, r *http.Request, next http.Ha
 		writeErr(w, errForbidden)
 		return
 	}
+	// Same two-factor gate as the web sessions: a device token of an
+	// administrator must not bypass a required second factor.
+	if !s.bearerGate(w, r, ss) {
+		return
+	}
 	if deviceDenied(r.URL.Path) {
 		writeErr(w, errDeviceDenied)
 		return
@@ -142,6 +159,11 @@ func (s *Server) apiTokenAuth(w http.ResponseWriter, r *http.Request, next http.
 	}
 	if adminOnly && (ss.Role != "admin" || !hasScope(ss.Scopes, "admin")) {
 		writeErr(w, errForbidden)
+		return
+	}
+	// Same two-factor gate as the web sessions: a bearer credential must not
+	// bypass the "second factor required for administrators" policy.
+	if !s.bearerGate(w, r, ss) {
 		return
 	}
 	if !tokenAllows(ss, r, adminOnly) {

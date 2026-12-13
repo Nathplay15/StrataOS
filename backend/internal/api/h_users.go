@@ -100,6 +100,12 @@ func (s *Server) userRoutes() {
 		if req.Role == "admin" && fromDevice(r) {
 			return nil, errDeviceAdminDenied
 		}
+		if fromDevice(r) && (req.SSH || req.Docker) {
+			// A phone (lost or stolen) must not be able to mint a system way
+			// in (SSH shell, Docker = root): no SSH or Docker grant from the
+			// mobile app.
+			return nil, errDeviceDenied
+		}
 		var exists bool
 		s.store.Read(func(st *store.State) { exists = st.User(req.Username) != nil })
 		if exists {

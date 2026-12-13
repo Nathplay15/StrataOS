@@ -293,3 +293,25 @@ func TestInternalCallsKeepTokenRules(t *testing.T) {
 		t.Fatal("mcp token: direct read allowed")
 	}
 }
+
+// Read-scope tokens never fetch durable credentials (VPN device configs hold
+// the private key): the write scope is required for those reads.
+func TestSecretGETRequiresWriteScope(t *testing.T) {
+	read := &session{User: "admin", Role: "admin", Scopes: []string{"read"}}
+	write := &session{User: "admin", Role: "admin", Scopes: []string{"read", "write"}}
+	get := func(ss *session, p string) bool {
+		req := httptest.NewRequest("GET", p, nil)
+		return tokenAllows(ss, req, false)
+	}
+	for _, p := range []string{"/api/vpn/peers/p1/config", "/api/vpn/my/devices/d1/config"} {
+		if get(read, p) {
+			t.Errorf("read token allowed %s", p)
+		}
+		if !get(write, p) {
+			t.Errorf("write token refused %s", p)
+		}
+	}
+	if !get(read, "/api/vpn/peers/p1") {
+		t.Error("read token refused the peer list")
+	}
+}

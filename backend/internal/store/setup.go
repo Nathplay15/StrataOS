@@ -32,3 +32,20 @@ const (
 	SetupStepServices = 4
 	SetupStepSummary  = 5
 )
+
+// SetupClaimTTL is how long a first-run setup reservation (SetupClaim) holds:
+// past that delay the claim is stale (the daemon died mid-setup) and the next
+// request may reserve the setup again.
+const SetupClaimTTL = 15 * time.Minute
+
+// SetupClaim reserves the first-run setup atomically (see State.SetupClaim).
+type SetupClaim struct {
+	At time.Time `json:"at"`
+	// By is the address the reserving request came from (audit only).
+	By string `json:"by,omitempty"`
+}
+
+// Live reports whether the claim still holds at t.
+func (c *SetupClaim) Live(t time.Time) bool {
+	return c != nil && t.Sub(c.At) < SetupClaimTTL
+}

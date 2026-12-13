@@ -200,11 +200,19 @@ func (s *Server) linkRoutes() {
 	// ---- Owner side ----
 	s.user("GET /api/links", func(r *http.Request) (any, error) {
 		me, admin := userOf(r), isAdmin(r)
+		// A read-only API token must not learn the ID of an upload link (the
+		// ID alone lets a visitor drop files): those IDs stay hidden from it.
+		ss := sessionFrom(r.Context())
+		readOnlyTok := ss != nil && ss.Scopes != nil && !hasScope(ss.Scopes, "write")
 		out := []linkView{}
 		s.store.Read(func(st *store.State) {
 			for _, l := range st.Links {
 				if l.Owner == me || admin {
-					out = append(out, s.viewLink(l, st.Photos.Albums))
+					v := s.viewLink(l, st.Photos.Albums)
+					if readOnlyTok && v.Upload {
+						v.ID = ""
+					}
+					out = append(out, v)
 				}
 			}
 		})

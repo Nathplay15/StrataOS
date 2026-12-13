@@ -861,12 +861,18 @@ type State struct {
 	Schema int `json:"schema,omitempty"`
 	// Setup: where the first-run wizard stands (nil: done, or set up
 	// before the wizard kept its place).
-	Setup     *SetupState   `json:"setup,omitempty"`
-	Users     []*User       `json:"users"`
-	Shares    []*Share      `json:"shares"`
-	Volumes   []*Volume     `json:"volumes"`
-	Schedules []*Schedule   `json:"schedules"`
-	Backups   []*BackupTask `json:"backups"`
+	Setup *SetupState `json:"setup,omitempty"`
+	// SetupClaim reserves the first-run setup (POST /api/setup) atomically:
+	// while it stands and is younger than SetupClaimTTL, no other setup
+	// request may create a system account, so two concurrent first setups
+	// cannot leave an account behind without rollback. Cleared when the
+	// setup completes or rolls back.
+	SetupClaim *SetupClaim   `json:"setupClaim,omitempty"`
+	Users      []*User       `json:"users"`
+	Shares     []*Share      `json:"shares"`
+	Volumes    []*Volume     `json:"volumes"`
+	Schedules  []*Schedule   `json:"schedules"`
+	Backups    []*BackupTask `json:"backups"`
 	// Migrations: imports from another NAS into a share (store/migration.go).
 	Migrations []*Migration `json:"migrations,omitempty"`
 	Clouds     []*CloudSync `json:"cloudSyncs"`
@@ -1069,6 +1075,10 @@ func (s *Store) saveLocked() error {
 	if err := sys.WriteFileAtomic(s.path, data, 0o600); err != nil {
 		return err
 	}
+	// .prev follows every good save (Open seeds it at startup): a damaged
+	// state.json then falls back to the last good state, not to the state of
+	// the last start, so deleted users and revoked tokens cannot resurrect.
+	_ = sys.WriteFileAtomic(s.path+".prev", data, 0o600)
 	s.saved = data
 	return nil
 }
@@ -1083,24 +1093,34 @@ func (s *Store) Read(fn func(st *State)) {
 	fn(&s.st)
 }
 
+// restoreLocked resets the in-memory state to the last persisted one.
+func (s *Store) restoreLocked() {
+	if s.saved == nil {
+		return
+	}
+	fresh := State{}
+	if json.Unmarshal(s.saved, &fresh) == nil {
+		fresh.Schema = schema
+		s.st = fresh
+	}
+}
+
 // Update runs fn with a write lock and persists the state if fn succeeds.
 func (s *Store) Update(fn func(st *State) error) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := fn(&s.st); err != nil {
+		// A callback that mutated the state and then failed must not leave
+		// ghost changes in memory (the next successful Update would persist
+		// them): back to the last persisted state.
+		s.restoreLocked()
 		return err
 	}
 	if err := s.saveLocked(); err != nil {
 		// What is in memory must stay what is on disk: a setting that
 		// seems applied but is lost at the next restart is worse than an
 		// error now.
-		if s.saved != nil {
-			fresh := State{}
-			if json.Unmarshal(s.saved, &fresh) == nil {
-				fresh.Schema = schema
-				s.st = fresh
-			}
-		}
+		s.restoreLocked()
 		slog.Error("state not saved", "err", err)
 		return fmt.Errorf("%w: %v", ErrNotSaved, err)
 	}
