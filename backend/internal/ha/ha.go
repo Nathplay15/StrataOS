@@ -58,7 +58,16 @@ func rrsync() string {
 var (
 	hostRe  = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9.\-:]{0,252}$`)
 	ifaceRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._\-]{0,14}$`)
+	// authPassRe: the VRRP PASS password keepalived accepts (8 hex chars).
+	authPassRe = regexp.MustCompile(`^[0-9a-fA-F]{8}$`)
 )
+
+// ValidPeer checks one VRRP peer address: it lands in the keepalived
+// configuration file, so anything but a plain address is refused (a newline
+// would inject configuration — root code execution through keepalived).
+func ValidPeer(p string) bool {
+	return hostRe.MatchString(p) && !strings.Contains(p, "..")
+}
 
 // Validate checks the settings typed on the primary.
 func Validate(c *store.HA) error {
@@ -86,6 +95,17 @@ func Validate(c *store.HA) error {
 	}
 	if c.Interval > 24*60 {
 		return fmt.Errorf("replication interval too long")
+	}
+	if c.Role != "" && c.Role != "primary" && c.Role != "secondary" {
+		return fmt.Errorf("invalid role")
+	}
+	if !authPassRe.MatchString(c.AuthPass) {
+		return fmt.Errorf("invalid VRRP password")
+	}
+	for _, p := range c.Peers {
+		if !ValidPeer(p) {
+			return fmt.Errorf("invalid peer address %q", p)
+		}
 	}
 	return nil
 }
@@ -146,6 +166,21 @@ func RenderKeepalived(c store.HA, self string) string {
 	if len(peers) == 0 {
 		peers = []string{c.PeerHost}
 	}
+	// Defense in depth: an invalid peer never reaches the configuration file
+	// (Validate refuses the whole configuration; here it is just dropped).
+	valid := peers[:0]
+	for _, p := range peers {
+		if ValidPeer(p) {
+			valid = append(valid, p)
+		}
+	}
+	peers = valid
+	if len(peers) == 0 {
+		peers = []string{c.PeerHost}
+	}
+	if !authPassRe.MatchString(c.AuthPass) {
+		c.AuthPass = "strataos" // placeholder; Validate refuses before this is written
+	}
 	startup := ""
 	if delay > 0 {
 		// The secondary waits before taking part, so that the primary (higher
@@ -183,13 +218,17 @@ vrrp_instance STRATA {
 }
 
 // ApplyKeepalived writes the configuration and (re)starts keepalived, or stops
-// it when the NAS is not paired.
+// it when the NAS is not paired. The configuration is validated first: an
+// invalid value must never reach the file (keepalived runs as root).
 func ApplyKeepalived(c store.HA) error {
 	if c.Role == "" {
 		_, _ = sys.Run("systemctl", "disable", "--now", "keepalived.service")
 		_ = os.Remove(KeepalivedConf)
 		_ = os.Remove(StateFile)
 		return nil
+	}
+	if err := Validate(&c); err != nil {
+		return err
 	}
 	self := SelfIP(c.Interface, c.VIP)
 	if self == "" {

@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"path/filepath"
 	"slices"
@@ -266,6 +267,23 @@ func (s *Server) haLoop() {
 		if c.Role == "primary" && cur == "MASTER" && c.Maintenance {
 			_ = s.store.Update(func(st *store.State) error { st.HA.Maintenance = false; return nil })
 			s.store.Log("info", "ha", "", "Maintenance finished: this NAS serves the shared address again")
+		}
+		// Split-brain guard: if this secondary holds the shared address while
+		// the primary answers AND also holds it, step down (release the
+		// address): two masters serving the same data is worse than one.
+		if tick%15 == 0 && c.Role == "secondary" && cur == "MASTER" {
+			p, _ := s.peer()
+			var st struct {
+				State string `json:"state"`
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+			if p.Call(ctx, "status", nil, &st) == nil && st.State == "MASTER" {
+				msg := fmt.Sprintf("Split-brain detected: both this NAS and %s answer as master of %s — this NAS steps down", c.PeerHost, c.VIP)
+				s.store.Log("error", "ha", "", msg)
+				s.notify("error", "High availability", msg)
+				_ = ha.Release()
+			}
+			cancel()
 		}
 		// Planned maintenance: give the address back as soon as the primary is back.
 		if tick%5 == 0 && c.Role == "secondary" && cur == "MASTER" && c.AutoReturn {
@@ -542,8 +560,19 @@ func (s *Server) haRoutes() {
 			warn = host + " could not be reached: unpair it there too"
 		}
 		targets = append(targets[:idx], targets[idx+1:]...)
+		// Rotate the shared token: the removed secondary must not keep a
+		// valid one (it could still call the peer API). The remaining
+		// secondaries get the new token first (they still accept the old one),
+		// then this NAS switches.
+		newTok := randHex(32)
+		for _, t := range targets {
+			if err := t.peer(c.Token).Call(ctx, "settoken", map[string]string{"token": newTok}, nil); err != nil {
+				warn = strings.TrimPrefix(warn+"; "+t.Host+" did not get the new token (its old one stays valid there)", "; ")
+			}
+		}
 		err := s.store.Update(func(st *store.State) error {
 			setTargets(&st.HA, targets)
+			st.HA.Token = newTok
 			c = st.HA
 			return nil
 		})
@@ -783,6 +812,20 @@ func (s *Server) haRoutes() {
 		if len(req.Peers) == 0 || len(req.Peers) > 16 {
 			return nil, badRequest("invalid members")
 		}
+		// The peers land in the keepalived configuration (root): plain
+		// addresses only, never anything that could inject directives.
+		for _, p := range req.Peers {
+			if !ha.ValidPeer(p) {
+				return nil, badRequest("invalid peer address")
+			}
+		}
+		// The sender must be one of the listed peers (its address is the one
+		// of the TCP connection): a token holder cannot push an arbitrary
+		// member list under someone else's name.
+		sender, _, _ := net.SplitHostPort(r.RemoteAddr)
+		if !slices.Contains(req.Peers, sender) {
+			return nil, badRequest("the sender is not in the member list")
+		}
 		var c store.HA
 		same := false
 		err := s.store.Update(func(st *store.State) error {
@@ -802,6 +845,24 @@ func (s *Server) haRoutes() {
 		s.store.Log("warning", "ha", "", "Unpaired by the other NAS")
 		return nil, nil
 	})
+
+	// Token rotation: the primary pushes a fresh token after a secondary was
+	// removed, so the removed NAS cannot call the peer API any more.
+	peerHandle("POST /api/ha/peer/settoken", true, func(r *http.Request) (any, error) {
+		var req struct {
+			Token string `json:"token"`
+		}
+		if err := decode(r, &req); err != nil {
+			return nil, err
+		}
+		if len(req.Token) != 64 {
+			return nil, badRequest("invalid token")
+		}
+		return nil, s.store.Update(func(st *store.State) error {
+			st.HA.Token = req.Token
+			return nil
+		})
+	})
 }
 
 // startHandBack copies the changes made on the active secondary to the
@@ -818,6 +879,11 @@ func (s *Server) startHandBack(user string) (jobs.Snapshot, error) {
 		}
 		if err := p.Call(ctx, "status", nil, &st); err != nil {
 			return fmt.Errorf("the primary %s does not answer: %w", c.PeerHost, err)
+		}
+		if st.State == "MASTER" {
+			// The primary still serves the shared address: copying back with
+			// rsync --delete now would be a split-brain write.
+			return fmt.Errorf("the primary %s still holds the shared address: wait until it is BACKUP", c.PeerHost)
 		}
 		var list []store.Share
 		s.store.Read(func(x *store.State) {

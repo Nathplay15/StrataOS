@@ -142,6 +142,34 @@ func Networks(addrs []string) []string {
 	return out
 }
 
+// idRe is the format of a member ID (shortID: 12 hex chars).
+var idRe = regexp.MustCompile(`^[0-9a-f]{12}$`)
+
+// certRe is the format of a pinned certificate fingerprint (SHA-256 hex).
+var certRe = regexp.MustCompile(`^[0-9a-f]{64}$`)
+
+// ValidMember checks one member entry of a list received from another NAS:
+// the fields land in the local state (and peers in the keepalived file), so
+// every field is format-checked — no injection, no arbitrary entries.
+func ValidMember(m store.ClusterMember) error {
+	if !idRe.MatchString(m.ID) {
+		return fmt.Errorf("invalid member ID %q", m.ID)
+	}
+	if err := ValidName(m.Name); err != nil {
+		return err
+	}
+	if err := ValidHost(m.Host); err != nil {
+		return err
+	}
+	if m.Addr != "" && ValidHost(m.Addr) != nil {
+		return fmt.Errorf("invalid member address %q", m.Addr)
+	}
+	if !certRe.MatchString(m.Cert) {
+		return fmt.Errorf("invalid certificate fingerprint of %s", m.Name)
+	}
+	return nil
+}
+
 // Member returns the member with this ID.
 func Member(c store.Cluster, id string) (store.ClusterMember, bool) {
 	for _, m := range c.Members {

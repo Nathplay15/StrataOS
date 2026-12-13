@@ -7,8 +7,11 @@ package api
 
 import (
 	"context"
+	"crypto/sha256"
 	"crypto/subtle"
+	"encoding/hex"
 	"fmt"
+	"net"
 	"net/http"
 	"os"
 	"slices"
@@ -22,6 +25,21 @@ import (
 	"strataos/internal/store"
 	"strataos/internal/vmcluster"
 )
+
+// selfCertFingerprint is the SHA-256 of the certificate this NAS serves on
+// 7443 — the value to compare out of band when adding a NAS to the cluster
+// (the joining NAS shows it on GET /api/cluster/fingerprint).
+func (s *Server) selfCertFingerprint() string {
+	if s.certs == nil {
+		return ""
+	}
+	c, err := s.certs.GetCertificate(nil)
+	if err != nil || c == nil || len(c.Certificate) == 0 {
+		return ""
+	}
+	sum := sha256.Sum256(c.Certificate[0])
+	return hex.EncodeToString(sum[:])
+}
 
 // clusterPairing is the one-time code shown on a NAS waiting to join.
 var clusterPairing struct {
@@ -334,11 +352,21 @@ func (s *Server) clusterRoutes() {
 		}
 		warn := s.pushClusterMembers(ctx, c)
 		s.audit(r, "cluster", fmt.Sprintf("NAS %s (%s) added to the cluster", m.Name, m.Host))
-		out := map[string]any{"member": m}
+		// The fingerprint is returned so the interface can show it: compare
+		// it with the one the joining NAS displays (GET /api/cluster/fingerprint)
+		// before trusting the new member.
+		out := map[string]any{"member": m, "fingerprint": fp}
 		if len(warn) > 0 {
 			out["warning"] = strings.Join(warn, "; ")
 		}
 		return out, nil
+	})
+
+	// Public, like GET /api/setup: the certificate fingerprint this NAS
+	// serves, to compare out of band when pairing (no secret here).
+	s.public("GET /api/cluster/fingerprint", func(r *http.Request) (any, error) {
+		host, _ := hostname()
+		return map[string]string{"hostname": host, "fingerprint": s.selfCertFingerprint()}, nil
 	})
 
 	// Removes another member (it must not be a Ceph node any more).
@@ -365,8 +393,24 @@ func (s *Server) clusterRoutes() {
 		if err := s.clusterCall(ctx, m, 15*time.Second, "leave", nil, nil); err != nil {
 			warn = m.Name + " could not be reached: make it leave the cluster there too"
 		}
+		// Rotate the shared token: the removed member must not keep a valid
+		// one. The remaining members get the new token first (they still
+		// accept the old one), then this NAS switches.
+		newTok := randHex(32)
+		rest := store.Cluster{ID: c.ID, Name: c.Name, Token: c.Token, PublicNet: c.PublicNet, PrivateNet: c.PrivateNet, Self: c.Self}
+		for _, x := range c.Members {
+			if x.ID != id {
+				rest.Members = append(rest.Members, x)
+			}
+		}
+		for _, rm := range cluster.Others(rest) {
+			if err := s.clusterCall(ctx, rm, 15*time.Second, "token", map[string]string{"token": newTok}, nil); err != nil {
+				warn = strings.TrimPrefix(warn+"; "+rm.Name+" did not get the new token (its old one stays valid there)", "; ")
+			}
+		}
 		_ = s.store.Update(func(st *store.State) error {
 			st.Cluster.Members = slices.DeleteFunc(st.Cluster.Members, func(x store.ClusterMember) bool { return x.ID == id })
+			st.Cluster.Token = newTok
 			c = st.Cluster
 			c.Members = slices.Clone(st.Cluster.Members)
 			return nil
@@ -397,8 +441,15 @@ func (s *Server) clusterRoutes() {
 		defer cancel()
 		rest := c
 		rest.Members = slices.DeleteFunc(slices.Clone(c.Members), func(x store.ClusterMember) bool { return x.ID == c.Self })
+		// The remaining members rotate the token: this NAS must not keep a
+		// valid one after leaving.
+		newTok := randHex(32)
+		for _, m := range cluster.Others(rest) {
+			_ = s.clusterCall(ctx, m, 15*time.Second, "token", map[string]string{"token": newTok}, nil)
+		}
 		s.pushClusterMembers(ctx, rest)
 		_ = s.store.Update(func(st *store.State) error { st.Cluster = store.Cluster{}; return nil })
+		vmcluster.RemoveTLS() // the VM-cluster transport files go with the cluster
 		s.audit(r, "cluster", "Left the cluster "+c.Name)
 		return nil, nil
 	})
@@ -522,13 +573,30 @@ func (s *Server) clusterPeerRoutes() {
 		if err := decode(r, &req); err != nil {
 			return nil, err
 		}
-		if len(req.Members) > 32 {
-			return nil, badRequest("too many members")
+		if len(req.Members) == 0 || len(req.Members) > 32 {
+			return nil, badRequest("invalid member list")
 		}
+		// Every field is format-checked (no injection, no arbitrary entries),
+		// IDs are unique, and the sender's address — the one of the TCP
+		// connection — must be one of the listed members: a token holder
+		// cannot push a member list under someone else's address.
+		sender, _, _ := net.SplitHostPort(r.RemoteAddr)
+		inList := false
+		seen := map[string]bool{}
 		for _, m := range req.Members {
-			if cluster.ValidHost(m.Host) != nil || len(m.Cert) != 64 {
+			if err := cluster.ValidMember(m); err != nil {
 				return nil, badRequest("invalid member " + m.Name)
 			}
+			if seen[m.ID] {
+				return nil, badRequest("duplicate member ID")
+			}
+			seen[m.ID] = true
+			if m.Host == sender {
+				inList = true
+			}
+		}
+		if !inList {
+			return nil, badRequest("the sender is not in the member list")
 		}
 		return nil, s.store.Update(func(st *store.State) error {
 			self := st.Cluster.Self
@@ -543,6 +611,24 @@ func (s *Server) clusterPeerRoutes() {
 		})
 	})
 
+	// Token rotation: a member removed from the cluster pushes a fresh token
+	// here, so the old one stops working everywhere at once.
+	s.clusterPeer("POST /api/cluster/peer/token", true, func(r *http.Request) (any, error) {
+		var req struct {
+			Token string `json:"token"`
+		}
+		if err := decode(r, &req); err != nil {
+			return nil, err
+		}
+		if len(req.Token) != 64 {
+			return nil, badRequest("invalid token")
+		}
+		return nil, s.store.Update(func(st *store.State) error {
+			st.Cluster.Token = req.Token
+			return nil
+		})
+	})
+
 	s.clusterPeer("POST /api/cluster/peer/leave", true, func(r *http.Request) (any, error) {
 		var node bool
 		s.store.Read(func(st *store.State) { node = st.Ceph.Local != nil })
@@ -551,6 +637,7 @@ func (s *Server) clusterPeerRoutes() {
 		}
 		name := s.clusterState().Name
 		_ = s.store.Update(func(st *store.State) error { st.Cluster = store.Cluster{}; return nil })
+		vmcluster.RemoveTLS() // the VM-cluster transport files go with the cluster
 		s.store.Log("warning", "cluster", "", "Removed from the cluster "+name)
 		return nil, nil
 	})
