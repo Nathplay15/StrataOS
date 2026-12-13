@@ -1,9 +1,14 @@
 # Merges Dependabot pull requests by themselves when every check is green, so
 # the dependencies stay current even between releases (the NAS itself gets the
-# same treatment in its maintenance window). Only PRs authored by app/dependabot
-# with a "build(deps):" title are considered, only when mergeable and with every
-# check completed and successful (skipped/neutral count as fine); the merge is
-# a squash and the branch is deleted. Anything else is left for a human.
+# same treatment in its maintenance window). Only minor/patch bumps are
+# auto-merged: a major bump (for 0.x, a minor bump) and every github-actions
+# update — code that runs in the release workflows, next to the signing
+# secrets — wait for a human, however green the checks are. A bump whose
+# versions cannot be parsed from the PR body also waits for a human.
+# Only PRs authored by app/dependabot with a "build(deps):" title are
+# considered, only when mergeable and with every check completed and
+# successful (skipped/neutral count as fine); the merge is a squash and the
+# branch is deleted. Anything else is left for a human.
 #
 # This workflow never checks out the PR's code: it only reads metadata and
 # merges through the API with the permissions declared above.
@@ -27,17 +32,44 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
-      - name: Merge green dependency PRs
+      - name: Merge green minor/patch dependency PRs
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -u
+          # is_minor_patch <headRef> <title> <body>: true only when every
+          # "from X to Y" pair parses and none is a major bump.
+          is_minor_patch() {
+            HEAD_REF="$1" TITLE="$2" BODY="$3" python3 - <<'PYEOF'
+          import os, re, sys
+          head = os.environ.get("HEAD_REF", "")
+          if head.startswith("dependabot/github_actions/"):
+              sys.exit(1)  # actions run next to the signing secrets: human review
+          text = os.environ.get("TITLE", "") + "\n" + os.environ.get("BODY", "")
+          pairs = re.findall(r"from\s+v?(\d+)\.(\d+)(?:\.(\d+))?[^\s]*\s+to\s+v?(\d+)\.(\d+)(?:\.(\d+))?", text)
+          if not pairs:
+              sys.exit(1)  # unparsable: a human looks at it
+          for a, b, _c, d, e, _f in pairs:
+              a, b, d, e = int(a), int(b), int(d), int(e)
+              if d != a:
+                  sys.exit(1)  # major bump
+              if a == 0 and e != b:
+                  sys.exit(1)  # 0.x: minor is the breaking component
+          sys.exit(0)
+          PYEOF
+          }
           for pr in $(gh pr list --state open --author app/dependabot --json number --jq '.[].number'); do
             title=$(gh pr view "$pr" --json title --jq '.title')
             case "$title" in
               "build(deps):"*) ;;
               *) echo "PR #$pr: not a dependency bump, left alone: $title"; continue ;;
             esac
+            head_ref=$(gh pr view "$pr" --json headRefName --jq '.headRefName')
+            body=$(gh pr view "$pr" --json body --jq '.body')
+            if ! is_minor_patch "$head_ref" "$title" "$body"; then
+              echo "PR #$pr: major, github-actions or unparsable bump, left for a human: $title"
+              continue
+            fi
             state=$(gh pr view "$pr" --json mergeStateStatus --jq '.mergeStateStatus')
             case "$state" in
               CLEAN|MERGEABLE) ;;
