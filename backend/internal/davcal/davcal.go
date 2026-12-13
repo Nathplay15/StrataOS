@@ -37,6 +37,12 @@ import (
 const (
 	MaxObjectSize = 1 << 20
 	MaxObjects    = 20000
+	// MaxTotalSize bounds what one list/query loads and parses in memory:
+	// MaxObjects × MaxObjectSize would otherwise be ~20 GB per request.
+	MaxTotalSize = 128 << 20
+	// MaxQueryRange bounds a calendar time-range: a daily RRULE over a
+	// wider range expands into an unbounded occurrence list.
+	MaxQueryRange = 10 * 365 * 24 * time.Hour
 )
 
 // Handler serves /caldav/..., /carddav/... (and the /.well-known/ redirects)
@@ -70,7 +76,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !accountRe.MatchString(user) {
+	if !accountRe.MatchString(user) || user == "." || user == ".." {
 		http.Error(w, "unsupported account name", http.StatusForbidden)
 		return
 	}
@@ -170,7 +176,7 @@ func (s store) read(user, p string) (raw, error) {
 		return raw{}, err
 	}
 	st, err := os.Lstat(f)
-	if err != nil || !st.Mode().IsRegular() {
+	if err != nil || !st.Mode().IsRegular() || st.Size() > MaxObjectSize {
 		return raw{}, webdav.NewHTTPError(http.StatusNotFound, errors.New("no such object"))
 	}
 	b, err := os.ReadFile(f)
@@ -188,9 +194,16 @@ func (s store) list(user string) ([]raw, error) {
 		return nil, err
 	}
 	var out []raw
+	var total int64
 	for _, e := range ents {
 		if !e.Type().IsRegular() || !nameRe.MatchString(e.Name()) || !strings.HasSuffix(strings.ToLower(e.Name()), s.ext) {
 			continue
+		}
+		if fi, err := e.Info(); err == nil {
+			total += fi.Size()
+			if total > MaxTotalSize {
+				return nil, webdav.NewHTTPError(http.StatusInsufficientStorage, errors.New("collection too large to list"))
+			}
 		}
 		r, err := s.read(user, s.collPath(user)+e.Name())
 		if err == nil {
@@ -341,7 +354,31 @@ func (b *calBackend) ListCalendarObjects(ctx context.Context, p string, req *cal
 	}
 	return out, nil
 }
+func validRange(start, end time.Time) bool {
+	return start.IsZero() || end.IsZero() || (end.After(start) && end.Sub(start) <= MaxQueryRange)
+}
+
+func validCompFilter(f caldav.CompFilter) bool {
+	if !validRange(f.Start, f.End) {
+		return false
+	}
+	for _, pf := range f.Props {
+		if !validRange(pf.Start, pf.End) {
+			return false
+		}
+	}
+	for _, c := range f.Comps {
+		if !validCompFilter(c) {
+			return false
+		}
+	}
+	return true
+}
+
 func (b *calBackend) QueryCalendarObjects(ctx context.Context, p string, q *caldav.CalendarQuery) ([]caldav.CalendarObject, error) {
+	if !validCompFilter(q.CompFilter) {
+		return nil, webdav.NewHTTPError(http.StatusBadRequest, errors.New("time range too large"))
+	}
 	all, err := b.ListCalendarObjects(ctx, p, &q.CompRequest)
 	if err != nil {
 		return nil, err
@@ -471,6 +508,9 @@ func (h *Handler) migrate(user string) error {
 		s        store
 	}{{"calendar.ics", "VEVENT", calStore}, {"addressbook.vcf", "VCARD", cardStore}} {
 		oldPath := filepath.Join(h.Dir, user, m.old)
+		if fi, err := os.Lstat(oldPath); err != nil || !fi.Mode().IsRegular() || fi.Size() > MaxTotalSize {
+			continue
+		}
 		data, err := os.ReadFile(oldPath)
 		if err != nil {
 			continue

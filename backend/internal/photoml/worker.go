@@ -210,7 +210,9 @@ func (w *Worker) call(req map[string]any, data []byte, v any, timeout time.Durat
 				return
 			}
 		}
-		b, err := w.out.ReadBytes('\n')
+		// The answer is small (embeddings); cap it so a broken or hostile
+		// worker cannot make the daemon buffer without bound.
+		b, err := readLineCapped(w.out, 4<<20)
 		ch <- answer{b, err}
 	}()
 	var a answer
@@ -293,4 +295,20 @@ func (w *Worker) Texts(texts []string) ([]Vec, error) {
 		out[i] = v
 	}
 	return out, nil
+}
+
+// readLineCapped reads one \n-terminated line of at most max bytes.
+func readLineCapped(r *bufio.Reader, max int) ([]byte, error) {
+	var buf []byte
+	for {
+		chunk, err := r.ReadSlice('\n')
+		buf = append(buf, chunk...)
+		if len(buf) > max {
+			return nil, errors.New("the smart photos worker answer is too large")
+		}
+		if err == bufio.ErrBufferFull {
+			continue
+		}
+		return buf, err
+	}
 }

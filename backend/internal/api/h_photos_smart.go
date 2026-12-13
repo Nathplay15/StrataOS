@@ -8,6 +8,7 @@ import (
 	"image"
 	"image/jpeg"
 	"log/slog"
+	"math"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -256,6 +257,19 @@ func (s *Server) analyse(db *photoml.DB, it photos.Item, want int, prev [2]int64
 	}
 	var faces []photoml.FaceResult
 	for _, f := range res.Faces {
+		if len(faces) >= 50 { // the worker caps detection at 50 faces
+			break
+		}
+		// Never store geometry the worker could not legitimately produce:
+		// boxes are fractions of the picture, scores a probability.
+		ok := f.Score >= 0 && f.Score <= 1
+		for _, v := range f.Box {
+			ok = ok && !math.IsNaN(v) && !math.IsInf(v, 0) && v >= 0 && v <= 1
+		}
+		ok = ok && f.Box[2] > 0 && f.Box[3] > 0
+		if !ok {
+			continue
+		}
 		v, err := photoml.DecodeVec(f.Emb, photoml.FaceDim)
 		if err != nil {
 			continue

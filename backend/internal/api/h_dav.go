@@ -20,6 +20,7 @@ import (
 	"golang.org/x/net/webdav"
 
 	"strataos/internal/accounts"
+	"strataos/internal/crypt"
 	"strataos/internal/davcal"
 	"strataos/internal/store"
 )
@@ -150,6 +151,23 @@ func (s *Server) davRoutes() {
 			http.Error(w, "account blocked by the ransomware protection", http.StatusForbidden)
 			return
 		}
+		// XML bodies (PROPFIND, PROPPATCH, LOCK…) are small; PUT streams a file.
+		if r.Method != http.MethodPut && r.Method != http.MethodGet && r.Method != http.MethodHead {
+			r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+		}
+		if r.Method == http.MethodPut && r.ContentLength > 0 {
+			name, _, _ := strings.Cut(strings.TrimPrefix(path.Clean("/"+strings.TrimPrefix(r.URL.Path, "/dav")), "/"), "/")
+			var full bool
+			s.store.Read(func(st *store.State) {
+				if sh := st.Share(name); sh != nil && sh.QuotaBlock && sh.QuotaGB > 0 {
+					full = float64(sh.Used+r.ContentLength) > sh.QuotaGB*1e9
+				}
+			})
+			if full {
+				http.Error(w, "shared folder quota exceeded", http.StatusInsufficientStorage)
+				return
+			}
+		}
 		// Files are served from the web interface's origin: never let one run as a page.
 		w.Header().Set("Content-Security-Policy", "sandbox; default-src 'none'")
 		if r.Method == http.MethodGet {
@@ -195,13 +213,23 @@ type davPath struct {
 	share *store.Share
 	write bool
 	rel   string // "." for the share root
+	e2e   bool   // inside an end-to-end encrypted folder: read-only over DAV
 }
 
 func (f *davFS) shares() []davPath {
 	var out []davPath
 	f.s.store.Read(func(st *store.State) {
 		for _, sh := range st.Shares {
+			// A locked encrypted share is not served (like SMB): its mount
+			// point is an empty folder, writing there would be plaintext
+			// hidden by the next unlock.
+			if sh.Encrypted && !crypt.Mounted(sh.Path) {
+				continue
+			}
 			perm := "rw"
+			if f.admin && sh.ReadOnly() {
+				perm = "ro" // frozen or full: read-only for administrators too
+			}
 			if !f.admin {
 				perm = sharePerm(sh, f.user, f.groups)
 			}
@@ -232,6 +260,43 @@ func (f *davFS) resolve(name string) (davPath, error) {
 			return davPath{}, os.ErrNotExist
 		}
 		p.rel = rest
+		abs := p.share.Path
+		if rest != "" {
+			abs = filepath.Join(p.share.Path, filepath.FromSlash(rest))
+		}
+		// A nested share inside this one keeps its own rights (the most
+		// specific share wins, as in locateFor): reaching it through the
+		// parent must not widen them.
+		var nested *store.Share
+		f.s.store.Read(func(st *store.State) {
+			for _, sh := range st.Shares {
+				if len(sh.Path) > len(p.share.Path) && (abs == sh.Path || strings.HasPrefix(abs, sh.Path+"/")) {
+					if nested == nil || len(sh.Path) > len(nested.Path) {
+						c := *sh
+						nested = &c
+					}
+				}
+			}
+		})
+		if nested != nil {
+			if nested.Encrypted && !crypt.Mounted(nested.Path) {
+				return davPath{}, os.ErrNotExist
+			}
+			perm := "rw"
+			if f.admin && nested.ReadOnly() {
+				perm = "ro"
+			}
+			if !f.admin {
+				perm = sharePerm(nested, f.user, f.groups)
+			}
+			if perm != "rw" && perm != "ro" {
+				return davPath{}, os.ErrNotExist
+			}
+			p.write = perm == "rw"
+		}
+		// End-to-end encrypted folders hold ciphertext: DAV may read them,
+		// never write plaintext into them (or forge/remove their marker).
+		p.e2e = e2eRootOf(abs) != "" || path.Base(rest) == e2eMarker
 		return p, nil
 	}
 	return davPath{}, os.ErrNotExist
@@ -270,7 +335,7 @@ func (f *davFS) Mkdir(ctx context.Context, name string, perm os.FileMode) error 
 	if p.share == nil || p.rel == "." {
 		return os.ErrExist
 	}
-	if !p.write {
+	if !p.write || p.e2e {
 		return os.ErrPermission
 	}
 	rt, err := p.open()
@@ -297,7 +362,7 @@ func (f *davFS) OpenFile(ctx context.Context, name string, flag int, perm os.Fil
 		}
 		return &davRoot{fs: f}, nil
 	}
-	if writing && (!p.write || p.rel == ".") {
+	if writing && (!p.write || p.rel == "." || p.e2e) {
 		return nil, os.ErrPermission
 	}
 	rt, err := p.open()
@@ -313,8 +378,12 @@ func (f *davFS) OpenFile(ctx context.Context, name string, flag int, perm os.Fil
 	if flag&os.O_CREATE != 0 && os.IsNotExist(statErr) {
 		f.chown(rt, p.rel)
 	}
-	if p.rel == "." {
-		return &namedFile{File: file, name: p.share.Name}, nil
+	if fi, err := file.Stat(); err == nil && fi.IsDir() {
+		name := path.Base(p.rel)
+		if p.rel == "." {
+			name = p.share.Name
+		}
+		return &namedFile{File: file, name: name, fs: f, share: p.share.Name, rel: p.rel}, nil
 	}
 	return file, nil
 }
@@ -324,7 +393,7 @@ func (f *davFS) RemoveAll(ctx context.Context, name string) error {
 	if err != nil {
 		return err
 	}
-	if p.share == nil || p.rel == "." || !p.write {
+	if p.share == nil || p.rel == "." || !p.write || p.e2e {
 		return os.ErrPermission
 	}
 	rt, err := p.open()
@@ -365,7 +434,7 @@ func (f *davFS) Rename(ctx context.Context, oldName, newName string) error {
 		// The destination share may not exist or be readable: resolve the parent.
 		return os.ErrPermission
 	}
-	if a.share == nil || a.rel == "." || b.rel == "." || !a.write || !b.write || a.share.Name != b.share.Name {
+	if a.share == nil || a.rel == "." || b.rel == "." || !a.write || !b.write || a.e2e || b.e2e || a.share.Name != b.share.Name {
 		return os.ErrPermission
 	}
 	rt, err := a.open()
@@ -406,7 +475,10 @@ func (f *davFS) Stat(ctx context.Context, name string) (os.FileInfo, error) {
 // namedFile / namedInfo present a share folder under the share's name.
 type namedFile struct {
 	*os.File
-	name string
+	name  string
+	fs    *davFS
+	share string
+	rel   string
 }
 
 func (n *namedFile) Stat() (os.FileInfo, error) {
@@ -421,9 +493,21 @@ func (n *namedFile) Readdir(count int) ([]fs.FileInfo, error) {
 	list, err := n.File.Readdir(count)
 	out := list[:0]
 	for _, fi := range list {
-		if fi.Name() != ".recycle" {
-			out = append(out, fi)
+		if fi.Name() == ".recycle" {
+			continue
 		}
+		// Do not even name what resolve would refuse (a nested share the
+		// user may not read, a locked encrypted share…).
+		if n.fs != nil {
+			child := n.share + "/" + fi.Name()
+			if n.rel != "." {
+				child = n.share + "/" + n.rel + "/" + fi.Name()
+			}
+			if _, err := n.fs.resolve(child); err != nil {
+				continue
+			}
+		}
+		out = append(out, fi)
 	}
 	return out, err
 }
