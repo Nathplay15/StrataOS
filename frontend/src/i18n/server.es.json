@@ -4382,5 +4382,17 @@
  "identifiant de membre en double": "ID de miembro duplicado",
  "l'expéditeur ne figure pas dans la liste des membres": "el remitente no está en la lista de miembros",
  "adresse de pair invalide": "dirección de par no válida",
+ "Le conteneur importé était privilégié : il est importé non privilégié (réactivez-le dans ses réglages s'il en a vraiment besoin)": "El contenedor importado era privilegiado: se importa sin privilegios (actívelo en sus ajustes si realmente lo necesita)",
+ "Les id transmis de NAS source ({0} / {1}) sont supprimés": "Los id transferidos del NAS de origen ({0} / {1}) se descartan",
+ "Le montage de {0} n'est pas dans un volume de ce NAS : il est supprimé": "El montaje de {0} no está en un volumen de este NAS: se elimina",
+ "compte inconnu": "cuenta desconocida",
+ "seul le propriétaire d'un fichier peut modifier ses permissions avancées": "solo el propietario de un archivo puede cambiar sus permisos avanzados",
+ "le dossier chiffré de ce partage est déjà utilisé par {0}": "la carpeta cifrada de este recurso ya la usa {0}",
+ "un dossier chiffré existe déjà à {0} : il contient peut-être les données d'un partage supprimé ; déplacez ou supprimez d'abord ce dossier si vous n'en avez pas besoin": "ya existe una carpeta cifrada en {0}: puede contener los datos de un recurso compartido eliminado; mueva o elimine primero esa carpeta si no la necesita",
+ "aucune bande-annonce": "sin tráiler",
+ "Les fonctions noyau du conteneur importé (nesting, FUSE, TUN, keyctl) sont supprimées : réactivez-les dans ses réglages s'il en a vraiment besoin": "Las funciones del núcleo del contenedor importado (nesting, FUSE, TUN, keyctl) se eliminan: vuelva a activarlas en sus ajustes si realmente las necesita",
+ "Le conteneur importé était sur le pont {0} : il est importé en NAT (remettez-le sur un pont dans ses réglages s'il en a vraiment besoin)": "El contenedor importado estaba en el puente {0}: se importa con NAT (vuelva a ponerlo en un puente en sus ajustes si realmente lo necesita)",
+ "Le dossier partagé {0} n'est pas un dossier partagé de ce NAS : son montage est supprimé": "La carpeta compartida {0} no es una carpeta compartida de este NAS: su montaje se elimina",
+ "Le montage de {0} ne se résout pas dans le dossier partagé {1} de ce NAS : il est supprimé": "El montaje de {0} no se resuelve dentro de la carpeta compartida {1} de este NAS: se elimina",
  "Sauvegarde du système écrite dans {0} ({1}), empreinte de la clé de signature {2}": "Copia de seguridad del sistema escrita en {0} ({1}), huella de la clave de firma {2}"
 }
