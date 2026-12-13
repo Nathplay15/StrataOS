@@ -31,7 +31,12 @@ func ResolvePath(p string) string {
 
 // IsSymlink reports whether p itself is a symbolic link.
 func IsSymlink(p string) bool {
-	st, err := os.Lstat(p)
+	if !filepath.IsAbs(p) {
+		return false
+	}
+	// codeql[go/path-injection] p is the local folder the user picked on
+	// this computer to synchronize; inspecting it is the point of the check.
+	st, err := os.Lstat(filepath.Clean(p))
 	return err == nil && st.Mode()&os.ModeSymlink != 0
 }
 
