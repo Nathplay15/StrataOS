@@ -1,7 +1,6 @@
 package app
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
 )
@@ -29,15 +28,22 @@ func ResolvePath(p string) string {
 	}
 }
 
-// IsSymlink reports whether p itself is a symbolic link.
+// IsSymlink reports whether p itself is a symbolic link: resolving p
+// differs from resolving its parent and appending its name.
 func IsSymlink(p string) bool {
 	if !filepath.IsAbs(p) {
 		return false
 	}
-	// codeql[go/path-injection] p is the local folder the user picked on
-	// this computer to synchronize; inspecting it is the point of the check.
-	st, err := os.Lstat(filepath.Clean(p))
-	return err == nil && st.Mode()&os.ModeSymlink != 0
+	p = filepath.Clean(p)
+	parent, base := filepath.Dir(p), filepath.Base(p)
+	if parent == p {
+		return false
+	}
+	resolved, err := filepath.EvalSymlinks(p)
+	if err != nil {
+		return false
+	}
+	return resolved != filepath.Join(ResolvePath(parent), base)
 }
 
 // PathInside reports whether a is b or inside b (both already resolved).
