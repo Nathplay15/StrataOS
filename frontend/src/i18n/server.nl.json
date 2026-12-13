@@ -4381,5 +4381,17 @@
  "liste de membres invalide": "ongeldige ledenlijst",
  "identifiant de membre en double": "dubbel lid-ID",
  "l'expéditeur ne figure pas dans la liste des membres": "de afzender staat niet in de ledenlijst",
- "adresse de pair invalide": "ongeldig peer-adres"
+ "adresse de pair invalide": "ongeldig peer-adres",
+ "aucun membre restant n'a pu coordonner le départ ({0}) : ce NAS est toujours dans le cluster": "geen resterend lid kon het vertrek coördineren ({0}): deze NAS zit nog in het cluster",
+ "Jeton du cluster renouvelé": "Clustertoken geroteerd",
+ "l'expéditeur n'est pas le membre qui ajoute ce NAS": "de afzender is niet het lid dat deze NAS toevoegt",
+ "liste de membres invalide : {0}": "ongeldige ledenlijst: {0}",
+ "l'expéditeur n'est pas un membre connu": "de afzender is geen bekend lid",
+ "l'identité du membre {0} ne peut pas être modifiée par un envoi": "de identiteit van lid {0} kan niet via een push worden gewijzigd",
+ "seul le NAS principal peut envoyer la liste des membres": "alleen de primaire NAS mag de ledenlijst sturen",
+ "seul le NAS principal peut dissocier ce NAS": "alleen de primaire NAS mag deze NAS ontkoppelen",
+ "l'expéditeur n'est pas un NAS secondaire connu": "de afzender is geen bekende secundaire NAS",
+ "seul le NAS principal peut renouveler le jeton": "alleen de primaire NAS mag het token roteren",
+ "mot de passe VRRP invalide": "ongeldig VRRP-wachtwoord",
+ "AVERTISSEMENT : {0} détenait aussi les clés partagées client.admin, bootstrap-osd et mon. ; elles ne sont pas renouvelées automatiquement — renouvelez-les avant de faire confiance au cluster restant face à ce NAS": "WAARSCHUWING: {0} had ook de gedeelde sleutels client.admin, bootstrap-osd en mon.; ze worden niet automatisch geroteerd — roteer ze voordat je het resterende cluster tegenover deze NAS vertrouwt"
 }

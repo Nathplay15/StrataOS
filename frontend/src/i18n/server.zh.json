@@ -4381,5 +4381,17 @@
  "liste de membres invalide": "成员列表无效",
  "identifiant de membre en double": "成员 ID 重复",
  "l'expéditeur ne figure pas dans la liste des membres": "发送方不在成员列表中",
- "adresse de pair invalide": "对等节点地址无效"
+ "adresse de pair invalide": "对等节点地址无效",
+ "aucun membre restant n'a pu coordonner le départ ({0}) : ce NAS est toujours dans le cluster": "没有剩余成员能够协调退出（{0}）：此 NAS 仍在集群中",
+ "Jeton du cluster renouvelé": "集群令牌已轮换",
+ "l'expéditeur n'est pas le membre qui ajoute ce NAS": "发送方不是添加此 NAS 的成员",
+ "liste de membres invalide : {0}": "成员列表无效：{0}",
+ "l'expéditeur n'est pas un membre connu": "发送方不是已知成员",
+ "l'identité du membre {0} ne peut pas être modifiée par un envoi": "成员 {0} 的身份不能通过推送更改",
+ "seul le NAS principal peut envoyer la liste des membres": "只有主 NAS 可以发送成员列表",
+ "seul le NAS principal peut dissocier ce NAS": "只有主 NAS 可以取消此 NAS 的配对",
+ "l'expéditeur n'est pas un NAS secondaire connu": "发送方不是已知的辅助 NAS",
+ "seul le NAS principal peut renouveler le jeton": "只有主 NAS 可以轮换令牌",
+ "mot de passe VRRP invalide": "VRRP 密码无效",
+ "AVERTISSEMENT : {0} détenait aussi les clés partagées client.admin, bootstrap-osd et mon. ; elles ne sont pas renouvelées automatiquement — renouvelez-les avant de faire confiance au cluster restant face à ce NAS": "警告：{0} 还持有共享密钥 client.admin、bootstrap-osd 和 mon.；这些密钥不会自动轮换——在信任剩余集群以防范此 NAS 之前，请先轮换它们"
 }

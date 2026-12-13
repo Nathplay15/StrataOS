@@ -4381,5 +4381,17 @@
  "liste de membres invalide": "elenco membri non valido",
  "identifiant de membre en double": "ID membro duplicato",
  "l'expéditeur ne figure pas dans la liste des membres": "il mittente non è nell'elenco dei membri",
- "adresse de pair invalide": "indirizzo peer non valido"
+ "adresse de pair invalide": "indirizzo peer non valido",
+ "aucun membre restant n'a pu coordonner le départ ({0}) : ce NAS est toujours dans le cluster": "nessun membro rimasto ha potuto coordinare l'uscita ({0}): questo NAS è ancora nel cluster",
+ "Jeton du cluster renouvelé": "Token del cluster ruotato",
+ "l'expéditeur n'est pas le membre qui ajoute ce NAS": "il mittente non è il membro che aggiunge questo NAS",
+ "liste de membres invalide : {0}": "elenco membri non valido: {0}",
+ "l'expéditeur n'est pas un membre connu": "il mittente non è un membro noto",
+ "l'identité du membre {0} ne peut pas être modifiée par un envoi": "l'identità del membro {0} non può essere modificata con un invio",
+ "seul le NAS principal peut envoyer la liste des membres": "solo il NAS principale può inviare l'elenco dei membri",
+ "seul le NAS principal peut dissocier ce NAS": "solo il NAS principale può scollegare questo NAS",
+ "l'expéditeur n'est pas un NAS secondaire connu": "il mittente non è un NAS secondario noto",
+ "seul le NAS principal peut renouveler le jeton": "solo il NAS principale può ruotare il token",
+ "mot de passe VRRP invalide": "password VRRP non valida",
+ "AVERTISSEMENT : {0} détenait aussi les clés partagées client.admin, bootstrap-osd et mon. ; elles ne sont pas renouvelées automatiquement — renouvelez-les avant de faire confiance au cluster restant face à ce NAS": "AVVERTENZA: {0} deteneva anche le chiavi condivise client.admin, bootstrap-osd e mon.; non vengono ruotate automaticamente — ruotale prima di fidarti del cluster rimasto nei confronti di questo NAS"
 }
