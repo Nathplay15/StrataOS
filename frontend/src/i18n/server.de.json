@@ -4381,5 +4381,17 @@
  "liste de membres invalide": "ungültige Mitgliederliste",
  "identifiant de membre en double": "doppelte Mitglieds-ID",
  "l'expéditeur ne figure pas dans la liste des membres": "der Absender ist nicht in der Mitgliederliste",
- "adresse de pair invalide": "ungültige Peer-Adresse"
+ "adresse de pair invalide": "ungültige Peer-Adresse",
+ "aucun membre restant n'a pu coordonner le départ ({0}) : ce NAS est toujours dans le cluster": "kein verbleibendes Mitglied konnte den Austritt koordinieren ({0}): dieses NAS ist weiterhin im Cluster",
+ "Jeton du cluster renouvelé": "Cluster-Token rotiert",
+ "l'expéditeur n'est pas le membre qui ajoute ce NAS": "der Absender ist nicht das Mitglied, das dieses NAS hinzufügt",
+ "liste de membres invalide : {0}": "ungültige Mitgliederliste: {0}",
+ "l'expéditeur n'est pas un membre connu": "der Absender ist kein bekanntes Mitglied",
+ "l'identité du membre {0} ne peut pas être modifiée par un envoi": "die Identität des Mitglieds {0} kann nicht durch einen Push geändert werden",
+ "seul le NAS principal peut envoyer la liste des membres": "nur das primäre NAS darf die Mitgliederliste senden",
+ "seul le NAS principal peut dissocier ce NAS": "nur das primäre NAS darf dieses NAS entkoppeln",
+ "l'expéditeur n'est pas un NAS secondaire connu": "der Absender ist kein bekanntes sekundäres NAS",
+ "seul le NAS principal peut renouveler le jeton": "nur das primäre NAS darf das Token rotieren",
+ "mot de passe VRRP invalide": "ungültiges VRRP-Passwort",
+ "AVERTISSEMENT : {0} détenait aussi les clés partagées client.admin, bootstrap-osd et mon. ; elles ne sont pas renouvelées automatiquement — renouvelez-les avant de faire confiance au cluster restant face à ce NAS": "WARNUNG: {0} besaß auch die gemeinsamen Schlüssel client.admin, bootstrap-osd und mon.; sie werden nicht automatisch rotiert — rotieren Sie sie, bevor Sie dem verbleibenden Cluster gegenüber diesem NAS vertrauen"
 }
