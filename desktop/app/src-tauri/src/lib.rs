@@ -49,11 +49,7 @@ fn pick_save(app: AppHandle, default_path: String) -> Result<Option<String>, Str
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_else(|| "strataos".into());
-    let picked = app
-        .dialog()
-        .file()
-        .set_file_name(name)
-        .blocking_save_file();
+    let picked = app.dialog().file().set_file_name(name).blocking_save_file();
     let out = picked.as_ref().map(|p| p.to_string());
     *PENDING_SAVE.lock().unwrap() = picked.and_then(|p| p.into_path().ok());
     Ok(out)
@@ -64,7 +60,7 @@ fn pick_save(app: AppHandle, default_path: String) -> Result<Option<String>, Str
 fn take_pending_save(path: &str) -> Result<(), String> {
     let mut g = PENDING_SAVE.lock().unwrap();
     match g.take() {
-        Some(p) if p == PathBuf::from(path) => Ok(()),
+        Some(p) if p.as_os_str() == path => Ok(()),
         _ => Err("the path was not chosen in a save dialog".into()),
     }
 }
