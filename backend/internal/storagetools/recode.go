@@ -92,10 +92,34 @@ func PlanRecode(ctx context.Context, root string, minSize int64, progress Recode
 	return out, nil
 }
 
+// The media files are untrusted and ffmpeg/ffprobe run as root: every
+// command whitelists the file protocol only, so a crafted container or
+// playlist cannot make them open a URL, a pipe or a device. (The null
+// output of the decode check needs no pipe entry: the whitelist is an
+// input option.)
+func probeArgs(path string, entries ...string) []string {
+	args := []string{"-v", "error", "-protocol_whitelist", "file"}
+	args = append(args, entries...)
+	return append(args, "-i", path)
+}
+
+func encodeArgs(src, dst, ext string, extra []string) []string {
+	args := append([]string{"-y", "-nostdin", "-protocol_whitelist", "file", "-i", src, "-map", "0", "-c:v", "libx265", "-crf", "28", "-preset", "medium"}, extra...)
+	// hvc1: the tag Apple players need for H.265 in MP4/MOV.
+	if muxer(ext) != "matroska" {
+		args = append(args, "-tag:v", "hvc1")
+	}
+	return append(args, "-f", muxer(ext), dst)
+}
+
+func checkArgs(out string) []string {
+	return []string{"-nostdin", "-v", "error", "-xerror", "-protocol_whitelist", "file", "-i", out, "-map", "0:v:0", "-f", "null", "-"}
+}
+
 // videoCodec returns the codec of the first video stream, "" when unknown.
 func videoCodec(path string) string {
-	out, err := exec.Command("ffprobe", "-v", "error", "-select_streams", "v:0",
-		"-show_entries", "stream=codec_name", "-of", "csv=p=0", "-i", path).Output()
+	out, err := exec.Command("ffprobe", probeArgs(path, "-select_streams", "v:0",
+		"-show_entries", "stream=codec_name", "-of", "csv=p=0")...).Output()
 	if err != nil {
 		return ""
 	}
@@ -220,7 +244,7 @@ func checkRecode(ctx context.Context, orig, out string) error {
 	}
 	rctx, cancel := context.WithTimeout(ctx, maxRecodeRun)
 	defer cancel()
-	cmd := exec.CommandContext(rctx, "ffmpeg", "-v", "error", "-xerror", "-i", out, "-map", "0:v:0", "-f", "null", "-")
+	cmd := exec.CommandContext(rctx, "ffmpeg", checkArgs(out)...)
 	if b, err := cmd.CombinedOutput(); err != nil || strings.TrimSpace(string(b)) != "" {
 		return fmt.Errorf("the result does not decode cleanly: %s", lastLine(string(b), err))
 	}
@@ -237,7 +261,7 @@ func sameDuration(a, b float64) bool {
 
 // duration of a file in seconds, 0 when unknown.
 func duration(path string) float64 {
-	out, err := exec.Command("ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", "-i", path).Output()
+	out, err := exec.Command("ffprobe", probeArgs(path, "-show_entries", "format=duration", "-of", "csv=p=0")...).Output()
 	if err != nil {
 		return 0
 	}
@@ -303,13 +327,7 @@ func ffmpegEncode(ctx context.Context, src, dst, ext string) error {
 	run := func(extra ...string) error {
 		rctx, cancel := context.WithTimeout(ctx, maxRecodeRun)
 		defer cancel()
-		args := append([]string{"-y", "-nostdin", "-i", src, "-map", "0", "-c:v", "libx265", "-crf", "28", "-preset", "medium"}, extra...)
-		// hvc1: the tag Apple players need for H.265 in MP4/MOV.
-		if muxer(ext) != "matroska" {
-			args = append(args, "-tag:v", "hvc1")
-		}
-		args = append(args, "-f", muxer(ext), dst)
-		cmd := exec.CommandContext(rctx, "ffmpeg", args...)
+		cmd := exec.CommandContext(rctx, "ffmpeg", encodeArgs(src, dst, ext, extra)...)
 		if out, err := cmd.CombinedOutput(); err != nil {
 			return fmt.Errorf("ffmpeg: %s", lastLine(string(out), err))
 		}

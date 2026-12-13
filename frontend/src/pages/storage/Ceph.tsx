@@ -12,7 +12,7 @@ import { srv, tr } from "../../lib/i18n";
 type MemberInfo = { cephInstalled: boolean; cephVersion?: string; cephNode: boolean; memMb: number; daemons?: string[]; cephUse?: string[]; addr?: string };
 type Member = { id: string; name: string; host: string; addr?: string; privAddr?: string; roles?: string[]; self: boolean; online: boolean; error?: string; info?: MemberInfo };
 type ClusterInfo = { id: string; name: string; self: string; publicNet: string; privateNet?: string };
-type ClusterData = { hostname: string; networks: string[]; cephInstalled: boolean; nameProblem?: string; pairingCode?: string; pairingExpires?: string; cluster: ClusterInfo | null; members: Member[] };
+type ClusterData = { hostname: string; fingerprint?: string; networks: string[]; cephInstalled: boolean; nameProblem?: string; pairingCode?: string; pairingExpires?: string; cluster: ClusterInfo | null; members: Member[] };
 type Check = { code: string; severity: string; message: string; explain?: string; muted?: boolean };
 type Status = {
   fsid: string; health: { status: string; checks: Check[] }; quorum: string[]; mons: number; osds: number; osdsUp: number; osdsIn: number; pgs: number;
@@ -49,7 +49,7 @@ function CreateWizard({ cl, onClose }: { cl: ClusterData; onClose: () => void })
   const [sel, setSel] = useState<Record<string, string[]>>({});
   const [pools, setPools] = useState({ rbd: true, cephfs: true, size: 3, minSize: 2 });
   const create = useAction(() => api.post("/api/cluster", c), { onDone: () => setStep(1) });
-  const join = useAction(() => api.post<{ warning?: string }>("/api/cluster/members", add), { success: (r) => r.warning ?? tr("NAS added to the cluster"), onDone: () => setAdd({ host: "", code: "" }) });
+  const join = useAction(() => api.post<{ warning?: string; fingerprint?: string }>("/api/cluster/members", add), { success: (r) => (r.warning ?? tr("NAS added to the cluster")) + (r.fingerprint ? ` — ${tr("Certificate fingerprint (SHA-256)")}: ${r.fingerprint}` : ""), onDone: () => setAdd({ host: "", code: "" }) });
   const disks = useQuery({ queryKey: ["ceph-disks"], queryFn: () => api.get<DiskRow[]>("/api/ceph/disks"), enabled: step === 2 });
   const boot = useAction(() => api.post("/api/ceph/bootstrap", { test, disks: sel, erase: true, rbd: pools.rbd, cephfs: pools.cephfs, size: n < 3 ? 0 : pools.size, minSize: n < 3 ? 0 : pools.minSize }), { onDone: onClose });
   const n = cl.members.length;
@@ -171,6 +171,7 @@ function JoinCard({ cl }: { cl: ClusterData }) {
         <div className="text-muted">{tr("Show a one-time code, then add this NAS from a NAS of the cluster (its address: {0}).", cl.networks.join(", "))}</div>
         {cl.pairingCode ? <div className="mono text-2xl font-semibold tracking-wider">{cl.pairingCode}</div> : <Button icon={<KeyRound size={15} />} loading={prepare.isPending} disabled={!!cl.nameProblem} onClick={() => prepare.mutate()}>{tr("Show a pairing code")}</Button>}
         {cl.pairingCode && <div className="text-muted text-[12px]">{tr("Valid for 15 minutes, once.")}</div>}
+        {cl.fingerprint && <div className="text-muted break-all text-[12px]">{tr("Certificate fingerprint (SHA-256)")}: <span className="mono text-[11px]">{cl.fingerprint}</span></div>}
         {cl.nameProblem && <Notice tone="warn">{srv(cl.nameProblem)}</Notice>}
         <ErrorBox error={prepare.error} />
       </div>

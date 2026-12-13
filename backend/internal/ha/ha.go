@@ -66,7 +66,17 @@ var (
 // configuration file, so anything but a plain address is refused (a newline
 // would inject configuration — root code execution through keepalived).
 func ValidPeer(p string) bool {
-	return hostRe.MatchString(p) && !strings.Contains(p, "..")
+	ip := net.ParseIP(p)
+	return ip != nil && ip.To4() != nil
+}
+
+// ValidToken checks a shared HA/cluster token: 64 lowercase hex chars.
+func ValidToken(t string) bool {
+	if len(t) != 64 {
+		return false
+	}
+	_, err := hex.DecodeString(t)
+	return err == nil && t == strings.ToLower(t)
 }
 
 // Validate checks the settings typed on the primary.
@@ -99,7 +109,9 @@ func Validate(c *store.HA) error {
 	if c.Role != "" && c.Role != "primary" && c.Role != "secondary" {
 		return fmt.Errorf("invalid role")
 	}
-	if !authPassRe.MatchString(c.AuthPass) {
+	// Empty is allowed here: pairing generates the password before the
+	// configuration is applied (ApplyKeepalived refuses an empty one).
+	if c.AuthPass != "" && !authPassRe.MatchString(c.AuthPass) {
 		return fmt.Errorf("invalid VRRP password")
 	}
 	for _, p := range c.Peers {
@@ -108,6 +120,28 @@ func Validate(c *store.HA) error {
 		}
 	}
 	return nil
+}
+
+func contains(l []string, v string) bool {
+	for _, x := range l {
+		if x == v {
+			return true
+		}
+	}
+	return false
+}
+
+// ResolveIPv4 returns host as an IPv4 address (resolving a DNS name), or ""
+// when it cannot: keepalived unicast peers must be plain addresses.
+func ResolveIPv4(ctx context.Context, host string) string {
+	if ip := net.ParseIP(host); ip != nil && ip.To4() != nil {
+		return ip.String()
+	}
+	ips, err := net.DefaultResolver.LookupIP(ctx, "ip4", host)
+	if err != nil || len(ips) == 0 {
+		return ""
+	}
+	return ips[0].String()
 }
 
 // SelfIP returns the first IPv4 address of iface that is not the VIP.
@@ -168,18 +202,16 @@ func RenderKeepalived(c store.HA, self string) string {
 	}
 	// Defense in depth: an invalid peer never reaches the configuration file
 	// (Validate refuses the whole configuration; here it is just dropped).
-	valid := peers[:0]
+	var valid []string
 	for _, p := range peers {
-		if ValidPeer(p) {
+		if ValidPeer(p) && !contains(valid, p) {
 			valid = append(valid, p)
 		}
 	}
 	peers = valid
-	if len(peers) == 0 {
-		peers = []string{c.PeerHost}
-	}
-	if !authPassRe.MatchString(c.AuthPass) {
-		c.AuthPass = "strataos" // placeholder; Validate refuses before this is written
+	peerBlock := ""
+	if len(peers) > 0 {
+		peerBlock = "    unicast_peer {\n        " + strings.Join(peers, "\n        ") + "\n    }\n"
 	}
 	startup := ""
 	if delay > 0 {
@@ -206,15 +238,12 @@ vrrp_instance STRATA {
         auth_pass %s
     }
     unicast_src_ip %s
-    unicast_peer {
-        %s
-    }
-    virtual_ipaddress {
+%s    virtual_ipaddress {
         %s dev %s
     }
     notify %s
 }
-`, c.Role, startup, c.Interface, c.VRID, prio, c.AuthPass, self, strings.Join(peers, "\n        "), c.VIP, c.Interface, NotifyScript)
+`, c.Role, startup, c.Interface, c.VRID, prio, c.AuthPass, self, peerBlock, c.VIP, c.Interface, NotifyScript)
 }
 
 // ApplyKeepalived writes the configuration and (re)starts keepalived, or stops
@@ -229,6 +258,9 @@ func ApplyKeepalived(c store.HA) error {
 	}
 	if err := Validate(&c); err != nil {
 		return err
+	}
+	if !authPassRe.MatchString(c.AuthPass) {
+		return fmt.Errorf("invalid VRRP password")
 	}
 	self := SelfIP(c.Interface, c.VIP)
 	if self == "" {

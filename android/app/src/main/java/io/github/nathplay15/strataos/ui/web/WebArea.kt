@@ -16,6 +16,7 @@ import android.webkit.URLUtil
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -79,6 +80,17 @@ fun sslOverride(presented: String?, pin: String, caOnly: Boolean, pageHost: Stri
 
 /** Same NAS: same scheme, host and port as the paired address (other ports are its apps: opened outside). */
 fun sameOrigin(u: HttpUrl?, base: HttpUrl): Boolean = u != null && u.scheme == base.scheme && u.host.equals(base.host, true) && u.port == base.port
+
+/**
+ * Whether a sub-request loads a frame (iframe/object/embed) rather than a
+ * plain sub-resource, from its Sec-Fetch-Dest header. Frames are the vector
+ * that could reach a JS bridge; scripts, styles, fonts and images from a
+ * CDN are legitimate sub-resources of an app or of the interface.
+ */
+fun isFrameRequest(request: WebResourceRequest): Boolean {
+    val dest = request.requestHeaders["Sec-Fetch-Dest"] ?: request.requestHeaders["sec-fetch-dest"]
+    return dest == "iframe" || dest == "frame" || dest == "document" || dest == "object" || dest == "embed"
+}
 
 fun x509Of(c: SslCertificate): X509Certificate? {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) return c.x509Certificate
@@ -185,7 +197,9 @@ fun WebArea(back: () -> Unit, path: String = "/", title: String? = null) {
                         // then lays the page out with a zero height (100%, vh: 0) and the
                         // interface, whose layout fills the screen, shows nothing.
                         layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-                        CookieManager.getInstance().setAcceptCookie(true)
+                        val cm = CookieManager.getInstance()
+                        cm.setAcceptCookie(true)
+                        cm.setAcceptThirdPartyCookies(this, false)
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
                         settings.allowFileAccess = false
@@ -213,6 +227,22 @@ fun WebArea(back: () -> Unit, path: String = "/", title: String? = null) {
                                 // The NAS's apps (other ports) and outside links open in the browser.
                                 try { c.startActivity(Intent(Intent.ACTION_VIEW, request.url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: ActivityNotFoundException) {}
                                 return true
+                            }
+
+                            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                                // Frames of another origin (scheme, host or
+                                // port: an app on another port counts) are
+                                // not loaded: the StrataApp JS bridge must
+                                // not be reachable from a third-party iframe.
+                                // Plain sub-resources stay allowed (trailers,
+                                // external images); mixed content is already
+                                // refused by the settings above. WebSockets
+                                // do not pass through here.
+                                if (!request.isForMainFrame && isFrameRequest(request) &&
+                                    !sameOrigin(request.url.toString().toHttpUrlOrNull(), base)) {
+                                    return WebResourceResponse("text/plain", "utf-8", java.io.ByteArrayInputStream(ByteArray(0)))
+                                }
+                                return null
                             }
 
                             override fun onPageFinished(view: WebView, url: String?) {

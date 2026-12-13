@@ -184,6 +184,9 @@ export default function CloudSync() {
   const sources = useQuery({ queryKey: ["backup-sources"], queryFn: () => api.get<Sources>("/api/backups/sources") });
   const install = useAction(() => api.post("/api/system/components/rclone/install"));
   const run = useAction((id: string) => api.post(`/api/cloudsync/${id}/run`));
+  // One-time override of the deletion guard, after explicit confirmation:
+  // nothing is persisted on the task, scheduled runs keep the default cap.
+  const runOverride = useAction((id: string) => api.post(`/api/cloudsync/${id}/run`, { maxDelete: 100000, confirm: true }));
   const resync = useAction((id: string) => api.post(`/api/cloudsync/${id}/resync`));
   const toggle = useAction((t: Task) => api.put(`/api/cloudsync/${t.id}`, { ...t, enabled: !t.enabled }));
   const del = useAction((id: string) => api.del(`/api/cloudsync/${id}`), { success: tr("Sync deleted (files are kept on both sides)") });
@@ -231,6 +234,7 @@ export default function CloudSync() {
                   {t.running && t.jobId ? <StopJobButton id={t.jobId} /> : <Button size="sm" variant="ghost" icon={<Play size={14} />} disabled={t.running} onClick={() => run.mutate(t.id)}>{tr("Sync")}</Button>}
                   {t.direction === "bisync" && (failedBisync || t.synced) && <Button size="sm" variant="ghost" icon={<RefreshCcw size={14} />} disabled={t.running} onClick={async () => { if (await confirm({ title: tr("Resync?"), text: tr("The two folders are merged again: files present on only one side are copied to the other, nothing is deleted. Files deleted since the last sync will reappear."), confirm: tr("Resync") })) resync.mutate(t.id); }}>{tr("Resync")}</Button>}
                   <IconButton title={tr("History")} onClick={() => setHist(t)}><History size={15} /></IconButton>
+                  {!t.running && last?.status === "failed" && last.message.includes("would delete more than") && <Button size="sm" variant="ghost" disabled={runOverride.isPending} onClick={async () => { if (await confirm({ title: tr("Allow more deletions?"), text: tr("The last run was refused because it would delete more than 1000 files. Check that the source folder is mounted and the cloud path is correct first: a wrong path can empty the other side. This raises the limit to 100000 deletions for one run only."), confirm: tr("Sync with the higher limit"), danger: true })) runOverride.mutate(t.id); }}>{tr("Allow more deletions…")}</Button>}
                   {!t.running && last?.status === "failed" && certChanged(last.message) && <Button size="sm" variant="ghost" disabled={!sources.data} onClick={() => setEdit(t)}>{tr("Review the certificate")}</Button>}
                   <IconButton title={tr("Edit")} disabled={!sources.data} onClick={() => setEdit(t)}><Edit3 size={15} /></IconButton>
                   <IconButton title={tr("Delete")} className="hover:!text-danger" onClick={async () => { if (await confirm({ title: tr("Delete \"{0}\"?", t.name), text: tr("Synchronization will stop. No files are deleted, either on the NAS or in the cloud."), danger: true })) del.mutate(t.id); }}><Trash2 size={15} /></IconButton>

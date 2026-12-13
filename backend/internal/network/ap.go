@@ -5,9 +5,9 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 
-	"strataos/internal/firewall"
 	"strataos/internal/sys"
 )
 
@@ -363,49 +363,97 @@ func activateAP(links []string) {
 		}
 	}
 	// The AP nftables table: isolation (guest) and NAT, applied while an AP
-	// is up, removed otherwise.
+	// is up, removed otherwise. It is independent of the NAS firewall: a
+	// guest hotspot stays isolated even when that firewall is off.
 	if len(active) > 0 {
 		_, _ = sysRun("sysctl", "-w", "net.ipv4.ip_forward=1")
-		guest, portal := false, false
+		names := make([]string, 0, len(active))
 		for n := range active {
-			g, p := apState(n)
-			guest = guest || g
-			portal = portal || p
+			names = append(names, n)
 		}
-		_, _ = sys.RunInput(apNFT(guest, portal), "nft", "-f", "-")
+		sort.Strings(names)
+		ifaces := make([]apIface, 0, len(names))
+		for _, n := range names {
+			g, p := apState(n)
+			ifaces = append(ifaces, apIface{name: n, guest: g, portal: p})
+		}
+		_, _ = sys.RunInput(apNFT(ifaces), "nft", "-f", "-")
 	} else {
 		_, _ = sysRun("nft", "delete", "table", "inet", APTable) // absent: fine
 	}
 }
 
-// apNFT renders the AP nftables table: NAT for the AP subnet, and when the AP
-// is a guest network, no forwarding to the private ranges (LAN and NAS)
-// except DHCP/DNS and, with the captive portal, the web ports of the NAS.
-func apNFT(guest, portal bool) string {
+// apIface is one access point interface and its isolation flags.
+type apIface struct {
+	name   string
+	guest  bool // isolated: Internet only, no LAN, no NAS
+	portal bool // captive portal: 80 and 7443 of the NAS stay reachable
+}
+
+// Private destinations a guest client must never reach through the NAS
+// (the LAN, other internal networks, link-local and loopback).
+const (
+	apPriv4 = "10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16"
+	apPriv6 = "fc00::/7, fe80::/10, ::1/128"
+)
+
+// apNFT renders the AP nftables table: NAT for the AP subnet and, per guest
+// interface, its isolation. Matching by interface (not by subnet) covers
+// IPv4 and IPv6 alike. The input chain runs at priority filter, before the
+// NAS firewall (filter + 5), so a guest client reaches the NAS itself only
+// for DHCP, DNS, neighbor discovery and, with the captive portal, ports 80
+// and 7443 — whatever the NAS firewall says. Forwarded guest traffic may
+// not go to a private destination, and new connections from the LAN to a
+// guest client are dropped. A non-guest AP only gets NAT.
+func apNFT(ifaces []apIface) string {
+	// Keep valid, unique interfaces; a guest flag wins over a plain one.
+	var guests []string
+	portal := map[string]bool{}
+	seen := map[string]bool{}
+	for _, a := range ifaces {
+		if !ifNameRe.MatchString(a.name) {
+			continue
+		}
+		if a.guest && !seen[a.name] {
+			seen[a.name] = true
+			guests = append(guests, a.name)
+		}
+		if a.guest && a.portal {
+			portal[a.name] = true
+		}
+	}
+	sort.Strings(guests)
+
 	var b strings.Builder
 	fmt.Fprintf(&b, "table inet %s\ndelete table inet %s\ntable inet %s {\n", APTable, APTable, APTable)
 	fmt.Fprintf(&b, "\tset ap4 { type ipv4_addr; flags interval; elements = { %s } }\n", APNet)
-	b.WriteString("\tchain fwd {\n\t\ttype filter hook forward priority filter; policy accept;\n")
-	b.WriteString("\t\tct state established,related accept\n")
-	if guest {
-		fmt.Fprintf(&b, "\t\tip saddr @ap4 ip daddr @ap4 accept\n")
-		fmt.Fprintf(&b, "\t\tip saddr @ap4 ip daddr %s udp dport { 53, 67 } accept\n", APAddr)
-		if portal {
-			fmt.Fprintf(&b, "\t\tip saddr @ap4 ip daddr %s tcp dport { 53, 80, 7070, 7443 } accept\n", APAddr)
-		} else {
-			fmt.Fprintf(&b, "\t\tip saddr @ap4 ip daddr %s tcp dport 53 accept\n", APAddr)
-		}
-		var priv []string
-		for _, p := range firewall.LANPrefixes {
-			if strings.HasSuffix(p, "/8") || strings.Contains(p, ":") {
-				continue // 10.0.0.0/8 contains the AP subnet itself; v6 handled below
+	if len(guests) > 0 {
+		b.WriteString("\tchain input {\n\t\ttype filter hook input priority filter; policy accept;\n")
+		for _, n := range guests {
+			m := fmt.Sprintf("iifname %q", n)
+			fmt.Fprintf(&b, "\t\t%s ct state established,related accept\n", m)
+			fmt.Fprintf(&b, "\t\t%s udp sport 68 udp dport 67 accept\n", m)
+			fmt.Fprintf(&b, "\t\t%s udp sport 546 udp dport 547 accept\n", m)
+			fmt.Fprintf(&b, "\t\t%s udp dport 53 accept\n\t\t%s tcp dport 53 accept\n", m, m)
+			fmt.Fprintf(&b, "\t\t%s icmpv6 type { nd-router-solicit, nd-neighbor-solicit, nd-neighbor-advert } accept\n", m)
+			if portal[n] {
+				fmt.Fprintf(&b, "\t\t%s tcp dport { 80, 7443 } accept\n", m)
 			}
-			priv = append(priv, p)
+			fmt.Fprintf(&b, "\t\t%s drop\n", m)
 		}
-		fmt.Fprintf(&b, "\t\tip saddr @ap4 ip daddr { 10.0.0.0/8, %s } drop\n", strings.Join(priv, ", "))
-		b.WriteString("\t\tip saddr @ap4 ip6 daddr { fc00::/7, fe80::/10 } drop\n")
+		b.WriteString("\t}\n")
+		b.WriteString("\tchain fwd {\n\t\ttype filter hook forward priority filter; policy accept;\n")
+		for _, n := range guests {
+			fmt.Fprintf(&b, "\t\tiifname %q ct state established,related accept\n", n)
+			fmt.Fprintf(&b, "\t\tiifname %q ip daddr { %s } drop\n", n, apPriv4)
+			fmt.Fprintf(&b, "\t\tiifname %q ip6 daddr { %s } drop\n", n, apPriv6)
+			// Replies to a guest client pass; new connections towards it
+			// (from the LAN or anywhere else) do not.
+			fmt.Fprintf(&b, "\t\toifname %q ct state established,related accept\n", n)
+			fmt.Fprintf(&b, "\t\toifname %q drop\n", n)
+		}
+		b.WriteString("\t}\n")
 	}
-	b.WriteString("\t}\n")
 	b.WriteString("\tchain post {\n\t\ttype nat hook postrouting priority srcnat; policy accept;\n")
 	fmt.Fprintf(&b, "\t\tip saddr @ap4 masquerade\n\t}\n}\n")
 	return b.String()

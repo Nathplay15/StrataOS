@@ -9,22 +9,38 @@
 # installer. Without an ESP mirror (BIOS, a single disk), it does nothing.
 #
 #   esp-sync            copy the ESP onto the others
-#   esp-sync --setup    also format the other ESPs when needed (same volume
-#                       ID), add the missing UEFI boot entries and make
-#                       /boot/efi optional at start
-set -eu
+#   esp-sync --setup    also format/adopt the other ESPs when needed (same
+#                       volume ID), add the missing UEFI boot entries and
+#                       make /boot/efi optional at start
+#
+# A mirror disk may also carry another OS (dual boot): its ESP must never be
+# emptied by the copy. An ESP is only written to when it is identified as
+# StrataOS's own: same FAT volume ID as the mounted ESP, our marker file
+# (.strataos-esp, written after each copy), an empty FAT, or a FAT holding
+# only the Debian loader. Anything else — EFI/Microsoft, another vendor
+# folder, unknown content — is left untouched and reported. All ESP-type
+# partitions of the disk are examined, not just the first.
+set -u
 setup=0
 [ "${1:-}" = --setup ] && setup=1
 ESP_TYPE=c12a7328-f81f-11d2-ba4b-00a0c93ec93b
 
-# One run at a time (start, apt hook, installer): a second one exits quietly.
-exec 9>/run/strata-esp.lock
-flock -n 9 || exit 0
-
+# BIOS or no ESP mounted: nothing to do, and no lock taken (the apt hook
+# must not fail on a BIOS machine because another run holds the lock).
 [ -d /sys/firmware/efi ] || exit 0
 src=$(findmnt -n -o SOURCE /boot/efi 2>/dev/null) || exit 0
 root=$(findmnt -n -o SOURCE -T / | sed 's/\[.*//')
 case "$root" in /dev/md*) ;; *) exit 0 ;; esac
+
+# One run at a time (start, apt hook, installer, replacement wizard): wait
+# for the other run instead of silently skipping the copy; only a run
+# stuck for two minutes is reported as an error.
+exec 9>/run/strata-esp.lock
+if ! flock -w 120 9; then
+  echo "esp-sync: another run has held the lock for over 2 minutes, copy not done" >&2
+  exit 1
+fi
+
 srcdisk=/dev/$(lsblk -n -d -o PKNAME "$src" | head -1)
 
 # Disks of the arrays holding the system.
@@ -41,50 +57,116 @@ fi
 
 srcid=$(blkid -c /dev/null -o value -s UUID "$src" | tr -d -)
 tmp=$(mktemp -d /run/strata-esp.XXXXXX)
-trap 'umount "$tmp" 2>/dev/null || true; rmdir "$tmp"' EXIT
+trap 'umount "$tmp" 2>/dev/null || true; rmdir "$tmp" 2>/dev/null || true' EXIT
 loader=""
 for f in shimx64.efi shimaa64.efi grubx64.efi grubaa64.efi; do
   [ -f "/boot/efi/EFI/debian/$f" ] && { loader="\\EFI\\debian\\$f"; break; }
 done
 
+status=0
+# classify <mounted-dir>: echo strataos|empty|foreign
+classify() {
+  if [ -f "$1/.strataos-esp" ]; then echo strataos; return; fi
+  # Another OS's loader folder: never ours, even with a colliding volume ID.
+  for d in "$1"/EFI/*; do
+    [ -d "$d" ] || continue
+    case "$(basename "$d" | tr 'A-Z' 'a-z')" in
+      debian|boot) ;;
+      *) echo foreign; return ;;
+    esac
+  done
+  if [ -d "$1/EFI/debian" ]; then echo strataos; return; fi
+  # Empty (or only our marker/boot fallback remnants): adoptable.
+  if [ -z "$(find "$1" -mindepth 1 -maxdepth 2 ! -name BOOT ! -name boot -print -quit 2>/dev/null)" ]; then
+    echo empty; return
+  fi
+  echo foreign
+}
+
 for disk in $disks; do
   [ "$disk" = "$srcdisk" ] && continue
-  esp=$(lsblk -n -r -o PATH,PARTTYPE "$disk" | awk -v t="$ESP_TYPE" 'tolower($2) == t {print $1; exit}')
-  [ -n "$esp" ] || { echo "esp-sync: no EFI system partition on $disk" >&2; continue; }
-  # The copy has the same FAT volume ID as the mounted ESP: the UUID= line of
-  # /etc/fstab then finds /boot/efi whichever disk is left. Only the copy is
-  # formatted: a power cut here leaves the mounted ESP intact. A partition
-  # that already holds a filesystem is NEVER formatted: it may be the ESP of
-  # another OS (dual boot) — an unformatted partition is the only one touched.
-  if [ "$setup" = 1 ] && [ -n "$srcid" ] && [ "$(blkid -c /dev/null -o value -s UUID "$esp" 2>/dev/null | tr -d -)" != "$srcid" ]; then
-    if [ -n "$(blkid -c /dev/null -o value -s TYPE "$esp" 2>/dev/null)" ]; then
-      echo "esp-sync: $esp holds a filesystem, not touching it (not a StrataOS ESP?)" >&2
-      continue
-    fi
-    echo "esp-sync: formatting $esp (FAT, volume ID $srcid)"
-    mkfs.vfat -F 32 -n EFI -i "$srcid" "$esp" >/dev/null
-    udevadm settle 2>/dev/null || true
-  fi
-  [ "$(blkid -c /dev/null -o value -s TYPE "$esp" 2>/dev/null)" = vfat ] || { echo "esp-sync: $esp is not formatted (FAT)" >&2; continue; }
-  mount -t vfat "$esp" "$tmp"
-  # FAT keeps neither owners nor permissions, and its times are 2 s precise.
-  rsync -rt --delete --modify-window=2 /boot/efi/ "$tmp/"
-  sync
-  umount "$tmp"
-  echo "esp-sync: $esp is a copy of $src"
-  if [ "$setup" = 1 ] && [ -n "$loader" ] && command -v efibootmgr >/dev/null; then
-    partuuid=$(lsblk -n -d -o PARTUUID "$esp")
-    if ! efibootmgr -v | grep -qi "$partuuid"; then
-      part=$(cat "/sys/class/block/$(basename "$esp")/partition")
-      order=$(efibootmgr | sed -n 's/^BootOrder: //p')
-      new=$(efibootmgr -c -d "$disk" -p "$part" -L "StrataOS (mirror, $(basename "$disk"))" -l "$loader" | sed -n 's/^Boot\([0-9A-Fa-f]\{4\}\)\*\{0,1\} StrataOS (mirror.*/\1/p' | tail -1)
-      # Keep the current first entry first: the copy is the fallback.
-      if [ -n "$new" ] && [ -n "$order" ]; then
-        first=${order%%,*}
-        rest=$(echo "$order" | sed "s/^$first,\{0,1\}//")
-        efibootmgr -o "$(echo "$first,$new,$rest" | sed 's/,$//; s/,,/,/g')" >/dev/null
+  # Every ESP-type partition of the disk, in order.
+  esps=$(lsblk -n -r -o PATH,PARTTYPE "$disk" | awk -v t="$ESP_TYPE" 'tolower($2) == t {print $1}')
+  [ -n "$esps" ] || { echo "esp-sync: no EFI system partition on $disk" >&2; status=1; continue; }
+  done_disk=0
+  for esp in $esps; do
+    [ "$done_disk" = 1 ] && break
+    type=$(blkid -c /dev/null -o value -s TYPE "$esp" 2>/dev/null)
+    id=$(blkid -c /dev/null -o value -s UUID "$esp" 2>/dev/null | tr -d -)
+    if [ -z "$type" ]; then
+      # Unformatted: the only partition --setup may format (same FAT volume
+      # ID, so the UUID= line of /etc/fstab finds /boot/efi on either disk;
+      # only the copy is formatted, a power cut leaves the mounted ESP).
+      if [ "$setup" = 1 ] && [ -n "$srcid" ]; then
+        echo "esp-sync: formatting $esp (FAT, volume ID $srcid)"
+        if mkfs.vfat -F 32 -n EFI -i "$srcid" "$esp" >/dev/null; then
+          udevadm settle 2>/dev/null || true
+          type=vfat id=$srcid
+        else
+          echo "esp-sync: could not format $esp" >&2; status=1; continue
+        fi
+      else
+        echo "esp-sync: $esp is not formatted (run esp-sync --setup)" >&2; status=1; continue
       fi
-      echo "esp-sync: boot entry $new added for $disk"
     fi
+    [ "$type" = vfat ] || { echo "esp-sync: $esp holds a $type filesystem, not touching it" >&2; continue; }
+    if ! mount -t vfat "$esp" "$tmp" 2>/dev/null; then
+      echo "esp-sync: could not mount $esp" >&2; status=1; continue
+    fi
+    kind=$(classify "$tmp")
+    if [ "$kind" = foreign ]; then
+      echo "esp-sync: $esp looks like another system's ESP, not touching it" >&2
+      umount "$tmp"; continue
+    fi
+    if [ "$kind" = empty ] && [ "$setup" = 1 ] && [ -n "$srcid" ] && [ "$id" != "$srcid" ]; then
+      # Pre-formatted empty ESP: reformatting loses nothing and gives it
+      # the shared volume ID. Without --setup it is simply filled.
+      umount "$tmp"
+      echo "esp-sync: reformatting empty $esp (FAT, volume ID $srcid)"
+      if mkfs.vfat -F 32 -n EFI -i "$srcid" "$esp" >/dev/null; then
+        udevadm settle 2>/dev/null || true; id=$srcid
+      else
+        echo "esp-sync: could not format $esp" >&2; status=1; continue
+      fi
+      mount -t vfat "$esp" "$tmp" || { echo "esp-sync: could not mount $esp" >&2; status=1; continue; }
+    fi
+    # FAT keeps neither owners nor permissions, and its times are 2 s precise.
+    if rsync -rt --delete --modify-window=2 /boot/efi/ "$tmp/"; then
+      printf 'StrataOS ESP copy of %s (volume ID %s)\n' "$src" "$srcid" > "$tmp/.strataos-esp" 2>/dev/null || true
+      sync
+      echo "esp-sync: $esp is a copy of $src"
+      done_disk=1
+      if [ "$id" != "$srcid" ]; then
+        echo "esp-sync: warning: $esp has volume ID $id, not $srcid: /boot/efi may not be found by UUID if the other disk dies" >&2
+        [ "$setup" = 1 ] && status=1
+      fi
+    else
+      echo "esp-sync: copy onto $esp failed" >&2; status=1
+    fi
+    umount "$tmp"
+    if [ "$done_disk" = 1 ] && [ "$setup" = 1 ] && [ -n "$loader" ] && command -v efibootmgr >/dev/null; then
+      partuuid=$(lsblk -n -d -o PARTUUID "$esp")
+      if ! efibootmgr -v 2>/dev/null | grep -qi "$partuuid"; then
+        part=$(cat "/sys/class/block/$(basename "$esp")/partition")
+        order=$(efibootmgr | sed -n 's/^BootOrder: //p')
+        new=$(efibootmgr -c -d "$disk" -p "$part" -L "StrataOS (mirror, $(basename "$disk"))" -l "$loader" | sed -n 's/^Boot\([0-9A-Fa-f]\{4\}\)\*\{0,1\} StrataOS (mirror.*/\1/p' | tail -1)
+        # Keep the current first entry first: the copy is the fallback.
+        if [ -n "$new" ] && [ -n "$order" ]; then
+          first=${order%%,*}
+          rest=$(echo "$order" | sed "s/^$first,\{0,1\}//")
+          efibootmgr -o "$(echo "$first,$new,$rest" | sed 's/,$//; s/,,/,/g')" >/dev/null
+        fi
+        if [ -n "$new" ]; then
+          echo "esp-sync: boot entry $new added for $disk"
+        else
+          echo "esp-sync: could not add a UEFI boot entry for $disk" >&2; status=1
+        fi
+      fi
+    fi
+  done
+  if [ "$done_disk" != 1 ]; then
+    echo "esp-sync: no StrataOS ESP could be synchronised on $disk" >&2
+    status=1
   fi
 done
+exit $status

@@ -48,6 +48,7 @@
   "err.local.absolute": "请选择本地文件夹的完整路径。",
   "err.local.appdir": "此文件夹存放应用的设置：请选择其他文件夹。",
   "err.local.notdir": "此路径是文件，不是文件夹。",
+  "err.local.symlink": "此文件夹是符号链接：请选择真实文件夹。",
   "err.local.overlap": "此文件夹与已同步的文件夹重叠：{0}",
   "err.notpaired": "请先将此电脑与 NAS 配对。",
   "err.remote.choose": "请选择 NAS 上的文件夹。",

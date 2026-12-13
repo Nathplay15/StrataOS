@@ -75,9 +75,12 @@ if [ -n "${ISO_TEST_SSH_KEY:-}" ] || [ -n "${ISO_TEST_BOOTARGS:-}" ] || [ -n "${
   case "$OUT" in *-test.iso) ;; *) OUT=${OUT%.iso}-test.iso ;; esac
 fi
 if [ -n "${ISO_TEST_SSH_KEY:-}" ]; then
-  # One ssh- line only: the key lands in a preseed line, no injection.
-  key=$(grep -m1 '^ssh-' "$ISO_TEST_SSH_KEY" 2>/dev/null || true)
-  [ -n "$key" ] || { echo "ISO_TEST_SSH_KEY holds no ssh- public key line"; exit 1; }
+  # One public key line only, and only "<type> <base64>": the comment is
+  # dropped, so nothing from the file (quotes, |, &, ;) can reach the
+  # preseed line or the sed replacement. All key types are accepted,
+  # including ecdsa and FIDO (sk-) keys.
+  key=$(awk '$1 ~ /^(ssh|ecdsa|sk-ssh|sk-ecdsa)-[a-z0-9@.-]+$/ && $2 ~ /^[A-Za-z0-9+\/=]+$/ {print $1, $2; exit}' "$ISO_TEST_SSH_KEY" 2>/dev/null || true)
+  [ -n "$key" ] || { echo "ISO_TEST_SSH_KEY holds no valid public key line"; exit 1; }
   for f in "$STAGE"/strata/preseed*.cfg; do
     sed -i "s|in-target bash /root/strataos/install.sh|mkdir -p /target/root/.ssh; echo '$key' > /target/root/.ssh/authorized_keys; &|" "$f"
   done

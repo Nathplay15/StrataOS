@@ -3,7 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, ArrowDownToLine, Check, ExternalLink, Library, RefreshCw, ShieldAlert, Trash2, Users } from "lucide-react";
 import { api } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
-import type { AppVar } from "../../lib/types";
+import type { AppExposure, AppVar, ExposureMeta } from "../../lib/types";
+import { ExposureBadge, ExposureButton, exposureUrl } from "./Exposure";
 import { Badge, Button, Card, Checkbox, ErrorBox, Field, Health, Input, Modal, Notice, Spinner, useUI } from "../../components/ui";
 import { AppPathField, confirmSystemDisk, NoVolumeNotice, useAppPlaces } from "./appPaths";
 import { srv, tr } from "../../lib/i18n";
@@ -95,6 +96,9 @@ export interface CommunityInstalled {
   latest?: string;
   update: boolean;
   port?: string;
+  /** HTTPS domain already published for this stack; absent = plain HTTP port. */
+  url?: string;
+  exposure?: AppExposure;
   orphaned?: boolean;
 }
 
@@ -102,6 +106,7 @@ interface CommunityData {
   sources: CatalogSource[];
   apps: CommunityApp[];
   installed: CommunityInstalled[];
+  exposureMeta?: ExposureMeta;
 }
 
 interface Mount { service: string; source: string; target: string; readOnly?: boolean }
@@ -327,14 +332,15 @@ export function CommunityCards({ data, filter, mineOnly, onInstall, onUpdate, on
           <Icon name={i.name} icon={i.icon} />
           <div className="min-w-0">
             <div className="font-semibold">{i.name} <span className="text-[12px] font-normal text-muted">{i.version}</span></div>
-            <span className="flex flex-wrap items-center gap-1.5"><CommunityBadge />{i.status && <Health value={i.status} />}</span>
+            <span className="flex flex-wrap items-center gap-1.5"><CommunityBadge />{i.status && <Health value={i.status} />}<ExposureBadge exposure={i.exposure} /></span>
             <p className="mt-2 text-[12.5px] text-muted">{i.orphaned ? tr("Its catalog no longer lists it: no updates.") : tr("From {0} (stack {1})", i.sourceName, i.stack)}</p>
           </div>
         </div>
         <div className="flex items-center justify-end gap-2 border-t border-line bg-panel-2/50 px-4 py-2.5">
           {i.update ? <Button size="sm" variant="primary" className="mr-auto" icon={<ArrowDownToLine size={13} />} onClick={() => onUpdate(i)}>{tr("Update to {0}", i.latest ?? "")}</Button>
             : <span className="mr-auto flex items-center gap-1 text-ok text-[12.5px]"><Check size={14} /> {" "}{tr("Installed")}</span>}
-          {i.port && <a href={`http://${host}:${i.port}`} target="_blank" rel="noreferrer"><Button size="sm" icon={<ExternalLink size={13} />}>{tr("Open")}</Button></a>}
+          {(i.exposure?.url || i.port) && <a href={exposureUrl(i.exposure, host, i.port)} target="_blank" rel="noreferrer"><Button size="sm" icon={<ExternalLink size={13} />}>{tr("Open")}</Button></a>}
+          {i.port && <ExposureButton stack={i.stack} name={i.name} exposure={i.exposure} meta={data.exposureMeta} />}
           <Button size="sm" variant="ghost" className="text-danger" icon={<Trash2 size={14} />} title={tr("Uninstall")} onClick={() => onRemove(i.stack, i.name)} />
         </div>
       </Card>

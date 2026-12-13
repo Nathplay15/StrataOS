@@ -21,6 +21,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"strataos/internal/store"
 	"strataos/internal/sys"
@@ -151,23 +152,95 @@ var certRe = regexp.MustCompile(`^[0-9a-f]{64}$`)
 // ValidMember checks one member entry of a list received from another NAS:
 // the fields land in the local state (and peers in the keepalived file), so
 // every field is format-checked — no injection, no arbitrary entries.
+var validRoles = map[string]bool{"mon": true, "mgr": true, "mds": true, "osd": true}
+
 func ValidMember(m store.ClusterMember) error {
 	if !idRe.MatchString(m.ID) {
 		return fmt.Errorf("invalid member ID %q", m.ID)
 	}
-	if err := ValidName(m.Name); err != nil {
+	// Name is the Ceph daemon name, not a display name.
+	if err := ValidDaemonName(m.Name); err != nil {
 		return err
 	}
 	if err := ValidHost(m.Host); err != nil {
 		return err
 	}
-	if m.Addr != "" && ValidHost(m.Addr) != nil {
-		return fmt.Errorf("invalid member address %q", m.Addr)
+	for _, a := range []string{m.Addr, m.PrivAddr} {
+		if a != "" && net.ParseIP(a) == nil {
+			return fmt.Errorf("invalid member address %q", a)
+		}
+	}
+	seen := map[string]bool{}
+	for _, r := range m.Roles {
+		if !validRoles[r] || seen[r] {
+			return fmt.Errorf("invalid role %q of %s", r, m.Name)
+		}
+		seen[r] = true
 	}
 	if !certRe.MatchString(m.Cert) {
 		return fmt.Errorf("invalid certificate fingerprint of %s", m.Name)
 	}
 	return nil
+}
+
+// ValidMemberList checks a whole list: every member, unique IDs, names,
+// hosts and certificates.
+func ValidMemberList(ms []store.ClusterMember) error {
+	if len(ms) == 0 || len(ms) > 32 {
+		return fmt.Errorf("invalid member list")
+	}
+	seen := map[string]bool{}
+	for _, m := range ms {
+		if err := ValidMember(m); err != nil {
+			return err
+		}
+		for _, k := range []string{"id:" + m.ID, "name:" + m.Name, "host:" + strings.ToLower(m.Host), "cert:" + m.Cert} {
+			if seen[k] {
+				return fmt.Errorf("duplicate member %s", m.Name)
+			}
+			seen[k] = true
+		}
+	}
+	return nil
+}
+
+// ValidToken checks a shared token: 64 lowercase hex chars.
+func ValidToken(t string) bool {
+	if len(t) != 64 || t != strings.ToLower(t) {
+		return false
+	}
+	_, err := hex.DecodeString(t)
+	return err == nil
+}
+
+// SenderMember returns the member whose address matches the TCP sender,
+// comparing parsed IPs and resolving DNS names (multi-homing, IPv6 forms).
+func SenderMember(ctx context.Context, sender string, ms []store.ClusterMember) (store.ClusterMember, bool) {
+	sip := net.ParseIP(sender)
+	for _, m := range ms {
+		for _, a := range []string{m.Host, m.Addr, m.PrivAddr} {
+			if a == "" {
+				continue
+			}
+			if ip := net.ParseIP(a); ip != nil {
+				if sip != nil && ip.Equal(sip) {
+					return m, true
+				}
+				continue
+			}
+			rctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+			ips, err := net.DefaultResolver.LookupIP(rctx, "ip", a)
+			cancel()
+			if err == nil && sip != nil {
+				for _, ip := range ips {
+					if ip.Equal(sip) {
+						return m, true
+					}
+				}
+			}
+		}
+	}
+	return store.ClusterMember{}, false
 }
 
 // Member returns the member with this ID.
@@ -192,8 +265,18 @@ func Others(c store.Cluster) []store.ClusterMember {
 }
 
 // TokenOK compares a presented token with the cluster's in constant time.
-func TokenOK(c store.Cluster, presented string) bool {
-	return c.ID != "" && len(c.Token) == 64 && subtle.ConstantTimeCompare([]byte(presented), []byte(c.Token)) == 1
+// repair=true also accepts the just-replaced token inside its short window:
+// only the rotation/membership endpoints pass it, so a partial rotation can
+// be finished by a remaining member without reopening the data endpoints.
+func TokenOK(c store.Cluster, presented string, repair ...bool) bool {
+	if c.ID == "" || !ValidToken(presented) {
+		return false
+	}
+	if ValidToken(c.Token) && subtle.ConstantTimeCompare([]byte(presented), []byte(c.Token)) == 1 {
+		return true
+	}
+	return len(repair) > 0 && repair[0] && ValidToken(c.PrevToken) && time.Now().Before(c.PrevUntil) &&
+		subtle.ConstantTimeCompare([]byte(presented), []byte(c.PrevToken)) == 1
 }
 
 // Peer calls another member's cluster API over HTTPS, pinning its certificate.

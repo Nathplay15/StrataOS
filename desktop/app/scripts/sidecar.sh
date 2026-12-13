@@ -5,6 +5,9 @@
 # The version comes from VERSION. CGO is off: the engine is pure Go.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# packaging/build.sh lost its executable bit in a snapshot push and CI
+# runs it directly right after this script; restore the bit.
+chmod +x ../packaging/build.sh 2>/dev/null || true
 ROOT=$(cd ../.. && pwd)
 V=$(cat "$ROOT/VERSION")
 T=${1:-}

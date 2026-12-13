@@ -43,6 +43,7 @@ func testSource() Source {
 			ACMEToken: "ACME-TOK", AssistantKey: "AIKEY", WebhookURL: "https://hooks.example/HOOKSECRET", NtfyURL: "https://ntfy.example/NTFYTOPIC", OSApiKey: "OSKEY", OSPass: "OSPASS",
 			AssistantProviders: []store.AssistantProvider{{ID: "p1", Name: "Local", Kind: "endpoint", Key: "PROVKEY", ChatGPTAccess: "CGACCESS", ChatGPTRefresh: "CGREFRESH"}}},
 		Network:      &network.Config{WiFi: []network.WiFi{{Name: "wlan0", SSID: "Home", PSK: "WIFIPSK"}}, AP: &network.AP{Enabled: true, Iface: "wlan0", SSID: "StrataOS", PSK: "APPSK"}},
+		Remote:       store.Remote{Tunnel: store.CloudflareTunnel{Enabled: true, Token: "TUNNELTOK", TunnelID: "tid"}},
 		ConfigBackup: store.ConfigBackup{Enabled: true, Folder: "/srv/strata/main/cfg", Keep: 7, Secrets: true, Passphrase: "auto-passphrase", LastResult: "OK"},
 	}
 	return Source{
@@ -81,7 +82,7 @@ func export(t *testing.T, pass string) []byte {
 
 func TestPlainExportHasNoSecretsNorRuntime(t *testing.T) {
 	b := string(export(t, ""))
-	for _, s := range []string{"smtp-pass", "repo-pass", "SK", "CS", "SRVPRIV", "PEERPRIV", "LINKPRIV", "LINKPSK", "CLIPRIV", "PSK", "DDTOK", "s3cret", "adminhash", "aliceshadow", "NTHASH", "TOTPKEY", "auto-passphrase", "secret event", "1.2.3.4", `"bob"`, "203.0.113.10", "203.0.113.11", `"status"`, "ACME-TOK", "AIKEY", "HOOKSECRET", "NTFYTOPIC", "OSKEY", "OSPASS", "PROVKEY", "CGACCESS", "CGREFRESH", "RSYNCPASS", "SSHPASS", "WIFIPSK", "APPSK"} {
+	for _, s := range []string{"smtp-pass", "repo-pass", "SK", "CS", "SRVPRIV", "PEERPRIV", "LINKPRIV", "LINKPSK", "CLIPRIV", "PSK", "DDTOK", "s3cret", "adminhash", "aliceshadow", "NTHASH", "TOTPKEY", "auto-passphrase", "secret event", "1.2.3.4", `"bob"`, "203.0.113.10", "203.0.113.11", `"status"`, "ACME-TOK", "AIKEY", "HOOKSECRET", "NTFYTOPIC", "OSKEY", "OSPASS", "PROVKEY", "CGACCESS", "CGREFRESH", "RSYNCPASS", "SSHPASS", "WIFIPSK", "APPSK", "TUNNELTOK"} {
 		if strings.Contains(b, s) {
 			t.Errorf("plain export contains %q", s)
 		}
@@ -343,7 +344,7 @@ func TestNoPlainSecretsAnywhere(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, s := range []string{"ACME-TOK", "AIKEY", "HOOKSECRET", "NTFYTOPIC", "OSKEY", "OSPASS", "PROVKEY", "CGACCESS", "CGREFRESH", "RSYNCPASS", "SSHPASS", "WIFIPSK", "APPSK"} {
+	for _, s := range []string{"ACME-TOK", "AIKEY", "HOOKSECRET", "NTFYTOPIC", "OSKEY", "OSPASS", "PROVKEY", "CGACCESS", "CGREFRESH", "RSYNCPASS", "SSHPASS", "WIFIPSK", "APPSK", "TUNNELTOK"} {
 		if strings.Contains(string(b), s) {
 			t.Errorf("readable export contains %q", s)
 		}

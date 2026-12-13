@@ -2,7 +2,7 @@
 // the deletion brake, conflicts and skipped items, adding and changing them
 // (end-to-end encrypted folders included).
 import { useState } from "react";
-import { open, save } from "@tauri-apps/plugin-dialog";
+import { open } from "@tauri-apps/plugin-dialog";
 import { invoke } from "@tauri-apps/api/core";
 import { AlertTriangle, ArrowLeftRight, FolderOpen, FolderPlus, KeyRound, Lock, Pause, Play, RefreshCw, Trash2 } from "lucide-react";
 import { Badge, Button, Card, Empty, ErrorBox, Field, Input, Modal, Notice, Progress, Switch, useUI } from "@nas/components/ui";
@@ -136,7 +136,7 @@ export function RecoveryModal({ keyText, folder, onClose }: { keyText: string; f
   return (
     <Modal open onClose={onClose} title={tk("folders.recovery")} footer={<>
       <Button onClick={async () => {
-        const dest = await save({ defaultPath: "strataos-recovery-key.txt" });
+        const dest = await invoke<string | null>("pick_save", { defaultPath: "strataos-recovery-key.txt" });
         if (dest) {
           try {
             await invoke("save_text", { path: dest, text: `${tk("folders.recoverytext", folder)}\n\n${keyText}\n` });

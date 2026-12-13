@@ -316,6 +316,14 @@ func (c *Cache) Image(ctx context.Context, f *os.File, abs string, info fs.FileI
 	return p, ctype, err
 }
 
+// ffmpegArgs converts the picture on stdin (fd:) to out. The file is
+// untrusted: the whitelist allows only the fd input and the file output,
+// so a crafted container cannot make ffmpeg open a URL, a pipe or a device.
+func ffmpegArgs(out string, px int) []string {
+	return []string{"-nostdin", "-hide_banner", "-loglevel", "error", "-protocol_whitelist", "fd,file", "-i", "fd:", "-frames:v", "1",
+		"-vf", fmt.Sprintf("scale='min(%d,iw)':'min(%d,ih)':force_original_aspect_ratio=decrease", px, px), "-y", out}
+}
+
 func convertImage(ctx context.Context, step string, f *os.File, work, ext, out string, px, uid, gid int) error {
 	size := fmt.Sprintf("%dx%d>", px, px)
 	q := "[Q=85,strip]"
@@ -345,8 +353,7 @@ func convertImage(ctx context.Context, step string, f *os.File, work, ext, out s
 		}
 		return run(ctx, work, nil, io.Discard, "vipsthumbnail", in, "--size", size, "-o", out+q)
 	case "ffmpeg":
-		return run(ctx, work, f, io.Discard, "ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-i", "fd:", "-frames:v", "1",
-			"-vf", fmt.Sprintf("scale='min(%d,iw)':'min(%d,ih)':force_original_aspect_ratio=decrease", px, px), "-y", out)
+		return run(ctx, work, f, io.Discard, "ffmpeg", ffmpegArgs(out, px)...)
 	}
 	return errors.New("unknown converter")
 }

@@ -394,7 +394,21 @@ func (s *Server) dockerRoutes() {
 				linked[a.ID] = l
 			}
 		}
-		return map[string]any{"apps": apps, "installed": installed, "ports": ports, "linked": linked, "custom": customApps(stacks), "dataRoot": root}, nil
+		// urls: the HTTPS domain of the apps that already have one published
+		// (by stack), so clients open those over HTTPS instead of the plain
+		// HTTP port. Empty for every other app: nothing new is exposed.
+		// exposure: the per-app exposure choice (local by default), with
+		// its status; clients prefer it and never fall back silently.
+		custom := customApps(stacks)
+		exposureStacks := make([]string, 0, len(installed)+len(custom))
+		for _, stack := range installed {
+			exposureStacks = append(exposureStacks, stack)
+		}
+		for _, c := range custom {
+			exposureStacks = append(exposureStacks, c.Stack)
+		}
+		exposure, exposureMeta := s.appExposures(r, exposureStacks)
+		return map[string]any{"apps": apps, "installed": installed, "ports": ports, "urls": s.appHTTPSURLs(), "exposure": exposure, "exposureMeta": exposureMeta, "linked": linked, "custom": custom, "dataRoot": root}, nil
 	})
 	s.admin("POST /api/apps/{id}/install", func(r *http.Request) (any, error) {
 		if err := s.requireDocker(); err != nil {

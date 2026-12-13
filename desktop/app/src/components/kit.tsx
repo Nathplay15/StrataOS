@@ -2,9 +2,8 @@
 // components (@nas/components/ui).
 import { useState, type ReactNode } from "react";
 import { ExternalLink } from "lucide-react";
-import { save } from "@tauri-apps/plugin-dialog";
+import { invoke } from "@tauri-apps/api/core";
 import { Button, PageHeader } from "@nas/components/ui";
-import { agent } from "../lib/agent";
 import { currentAccount } from "../lib/nasapi";
 import { openWeb } from "../lib/shell";
 import { useApp } from "../lib/state";
@@ -37,10 +36,9 @@ export function WebButton({ path, label, title, variant = "secondary", size = "m
 
 /** Asks where to save a NAS file (a folder: as a ZIP) and downloads it in the background. */
 export async function downloadToComputer(path: string, name: string, dir: boolean, size?: number) {
-  const dest = await save({ defaultPath: dir ? `${name}.zip` : name, title: t("Download") });
-  if (!dest) return false;
-  await agent.post(`/v1/accounts/${encodeURIComponent(currentAccount())}/download`, { path, dest, size: size ?? 0 });
-  return true;
+  // The shell opens the save dialog and asks the agent to write there: the
+  // destination never comes from this window.
+  return invoke<boolean>("download_to_computer", { account: currentAccount(), path, name, dir, size: size ?? 0 });
 }
 
 /** A section title inside a page. */

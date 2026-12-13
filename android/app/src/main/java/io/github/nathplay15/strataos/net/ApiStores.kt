@@ -32,7 +32,9 @@ import java.security.SecureRandom
 )
 @Serializable data class CommunityInstalled(
     val stack: String = "", val source: String = "", val sourceName: String = "", val app: String = "", val name: String = "", val version: String = "",
-    val icon: String = "", val status: String = "", val latest: String = "", val update: Boolean = false, val port: String = "", val orphaned: Boolean = false,
+    val icon: String = "", val status: String = "", val latest: String = "", val update: Boolean = false, val port: String = "",
+    // HTTPS domain already published for this stack; empty keeps the HTTP port.
+    val url: String = "", val exposure: AppExposure? = null, val orphaned: Boolean = false,
 )
 @Serializable data class CommunityData(val sources: List<CatalogSource> = emptyList(), val apps: List<CommunityApp> = emptyList(), val installed: List<CommunityInstalled> = emptyList())
 

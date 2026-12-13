@@ -423,9 +423,19 @@ func (a *App) AddPair(local, remote string, opt PairOptions) (engine.Pair, error
 		return engine.Pair{}, errors.New(a.T("err.local.absolute"))
 	}
 	local = filepath.Clean(local)
+	// A link as the sync root would sync whatever it points at, and a
+	// linked parent can hide the settings folder: refuse both, on the
+	// resolved path, before creating anything.
+	if IsSymlink(local) {
+		return engine.Pair{}, errors.New(a.T("err.local.symlink"))
+	}
 	remote = strings.TrimRight(strings.TrimSpace(remote), "/")
 	if !strings.HasPrefix(remote, "/") {
 		return engine.Pair{}, errors.New(a.T("err.remote.choose"))
+	}
+	resolved, storeDir := ResolvePath(local), ResolvePath(a.Store.Dir)
+	if PathInside(storeDir, resolved) || PathInside(resolved, storeDir) {
+		return engine.Pair{}, errors.New(a.T("err.local.appdir"))
 	}
 	if st, err := os.Stat(local); err == nil && !st.IsDir() {
 		return engine.Pair{}, errors.New(a.T("err.local.notdir"))
@@ -433,14 +443,13 @@ func (a *App) AddPair(local, remote string, opt PairOptions) (engine.Pair, error
 		if err := os.MkdirAll(local, 0o755); err != nil {
 			return engine.Pair{}, err
 		}
+		// Re-check after creation: a parent swapped for a link meanwhile
+		// must not land the root in the settings folder.
+		if IsSymlink(local) || PathInside(ResolvePath(local), storeDir) || PathInside(storeDir, ResolvePath(local)) {
+			return engine.Pair{}, errors.New(a.T("err.local.appdir"))
+		}
 	}
-	inside := func(a, b string) bool { // a inside b, or the same
-		rel, err := filepath.Rel(b, a)
-		return err == nil && (rel == "." || !strings.HasPrefix(rel, ".."))
-	}
-	if inside(a.Store.Dir, local) || inside(local, a.Store.Dir) {
-		return engine.Pair{}, errors.New(a.T("err.local.appdir"))
-	}
+	inside := func(a, b string) bool { return PathInside(ResolvePath(a), ResolvePath(b)) }
 	p := engine.Pair{ID: config.NewID(), Local: local, Remote: remote}
 	var key *config.E2EKey
 	if c := a.Client(); c != nil {

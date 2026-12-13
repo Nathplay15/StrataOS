@@ -456,15 +456,21 @@ func (a *Agent) drop(x *account) {
 	_ = os.RemoveAll(x.app.Store.Dir)
 }
 
-// checkLocal refuses a local folder inside the folder of the agent (the
-// app checks its own account folder only).
+// checkLocal refuses a local folder that is, contains, or is inside the
+// folder of the agent (device token, E2E keys), on resolved paths: a
+// symbolic link, or a linked parent, must not smuggle the settings folder
+// into a sync root, a backup or an on-demand root. The app checks its own
+// account folder the same way (AddPair).
 func (a *Agent) checkLocal(local string) error {
 	l := strings.TrimSpace(local)
 	if !filepath.IsAbs(l) {
 		return nil // the app explains
 	}
-	rel, err := filepath.Rel(filepath.Clean(a.Root), filepath.Clean(l))
-	if err == nil && (rel == "." || !strings.HasPrefix(rel, "..")) {
+	if app.IsSymlink(l) {
+		return errors.New(a.T("err.local.symlink"))
+	}
+	resolved, root := app.ResolvePath(l), app.ResolvePath(a.Root)
+	if app.PathInside(resolved, root) || app.PathInside(root, resolved) {
 		return errors.New(a.T("err.local.appdir"))
 	}
 	return nil

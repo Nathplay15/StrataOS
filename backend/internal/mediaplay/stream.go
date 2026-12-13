@@ -28,6 +28,23 @@ func Installed() bool { return sys.Has("ffmpeg") && sys.Has("ffprobe") }
 // ErrBusy: every transcoding slot is taken.
 var ErrBusy = errors.New("too many videos are being converted at the same time, try again later")
 
+// withWhitelist inserts the protocol whitelist before the input: the
+// file is untrusted, so ffmpeg/ffprobe may only use the fd: input (and
+// the pipe: output) — a crafted container or playlist cannot make them
+// open a URL, a local file or a device.
+func withWhitelist(args []string) []string {
+	out := make([]string, 0, len(args)+2)
+	for i, a := range args {
+		if a == "-i" {
+			out = append(out, "-protocol_whitelist", "fd,pipe")
+			out = append(out, args[i:]...)
+			return out
+		}
+		out = append(out, a)
+	}
+	return append(out, "-protocol_whitelist", "fd,pipe")
+}
+
 // command runs a sandboxed ffmpeg/ffprobe reading f as its stdin (the fd:
 // protocol keeps it seekable): the unprivileged process never opens the
 // path, so it reads exactly the file the caller checked.
@@ -35,7 +52,7 @@ func command(ctx context.Context, f *os.File, name string, args ...string) (*exe
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
 		return nil, err
 	}
-	cmd := exec.CommandContext(ctx, name, args...)
+	cmd := exec.CommandContext(ctx, name, withWhitelist(args)...)
 	cmd.Stdin = f
 	cmd.Dir = "/"
 	cmd.Env = []string{"PATH=/usr/bin:/bin", "LC_ALL=C"}

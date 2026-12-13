@@ -154,8 +154,10 @@ func TestWriteConfUsesProxy(t *testing.T) {
 	if !strings.Contains(string(b), "all-proxy=http://strata:") || !strings.Contains(string(b), "@127.0.0.1:6899") {
 		t.Fatalf("conf missing authenticated all-proxy:\n%s", b)
 	}
-	if !strings.Contains(string(b), "bt-enable-lpd=false") {
-		t.Fatalf("conf missing bt-enable-lpd=false:\n%s", b)
+	for _, want := range []string{"enable-dht=false", "enable-dht6=false", "bt-enable-lpd=false"} {
+		if !strings.Contains(string(b), want) {
+			t.Errorf("conf missing %s:\n%s", want, b)
+		}
 	}
 }
 

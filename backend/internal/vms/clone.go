@@ -197,18 +197,9 @@ func rewriteClone(doc string, o cloneOpts) (string, error) {
 		}
 		return false
 	})
-	// Graphics: normalised to the StrataOS console — VNC on a unix socket
-	// in the root-only directory, never a TCP listen (0.0.0.0 included).
-	for _, g := range devs.children("graphics") {
-		g.setAttr("type", "vnc")
-		g.delAttr("listen")
-		g.delAttr("port")
-		g.delAttr("autoport")
-		g.delAttr("passwd")
-		g.delAttr("websocket")
-		g.remove(func(c *node) bool { return c.name == "listen" || c.name == "channel" })
-		g.setAttr("socket", VNCSockDir+"/"+o.Name+".vnc")
-	}
+	// The copy gets its own console socket: the source's graphics (its
+	// socket, a legacy TCP port, SPICE…) never carry over.
+	sanitizeVNCGraphics(devs, o.Name)
 	// Runtime paths (guest agent socket) and files of the source folder (console log).
 	root.walk(func(n *node) {
 		if n.name == "channel" {

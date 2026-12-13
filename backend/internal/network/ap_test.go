@@ -80,18 +80,57 @@ func TestAPConfRender(t *testing.T) {
 }
 
 func TestAPNFT(t *testing.T) {
-	guest := apNFT(true, true)
-	for _, want := range []string{"table inet strata_ap", "10.99.0.0/24", "ip saddr @ap4 masquerade", "ip daddr @ap4 accept", "tcp dport { 53, 80, 7070, 7443 }", "drop"} {
+	// Guest with portal: isolated by interface (v4 and v6), input chain
+	// before the NAS firewall, DHCP/DNS/ND and the portal ports only.
+	guest := apNFT([]apIface{{name: "wlan0", guest: true, portal: true}})
+	for _, want := range []string{
+		"table inet strata_ap", "10.99.0.0/24", "ip saddr @ap4 masquerade",
+		"chain input {\n\t\ttype filter hook input priority filter; policy accept;",
+		"iifname \"wlan0\" ct state established,related accept",
+		"iifname \"wlan0\" udp sport 68 udp dport 67 accept",
+		"iifname \"wlan0\" udp sport 546 udp dport 547 accept",
+		"iifname \"wlan0\" udp dport 53 accept",
+		"iifname \"wlan0\" tcp dport 53 accept",
+		"iifname \"wlan0\" icmpv6 type { nd-router-solicit, nd-neighbor-solicit, nd-neighbor-advert } accept",
+		"iifname \"wlan0\" tcp dport { 80, 7443 } accept",
+		"iifname \"wlan0\" drop",
+		"chain fwd {\n\t\ttype filter hook forward priority filter; policy accept;",
+		"iifname \"wlan0\" ct state established,related accept",
+		"iifname \"wlan0\" ip daddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16 } drop",
+		"iifname \"wlan0\" ip6 daddr { fc00::/7, fe80::/10, ::1/128 } drop",
+		"oifname \"wlan0\" ct state established,related accept",
+		"oifname \"wlan0\" drop",
+	} {
 		if !strings.Contains(guest, want) {
 			t.Errorf("guest nft missing %q:\n%s", want, guest)
 		}
 	}
-	open := apNFT(false, false)
-	if strings.Contains(open, "drop") {
+	for _, bad := range []string{"7070", "tcp dport 22", "ip saddr @ap4 ip6", "ip saddr @ap4 ip daddr"} {
+		if strings.Contains(guest, bad) {
+			t.Errorf("guest nft must not contain %q:\n%s", bad, guest)
+		}
+	}
+	// The input drop comes after the portal accept.
+	if i, j := strings.Index(guest, "tcp dport { 80, 7443 } accept"), strings.Index(guest, "iifname \"wlan0\" drop"); i < 0 || j < i {
+		t.Errorf("portal accept must come before the input drop:\n%s", guest)
+	}
+	// Guest without portal: no web port at all, still isolated.
+	noPortal := apNFT([]apIface{{name: "wlan0", guest: true}})
+	if strings.Contains(noPortal, "{ 80, 7443 }") || !strings.Contains(noPortal, "iifname \"wlan0\" drop") {
+		t.Errorf("guest without portal:\n%s", noPortal)
+	}
+	// Non-guest: NAT only, no isolation chains.
+	open := apNFT([]apIface{{name: "wlan0"}})
+	if strings.Contains(open, "drop") || strings.Contains(open, "chain input") || strings.Contains(open, "chain fwd") || strings.Contains(open, "iifname") {
 		t.Errorf("non-guest AP must not isolate:\n%s", open)
 	}
 	if !strings.Contains(open, "masquerade") {
 		t.Errorf("NAT missing:\n%s", open)
+	}
+	// Mixed interfaces: only the guest one is isolated.
+	mixed := apNFT([]apIface{{name: "wlan0", guest: true}, {name: "wlan1", portal: true}})
+	if !strings.Contains(mixed, "iifname \"wlan0\" drop") || strings.Contains(mixed, "wlan1") || strings.Contains(mixed, "{ 80, 7443 }") {
+		t.Errorf("mixed AP interfaces:\n%s", mixed)
 	}
 }
 
