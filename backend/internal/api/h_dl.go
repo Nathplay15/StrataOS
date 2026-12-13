@@ -4,13 +4,18 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
+	"log/slog"
+	"net"
 	"net/http"
+	"net/netip"
+	"net/url"
 	"path"
 	"regexp"
 	"strings"
 	"time"
 
 	"strataos/internal/dl"
+	"strataos/internal/netguard"
 	"strataos/internal/store"
 )
 
@@ -46,6 +51,12 @@ func (s *Server) dlDefaultDir(r *http.Request) (string, error) {
 }
 
 func (s *Server) dlRoutes() {
+	// The validating proxy the download manager and yt-dlp send ALL their
+	// HTTP(S) traffic through (all-proxy): internal addresses are refused at
+	// connect time, redirects and DNS rebinding included (SSRF).
+	if err := dl.ServeProxy(); err != nil {
+		slog.Warn("download proxy not started: downloads stay refused (fail closed)", "err", err)
+	}
 	// The whole state of the queue, for the Downloads page.
 	s.user("GET /api/downloads", func(r *http.Request) (any, error) {
 		out := map[string]any{"installed": dl.Installed(), "running": false, "stats": nil, "active": []dl.Status{}, "waiting": []dl.Status{}, "stopped": []dl.Status{}}
@@ -63,13 +74,13 @@ func (s *Server) dlRoutes() {
 			out["stats"] = st
 		}
 		if a, err := dl.Active(ctx); err == nil {
-			out["active"] = a
+			out["active"] = s.dlMine(r, a)
 		}
 		if w, err := dl.Waiting(ctx, 0, 100); err == nil {
-			out["waiting"] = w
+			out["waiting"] = s.dlMine(r, w)
 		}
 		if st, err := dl.Stopped(ctx, 0, 50); err == nil {
-			out["stopped"] = st
+			out["stopped"] = s.dlMine(r, st)
 		}
 		return out, nil
 	})
@@ -95,6 +106,13 @@ func (s *Server) dlRoutes() {
 		}
 		if len(req.URIs) > 20 {
 			return nil, badRequest("20 addresses at most per request")
+		}
+		// SSRF gate: http(s) or magnet only, and every address the name
+		// resolves to must be public (the proxy re-checks at connect time).
+		for _, u := range req.URIs {
+			if err := validDLURI(r.Context(), u); err != nil {
+				return nil, badRequest(err.Error())
+			}
 		}
 		if req.Out != "" && (strings.ContainsAny(req.Out, "/\\\x00") || strings.Contains(req.Out, "..")) {
 			return nil, badRequest("invalid file name")
@@ -129,6 +147,7 @@ func (s *Server) dlRoutes() {
 			if err != nil {
 				return nil, err
 			}
+			s.dlSetOwner(gid, userOf(r))
 			s.audit(r, "downloads", "Torrent added ("+gid+") into "+dir)
 			return map[string]any{"gid": gid, "added": 1}, nil
 		}
@@ -150,38 +169,69 @@ func (s *Server) dlRoutes() {
 			if err != nil {
 				return nil, err
 			}
+			s.dlSetOwner(gid, userOf(r))
 			gids = append(gids, gid)
 		}
 		s.audit(r, "downloads", fmt.Sprintf("%d download(s) added into %s", len(gids), dir))
 		return map[string]any{"gid": gids[0], "added": len(gids)}, nil
 	})
 
-	// Pause, resume or remove one download.
+	// Pause, resume or remove one download: its owner (or an administrator) only.
 	s.user("POST /api/downloads/{gid}/pause", func(r *http.Request) (any, error) {
-		if err := dl.Pause(r.Context(), r.PathValue("gid")); err != nil {
+		gid := r.PathValue("gid")
+		if !s.dlCanTouch(r, gid) {
+			return nil, errForbidden
+		}
+		if err := dl.Pause(r.Context(), gid); err != nil {
 			return nil, err
 		}
 		return map[string]any{"ok": true}, nil
 	})
 	s.user("POST /api/downloads/{gid}/unpause", func(r *http.Request) (any, error) {
-		if err := dl.Unpause(r.Context(), r.PathValue("gid")); err != nil {
+		gid := r.PathValue("gid")
+		if !s.dlCanTouch(r, gid) {
+			return nil, errForbidden
+		}
+		if err := dl.Unpause(r.Context(), gid); err != nil {
 			return nil, err
 		}
 		return map[string]any{"ok": true}, nil
 	})
 	s.user("POST /api/downloads/{gid}/remove", func(r *http.Request) (any, error) {
+		gid := r.PathValue("gid")
+		if !s.dlCanTouch(r, gid) {
+			return nil, errForbidden
+		}
 		force := r.URL.Query().Get("force") == "1"
-		if err := dl.Remove(r.Context(), r.PathValue("gid"), force); err != nil {
+		if err := dl.Remove(r.Context(), gid, force); err != nil {
 			return nil, err
 		}
+		s.dlForgetOwner(gid)
 		return map[string]any{"ok": true}, nil
 	})
-	// Purge the finished/error list.
+	// Purge the finished/error list: an administrator purges it all, a user
+	// only their own entries.
 	s.user("POST /api/downloads/purge", func(r *http.Request) (any, error) {
-		if err := dl.Purge(r.Context()); err != nil {
+		if isAdmin(r) {
+			if err := dl.Purge(r.Context()); err != nil {
+				return nil, err
+			}
+			return map[string]any{"ok": true}, nil
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+		defer cancel()
+		stopped, err := dl.Stopped(ctx, 0, 200)
+		if err != nil {
 			return nil, err
 		}
-		return map[string]any{"ok": true}, nil
+		n := 0
+		for _, x := range s.dlMine(r, stopped) {
+			if err := dl.RemoveResult(ctx, x.GID); err == nil {
+				s.dlForgetOwner(x.GID)
+				n++
+			}
+		}
+		return map[string]any{"ok": true, "purged": n}, nil
 	})
 
 	// Settings: administrators only (the folder, the limits, the feeds).
@@ -266,6 +316,11 @@ func validateDLSettings(s *Server, set *store.DLSettings) error {
 		if !dlFeedURLRe.MatchString(f.URL) {
 			return badRequest("feed address must be an http(s) address")
 		}
+		// The feed address itself is admin-chosen (a LAN server is allowed),
+		// but never the NAS, loopback or link-local.
+		if u, perr := url.Parse(f.URL); perr != nil || netguard.CheckURLLAN(u, false, true) != nil {
+			return badRequest("invalid address")
+		}
 		if f.Filter != "" {
 			if _, err := regexp.Compile(f.Filter); err != nil {
 				return badRequest("invalid filter for feed " + f.URL + ": " + err.Error())
@@ -327,6 +382,101 @@ func cleanURIs(uris []string) []string {
 		}
 		out = append(out, u)
 	}
+	return out
+}
+
+// validDLURI checks one download address (a variable so tests can stub the
+// DNS part): http(s) or magnet only, no credentials in the address, and for
+// http(s) EVERY address the name resolves to must be public — the NAS
+// itself, loopback, link-local (cloud metadata) and private ranges are
+// refused. aria2 and yt-dlp still re-check at connect time through the
+// validating proxy (redirects, DNS rebinding), this is the first gate.
+// lookupIP resolves a name for validDLURI (a variable so tests can stub it).
+var lookupIP = func(ctx context.Context, host string) ([]net.IP, error) {
+	return net.DefaultResolver.LookupIP(ctx, "ip", host)
+}
+
+var validDLURI = func(ctx context.Context, u string) error {
+	if strings.HasPrefix(u, "magnet:") {
+		// BitTorrent: peer traffic is piece-hash verified, and the HTTP
+		// trackers go through the validating proxy like everything else.
+		return nil
+	}
+	p, err := url.Parse(u)
+	if err != nil {
+		return fmt.Errorf("invalid address")
+	}
+	if err := netguard.CheckURL(p, false); err != nil {
+		return err
+	}
+	ips, err := lookupIP(ctx, p.Hostname())
+	if err != nil || len(ips) == 0 {
+		return fmt.Errorf("invalid address") // cannot resolve: refuse
+	}
+	for _, ip := range ips {
+		if a, ok := netip.AddrFromSlice(ip); ok && netguard.Blocked(a.Unmap()) {
+			return fmt.Errorf("%w: %s", netguard.ErrBlocked, p.Hostname())
+		}
+	}
+	return nil
+}
+
+// dlSetOwner records who added a download (aria2 gid → account).
+func (s *Server) dlSetOwner(gid, owner string) {
+	if gid == "" {
+		return
+	}
+	_ = s.store.Update(func(st *store.State) error {
+		if st.DLOwners == nil {
+			st.DLOwners = map[string]string{}
+		}
+		st.DLOwners[gid] = owner
+		if len(st.DLOwners) > 5000 { // keep the map bounded
+			st.DLOwners = map[string]string{gid: owner}
+		}
+		return nil
+	})
+}
+
+// dlForgetOwner drops the ownership record of a removed download.
+func (s *Server) dlForgetOwner(gid string) {
+	_ = s.store.Update(func(st *store.State) error {
+		delete(st.DLOwners, gid)
+		return nil
+	})
+}
+
+// dlCanTouch tells whether the caller may pause, resume or remove a download:
+// its owner, or an administrator. A gid with no record (added before this
+// version) is admin-managed — gids are random and only shown to their owner.
+func (s *Server) dlCanTouch(r *http.Request, gid string) bool {
+	if isAdmin(r) {
+		return true
+	}
+	me := userOf(r)
+	var owner string
+	var ok bool
+	s.store.Read(func(st *store.State) { owner, ok = st.DLOwners[gid] })
+	return ok && owner == me
+}
+
+// dlMine filters a download list to the caller's own downloads (an
+// administrator keeps the whole queue, with the owner of each entry).
+func (s *Server) dlMine(r *http.Request, list []dl.Status) []dl.Status {
+	admin := isAdmin(r)
+	me := userOf(r)
+	out := make([]dl.Status, 0, len(list))
+	s.store.Read(func(st *store.State) {
+		for _, x := range list {
+			owner := st.DLOwners[x.GID]
+			if admin {
+				x.Owner = owner
+				out = append(out, x)
+			} else if o, ok := st.DLOwners[x.GID]; ok && o == me {
+				out = append(out, x)
+			}
+		}
+	})
 	return out
 }
 

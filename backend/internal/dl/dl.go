@@ -66,7 +66,10 @@ var Running = func() bool {
 
 // Status is one download as aria2 reports it (the fields the Downloads page shows).
 type Status struct {
-	GID             string `json:"gid"`
+	GID string `json:"gid"`
+	// Owner is filled by the API layer from the state (who added the
+	// download); administrators see it, other users only get their own.
+	Owner           string `json:"owner,omitempty"`
 	Status          string `json:"status"` // active | waiting | paused | error | complete | removed
 	TotalLength     int64  `json:"totalLength"`
 	CompletedLength int64  `json:"completedLength"`
@@ -203,6 +206,11 @@ func WriteConf(set store.DLSettings, absDir string) error {
 	b.WriteString("# Managed by StrataOS (download manager)\n")
 	fmt.Fprintf(&b, "dir=%s\n", absDir)
 	fmt.Fprintf(&b, "rpc-secret=%s\nrpc-listen-port=6800\nrpc-listen-all=false\n", tok)
+	// All HTTP(S) traffic (the addresses, the redirects, the trackers) goes
+	// through the validating proxy of this daemon: internal addresses are
+	// refused at connect time (SSRF). If the proxy is down, downloads fail:
+	// fail closed, never unfiltered.
+	fmt.Fprintf(&b, "all-proxy=http://%s\n", ProxyAddr)
 	fmt.Fprintf(&b, "max-concurrent-downloads=%d\n", mc)
 	fmt.Fprintf(&b, "max-overall-download-limit=%s\n", limit(set.DownloadLimit))
 	fmt.Fprintf(&b, "max-overall-upload-limit=%s\n", limit(set.UploadLimit))
@@ -343,6 +351,13 @@ func Remove(ctx context.Context, gid string, force bool) error {
 // Purge removes the finished/error/removed results from the stopped list.
 func Purge(ctx context.Context) error {
 	_, err := rpc(ctx, "purgeDownloadResult")
+	return err
+}
+
+// RemoveResult removes one finished/error/removed entry (gid) from the
+// stopped list.
+func RemoveResult(ctx context.Context, gid string) error {
+	_, err := rpc(ctx, "removeDownloadResult", gid)
 	return err
 }
 

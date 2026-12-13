@@ -971,6 +971,10 @@ type State struct {
 	// DLSeen: the RSS/Atom items already downloaded (feed URL + item id),
 	// so a watched feed is only fetched for new items.
 	DLSeen map[string]bool `json:"dlSeen,omitempty"`
+	// DLOwners maps a download (aria2 gid) to the account that added it:
+	// only its owner (or an administrator) may pause, resume or remove it, and
+	// only they see it in the queue. "" marks a feed download (admin-managed).
+	DLOwners map[string]string `json:"dlOwners,omitempty"`
 
 	// Routines: automation rules "if → then" (h_routines.go).
 	Routines []*Routine `json:"routines,omitempty"`

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -65,15 +66,17 @@ func (f *fakeAria2) handler(w http.ResponseWriter, r *http.Request) {
 		out["result"] = map[string]string{"numActive": "1", "numWaiting": "0", "numStopped": "2", "downloadSpeed": "2048", "uploadSpeed": "0"}
 	case "tellActive":
 		out["result"] = []any{map[string]any{"gid": "GID001", "status": "active", "totalLength": 1000.0, "completedLength": 400.0, "downloadSpeed": 2048.0, "files": []any{}}}
-	case "tellWaiting", "tellStopped":
+	case "tellWaiting":
 		out["result"] = []any{}
+	case "tellStopped":
+		out["result"] = []any{map[string]any{"gid": "GIDSTP", "status": "complete", "files": []any{}}}
 	case "pause":
 		f.paused[params[0].(string)] = true
 		out["result"] = params[0]
 	case "unpause":
 		delete(f.paused, params[0].(string))
 		out["result"] = params[0]
-	case "remove", "forceRemove":
+	case "remove", "forceRemove", "removeDownloadResult":
 		f.removed[params[0].(string)] = true
 		out["result"] = params[0]
 	case "purgeDownloadResult", "pauseAll", "unpauseAll":
@@ -117,6 +120,12 @@ func setupDL(t *testing.T, s *Server) *fakeAria2 {
 	if err := os.WriteFile(dl.ConfPath, []byte("dir=/srv/strata/Documents/dl\nrpc-secret=secret-abc\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	// DNS of the test: every name "resolves" to a public address.
+	oldLookup := lookupIP
+	lookupIP = func(ctx context.Context, host string) ([]net.IP, error) {
+		return []net.IP{net.ParseIP("93.184.216.34")}, nil
+	}
+	t.Cleanup(func() { lookupIP = oldLookup })
 	// One share, existing on disk (locateFor resolves symlinks).
 	shareDir := "/srv/strata/Documents"
 	if err := os.MkdirAll(shareDir, 0o755); err != nil {
@@ -126,6 +135,8 @@ func setupDL(t *testing.T, s *Server) *fakeAria2 {
 		st.Shares = append(st.Shares, &store.Share{Name: "Documents", Path: shareDir, Permissions: map[string]string{"alice": "rw", "admin": "rw"}})
 		st.Users = append(st.Users, &store.User{Username: "alice", Role: "user"}, &store.User{Username: "admin", Role: "admin"})
 		st.Settings.Downloads = store.DLSettings{Enabled: true, Dir: "/srv/strata/Documents/dl", MaxConcurrent: 3}
+		// The downloads the fake aria2 already reports belong to alice.
+		st.DLOwners = map[string]string{"GID001": "alice", "GIDSTP": "alice"}
 		return nil
 	})
 	_ = serviceCalls
@@ -184,18 +195,87 @@ func TestDLRoutes(t *testing.T) {
 	if code, out := alice.do("POST", "/api/downloads", map[string]any{"torrent": "ZEdQQQ=="}); code != 200 || out["gid"] != "GIDTOR" {
 		t.Fatalf("torrent add: %d %v", code, out)
 	}
-	// Pause / unpause / remove.
+	// Pause / unpause / remove: the owner may, another user may not.
 	if code, _ := alice.do("POST", "/api/downloads/GID001/pause", nil); code != 200 || !f.paused["GID001"] {
 		t.Fatalf("pause: %d paused=%v", code, f.paused)
 	}
 	if code, _ := alice.do("POST", "/api/downloads/GID001/unpause", nil); code != 200 || f.paused["GID001"] {
 		t.Fatalf("unpause: %d", code)
 	}
+	if code, _ := bob.do("POST", "/api/downloads/GID001/pause", nil); code != 403 {
+		t.Fatalf("bob paused alice's download: %d", code)
+	}
+	// The queue is filtered per owner: bob sees nothing, the admin sees all
+	// with the owner of each entry.
+	admin := albumClient(t, s, "admin", "admin")
+	_, out = bob.do("GET", "/api/downloads", nil)
+	if act, _ := out["active"].([]any); len(act) != 0 {
+		t.Fatalf("bob sees alice's downloads: %v", out["active"])
+	}
+	_, out = admin.do("GET", "/api/downloads", nil)
+	act, _ := out["active"].([]any)
+	if len(act) != 1 || act[0].(map[string]any)["owner"] != "alice" {
+		t.Fatalf("admin queue: %v", out["active"])
+	}
 	if code, _ := alice.do("POST", "/api/downloads/GID001/remove?force=1", nil); code != 200 || !f.removed["GID001"] {
 		t.Fatalf("remove: %d", code)
 	}
-	if code, _ := alice.do("POST", "/api/downloads/purge", nil); code != 200 {
-		t.Fatalf("purge: %d", code)
+	// A gid with no ownership record (added before this version) is admin-managed.
+	if code, _ := alice.do("POST", "/api/downloads/GID999/pause", nil); code != 403 {
+		t.Fatalf("unknown gid touchable by a user: %d", code)
+	}
+	// Purge: a user purges only their own finished entries, an admin all.
+	if code, _ := alice.do("POST", "/api/downloads/purge", nil); code != 200 || !f.removed["GIDSTP"] {
+		t.Fatalf("user purge: %d removed=%v", code, f.removed)
+	}
+	if code, _ := admin.do("POST", "/api/downloads/purge", nil); code != 200 {
+		t.Fatalf("admin purge: %d", code)
+	}
+}
+
+// Download addresses are validated before reaching aria2: only http(s) or
+// magnet, no credentials, and every resolved address must be public.
+func TestDLURIsSSRF(t *testing.T) {
+	s := newTestServer(t)
+	s.dlRoutes()
+	setupDL(t, s)
+	alice := albumClient(t, s, "alice", "user")
+	// DNS of the test: localhost and rebind.example resolve to loopback (blocked),
+	// everything else to a public address.
+	oldLookup := lookupIP
+	lookupIP = func(ctx context.Context, host string) ([]net.IP, error) {
+		if host == "localhost" || host == "rebind.example" {
+			return []net.IP{net.ParseIP("127.0.0.1")}, nil
+		}
+		return []net.IP{net.ParseIP("93.184.216.34")}, nil
+	}
+	t.Cleanup(func() { lookupIP = oldLookup })
+	for _, bad := range []string{
+		"http://127.0.0.1:8080/x",
+		"http://localhost:8080/x",
+		"http://192.168.1.1/x",
+		"http://10.0.0.5/x",
+		"http://169.254.169.254/latest/meta-data",
+		"http://[::1]/x",
+		"file:///etc/passwd",
+		"ftp://example.com/x",
+		"http://user:pass@example.com/x",
+		"https://example.com/x\nHost: evil",
+	} {
+		if code, out := alice.do("POST", "/api/downloads", map[string]any{"uris": []string{bad}}); code != 400 {
+			t.Errorf("uri %q accepted: %d %v", bad, code, out)
+		}
+	}
+	// A name resolving to a private address is refused (DNS rebinding pre-check).
+	if code, _ := alice.do("POST", "/api/downloads", map[string]any{"uris": []string{"http://rebind.example/x"}}); code != 400 {
+		t.Errorf("rebinding name accepted: %d", code)
+	}
+	// http(s) to a public address and magnet links are accepted.
+	if code, _ := alice.do("POST", "/api/downloads", map[string]any{"uris": []string{"https://example.com/f.iso"}}); code != 200 {
+		t.Errorf("https refused: %d", code)
+	}
+	if code, _ := alice.do("POST", "/api/downloads", map[string]any{"uris": []string{"magnet:?xt=urn:btih:0123456789abcdef"}}); code != 200 {
+		t.Errorf("magnet refused: %d", code)
 	}
 }
 
