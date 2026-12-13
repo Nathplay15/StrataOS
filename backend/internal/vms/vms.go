@@ -69,7 +69,10 @@ type VM struct {
 	Disks     []Disk `json:"disks"`
 	NICs      []NIC  `json:"nics"`
 	VNC       int    `json:"vncPort"`
-	Dir       string `json:"dir,omitempty"`
+	// VNCSock is the unix socket of the VNC console (new VMs); VNC is the
+	// loopback port of VMs created before that.
+	VNCSock string `json:"vncSock,omitempty"`
+	Dir     string `json:"dir,omitempty"`
 	// Template VMs cannot start: they are cloned into new VMs.
 	Template bool `json:"template"`
 	// Cloud: created from a cloud image (cloud-init seed attached).
@@ -135,8 +138,9 @@ type domainXML struct {
 			} `xml:"model"`
 		} `xml:"interface"`
 		Graphics []struct {
-			Type string `xml:"type,attr"`
-			Port int    `xml:"port,attr"`
+			Type   string `xml:"type,attr"`
+			Port   int    `xml:"port,attr"`
+			Socket string `xml:"socket,attr"`
 		} `xml:"graphics"`
 		Hostdevs []struct {
 			Type   string `xml:"type,attr"`
@@ -222,8 +226,13 @@ func Get(name string) (*VM, error) {
 		vm.NICs = append(vm.NICs, nic)
 	}
 	for _, g := range d.Devices.Graphics {
-		if g.Type == "vnc" && g.Port > 0 {
-			vm.VNC = g.Port
+		if g.Type != "vnc" {
+			continue
+		}
+		if g.Socket != "" {
+			vm.VNCSock = g.Socket // unix socket in a root-only dir (new VMs)
+		} else if g.Port > 0 {
+			vm.VNC = g.Port // loopback TCP (VMs created before the unix socket)
 		}
 	}
 	meta := readMeta(name)
@@ -445,14 +454,24 @@ func Create(ctx context.Context, r CreateReq, logf func(string, ...any)) error {
 	return nil
 }
 
+// VNCSockDir holds the unix sockets of the VM consoles (root only: 0700), so
+// no local process can reach a VM's VNC server.
+const VNCSockDir = "/run/strataos-vms"
+
 // install runs virt-install. The VM starts right away unless spec says otherwise.
 func install(ctx context.Context, r CreateReq, spec installSpec, logf func(string, ...any)) error {
 	video := spec.video
 	if video == "" {
 		video = "virtio"
 	}
+	// The VNC console listens on a unix socket in a root-only directory, not
+	// on a loopback TCP port: no local process (container with host network,
+	// shell user) can reach the console of a VM.
+	if err := os.MkdirAll(VNCSockDir, 0o700); err != nil {
+		return err
+	}
 	args := []string{"--connect", "qemu:///system", "--name", r.Name, "--memory", strconv.Itoa(r.MemoryMB), "--vcpus", strconv.Itoa(r.VCPUs),
-		"--graphics", "vnc,listen=127.0.0.1", "--video", video, "--noautoconsole", "--wait", "0", "--channel", "unix,target.type=virtio,target.name=org.qemu.guest_agent.0"}
+		"--graphics", "vnc,listen=unix:" + VNCSockDir + "/" + r.Name + ".vnc", "--video", video, "--noautoconsole", "--wait", "0", "--channel", "unix,target.type=virtio,target.name=org.qemu.guest_agent.0"}
 	variant := "generic"
 	switch r.OS {
 	case "linux":

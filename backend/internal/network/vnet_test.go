@@ -215,3 +215,29 @@ func TestChangedTunnels(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+// An encrypted VXLAN network without mesh keys fails closed: the VXLAN link
+// is not enslaved to the bridge, so no cleartext tunnel traffic flows.
+func TestVXLANEncryptWithoutKeysFailsClosed(t *testing.T) {
+	v := VNet{ID: "lab", Kind: "vxlan", Bridge: "vn9", VNI: 42, Encrypt: true, Peers: []string{"192.168.1.20"}}
+	files := map[string]string{}
+	renderVNet(files, v)
+	port := files[filePrefix+"vn9vx.network"]
+	if strings.Contains(port, "Bridge=vn9") || strings.Contains(port, "BridgeFDB") {
+		t.Errorf("vxlan enslaved without keys (cleartext tunnel):\n%s", port)
+	}
+	if !strings.Contains(port, "Name=vn9vx") {
+		t.Errorf("link not configured:\n%s", port)
+	}
+	// With keys, the tunnel is enslaved and the WG link is rendered.
+	v.WG = &VNetWG{Port: 51821, Address: "fd42::1/64"}
+	files = map[string]string{}
+	renderVNet(files, v)
+	port = files[filePrefix+"vn9vx.network"]
+	if !strings.Contains(port, "Bridge=vn9") || !strings.Contains(port, "Destination=192.168.1.20") {
+		t.Errorf("vxlan not enslaved with keys:\n%s", port)
+	}
+	if files[filePrefix+"vn9wg.netdev"] == "" {
+		t.Error("wireguard link not rendered")
+	}
+}

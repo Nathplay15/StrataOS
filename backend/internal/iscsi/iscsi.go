@@ -251,6 +251,11 @@ func Validate(t *store.ISCSITarget, others []*store.ISCSITarget) error {
 	if err := ValidCHAP(t.CHAP); err != nil {
 		return err
 	}
+	// A target open to every initiator (no ACL) must use CHAP: without either,
+	// any host on the network can mount its LUNs read-write.
+	if t.AllowAny && t.CHAP.User == "" {
+		return fmt.Errorf("a target open to every initiator needs CHAP credentials (no ACL, no authentication = writable by anyone on the network)")
+	}
 	if len(t.LUNs) > maxLUNs {
 		return fmt.Errorf("a target holds %d LUNs at most", maxLUNs)
 	}

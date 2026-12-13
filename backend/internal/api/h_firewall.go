@@ -281,7 +281,8 @@ func (s *Server) fwEnv(ctx context.Context, c firewall.Config, resolve bool) fir
 			}
 		}
 	})
-	for _, v := range s.netConfigNow().Virtual {
+	netCfg := s.netConfigNow()
+	for _, v := range netCfg.Virtual {
 		env.Peers = append(env.Peers, v.Peers...)
 		if v.WG != nil {
 			for _, p := range v.WG.Peers { // the WireGuard ends of an encrypted network
@@ -293,6 +294,11 @@ func (s *Server) fwEnv(ctx context.Context, c firewall.Config, resolve bool) fir
 		if v.Isolate {
 			env.VNets = append(env.VNets, v.FW())
 		}
+	}
+	// A guest (isolated) WiFi hotspot must not reach the NAS itself.
+	if ap := netCfg.AP; ap != nil && ap.Enabled && ap.Guest {
+		env.APSubnet = network.APNet
+		env.APPortal = ap.Portal
 	}
 	fwState.Lock()
 	old := fwState.bindings

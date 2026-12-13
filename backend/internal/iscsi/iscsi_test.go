@@ -135,14 +135,26 @@ func TestValidate(t *testing.T) {
 	bad("wildcard and address on one port", func(x *store.ISCSITarget) {}, &store.ISCSITarget{ID: "b", Name: "other", IQN: "iqn.2026-01.lan.nas:other", PortalIP: "192.168.1.5", Port: 3260})
 	bad("backing exported twice", func(x *store.ISCSITarget) {}, &store.ISCSITarget{ID: "b", Name: "other", IQN: "iqn.2026-01.lan.nas:other", Port: 3260, LUNs: []*store.ISCSILUN{lun(0, "zvol", "tank/vm1")}})
 
-	// Same ID (an edit) does not conflict with itself; all read-only is fine without ACL.
+	// Same ID (an edit) does not conflict with itself.
 	ok := cloneT(tg)
-	ok.AllowAny = true
-	for _, l := range ok.LUNs {
-		l.ReadOnly = true
-	}
 	if err := Validate(ok, []*store.ISCSITarget{tg}); err != nil {
 		t.Error(err)
+	}
+	// An open target (no ACL) without CHAP is refused: writable by anyone.
+	open := cloneT(tg)
+	open.AllowAny = true
+	open.Initiators = nil
+	if err := Validate(open, nil); err == nil {
+		t.Error("AllowAny without CHAP accepted")
+	}
+	// With CHAP, an open target is allowed (credentials are required).
+	open.CHAP = store.ISCSICHAP{User: "nas", Secret: "sup3r-secret"}
+	if err := Validate(open, nil); err != nil {
+		t.Errorf("AllowAny with CHAP refused: %v", err)
+	}
+	// An initiator ACL without CHAP stays allowed.
+	if err := Validate(cloneT(tg), nil); err != nil {
+		t.Errorf("ACL without CHAP refused: %v", err)
 	}
 }
 
