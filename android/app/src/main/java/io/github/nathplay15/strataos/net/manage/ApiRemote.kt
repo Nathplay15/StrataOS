@@ -11,7 +11,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 @Serializable data class PublishedDomain(val host: String = "", val kind: String = "", val app: String = "", val lanOnly: Boolean = false)
 @Serializable data class PublishedApp(val stack: String = "", val name: String = "", val address: String = "", val status: String = "", val icon: String = "")
-@Serializable data class RemoteState(val enabled: Boolean = false, val domains: List<PublishedDomain> = emptyList(), val apps: List<PublishedApp> = emptyList())
+@Serializable data class RemoteState(val enabled: Boolean = false, val running: Boolean = false, val domains: List<PublishedDomain> = emptyList(), val apps: List<PublishedApp> = emptyList())
 @Serializable data class PublishedLink(val name: String, val url: String, val icon: String = "")
 
 fun Api.remoteState(): RemoteState = call(get("/api/remote/domains"), RemoteState.serializer())
@@ -26,9 +26,10 @@ fun onServerHost(url: String): String {
     return u.newBuilder().host(server).build().toString()
 }
 
-/** The apps with a usable address: their https domain when published, their local address otherwise. */
+/** The apps with a usable address: their https domain when published and
+ *  actually served by the proxy, their local address otherwise. */
 fun publishedApps(s: RemoteState): List<PublishedLink> = s.apps.mapNotNull { a ->
-    val d = s.domains.firstOrNull { it.kind == "app" && it.app == a.stack }
+    val d = if (s.enabled && s.running) s.domains.firstOrNull { it.kind == "app" && it.app == a.stack } else null
     val url = d?.host?.takeIf { it.isNotEmpty() }?.let { "https://$it" } ?: a.address.takeIf { it.isNotEmpty() }
     url?.let { PublishedLink(a.name.ifEmpty { a.stack }, onServerHost(it), a.icon) }
 }

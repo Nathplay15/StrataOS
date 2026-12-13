@@ -2,7 +2,13 @@
 <!-- HTTPS is the default and certificates are checked by the app itself
      (pinning, PinningTrustManager). Plain HTTP stays possible for an address
      the user typed with http:// (inside a VPN tunnel, for example): the sign-in
-     screen warns about it. -->
+     screen warns about it. It also stays possible for a Docker app without a
+     published HTTPS domain, opened on its plain-HTTP port. This cannot be
+     scoped to the paired NAS host: the config is static, the host is chosen
+     at runtime. Turning cleartext off needs every app reachable over HTTPS
+     (published domain or a generic per-app HTTPS proxy) and dropping
+     http:// NAS addresses; apps with a published domain already open over
+     HTTPS everywhere (appUrl prefers it). -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="true">
         <trust-anchors>

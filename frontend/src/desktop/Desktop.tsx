@@ -345,14 +345,16 @@ function DesktopInner({ me }: { me: Me }) {
   const webApps: WebApp[] = useMemo(() => {
     const d = store.data;
     if (!d) return [];
-    const url = (port: string | number) => `${location.protocol}//${location.hostname}:${port}`;
+    // The published HTTPS domain when the app has one; else its plain-HTTP
+    // port (the app port speaks HTTP even when this interface is HTTPS).
+    const url = (stack: string, port: string | number) => d.urls?.[stack] ?? `http://${location.hostname}:${port}`;
     return [
       ...Object.keys(d.installed).flatMap((id) => {
         const a = d.apps.find((x) => x.id === id);
         const port = d.ports[id];
-        return a && port ? [{ id, name: a.name, icon: a.icon, url: url(port) }] : [];
+        return a && port ? [{ id, name: a.name, icon: a.icon, url: url(d.installed[id], port) }] : [];
       }),
-      ...(d.custom ?? []).flatMap((c) => (c.webPort ? [{ id: "custom-" + c.stack, name: c.name, icon: c.icon ?? "", url: url(c.webPort) }] : [])),
+      ...(d.custom ?? []).flatMap((c) => (c.webPort ? [{ id: "custom-" + c.stack, name: c.name, icon: c.icon ?? "", url: url(c.stack, c.webPort) }] : [])),
     ];
   }, [store.data]);
 

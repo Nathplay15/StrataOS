@@ -69,6 +69,44 @@ func appExternal(r *http.Request, stack string) (*url.URL, error) {
 	return u, nil
 }
 
+// appHTTPSURLs is the HTTPS address of every installed app that already
+// has a published app domain, by stack name. Only domains the administrator
+// explicitly published are returned, and only while the proxy actually
+// serves them: nothing is exposed that was not already, and clients keep
+// their plain-HTTP fallback for every other app. When an app has several
+// domains the first host name wins, so the choice is stable.
+func (s *Server) appHTTPSURLs() map[string]string {
+	out := map[string]string{}
+	if appProxy == nil || !appProxy.Running() {
+		return out
+	}
+	var ds []store.AppDomain
+	enabled := false
+	s.store.Read(func(st *store.State) {
+		enabled = st.Remote.Proxy.Enabled
+		for _, d := range st.Remote.Proxy.Domains {
+			if d.Kind == "app" && d.App != "" {
+				ds = append(ds, *d)
+			}
+		}
+	})
+	if !enabled {
+		return out
+	}
+	slices.SortFunc(ds, func(a, b store.AppDomain) int { return strings.Compare(a.Host, b.Host) })
+	for _, d := range ds {
+		if _, taken := out[d.App]; taken {
+			continue
+		}
+		if host, err := proxy.ValidHost(d.Host); err == nil {
+			if _, err := appTarget(d.App); err == nil {
+				out[d.App] = "https://" + host
+			}
+		}
+	}
+	return out
+}
+
 // selfAddr reports whether a target host is this machine.
 func selfAddr(host string) bool {
 	if host == "localhost" {
@@ -439,7 +477,7 @@ func (s *Server) remoteRoutes() {
 		slog.Error("app domains certificates", "err", err)
 		return
 	}
-	appProxy = &proxy.Server{Certs: cs, UI: s, Allow: s.guardAllows, Private: guard.Private, StripCookie: cookieName, ForwardAuth: s.forwardAuth}
+	appProxy = &proxy.Server{Certs: cs, UI: s, Allow: s.guardAllows, Private: guard.Private, StripCookies: []string{cookieName, deviceCookie}, ForwardAuth: s.forwardAuth}
 	if s.certs != nil {
 		appProxy.Fallback80 = s.certs.HTTPHandler
 		appProxy.FallbackCert = s.certs.GetCertificate

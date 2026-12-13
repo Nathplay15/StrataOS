@@ -44,6 +44,9 @@ import okhttp3.WebSocketListener
 @Serializable data class CustomApp(val stack: String = "", val name: String = "", val description: String = "", val webPort: Int = 0, val status: String = "")
 @Serializable data class AppCatalog(
     val apps: List<CatalogApp> = emptyList(), val installed: Map<String, String> = emptyMap(), val ports: Map<String, String> = emptyMap(),
+    // HTTPS domain already published for a stack (by stack name); absent for
+    // every app without one, which keeps its plain-HTTP port address.
+    val urls: Map<String, String> = emptyMap(),
     val linked: Map<String, Map<String, String>> = emptyMap(), val custom: List<CustomApp> = emptyList(),
 )
 @Serializable data class AppPlan(

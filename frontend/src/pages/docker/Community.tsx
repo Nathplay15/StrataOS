@@ -95,6 +95,8 @@ export interface CommunityInstalled {
   latest?: string;
   update: boolean;
   port?: string;
+  /** HTTPS domain already published for this stack; absent = plain HTTP port. */
+  url?: string;
   orphaned?: boolean;
 }
 
@@ -334,7 +336,7 @@ export function CommunityCards({ data, filter, mineOnly, onInstall, onUpdate, on
         <div className="flex items-center justify-end gap-2 border-t border-line bg-panel-2/50 px-4 py-2.5">
           {i.update ? <Button size="sm" variant="primary" className="mr-auto" icon={<ArrowDownToLine size={13} />} onClick={() => onUpdate(i)}>{tr("Update to {0}", i.latest ?? "")}</Button>
             : <span className="mr-auto flex items-center gap-1 text-ok text-[12.5px]"><Check size={14} /> {" "}{tr("Installed")}</span>}
-          {i.port && <a href={`http://${host}:${i.port}`} target="_blank" rel="noreferrer"><Button size="sm" icon={<ExternalLink size={13} />}>{tr("Open")}</Button></a>}
+          {(i.url || i.port) && <a href={i.url ?? `http://${host}:${i.port}`} target="_blank" rel="noreferrer"><Button size="sm" icon={<ExternalLink size={13} />}>{tr("Open")}</Button></a>}
           <Button size="sm" variant="ghost" className="text-danger" icon={<Trash2 size={14} />} title={tr("Uninstall")} onClick={() => onRemove(i.stack, i.name)} />
         </div>
       </Card>

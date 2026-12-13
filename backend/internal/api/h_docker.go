@@ -394,7 +394,10 @@ func (s *Server) dockerRoutes() {
 				linked[a.ID] = l
 			}
 		}
-		return map[string]any{"apps": apps, "installed": installed, "ports": ports, "linked": linked, "custom": customApps(stacks), "dataRoot": root}, nil
+		// urls: the HTTPS domain of the apps that already have one published
+		// (by stack), so clients open those over HTTPS instead of the plain
+		// HTTP port. Empty for every other app: nothing new is exposed.
+		return map[string]any{"apps": apps, "installed": installed, "ports": ports, "urls": s.appHTTPSURLs(), "linked": linked, "custom": customApps(stacks), "dataRoot": root}, nil
 	})
 	s.admin("POST /api/apps/{id}/install", func(r *http.Request) (any, error) {
 		if err := s.requireDocker(); err != nil {

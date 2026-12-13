@@ -455,6 +455,7 @@ type communityInstalled struct {
 	Latest   string `json:"latest,omitempty"`
 	Update   bool   `json:"update"`
 	Port     string `json:"port,omitempty"`
+	URL      string `json:"url,omitempty"`      // HTTPS domain already published for this stack, if any
 	Orphaned bool   `json:"orphaned,omitempty"` // its source was removed or no longer lists it
 }
 
@@ -664,12 +665,13 @@ func (s *Server) marketRoutes() {
 				status[st.Name] = st.Status
 			}
 		}
+		urls := s.appHTTPSURLs()
 		for _, name := range docker.StackNames() {
 			m := readCommunity(name)
 			if m == nil {
 				continue
 			}
-			ci := communityInstalled{Stack: name, communityMeta: *m, Status: status[name]}
+			ci := communityInstalled{Stack: name, communityMeta: *m, Status: status[name], URL: urls[name]}
 			if v, ok := latest[m.Source+"/"+m.App]; ok {
 				ci.Latest, ci.Update = v, v != m.Version
 			} else {

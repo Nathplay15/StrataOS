@@ -396,6 +396,8 @@ export interface AppStoreData {
   apps: App[];
   installed: Record<string, string>;
   ports: Record<string, string>;
+  /** HTTPS domain already published for a stack (by stack name); absent = plain HTTP port. */
+  urls?: Record<string, string>;
   /** Defaults taken from other installed apps (passwords: "" = filled in by the server). */
   linked?: Record<string, Record<string, string>>;
   custom?: CustomAppEntry[];
