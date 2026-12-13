@@ -133,6 +133,6 @@
     <string name="action_mark_read">Marcar como leído</string>
     <string name="a_exposure_proxy_off">Publicada, pero los dominios de aplicaciones no se sirven (proxy inverso apagado o puertos 80/443 ocupados).</string>
     <string name="a_exposure_tunnel_down">Publicada mediante Cloudflare Tunnel, pero el túnel no está conectado.</string>
-    <string name="a_exposure_cert_error">Publicada, pero no se pudo obtener su certificado Let's Encrypt.</string>
+    <string name="a_exposure_cert_error">Publicada, pero no se pudo obtener su certificado Let\'s Encrypt.</string>
     <string name="a_open_local">Abrir la dirección local</string>
 </resources>

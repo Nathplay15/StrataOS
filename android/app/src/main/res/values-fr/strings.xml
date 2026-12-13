@@ -141,8 +141,8 @@
     <string name="widget_desc">CPU, RAM, usage et santé du stockage du NAS</string>
     <string name="widget_load">CPU %1$s · RAM %2$s</string>
     <string name="action_mark_read">Marquer comme lu</string>
-    <string name="a_exposure_proxy_off">Publiée, mais les domaines d'apps ne sont pas servis (reverse proxy arrêté ou ports 80/443 occupés).</string>
-    <string name="a_exposure_tunnel_down">Publiée via Cloudflare Tunnel, mais le tunnel n'est pas connecté.</string>
-    <string name="a_exposure_cert_error">Publiée, mais son certificat Let's Encrypt n'a pas pu être obtenu.</string>
-    <string name="a_open_local">Ouvrir l'adresse locale</string>
+    <string name="a_exposure_proxy_off">Publiée, mais les domaines d\'apps ne sont pas servis (reverse proxy arrêté ou ports 80/443 occupés).</string>
+    <string name="a_exposure_tunnel_down">Publiée via Cloudflare Tunnel, mais le tunnel n\'est pas connecté.</string>
+    <string name="a_exposure_cert_error">Publiée, mais son certificat Let\'s Encrypt n\'a pas pu être obtenu.</string>
+    <string name="a_open_local">Ouvrir l\'adresse locale</string>
 </resources>

@@ -133,6 +133,6 @@
     <string name="action_mark_read">标记为已读</string>
     <string name="a_exposure_proxy_off">已发布，但应用域名未在提供服务（反向代理已关闭或 80/443 端口被占用）。</string>
     <string name="a_exposure_tunnel_down">已通过 Cloudflare Tunnel 发布，但隧道未连接。</string>
-    <string name="a_exposure_cert_error">已发布，但无法获取其 Let's Encrypt 证书。</string>
+    <string name="a_exposure_cert_error">已发布，但无法获取其 Let\'s Encrypt 证书。</string>
     <string name="a_open_local">打开本地地址</string>
 </resources>

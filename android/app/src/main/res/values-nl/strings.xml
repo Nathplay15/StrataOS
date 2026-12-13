@@ -133,6 +133,6 @@
     <string name="action_mark_read">Markeren als gelezen</string>
     <string name="a_exposure_proxy_off">Gepubliceerd, maar de app-domeinen worden niet geserveerd (reverse proxy uit of poorten 80/443 bezet).</string>
     <string name="a_exposure_tunnel_down">Gepubliceerd via Cloudflare Tunnel, maar de tunnel is niet verbonden.</string>
-    <string name="a_exposure_cert_error">Gepubliceerd, maar het Let's Encrypt-certificaat kon niet worden verkregen.</string>
+    <string name="a_exposure_cert_error">Gepubliceerd, maar het Let\'s Encrypt-certificaat kon niet worden verkregen.</string>
     <string name="a_open_local">Lokaal adres openen</string>
 </resources>

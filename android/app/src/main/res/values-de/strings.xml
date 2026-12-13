@@ -133,6 +133,6 @@
     <string name="action_mark_read">Als gelesen markieren</string>
     <string name="a_exposure_proxy_off">Veröffentlicht, aber die App-Domains werden nicht ausgeliefert (Reverse Proxy aus oder Ports 80/443 belegt).</string>
     <string name="a_exposure_tunnel_down">Über Cloudflare Tunnel veröffentlicht, aber der Tunnel ist nicht verbunden.</string>
-    <string name="a_exposure_cert_error">Veröffentlicht, aber das Let's-Encrypt-Zertifikat konnte nicht bezogen werden.</string>
+    <string name="a_exposure_cert_error">Veröffentlicht, aber das Let\'s-Encrypt-Zertifikat konnte nicht bezogen werden.</string>
     <string name="a_open_local">Lokale Adresse öffnen</string>
 </resources>

@@ -154,6 +154,6 @@
     <string name="action_mark_read">Mark as read</string>
     <string name="a_exposure_proxy_off">Published, but the app domains are not being served (reverse proxy off or ports 80/443 busy).</string>
     <string name="a_exposure_tunnel_down">Published through Cloudflare Tunnel, but the tunnel is not connected.</string>
-    <string name="a_exposure_cert_error">Published, but its Let's Encrypt certificate could not be obtained.</string>
+    <string name="a_exposure_cert_error">Published, but its Let\'s Encrypt certificate could not be obtained.</string>
     <string name="a_open_local">Open the local address</string>
 </resources>
