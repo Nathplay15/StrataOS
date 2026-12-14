@@ -204,6 +204,11 @@ func RemoveManagedVG(vg string) error {
 // udevadm settle lets the probe events drain before removal. Retries stay
 // bounded (~30 s) and the last errors surface if the group is still busy.
 func removeVG(run func(name string, args ...string) (string, error), sleep func(time.Duration), vg string) error {
+	// A cached volume's dm-cache pool cannot be removed while the origin
+	// LV exists, and removing every LV of the group in one lvremove can
+	// hit that ordering: uncache the managed data LV first (best effort,
+	// a plain group has no cache to detach).
+	_, _ = run("lvconvert", "-y", "--uncache", vg+"/data")
 	var lvErr, vgErr error
 	for _, delay := range []time.Duration{0, 250 * time.Millisecond, 500 * time.Millisecond, time.Second, 2 * time.Second, 3 * time.Second, 5 * time.Second, 5 * time.Second, 5 * time.Second, 5 * time.Second} {
 		if delay > 0 {

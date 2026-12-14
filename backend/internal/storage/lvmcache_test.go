@@ -75,10 +75,10 @@ func TestRemoveVGDeactivatesBeforeRemoval(t *testing.T) {
 	var order []string
 	run := func(name string, args ...string) (string, error) {
 		order = append(order, name)
-		if name == "lvremove" && len(order) < 8 {
+		if name == "lvremove" && len(order) < 9 {
 			return "", errors.New("lvremove: contains a filesystem in use")
 		}
-		if name == "vgremove" && len(order) < 8 {
+		if name == "vgremove" && len(order) < 9 {
 			return "", errors.New("vgremove: contains a filesystem in use")
 		}
 		return "", nil
@@ -86,7 +86,7 @@ func TestRemoveVGDeactivatesBeforeRemoval(t *testing.T) {
 	if err := removeVG(run, func(time.Duration) {}, "vol_cached"); err != nil {
 		t.Fatalf("removeVG: %v", err)
 	}
-	want := []string{"lvchange", "udevadm", "lvremove", "vgremove", "lvchange", "udevadm", "lvremove", "vgremove"}
+	want := []string{"lvconvert", "lvchange", "udevadm", "lvremove", "vgremove", "lvchange", "udevadm", "lvremove", "vgremove"}
 	if strings.Join(order, ",") != strings.Join(want, ",") {
 		t.Errorf("order %v, want %v", order, want)
 	}
