@@ -263,15 +263,27 @@ func UnmountVolume(mountpoint string) error {
 	}
 	Lock.Lock()
 	defer Lock.Unlock()
-	if IsMountpoint(mountpoint) {
-		if _, err := sys.Run("umount", mountpoint); err != nil {
-			return fmt.Errorf("%w (files may be in use by a container or share)", err)
-		}
-	}
+	// Remove the fstab entry and stop the systemd mount unit first:
+	// otherwise systemd or the recovery pass can remount the volume
+	// between the unmount and the caller's device removal (observed
+	// in e2e: still mounted, kernel holder, lvremove refused).
 	if err := fstabSet(mountpoint, ""); err != nil {
 		return err
 	}
 	_, _ = sys.Run("systemctl", "daemon-reload")
+	if unit, err := sys.Run("systemd-escape", "--path", "--suffix=mount", mountpoint); err == nil {
+		_, _ = sys.Run("systemctl", "stop", strings.TrimSpace(unit))
+	}
+	// Unmount every stacked mount on the point (a raw mount plus the
+	// systemd unit can stack two), bounded.
+	for i := 0; IsMountpoint(mountpoint); i++ {
+		if i >= 10 {
+			return fmt.Errorf("%s is still mounted after repeated unmounts", mountpoint)
+		}
+		if _, err := sys.Run("umount", mountpoint); err != nil {
+			return fmt.Errorf("%w (files may be in use by a container or share)", err)
+		}
+	}
 	_ = os.Remove(mountpoint)
 	return nil
 }
