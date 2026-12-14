@@ -7,6 +7,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"regexp"
 	"strings"
@@ -28,13 +29,19 @@ const webUA = "StrataOS-Assistant/1.0"
 // webClient only connects to public addresses and follows a few redirects.
 var webClient = netguard.Client(netguard.Options{Timeout: 20 * time.Second, MaxRedirects: 3})
 
+// lookupNetIP resolves a host for publicURL (replaced in tests: the unit
+// tests must not depend on real DNS).
+var lookupNetIP = func(ctx context.Context, host string) ([]netip.Addr, error) {
+	return net.DefaultResolver.LookupNetIP(ctx, "ip", host)
+}
+
 // publicURL refuses anything but a public http(s) address. It gives an early,
 // readable answer; the dialer of webClient makes the real check.
 func publicURL(u *url.URL) error {
 	if err := netguard.CheckURL(u, false); err != nil {
 		return err
 	}
-	ips, err := net.DefaultResolver.LookupNetIP(context.Background(), "ip", u.Hostname())
+	ips, err := lookupNetIP(context.Background(), u.Hostname())
 	if err != nil {
 		return fmt.Errorf("cannot resolve %s", u.Hostname())
 	}
