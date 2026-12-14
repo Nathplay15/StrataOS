@@ -69,7 +69,7 @@ func TestRemoveVGEmptyGroupStillRemoved(t *testing.T) {
 }
 
 func TestRemoveVGDeactivatesBeforeRemoval(t *testing.T) {
-	// Cached volume: the dm-cache LV stays active after unmount and udev
+	// Cached volume (e2e regression): the dm-cache LV stays active after unmount and udev
 	// re-probes it, so the group must be deactivated and udev settled
 	// before lvremove, on every attempt.
 	var order []string
