@@ -6494,5 +6494,10 @@
  "The public hostname of the tunnel, in your Cloudflare domain.": "Der öffentliche Hostname des Tunnels, in Ihrer Cloudflare-Domain.",
  "Visitors sign in to the NAS before reaching the app.": "Besucher melden sich am NAS an, bevor sie die App erreichen.",
  "Visitors sign in to the NAS before reaching the app. Needs single sign-on configured on this NAS; the session cookie stays on this host name only.": "Besucher melden sich am NAS an, bevor sie die App erreichen. Erfordert konfiguriertes Single Sign-On auf diesem NAS; das Sitzungscookie bleibt nur auf diesem Hostnamen.",
- "an app: choose Cloudflare Tunnel in its Exposure in the App Center, then use the same host name here (enable \"No TLS Verify\" in the tunnel). The NAS reverse proxy then applies sign-in and restrictions.": "eine App: Wählen Sie Cloudflare Tunnel in ihrer Freigabe im App Center und verwenden Sie hier denselben Hostnamen (aktivieren Sie „No TLS Verify“ im Tunnel). Der Reverse Proxy des NAS wendet dann Anmeldung und Einschränkungen an."
+ "an app: choose Cloudflare Tunnel in its Exposure in the App Center, then use the same host name here (enable \"No TLS Verify\" in the tunnel). The NAS reverse proxy then applies sign-in and restrictions.": "eine App: Wählen Sie Cloudflare Tunnel in ihrer Freigabe im App Center und verwenden Sie hier denselben Hostnamen (aktivieren Sie „No TLS Verify“ im Tunnel). Der Reverse Proxy des NAS wendet dann Anmeldung und Einschränkungen an.",
+ "Plain HTTP access to the interface (port 7070)": "Unverschlüsselter HTTP-Zugriff auf die Oberfläche (Port 7070)",
+ "HTTPS on port 7443 always works. Plain HTTP is not encrypted: anyone on the path can read the password and the session.": "HTTPS auf Port 7443 funktioniert immer. Unverschlüsseltes HTTP ist nicht geschützt: Jeder auf dem Weg kann Passwort und Sitzung lesen.",
+ "Local network only (recommended)": "Nur lokales Netzwerk (empfohlen)",
+ "HTTPS only: redirect HTTP to HTTPS": "Nur HTTPS: HTTP auf HTTPS umleiten",
+ "Everywhere, including the Internet (not recommended)": "Überall, auch aus dem Internet (nicht empfohlen)"
 }
