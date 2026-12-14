@@ -6,7 +6,8 @@ name: CI Desktop
 
 on:
   push:
-    branches: ["**"]
+    branches: ["main"]
+    tags: ["desktop-v*"]
     paths:
       - "desktop/**"
       - ".github/workflows/ci-desktop.yml"
@@ -35,6 +36,8 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: desktop/go.mod
@@ -71,8 +74,8 @@ jobs:
           # The shell bundles the sync engine: build it before compiling the shell.
           desktop/app/scripts/sidecar.sh
           (cd desktop/app/src-tauri && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test)
-          desktop/packaging/build.sh app
-          desktop/packaging/build.sh cli
+          bash desktop/packaging/build.sh app
+          bash desktop/packaging/build.sh cli
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-linux
@@ -84,6 +87,8 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: desktop/go.mod
@@ -98,7 +103,7 @@ jobs:
           # Files on demand: logic of the macOS extensions (the extensions themselves
           # are only built for releases signed with a Developer ID).
           (cd desktop/macos && swift test)
-          .github/scripts/annotate.sh desktop/packaging/build.sh app
+          .github/scripts/annotate.sh bash desktop/packaging/build.sh app
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-macos
@@ -113,6 +118,8 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: desktop/go.mod
@@ -128,7 +135,7 @@ jobs:
           # Files on demand: the sync root's registration (syncroot.rs) is Windows-only code.
           rustup component add clippy
           (cd desktop/app/src-tauri && cargo clippy --all-targets -- -D warnings && cargo test)
-          .github/scripts/annotate.sh desktop/packaging/build.sh app
+          .github/scripts/annotate.sh bash desktop/packaging/build.sh app
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-windows
