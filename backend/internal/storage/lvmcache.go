@@ -216,13 +216,21 @@ func removeVG(run func(name string, args ...string) (string, error), sleep func(
 		}
 		// Best effort: a group with no active LV makes lvchange fail,
 		// and udevadm may be absent; lvremove/vgremove decide.
-		_, _ = run("lvchange", "-an", vg)
+		_, deactErr := run("lvchange", "-an", vg)
 		_, _ = run("udevadm", "settle", "--timeout=5")
+		// Once deactivated, nothing can hold the filesystem: -ff then
+		// overrides LVM's signature probe, which udev activity can keep
+		// reporting as "in use" on a closed device. While deactivation
+		// fails (a real holder), plain -f keeps the check in place.
+		force := "-f"
+		if deactErr == nil {
+			force = "-ff"
+		}
 		// vgremove is attempted even when lvremove failed (a group with
 		// no logical volume left makes lvremove fail): only a vgremove
 		// success counts, and a persistent failure reports both errors.
-		_, lvErr = run("lvremove", "-f", vg)
-		if _, vgErr = run("vgremove", "-f", vg); vgErr == nil {
+		_, lvErr = run("lvremove", force, vg)
+		if _, vgErr = run("vgremove", force, vg); vgErr == nil {
 			return nil
 		}
 	}
