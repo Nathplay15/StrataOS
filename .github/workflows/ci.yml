@@ -245,7 +245,7 @@ jobs:
           restore-keys: debian-13-cloud-
 
       - name: End-to-end test (${{ env.MODE }})
-        run: ./vm/ci-e2e.sh "$MODE" "dist/strataos_$(cat VERSION)_amd64.deb"
+        run: bash ./vm/ci-e2e.sh "$MODE" "dist/strataos_$(cat VERSION)_amd64.deb"
 
       # The failed checks as annotations, readable on the run page without
       # signing in (the log artifact needs a GitHub account).
