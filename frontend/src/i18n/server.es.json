@@ -4304,7 +4304,6 @@
  "La même application deux fois dans le magasin": "La misma aplicación dos veces en la tienda",
  "Description incomplète dans le magasin": "Descripción incompleta en la tienda",
  "Autres réglages que StrataOS n'accepte pas": "Otros ajustes que StrataOS no acepta",
- "le service de mise à jour de Google n'a pas de Widevine pour cette version du navigateur ; mettez à jour le navigateur du kiosk": "el servicio de actualización de Google no tiene Widevine para esta versión del navegador; actualice el navegador del quiosco",
  "Mise à jour des composants TV": "Actualizar los componentes de TV",
  "pas un paquet de composant TV : {0}": "no es un paquete de componente de TV: {0}",
  "rien à mettre à jour": "nada que actualizar",
@@ -4418,5 +4417,6 @@
  "Exposition de l'app {0} : Cloudflare Tunnel ({1})": "Exposición de la aplicación {0}: Cloudflare Tunnel ({1})",
  "Exposition de l'app {0} : local uniquement": "Exposición de la aplicación {0}: solo local",
  "Exposition de l'app {0} : reverse proxy ({1})": "Exposición de la aplicación {0}: proxy inverso ({1})",
- "Mode d'exposition inconnu": "Modo de exposición desconocido"
+ "Mode d'exposition inconnu": "Modo de exposición desconocido",
+ "le service de mise à jour de Google n'a pas de Widevine pour cette version du navigateur": "el servicio de actualización de Google no tiene Widevine para esta versión del navegador"
 }
