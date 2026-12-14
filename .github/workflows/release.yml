@@ -30,35 +30,64 @@ env:
   REPO_URL: https://nathplay15.github.io/StrataOS/apt
 
 jobs:
-  release:
+  gate:
+    name: Wait for CI
+    runs-on: ubuntu-24.04
+    timeout-minutes: 160
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Wait for the ci.yml run of this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+        run: |
+          deadline=$(( $(date +%s) + 9000 ))
+          while :; do
+            run=$(gh api "repos/${{ github.repository }}/actions/workflows/ci.yml/runs?event=push&head_sha=$SHA&per_page=100" | jq -r --arg tag "$TAG" '[.workflow_runs[] | select(.head_branch == $tag)] | first // empty | "\(.status) \(.conclusion // "-") \(.html_url)"')
+            if [ -n "$run" ]; then
+              set -- $run
+              echo "ci.yml run: status=$1 conclusion=$2 $3"
+              if [ "$1" = completed ]; then
+                if [ "$2" = success ]; then exit 0; fi
+                echo "::error::CI for this commit concluded '$2'; not releasing."
+                exit 1
+              fi
+            else
+              echo "No ci.yml run for this commit yet."
+            fi
+            if [ "$(date +%s)" -ge "$deadline" ]; then
+              echo "::error::No successful ci.yml run for this commit after 9000s; not releasing."
+              exit 1
+            fi
+            sleep 30
+          done
+
+  build:
+    name: Build unsigned
+    needs: gate
     # 24.04 for now: the Raspberry Pi image step failed on 26.04 (apt exit 100,
     # 0.15.5); move once the image tools are checked there.
     runs-on: ubuntu-24.04
     timeout-minutes: 120
-    # The workflow's permissions plus the two the provenance attestation
-    # needs (job permissions replace the workflow's, they do not add to them).
-    permissions:
-      contents: write
-      actions: write
-      id-token: write
-      attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: backend/go.mod
-          cache-dependency-path: backend/go.sum
+          cache: false
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
+          package-manager-cache: false
 
       - name: Check the version
-        env:
-          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
         run: |
           # V: Debian version (VERSION), FV: the same in tags and file names
           # ("~" becomes "-"), PRERELEASE, SUITES (see backend/internal/release).
@@ -68,7 +97,6 @@ jobs:
           test -f "packaging/release-notes/$FV.md" || { echo "missing packaging/release-notes/$FV.md"; exit 1; }
           cat release.env >> "$GITHUB_ENV"
           # Checked first: signing comes after hours of building.
-          test -n "$APT_SIGNING_KEY" || { echo "the APT_SIGNING_KEY secret is missing (see docs/DEVELOPMENT.md)"; exit 1; }
 
       # Before the build too: fails at once when no Android release can be copied.
       - name: Apps for phones and desktops installed at 0.12.0 or before
@@ -118,8 +146,8 @@ jobs:
 
       - name: Installer ISOs (amd64, arm64)
         run: |
-          ARCH=amd64 ./packaging/iso/build-iso.sh
-          ARCH=arm64 ./packaging/iso/build-iso.sh
+          ARCH=amd64 bash ./packaging/iso/build-iso.sh
+          ARCH=arm64 bash ./packaging/iso/build-iso.sh
 
       - name: Raspberry Pi image
         run: |
@@ -145,6 +173,45 @@ jobs:
 
       # Detached armored signature with the archive key, the one the
       # packages trust (verification: README.md, "Checking your download").
+      - name: Upload the unsigned release
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-unsigned
+          path: |
+            dist
+            release.env
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
+  sign:
+    name: Sign and publish
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: release-signing
+    permissions:
+      contents: write
+      actions: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download the unsigned release
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-unsigned
+
+      - name: Load the release variables
+        env:
+          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
+        run: |
+          grep -E '^(V|FV|PRERELEASE)=' release.env >> "$GITHUB_ENV"
+          test -n "$APT_SIGNING_KEY" || { echo "::error::the APT_SIGNING_KEY secret is required"; exit 1; }
+
       - name: Sign the checksums
         env:
           APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
