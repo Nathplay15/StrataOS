@@ -6494,5 +6494,10 @@
  "The public hostname of the tunnel, in your Cloudflare domain.": "Le nom d'hôte public du tunnel, dans votre domaine Cloudflare.",
  "Visitors sign in to the NAS before reaching the app.": "Les visiteurs se connectent au NAS avant d'atteindre l'app.",
  "Visitors sign in to the NAS before reaching the app. Needs single sign-on configured on this NAS; the session cookie stays on this host name only.": "Les visiteurs se connectent au NAS avant d'atteindre l'app. Nécessite l'authentification unique configurée sur ce NAS ; le cookie de session reste sur ce seul nom d'hôte.",
- "an app: choose Cloudflare Tunnel in its Exposure in the App Center, then use the same host name here (enable \"No TLS Verify\" in the tunnel). The NAS reverse proxy then applies sign-in and restrictions.": "une app : choisissez Cloudflare Tunnel dans son Exposition du Centre d'apps, puis utilisez le même nom d'hôte ici (activez « No TLS Verify » dans le tunnel). Le reverse proxy du NAS applique alors la connexion et les restrictions."
+ "an app: choose Cloudflare Tunnel in its Exposure in the App Center, then use the same host name here (enable \"No TLS Verify\" in the tunnel). The NAS reverse proxy then applies sign-in and restrictions.": "une app : choisissez Cloudflare Tunnel dans son Exposition du Centre d'apps, puis utilisez le même nom d'hôte ici (activez « No TLS Verify » dans le tunnel). Le reverse proxy du NAS applique alors la connexion et les restrictions.",
+ "Plain HTTP access to the interface (port 7070)": "Accès HTTP non chiffré à l'interface (port 7070)",
+ "HTTPS on port 7443 always works. Plain HTTP is not encrypted: anyone on the path can read the password and the session.": "Le HTTPS sur le port 7443 fonctionne toujours. Le HTTP non chiffré n'est pas protégé : toute personne sur le trajet peut lire le mot de passe et la session.",
+ "Local network only (recommended)": "Réseau local uniquement (recommandé)",
+ "HTTPS only: redirect HTTP to HTTPS": "HTTPS uniquement : rediriger HTTP vers HTTPS",
+ "Everywhere, including the Internet (not recommended)": "Partout, y compris depuis Internet (déconseillé)"
 }
