@@ -7,7 +7,9 @@ import (
 	"io"
 	"io/fs"
 	"log/slog"
+	"net"
 	"net/http"
+	"net/netip"
 	"path"
 	"path/filepath"
 	"strconv"
@@ -18,6 +20,7 @@ import (
 
 	"strataos/internal/certs"
 	"strataos/internal/docker"
+	"strataos/internal/guard"
 	"strataos/internal/health"
 	"strataos/internal/i18n"
 	"strataos/internal/jobs"
@@ -217,7 +220,61 @@ func New(c Config) *Server {
 	return s
 }
 
+// plainHTTPAllowed applies the administrator's HTTP access choice
+// (Settings.WebHTTP) to a request that arrived without TLS. The default
+// ("local") keeps the interface reachable over plain HTTP from the local
+// network — the historical http://<nas>:7070 — and refuses it from the
+// Internet; "any" is the explicit opt-in to HTTP from anywhere; "https"
+// redirects the interface to the HTTPS port. Loopback always passes, and
+// the machine endpoints the NAS's own containers call over
+// host.docker.internal:7070 (office file/callback, SSO token/userinfo,
+// metrics — all signed or token-authenticated) stay reachable from the
+// local network in every mode: choosing HTTPS for the interface must not
+// break the apps running on the NAS itself.
+func (s *Server) plainHTTPAllowed(w http.ResponseWriter, r *http.Request) bool {
+	if r.TLS != nil {
+		return true
+	}
+	mode := ""
+	s.store.Read(func(st *store.State) { mode = st.Settings.WebHTTP })
+	if mode == "any" {
+		return true
+	}
+	ip, _ := netip.ParseAddr(clientIP(r))
+	if ip.IsLoopback() {
+		return true
+	}
+	if guard.Private(ip) && (mode != "https" || internalHTTPPath(r.URL.Path)) {
+		return true
+	}
+	if r.Method == http.MethodGet || r.Method == http.MethodHead {
+		host, _, err := net.SplitHostPort(r.Host)
+		if err != nil {
+			host = r.Host
+		}
+		http.Redirect(w, r, "https://"+net.JoinHostPort(host, "7443")+r.URL.RequestURI(), http.StatusFound)
+	} else {
+		http.Error(w, "plain HTTP is not allowed for this address: use HTTPS on port 7443", http.StatusForbidden)
+	}
+	return false
+}
+
+// internalHTTPPath: the endpoints containers on this NAS call over plain
+// HTTP through host.docker.internal (see plainHTTPAllowed).
+func internalHTTPPath(p string) bool {
+	switch p {
+	case "/api/office/file", "/api/office/callback",
+		"/api/sso/token", "/api/sso/userinfo", "/api/sso/revoke", "/api/sso/jwks",
+		"/.well-known/openid-configuration", "/metrics":
+		return true
+	}
+	return false
+}
+
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if !s.plainHTTPAllowed(w, r) {
+		return
+	}
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("X-Frame-Options", "SAMEORIGIN")
 	w.Header().Set("Referrer-Policy", "same-origin")

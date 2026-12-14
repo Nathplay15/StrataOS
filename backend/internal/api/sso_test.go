@@ -106,6 +106,7 @@ func approve(t *testing.T, b *jarClient, id string, yes bool) (int, string) {
 
 func ssoTokenReq(s *Server, form url.Values, id, secret string) (int, map[string]any) {
 	r := httptest.NewRequest("POST", "http://host.docker.internal:7070/api/sso/token", strings.NewReader(form.Encode()))
+	r.RemoteAddr = "172.17.0.2:5000" // the app container, on the Docker bridge
 	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	if id != "" {
 		r.SetBasicAuth(id, secret)

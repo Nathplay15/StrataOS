@@ -1349,6 +1349,7 @@
  "Mises à jour trouvées : {0} de sécurité, {1} autres, StrataOS {2}": "Updates gevonden: {0} beveiliging, {1} overige, StrataOS {2}",
  "Mode de cache invalide": "Ongeldige cachemodus",
  "Mode de sécurité SMTP invalide": "Ongeldige SMTP-beveiligingsmodus",
+ "Mode d'accès HTTP invalide": "Ongeldige HTTP-toegangsmodus",
  "Mode maintenance de Ceph activé (noout)": "Ceph-onderhoudsmodus ingeschakeld (noout)",
  "Mode maintenance de Ceph désactivé": "Ceph-onderhoudsmodus uitgeschakeld",
  "Mode {0} inconnu": "Onbekende modus {0}",
@@ -4304,7 +4305,6 @@
  "La même application deux fois dans le magasin": "Dezelfde app twee keer in de store",
  "Description incomplète dans le magasin": "Onvolledige beschrijving in de store",
  "Autres réglages que StrataOS n'accepte pas": "Andere instellingen die StrataOS niet accepteert",
- "le service de mise à jour de Google n'a pas de Widevine pour cette version du navigateur ; mettez à jour le navigateur du kiosk": "de updateservice van Google heeft geen Widevine voor deze browserversie; werk de kioskbrowser bij",
  "Mise à jour des composants TV": "TV-componenten bijwerken",
  "pas un paquet de composant TV : {0}": "geen tv-componentpakket: {0}",
  "rien à mettre à jour": "niets bij te werken",
@@ -4418,5 +4418,6 @@
  "Exposition de l'app {0} : Cloudflare Tunnel ({1})": "Blootstelling van app {0}: Cloudflare Tunnel ({1})",
  "Exposition de l'app {0} : local uniquement": "Blootstelling van app {0}: alleen lokaal",
  "Exposition de l'app {0} : reverse proxy ({1})": "Blootstelling van app {0}: reverse proxy ({1})",
- "Mode d'exposition inconnu": "Onbekende blootstellingsmodus"
+ "Mode d'exposition inconnu": "Onbekende blootstellingsmodus",
+ "le service de mise à jour de Google n'a pas de Widevine pour cette version du navigateur": "de updateservice van Google heeft geen Widevine voor deze browserversie"
 }

@@ -1349,6 +1349,7 @@
  "Mises à jour trouvées : {0} de sécurité, {1} autres, StrataOS {2}": "找到更新：{0} 个安全更新，{1} 个其他更新，StrataOS {2}",
  "Mode de cache invalide": "缓存模式无效",
  "Mode de sécurité SMTP invalide": "SMTP 安全模式无效",
+ "Mode d'accès HTTP invalide": "HTTP 访问模式无效",
  "Mode maintenance de Ceph activé (noout)": "Ceph 维护模式已开启（noout）",
  "Mode maintenance de Ceph désactivé": "Ceph 维护模式已关闭",
  "Mode {0} inconnu": "未知模式 {0}",
@@ -4304,7 +4305,6 @@
  "La même application deux fois dans le magasin": "商店中同一应用出现两次",
  "Description incomplète dans le magasin": "商店中的描述不完整",
  "Autres réglages que StrataOS n'accepte pas": "StrataOS 不接受的其他设置",
- "le service de mise à jour de Google n'a pas de Widevine pour cette version du navigateur ; mettez à jour le navigateur du kiosk": "Google 的更新服务没有此浏览器版本的 Widevine；请更新信息亭浏览器",
  "Mise à jour des composants TV": "更新电视组件",
  "pas un paquet de composant TV : {0}": "不是电视组件软件包：{0}",
  "rien à mettre à jour": "没有需要更新的内容",
@@ -4418,5 +4418,6 @@
  "Exposition de l'app {0} : Cloudflare Tunnel ({1})": "应用 {0} 的暴露方式：Cloudflare Tunnel（{1}）",
  "Exposition de l'app {0} : local uniquement": "应用 {0} 的暴露方式：仅本地",
  "Exposition de l'app {0} : reverse proxy ({1})": "应用 {0} 的暴露方式：反向代理（{1}）",
- "Mode d'exposition inconnu": "未知的暴露方式"
+ "Mode d'exposition inconnu": "未知的暴露方式",
+ "le service de mise à jour de Google n'a pas de Widevine pour cette version du navigateur": "Google 的更新服务没有此浏览器版本的 Widevine"
 }

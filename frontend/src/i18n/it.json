@@ -6494,5 +6494,10 @@
  "The public hostname of the tunnel, in your Cloudflare domain.": "Il nome host pubblico del tunnel, nel tuo dominio Cloudflare.",
  "Visitors sign in to the NAS before reaching the app.": "I visitatori accedono al NAS prima di raggiungere l'app.",
  "Visitors sign in to the NAS before reaching the app. Needs single sign-on configured on this NAS; the session cookie stays on this host name only.": "I visitatori accedono al NAS prima di raggiungere l'app. Richiede il single sign-on configurato su questo NAS; il cookie di sessione resta solo su questo nome host.",
- "an app: choose Cloudflare Tunnel in its Exposure in the App Center, then use the same host name here (enable \"No TLS Verify\" in the tunnel). The NAS reverse proxy then applies sign-in and restrictions.": "un'app: scegli Cloudflare Tunnel nella sua Esposizione nel Centro app, poi usa qui lo stesso nome host (attiva «No TLS Verify» nel tunnel). Il reverse proxy del NAS applica quindi accesso e restrizioni."
+ "an app: choose Cloudflare Tunnel in its Exposure in the App Center, then use the same host name here (enable \"No TLS Verify\" in the tunnel). The NAS reverse proxy then applies sign-in and restrictions.": "un'app: scegli Cloudflare Tunnel nella sua Esposizione nel Centro app, poi usa qui lo stesso nome host (attiva «No TLS Verify» nel tunnel). Il reverse proxy del NAS applica quindi accesso e restrizioni.",
+ "Plain HTTP access to the interface (port 7070)": "Accesso HTTP non cifrato all'interfaccia (porta 7070)",
+ "HTTPS on port 7443 always works. Plain HTTP is not encrypted: anyone on the path can read the password and the session.": "HTTPS sulla porta 7443 funziona sempre. HTTP non cifrato non è protetto: chiunque sul percorso può leggere password e sessione.",
+ "Local network only (recommended)": "Solo rete locale (consigliato)",
+ "HTTPS only: redirect HTTP to HTTPS": "Solo HTTPS: reindirizza HTTP a HTTPS",
+ "Everywhere, including the Internet (not recommended)": "Ovunque, anche da Internet (sconsigliato)"
 }

@@ -1349,6 +1349,7 @@
  "Mises à jour trouvées : {0} de sécurité, {1} autres, StrataOS {2}": "Atualizações encontradas: {0} de segurança, {1} outras, StrataOS {2}",
  "Mode de cache invalide": "Modo de cache inválido",
  "Mode de sécurité SMTP invalide": "Modo de segurança SMTP inválido",
+ "Mode d'accès HTTP invalide": "Modo de acesso HTTP inválido",
  "Mode maintenance de Ceph activé (noout)": "Modo de manutenção do Ceph ativado (noout)",
  "Mode maintenance de Ceph désactivé": "Modo de manutenção do Ceph desativado",
  "Mode {0} inconnu": "Modo {0} desconhecido",
@@ -4304,7 +4305,6 @@
  "La même application deux fois dans le magasin": "A mesma aplicação duas vezes na loja",
  "Description incomplète dans le magasin": "Descrição incompleta na loja",
  "Autres réglages que StrataOS n'accepte pas": "Outras definições que o StrataOS não aceita",
- "le service de mise à jour de Google n'a pas de Widevine pour cette version du navigateur ; mettez à jour le navigateur du kiosk": "o serviço de atualização do Google não tem Widevine para esta versão do navegador; atualize o navegador do quiosque",
  "Mise à jour des composants TV": "Atualizar os componentes da TV",
  "pas un paquet de composant TV : {0}": "não é um pacote de componente da TV: {0}",
  "rien à mettre à jour": "nada para atualizar",
@@ -4418,5 +4418,6 @@
  "Exposition de l'app {0} : Cloudflare Tunnel ({1})": "Exposição da aplicação {0}: Cloudflare Tunnel ({1})",
  "Exposition de l'app {0} : local uniquement": "Exposição da aplicação {0}: apenas local",
  "Exposition de l'app {0} : reverse proxy ({1})": "Exposição da aplicação {0}: proxy reverso ({1})",
- "Mode d'exposition inconnu": "Modo de exposição desconhecido"
+ "Mode d'exposition inconnu": "Modo de exposição desconhecido",
+ "le service de mise à jour de Google n'a pas de Widevine pour cette version du navigateur": "o serviço de atualização do Google não tem Widevine para esta versão do navegador"
 }

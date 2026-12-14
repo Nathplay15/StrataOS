@@ -76,8 +76,19 @@ func (s *Server) rotateClusterTokenLocked(ctx context.Context, rest store.Cluste
 		return nil
 	})
 	warn = append(warn, s.pushClusterMembers(ctx, rest)...)
-	go s.refreshVMTrust()
+	s.refreshVMTrustAsync()
 	return warn
+}
+
+// refreshVMTrustAsync runs refreshVMTrust in the background, tracked by
+// s.bg so tests (and shutdown) can wait for it instead of racing the
+// data folder cleanup.
+func (s *Server) refreshVMTrustAsync() {
+	s.bg.Add(1)
+	go func() {
+		defer s.bg.Done()
+		s.refreshVMTrust()
+	}()
 }
 
 // refreshVMTrust rebuilds the libvirt trust list from the current members
@@ -676,7 +687,7 @@ func (s *Server) clusterPeerRoutes() {
 			return nil
 		})
 		if err == nil {
-			go s.refreshVMTrust()
+			s.refreshVMTrustAsync()
 		}
 		return nil, err
 	})

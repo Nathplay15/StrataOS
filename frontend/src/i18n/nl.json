@@ -6494,5 +6494,10 @@
  "The public hostname of the tunnel, in your Cloudflare domain.": "De openbare hostnaam van de tunnel, in je Cloudflare-domein.",
  "Visitors sign in to the NAS before reaching the app.": "Bezoekers melden zich aan bij de NAS voordat ze de app bereiken.",
  "Visitors sign in to the NAS before reaching the app. Needs single sign-on configured on this NAS; the session cookie stays on this host name only.": "Bezoekers melden zich aan bij de NAS voordat ze de app bereiken. Vereist geconfigureerde single sign-on op deze NAS; het sessiecookie blijft alleen op deze hostnaam.",
- "an app: choose Cloudflare Tunnel in its Exposure in the App Center, then use the same host name here (enable \"No TLS Verify\" in the tunnel). The NAS reverse proxy then applies sign-in and restrictions.": "een app: kies Cloudflare Tunnel in de Blootstelling in het App Center en gebruik hier dezelfde hostnaam (schakel \"No TLS Verify\" in de tunnel in). De reverse proxy van de NAS past dan aanmelding en beperkingen toe."
+ "an app: choose Cloudflare Tunnel in its Exposure in the App Center, then use the same host name here (enable \"No TLS Verify\" in the tunnel). The NAS reverse proxy then applies sign-in and restrictions.": "een app: kies Cloudflare Tunnel in de Blootstelling in het App Center en gebruik hier dezelfde hostnaam (schakel \"No TLS Verify\" in de tunnel in). De reverse proxy van de NAS past dan aanmelding en beperkingen toe.",
+ "Plain HTTP access to the interface (port 7070)": "Onversleutelde HTTP-toegang tot de interface (poort 7070)",
+ "HTTPS on port 7443 always works. Plain HTTP is not encrypted: anyone on the path can read the password and the session.": "HTTPS op poort 7443 werkt altijd. Onversleuteld HTTP is niet beveiligd: iedereen onderweg kan het wachtwoord en de sessie lezen.",
+ "Local network only (recommended)": "Alleen lokaal netwerk (aanbevolen)",
+ "HTTPS only: redirect HTTP to HTTPS": "Alleen HTTPS: HTTP omleiden naar HTTPS",
+ "Everywhere, including the Internet (not recommended)": "Overal, ook vanaf internet (niet aanbevolen)"
 }

@@ -504,6 +504,8 @@ export interface Settings {
   workgroup: string;
   serverString: string;
   sessionHours: number;
+  /** Plain-HTTP access to the interface: "" | "local" (default) | "any" | "https". */
+  webHttp?: string;
   volumeFullPct?: number;
   alertRemindDays?: number;
   cpuAlertPct?: number;

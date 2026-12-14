@@ -121,6 +121,10 @@ func TestQuerySendsBrowserVersion(t *testing.T) {
 	if !strings.Contains(got, `"prodversion":"144.0.7539.84"`) {
 		t.Errorf("prodversion not sent: %s", got)
 	}
+	// Without updaterversion Google answers "noupdate" for every version.
+	if !strings.Contains(got, `"updaterversion":"144.0.7539.84"`) {
+		t.Errorf("updaterversion not sent: %s", got)
+	}
 }
 
 // The whole install against a fake update service: the file must match
@@ -344,13 +348,13 @@ func TestProdVersionDetection(t *testing.T) {
 
 // A browser build newer than any release Google knows gets "noupdate" for
 // its own prodversion: Query then retries with the current stable Chrome
-// version from the Omaha proxy, for which Google always has a Widevine.
+// version from the VersionHistory API, for which Google always has a Widevine.
 func TestQueryFallsBackToStable(t *testing.T) {
 	oldPV := ProdVersion
 	ProdVersion = func() string { return "156.0.8078.149" } // newer than any release
 	t.Cleanup(func() { ProdVersion = oldPV })
-	oldOmaha := OmahaURL
-	t.Cleanup(func() { OmahaURL = oldOmaha })
+	oldStable := StableURL
+	t.Cleanup(func() { StableURL = oldStable })
 
 	var prods []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -364,11 +368,11 @@ func TestQueryFallsBackToStable(t *testing.T) {
 		fmt.Fprint(w, update("http://"+r.Host+"/dl/", "cdm.crx3", strings.Repeat("ab", 32), 10))
 	}))
 	defer srv.Close()
-	omaha := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprint(w, "144.0.7539.84\n")
+	stableSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"releases":[{"version":"144.0.7539.84","fraction":1}]}`)
 	}))
-	defer omaha.Close()
-	OmahaURL = omaha.URL
+	defer stableSrv.Close()
+	StableURL = stableSrv.URL
 
 	rel, err := Query(t.Context(), srv.Client(), srv.URL)
 	if err != nil {
@@ -382,7 +386,7 @@ func TestQueryFallsBackToStable(t *testing.T) {
 	}
 
 	// If the proxy is unreachable, the original noupdate error is kept.
-	OmahaURL = "http://127.0.0.1:9/"
+	StableURL = "http://127.0.0.1:9/"
 	prods = nil
 	_, err = Query(t.Context(), srv.Client(), srv.URL)
 	var pe *plainerr.Error

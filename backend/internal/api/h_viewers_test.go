@@ -19,6 +19,9 @@ import (
 func viewerRequest(url, cookie string) *http.Request {
 	r := httptest.NewRequest("GET", url, nil)
 	r.Host = "nas.local:7070"
+	// A browser on the local network (httptest defaults to a public
+	// TEST-NET address, which the plain-HTTP local mode redirects).
+	r.RemoteAddr = "192.168.1.50:1234"
 	if cookie != "" {
 		r.AddCookie(&http.Cookie{Name: cookieName, Value: cookie})
 	}
