@@ -1349,6 +1349,7 @@
  "Mises à jour trouvées : {0} de sécurité, {1} autres, StrataOS {2}": "Atualizações encontradas: {0} de segurança, {1} outras, StrataOS {2}",
  "Mode de cache invalide": "Modo de cache inválido",
  "Mode de sécurité SMTP invalide": "Modo de segurança SMTP inválido",
+ "Mode d'accès HTTP invalide": "Modo de acesso HTTP inválido",
  "Mode maintenance de Ceph activé (noout)": "Modo de manutenção do Ceph ativado (noout)",
  "Mode maintenance de Ceph désactivé": "Modo de manutenção do Ceph desativado",
  "Mode {0} inconnu": "Modo {0} desconhecido",
