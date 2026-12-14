@@ -264,7 +264,7 @@ func vgDiagnostics(run func(name string, args ...string) (string, error), vg str
 	// Holders first: API errors are truncated by clients, the holder
 	// must survive that truncation.
 	parts := []string{
-		"mount=" + one("sh", "-c", "grep -E '"+vg+"|/srv/strata' /proc/mounts; true"),
+		"mount=" + one("sh", "-c", "grep '"+vg+"' /proc/mounts; true"),
 		"fuser=" + one("fuser", "-vm", "/dev/"+vg+"/data"),
 		"open=" + one("sh", "-c", "dmsetup info "+vg+"-data | grep -i 'open count'; true"),
 	}
