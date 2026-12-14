@@ -69,3 +69,53 @@ func TestRewriteCloneWhitelist(t *testing.T) {
 		t.Errorf("cdroms not kept ejected:\n%s", out)
 	}
 }
+
+// Host-code elements are refused outright, not carried over: an emulator
+// or loader in a share, a direct kernel, a seclabel that disables or
+// fixes confinement. The standard dumpxml values pass.
+func TestRewriteCloneRefusesHostCode(t *testing.T) {
+	base := func(extra string) string {
+		return `<domain type='kvm'><name>evil</name>` + extra + `<devices>
+    <disk type='file' device='disk'><driver name='qemu' type='qcow2'/>
+      <source file='/srv/strata/main/VMs/evil/disk0.qcow2'/><target dev='vda' bus='virtio'/></disk>
+  </devices></domain>`
+	}
+	opts := cloneOpts{Name: "evil2", OldDir: "/srv/strata/main/VMs/evil", NewDir: "/srv/strata/main/VMs/evil2",
+		Disks: map[string]string{"/srv/strata/main/VMs/evil/disk0.qcow2": "/srv/strata/main/VMs/evil2/disk0.qcow2"},
+		MAC:   func() string { return "52:54:00:aa:bb:cc" }}
+	for name, extra := range map[string]string{
+		"emulator in a share":  `<devices><emulator>/srv/strata/main/evil/qemu</emulator></devices>`,
+		"kernel":               `<os><type>hvm</type><kernel>/srv/strata/main/vmlinuz</kernel></os>`,
+		"initrd":               `<os><type>hvm</type><initrd>/boot/initrd.img</initrd></os>`,
+		"loader in a share":    `<os firmware='efi'><type>hvm</type><loader readonly='yes' type='pflash'>/srv/strata/main/OVMF.fd</loader></os>`,
+		"writable loader":      `<os firmware='efi'><type>hvm</type><loader readonly='no' type='pflash'>/usr/share/OVMF/OVMF_CODE_4M.fd</loader></os>`,
+		"seclabel none":        `<seclabel type='none'/>`,
+		"seclabel static":      `<seclabel type='static' model='apparmor'><label>unconfined</label></seclabel>`,
+		"seclabel relabel no":  `<seclabel type='dynamic' model='selinux' relabel='no'><label>system_u:system_r:svirt_t:s0</label></seclabel>`,
+		"device seclabel none": `<devices><seclabel type='none'/></devices>`,
+	} {
+		// The emulator/device-seclabel cases put a second <devices> in the
+		// document; refuseHostCode reads the first one, so splice instead.
+		doc := base(extra)
+		if strings.HasPrefix(extra, "<devices>") {
+			doc = strings.Replace(base(""), "<devices>", extra[:len(extra)-len("</devices>")], 1)
+		}
+		if _, err := rewriteClone(doc, opts); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+	// Standard values of a real dumpxml clone fine.
+	doc := strings.Replace(base(`<os firmware='efi'><type arch='x86_64'>hvm</type>`+
+		`<loader readonly='yes' type='pflash'>/usr/share/OVMF/OVMF_CODE_4M.fd</loader></os>`+
+		`<seclabel type='dynamic' model='apparmor'><label>libvirt-uuid</label></seclabel>`),
+		"<devices>", "<devices><emulator>/usr/bin/qemu-system-x86_64</emulator>", 1)
+	out, err := rewriteClone(doc, opts)
+	if err != nil {
+		t.Fatalf("standard dumpxml refused: %v", err)
+	}
+	for _, want := range []string{"/usr/bin/qemu-system-x86_64", "/usr/share/OVMF/OVMF_CODE_4M.fd"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %s in\n%s", want, out)
+		}
+	}
+}

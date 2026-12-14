@@ -18,8 +18,12 @@
 # StrataOS's own: same FAT volume ID as the mounted ESP, our marker file
 # (.strataos-esp, written after each copy), an empty FAT, or a FAT holding
 # only the Debian loader. Anything else — EFI/Microsoft, another vendor
-# folder, unknown content — is left untouched and reported. All ESP-type
-# partitions of the disk are examined, not just the first.
+# folder, unknown content — is left untouched and reported, and a foreign
+# folder wins over our marker (a marker copied or planted next to another
+# OS must not let the --delete copy empty it). The mounted ESP must hold a
+# Debian loader before anything is copied: an empty or wrong source must
+# never empty the copies. All ESP-type partitions of the disk are
+# examined, not just the first.
 set -u
 setup=0
 [ "${1:-}" = --setup ] && setup=1
@@ -31,6 +35,17 @@ ESP_TYPE=c12a7328-f81f-11d2-ba4b-00a0c93ec93b
 src=$(findmnt -n -o SOURCE /boot/efi 2>/dev/null) || exit 0
 root=$(findmnt -n -o SOURCE -T / | sed 's/\[.*//')
 case "$root" in /dev/md*) ;; *) exit 0 ;; esac
+
+# The source must hold a Debian loader: without one, /boot/efi is empty or
+# the wrong filesystem, and rsync --delete would empty every copy.
+loader=""
+for f in shimx64.efi shimaa64.efi grubx64.efi grubaa64.efi; do
+  [ -f "/boot/efi/EFI/debian/$f" ] && { loader="\\EFI\\debian\\$f"; break; }
+done
+if [ -z "$loader" ]; then
+  echo "esp-sync: no Debian loader on /boot/efi, not copying (the copies are left untouched)" >&2
+  exit 1
+fi
 
 # One run at a time (start, apt hook, installer, replacement wizard): wait
 # for the other run instead of silently skipping the copy; only a run
@@ -58,16 +73,11 @@ fi
 srcid=$(blkid -c /dev/null -o value -s UUID "$src" | tr -d -)
 tmp=$(mktemp -d /run/strata-esp.XXXXXX)
 trap 'umount "$tmp" 2>/dev/null || true; rmdir "$tmp" 2>/dev/null || true' EXIT
-loader=""
-for f in shimx64.efi shimaa64.efi grubx64.efi grubaa64.efi; do
-  [ -f "/boot/efi/EFI/debian/$f" ] && { loader="\\EFI\\debian\\$f"; break; }
-done
-
 status=0
 # classify <mounted-dir>: echo strataos|empty|foreign
 classify() {
-  if [ -f "$1/.strataos-esp" ]; then echo strataos; return; fi
-  # Another OS's loader folder: never ours, even with a colliding volume ID.
+  # Another OS's loader folder first: never ours, even with our marker or
+  # a colliding volume ID — the marker must not authorise emptying it.
   for d in "$1"/EFI/*; do
     [ -d "$d" ] || continue
     case "$(basename "$d" | tr 'A-Z' 'a-z')" in
@@ -75,9 +85,17 @@ classify() {
       *) echo foreign; return ;;
     esac
   done
+  if [ -f "$1/.strataos-esp" ]; then echo strataos; return; fi
   if [ -d "$1/EFI/debian" ]; then echo strataos; return; fi
-  # Empty (or only our marker/boot fallback remnants): adoptable.
-  if [ -z "$(find "$1" -mindepth 1 -maxdepth 2 ! -name BOOT ! -name boot -print -quit 2>/dev/null)" ]; then
+  # Empty (or only our marker/boot fallback remnants): adoptable. The whole
+  # depth is checked: a file nested under EFI/BOOT is content, not empty.
+  if [ -z "$(find "$1" -mindepth 1 \
+      ! -iname '.strataos-esp' \
+      ! -ipath "$1/EFI" ! -ipath "$1/EFI/BOOT" \
+      ! -ipath "$1/EFI/BOOT/BOOTX64.EFI" ! -ipath "$1/EFI/BOOT/BOOTAA64.EFI" \
+      ! -ipath "$1/EFI/BOOT/fbx64.efi" ! -ipath "$1/EFI/BOOT/fbaa64.efi" \
+      ! -ipath "$1/EFI/BOOT/mmx64.efi" ! -ipath "$1/EFI/BOOT/mmaa64.efi" \
+      -print -quit 2>/dev/null)" ]; then
     echo empty; return
   fi
   echo foreign

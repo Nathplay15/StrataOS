@@ -170,7 +170,7 @@ func TestAnalyzeComposeOutput(t *testing.T) {
 	out := `{"name":"demo","networks":{"default":{"name":"demo_default","ipam":{}}},"services":{"web":{"command":null,"entrypoint":null,"image":"nginx",
 "privileged":true,"network_mode":"host","devices":[{"source":"/dev/dri","target":"/dev/dri","permissions":"rwm"}],
 "ports":[{"mode":"ingress","host_ip":"127.0.0.1","target":80,"published":"8080","protocol":"tcp"}],
-"volumes":[{"type":"bind","source":"/srv/strata/a","target":"/a","read_only":true,"bind":{}},{"type":"bind","source":"/etc","target":"/e","bind":{}},
+"volumes":[{"type":"bind","source":"/srv/strata/main/a","target":"/a","read_only":true,"bind":{}},{"type":"bind","source":"/etc","target":"/e","bind":{}},
 {"type":"volume","source":"data","target":"/d","volume":{}}]}},"volumes":{"data":{"name":"demo_data"}}}`
 	g, err := Analyze(out, nil, stackDir, false)
 	if err != nil {
@@ -390,8 +390,9 @@ func TestAnalyzeSymlinkMountIsHostPath(t *testing.T) {
 	if len(g.Folders) != 1 || g.Folders[0].Source != real {
 		t.Errorf("folders: %+v, want only the real ./conf", g.Folders)
 	}
-	if len(g.HostPaths) != 1 || g.HostPaths[0].Source != filepath.Join(stack, "data") {
-		t.Errorf("hostPaths: %+v, want the ./data link", g.HostPaths)
+	// The approval names the resolved destination, not the link.
+	if len(g.HostPaths) != 1 || g.HostPaths[0].Source != outside {
+		t.Errorf("hostPaths: %+v, want the resolved %s", g.HostPaths, outside)
 	}
 	// Inside resolves symlinks.
 	if Inside(filepath.Join(stack, "data"), stack) {
@@ -459,5 +460,67 @@ func TestAnalyzeSymlinkParentMissingLeafIsHostPath(t *testing.T) {
 	}
 	if !Inside(filepath.Join(stack, "real", "sub"), stack) {
 		t.Error("missing leaf under a real folder refused")
+	}
+}
+
+// A mount of the storage root, a whole volume, the stack folder itself or
+// an ancestor of it is not a plain folder grant: it needs an explicit
+// approval (HostPaths), read-only included. An app folder stays free.
+func TestAnalyzeBroadMountsNeedApproval(t *testing.T) {
+	for _, tc := range []struct {
+		src  string
+		want bool // needs approval
+	}{
+		{"/srv/strata", true},
+		{"/srv/strata:/mnt:ro", true},
+		{"/srv/strata/main", true},         // a whole volume: ancestor of its shares
+		{"/srv/strata/main:/mnt:ro", true}, // read-only still reads every share
+		{"/srv/strata/apps", true},
+		{stackDir, true},              // the stack itself: compose + .env
+		{stackDir + ":/mnt:ro", true}, // read-only still reads the secrets
+		{stackDir + "/compose.yaml", true},
+		{stackDir + "/.env", true},
+		{"/var/lib/strata/stacks", true}, // parent of the stack: every stack
+		{"/var/lib/strata", true},
+		{".", true}, // relative: the stack folder itself
+		{"./data", false},
+		{stackDir + "/data", false},
+		{"/srv/strata/main/apps/demo", false},
+		{"/srv/strata/main/Media", false}, // one share/folder of a volume
+	} {
+		spec := tc.src
+		if !strings.Contains(spec, ":/mnt") {
+			spec += ":/mnt"
+		}
+		compose := "services:\n  a:\n    image: x\n    volumes: [\"" + spec + "\"]\n"
+		g, err := analyze(t, compose, nil)
+		if err != nil {
+			t.Errorf("%s: %v", tc.src, err)
+			continue
+		}
+		needs := len(g.HostPaths) == 1 && len(g.Folders) == 0
+		free := len(g.Folders) == 1 && len(g.HostPaths) == 0
+		if tc.want && !needs {
+			t.Errorf("%s: folders=%+v hostPaths=%+v, want an approval", tc.src, g.Folders, g.HostPaths)
+		}
+		if !tc.want && !free {
+			t.Errorf("%s: folders=%+v hostPaths=%+v, want a plain folder", tc.src, g.Folders, g.HostPaths)
+		}
+		if tc.want && (Approval{}).Covers(g.Required()) == nil {
+			t.Errorf("%s: an empty approval covers it", tc.src)
+		}
+	}
+	// A symlink inside the stack folder pointing at the storage root is a
+	// broad mount, and the approval names the resolved destination.
+	stack := t.TempDir()
+	if err := os.Symlink("/srv/strata", filepath.Join(stack, "all")); err != nil {
+		t.Fatal(err)
+	}
+	g, err := Analyze("services:\n  a:\n    image: x\n    volumes: [\"./all:/mnt\"]\n", nil, stack, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(g.HostPaths) != 1 || g.HostPaths[0].Source != "/srv/strata" || len(g.Folders) != 0 {
+		t.Errorf("symlink to the storage root: folders=%+v hostPaths=%+v", g.Folders, g.HostPaths)
 	}
 }

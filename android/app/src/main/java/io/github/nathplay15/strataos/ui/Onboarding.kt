@@ -103,7 +103,9 @@ fun Onboarding(initialLink: PairLink?, onLinkUsed: () -> Unit, onDone: () -> Uni
                 } else {
                     val (h, p) = hostPort(url)
                     val info = withContext(Dispatchers.IO) { CertProbe.probe(h, p) }
-                    if (info.publiclyTrusted) target = Target(url, info.fingerprint, false) else cert = url to info
+                    // CA-valid for this host: trust the CA (caOnly), do not pin —
+                    // a pin would also accept that certificate for any other host.
+                    if (info.publiclyTrusted) target = Target(url, "", true) else cert = url to info
                 }
             } catch (e: Exception) {
                 error = errorText(ctx, e)
@@ -147,6 +149,7 @@ fun Onboarding(initialLink: PairLink?, onLinkUsed: () -> Unit, onDone: () -> Uni
         scope.launch {
             try {
                 var fp = trusted?.fingerprint ?: l.fingerprint
+                var caOnly = false
                 if (trusted == null && l.url.startsWith("https://")) {
                     val (h, p) = hostPort(l.url)
                     val info = withContext(Dispatchers.IO) { CertProbe.probe(h, p) }
@@ -157,10 +160,10 @@ fun Onboarding(initialLink: PairLink?, onLinkUsed: () -> Unit, onDone: () -> Uni
                     }
                     if (fp.isEmpty()) {
                         if (!info.publiclyTrusted) { cert = l.url to info; return@launch }
-                        fp = info.fingerprint
+                        caOnly = true // CA-valid for this host: no pin (see check())
                     }
                 }
-                val t = trusted ?: Target(l.url, fp, false)
+                val t = trusted ?: Target(l.url, fp, caOnly)
                 val r = withContext(Dispatchers.IO) {
                     Api(t.url, Graph.client(ServerConfig(t.url, t.fingerprint, t.caOnly)), null).pairWithCode(l.code, Graph.deviceModel, Graph.deviceModel, BuildConfig.VERSION_NAME)
                 }

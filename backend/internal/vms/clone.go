@@ -22,6 +22,65 @@ type cloneOpts struct {
 	KeepIdentity bool
 }
 
+// refuseHostCode rejects the parts of a domain definition that name code
+// or confinement on the host, before anything is rewritten. A cloned or
+// restored definition is not trusted (backup, import): an emulator or a
+// firmware loader pointing at a file in a share would run that file as
+// qemu/firmware on the NAS, a direct kernel reads a host file, and a
+// seclabel of type none/static switches off or fixes the confinement
+// label. The standard values of a real dumpxml (qemu-system-* of the
+// distribution, OVMF/AAVMF loader, dynamic seclabel) pass unchanged; this
+// is not the full element whitelist, only the host-code refusals.
+func refuseHostCode(root *node) error {
+	if osn := root.child("os"); osn != nil {
+		for _, name := range []string{"kernel", "initrd", "dtb"} {
+			if osn.child(name) != nil {
+				return fmt.Errorf("direct kernel boot (<%s>) is not cloned or restored: boot from the disk instead", name)
+			}
+		}
+		if loader := osn.child("loader"); loader != nil {
+			p := filepath.Clean(strings.TrimSpace(loader.text()))
+			ok := false
+			for _, dir := range []string{"/usr/share/OVMF/", "/usr/share/AAVMF/", "/usr/share/edk2/", "/usr/share/qemu/"} {
+				if strings.HasPrefix(p, dir) {
+					ok = true
+				}
+			}
+			if !ok {
+				return fmt.Errorf("firmware loader %q is not a distribution firmware, refusing the copy", p)
+			}
+			if ro := loader.attr("readonly"); ro != "" && ro != "yes" {
+				return fmt.Errorf("firmware loader %q is writable, refusing the copy", p)
+			}
+		}
+	}
+	if devs := root.child("devices"); devs != nil {
+		if emu := devs.child("emulator"); emu != nil {
+			p := filepath.Clean(strings.TrimSpace(emu.text()))
+			base := filepath.Base(p)
+			if !(filepath.Dir(p) == "/usr/bin" && strings.HasPrefix(base, "qemu-system-")) &&
+				p != "/usr/libexec/qemu-kvm" && p != "/usr/bin/qemu-kvm" {
+				return fmt.Errorf("emulator %q is not the distribution qemu, refusing the copy", p)
+			}
+		}
+	}
+	var bad error
+	root.walk(func(n *node) {
+		if bad != nil || n.name != "seclabel" {
+			return
+		}
+		switch n.attr("type") {
+		case "dynamic", "":
+			if n.attr("relabel") == "no" {
+				bad = fmt.Errorf("seclabel with relabel=no fixes the confinement label, refusing the copy")
+			}
+		default: // none, static, anything else
+			bad = fmt.Errorf("seclabel type %q disables or fixes confinement, refusing the copy", n.attr("type"))
+		}
+	})
+	return bad
+}
+
 // rewriteClone turns the inactive XML of a VM into the definition of a copy:
 // new name, no UUID (libvirt generates one, hence a new TPM state too), new
 // MAC addresses, copied disks (flattened qcow2, without the backing chain of
@@ -33,6 +92,9 @@ func rewriteClone(doc string, o cloneOpts) (string, error) {
 	}
 	if root.name != "domain" {
 		return "", fmt.Errorf("not a libvirt domain")
+	}
+	if err := refuseHostCode(root); err != nil {
+		return "", err
 	}
 	root.delAttr("id")
 	oldName := root.ensure("name").text()

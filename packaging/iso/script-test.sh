@@ -23,7 +23,15 @@ check "debian ESP is strataos" "$(classify "$T/deb")" strataos
 mkdir -p "$T/empty"
 check "empty ESP is adoptable" "$(classify "$T/empty")" empty
 mkdir -p "$T/marked/EFI/Microsoft"; touch "$T/marked/.strataos-esp"
-check "marker wins" "$(classify "$T/marked")" strataos
+check "foreign folder wins over the marker" "$(classify "$T/marked")" foreign
+mkdir -p "$T/marked-deb/EFI/debian"; touch "$T/marked-deb/.strataos-esp"
+check "marker with only debian is strataos" "$(classify "$T/marked-deb")" strataos
+mkdir -p "$T/bootonly/EFI/BOOT"; touch "$T/bootonly/EFI/BOOT/BOOTX64.EFI"
+check "boot fallback only is empty" "$(classify "$T/bootonly")" empty
+mkdir -p "$T/deep/EFI/BOOT/sub"; touch "$T/deep/EFI/BOOT/sub/loader.efi"
+check "deep unknown content is not empty" "$(classify "$T/deep")" foreign
+mkdir -p "$T/deep2/a/b"; touch "$T/deep2/a/b/file.txt"
+check "nested unknown folders are foreign" "$(classify "$T/deep2")" foreign
 mkdir -p "$T/vendor/EFI/HP"
 check "vendor ESP is foreign" "$(classify "$T/vendor")" foreign
 mkdir -p "$T/stray"; touch "$T/stray/random.txt"
@@ -50,6 +58,8 @@ check "unsigned manifest refused" "$?" "1"
 # --- static guards ---------------------------------------------------------
 grep -q 'flock -w 120' packaging/scripts/esp-sync
 check "esp-sync waits on the lock" "$?" "0"
+grep -q 'no Debian loader on /boot/efi, not copying' packaging/scripts/esp-sync
+check "esp-sync requires a source loader before --delete" "$?" "0"
 grep -q 'strata_restore_unsigned' packaging/iso/restore.sh
 check "unsigned restore needs explicit opt-in" "$?" "0"
 grep -q 'usr/bin/sudo:4755' packaging/iso/restore.sh

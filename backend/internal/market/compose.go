@@ -766,6 +766,35 @@ func Inside(p, stackDir string) bool {
 	return false
 }
 
+// BroadMount reports whether mounting p (already resolved, see Resolve)
+// reaches far beyond one app folder: the storage root or a whole volume
+// (an ancestor of every share on it), the app's own stack folder or an
+// ancestor of it (every stack's compose file and secrets), or the stack's
+// own compose/.env file. Such a mount is never a plain folder grant, read-
+// only included — it reads every share, or rewrites the stack that the
+// daemon will start next — so it needs the administrator's explicit
+// approval as a host path.
+func BroadMount(p, stackDir string) bool {
+	p = filepath.Clean(p)
+	stackDir = filepath.Clean(stackDir)
+	if p == AllowedRoot || filepath.Dir(p) == AllowedRoot {
+		return true
+	}
+	if stackDir == "" || stackDir == "." {
+		return false
+	}
+	if p == stackDir || strings.HasPrefix(stackDir, p+"/") {
+		return true
+	}
+	if filepath.Dir(p) == stackDir {
+		switch filepath.Base(p) {
+		case "compose.yaml", "compose.yml", ".env", ".strata-app":
+			return true
+		}
+	}
+	return false
+}
+
 func checkVolumes(service string, v any, volumes map[string]any, stackDir string, strict bool, g *Grants) error {
 	vols, err := list(v)
 	if err != nil {
@@ -844,9 +873,16 @@ func checkVolumes(service string, v any, volumes map[string]any, stackDir string
 			return fmt.Errorf("bad path %q", p)
 		}
 		m := Mount{Service: service, Source: p, Target: dst, ReadOnly: ro}
-		if Inside(p, stackDir) {
+		rp := Resolve(p, stackDir)
+		if Inside(p, stackDir) && !BroadMount(rp, stackDir) {
 			g.Folders = append(g.Folders, m)
 		} else {
+			// The approval must name where the mount really leads: a
+			// symlink inside the app folder cannot hide a broad or
+			// outside destination behind an innocent-looking path.
+			if rp != p && (BroadMount(rp, stackDir) || !Inside(rp, stackDir)) {
+				m.Source = rp
+			}
 			g.HostPaths = append(g.HostPaths, m)
 		}
 	}
