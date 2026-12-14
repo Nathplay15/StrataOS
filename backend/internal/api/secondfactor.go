@@ -112,7 +112,7 @@ func (p *pendingLogins) drop(k string) {
 
 func setPendingCookie(w http.ResponseWriter, r *http.Request, value string, ttl time.Duration) {
 	http.SetCookie(w, &http.Cookie{Name: pendingCookie, Value: value, Path: "/api/login", HttpOnly: true, SameSite: http.SameSiteStrictMode,
-		Secure: r.TLS != nil, MaxAge: int(ttl.Seconds())})
+		Secure: cookieSecure(r), MaxAge: int(ttl.Seconds())})
 }
 
 // startSession opens a new session (a new token every time: no fixation)

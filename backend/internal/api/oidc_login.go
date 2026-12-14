@@ -348,9 +348,32 @@ func clearOIDCCookie(w http.ResponseWriter, r *http.Request) {
 
 // cookieSecure tells whether the browser reached the NAS over HTTPS
 // (directly, or through the local reverse proxy), as requestOrigin does.
+// cookieSecure reports whether cookies of this request may carry Secure:
+// direct TLS, or HTTPS terminated by a proxy on this machine or the local
+// network (Cloudflare Tunnel and a local reverse proxy reach the daemon
+// over loopback or a private address with X-Forwarded-Proto: https). A
+// plain-HTTP local sign-in (the user's explicit choice) stays without
+// Secure, or the browser would never send the cookie back. Trusting the
+// header from a private peer is safe here: a client that lies only gets a
+// Secure cookie it cannot use over HTTP itself.
 func cookieSecure(r *http.Request) bool {
-	origin, err := requestOrigin(r)
-	return r.TLS != nil || err == nil && strings.HasPrefix(origin, "https:")
+	if r.TLS != nil {
+		return true
+	}
+	if !strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https") {
+		return false
+	}
+	peer, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return false
+	}
+	a, err := netip.ParseAddr(peer)
+	if err != nil {
+		return false
+	}
+	a = a.Unmap()
+	return a.IsLoopback() || a.IsPrivate() || a.IsLinkLocalUnicast() ||
+		netip.PrefixFrom(netip.AddrFrom4([4]byte{100, 64, 0, 0}), 10).Contains(a) // tailnet CGNAT
 }
 
 // oidcFail ends a sign-in on the sign-in page, with its message kept on

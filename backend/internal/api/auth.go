@@ -183,7 +183,12 @@ func (s *sessions) get(t string) *session {
 		s.saveLocked()
 		return nil
 	}
-	return ss
+	// A copy, never the shared record: refreshRole mutates Role/RoleAt on
+	// the returned session while parallel requests read theirs, and
+	// saveLocked marshals the map under the lock (data race otherwise).
+	cp := *ss
+	cp.Scopes = append([]string(nil), ss.Scopes...)
+	return &cp
 }
 
 func (s *sessions) delete(t string) {

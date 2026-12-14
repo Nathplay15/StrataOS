@@ -1,11 +1,26 @@
 package api
 
 import (
+	"context"
+	"net/netip"
 	"net/url"
 	"testing"
 )
 
 func TestPublicURL(t *testing.T) {
+	// Hermetic: no real DNS. example.com resolves to a public address,
+	// localhost to loopback, anything else does not resolve.
+	old := lookupNetIP
+	lookupNetIP = func(_ context.Context, host string) ([]netip.Addr, error) {
+		switch host {
+		case "example.com":
+			return []netip.Addr{netip.MustParseAddr("93.184.215.14")}, nil
+		case "localhost":
+			return []netip.Addr{netip.MustParseAddr("127.0.0.1")}, nil
+		}
+		return nil, errTestResolve
+	}
+	defer func() { lookupNetIP = old }()
 	for raw, want := range map[string]bool{
 		"http://127.0.0.1/x":     false,
 		"http://[::1]/x":         false,
@@ -27,6 +42,12 @@ func TestPublicURL(t *testing.T) {
 		}
 	}
 }
+
+var errTestResolve = &testResolveError{}
+
+type testResolveError struct{}
+
+func (*testResolveError) Error() string { return "no such host" }
 
 func TestHTMLText(t *testing.T) {
 	page := `<html><head><style>body{color:red}</style></head><body><script>x()</script>` +

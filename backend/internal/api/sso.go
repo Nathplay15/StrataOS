@@ -225,7 +225,7 @@ func ssoBinding(w http.ResponseWriter, r *http.Request) string {
 	} else {
 		v = token()
 	}
-	http.SetCookie(w, &http.Cookie{Name: ssoBindCookie, Value: v, Path: ssoBindPath, HttpOnly: true, Secure: r.TLS != nil,
+	http.SetCookie(w, &http.Cookie{Name: ssoBindCookie, Value: v, Path: ssoBindPath, HttpOnly: true, Secure: cookieSecure(r),
 		SameSite: http.SameSiteLaxMode, MaxAge: int(sso.RequestTTL.Seconds())})
 	return key(v)
 }

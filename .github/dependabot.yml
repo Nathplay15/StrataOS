@@ -80,6 +80,11 @@ updates:
       go:
         update-types: ["minor", "patch"]
 
+  # xlsx (SheetJS) is NOT on npm: frontend/package.json pins the tarball
+  # from cdn.sheetjs.com and package-lock.json carries its sha512 integrity,
+  # which npm verifies at install. Dependabot and npm audit cannot see it:
+  # check https://cdn.sheetjs.com/ for new versions/security fixes by hand
+  # (current: 0.20.3) and bump the URL + lockfile together.
   - package-ecosystem: "npm"
     directory: "/frontend"
     schedule:

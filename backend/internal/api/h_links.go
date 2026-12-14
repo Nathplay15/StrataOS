@@ -445,7 +445,7 @@ func (s *Server) linkRoutes() {
 			return
 		}
 		s.limiter.reset(ip)
-		http.SetCookie(w, &http.Cookie{Name: linkCookie(l.ID), Value: s.linkToken(&l), Path: "/api/s/" + l.ID, HttpOnly: true, Secure: r.TLS != nil, SameSite: http.SameSiteLaxMode, MaxAge: 7 * 86400})
+		http.SetCookie(w, &http.Cookie{Name: linkCookie(l.ID), Value: s.linkToken(&l), Path: "/api/s/" + l.ID, HttpOnly: true, Secure: cookieSecure(r), SameSite: http.SameSiteLaxMode, MaxAge: 7 * 86400})
 		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 	})
 
