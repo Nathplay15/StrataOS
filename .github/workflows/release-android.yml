@@ -18,34 +18,65 @@ permissions:
   contents: read
 
 jobs:
-  release:
+  gate:
+    name: Wait for CI
+    runs-on: ubuntu-26.04
+    timeout-minutes: 160
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Wait for the ci-android.yml run of this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+        run: |
+          deadline=$(( $(date +%s) + 9000 ))
+          while :; do
+            run=$(gh api "repos/${{ github.repository }}/actions/workflows/ci-android.yml/runs?event=push&head_sha=$SHA&per_page=100" | jq -r --arg tag "$TAG" '[.workflow_runs[] | select(.head_branch == $tag)] | first // empty | "\(.status) \(.conclusion // "-") \(.html_url)"')
+            if [ -n "$run" ]; then
+              set -- $run
+              echo "ci-android.yml run: status=$1 conclusion=$2 $3"
+              if [ "$1" = completed ]; then
+                if [ "$2" = success ]; then exit 0; fi
+                echo "::error::CI for this commit concluded '$2'; not releasing."
+                exit 1
+              fi
+            else
+              echo "No ci-android.yml run for this commit yet."
+            fi
+            if [ "$(date +%s)" -ge "$deadline" ]; then
+              echo "::error::No successful ci-android.yml run for this commit after 9000s; not releasing."
+              exit 1
+            fi
+            sleep 30
+          done
+
+  build:
+    name: Build the unsigned APK
+    needs: gate
     runs-on: ubuntu-26.04
     timeout-minutes: 30
-    # The workflow's permissions plus the two the provenance attestation
-    # needs (job permissions replace the workflow's, they do not add to them).
-    permissions:
-      contents: write
-      actions: write
-      id-token: write
-      attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: 17
           cache: gradle
+          cache-jdk: false
           cache-dependency-path: android/gradle/libs.versions.toml
 
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: backend/go.mod
-          cache-dependency-path: backend/go.sum
+          cache: false
 
       - name: Check the version
-        env:
-          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
         run: |
           # FV: the version in tags and file names ("~" of android/VERSION
           # becomes "-"), PRERELEASE: a GitHub pre-release; the same rules as
@@ -53,10 +84,60 @@ jobs:
           (cd backend && go run ./cmd/release-info -prefix android- "$GITHUB_REF_NAME" "$(cat ../android/VERSION)") > release.env
           cat release.env
           grep -E '^(V|FV|PRERELEASE)=' release.env >> "$GITHUB_ENV"
-          test -n "$APT_SIGNING_KEY" || { echo "the APT_SIGNING_KEY secret is missing (see docs/DEVELOPMENT.md)"; exit 1; }
 
       # The runner's Android SDK, completed with the platform the app compiles against.
-      - name: Build and sign the APK
+      - name: Build the unsigned APK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0" >/dev/null
+          (cd android && ./gradlew --no-daemon testDebugUnitTest assembleRelease)
+          unsigned=$(ls android/app/build/outputs/apk/release/*unsigned*.apk 2>/dev/null | head -n 1)
+          if [ -z "$unsigned" ]; then unsigned=android/app/build/outputs/apk/release/app-release.apk; fi
+          test -f "$unsigned"
+          cp "$unsigned" app-unsigned.apk
+
+      - name: Upload the unsigned APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-unsigned
+          path: |
+            app-unsigned.apk
+            release.env
+          retention-days: 1
+          if-no-files-found: error
+
+  sign:
+    name: Sign and publish
+    needs: build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    environment: release-signing
+    permissions:
+      contents: write
+      actions: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download the unsigned APK
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: android-unsigned
+
+      - name: Load the release variables
+        run: grep -E '^(V|FV|PRERELEASE)=' release.env >> "$GITHUB_ENV"
+
+      - name: Install Android build-tools
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;37.0.0" >/dev/null
+
+      # The Android signing secrets exist only in this job, behind the
+      # release-signing environment.
+      - name: Sign the APK
         env:
           ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
           STRATA_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -64,18 +145,22 @@ jobs:
           STRATA_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           if [ -z "$ANDROID_KEYSTORE" ] || [ -z "$STRATA_KEYSTORE_PASSWORD" ] || [ -z "$STRATA_KEY_ALIAS" ] || [ -z "$STRATA_KEY_PASSWORD" ]; then
-            echo "::error title=Android app not published::the ANDROID_KEYSTORE, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD secrets are not set (docs/DEVELOPMENT.md)"
+            echo "::error title=Android app not published::the ANDROID_KEYSTORE, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD secrets are required"
             exit 1
           fi
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0" >/dev/null
           export STRATA_KEYSTORE="$RUNNER_TEMP/strataos-release.jks"
           echo "$ANDROID_KEYSTORE" | base64 -d > "$STRATA_KEYSTORE"
-          (cd android && ./gradlew --no-daemon testDebugUnitTest assembleRelease)
-          rm -f "$STRATA_KEYSTORE"
-          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify android/app/build/outputs/apk/release/app-release.apk
+          "$ANDROID_HOME/build-tools/37.0.0/zipalign" -p -f 4 app-unsigned.apk "$RUNNER_TEMP/aligned.apk"
           mkdir -p dist
-          cp android/app/build/outputs/apk/release/app-release.apk "dist/strataos-android-${FV}.apk"
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" sign \
+            --ks "$STRATA_KEYSTORE" \
+            --ks-key-alias "$STRATA_KEY_ALIAS" \
+            --ks-pass env:STRATA_KEYSTORE_PASSWORD \
+            --key-pass env:STRATA_KEY_PASSWORD \
+            --out "dist/strataos-android-${FV}.apk" \
+            "$RUNNER_TEMP/aligned.apk"
+          rm -f "$STRATA_KEYSTORE"
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify "dist/strataos-android-${FV}.apk"
 
       - name: Checksums
         run: |
