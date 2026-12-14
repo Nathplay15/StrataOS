@@ -191,17 +191,28 @@ func RemoveManagedVG(vg string) error {
 	return nil
 }
 
-// removeVG removes the logical volumes of vg, then the group itself. Right
-// after an unmount, udev/systemd may briefly re-probe the device, so
-// lvremove/vgremove can fail with "contains a filesystem in use" for a
-// moment: retry with a bounded backoff (~10 s) instead of giving up, but
-// surface the last errors if the group is still busy after that.
+// removeVG removes the logical volumes of vg, then the group itself.
+//
+// The caller has already unmounted the filesystem, but that is not enough
+// for a cached volume: the dm-cache origin LV stays active, and
+// systemd/udev re-probing it after the unmount keeps an open count on the
+// device, so lvremove/vgremove fail with "contains a filesystem in use"
+// for far longer than a short retry window (observed in e2e: still busy
+// after ~10 s). Deactivating the group first is the durable fix:
+// lvchange -an closes the dm devices (and refuses while a filesystem is
+// really mounted or open, so a genuine holder is never masked), then
+// udevadm settle lets the probe events drain before removal. Retries stay
+// bounded (~30 s) and the last errors surface if the group is still busy.
 func removeVG(run func(name string, args ...string) (string, error), sleep func(time.Duration), vg string) error {
 	var lvErr, vgErr error
-	for _, delay := range []time.Duration{0, 250 * time.Millisecond, 500 * time.Millisecond, time.Second, 2 * time.Second, 3 * time.Second, 3 * time.Second} {
+	for _, delay := range []time.Duration{0, 250 * time.Millisecond, 500 * time.Millisecond, time.Second, 2 * time.Second, 3 * time.Second, 5 * time.Second, 5 * time.Second, 5 * time.Second, 5 * time.Second} {
 		if delay > 0 {
 			sleep(delay)
 		}
+		// Best effort: a group with no active LV makes lvchange fail,
+		// and udevadm may be absent; lvremove/vgremove decide.
+		_, _ = run("lvchange", "-an", vg)
+		_, _ = run("udevadm", "settle", "--timeout=5")
 		// vgremove is attempted even when lvremove failed (a group with
 		// no logical volume left makes lvremove fail): only a vgremove
 		// success counts, and a persistent failure reports both errors.
