@@ -4404,7 +4404,9 @@
  "seul le NAS principal peut envoyer la liste des membres": "nur das primäre NAS darf die Mitgliederliste senden",
  "seul le NAS principal peut dissocier ce NAS": "nur das primäre NAS darf dieses NAS entkoppeln",
  "l'expéditeur n'est pas un NAS secondaire connu": "der Absender ist kein bekanntes sekundäres NAS",
+ "seul le NAS principal peut demander le mode maintenance": "nur das primäre NAS darf den Wartungsmodus anfordern",
  "seul le NAS principal peut renouveler le jeton": "nur das primäre NAS darf das Token rotieren",
+ "seul le NAS principal peut répliquer les comptes et les partages vers ce NAS": "nur das primäre NAS darf Konten und Freigaben auf dieses NAS replizieren",
  "mot de passe VRRP invalide": "ungültiges VRRP-Passwort",
  "AVERTISSEMENT : {0} détenait aussi les clés partagées client.admin, bootstrap-osd et mon. ; elles ne sont pas renouvelées automatiquement — renouvelez-les avant de faire confiance au cluster restant face à ce NAS": "WARNUNG: {0} besaß auch die gemeinsamen Schlüssel client.admin, bootstrap-osd und mon.; sie werden nicht automatisch rotiert — rotieren Sie sie, bevor Sie dem verbleibenden Cluster gegenüber diesem NAS vertrauen",
  "Une cible avec des LUN inscriptibles exige des identifiants CHAP (un nom d'initiateur seul peut être usurpé par n'importe quel hôte du réseau) ; ajoutez CHAP dans Accès, ou passez tous les LUN en lecture seule": "Ein Ziel mit beschreibbaren LUNs braucht CHAP-Zugangsdaten (ein Initiatorname allein kann von jedem Host im Netzwerk gefälscht werden); fügen Sie unter Zugriff CHAP hinzu oder setzen Sie alle LUNs auf schreibgeschützt",
@@ -4419,5 +4421,9 @@
  "Exposition de l'app {0} : local uniquement": "Freigabe der App {0}: nur lokal",
  "Exposition de l'app {0} : reverse proxy ({1})": "Freigabe der App {0}: Reverse Proxy ({1})",
  "Mode d'exposition inconnu": "Unbekannter Freigabemodus",
- "le service de mise à jour de Google n'a pas de Widevine pour cette version du navigateur": "Googles Updatedienst hat kein Widevine für diese Browserversion"
+ "le service de mise à jour de Google n'a pas de Widevine pour cette version du navigateur": "Googles Updatedienst hat kein Widevine für diese Browserversion",
+ "l'expéditeur n'est pas un nœud Ceph": "der Absender ist kein Ceph-Knoten",
+ "la confirmation ne correspond pas à ce cluster Ceph": "die Bestätigung entspricht nicht diesem Ceph-Cluster",
+ "Révocation de {0} : {1}": "Widerruf von {0}: {1}",
+ "Clé de {0} révoquée": "Schlüssel von {0} widerrufen"
 }
