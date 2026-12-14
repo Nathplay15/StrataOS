@@ -383,6 +383,7 @@ export const serverTexts: [string, string][] = [
   ["Interface ", "interface "],
   ["L'interface {0} n'a pas d'adresse IPv4", "interface {0} has no IPv4 address"],
   ["Taille de CPU, de mémoire ou de disque invalide", "invalid CPU, memory or disk size"],
+  ["Mode d'accès HTTP invalide", "invalid HTTP access mode"],
   ["Corps JSON invalide : ", "invalid JSON body: "],
   ["Adresse MAC invalide", "invalid MAC address"],
   ["Client NFS {0} invalide", "invalid NFS client {0}"],
