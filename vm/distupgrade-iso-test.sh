@@ -13,7 +13,7 @@
 #      administrators are told; No hides it, Show brings it back; Yes, in
 #      the maintenance window (opened by a test hook): Debian 14 runs.
 # About 90 minutes (two downloads of ~1 GB of packages). Usage:
-#   make deb && flock -o /home/nathan/Documents/StrataOS-wt/.vm.lock timeout 150m ./vm/distupgrade-iso-test.sh
+#   make deb && flock -o /home/nathan/Documents/StrataOS-wt/.vm.lock timeout 150m bash vm/distupgrade-iso-test.sh
 # Uses the ISO test VM (ISO_STATE, ISO_WEB_PORT 7071, ISO_SSH_PORT 2223) and
 # SRC_ISO (the Debian 13 netinst ISO, vm/images by default). Credentials are test-only.
 set -uo pipefail
