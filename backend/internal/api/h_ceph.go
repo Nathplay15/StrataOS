@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"os"
 	"slices"
@@ -60,15 +61,34 @@ func (s *Server) cephJob(title, user string, fn func(ctx context.Context, j *job
 }
 
 // cephNode runs a node operation on member m: directly on this NAS, through
-// its peer API on another one.
+// its peer API on another one. The payload always carries confirmFsid, the
+// FSID of the cluster this NAS orchestrates, so the node can refuse an
+// operation meant for another Ceph cluster (the destructive ones require
+// it, see cephNodeOps). During bootstrap this NAS has no local cluster
+// until its own "base" ran, so early base calls carry none — a node with
+// no Ceph cluster yet accepts that, a node that already has one does not.
 func (s *Server) cephNode(ctx context.Context, m store.ClusterMember, op string, in, out any, timeout time.Duration) error {
+	payload := map[string]json.RawMessage{}
+	if in != nil {
+		b, err := json.Marshal(in)
+		if err != nil {
+			return err
+		}
+		if err := json.Unmarshal(b, &payload); err != nil {
+			return fmt.Errorf("invalid Ceph operation payload")
+		}
+	}
+	if l := s.cephLocal(); l != nil {
+		b, _ := json.Marshal(l.FSID)
+		payload["confirmFsid"] = b
+	}
 	c := s.clusterState()
 	if m.ID == c.Self {
 		h, ok := s.cephNodeOps()[op]
 		if !ok {
 			return fmt.Errorf("unknown operation %s", op)
 		}
-		raw, _ := json.Marshal(in)
+		raw, _ := json.Marshal(payload)
 		ctx, cancel := context.WithTimeout(ctx, timeout)
 		defer cancel()
 		v, err := h(ctx, raw)
@@ -78,7 +98,7 @@ func (s *Server) cephNode(ctx context.Context, m store.ClusterMember, op string,
 		b, _ := json.Marshal(v)
 		return json.Unmarshal(b, out)
 	}
-	return s.clusterCall(ctx, m, timeout, "ceph/"+op, in, out)
+	return s.clusterCall(ctx, m, timeout, "ceph/"+op, payload, out)
 }
 
 // memberInfo gets the information of a member (this NAS included).
@@ -114,20 +134,71 @@ func (s *Server) cephLocalDisks() ([]ceph.Disk, error) {
 	return ceph.Eligibility(disks, used, storage.BusyReason), nil
 }
 
+// validCephLocal checks a CephLocal received from the orchestrating NAS
+// before it is stored or rendered into ceph.conf: every field lands in the
+// state or the configuration file, so each one is format-checked, the
+// monitors must be members of this cluster, and the networks must be the
+// cluster's own. No field can inject a config directive or a path.
+func (s *Server) validCephLocal(l store.CephLocal) error {
+	c := s.clusterState()
+	if ceph.ValidFSID(l.FSID) != nil || len(l.Mons) == 0 || len(l.Mons) > 9 ||
+		l.Size < 1 || l.Size > 7 || l.MinSize < 1 || l.MinSize > l.Size ||
+		cluster.ValidNet(l.PublicNet, false) != nil || cluster.ValidNet(l.ClusterNet, true) != nil {
+		return badRequest("invalid data")
+	}
+	if c.ID != "" && (l.PublicNet != c.PublicNet || l.ClusterNet != c.PrivateNet) {
+		return badRequest("invalid data")
+	}
+	seen := map[string]bool{}
+	for _, m := range l.Mons {
+		if cluster.ValidDaemonName(m.Name) != nil || net.ParseIP(m.Addr) == nil || seen[m.Name] {
+			return badRequest("invalid data")
+		}
+		seen[m.Name] = true
+		if c.ID != "" && !slices.ContainsFunc(c.Members, func(x store.ClusterMember) bool { return x.Name == m.Name }) {
+			return badRequest("invalid data")
+		}
+	}
+	return nil
+}
+
+// cephConfirm is the FSID confirmation every node operation payload
+// carries (injected by cephNode from the orchestrator's local cluster).
+type cephConfirm struct {
+	ConfirmFSID string `json:"confirmFsid"`
+}
+
+// needCephConfirm requires this NAS to be a node of the very cluster the
+// operation confirms: absent or different confirmation is refused before
+// anything is written or erased.
+func (s *Server) needCephConfirm(raw json.RawMessage) error {
+	var req cephConfirm
+	if err := json.Unmarshal(raw, &req); err != nil {
+		return badRequest("invalid data")
+	}
+	l := s.cephLocal()
+	if l == nil {
+		return badRequest("this NAS is not a Ceph node")
+	}
+	if req.ConfirmFSID != l.FSID {
+		return badRequest("the confirmation does not match this Ceph cluster")
+	}
+	return nil
+}
+
 // cephNodeOps are the operations a node runs on itself, for the NAS that
 // orchestrates (peer API) or for itself. Names come from this NAS (its host
-// name), never from the request.
+// name), never from the request. The peer route binds the sender to a known
+// member (with a Ceph role for the operations that only run once the
+// cluster exists); every operation on an existing cluster additionally
+// requires the FSID confirmation, and base/conf/keyrings are validated and
+// rendered locally, never written as received.
 func (s *Server) cephNodeOps() map[string]func(ctx context.Context, raw json.RawMessage) (any, error) {
 	name := sysHostname()
-	needNode := func() error {
-		if s.cephLocal() == nil {
-			return badRequest("this NAS is not a Ceph node")
-		}
-		return nil
-	}
 	return map[string]func(ctx context.Context, raw json.RawMessage) (any, error){
 		"base": func(ctx context.Context, raw json.RawMessage) (any, error) {
 			var req struct {
+				cephConfirm
 				Conf      string          `json:"conf"`
 				Admin     string          `json:"admin"`
 				Bootstrap string          `json:"bootstrap"`
@@ -136,16 +207,44 @@ func (s *Server) cephNodeOps() map[string]func(ctx context.Context, raw json.Raw
 			if err := json.Unmarshal(raw, &req); err != nil {
 				return nil, badRequest("invalid data")
 			}
+			// Everything is validated before anything is written: the
+			// local cluster description field by field, the conf as the
+			// exact rendering of that description (never written as
+			// received), and both keyrings as exactly the expected
+			// entity with its exact caps.
+			if err := s.validCephLocal(req.Local); err != nil {
+				return nil, err
+			}
+			if req.Conf != cephConfOf(req.Local) {
+				return nil, badRequest("invalid data")
+			}
+			if _, err := ceph.CheckKeyring(req.Admin, []ceph.Entity{ceph.EntityAdmin}, nil); err != nil {
+				return nil, badRequest("invalid data")
+			}
+			if req.Bootstrap != "" {
+				if _, err := ceph.CheckKeyring(req.Bootstrap, []ceph.Entity{ceph.EntityBootstrapOSD}, nil); err != nil {
+					return nil, badRequest("invalid data")
+				}
+			}
+			if l := s.cephLocal(); l != nil {
+				// Overwriting an existing cluster's base (keys included)
+				// requires confirming that very cluster.
+				if l.FSID != req.Local.FSID {
+					return nil, badRequest("this NAS is already a node of another Ceph cluster")
+				}
+				if req.ConfirmFSID != l.FSID {
+					return nil, badRequest("the confirmation does not match this Ceph cluster")
+				}
+			} else if req.ConfirmFSID != "" && req.ConfirmFSID != req.Local.FSID {
+				// Bootstrap: the orchestrator may not have its own base
+				// yet (no confirmation), but a confirmation for another
+				// cluster is never accepted.
+				return nil, badRequest("the confirmation does not match this Ceph cluster")
+			}
 			if !ceph.Installed() {
 				return nil, badRequest("install the Ceph component on " + name + " first")
 			}
-			if err := ceph.ValidFSID(req.Local.FSID); err != nil || ceph.KeyOf(req.Admin, "client.admin") == "" {
-				return nil, badRequest("invalid data")
-			}
-			if l := s.cephLocal(); l != nil && l.FSID != req.Local.FSID {
-				return nil, badRequest("this NAS is already a node of another Ceph cluster")
-			}
-			if err := ceph.WriteBase(req.Conf, req.Admin, req.Bootstrap); err != nil {
+			if err := ceph.WriteBase(cephConfOf(req.Local), req.Admin, req.Bootstrap); err != nil {
 				return nil, err
 			}
 			l := req.Local
@@ -153,14 +252,21 @@ func (s *Server) cephNodeOps() map[string]func(ctx context.Context, raw json.Raw
 		},
 		"conf": func(ctx context.Context, raw json.RawMessage) (any, error) {
 			var req struct {
+				cephConfirm
 				Local store.CephLocal `json:"local"`
 			}
 			if err := json.Unmarshal(raw, &req); err != nil {
 				return nil, badRequest("invalid data")
 			}
+			if err := s.needCephConfirm(raw); err != nil {
+				return nil, err
+			}
 			cur := s.cephLocal()
 			if cur == nil || cur.FSID != req.Local.FSID {
 				return nil, badRequest("this NAS is not a node of this Ceph cluster")
+			}
+			if err := s.validCephLocal(req.Local); err != nil {
+				return nil, err
 			}
 			l := req.Local
 			if err := ceph.WriteConf(cephConfOf(l)); err != nil {
@@ -170,6 +276,7 @@ func (s *Server) cephNodeOps() map[string]func(ctx context.Context, raw json.Raw
 		},
 		"mon": func(ctx context.Context, raw json.RawMessage) (any, error) {
 			var req struct {
+				cephConfirm
 				Addr    string `json:"addr"`
 				MonMap  string `json:"monmap"`
 				Keyring string `json:"keyring"`
@@ -177,12 +284,15 @@ func (s *Server) cephNodeOps() map[string]func(ctx context.Context, raw json.Raw
 			if err := json.Unmarshal(raw, &req); err != nil {
 				return nil, badRequest("invalid data")
 			}
-			if err := needNode(); err != nil {
+			if err := s.needCephConfirm(raw); err != nil {
 				return nil, err
 			}
 			info := s.localClusterInfo()
 			if info.Addr == "" || req.Addr != info.Addr {
 				return nil, badRequest("unexpected monitor address")
+			}
+			if _, err := ceph.CheckKeyring(req.Keyring, []ceph.Entity{ceph.EntityMon}, []ceph.Entity{ceph.EntityAdmin, ceph.EntityBootstrapOSD}); err != nil {
+				return nil, badRequest("invalid data")
 			}
 			mm, err := base64.StdEncoding.DecodeString(req.MonMap)
 			if err != nil || len(mm) == 0 || len(mm) > 1<<20 {
@@ -191,19 +301,20 @@ func (s *Server) cephNodeOps() map[string]func(ctx context.Context, raw json.Raw
 			return nil, ceph.CreateMon(ctx, name, info.Addr, mm, req.Keyring)
 		},
 		"mgr": func(ctx context.Context, raw json.RawMessage) (any, error) {
-			if err := needNode(); err != nil {
+			if err := s.needCephConfirm(raw); err != nil {
 				return nil, err
 			}
 			return nil, ceph.CreateMgr(ctx, name)
 		},
 		"mds": func(ctx context.Context, raw json.RawMessage) (any, error) {
-			if err := needNode(); err != nil {
+			if err := s.needCephConfirm(raw); err != nil {
 				return nil, err
 			}
 			return nil, ceph.CreateMDS(ctx, name)
 		},
 		"osd": func(ctx context.Context, raw json.RawMessage) (any, error) {
 			var req struct {
+				cephConfirm
 				Device string `json:"device"`
 				Erase  bool   `json:"erase"`
 				ID     *int   `json:"id"`
@@ -211,8 +322,11 @@ func (s *Server) cephNodeOps() map[string]func(ctx context.Context, raw json.Raw
 			if err := json.Unmarshal(raw, &req); err != nil {
 				return nil, badRequest("invalid data")
 			}
-			if err := needNode(); err != nil {
+			if err := s.needCephConfirm(raw); err != nil {
 				return nil, err
+			}
+			if req.ID != nil && (*req.ID < 0 || *req.ID > 1<<20) {
+				return nil, badRequest("invalid data")
 			}
 			disks, err := s.cephLocalDisks()
 			if err != nil {
@@ -252,11 +366,14 @@ func (s *Server) cephNodeOps() map[string]func(ctx context.Context, raw json.Raw
 		},
 		"osd-stop": func(ctx context.Context, raw json.RawMessage) (any, error) {
 			var req struct {
-				ID  int  `json:"id"`
-				Zap bool `json:"zap"`
+				cephConfirm
+				ID int `json:"id"`
 			}
 			if err := json.Unmarshal(raw, &req); err != nil {
 				return nil, badRequest("invalid data")
+			}
+			if err := s.needCephConfirm(raw); err != nil {
+				return nil, err
 			}
 			local, err := ceph.LocalOSDs(ctx)
 			if err != nil {
@@ -265,15 +382,19 @@ func (s *Server) cephNodeOps() map[string]func(ctx context.Context, raw json.Raw
 			if _, ok := local[req.ID]; !ok {
 				return nil, badRequest(fmt.Sprintf("osd.%d is not on %s", req.ID, name))
 			}
-			_ = ceph.StopOSD(req.ID)
-			return nil, nil
+			return nil, ceph.StopOSD(req.ID)
 		},
 		"osd-zap": func(ctx context.Context, raw json.RawMessage) (any, error) {
 			var req struct {
+				cephConfirm
 				ID int `json:"id"`
 			}
 			if err := json.Unmarshal(raw, &req); err != nil {
 				return nil, badRequest("invalid data")
+			}
+			// Erasing a disk requires confirming the cluster it belongs to.
+			if err := s.needCephConfirm(raw); err != nil {
+				return nil, err
 			}
 			local, err := ceph.LocalOSDs(ctx)
 			if err != nil {
@@ -282,21 +403,35 @@ func (s *Server) cephNodeOps() map[string]func(ctx context.Context, raw json.Raw
 			if _, ok := local[req.ID]; !ok {
 				return nil, nil // already gone
 			}
-			_ = ceph.StopOSD(req.ID)
+			if err := ceph.StopOSD(req.ID); err != nil {
+				return nil, err
+			}
 			storage.Lock.Lock()
 			defer storage.Lock.Unlock()
 			return nil, ceph.ZapOSD(ctx, req.ID, func(string, ...any) {})
 		},
 		"daemon-remove": func(ctx context.Context, raw json.RawMessage) (any, error) {
 			var req struct {
+				cephConfirm
 				Kind string `json:"kind"`
 			}
 			if err := json.Unmarshal(raw, &req); err != nil {
 				return nil, badRequest("invalid data")
 			}
+			if err := s.needCephConfirm(raw); err != nil {
+				return nil, err
+			}
+			if req.Kind != "mon" && req.Kind != "mgr" && req.Kind != "mds" {
+				return nil, badRequest("invalid data")
+			}
 			return nil, ceph.RemoveDaemon(ctx, req.Kind, name)
 		},
 		"purge": func(ctx context.Context, raw json.RawMessage) (any, error) {
+			// Erasing every Ceph disk and key of this NAS requires
+			// confirming the cluster they belong to.
+			if err := s.needCephConfirm(raw); err != nil {
+				return nil, err
+			}
 			var inUse []string
 			s.store.Read(func(st *store.State) {
 				for _, v := range st.Ceph.Volumes {
@@ -313,15 +448,33 @@ func (s *Server) cephNodeOps() map[string]func(ctx context.Context, raw json.Raw
 			if len(inUse) > 0 {
 				return nil, badRequest(name + " still uses storage of this Ceph cluster: remove its Ceph volumes and VM storage first")
 			}
-			if local, err := ceph.LocalOSDs(ctx); err == nil {
-				storage.Lock.Lock()
-				for id := range local {
-					_ = ceph.StopOSD(id)
-					_ = ceph.ZapOSD(ctx, id, func(string, ...any) {})
-				}
-				storage.Lock.Unlock()
+			// No silent success: if the disks cannot be listed, stopped
+			// or erased, or the daemons and keys cannot be removed, the
+			// error is reported and the local Ceph state is kept, so the
+			// operation can be retried instead of leaving a half-purged
+			// node that claims to be clean.
+			local, err := ceph.LocalOSDs(ctx)
+			if err != nil {
+				return nil, err
 			}
-			_ = ceph.Purge()
+			var errs []error
+			storage.Lock.Lock()
+			for id := range local {
+				if err := ceph.StopOSD(id); err != nil {
+					errs = append(errs, err)
+					continue
+				}
+				if err := ceph.ZapOSD(ctx, id, func(string, ...any) {}); err != nil {
+					errs = append(errs, err)
+				}
+			}
+			storage.Lock.Unlock()
+			if len(errs) > 0 {
+				return nil, errors.Join(errs...)
+			}
+			if err := ceph.Purge(); err != nil {
+				return nil, err
+			}
 			return nil, s.store.Update(func(st *store.State) error {
 				st.Ceph.Local, st.Ceph.LastHealth = nil, ""
 				return nil
@@ -341,11 +494,39 @@ func (s *Server) cephNodeOps() map[string]func(ctx context.Context, raw json.Raw
 	}
 }
 
+// cephRoleOps only run once the Ceph cluster exists and the orchestrator
+// is one of its nodes: the sender must hold a Ceph role in the member
+// list. base/mon/mgr are the bootstrap and join operations — the
+// orchestrator may have no role yet (it gets mgr with the others, mon only
+// if it is among the first members) — so they require a known member, and
+// base additionally a role when it would overwrite an existing cluster.
+var cephRoleOps = map[string]bool{
+	"conf": true, "mds": true, "osd": true, "osd-stop": true,
+	"osd-zap": true, "daemon-remove": true, "purge": true,
+}
+
 func (s *Server) cephPeerRoutes() {
 	s.clusterPeer("POST /api/cluster/peer/ceph/{op}", true, func(r *http.Request) (any, error) {
-		h, ok := s.cephNodeOps()[r.PathValue("op")]
+		op := r.PathValue("op")
+		h, ok := s.cephNodeOps()[op]
 		if !ok {
 			return nil, notFound("unknown operation")
+		}
+		// The shared token alone never authorizes a Ceph operation: the
+		// TCP sender must be a known member of the cluster (never this
+		// NAS itself), checked before the payload is even decoded. A
+		// member that is not a Ceph node cannot erase disks, remove
+		// daemons or purge this NAS.
+		senderIP, _, _ := net.SplitHostPort(r.RemoteAddr)
+		c := s.clusterState()
+		sender, known := cluster.SenderMember(r.Context(), senderIP, c.Members)
+		if !known || sender.ID == c.Self {
+			s.store.Log("warning", "ceph", "", "Ceph operation "+op+" refused: sender "+senderIP+" is not a known member")
+			return nil, &Error{Status: http.StatusForbidden, Msg: "the sender is not a known member"}
+		}
+		if (cephRoleOps[op] || op == "base" && s.cephLocal() != nil) && len(sender.Roles) == 0 {
+			s.store.Log("warning", "ceph", "", "Ceph operation "+op+" refused: "+sender.Name+" is not a Ceph node")
+			return nil, &Error{Status: http.StatusForbidden, Msg: "the sender is not a Ceph node"}
 		}
 		var raw json.RawMessage
 		if err := decode(r, &raw); err != nil {
@@ -501,6 +682,11 @@ func (s *Server) cephBootstrap(ctx context.Context, req cephBootstrapReq, j *job
 		if err := s.cephNode(ctx, m, "base", map[string]any{"conf": conf, "admin": ceph.Keyring(admin), "bootstrap": ceph.Keyring(boot), "local": l}, nil, time.Minute); err != nil {
 			return err
 		}
+		// From here the NAS is a Ceph node (its manager follows below):
+		// the role marks it as one everywhere, so peer operations from
+		// the orchestrator are accepted and destroying a failed
+		// bootstrap cleans every based node, not only the monitors.
+		s.setClusterRoles(ctx, m.ID, []string{"mgr"}, nil)
 	}
 	for i := 0; i < nm; i++ {
 		j.Logf("Monitor on %s (%s)", infos[i].Name, infos[i].Addr)
@@ -986,6 +1172,9 @@ func (s *Server) cephRoutes() {
 				if err := s.cephNode(ctx, m, "base", map[string]any{"conf": cephConfOf(*l), "admin": admin, "bootstrap": boot, "local": l}, nil, time.Minute); err != nil {
 					return err
 				}
+				// A Ceph node from here (its manager follows below), so
+				// a failed join is cleaned up like any other node.
+				s.setClusterRoles(ctx, m.ID, []string{"mgr"}, nil)
 			}
 			if req.Mon && !slices.ContainsFunc(l.Mons, func(x store.CephMon) bool { return x.Name == info.Name }) {
 				if err := s.cephAddMon(ctx, j, m, info, l); err != nil {
@@ -1051,24 +1240,49 @@ func (s *Server) cephRoutes() {
 					return err
 				}
 				l.Mons = slices.DeleteFunc(l.Mons, func(x store.CephMon) bool { return x.Name == m.Name })
-				_ = s.cephNode(ctx, m, "daemon-remove", map[string]string{"kind": "mon"}, nil, time.Minute)
-			}
-			for _, k := range []string{"mds", "mgr"} {
-				_ = s.cephNode(ctx, m, "daemon-remove", map[string]string{"kind": k}, nil, time.Minute)
-			}
-			if info.CephNode {
-				if err := s.cephNode(ctx, m, "purge", nil, nil, 5*time.Minute); err != nil {
+				if err := s.cephNode(ctx, m, "daemon-remove", map[string]string{"kind": "mon"}, nil, time.Minute); err != nil {
 					j.Logf("Clean-up on %s: %v", m.Name, err)
 				}
 			}
-			// Revoke the node's own key: it must not keep a way into Ceph
-			// after leaving (client.<hostname> was given admin caps at join).
-			if _, err := ceph.Local.Ceph(ctx, "auth", "del", "client."+m.Name); err != nil {
-				j.Logf("Revoking client.%s: %v", m.Name, err)
-			} else {
-				j.Logf("Key of client.%s revoked", m.Name)
+			for _, k := range []string{"mds", "mgr"} {
+				if err := s.cephNode(ctx, m, "daemon-remove", map[string]string{"kind": k}, nil, time.Minute); err != nil {
+					j.Logf("Clean-up on %s: %v", m.Name, err)
+				}
 			}
+			if info.CephNode {
+				if err := s.cephNode(ctx, m, "purge", nil, nil, 5*time.Minute); err != nil {
+					// The node may still hold its daemons and keys: say
+					// so in the job and in the history, never claim a
+					// clean removal. Revocation below still happens.
+					j.Logf("Clean-up on %s: %v", m.Name, err)
+					s.store.Log("warning", "ceph", userOf(r), fmt.Sprintf("Clean-up on %s: %v", m.Name, err))
+				}
+			}
+			// Revoke every key that belongs to this node alone, from
+			// here, whether or not its own clean-up answered: it must
+			// not keep a way into Ceph after leaving. An entity that
+			// never existed (no MDS on this NAS…) is already revoked.
+			for _, entity := range []string{"client." + m.Name, "mgr." + m.Name, "mds." + m.Name} {
+				if _, err := ceph.Local.Ceph(ctx, "auth", "del", entity); err != nil {
+					if strings.Contains(err.Error(), "does not exist") {
+						continue
+					}
+					j.Logf("Revoking %s: %v", entity, err)
+					s.store.Log("warning", "ceph", userOf(r), fmt.Sprintf("Revoking %s: %v", entity, err))
+				} else {
+					j.Logf("Key of %s revoked", entity)
+				}
+			}
+			// The shared keys cannot be rotated safely from here:
+			// client.admin and bootstrap-osd would have to change on
+			// every remaining node in lockstep with the monitors (a
+			// node that is off would come back with a dead admin key),
+			// and the mon. key lives in every monitor store. Until
+			// that is done by hand, a removed NAS that kept copies of
+			// the keys can still use them — warn in the job and in the
+			// history, and do not pretend otherwise.
 			j.Logf("WARNING: %s also held the shared client.admin, bootstrap-osd and mon. keys; they are not rotated automatically — rotate them before trusting the remaining cluster against this NAS", m.Name)
+			s.store.Log("warning", "ceph", userOf(r), fmt.Sprintf("WARNING: %s also held the shared client.admin, bootstrap-osd and mon. keys; they are not rotated automatically — rotate them before trusting the remaining cluster against this NAS", m.Name))
 			_ = s.store.Update(func(st *store.State) error { st.Ceph.Local.Mons = l.Mons; return nil })
 			for _, w := range s.cephPushConf(ctx, *l) {
 				j.Logf("Configuration not updated on %s", w)
@@ -1377,6 +1591,12 @@ func (s *Server) cephRoutes() {
 			// Every node but this one first: this NAS keeps the admin key to the end.
 			sort.SliceStable(nodes, func(i, k int) bool { return nodes[k].ID == c.Self && nodes[i].ID != c.Self })
 			for _, m := range nodes {
+				if m.ID == c.Self && len(failed) > 0 {
+					// Keep this NAS a node (admin key included) so the
+					// destroy can be retried from here once the failed
+					// nodes are reachable again.
+					continue
+				}
 				j.Logf("Removing Ceph from %s (its Ceph disks are erased)", m.Name)
 				if err := s.cephNode(ctx, m, "purge", nil, nil, 10*time.Minute); err != nil {
 					j.Logf("%s: %v", m.Name, err)

@@ -642,7 +642,7 @@ Pas encore fait : « Copier un lien de partage StrataOS » et « Ouvrir sur le N
 
 - **Ajouter un disque**, ou en **Retirer** un : Ceph recopie d'abord ses données sur les autres disques, puis le disque est effacé. **Remplacer** met un nouveau disque à la place d'un disque en panne (il garde son numéro).
 - Le **mode maintenance** empêche Ceph de déplacer les données pendant que vous redémarrez un NAS.
-- **Ajouter à Ceph** un autre membre du cluster, ou retirer un NAS qui n'a plus de disque.
+- **Ajouter à Ceph** un autre membre du cluster, ou retirer un NAS qui n'a plus de disque. Le retrait révoque les clés propres du NAS, mais les clés partagées par tous les nœuds ne sont pas renouvelées automatiquement : la tâche de retrait vous en avertit — si le NAS sort de votre contrôle, renouvelez ces clés partagées à la main avant de faire confiance au cluster restant face à lui.
 - Les **clés clientes** donnent à un autre NAS ou ordinateur l'accès à un seul pool ou système de fichiers.
 
 **Utiliser Ceph comme stockage** (Ceph → Stockage de ce NAS, aussi pour un cluster externe : saisissez les adresses de ses moniteurs, un utilisateur Ceph et sa clé, qui reste sur le NAS, lisible par le système seul ; « Tester la connexion » les vérifie d'abord) :

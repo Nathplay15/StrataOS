@@ -3,6 +3,7 @@ package ceph
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -41,22 +42,36 @@ func systemctl(args ...string) error {
 }
 
 // WriteBase installs the configuration and the keys every node has: the
-// cluster configuration, the admin key and the OSD bootstrap key.
+// cluster configuration, the admin key and the OSD bootstrap key. The
+// keyrings are validated and rewritten canonically (CheckKeyring) before
+// anything is written: only client.admin, resp. client.bootstrap-osd, with
+// their exact caps ever land on disk. The caller validates conf against
+// the cluster it describes (the API renders it itself, see h_ceph.go).
 func WriteBase(conf, adminKeyring, bootstrapKeyring string) error {
+	admin, err := CheckKeyring(adminKeyring, []Entity{EntityAdmin}, nil)
+	if err != nil {
+		return err
+	}
+	boot := ""
+	if bootstrapKeyring != "" {
+		if boot, err = CheckKeyring(bootstrapKeyring, []Entity{EntityBootstrapOSD}, nil); err != nil {
+			return err
+		}
+	}
 	if err := os.MkdirAll("/etc/ceph", 0o755); err != nil {
 		return err
 	}
 	if err := sys.WriteFileAtomic(ConfPath, []byte(conf), 0o644); err != nil {
 		return err
 	}
-	if err := writeSecret(AdminKeyring, adminKeyring); err != nil {
+	if err := writeSecret(AdminKeyring, admin); err != nil {
 		return err
 	}
-	if bootstrapKeyring != "" {
+	if boot != "" {
 		if err := os.MkdirAll(filepath.Dir(BootstrapOSD), 0o750); err != nil {
 			return err
 		}
-		if err := writeSecret(BootstrapOSD, bootstrapKeyring); err != nil {
+		if err := writeSecret(BootstrapOSD, boot); err != nil {
 			return err
 		}
 		if err := chownCeph(filepath.Dir(BootstrapOSD)); err != nil {
@@ -100,6 +115,14 @@ func CreateMon(ctx context.Context, name, addr string, monmap []byte, monKeyring
 	if err := validDaemon(name); err != nil {
 		return err
 	}
+	// A new cluster's keyring also seeds client.admin and
+	// client.bootstrap-osd in the monitor store; joining a running cluster
+	// only carries mon. . Nothing else may be imported by ceph-mon --mkfs.
+	keyring, err := CheckKeyring(monKeyring, []Entity{EntityMon}, []Entity{EntityAdmin, EntityBootstrapOSD})
+	if err != nil {
+		return err
+	}
+	monKeyring = keyring
 	dir := filepath.Join(varLib, "mon", "ceph-"+name)
 	if _, err := os.Stat(filepath.Join(dir, "store.db")); err == nil {
 		return fmt.Errorf("a monitor already exists on this NAS")
@@ -198,11 +221,20 @@ func RemoveDaemon(ctx context.Context, kind, name string) error {
 		return fmt.Errorf("unknown daemon kind %q", kind)
 	}
 	unit := "ceph-" + kind + "@" + name + ".service"
-	_ = systemctl("disable", "--now", unit)
+	var errs []error
+	if err := systemctl("disable", "--now", unit); err != nil {
+		errs = append(errs, err)
+	}
 	if kind != "mon" {
+		// Best effort here: the entity may never have existed (no MDS on
+		// this node). The node-removal job revokes mgr./mds./client. keys
+		// explicitly and reports failures there.
 		_, _ = Local.Ceph(ctx, "auth", "del", kind+"."+name)
 	}
-	return os.RemoveAll(filepath.Join(varLib, kind, "ceph-"+name))
+	if err := os.RemoveAll(filepath.Join(varLib, kind, "ceph-"+name)); err != nil {
+		errs = append(errs, err)
+	}
+	return errors.Join(errs...)
 }
 
 // HasDaemon reports whether this node runs a daemon of kind.
@@ -244,12 +276,17 @@ func CreateOSD(ctx context.Context, dev string, erase bool, id int, logf func(st
 
 // StopOSD stops an OSD of this node and keeps it from starting again.
 func StopOSD(id int) error {
-	_ = systemctl("disable", "--now", fmt.Sprintf("ceph-osd@%d.service", id))
-	return nil
+	if id < 0 {
+		return fmt.Errorf("invalid OSD %d", id)
+	}
+	return systemctl("disable", "--now", fmt.Sprintf("ceph-osd@%d.service", id))
 }
 
 // ZapOSD erases the disk(s) of an OSD of this node.
 func ZapOSD(ctx context.Context, id int, logf func(string, ...any)) error {
+	if id < 0 {
+		return fmt.Errorf("invalid OSD %d", id)
+	}
 	_, err := sys.RunOpts(ctx, sys.Opts{Timeout: 10 * time.Minute, Output: &lineWriter{logf}}, "ceph-volume", "lvm", "zap", "--destroy", "--osd-id", strconv.Itoa(id))
 	return redactErr(err)
 }
@@ -288,22 +325,39 @@ func ParseVolumeList(data []byte) (map[int][]string, error) {
 }
 
 // Purge removes every Ceph daemon and key of this node (leaving the
-// cluster, or destroying it). OSDs must be gone first.
+// cluster, or destroying it). OSDs must be gone first. Every failure is
+// reported: the caller must not clear the node's Ceph state (or report
+// success) while daemons or keys may still be there. Removal still goes
+// as far as it can, so a retry only has the failed part left.
 func Purge() error {
-	_ = systemctl("disable", "--now", "ceph.target", "ceph-mon.target", "ceph-mgr.target", "ceph-mds.target", "ceph-osd.target", "ceph-crash.service")
+	var errs []error
+	if err := systemctl("disable", "--now", "ceph.target", "ceph-mon.target", "ceph-mgr.target", "ceph-mds.target", "ceph-osd.target", "ceph-crash.service"); err != nil {
+		errs = append(errs, err)
+	}
 	for _, kind := range []string{"mon", "mgr", "mds"} {
 		dirs, _ := filepath.Glob(filepath.Join(varLib, kind, "ceph-*"))
 		for _, d := range dirs {
 			name := strings.TrimPrefix(filepath.Base(d), "ceph-")
-			_ = systemctl("disable", "--now", "ceph-"+kind+"@"+name+".service")
-			_ = os.RemoveAll(d)
+			if validDaemon(name) != nil {
+				// Not a folder StrataOS made: leave it, but say so.
+				errs = append(errs, fmt.Errorf("unexpected Ceph folder %s left in place", d))
+				continue
+			}
+			if err := systemctl("disable", "--now", "ceph-"+kind+"@"+name+".service"); err != nil {
+				errs = append(errs, err)
+			}
+			if err := os.RemoveAll(d); err != nil {
+				errs = append(errs, err)
+			}
 		}
 	}
 	for _, p := range []string{ConfPath, AdminKeyring, BootstrapOSD, filepath.Join(StrataDir, "local.admin.secret")} {
-		_ = os.Remove(p)
+		if err := os.Remove(p); err != nil && !errors.Is(err, os.ErrNotExist) {
+			errs = append(errs, err)
+		}
 	}
-	_, _ = sys.Run("systemctl", "reset-failed")
-	return nil
+	_, _ = sys.Run("systemctl", "reset-failed") // cosmetic: failed units of removed daemons
+	return errors.Join(errs...)
 }
 
 // lineWriter sends command output to a job log line by line, without the

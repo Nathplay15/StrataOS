@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"net"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -186,6 +187,128 @@ var (
 	CapsMon          = map[string]string{"mon": "allow *"}
 	CapsBootstrapOSD = map[string]string{"mon": "profile bootstrap-osd", "mgr": "allow r"}
 )
+
+// The shared identities every node of the local cluster holds. A keyring
+// received from another NAS is only ever written after CheckKeyring has
+// proved it holds exactly these entities, with exactly these caps.
+var (
+	EntityAdmin        = Entity{Name: "client.admin", Caps: CapsAdmin}
+	EntityBootstrapOSD = Entity{Name: "client.bootstrap-osd", Caps: CapsBootstrapOSD}
+	EntityMon          = Entity{Name: "mon.", Caps: CapsMon}
+)
+
+var entityRe = regexp.MustCompile(`^[a-z][a-z0-9]*\.[A-Za-z0-9_.-]*$`)
+
+// CheckKeyring strictly parses a keyring received from another NAS and
+// returns its canonical rendering. Every required entity must be present
+// once, optional ones may be present once, no other entity, key or caps
+// line is accepted, every key must be a well-formed cephx secret and the
+// caps must be exactly the expected ones: nothing in the input can inject
+// an extra identity, a wider cap or a config directive into the file that
+// lands on disk, because only the canonical rendering is written.
+func CheckKeyring(s string, required, optional []Entity) (string, error) {
+	if len(s) == 0 || len(s) > 64<<10 {
+		return "", fmt.Errorf("invalid keyring")
+	}
+	want := map[string]Entity{}
+	for _, e := range append(slices.Clone(required), optional...) {
+		want[e.Name] = e
+	}
+	got := map[string]Entity{}
+	var cur *Entity
+	flush := func() error {
+		if cur == nil {
+			return nil
+		}
+		w, ok := want[cur.Name]
+		if !ok || ValidKey(cur.Key) != nil || !capsEqual(cur.Caps, w.Caps) {
+			return fmt.Errorf("invalid keyring")
+		}
+		if _, dup := got[cur.Name]; dup {
+			return fmt.Errorf("invalid keyring")
+		}
+		got[cur.Name] = *cur
+		cur = nil
+		return nil
+	}
+	for _, line := range strings.Split(s, "\n") {
+		for _, r := range line {
+			if r != '\t' && (r < 0x20 || r == 0x7f) {
+				return "", fmt.Errorf("invalid keyring")
+			}
+		}
+		t := strings.TrimSpace(line)
+		switch {
+		case t == "":
+		case strings.HasPrefix(t, "[") && strings.HasSuffix(t, "]") && len(t) > 2:
+			if err := flush(); err != nil {
+				return "", err
+			}
+			name := t[1 : len(t)-1]
+			if len(name) > 64 || !entityRe.MatchString(name) {
+				return "", fmt.Errorf("invalid keyring")
+			}
+			cur = &Entity{Name: name, Caps: map[string]string{}}
+		case cur == nil:
+			return "", fmt.Errorf("invalid keyring")
+		default:
+			k, v, ok := strings.Cut(t, "=")
+			k, v = strings.TrimSpace(k), strings.TrimSpace(v)
+			if !ok {
+				return "", fmt.Errorf("invalid keyring")
+			}
+			switch {
+			case k == "key":
+				if cur.Key != "" {
+					return "", fmt.Errorf("invalid keyring")
+				}
+				cur.Key = v
+			case strings.HasPrefix(k, "caps "):
+				svc := strings.TrimSpace(strings.TrimPrefix(k, "caps "))
+				caps, err := strconv.Unquote(v)
+				if err != nil || svc == "" || strings.ContainsAny(svc, " \t") {
+					return "", fmt.Errorf("invalid keyring")
+				}
+				if _, dup := cur.Caps[svc]; dup {
+					return "", fmt.Errorf("invalid keyring")
+				}
+				cur.Caps[svc] = caps
+			default:
+				return "", fmt.Errorf("invalid keyring")
+			}
+		}
+	}
+	if err := flush(); err != nil {
+		return "", err
+	}
+	var out []Entity
+	for _, e := range append(slices.Clone(required), optional...) {
+		g, ok := got[e.Name]
+		if !ok {
+			if slices.ContainsFunc(required, func(r Entity) bool { return r.Name == e.Name }) {
+				return "", fmt.Errorf("invalid keyring")
+			}
+			continue
+		}
+		out = append(out, Entity{Name: e.Name, Key: g.Key, Caps: e.Caps})
+	}
+	if len(out) != len(got) {
+		return "", fmt.Errorf("invalid keyring")
+	}
+	return Keyring(out...), nil
+}
+
+func capsEqual(a, b map[string]string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for k, v := range b {
+		if a[k] != v {
+			return false
+		}
+	}
+	return true
+}
 
 var monAddrRe = regexp.MustCompile(`^(\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9.-]+)(:[0-9]{1,5})?$`)
 

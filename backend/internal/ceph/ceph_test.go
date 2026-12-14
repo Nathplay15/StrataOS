@@ -364,3 +364,60 @@ func TestFriendly(t *testing.T) {
 		t.Errorf("key in error: %v", err)
 	}
 }
+
+// A keyring received from another NAS is written only if it holds exactly
+// the expected entities with exactly the expected caps, and then only in
+// its canonical rendering: no extra identity, wider cap or config
+// directive can be injected through it.
+func TestCheckKeyring(t *testing.T) {
+	admin := Keyring(Entity{Name: "client.admin", Key: NewKey(), Caps: CapsAdmin})
+	out, err := CheckKeyring(admin, []Entity{EntityAdmin}, nil)
+	if err != nil || out != admin {
+		t.Fatalf("valid admin keyring: %v\n%s", err, out)
+	}
+	boot := Keyring(Entity{Name: "client.bootstrap-osd", Key: NewKey(), Caps: CapsBootstrapOSD})
+	if out, err := CheckKeyring(boot, []Entity{EntityBootstrapOSD}, nil); err != nil || out != boot {
+		t.Fatalf("valid bootstrap keyring: %v", err)
+	}
+	// Bootstrap monitor keyring (mon. + admin + bootstrap) and the one of a
+	// monitor joining a running cluster (mon. alone, as `ceph auth get
+	// mon.` prints it, spaces included).
+	monFull := Keyring(
+		Entity{Name: "mon.", Key: NewKey(), Caps: CapsMon},
+		Entity{Name: "client.admin", Key: NewKey(), Caps: CapsAdmin},
+		Entity{Name: "client.bootstrap-osd", Key: NewKey(), Caps: CapsBootstrapOSD})
+	if out, err := CheckKeyring(monFull, []Entity{EntityMon}, []Entity{EntityAdmin, EntityBootstrapOSD}); err != nil || out != monFull {
+		t.Fatalf("valid bootstrap mon keyring: %v", err)
+	}
+	monOnly := "[mon.]\n        key = " + NewKey() + "\n        caps mon = \"allow *\"\n"
+	if _, err := CheckKeyring(monOnly, []Entity{EntityMon}, []Entity{EntityAdmin, EntityBootstrapOSD}); err != nil {
+		t.Fatalf("valid mon-only keyring: %v", err)
+	}
+	k := NewKey()
+	for name, bad := range map[string]string{
+		"empty":          "",
+		"extra entity":   admin + Keyring(Entity{Name: "client.evil", Key: k, Caps: CapsAdmin}),
+		"wrong entity":   Keyring(Entity{Name: "client.evil", Key: k, Caps: CapsAdmin}),
+		"wider caps":     strings.Replace(admin, `caps mon = "allow *"`, `caps mon = "allow * profile rbd"`, 1),
+		"missing caps":   "[client.admin]\n\tkey = " + k + "\n",
+		"bad key":        "[client.admin]\n\tkey = not-a-key\n\tcaps mon = \"allow *\"\n\tcaps osd = \"allow *\"\n\tcaps mds = \"allow *\"\n\tcaps mgr = \"allow *\"\n",
+		"duplicate":      admin + admin,
+		"directive":      admin + "keyring = /tmp/evil\n",
+		"section inject": "[client.admin]\n\tkey = " + k + "\n[global]\n\tlog file = /tmp/evil\n",
+		"unquoted caps":  strings.Replace(admin, `caps mon = "allow *"`, `caps mon = allow *`, 1),
+		"control char":   admin + "\x00",
+		"crlf":           strings.ReplaceAll(admin, "\n", "\r\n"),
+	} {
+		if _, err := CheckKeyring(bad, []Entity{EntityAdmin}, nil); err == nil {
+			t.Errorf("%s: accepted\n%s", name, bad)
+		}
+	}
+	// mon. is required even when the optional entities are there.
+	if _, err := CheckKeyring(admin, []Entity{EntityMon}, []Entity{EntityAdmin, EntityBootstrapOSD}); err == nil {
+		t.Error("keyring without mon. accepted as monitor keyring")
+	}
+	// WriteBase refuses a bad keyring before writing anything.
+	if err := WriteBase("conf", admin+"[client.evil]\n\tkey = "+k+"\n", ""); err == nil {
+		t.Error("WriteBase accepted an extra entity")
+	}
+}
