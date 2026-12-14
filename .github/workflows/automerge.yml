@@ -75,13 +75,18 @@ jobs:
               CLEAN|MERGEABLE) ;;
               *) echo "PR #$pr: not mergeable ($state), left alone"; continue ;;
             esac
-            # Every check must be completed and successful; pending checks mean
-            # the CI is still running: try again next hour.
-            if ! gh pr checks "$pr" --json status,conclusion --jq \
-                'all(.[]; .status == "completed" and (.conclusion == "success" or .conclusion == "skipped" or .conclusion == "neutral"))'; then
-              echo "PR #$pr: checks not all green yet, left alone"
+            # Every check must be finished and green (a pending check is not a
+            # green one). gh --jq exits 0 even when the jq result is false, and
+            # all() on an empty list is true, so capture the result, require at
+            # least one check, and refuse to merge unless it is exactly true.
+            # Pin the merge to the head commit whose checks were read, so a
+            # push in between cannot merge an unchecked commit.
+            head_oid=$(gh pr view "$pr" --json headRefOid --jq '.headRefOid')
+            checks=$(gh pr checks "$pr" --json status,conclusion --jq 'length > 0 and all(.[]; .status == "completed" and (.conclusion == "success" or .conclusion == "skipped" or .conclusion == "neutral"))' || true)
+            if [ -z "$head_oid" ] || [ "$checks" != "true" ]; then
+              echo "PR #$pr: checks not all green; skipping"
               continue
             fi
-            echo "PR #$pr: merging ($title)"
-            gh pr merge "$pr" --squash --delete-branch || echo "PR #$pr: merge failed, left alone"
+            echo "PR #$pr: all checks green; merging"
+            gh pr merge "$pr" --squash --delete-branch --match-head-commit "$head_oid" || echo "PR #$pr: merge failed; leaving it for the next run"
           done
