@@ -317,3 +317,29 @@ func TestCatalogSourceKeyUnsigned(t *testing.T) {
 		t.Fatalf("%d %v", code, res)
 	}
 }
+
+// A folder above a share hands the app every share below it: hostCheck
+// moves it to the approvals, like a broad mount. A plain app folder and
+// the share itself stay folder grants.
+func TestHostCheckShareAncestorNeedsApproval(t *testing.T) {
+	s := newTestServer(t)
+	_ = s.store.Update(func(st *store.State) error {
+		st.Shares = append(st.Shares, &store.Share{Name: "Family", Path: "/srv/strata/main/family/Docs"})
+		return nil
+	})
+	g := &market.Grants{Folders: []market.Mount{
+		{Service: "a", Source: "/srv/strata/main/family", Target: "/mnt"},       // ancestor of the share
+		{Service: "a", Source: "/srv/strata/main/family/Docs", Target: "/docs"}, // the share itself
+		{Service: "a", Source: "/srv/strata/main/apps/demo", Target: "/data"},   // an app folder
+	}}
+	s.hostCheck(g, "/var/lib/strata/stacks/demo")
+	if len(g.HostPaths) != 1 || g.HostPaths[0].Source != "/srv/strata/main/family" {
+		t.Errorf("hostPaths: %+v, want only the share ancestor", g.HostPaths)
+	}
+	if len(g.Folders) != 2 {
+		t.Errorf("folders: %+v, want the share and the app folder", g.Folders)
+	}
+	if (market.Approval{}).Covers(g.Required()) == nil {
+		t.Error("an empty approval covers the share ancestor")
+	}
+}

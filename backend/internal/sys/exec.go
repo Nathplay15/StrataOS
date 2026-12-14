@@ -149,7 +149,13 @@ func WriteFileAtomic(path string, data []byte, perm os.FileMode) error {
 	if err != nil {
 		return err
 	}
-	if _, err = f.Write(data); err == nil {
+	// OpenFile's perm is masked by the umask: set the exact mode before
+	// the rename, so a 0644 file written under umask 077 does not land
+	// as 0600 (and a secret never lands wider than perm).
+	if err = f.Chmod(perm); err == nil {
+		_, err = f.Write(data)
+	}
+	if err == nil {
 		err = f.Sync()
 	}
 	if cerr := f.Close(); err == nil {

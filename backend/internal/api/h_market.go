@@ -355,11 +355,28 @@ func communityEnv(a *market.App, values map[string]string) (string, map[string]s
 
 // hostCheck moves to HostPaths the folders that only look allowed: a path
 // under /srv/strata that resolves (symlinks, including through a leaf that
-// does not exist yet) elsewhere.
-func hostCheck(g *market.Grants, stackDir string) {
+// does not exist yet) elsewhere, a broad mount (storage or volume root,
+// the stack folder or its ancestors — market.BroadMount), or an ancestor
+// of a share, which would hand the app every share below it. The resolved
+// path is what the approval names, so a symlink cannot hide it.
+func (s *Server) hostCheck(g *market.Grants, stackDir string) {
+	var shares []string
+	s.store.Read(func(st *store.State) {
+		for _, sh := range st.Shares {
+			shares = append(shares, sh.Path)
+		}
+	})
+	shareAncestor := func(real string) bool {
+		for _, sh := range shares {
+			if strings.HasPrefix(sh, real+"/") {
+				return true
+			}
+		}
+		return false
+	}
 	var keep []market.Mount
 	for _, m := range g.Folders {
-		if real := market.Resolve(m.Source, stackDir); !market.Inside(real, stackDir) {
+		if real := market.Resolve(m.Source, stackDir); !market.Inside(real, stackDir) || market.BroadMount(real, stackDir) || shareAncestor(real) {
 			m.Source = real
 			g.HostPaths = append(g.HostPaths, m)
 			continue
@@ -380,7 +397,7 @@ type communityCheck struct {
 	From     string           `json:"from,omitempty"`
 }
 
-func analyzeCommunity(a *market.App, values map[string]string, stack string) (*communityCheck, string, []string, error) {
+func (s *Server) analyzeCommunity(a *market.App, values map[string]string, stack string) (*communityCheck, string, []string, error) {
 	env, final, dirs, err := communityEnv(a, values)
 	if err != nil {
 		return nil, "", nil, badErr(err)
@@ -390,14 +407,14 @@ func analyzeCommunity(a *market.App, values map[string]string, stack string) (*c
 	if err != nil {
 		return nil, "", nil, badErr(err)
 	}
-	hostCheck(g, stackDir)
+	s.hostCheck(g, stackDir)
 	return &communityCheck{Grants: g, Required: g.Required(), Version: a.Version}, env, dirs, nil
 }
 
 // deployCommunity writes the stack, checks what compose itself reads in it
 // against the approval, then starts it. On a failed check the previous
 // files come back (update) or the stack goes (install).
-func deployCommunity(ctx context.Context, j *jobs.Job, stack, compose, env string, dirs []string, approve market.Approval, update bool) error {
+func (s *Server) deployCommunity(ctx context.Context, j *jobs.Job, stack, compose, env string, dirs []string, approve market.Approval, update bool) error {
 	stackDir := filepath.Join(docker.StacksDir, stack)
 	prevYml, _ := os.ReadFile(filepath.Join(stackDir, "compose.yaml"))
 	prevEnv, _ := os.ReadFile(filepath.Join(stackDir, ".env"))
@@ -438,7 +455,7 @@ func deployCommunity(ctx context.Context, j *jobs.Job, stack, compose, env strin
 	}
 	g, err := market.Analyze(out, nil, stackDir, false)
 	if err == nil {
-		hostCheck(g, stackDir)
+		s.hostCheck(g, stackDir)
 		err = approve.Covers(g.Required())
 	}
 	if err != nil {
@@ -451,7 +468,7 @@ func deployCommunity(ctx context.Context, j *jobs.Job, stack, compose, env strin
 		undo()
 		return fmt.Errorf("refused after the compose check: %v", err)
 	} else {
-		hostCheck(g2, stackDir)
+		s.hostCheck(g2, stackDir)
 		if err := approve.Covers(g2.Required()); err != nil {
 			undo()
 			return fmt.Errorf("refused after the compose check: %v", err)
@@ -737,7 +754,7 @@ func (s *Server) marketRoutes() {
 		if err := docker.ValidStack(req.Name); err != nil {
 			return nil, badErr(err)
 		}
-		c, _, _, err := analyzeCommunity(a, req.Values, req.Name)
+		c, _, _, err := s.analyzeCommunity(a, req.Values, req.Name)
 		return c, err
 	})
 
@@ -766,7 +783,7 @@ func (s *Server) marketRoutes() {
 		if _, err := os.Stat(filepath.Join(docker.StacksDir, req.Name)); err == nil {
 			return nil, badRequest("an app or stack named " + req.Name + " already exists")
 		}
-		c, env, dirs, err := analyzeCommunity(a, req.Values, req.Name)
+		c, env, dirs, err := s.analyzeCommunity(a, req.Values, req.Name)
 		if err != nil {
 			return nil, err
 		}
@@ -782,7 +799,7 @@ func (s *Server) marketRoutes() {
 		}
 		s.audit(r, "apps", "Installing the community app "+a.Name+" "+a.Version+" from "+src.Name+risky)
 		return s.jobs.Start("app", "Install "+a.Name, userOf(r), func(ctx context.Context, j *jobs.Job) error {
-			if err := deployCommunity(ctx, j, req.Name, app.Compose, env, dirs, c.Required, false); err != nil {
+			if err := s.deployCommunity(ctx, j, req.Name, app.Compose, env, dirs, c.Required, false); err != nil {
 				return err
 			}
 			return writeCommunity(req.Name, meta)
@@ -796,7 +813,7 @@ func (s *Server) marketRoutes() {
 		if err != nil {
 			return nil, err
 		}
-		c, _, _, err := analyzeCommunity(a, values, stack)
+		c, _, _, err := s.analyzeCommunity(a, values, stack)
 		if err != nil {
 			return nil, err
 		}
@@ -819,7 +836,7 @@ func (s *Server) marketRoutes() {
 		if err != nil {
 			return nil, err
 		}
-		c, env, dirs, err := analyzeCommunity(a, values, stack)
+		c, env, dirs, err := s.analyzeCommunity(a, values, stack)
 		if err != nil {
 			return nil, err
 		}
@@ -831,7 +848,7 @@ func (s *Server) marketRoutes() {
 		meta.Version, meta.Name, meta.Icon, meta.WebPort, meta.Approved = a.Version, a.Name, a.Icon, a.WebPort, c.Required
 		s.audit(r, "apps", "Updating the community app "+a.Name+" ("+stack+") from "+m.Version+" to "+a.Version)
 		return s.jobs.Start("app", "Update "+a.Name, userOf(r), func(ctx context.Context, j *jobs.Job) error {
-			if err := deployCommunity(ctx, j, stack, app.Compose, env, dirs, c.Required, true); err != nil {
+			if err := s.deployCommunity(ctx, j, stack, app.Compose, env, dirs, c.Required, true); err != nil {
 				return err
 			}
 			return writeCommunity(stack, meta)

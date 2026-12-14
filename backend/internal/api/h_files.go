@@ -45,7 +45,10 @@ type access struct {
 	e2eWrite bool
 }
 
-// sharePerm returns "rw", "ro", "none" or "" for a user on a share.
+// sharePerm returns "rw", "ro", "none" or "" for a user on a share. An
+// explicit "none" — for the account or for one of its groups — always wins,
+// over another group's grant and over guest access: it is the "invalid
+// users" list of the SMB share, and the file manager must not be wider.
 func sharePerm(sh *store.Share, me string, groups []string) string {
 	if p := sh.Permissions[me]; p != "" {
 		return p
@@ -53,6 +56,8 @@ func sharePerm(sh *store.Share, me string, groups []string) string {
 	perm := ""
 	for _, g := range groups {
 		switch sh.Permissions["@"+g] {
+		case "none":
+			return "none"
 		case "rw":
 			perm = "rw"
 		case "ro":
@@ -69,6 +74,57 @@ func sharePerm(sh *store.Share, me string, groups []string) string {
 	}
 	return perm
 }
+
+// shareGrant is one share with the permission of one account on it.
+type shareGrant struct {
+	path string
+	perm string // "rw", "ro", "none" or "" (no grant)
+}
+
+// shareGrants lists every share with me's permission, most specific (longest
+// path) first. Authorization picks the first grant containing a path and
+// applies its permission alone: a nested share with "none" or no grant for
+// me refuses the path, however wide the parent share is. On a tie (two
+// shares on the same folder) the most restrictive permission wins.
+func (s *Server) shareGrants(me string) []shareGrant {
+	groups := accounts.UserGroups(me)
+	var grants []shareGrant
+	s.store.Read(func(st *store.State) {
+		for _, sh := range st.Shares {
+			grants = append(grants, shareGrant{path: sh.Path, perm: sharePerm(sh, me, groups)})
+		}
+	})
+	rank := func(p string) int {
+		switch p {
+		case "rw":
+			return 3
+		case "ro":
+			return 2
+		case "":
+			return 1
+		}
+		return 0 // "none" (and anything unknown) is the most restrictive
+	}
+	sort.Slice(grants, func(i, j int) bool {
+		if len(grants[i].path) != len(grants[j].path) {
+			return len(grants[i].path) > len(grants[j].path)
+		}
+		return rank(grants[i].perm) < rank(grants[j].perm)
+	})
+	return grants
+}
+
+// grantFor returns the most specific grant containing clean, if any.
+func grantFor(grants []shareGrant, clean string) (shareGrant, bool) {
+	for _, g := range grants {
+		if clean == g.path || strings.HasPrefix(clean, g.path+"/") {
+			return g, true
+		}
+	}
+	return shareGrant{}, false
+}
+
+func readablePerm(perm string) bool { return perm == "rw" || perm == "ro" }
 
 // target is a file-manager path confined to a root directory. Every operation goes
 // through os.Root on that directory, so ".." or symlinks (which users can create
@@ -105,40 +161,33 @@ func (s *Server) locateFor(me string, admin bool, p string) (target, error) {
 	if admin {
 		return e2eTarget(target{root: storage.MountRoot, rel: relTo(storage.MountRoot, clean), abs: clean, acc: access{read: true, write: true}}), nil
 	}
-	groups := accounts.UserGroups(me)
-	var best *store.Share
-	var bestPerm string
-	ancestor := false
-	s.store.Read(func(st *store.State) {
-		for _, sh := range st.Shares {
-			perm := sharePerm(sh, me, groups)
-			if perm != "rw" && perm != "ro" {
-				continue
-			}
-			if strings.HasPrefix(sh.Path, clean+"/") {
-				ancestor = true
-				continue
-			}
-			if clean != sh.Path && !strings.HasPrefix(clean, sh.Path+"/") {
-				continue
-			}
-			// The most specific share wins; on a tie, write access wins.
-			if best == nil || len(sh.Path) > len(best.Path) || (len(sh.Path) == len(best.Path) && perm == "rw") {
-				c := *sh
-				best, bestPerm = &c, perm
-			}
+	grants := s.shareGrants(me)
+	// The most specific share containing the path decides alone: "none" or
+	// no grant there refuses, with no fallback to a wider parent share.
+	if best, ok := grantFor(grants, clean); ok {
+		if !readablePerm(best.perm) {
+			return target{}, &Error{Status: http.StatusForbidden, Msg: "access denied"}
 		}
-	})
-	if best != nil {
 		// A share root replaced by a symlink would let os.OpenRoot follow it: refuse.
-		if real, err := filepath.EvalSymlinks(best.Path); err != nil || real != best.Path {
+		if real, err := filepath.EvalSymlinks(best.path); err != nil || real != best.path {
 			return target{}, &Error{Status: http.StatusForbidden, Msg: "share folder is unavailable"}
 		}
-		rel := relTo(best.Path, clean)
+		rel := relTo(best.path, clean)
 		if otherBin(rel, me) {
 			return target{}, &Error{Status: http.StatusForbidden, Msg: "access denied"}
 		}
-		return e2eTarget(target{root: best.Path, rel: rel, abs: clean, acc: access{read: true, write: bestPerm == "rw"}}), nil
+		write := best.perm == "rw"
+		if err := physicalGrant(me, grants, clean, &write); err != nil {
+			return target{}, err
+		}
+		return e2eTarget(target{root: best.path, rel: rel, abs: clean, acc: access{read: true, write: write}}), nil
+	}
+	ancestor := false
+	for _, g := range grants {
+		if readablePerm(g.perm) && strings.HasPrefix(g.path, clean+"/") {
+			ancestor = true
+			break
+		}
 	}
 	if clean == storage.MountRoot || ancestor {
 		// Folders above a share: listing only, filtered to the way down to shares.
@@ -156,6 +205,41 @@ func otherBin(rel, me string) bool {
 	}
 	owner, _, _ := strings.Cut(bin, "/")
 	return owner != me
+}
+
+// physicalGrant re-authorizes clean where it physically leads: a symlink
+// inside a readable share must not reach a nested share closed to me (or
+// another account's recycle bin) that the lexical path hides. The parent
+// chain is resolved (a symlinked folder on the way), and so is the final
+// component when it is a symlink (reading or writing through it follows
+// it). A final symlink pointing outside the storage stays locatable —
+// os.Root refuses to follow it, and the link itself may be renamed or
+// deleted — but traversing a symlinked folder to outside is refused.
+// Write access is narrowed to the physical destination's. This is a check
+// at authorization time: swapping a symlink afterwards is still confined
+// by os.Root to the share, but could cross a nested share boundary.
+func physicalGrant(me string, grants []shareGrant, clean string, write *bool) error {
+	deny := &Error{Status: http.StatusForbidden, Msg: "access denied"}
+	candidates := []string{filepath.Join(resolveAncestor(filepath.Dir(clean)), filepath.Base(clean))}
+	if fi, err := os.Lstat(clean); err == nil && fi.Mode()&fs.ModeSymlink != 0 {
+		if full := resolveAncestor(clean); full != candidates[0] &&
+			(full == storage.MountRoot || strings.HasPrefix(full, storage.MountRoot+"/")) {
+			candidates = append(candidates, full)
+		}
+	}
+	for _, phys := range candidates {
+		if phys == clean {
+			continue
+		}
+		g, ok := grantFor(grants, phys)
+		if !ok || !readablePerm(g.perm) || otherBin(relTo(g.path, phys), me) {
+			return deny
+		}
+		if g.perm != "rw" {
+			*write = false
+		}
+	}
+	return nil
 }
 
 // e2eTarget makes the inside of an end-to-end encrypted folder read-only.

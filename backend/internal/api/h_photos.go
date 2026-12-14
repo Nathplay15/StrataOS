@@ -27,20 +27,20 @@ func (s *Server) readableRoots(r *http.Request) []string {
 	return s.readableRootsFor(userOf(r), isAdmin(r))
 }
 
-// readableRootsFor is readableRoots for an account (background work).
+// readableRootsFor is readableRoots for an account (background work). A
+// root may contain a nested share closed to the account: the roots only
+// say where to look, aclAllowFor (like locateFor) decides per path from
+// the most specific share, so walkers must filter with it.
 func (s *Server) readableRootsFor(me string, admin bool) []string {
 	if admin {
 		return []string{storage.MountRoot}
 	}
-	groups := accounts.UserGroups(me)
 	var roots []string
-	s.store.Read(func(st *store.State) {
-		for _, sh := range st.Shares {
-			if p := sharePerm(sh, me, groups); p == "rw" || p == "ro" {
-				roots = append(roots, sh.Path)
-			}
+	for _, g := range s.shareGrants(me) {
+		if readablePerm(g.perm) && !slices.Contains(roots, g.path) {
+			roots = append(roots, g.path)
 		}
-	})
+	}
 	return roots
 }
 
@@ -69,37 +69,39 @@ func (s *Server) aclAllow(r *http.Request) func(string) bool {
 // caller's. Create it once per request (or per owner) and reuse it: the
 // getfacl cache lives in the closure.
 func (s *Server) aclAllowFor(me string, admin bool) func(string) bool {
-	roots := s.readableRootsFor(me, admin)
-	if admin || !acl.CanRead() {
-		return func(p string) bool { return under(roots, p) }
+	if admin {
+		return func(p string) bool { return under([]string{storage.MountRoot}, p) }
+	}
+	// Same rule as locateFor: the most specific share containing the path
+	// decides alone ("none"/absent refuses, no parent fallback), and
+	// another account's recycle bin is never readable.
+	grants := s.shareGrants(me)
+	shareOK := func(p string) (shareGrant, string, bool) {
+		g, ok := grantFor(grants, p)
+		if !ok || !readablePerm(g.perm) {
+			return shareGrant{}, "", false
+		}
+		rel := relTo(g.path, p)
+		if otherBin(rel, me) {
+			return shareGrant{}, "", false
+		}
+		return g, rel, true
+	}
+	if !acl.CanRead() {
+		return func(p string) bool { _, _, ok := shareOK(p); return ok }
 	}
 	uid, gid, err := accounts.LookupIDs(me)
 	if err != nil {
 		return func(string) bool { return false }
 	}
 	gnames := accounts.AllGroupNames(me)
-	sorted := slices.Clone(roots)
-	slices.SortFunc(sorted, func(a, b string) int { return len(b) - len(a) })
 	cache := map[string][]acl.Entry{}
 	return func(p string) bool {
-		if !under(roots, p) {
+		g, rel, ok := shareOK(p)
+		if !ok {
 			return false
 		}
-		root := ""
-		for _, rt := range sorted {
-			if p == rt || strings.HasPrefix(p, rt+"/") {
-				root = rt
-				break
-			}
-		}
-		if root == "" {
-			return false
-		}
-		rel := strings.TrimPrefix(p, root+"/")
-		if p == root {
-			rel = "."
-		}
-		return acl.ReadAllowedCache(root, rel, uid, gid, me, gnames, cache)
+		return acl.ReadAllowedCache(g.path, rel, uid, gid, me, gnames, cache)
 	}
 }
 

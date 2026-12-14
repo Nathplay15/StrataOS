@@ -7,6 +7,7 @@ import javax.net.ssl.SNIHostName
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.X509TrustManager
+import okhttp3.internal.tls.OkHostnameVerifier
 
 /** What the user sees before trusting a certificate. */
 data class CertInfo(
@@ -45,8 +46,7 @@ object CertProbe {
             s.startHandshake()
         }
         val leaf = captured.firstOrNull() ?: error("no certificate")
-        val trusted = runCatching { systemTrustManager().checkServerTrusted(captured, "RSA"); true }.getOrDefault(false) ||
-            runCatching { systemTrustManager().checkServerTrusted(captured, "ECDHE_ECDSA"); true }.getOrDefault(false)
+        val trusted = isPubliclyTrusted(host, captured)
         return CertInfo(
             fingerprint = fingerprint(leaf),
             subject = leaf.subjectX500Principal.name,
@@ -56,4 +56,22 @@ object CertProbe {
             publiclyTrusted = trusted,
         )
     }
+}
+
+/**
+ * A certificate is publicly trusted for [host] only when it is issued for
+ * that very host and chains to a system CA. The hostname is checked first:
+ * a valid CA certificate for another name (anyone can get one for their own
+ * domain) must not skip the trust-on-first-use dialog, or a man in the
+ * middle would be pinned silently and receive the password.
+ */
+internal fun isPubliclyTrusted(
+    host: String,
+    chain: Array<X509Certificate>,
+    system: X509TrustManager = systemTrustManager(),
+): Boolean {
+    val leaf = chain.firstOrNull() ?: return false
+    if (!OkHostnameVerifier.verify(host, leaf)) return false
+    return runCatching { system.checkServerTrusted(chain, "RSA"); true }.getOrDefault(false) ||
+        runCatching { system.checkServerTrusted(chain, "ECDHE_ECDSA"); true }.getOrDefault(false)
 }

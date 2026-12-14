@@ -102,7 +102,9 @@ function Root() {
     if (meQ.data && meQ.data.lang !== lang) api.put("/api/me/lang", { lang }).catch(() => {});
   }, [meQ.data]);
   useEffect(() => {
-    const h = () => setMe(null);
+    // Session gone: drop every cached answer of the previous account, so
+    // the next sign-in (possibly another user) never sees them.
+    const h = () => { qc.clear(); setMe(null); };
     window.addEventListener("strata:unauthorized", h);
     return () => window.removeEventListener("strata:unauthorized", h);
   }, []);
@@ -116,13 +118,16 @@ function Root() {
   if (setup.isLoading || (setup.data?.needed === false && meQ.isLoading)) return <Splash label={tr("Connecting to the NAS…")} />;
   if (setup.error) return <div className="p-10 text-center text-danger">{tr("Unable to reach the StrataOS server.")}</div>;
   const hostname = setup.data?.hostname ?? "NAS";
-  if (setup.data?.needed && !me) return <Setup hostname={hostname} onDone={(m) => { setMe(m); qc.invalidateQueries(); }} />;
+  // Clear the query cache before the new account lands: nothing cached
+  // for a previous user (or an expired session) may leak into this one.
+  const login = (m: Me) => { qc.clear(); setMe(m); };
+  if (setup.data?.needed && !me) return <Setup hostname={hostname} onDone={login} />;
   // An app signing in with the NAS (sso.go): its own page, signed in or not.
-  if (location.pathname.startsWith("/sso/")) return <Suspense fallback={<Splash label={tr("Connecting to the NAS…")} />}><SSOFlow hostname={hostname} me={me} onLogin={setMe} /></Suspense>;
-  if (!me) return <Login hostname={hostname} onLogin={(m) => { setMe(m); qc.invalidateQueries(); }} />;
+  if (location.pathname.startsWith("/sso/")) return <Suspense fallback={<Splash label={tr("Connecting to the NAS…")} />}><SSOFlow hostname={hostname} me={me} onLogin={login} /></Suspense>;
+  if (!me) return <Login hostname={hostname} onLogin={login} />;
   // The wizard was left after the account (reload, closed tab): it opens
   // again where it stands until it is finished or postponed.
-  if (me.role === "admin" && me.setup && !me.setup.done && !me.setup.postponed) return <Setup hostname={hostname} account={me} resume={me.setup} onDone={(m) => { setMe(m); qc.invalidateQueries(); }} />;
+  if (me.role === "admin" && me.setup && !me.setup.done && !me.setup.postponed) return <Setup hostname={hostname} account={me} resume={me.setup} onDone={login} />;
   if (desktop) {
     return (
       <JobsProvider>
