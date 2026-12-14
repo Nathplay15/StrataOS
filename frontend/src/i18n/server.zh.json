@@ -1349,6 +1349,7 @@
  "Mises à jour trouvées : {0} de sécurité, {1} autres, StrataOS {2}": "找到更新：{0} 个安全更新，{1} 个其他更新，StrataOS {2}",
  "Mode de cache invalide": "缓存模式无效",
  "Mode de sécurité SMTP invalide": "SMTP 安全模式无效",
+ "Mode d'accès HTTP invalide": "HTTP 访问模式无效",
  "Mode maintenance de Ceph activé (noout)": "Ceph 维护模式已开启（noout）",
  "Mode maintenance de Ceph désactivé": "Ceph 维护模式已关闭",
  "Mode {0} inconnu": "未知模式 {0}",
