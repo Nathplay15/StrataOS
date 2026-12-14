@@ -6494,5 +6494,10 @@
  "The public hostname of the tunnel, in your Cloudflare domain.": "隧道在您的 Cloudflare 域名中的公共主机名。",
  "Visitors sign in to the NAS before reaching the app.": "访客在访问该应用前先登录 NAS。",
  "Visitors sign in to the NAS before reaching the app. Needs single sign-on configured on this NAS; the session cookie stays on this host name only.": "访客在访问该应用前先登录 NAS。需要在此 NAS 上配置单点登录；会话 cookie 仅保留在此主机名上。",
- "an app: choose Cloudflare Tunnel in its Exposure in the App Center, then use the same host name here (enable \"No TLS Verify\" in the tunnel). The NAS reverse proxy then applies sign-in and restrictions.": "应用：在应用中心的“暴露方式”中选择 Cloudflare Tunnel，然后在此处使用相同的主机名（在隧道中启用“No TLS Verify”）。NAS 反向代理随后会应用登录和限制。"
+ "an app: choose Cloudflare Tunnel in its Exposure in the App Center, then use the same host name here (enable \"No TLS Verify\" in the tunnel). The NAS reverse proxy then applies sign-in and restrictions.": "应用：在应用中心的“暴露方式”中选择 Cloudflare Tunnel，然后在此处使用相同的主机名（在隧道中启用“No TLS Verify”）。NAS 反向代理随后会应用登录和限制。",
+ "Plain HTTP access to the interface (port 7070)": "界面的未加密 HTTP 访问（端口 7070）",
+ "HTTPS on port 7443 always works. Plain HTTP is not encrypted: anyone on the path can read the password and the session.": "7443 端口的 HTTPS 始终可用。未加密的 HTTP 不受保护：路径上的任何人都能读取密码和会话。",
+ "Local network only (recommended)": "仅本地网络（推荐）",
+ "HTTPS only: redirect HTTP to HTTPS": "仅 HTTPS：将 HTTP 重定向到 HTTPS",
+ "Everywhere, including the Internet (not recommended)": "随处可用，包括互联网（不推荐）"
 }
