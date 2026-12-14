@@ -96,7 +96,7 @@ To start a second VM by hand: `VM_STATE=$PWD/vm/state-b VM_HOSTNAME=strata-b VM_
 
 ## Testing restore points on LVM
 
-`./vm/restore-lvm-test.sh` builds a test ISO that installs the system on LVM (`PARTITIONING=lvm`), installs it in a VM, creates a restore point, changes the hostname and a StrataOS setting, reverts to the point and checks that only the system was rolled back. Restore points on systems without snapshots (ext4…) are checked by the main suite ("Restore points" section).
+`bash vm/restore-lvm-test.sh` builds a test ISO that installs the system on LVM (`PARTITIONING=lvm`), installs it in a VM, creates a restore point, changes the hostname and a StrataOS setting, reverts to the point and checks that only the system was rolled back. Restore points on systems without snapshots (ext4…) are checked by the main suite ("Restore points" section).
 
 ## Raspberry Pi image
 
