@@ -4404,7 +4404,9 @@
  "seul le NAS principal peut envoyer la liste des membres": "solo el NAS principal puede enviar la lista de miembros",
  "seul le NAS principal peut dissocier ce NAS": "solo el NAS principal puede desvincular este NAS",
  "l'expéditeur n'est pas un NAS secondaire connu": "el remitente no es un NAS secundario conocido",
+ "seul le NAS principal peut demander le mode maintenance": "solo el NAS principal puede solicitar el modo de mantenimiento",
  "seul le NAS principal peut renouveler le jeton": "solo el NAS principal puede rotar el token",
+ "seul le NAS principal peut répliquer les comptes et les partages vers ce NAS": "solo el NAS principal puede replicar las cuentas y los recursos compartidos en este NAS",
  "mot de passe VRRP invalide": "contraseña VRRP no válida",
  "AVERTISSEMENT : {0} détenait aussi les clés partagées client.admin, bootstrap-osd et mon. ; elles ne sont pas renouvelées automatiquement — renouvelez-les avant de faire confiance au cluster restant face à ce NAS": "ADVERTENCIA: {0} también tenía las claves compartidas client.admin, bootstrap-osd y mon.; no se rotan automáticamente: rótelas antes de confiar en el clúster restante frente a este NAS",
  "Une cible avec des LUN inscriptibles exige des identifiants CHAP (un nom d'initiateur seul peut être usurpé par n'importe quel hôte du réseau) ; ajoutez CHAP dans Accès, ou passez tous les LUN en lecture seule": "Un destino con LUN escribibles necesita credenciales CHAP (cualquier host de la red puede suplantar un nombre de iniciador); añada CHAP en Acceso o haga que todos los LUN sean de solo lectura",
@@ -4419,5 +4421,9 @@
  "Exposition de l'app {0} : local uniquement": "Exposición de la aplicación {0}: solo local",
  "Exposition de l'app {0} : reverse proxy ({1})": "Exposición de la aplicación {0}: proxy inverso ({1})",
  "Mode d'exposition inconnu": "Modo de exposición desconocido",
- "le service de mise à jour de Google n'a pas de Widevine pour cette version du navigateur": "el servicio de actualización de Google no tiene Widevine para esta versión del navegador"
+ "le service de mise à jour de Google n'a pas de Widevine pour cette version du navigateur": "el servicio de actualización de Google no tiene Widevine para esta versión del navegador",
+ "l'expéditeur n'est pas un nœud Ceph": "el remitente no es un nodo Ceph",
+ "la confirmation ne correspond pas à ce cluster Ceph": "la confirmación no coincide con este clúster Ceph",
+ "Révocation de {0} : {1}": "Revocando {0}: {1}",
+ "Clé de {0} révoquée": "Clave de {0} revocada"
 }
