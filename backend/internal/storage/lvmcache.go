@@ -239,10 +239,12 @@ func removeVG(run func(name string, args ...string) (string, error), sleep func(
 	// them with device state so the API error (and e2e log) shows who
 	// keeps the filesystem "in use".
 	diag := vgDiagnostics(run, vg)
+	_ = uncacheErr
+	_ = deactErr
 	if lvErr != nil {
-		return fmt.Errorf("%v; %w [uncache: %v; deactivate: %v; %s]", lvErr, vgErr, uncacheErr, deactErr, diag)
+		return fmt.Errorf("%v; %w [%s]", lvErr, vgErr, diag)
 	}
-	return fmt.Errorf("%w [uncache: %v; deactivate: %v; %s]", vgErr, uncacheErr, deactErr, diag)
+	return fmt.Errorf("%w [%s]", vgErr, diag)
 }
 
 // vgDiagnostics snapshots who holds vg's devices: LVM state, dm open
@@ -254,18 +256,19 @@ func vgDiagnostics(run func(name string, args ...string) (string, error), vg str
 		if err != nil {
 			s += " (" + err.Error() + ")"
 		}
-		if len(s) > 600 {
-			s = s[:600]
+		if len(s) > 140 {
+			s = s[:140]
 		}
 		return s
 	}
+	// Holders first: API errors are truncated by clients, the holder
+	// must survive that truncation.
 	parts := []string{
-		"lvs=" + one("lvs", "-a", "--noheadings", "-o", "lv_name,lv_attr,segtype,devices", vg),
-		"dmsetup=" + one("dmsetup", "info", "-c", "--noheadings", "-o", "name,open_count,event_nr", vg+"-data"),
-		"holders=" + one("sh", "-c", "for d in /sys/block/dm-*; do h=$(ls $d/holders 2>/dev/null); [ -n \"$h\" ] && echo \"$d:$(cat $d/dm/name 2>/dev/null) holders=$h\"; done"),
 		"fuser=" + one("fuser", "-vm", "/dev/"+vg+"/data"),
-		"mount=" + one("sh", "-c", "grep -E '"+vg+"|dm-' /proc/mounts"),
-		"procs=" + one("sh", "-c", "ps -eo pid,comm,args | grep -iE 'strata|udev|systemd|dmevent|multipath|udisks|smartd|blkid' | grep -v grep | head -20"),
+		"holders=" + one("sh", "-c", "for d in /sys/block/dm-*; do h=$(ls $d/holders 2>/dev/null); [ -n \"$h\" ] && echo \"$(cat $d/dm/name 2>/dev/null):$h\"; done"),
+		"open=" + one("dmsetup", "info", "-c", "--noheadings", "-o", "open_count", vg+"-data"),
+		"mount=" + one("sh", "-c", "grep '"+vg+"' /proc/mounts"),
+		"attr=" + one("lvs", "--noheadings", "-o", "lv_attr", vg+"/data"),
 	}
 	return strings.Join(parts, "; ")
 }
