@@ -23,4 +23,4 @@ export VM_DISKS=13
 ./vm/vm.sh stop
 ./vm/vm.sh start
 ./vm/vm.sh deploy "$DEB"
-./vm/e2e-test.sh | tee vm/last-test.log
+bash ./vm/e2e-test.sh | tee vm/last-test.log
