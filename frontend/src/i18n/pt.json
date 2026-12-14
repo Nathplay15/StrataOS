@@ -6494,5 +6494,10 @@
  "The public hostname of the tunnel, in your Cloudflare domain.": "O nome de anfitrião público do túnel, no seu domínio Cloudflare.",
  "Visitors sign in to the NAS before reaching the app.": "Os visitantes iniciam sessão no NAS antes de chegar à aplicação.",
  "Visitors sign in to the NAS before reaching the app. Needs single sign-on configured on this NAS; the session cookie stays on this host name only.": "Os visitantes iniciam sessão no NAS antes de chegar à aplicação. Precisa do início de sessão único configurado neste NAS; o cookie de sessão fica apenas neste nome de anfitrião.",
- "an app: choose Cloudflare Tunnel in its Exposure in the App Center, then use the same host name here (enable \"No TLS Verify\" in the tunnel). The NAS reverse proxy then applies sign-in and restrictions.": "uma aplicação: escolha Cloudflare Tunnel na sua Exposição no Centro de aplicações e use aqui o mesmo nome de anfitrião (ative «No TLS Verify» no túnel). O proxy reverso do NAS aplica então o início de sessão e as restrições."
+ "an app: choose Cloudflare Tunnel in its Exposure in the App Center, then use the same host name here (enable \"No TLS Verify\" in the tunnel). The NAS reverse proxy then applies sign-in and restrictions.": "uma aplicação: escolha Cloudflare Tunnel na sua Exposição no Centro de aplicações e use aqui o mesmo nome de anfitrião (ative «No TLS Verify» no túnel). O proxy reverso do NAS aplica então o início de sessão e as restrições.",
+ "Plain HTTP access to the interface (port 7070)": "Acesso HTTP não cifrado à interface (porta 7070)",
+ "HTTPS on port 7443 always works. Plain HTTP is not encrypted: anyone on the path can read the password and the session.": "HTTPS na porta 7443 funciona sempre. HTTP não cifrado não é protegido: qualquer pessoa no caminho pode ler a palavra-passe e a sessão.",
+ "Local network only (recommended)": "Apenas rede local (recomendado)",
+ "HTTPS only: redirect HTTP to HTTPS": "Apenas HTTPS: redirecionar HTTP para HTTPS",
+ "Everywhere, including the Internet (not recommended)": "Em todo o lado, incluindo a Internet (não recomendado)"
 }
