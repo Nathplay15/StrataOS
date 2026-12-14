@@ -208,15 +208,15 @@ func removeVG(run func(name string, args ...string) (string, error), sleep func(
 	// LV exists, and removing every LV of the group in one lvremove can
 	// hit that ordering: uncache the managed data LV first (best effort,
 	// a plain group has no cache to detach).
-	_, _ = run("lvconvert", "-y", "--uncache", vg+"/data")
-	var lvErr, vgErr error
+	_, uncacheErr := run("lvconvert", "-y", "--uncache", vg+"/data")
+	var lvErr, vgErr, deactErr error
 	for _, delay := range []time.Duration{0, 250 * time.Millisecond, 500 * time.Millisecond, time.Second, 2 * time.Second, 3 * time.Second, 5 * time.Second, 5 * time.Second, 5 * time.Second, 5 * time.Second} {
 		if delay > 0 {
 			sleep(delay)
 		}
 		// Best effort: a group with no active LV makes lvchange fail,
 		// and udevadm may be absent; lvremove/vgremove decide.
-		_, deactErr := run("lvchange", "-an", vg)
+		_, deactErr = run("lvchange", "-an", vg)
 		_, _ = run("udevadm", "settle", "--timeout=5")
 		// Once deactivated, nothing can hold the filesystem: -ff then
 		// overrides LVM's signature probe, which udev activity can keep
@@ -234,10 +234,40 @@ func removeVG(run func(name string, args ...string) (string, error), sleep func(
 			return nil
 		}
 	}
+	// Persistent failure: name the real holder instead of guessing.
+	// uncache/deactivation errors were best effort until now; surface
+	// them with device state so the API error (and e2e log) shows who
+	// keeps the filesystem "in use".
+	diag := vgDiagnostics(run, vg)
 	if lvErr != nil {
-		return fmt.Errorf("%v; %w", lvErr, vgErr)
+		return fmt.Errorf("%v; %w [uncache: %v; deactivate: %v; %s]", lvErr, vgErr, uncacheErr, deactErr, diag)
 	}
-	return vgErr
+	return fmt.Errorf("%w [uncache: %v; deactivate: %v; %s]", vgErr, uncacheErr, deactErr, diag)
+}
+
+// vgDiagnostics snapshots who holds vg's devices: LVM state, dm open
+// counts, kernel holders, processes with the device open, mounts.
+func vgDiagnostics(run func(name string, args ...string) (string, error), vg string) string {
+	one := func(name string, args ...string) string {
+		out, err := run(name, args...)
+		s := strings.Join(strings.Fields(out), " ")
+		if err != nil {
+			s += " (" + err.Error() + ")"
+		}
+		if len(s) > 600 {
+			s = s[:600]
+		}
+		return s
+	}
+	parts := []string{
+		"lvs=" + one("lvs", "-a", "--noheadings", "-o", "lv_name,lv_attr,segtype,devices", vg),
+		"dmsetup=" + one("dmsetup", "info", "-c", "--noheadings", "-o", "name,open_count,event_nr", vg+"-data"),
+		"holders=" + one("sh", "-c", "for d in /sys/block/dm-*; do h=$(ls $d/holders 2>/dev/null); [ -n \"$h\" ] && echo \"$d:$(cat $d/dm/name 2>/dev/null) holders=$h\"; done"),
+		"fuser=" + one("fuser", "-vm", "/dev/"+vg+"/data"),
+		"mount=" + one("sh", "-c", "grep -E '"+vg+"|dm-' /proc/mounts"),
+		"procs=" + one("sh", "-c", "ps -eo pid,comm,args | grep -iE 'strata|udev|systemd|dmevent|multipath|udisks|smartd|blkid' | grep -v grep | head -20"),
+	}
+	return strings.Join(parts, "; ")
 }
 
 // cacheDataDevice finds the device holding the cache data of vg/lv in an
