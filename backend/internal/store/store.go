@@ -170,6 +170,11 @@ type Settings struct {
 	Workgroup    string `json:"workgroup"`
 	ServerString string `json:"serverString"`
 	SessionHours int    `json:"sessionHours"`
+	// WebHTTP is the plain-HTTP access to the interface (port 7070):
+	// "" or "local" (default: local network only), "any" (also from the
+	// Internet, at the administrator's explicit choice) or "https"
+	// (HTTPS only: plain HTTP is redirected to port 7443).
+	WebHTTP      string `json:"webHttp,omitempty"`
 	WebhookURL   string `json:"webhookUrl"`
 	SMTPHost     string `json:"smtpHost"`
 	SMTPPort     int    `json:"smtpPort"`

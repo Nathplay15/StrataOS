@@ -306,6 +306,15 @@ export default function SettingsPage({ me }: { me?: Me }) {
         {tab === "security" && <>
           <Card id="settings-security" title={<span className="flex items-center gap-2"><Shield size={16} /> {" "}{tr("Security")}</span>}>
             <Field label={tr("Session duration (hours)")}><Input type="number" min={1} max={720} value={s.sessionHours} onChange={(e) => set("sessionHours", +e.target.value)} /></Field>
+            <div className="mt-4">
+              <Field label={tr("Plain HTTP access to the interface (port 7070)")} hint={tr("HTTPS on port 7443 always works. Plain HTTP is not encrypted: anyone on the path can read the password and the session.")}>
+                <Select value={s.webHttp || "local"} onChange={(e) => set("webHttp", e.target.value)}>
+                  <option value="local">{tr("Local network only (recommended)")}</option>
+                  <option value="https">{tr("HTTPS only: redirect HTTP to HTTPS")}</option>
+                  <option value="any">{tr("Everywhere, including the Internet (not recommended)")}</option>
+                </Select>
+              </Field>
+            </div>
             <p className="mt-3 text-[12.5px] text-muted">{tr("The interface is available over HTTPS on port 7443 (self-signed certificate generated on first boot). Do not expose it directly to the Internet: use a VPN.")}</p>
           </Card>
           <AdminTwoFactorPolicy />

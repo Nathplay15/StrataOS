@@ -111,10 +111,11 @@ var ProdVersion = func() string {
 var (
 	// UpdateURL is Google's component update service.
 	UpdateURL = "https://update.googleapis.com/service/update2/json"
-	// OmahaURL names the current stable Chrome version (plain text), used
-	// when the kiosk browser's own version is unknown to the component
-	// service (a build newer than the latest release gets "noupdate").
-	OmahaURL = "https://omahaproxy.appspot.com/linux?channel=stable"
+	// StableURL names the current stable Chrome version (VersionHistory
+	// API; the old omahaproxy service was decommissioned), used when the
+	// kiosk browser's own version is unknown to the component service (a
+	// build newer than the latest release gets "noupdate").
+	StableURL = "https://versionhistory.googleapis.com/v1/chrome/platforms/linux/channels/stable/versions/all/releases?filter=endtime=none"
 	// Dir holds the installed CDM (readable by the kiosk account).
 	Dir = "/usr/local/lib/strata/widevine"
 	// ChromiumDir is where Debian's Chromium looks for a bundled CDM.
@@ -175,12 +176,12 @@ type Release struct {
 	Size    int64
 }
 
-// StableProdVersion reads the current stable Chrome version from the Omaha
-// proxy (a plain-text answer), for the fallback below.
+// StableProdVersion reads the current stable Chrome version from Google's
+// VersionHistory API, for the fallback below.
 func StableProdVersion(ctx context.Context, client *http.Client) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second) // best effort, short
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, OmahaURL, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, StableURL, nil)
 	if err != nil {
 		return "", err
 	}
@@ -190,17 +191,31 @@ func StableProdVersion(ctx context.Context, client *http.Client) (string, error)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("the version proxy answered %d", resp.StatusCode)
+		return "", fmt.Errorf("the version service answered %d", resp.StatusCode)
 	}
-	b, err := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+	b, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if err != nil {
 		return "", offline(err)
 	}
-	v := versionFromOutput(string(b))
-	if v == "" || !versionRe.MatchString(v) {
-		return "", errors.New("unexpected answer from the version proxy")
+	var r struct {
+		Releases []struct {
+			Version  string  `json:"version"`
+			Fraction float64 `json:"fraction"`
+		} `json:"releases"`
 	}
-	return v, nil
+	if json.Unmarshal(b, &r) != nil {
+		return "", errors.New("unexpected answer from the version service")
+	}
+	best := ""
+	for _, rel := range r.Releases {
+		if rel.Fraction > 0 && versionRe.MatchString(rel.Version) && (best == "" || Newer(rel.Version, best)) {
+			best = rel.Version
+		}
+	}
+	if best == "" {
+		return "", errors.New("unexpected answer from the version service")
+	}
+	return best, nil
 }
 
 // Query asks the update service for the current CDM of arch (amd64 only).
@@ -292,7 +307,7 @@ func ParseUpdate(b []byte, prod string) (*Release, error) {
 	}
 	if uc.Status == "noupdate" {
 		return nil, plainerr.New("noupdate",
-			"Google's update service has no Widevine for this browser version; update the kiosk browser",
+			"Google's update service has no Widevine for this browser version",
 			fmt.Sprintf("updatecheck status noupdate, prodversion %s", prod))
 	}
 	if uc.Status != "ok" || !versionRe.MatchString(uc.Manifest.Version) {

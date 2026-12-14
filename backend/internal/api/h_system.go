@@ -351,6 +351,11 @@ func (s *Server) systemRoutes() {
 		if strings.ContainsAny(req.Workgroup+req.ServerString, "\n\r[]\\") {
 			return nil, badRequest("invalid characters")
 		}
+		switch req.WebHTTP {
+		case "", "local", "any", "https":
+		default:
+			return nil, badRequest("invalid HTTP access mode")
+		}
 		switch req.SMTPSecurity {
 		case "", "auto", "tls", "starttls", "none":
 		default:
