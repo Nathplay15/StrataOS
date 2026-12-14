@@ -121,6 +121,10 @@ func TestQuerySendsBrowserVersion(t *testing.T) {
 	if !strings.Contains(got, `"prodversion":"144.0.7539.84"`) {
 		t.Errorf("prodversion not sent: %s", got)
 	}
+	// Without updaterversion Google answers "noupdate" for every version.
+	if !strings.Contains(got, `"updaterversion":"144.0.7539.84"`) {
+		t.Errorf("updaterversion not sent: %s", got)
+	}
 }
 
 // The whole install against a fake update service: the file must match

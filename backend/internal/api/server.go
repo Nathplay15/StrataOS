@@ -225,8 +225,12 @@ func New(c Config) *Server {
 // ("local") keeps the interface reachable over plain HTTP from the local
 // network — the historical http://<nas>:7070 — and refuses it from the
 // Internet; "any" is the explicit opt-in to HTTP from anywhere; "https"
-// redirects everything to the HTTPS port. Loopback always passes:
-// internal services (office callback, cast, health probes) use it.
+// redirects the interface to the HTTPS port. Loopback always passes, and
+// the machine endpoints the NAS's own containers call over
+// host.docker.internal:7070 (office file/callback, SSO token/userinfo,
+// metrics — all signed or token-authenticated) stay reachable from the
+// local network in every mode: choosing HTTPS for the interface must not
+// break the apps running on the NAS itself.
 func (s *Server) plainHTTPAllowed(w http.ResponseWriter, r *http.Request) bool {
 	if r.TLS != nil {
 		return true
@@ -240,7 +244,7 @@ func (s *Server) plainHTTPAllowed(w http.ResponseWriter, r *http.Request) bool {
 	if ip.IsLoopback() {
 		return true
 	}
-	if mode != "https" && guard.Private(ip) {
+	if guard.Private(ip) && (mode != "https" || internalHTTPPath(r.URL.Path)) {
 		return true
 	}
 	if r.Method == http.MethodGet || r.Method == http.MethodHead {
@@ -251,6 +255,18 @@ func (s *Server) plainHTTPAllowed(w http.ResponseWriter, r *http.Request) bool {
 		http.Redirect(w, r, "https://"+net.JoinHostPort(host, "7443")+r.URL.RequestURI(), http.StatusFound)
 	} else {
 		http.Error(w, "plain HTTP is not allowed for this address: use HTTPS on port 7443", http.StatusForbidden)
+	}
+	return false
+}
+
+// internalHTTPPath: the endpoints containers on this NAS call over plain
+// HTTP through host.docker.internal (see plainHTTPAllowed).
+func internalHTTPPath(p string) bool {
+	switch p {
+	case "/api/office/file", "/api/office/callback",
+		"/api/sso/token", "/api/sso/userinfo", "/api/sso/revoke", "/api/sso/jwks",
+		"/.well-known/openid-configuration", "/metrics":
+		return true
 	}
 	return false
 }

@@ -241,10 +241,13 @@ func Query(ctx context.Context, client *http.Client, endpoint string) (*Release,
 	return queryProd(ctx, client, endpoint, stable)
 }
 
-// queryProd is one updatecheck with the given prodversion.
+// queryProd is one updatecheck with the given prodversion. Both
+// prodversion and updaterversion must be sent: without updaterversion
+// Google answers "noupdate" for every browser version (verified against
+// the live service 2026-12-14; with it, the CDM is served).
 func queryProd(ctx context.Context, client *http.Client, endpoint, prod string) (*Release, error) {
 	body := `{"request":{"@os":"linux","@updater":"chromium","acceptformat":"crx3","app":[{"appid":"` + AppID + `","updatecheck":{}}],` +
-		`"arch":"x64","os":{"arch":"x86_64","platform":"Linux"},"prodversion":"` + prod + `","protocol":"3.1"}}`
+		`"arch":"x64","os":{"arch":"x86_64","platform":"Linux"},"prodversion":"` + prod + `","protocol":"3.1","updaterversion":"` + prod + `"}}`
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, strings.NewReader(body))
 	if err != nil {
 		return nil, err
