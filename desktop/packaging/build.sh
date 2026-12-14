@@ -8,6 +8,9 @@
 #                                       (amd64, arm64) and Windows .zip, cross-compiled here
 #   desktop/packaging/build.sh latest-json   latest.json of the Tauri updater, from the
 #                                       .sig files in dist/ (release job)
+#   desktop/packaging/build.sh sign        sign every updater package already in
+#                                       dist/ with the Tauri updater key (release job,
+#                                       in the release-signing environment only)
 # Files: strataos-sync-<version>-<system>-<arch>.<ext> ("~" becomes "-", as for
 # releases). The updater signatures (.sig) are made when TAURI_SIGNING_PRIVATE_KEY
 # (and its _PASSWORD) are set; without them the app is built without them.
@@ -86,7 +89,17 @@ app() {
       ;;
     macos)
       copy "$(ls "$out"/dmg/*.dmg)" "strataos-sync-$FV-macos.dmg"
-      if ls "$out"/macos/*.app.tar.gz >/dev/null 2>&1; then copy "$(ls "$out"/macos/*.app.tar.gz)" "strataos-sync-$FV-macos.app.tar.gz"; fi
+      if ls "$out"/macos/*.app.tar.gz >/dev/null 2>&1; then
+        copy "$(ls "$out"/macos/*.app.tar.gz)" "strataos-sync-$FV-macos.app.tar.gz"
+      else
+        # No updater key in this (unsigned) build, so Tauri made no updater
+        # archive: pack the .app the same way for the signing job.
+        local app_bundle
+        app_bundle=$(ls -d "$out"/macos/*.app 2>/dev/null | head -n 1 || true)
+        if [ -n "$app_bundle" ]; then
+          tar -czf "$DIST/strataos-sync-$FV-macos.app.tar.gz" -C "$out/macos" "$(basename "$app_bundle")"
+        fi
+      fi
       ;;
   esac
 }
@@ -109,6 +122,36 @@ cli() {
   else # Git Bash on Windows
     powershell -NoProfile -Command "Compress-Archive -Path '$(cygpath -w "$w")\strataos-sync.exe','$(cygpath -w "$w")\README.txt' -DestinationPath '$(cygpath -w "$DIST")\strataos-sync-$FV-windows-x64.zip'"
   fi
+}
+
+# Sign every updater package already collected in dist/. The per-OS build
+# jobs run without secrets; only the release job, in the release-signing
+# environment, holds the Tauri updater key and runs this.
+sign_dist() {
+  if [ -z "${TAURI_SIGNING_PRIVATE_KEY:-}" ]; then
+    echo "TAURI_SIGNING_PRIVATE_KEY is required to sign the updater packages" >&2
+    exit 1
+  fi
+  # A key pasted into a secret often carries surrounding whitespace; the
+  # signer rejects it, so strip every whitespace character.
+  TAURI_SIGNING_PRIVATE_KEY=$(printf '%s' "$TAURI_SIGNING_PRIVATE_KEY" | tr -d '[:space:]')
+  export TAURI_SIGNING_PRIVATE_KEY
+  if [ -n "${TAURI_SIGNING_PRIVATE_KEY_PASSWORD:-}" ]; then
+    TAURI_SIGNING_PRIVATE_KEY_PASSWORD=$(printf '%s' "$TAURI_SIGNING_PRIVATE_KEY_PASSWORD" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')
+    export TAURI_SIGNING_PRIVATE_KEY_PASSWORD
+  fi
+  local pkg signed=0
+  for pkg in "$DIST"/*.AppImage "$DIST"/*.deb "$DIST"/*-setup.exe "$DIST"/*.msi "$DIST"/*.app.tar.gz; do
+    [ -f "$pkg" ] || continue
+    echo "signing $(basename "$pkg")"
+    (cd app && npx tauri signer sign "$pkg")
+    signed=$((signed + 1))
+  done
+  if [ "$signed" -eq 0 ]; then
+    echo "no updater package found in $DIST to sign" >&2
+    exit 1
+  fi
+  echo "signed $signed updater package(s)"
 }
 
 # latest.json: for each system, the package the updater installs and its
@@ -146,9 +189,10 @@ latest_json() {
 case "${1:-}" in
 app) app ;;
 cli) cli ;;
-latest-json) latest_json ;;
+sign) sign_dist ;;
+  latest-json) latest_json ;;
 *)
-  echo "usage: $0 app|cli|latest-json" >&2
+  echo "usage: $0 app|cli|sign|latest-json" >&2
   exit 2
   ;;
 esac
