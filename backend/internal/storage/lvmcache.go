@@ -264,11 +264,9 @@ func vgDiagnostics(run func(name string, args ...string) (string, error), vg str
 	// Holders first: API errors are truncated by clients, the holder
 	// must survive that truncation.
 	parts := []string{
+		"mount=" + one("sh", "-c", "grep -E '"+vg+"|/srv/strata' /proc/mounts; true"),
 		"fuser=" + one("fuser", "-vm", "/dev/"+vg+"/data"),
-		"holders=" + one("sh", "-c", "for d in /sys/block/dm-*; do h=$(ls $d/holders 2>/dev/null); [ -n \"$h\" ] && echo \"$(cat $d/dm/name 2>/dev/null):$h\"; done"),
-		"open=" + one("dmsetup", "info", "-c", "--noheadings", "-o", "open_count", vg+"-data"),
-		"mount=" + one("sh", "-c", "grep '"+vg+"' /proc/mounts"),
-		"attr=" + one("lvs", "--noheadings", "-o", "lv_attr", vg+"/data"),
+		"open=" + one("sh", "-c", "dmsetup info "+vg+"-data | grep -i 'open count'; true"),
 	}
 	return strings.Join(parts, "; ")
 }
