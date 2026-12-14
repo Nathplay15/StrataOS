@@ -65,13 +65,11 @@ jobs:
             sleep 30
           done
 
-  build:
-    name: Build unsigned
+  build-amd64:
+    name: Build unsigned (amd64)
     needs: gate
-    # 24.04 for now: the Raspberry Pi image step failed on 26.04 (apt exit 100,
-    # 0.15.5); move once the image tools are checked there.
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -126,35 +124,134 @@ jobs:
           fi
           exit "$status"
 
-      - name: Debian packages (amd64, arm64)
+      - name: Debian package (amd64)
         run: |
           make deb ARCH=amd64 REPO_URL="$REPO_URL"
-          make deb ARCH=arm64 REPO_URL="$REPO_URL"
-          for a in amd64 arm64; do dpkg-deb --info "dist/strataos_${V}_${a}.deb" | grep -q "Architecture: $a"; done
+          dpkg-deb --info "dist/strataos_${V}_amd64.deb" | grep -q "Architecture: amd64"
 
-      - name: Debian netinst images
+      - name: Debian netinst image (amd64)
         run: |
           mkdir -p vm/images
-          for a in amd64 arm64; do
-            base=https://cdimage.debian.org/debian-cd/current/$a/iso-cd
-            curl -fsSL "$base/SHA256SUMS" -o "SHA256SUMS.$a"
-            f=$(grep -o "debian-13[0-9.]*-$a-netinst.iso" "SHA256SUMS.$a" | head -1)
-            test -n "$f"
-            curl -fsSL -o "vm/images/$f" "$base/$f"
-            (cd vm/images && grep " $f\$" "../../SHA256SUMS.$a" | sha256sum -c -)
-          done
+          base=https://cdimage.debian.org/debian-cd/current/amd64/iso-cd
+          curl -fsSL "$base/SHA256SUMS" -o SHA256SUMS.amd64
+          f=$(grep -o "debian-13[0-9.]*-amd64-netinst.iso" SHA256SUMS.amd64 | head -1)
+          test -n "$f"
+          curl -fsSL -o "vm/images/$f" "$base/$f"
+          (cd vm/images && grep " $f\$" "../../SHA256SUMS.amd64" | sha256sum -c -)
 
-      - name: Installer ISOs (amd64, arm64)
+      - name: Installer ISO (amd64)
+        run: ARCH=amd64 bash ./packaging/iso/build-iso.sh
+
+      - name: Upload the unsigned amd64 build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-amd64
+          path: |
+            dist
+            legacy
+            release.env
+          retention-days: 1
+          compression-level: 0
+          overwrite: true
+          if-no-files-found: error
+
+  build-arm64:
+    name: Build unsigned (arm64)
+    needs: gate
+    # 24.04 for now: the Raspberry Pi image step failed on 26.04 (apt exit 100,
+    # 0.15.5); move once the image tools are checked there.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: backend/go.mod
+          cache: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+
+      - name: Check the version
         run: |
-          ARCH=amd64 bash ./packaging/iso/build-iso.sh
-          ARCH=arm64 bash ./packaging/iso/build-iso.sh
+          # V: Debian version (VERSION), FV: the same in tags and file names
+          # ("~" becomes "-"), PRERELEASE, SUITES (see backend/internal/release).
+          (cd backend && go run ./cmd/release-info "$GITHUB_REF_NAME" "$(cat ../VERSION)") > release.env
+          cat release.env
+          . ./release.env
+          test -f "packaging/release-notes/$FV.md" || { echo "missing packaging/release-notes/$FV.md"; exit 1; }
+          cat release.env >> "$GITHUB_ENV"
+
+      - name: Debian package (arm64)
+        run: |
+          make deb ARCH=arm64 REPO_URL="$REPO_URL"
+          dpkg-deb --info "dist/strataos_${V}_arm64.deb" | grep -q "Architecture: arm64"
+
+      - name: Debian netinst image (arm64)
+        run: |
+          mkdir -p vm/images
+          base=https://cdimage.debian.org/debian-cd/current/arm64/iso-cd
+          curl -fsSL "$base/SHA256SUMS" -o SHA256SUMS.arm64
+          f=$(grep -o "debian-13[0-9.]*-arm64-netinst.iso" SHA256SUMS.arm64 | head -1)
+          test -n "$f"
+          curl -fsSL -o "vm/images/$f" "$base/$f"
+          (cd vm/images && grep " $f\$" "../../SHA256SUMS.arm64" | sha256sum -c -)
+
+      - name: Installer ISO (arm64)
+        run: ARCH=arm64 bash ./packaging/iso/build-iso.sh
 
       - name: Raspberry Pi image
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq debootstrap qemu-user-static binfmt-support parted dosfstools xz-utils debian-archive-keyring
+          sudo apt-get install -y -qq debootstrap parted dosfstools xz-utils debian-archive-keyring e2fsprogs util-linux
           sudo ./packaging/rpi/build-rpi-image.sh "dist/strataos_${V}_arm64.deb"
           sudo chown -R "$(id -u):$(id -g)" dist
+
+      - name: Upload the unsigned arm64 build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-arm64
+          path: |
+            dist
+            release.env
+          retention-days: 1
+          compression-level: 0
+          overwrite: true
+          if-no-files-found: error
+
+  sign:
+    name: Sign and publish
+    needs: [build-amd64, build-arm64]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    environment: release-signing
+    permissions:
+      contents: write
+      actions: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download the unsigned builds
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: release-*
+          merge-multiple: true
+
+      - name: Load the release variables
+        env:
+          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
+        run: |
+          grep -E '^(V|FV|PRERELEASE)=' release.env >> "$GITHUB_ENV"
+          test -n "$APT_SIGNING_KEY" || { echo "::error::the APT_SIGNING_KEY secret is required"; exit 1; }
 
       - name: Checksums
         run: |
@@ -173,45 +270,6 @@ jobs:
 
       # Detached armored signature with the archive key, the one the
       # packages trust (verification: README.md, "Checking your download").
-      - name: Upload the unsigned release
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: release-unsigned
-          path: |
-            dist
-            release.env
-          retention-days: 1
-          compression-level: 0
-          if-no-files-found: error
-
-  sign:
-    name: Sign and publish
-    needs: build
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    environment: release-signing
-    permissions:
-      contents: write
-      actions: write
-      id-token: write
-      attestations: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Download the unsigned release
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: release-unsigned
-
-      - name: Load the release variables
-        env:
-          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
-        run: |
-          grep -E '^(V|FV|PRERELEASE)=' release.env >> "$GITHUB_ENV"
-          test -n "$APT_SIGNING_KEY" || { echo "::error::the APT_SIGNING_KEY secret is required"; exit 1; }
-
       - name: Sign the checksums
         env:
           APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
