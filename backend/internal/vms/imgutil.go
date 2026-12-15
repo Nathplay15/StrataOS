@@ -204,7 +204,14 @@ func copyFile(src, dst string, perm os.FileMode) error {
 }
 
 // defineXML defines a domain from an XML document.
-func defineXML(doc string) error {
+func defineXML(doc string) error { return virshXML("define", doc) }
+
+// createXML starts a domain from an XML document. On an already defined
+// domain it runs with that one-time configuration and leaves the persistent
+// XML untouched (the install step of a new VM, see defineAndStart).
+func createXML(doc string) error { return virshXML("create", doc) }
+
+func virshXML(verb, doc string) error {
 	f, err := os.CreateTemp("", "strata-vm-*.xml")
 	if err != nil {
 		return err
@@ -215,7 +222,7 @@ func defineXML(doc string) error {
 		return err
 	}
 	f.Close()
-	_, err = virsh("define", f.Name())
+	_, err = virsh(verb, f.Name())
 	return err
 }
 
