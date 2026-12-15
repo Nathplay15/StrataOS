@@ -345,10 +345,20 @@ func runRsync(ctx context.Context, t *store.BackupTask, p Progress) (string, err
 		return "", fmt.Errorf("rsync is not installed")
 	}
 	start := time.Now()
+	if t.DestType == "local" {
+		// Before MkdirAll: on an unmounted volume it would create the
+		// destination on the system disk and the backup would land there.
+		if err := checkMounted(t.DestPath, "the destination"); err != nil {
+			return "", err
+		}
+	}
 	for i, src := range t.Sources {
 		fi, err := os.Stat(src)
 		if err != nil || !fi.IsDir() {
 			return "", fmt.Errorf("source %s is missing", src)
+		}
+		if err := checkLocalSource(t, src, t.Delete); err != nil {
+			return "", err
 		}
 		name := filepath.Base(src)
 		args := rsyncCommonArgs(t, []string{"-aHAX", "--numeric-ids"})
@@ -369,6 +379,11 @@ func runRsync(ctx context.Context, t *store.BackupTask, p Progress) (string, err
 			dest = fmt.Sprintf("%s@%s:%s/", t.User, t.Host, strings.TrimRight(t.DestPath, "/")+"/"+name)
 		}
 		args = append(args, "--", strings.TrimRight(src, "/")+"/", dest)
+		// Dry-run preflight: refuse before deleting anything when the
+		// mirror would delete more than the safety limit (see guard.go).
+		if err := preflightRsyncDeletes(ctx, args); err != nil {
+			return "", err
+		}
 		p.Log("rsync %s -> %s", src, dest)
 		base := float64(i) / float64(len(t.Sources)) * 100
 		lw := &lineWriter{fn: func(l string) {
@@ -382,6 +397,9 @@ func runRsync(ctx context.Context, t *store.BackupTask, p Progress) (string, err
 		if _, err := sys.RunOpts(ctx, sys.Opts{Output: lw, Timeout: 48 * time.Hour}, "rsync", args...); err != nil {
 			// 24: files vanished during transfer (normal on a live NAS).
 			if ce, ok := err.(*sys.CmdError); !ok || ce.Code != 24 {
+				if ok && ce.Code == 25 {
+					return "", fmt.Errorf("deletions stopped at the safety limit of %d entries: the source changed during the run — check that it is really mounted and complete; the next run refuses before deleting if more than the limit is still pending", rsyncMaxDelete)
+				}
 				return "", err
 			}
 		}
@@ -724,30 +742,48 @@ func runZFS(ctx context.Context, t *store.BackupTask, p Progress) (string, error
 		}
 	}
 	src := t.Sources[0]
-	snap := replPrefix(t) + time.Now().Format("20060102-150405")
-	p.Log("Snapshot %s@%s", src, snap)
-	if err := storage.Snapshot(src, snap, t.Recursive); err != nil {
-		return "", err
-	}
-	// Find the newest replication snapshot that already exists on the destination.
-	mine, err := ownSnapshots(src, t)
+	// List the destination first, and stop on any failure that is not a
+	// confirmed "does not exist yet": guessing here would turn the run
+	// into a full send and zfs recv -F would destroy the destination's
+	// diverged snapshots. Checked before the snapshot so a refused run
+	// leaves nothing behind.
+	listDest := func(args ...string) (string, error) { return remoteZFS(ctx, t, args...) }
+	out, destExists, err := destSnapshots(listDest, t.DestPath)
 	if err != nil {
 		return "", err
 	}
 	destSnaps := map[string]bool{}
-	if out, err := remoteZFS(ctx, t, "list", "-H", "-t", "snapshot", "-o", "name", "-d", "1", t.DestPath); err == nil {
-		for _, l := range strings.Fields(out) {
-			if _, s, ok := strings.Cut(l, "@"); ok {
-				destSnaps[s] = true
-			}
+	for _, l := range strings.Fields(out) {
+		if _, s, ok := strings.Cut(l, "@"); ok {
+			destSnaps[s] = true
 		}
+	}
+	// Find the newest replication snapshot that already exists on the
+	// destination, before taking a new one: a refused run (below) must
+	// leave nothing behind.
+	mine, err := ownSnapshots(src, t)
+	if err != nil {
+		return "", err
 	}
 	base := ""
 	for _, s := range mine { // newest first
-		if s != snap && destSnaps[s] {
+		if destSnaps[s] {
 			base = s
 			break
 		}
+	}
+	if base == "" && destExists {
+		// No snapshot in common with an existing destination: the full
+		// recv -F would destroy whatever it holds. Only an empty dataset
+		// created for this replication may receive it.
+		if err := checkDestForFullRecv(listDest, t.DestPath, out); err != nil {
+			return "", err
+		}
+	}
+	snap := replPrefix(t) + time.Now().Format("20060102-150405")
+	p.Log("Snapshot %s@%s", src, snap)
+	if err := storage.Snapshot(src, snap, t.Recursive); err != nil {
+		return "", err
 	}
 	sendArgs := []string{"send"}
 	if t.Recursive {
@@ -758,9 +794,13 @@ func runZFS(ctx context.Context, t *store.BackupTask, p Progress) (string, error
 		p.Log("Incremental send from %s", base)
 	} else {
 		p.Log("Full send (first replication)")
-		// Make sure the parent of the destination dataset exists.
-		if parent := filepath.Dir(t.DestPath); parent != "." && parent != t.DestPath {
-			_, _ = remoteZFS(ctx, t, "create", "-p", parent)
+		if !destExists {
+			// Make sure the parent of the destination dataset exists,
+			// and verify it before any recv -F runs.
+			if err := ensureDestParent(listDest, t.DestPath); err != nil {
+				_ = storage.DestroyDataset(src+"@"+snap, t.Recursive)
+				return "", err
+			}
 		}
 	}
 	sendArgs = append(sendArgs, src+"@"+snap)

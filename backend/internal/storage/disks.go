@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -87,6 +86,7 @@ type BlockDevice struct {
 	Mountpoints []string      `json:"mountpoints"`
 	Removable   bool          `json:"removable"`
 	PartLabel   string        `json:"partLabel,omitempty"`
+	WWN         string        `json:"wwn,omitempty"`
 	Children    []BlockDevice `json:"children,omitempty"`
 	// DataOf: a data partition of a disk that also holds the system (the
 	// system on the data disks, see DataPartLabel): the name of that disk.
@@ -108,7 +108,7 @@ func convert(d lsblkDev) BlockDevice {
 		Name: d.Name, Path: d.Path, Type: d.Type, Size: d.Size.Int(),
 		Model: strings.TrimSpace(string(d.Model)), Serial: string(d.Serial), Vendor: strings.TrimSpace(string(d.Vendor)),
 		Rotational: d.Rota.Bool(), Transport: string(d.Tran), FSType: string(d.FSType), Label: string(d.Label),
-		UUID: string(d.UUID), Removable: d.RM.Bool(), Mountpoints: []string{}, PartLabel: string(d.PartLabel),
+		UUID: string(d.UUID), Removable: d.RM.Bool(), Mountpoints: []string{}, PartLabel: string(d.PartLabel), WWN: string(d.WWN),
 	}
 	for _, m := range d.Mountpoints {
 		if m != nil && *m != "" {
@@ -403,135 +403,146 @@ func classify(d *BlockDevice) {
 
 var devNameRe = regexp.MustCompile(`^/dev/[A-Za-z0-9/_\-.:]+$`)
 
-// ValidateDevice checks that path names an existing block device that is not the system disk.
-func ValidateDevice(path string) error {
-	if !devNameRe.MatchString(path) {
-		return fmt.Errorf("invalid device path %q", path)
-	}
-	real, err := filepath.EvalSymlinks(path)
-	if err != nil {
-		return fmt.Errorf("device %s not found", path)
-	}
-	fi, err := os.Stat(real)
-	if err != nil || fi.Mode()&os.ModeDevice == 0 {
-		return fmt.Errorf("%s is not a block device", path)
-	}
-	disks, err := ListBlock()
-	if err != nil {
-		return err
-	}
-	for _, d := range disks {
-		if d.Type != "disk" {
-			continue
-		}
-		classify(&d)
-		if !d.System {
-			continue
-		}
-		bad := systemDevice(d, real) || systemDevice(d, path)
-		if bad {
-			return fmt.Errorf("%s belongs to the system disk", path)
-		}
-	}
-	return nil
+// wipePlan is a fully validated wipe target: the canonical device, its
+// identity, the descendant devices whose signatures go first and the
+// devices carrying an md superblock to zero.
+type wipePlan struct {
+	dev       validatedDevice
+	children  []string // canonical, deepest first
+	raidSuper []string // canonical paths with a linux_raid_member signature
 }
 
-// ValidateFreeDisk ensures each path is a whole disk that is not used by anything.
-func ValidateFreeDisks(paths []string, allowInUse bool) error {
-	if len(paths) == 0 {
-		return fmt.Errorf("no disk selected")
-	}
-	disks, err := ListDisks()
+func planWipe(inv *deviceInventory, path string) (wipePlan, error) {
+	vs, err := inv.validateDevices([]string{path}, deviceWipeable, false)
 	if err != nil {
-		return err
+		return wipePlan{}, err
 	}
-	parts, _ := ListDataPartitions()
-	disks = append(disks, parts...)
-	seen := map[string]bool{}
-	for _, p := range paths {
-		if seen[p] {
-			return fmt.Errorf("disk %s selected twice", p)
+	plan := wipePlan{dev: vs[0]}
+	if vs[0].Dev.FSType == "linux_raid_member" {
+		plan.raidSuper = append(plan.raidSuper, vs[0].Path)
+	}
+	desc := inv.descendants(vs[0].Dev)
+	for i := len(desc) - 1; i >= 0; i-- {
+		plan.children = append(plan.children, desc[i].canonical)
+		if desc[i].dev.FSType == "linux_raid_member" {
+			plan.raidSuper = append(plan.raidSuper, desc[i].canonical)
 		}
-		seen[p] = true
-		if err := ValidateDevice(p); err != nil {
+	}
+	return plan, nil
+}
+
+// runWipe carries out a validated wipe. Every step's error is returned:
+// a caller must never build on a disk whose erasure only half happened.
+// The device identity is re-checked before each destructive step, so a
+// device node swapped mid-wipe stops the erasure instead of redirecting
+// it to another disk.
+func runWipe(inv *deviceInventory, plan wipePlan, run func(name string, args ...string) (string, error)) error {
+	target := plan.dev.Path
+	step := func(name string, args ...string) error {
+		if err := inv.checkIdentity(plan.dev); err != nil {
 			return err
 		}
-		if r := BusyReason(p); r != "" {
-			return fmt.Errorf("disk %s is busy (%s)", p, r)
+		if _, err := run(name, args...); err != nil {
+			return fmt.Errorf("%s %s: %w", name, strings.Join(args, " "), err)
 		}
-		var found *BlockDevice
-		for i := range disks {
-			if disks[i].Path == p {
-				found = &disks[i]
-			}
+		return nil
+	}
+	for _, child := range plan.children {
+		if err := step("wipefs", "-a", "--", child); err != nil {
+			return err
 		}
-		if found == nil {
-			// Not a whole disk (md device, LV, partition): accept, ValidateDevice already ran.
-			continue
+	}
+	for _, member := range plan.raidSuper {
+		if err := step("mdadm", "--zero-superblock", "--force", member); err != nil {
+			return err
 		}
-		if found.Usage != "free" && !allowInUse {
-			return fmt.Errorf("disk %s is in use (%s %s); wipe it first", p, found.Usage, found.UsedBy)
+	}
+	if err := step("wipefs", "-a", "-f", "--", target); err != nil {
+		return err
+	}
+	if !plan.dev.DataPart {
+		// A whole disk: zap both GPT copies. A data partition has no
+		// partition table of its own, and sgdisk on it must never be
+		// allowed to reach the table of the disk holding the system.
+		if err := step("sgdisk", "--zap-all", target); err != nil {
+			return err
 		}
-		for _, c := range found.Children {
-			if len(c.Mountpoints) > 0 {
-				return fmt.Errorf("disk %s has mounted partitions", p)
-			}
+	}
+	// Clear the first and last 4 MiB: leftover ZFS labels live at both
+	// ends, and wipefs alone does not remove them all.
+	if err := step("dd", "if=/dev/zero", "of="+target, "bs=1M", "count=4", "conv=fsync", "status=none"); err != nil {
+		return err
+	}
+	if mib := plan.dev.Dev.Size >> 20; mib > 8 {
+		seek := fmt.Sprintf("seek=%d", mib-4)
+		if err := step("dd", "if=/dev/zero", "of="+target, "bs=1M", "count=4", seek, "conv=fsync,notrunc", "status=none"); err != nil {
+			return err
 		}
+	}
+	if !plan.dev.DataPart {
+		// Whole disk: the kernel must forget the old partitions. A
+		// data partition's table did not change, and partprobe on a
+		// partition of the system disk is neither needed nor safe.
+		if err := step("partprobe", target); err != nil {
+			return err
+		}
+	}
+	if err := step("udevadm", "settle"); err != nil {
+		return err
 	}
 	return nil
 }
 
-// Wipe erases all signatures and partition tables from a disk.
+// Wipe erases all signatures and partition tables from a whole disk or a
+// data partition. The target is fully re-validated here (known device,
+// not the system, nothing active on it), whatever the caller checked
+// before: an unknown path, an array, a volume or a plain partition is
+// refused, and every erasure error is returned. The caller must hold
+// Lock, so no other storage operation can claim the disk between this
+// validation and the erasure.
 func Wipe(path string) error {
-	if err := ValidateDevice(path); err != nil {
+	inv, err := loadDeviceInventory()
+	if err != nil {
 		return err
 	}
-	if r := BusyReason(path); r != "" {
-		return fmt.Errorf("%s is busy (%s)", path, r)
-	}
-	// Compare resolved paths: a /dev/disk/by-id link must not skip the checks below.
-	real := resolve(path)
-	disks, _ := ListDisks()
-	parts, _ := ListDataPartitions()
-	disks = append(disks, parts...)
-	for _, d := range disks {
-		if d.Path != path && d.Path != real {
-			continue
-		}
-		var mounted bool
-		walk(d, func(b BlockDevice) {
-			if len(b.Mountpoints) > 0 {
-				mounted = true
-			}
-		})
-		if mounted {
-			return fmt.Errorf("%s has mounted filesystems", path)
-		}
-		switch d.ActiveUse {
-		case "":
-		case "raid":
-			return fmt.Errorf("%s is an active member of %s; remove it first", path, d.ActiveBy)
-		case "lvm":
-			return fmt.Errorf("%s is used by the LVM volume group %s; remove it first", path, d.ActiveBy)
-		case "zfs":
-			return fmt.Errorf("%s belongs to the imported ZFS pool %s; remove it first", path, d.ActiveBy)
-		default:
-			return fmt.Errorf("%s is in use (%s)", path, d.ActiveBy)
-		}
-		for _, c := range d.Children {
-			_, _ = sys.Run("wipefs", "-a", "--", c.Path)
-		}
-	}
-	_, _ = sys.Run("mdadm", "--zero-superblock", "--force", path)
-	if _, err := sys.Run("wipefs", "-a", "-f", "--", path); err != nil {
+	plan, err := planWipe(inv, path)
+	if err != nil {
 		return err
 	}
-	_, _ = sys.Run("sgdisk", "--zap-all", path)
-	// Clear the first and last MiB to remove leftover ZFS labels.
-	_, _ = sys.Run("dd", "if=/dev/zero", "of="+path, "bs=1M", "count=4", "conv=fsync", "status=none")
-	_, _ = sys.Run("partprobe", path)
-	_, _ = sys.Run("udevadm", "settle")
-	return nil
+	defer ForgetDevices()
+	return runWipe(inv, plan, sys.Run)
+}
+
+// WipeSignatures erases only the signatures of a known device that is
+// not a whole disk or data partition (an md array, a logical volume, a
+// partition): the fallback when a deleted volume sat on such a device.
+// It refuses unknown, system and actively used devices exactly like
+// Wipe, so it can never bypass a Wipe refusal. Caller must hold Lock.
+func WipeSignatures(path string) error {
+	inv, err := loadDeviceInventory()
+	if err != nil {
+		return err
+	}
+	vs, err := inv.validateDevices([]string{path}, deviceKnown, false)
+	if err != nil {
+		return err
+	}
+	c, ok := inv.candidate(vs[0].Path)
+	if !ok {
+		return fmt.Errorf("device %s is not a known disk or volume; refusing to use it", path)
+	}
+	if why := inv.activeReason(c); why != "" {
+		return fmt.Errorf("%s is in use (%s)", path, why)
+	}
+	if mounted(vs[0].Path) {
+		return fmt.Errorf("%s is mounted", path)
+	}
+	if err := inv.checkIdentity(vs[0]); err != nil {
+		return err
+	}
+	defer ForgetDevices()
+	_, err = sys.Run("wipefs", "-a", "--", vs[0].Path)
+	return err
 }
 
 // DevicesByUUID returns every block device currently carrying a filesystem UUID

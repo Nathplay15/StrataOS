@@ -36,44 +36,113 @@ func lvPath(vg, lv string) (string, error) {
 	return vg + "/" + lv, nil
 }
 
+func validCacheMode(mode string) error {
+	if mode != "writethrough" && mode != "writeback" {
+		return fmt.Errorf("invalid cache mode %q", mode)
+	}
+	return nil
+}
+
+// validateCacheTarget checks, from an "lvs -a" report, that vg/lv exists,
+// can take a cache and has none yet, and that the cache pool name is
+// free. It runs before the SSD is wiped: a missing or already cached
+// volume must never be discovered after the erasure.
+func validateCacheTarget(rows []map[string]string, vg, lv string) error {
+	found := false
+	for _, r := range rows {
+		if r["vg_name"] != vg {
+			continue
+		}
+		if r["lv_name"] == lv+"_ssd" {
+			return fmt.Errorf("logical volume %s/%s_ssd already exists", vg, lv)
+		}
+		if r["lv_name"] != lv {
+			continue
+		}
+		found = true
+		switch r["segtype"] {
+		case "cache", "writecache":
+			return fmt.Errorf("%s/%s already has a cache", vg, lv)
+		case "snapshot", "cache-pool", "thin-pool", "raid0_meta", "raid1_meta", "raid10_meta":
+			return fmt.Errorf("%s/%s is a %s volume and cannot take an SSD cache", vg, lv, r["segtype"])
+		}
+	}
+	if !found {
+		return fmt.Errorf("logical volume %s/%s not found", vg, lv)
+	}
+	return nil
+}
+
 // AttachCache turns dev (a free disk, ideally an SSD) into the cache of vg/lv.
 // mode: writethrough (safe: the SSD only speeds up reads of recent data) or
 // writeback (faster writes; data not yet copied is lost if the SSD dies).
+// The target volume and the SSD are validated under Lock, before the SSD
+// is wiped.
 func AttachCache(vg, lv, dev, mode string) error {
+	if _, err := lvPath(vg, lv); err != nil {
+		return err
+	}
+	if err := validCacheMode(mode); err != nil {
+		return err
+	}
+	Lock.Lock()
+	defer Lock.Unlock()
+	return attachCacheLocked(vg, lv, dev, mode)
+}
+
+// attachCacheLocked is AttachCache with Lock already held.
+func attachCacheLocked(vg, lv, dev, mode string) error {
 	name, err := lvPath(vg, lv)
 	if err != nil {
 		return err
 	}
-	if mode != "writethrough" && mode != "writeback" {
-		return fmt.Errorf("invalid cache mode")
-	}
-	if err := ValidateFreeDisks([]string{dev}, false); err != nil {
+	if err := validCacheMode(mode); err != nil {
 		return err
 	}
-	if c := LVCache(vg, lv); c != nil {
-		return fmt.Errorf("%s already has a cache", name)
+	if !sys.Has("lvs") {
+		return fmt.Errorf("LVM tools are not installed")
 	}
-	Lock.Lock()
-	defer Lock.Unlock()
-	if err := Wipe(dev); err != nil {
+	rows, err := lvmReport("lvs", "lv_name,vg_name,segtype", "-a")
+	if err != nil {
 		return err
 	}
-	if _, err := sys.Run("pvcreate", "-ff", "-y", dev); err != nil {
+	if err := validateCacheTarget(rows, vg, lv); err != nil {
 		return err
 	}
-	uuid, _ := sys.Run("pvs", "--noheadings", "-o", "pv_uuid", dev)
-	uuid = strings.TrimSpace(uuid)
+	vs, inv, err := validateMode([]string{dev}, deviceFreeDisk, false)
+	if err != nil {
+		return err
+	}
+	ssd := vs[0]
+	if err := Wipe(ssd.Path); err != nil {
+		return err
+	}
+	if err := inv.checkIdentity(ssd); err != nil {
+		return err
+	}
+	if _, err := sys.Run("pvcreate", "-ff", "-y", ssd.Path); err != nil {
+		return err
+	}
+	uuidOut, err := sys.Run("pvs", "--noheadings", "-o", "pv_uuid", ssd.Path)
+	uuid := strings.TrimSpace(uuidOut)
+	if err != nil || uuid == "" {
+		pvRemove(ssd.Path)
+		if err != nil {
+			return fmt.Errorf("reading the SSD physical volume UUID: %w", err)
+		}
+		return fmt.Errorf("reading the SSD physical volume UUID: empty UUID")
+	}
 	undo := func() {
 		_, _ = sys.Run("lvremove", "-f", vg+"/"+lv+"_ssd")
-		_, _ = sys.Run("vgreduce", vg, dev)
-		pvRemove(dev)
+		_, _ = sys.Run("vgreduce", vg, ssd.Path)
+		pvRemove(ssd.Path)
 	}
-	if _, err := sys.Run("vgextend", vg, dev); err != nil {
-		pvRemove(dev)
+	if _, err := sys.Run("vgextend", vg, ssd.Path); err != nil {
+		pvRemove(ssd.Path)
 		return err
 	}
 	// Room is left on the SSD for the pool metadata and its spare copy.
-	if _, err := sys.Run("lvcreate", "-y", "--type", "cache-pool", "-l", "90%PVS", "-n", lv+"_ssd", vg, dev); err != nil {
+	if _, err := sys.Run("lvcreate", "-y", "--type", "cache-pool", "-l", "90%PVS", "-n", lv+"_ssd", vg, ssd.Path); err != nil {
 		undo()
 		return err
 	}
@@ -81,7 +150,15 @@ func AttachCache(vg, lv, dev, mode string) error {
 		undo()
 		return err
 	}
-	_, _ = sys.Run("lvchange", "--addtag", cacheTag+uuid, name)
+	if _, err := sys.Run("lvchange", "--addtag", cacheTag+uuid, name); err != nil {
+		// Without the tag, DetachCache cannot find the SSD again:
+		// undo the cache rather than leave it untracked.
+		if _, uerr := sys.Run("lvconvert", "-y", "--uncache", name); uerr != nil {
+			return fmt.Errorf("tagging the cache SSD failed (%v) and removing the cache failed too (%v): %s has a cache whose SSD is not recorded", err, uerr, name)
+		}
+		undo()
+		return fmt.Errorf("tagging the cache SSD: %w", err)
+	}
 	return nil
 }
 
@@ -151,21 +228,47 @@ func LVCache(vg, lv string) *CacheInfo {
 
 // CreateCachedLV builds, on one device (a RAID array or a disk), an LVM group
 // holding a single logical volume cached by an SSD, and returns its path.
+// Both devices, the cache mode and the group name are validated under one
+// Lock hold before anything is wiped, so an invalid SSD or mode can never
+// be discovered after the data device has been erased.
 func CreateCachedLV(vg, dev, ssd, mode string) (string, error) {
-	if dev == ssd {
-		return "", fmt.Errorf("the SSD must differ from the data device")
-	}
-	if err := CreateVG(vg, []string{dev}); err != nil {
+	if err := ValidName(vg); err != nil {
 		return "", err
 	}
-	if err := CreateLV(vg, CreateLVReq{Name: "data"}); err != nil {
-		_ = RemoveManagedVG(vg)
+	if err := validCacheMode(mode); err != nil {
+		return "", err
+	}
+	Lock.Lock()
+	defer Lock.Unlock()
+	exists, err := vgExists(vg)
+	if err != nil {
+		return "", err
+	}
+	if exists {
+		return "", fmt.Errorf("volume group %s already exists", vg)
+	}
+	dataDevs, _, err := validateMode([]string{dev}, deviceFree, false)
+	if err != nil {
+		return "", err
+	}
+	ssdDevs, _, err := validateMode([]string{ssd}, deviceFreeDisk, false)
+	if err != nil {
+		return "", err
+	}
+	if err := checkDistinct(dataDevs[0], ssdDevs[0]); err != nil {
+		return "", fmt.Errorf("the SSD must differ from the data device: %w", err)
+	}
+	if err := createVGLocked(vg, []string{dataDevs[0].Path}); err != nil {
+		return "", err
+	}
+	if err := createLVLocked(vg, CreateLVReq{Name: "data"}); err != nil {
+		_ = removeManagedVGLocked(vg)
 		return "", err
 	}
 	// The cache pool needs a little room for its metadata: shrink nothing,
 	// the SSD brings its own space to the group.
-	if err := AttachCache(vg, "data", ssd, mode); err != nil {
-		_ = RemoveManagedVG(vg)
+	if err := attachCacheLocked(vg, "data", ssdDevs[0].Path, mode); err != nil {
+		_ = removeManagedVGLocked(vg)
 		return "", err
 	}
 	return "/dev/" + vg + "/data", nil
@@ -177,9 +280,17 @@ func RemoveManagedVG(vg string) error {
 	if err := ValidName(vg); err != nil {
 		return err
 	}
-	rows, _ := lvmReport("pvs", "pv_name,vg_name")
 	Lock.Lock()
 	defer Lock.Unlock()
+	return removeManagedVGLocked(vg)
+}
+
+// removeManagedVGLocked is RemoveManagedVG with Lock already held.
+func removeManagedVGLocked(vg string) error {
+	rows, err := lvmReport("pvs", "pv_name,vg_name")
+	if err != nil {
+		return err
+	}
 	if err := removeVG(sys.Run, time.Sleep, vg); err != nil {
 		return err
 	}

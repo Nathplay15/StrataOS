@@ -552,7 +552,7 @@ func (s *Server) storageToolsRoutes() {
 			return nil, badRequest("mode must be read or write")
 		}
 		// Same rules as creating a volume: a whole, unused disk only.
-		if err := storage.ValidateFreeDisks([]string{req.Device}, false); err != nil {
+		if err := storage.ValidateFreeWholeDisks([]string{req.Device}); err != nil {
 			return nil, badErr(err)
 		}
 		disks, err := storage.ListDisks()

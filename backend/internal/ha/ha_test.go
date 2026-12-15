@@ -1,8 +1,12 @@
 package ha
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -88,5 +92,115 @@ func TestPinCheck(t *testing.T) {
 	}
 	if pinCheck(fp)(nil, nil) == nil {
 		t.Fatal("empty chain accepted")
+	}
+}
+
+// A share whose volume is not mounted is an empty folder of the system
+// disk: mirroring it with rsync --delete would empty the replica. The
+// sync must refuse before rsync runs, and a recursive sync must refuse
+// an effectively empty source even on a mounted volume (unmounted
+// nested dataset). A non-recursive sync of an empty folder is
+// legitimate (last file deleted) and stays allowed.
+func TestSyncSourceGuards(t *testing.T) {
+	root := t.TempDir()
+	oldRoot, oldMount := StorageRoot, isMountpoint
+	StorageRoot = root
+	t.Cleanup(func() { StorageRoot, isMountpoint = oldRoot, oldMount })
+	share := filepath.Join(root, "main", "Photos")
+	if err := os.MkdirAll(filepath.Join(share, ".recycle"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(share, ".recycle", "old.jpg"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	logf := func(string, ...any) {}
+
+	// Volume not mounted: refused even though the folder exists.
+	isMountpoint = func(string) bool { return false }
+	err := SyncDirTo(context.Background(), "k", "kh", "peer", share, share, true, logf)
+	if err == nil || !strings.Contains(err.Error(), "not mounted") {
+		t.Fatalf("unmounted volume: %v", err)
+	}
+	// Mounted but effectively empty (only .recycle): recursive refused,
+	// non-recursive allowed.
+	isMountpoint = func(p string) bool { return p == filepath.Join(root, "main") }
+	if err := checkSource(share, true); err == nil || !strings.Contains(err.Error(), "empty") {
+		t.Fatalf("empty recursive source: %v", err)
+	}
+	if err := checkSource(share, false); err != nil {
+		t.Fatalf("empty non-recursive source refused: %v", err)
+	}
+	// A real file makes the recursive source acceptable; a missing
+	// folder is refused.
+	if err := os.WriteFile(filepath.Join(share, "a.jpg"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := checkSource(share, true); err != nil {
+		t.Fatalf("non-empty source refused: %v", err)
+	}
+	if err := checkSource(filepath.Join(root, "main", "Gone"), true); err == nil {
+		t.Fatal("missing source accepted")
+	}
+	// The rsync line bounds deletions per run.
+	args := syncArgs("k", "kh", "peer", share, "main/Photos", true)
+	if !slices.Contains(args, "--delete") || !slices.Contains(args, "--max-delete=1000") {
+		t.Fatalf("rsync args lack the deletion bound: %q", args)
+	}
+}
+
+// The replication dry-run preflight refuses a sync that would delete
+// more than the limit on the peer, before any deletion: with
+// --max-delete alone each run deleted another 1000 and the replica
+// emptied over successive runs. The fake rsync records its calls: on
+// refusal only the dry run may have happened.
+func TestSyncPreflightRefuses(t *testing.T) {
+	root := t.TempDir()
+	oldRoot, oldMount := StorageRoot, isMountpoint
+	StorageRoot = root
+	isMountpoint = func(p string) bool { return p == filepath.Join(root, "main") }
+	t.Cleanup(func() { StorageRoot, isMountpoint = oldRoot, oldMount })
+	share := filepath.Join(root, "main", "Photos")
+	if err := os.MkdirAll(share, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	_ = os.WriteFile(filepath.Join(share, "a.jpg"), []byte("x"), 0o644)
+
+	log := filepath.Join(t.TempDir(), "calls")
+	t.Setenv("FAKE_LOG", log)
+	bin := t.TempDir()
+	script := `#!/bin/sh
+echo "$@" >> "$FAKE_LOG"
+case " $@ " in
+  *" --dry-run "*)
+    if [ "$FAKE_OVER" = "1" ]; then echo "deleting f1"; echo "Deletions stopped due to --max-delete limit" >&2; exit 25; fi
+    ;;
+esac
+exit 0
+`
+	if err := os.WriteFile(filepath.Join(bin, "rsync"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	logf := func(string, ...any) {}
+
+	t.Setenv("FAKE_OVER", "1")
+	err := SyncDirTo(context.Background(), "k", "kh", "peer", share, share, true, logf)
+	if err == nil || !strings.Contains(err.Error(), "refusing to replicate") || !strings.Contains(err.Error(), "nothing was deleted") {
+		t.Fatalf("over-limit replication accepted: %v", err)
+	}
+	b, _ := os.ReadFile(log)
+	if lines := strings.Split(strings.TrimSpace(string(b)), "\n"); len(lines) != 1 || !strings.Contains(lines[0], "--dry-run") {
+		t.Fatalf("replication reached the real transfer:\n%s", b)
+	}
+	// Within the limit: preflight, then the real transfer.
+	t.Setenv("FAKE_OVER", "")
+	_ = os.Remove(log)
+	if err := SyncDirTo(context.Background(), "k", "kh", "peer", share, share, true, logf); err != nil {
+		t.Fatalf("within-limit replication refused: %v", err)
+	}
+	b, _ = os.ReadFile(log)
+	lines := strings.Split(strings.TrimSpace(string(b)), "\n")
+	if len(lines) != 2 || !strings.Contains(lines[0], "--dry-run") || strings.Contains(lines[1], "--dry-run") {
+		t.Fatalf("expected preflight then transfer:\n%s", b)
 	}
 }

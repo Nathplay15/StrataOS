@@ -300,3 +300,92 @@ func TestMaxDeleteOverride(t *testing.T) {
 		}
 	}
 }
+
+// Bisync --max-delete is a percentage, not the mirror file count:
+// passing 1000 was no cap at all (and recent rclone refuses it). The
+// administrator override raises the percentage to 100 for one run. A
+// local volume that is not mounted refuses the run outright.
+func TestBisyncMaxDeletePercent(t *testing.T) {
+	log := fakeRcloneArgs(t)
+	oldDir, oldMount := Dir, isMountpoint
+	Dir = t.TempDir()
+	t.Cleanup(func() { Dir, isMountpoint = oldDir, oldMount })
+	local := t.TempDir()
+	if err := os.WriteFile(filepath.Join(local, "f.txt"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	bi := store.CloudSync{ID: "b1", Name: "B", Provider: "s3", LocalPath: local, RemotePath: "bucket/x",
+		Direction: "bisync", Synced: true, Params: map[string]string{"region": "eu"}, Secrets: map[string]string{"secret_access_key": "SK"}}
+	p := Progress{Set: func(float64) {}, Log: func(string, ...any) {}}
+	ctx := context.Background()
+	if _, err := Run(ctx, bi, p); err != nil {
+		t.Fatalf("bisync run: %v", err)
+	}
+	b, _ := os.ReadFile(log)
+	if !strings.Contains(string(b), "--max-delete 25") || strings.Contains(string(b), "--max-delete 1000") {
+		t.Fatalf("bisync run lacks the percentage deletion bound:\n%s", b)
+	}
+	os.Remove(log)
+	if _, err := RunWithOptions(ctx, bi, p, RunOptions{MaxDelete: 100000}); err != nil {
+		t.Fatalf("bisync override run: %v", err)
+	}
+	b, _ = os.ReadFile(log)
+	if !strings.Contains(string(b), "--max-delete 100") {
+		t.Fatalf("bisync override not a percentage:\n%s", b)
+	}
+	// Unmounted local volume: refused before rclone runs.
+	isMountpoint = func(string) bool { return false }
+	unmounted := bi
+	unmounted.LocalPath = "/srv/strata/main/Shared"
+	os.Remove(log)
+	if _, err := Run(ctx, unmounted, p); err == nil || !strings.Contains(err.Error(), "not mounted") {
+		t.Fatalf("unmounted local volume accepted: %v", err)
+	}
+	if b, _ := os.ReadFile(log); len(b) != 0 {
+		t.Fatalf("rclone ran despite the unmounted volume:\n%s", b)
+	}
+}
+
+// Exclude patterns must match at the depths rclone excludes: a nested
+// @eaDir (**/@eaDir/**) and **/*.tmp at the top and deep. Under-matching
+// read a fully excluded source as non-empty.
+func TestMatchExcludeDepths(t *testing.T) {
+	for _, tc := range []struct {
+		pat, rel string
+		want     bool
+	}{
+		{"**/@eaDir/**", "photos/@eaDir/thumb.jpg", true},
+		{"**/@eaDir/**", "@eaDir/thumb.jpg", true},
+		{"**/*.tmp", "scratch.tmp", true},
+		{"**/*.tmp", "a/b/c/scratch.tmp", true},
+		{"**/*.tmp", "a/b/keep.txt", false},
+		{".recycle/**", ".recycle/old.jpg", true},
+		{".recycle/**", "photos/.recycle/old.jpg", false},
+		{"*.tmp", "a/b/scratch.tmp", true},
+	} {
+		if got := matchExclude(tc.pat, tc.rel); got != tc.want {
+			t.Errorf("matchExclude(%q, %q) = %v, want %v", tc.pat, tc.rel, got, tc.want)
+		}
+	}
+	local := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(local, "photos", "@eaDir"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	_ = os.WriteFile(filepath.Join(local, "photos", "@eaDir", "thumb.jpg"), []byte("x"), 0o644)
+	task := &store.CloudSync{LocalPath: local}
+	if empty, err := localEffectiveEmpty(task); err != nil || !empty {
+		t.Fatalf("nested @eaDir only: empty=%v err=%v", empty, err)
+	}
+	task.Excludes = []string{"**/*.tmp"}
+	_ = os.MkdirAll(filepath.Join(local, "a", "b"), 0o755)
+	_ = os.WriteFile(filepath.Join(local, "a", "b", "scratch.tmp"), []byte("x"), 0o644)
+	if empty, err := localEffectiveEmpty(task); err != nil || !empty {
+		t.Fatalf("deep **/*.tmp only: empty=%v err=%v", empty, err)
+	}
+	// The rclone line itself excludes @eaDir at any depth.
+	args := commonArgs("/tmp/c.conf", task)
+	joined := strings.Join(args, " ")
+	if !strings.Contains(joined, "**/@eaDir/**") {
+		t.Fatalf("rclone args lack the nested @eaDir exclude: %s", joined)
+	}
+}

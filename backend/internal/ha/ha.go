@@ -15,14 +15,17 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"io/fs"
 	"net"
 	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
+	"strataos/internal/storage"
 	"strataos/internal/store"
 	"strataos/internal/sys"
 )
@@ -251,9 +254,10 @@ vrrp_instance STRATA {
 // invalid value must never reach the file (keepalived runs as root).
 func ApplyKeepalived(c store.HA) error {
 	if c.Role == "" {
-		_, _ = sys.Run("systemctl", "disable", "--now", "keepalived.service")
+		_, _ = runCmd("systemctl", "disable", "--now", "keepalived.service")
 		_ = os.Remove(KeepalivedConf)
 		_ = os.Remove(StateFile)
+		ClearSplitBrainLatch()
 		return nil
 	}
 	if err := Validate(&c); err != nil {
@@ -272,14 +276,29 @@ func ApplyKeepalived(c store.HA) error {
 	if err := sys.WriteFileAtomic(KeepalivedConf, []byte(RenderKeepalived(c, self)), 0o600); err != nil {
 		return err
 	}
-	_, _ = sys.Run("systemctl", "enable", "keepalived.service")
-	_, err := sys.Run("systemctl", "restart", "keepalived.service")
+	if c.Role == "primary" {
+		ClearSplitBrainLatch() // the primary is the authority, never latched
+	} else if _, latched := ReadSplitBrainLatch(); latched {
+		// Stepped down after a split-brain: the new configuration is on
+		// disk, but keepalived stays disabled and stopped until the HA
+		// loop clears the latch (primary observed not master, or latch
+		// expired with the primary unreachable). A member/token update
+		// must not resurrect the second MASTER.
+		return stopKeepalivedDurably()
+	}
+	_, _ = runCmd("systemctl", "enable", "keepalived.service")
+	_, err := runCmd("systemctl", "restart", "keepalived.service")
 	return err
 }
 
-// Release gives the virtual address away (used to hand control back).
+// Release gives the virtual address away (used to hand control back): the
+// restart drops the VIP, the startup delay lets the primary take it, and
+// this NAS comes back as BACKUP. It is NOT the split-brain step-down (a
+// restart can become MASTER again in seconds when adverts do not arrive):
+// that is StepDownSplitBrain, which latches on disk and disables
+// keepalived.
 func Release() error {
-	_, err := sys.Run("systemctl", "restart", "keepalived.service")
+	_, err := runCmd("systemctl", "restart", "keepalived.service")
 	return err
 }
 
@@ -418,6 +437,114 @@ func SyncDir(ctx context.Context, key, knownHosts, peer, path string, recursive 
 	return SyncDirTo(ctx, key, knownHosts, peer, path, path, recursive, logf)
 }
 
+// maxDelete bounds how many entries one replication run may delete on the
+// peer. It is enforced twice: a dry-run preflight (preflightDeletes)
+// refuses the run before anything is deleted when more than this many
+// deletions are pending — with --max-delete alone, every scheduled run
+// would delete another 1000 and a wrong or partially unmounted source
+// would empty the replica over successive runs — and --max-delete itself
+// bounds the real run if the source changes between the preflight and
+// the transfer. A legitimate deletion of more than maxDelete entries in
+// a share needs an administrator to look at it (the error says so): it
+// is exactly what a lost volume looks like.
+const maxDelete = 1000
+
+// preflightDeletes runs the replication command as a dry run first and
+// refuses it, before any deletion, when it would delete more than
+// maxDelete entries on the peer. The dry run keeps --max-delete, so
+// rsync stops counting at the limit and exits 25 exactly when the limit
+// would be exceeded (exactly the limit exits 0); the "deleting" lines
+// are counted for the message. A preflight that cannot run at all is
+// also a refusal: a mirror whose deletions cannot be counted must not
+// delete. Exit 24 (files vanished during the scan) lets the real run
+// proceed.
+func preflightDeletes(ctx context.Context, rel string, args []string) error {
+	dry := append([]string{"--dry-run", "--info=name0,del1"}, args...)
+	out, err := sys.RunOpts(ctx, sys.Opts{Timeout: 24 * time.Hour}, "rsync", dry...)
+	if err == nil {
+		return nil
+	}
+	if ce, ok := err.(*sys.CmdError); ok {
+		switch ce.Code {
+		case 24: // vanished during the scan: the real run copes
+			return nil
+		case 25:
+			n := 0
+			for _, l := range strings.Split(out, "\n") {
+				if strings.HasPrefix(l, "deleting ") {
+					n++
+				}
+			}
+			return fmt.Errorf("refusing to replicate %s: more than %d entries would be deleted on the other NAS (the preflight stopped counting at %d) and nothing was deleted — check that the source is really mounted and complete; if the mass deletion is intended, delete the excess on the other NAS by hand first, then replicate again", rel, maxDelete, n)
+		}
+	}
+	return fmt.Errorf("refusing to replicate %s: cannot check the deletions beforehand (%s), nothing was deleted on the other NAS", rel, lastLine(out+" "+err.Error()))
+}
+
+// isMountpoint is storage.IsMountpoint, replaced in tests.
+var isMountpoint = storage.IsMountpoint
+
+// checkSource refuses to mirror a folder whose volume is not mounted: the
+// path is then an empty folder of the system disk and rsync --delete
+// would empty the replica on the peer, the copy meant to protect the
+// data. A recursive (whole share) sync also refuses an effectively empty
+// source, which is what an unmounted nested dataset looks like even when
+// the volume itself is mounted. A non-recursive sync only mirrors the
+// direct content of one folder, where empty is legitimate (the last file
+// was deleted): the mountpoint check and the deletion preflight bound it.
+func checkSource(clean string, recursive bool) error {
+	vol := storage.VolumeMountpoint(StorageRoot, clean)
+	if vol == "" || !isMountpoint(vol) {
+		return fmt.Errorf("refusing to replicate %s: the volume %s is not mounted (nothing was deleted on the other NAS)", clean, vol)
+	}
+	if fi, err := os.Stat(clean); err != nil || !fi.IsDir() {
+		return fmt.Errorf("refusing to replicate %s: the folder does not exist (is the volume mounted?)", clean)
+	}
+	if recursive {
+		empty, err := effectivelyEmpty(clean)
+		if err != nil {
+			return fmt.Errorf("refusing to replicate %s: cannot list the source (%v), nothing was deleted on the other NAS", clean, err)
+		}
+		if empty {
+			return fmt.Errorf("refusing to replicate %s: the source is empty, mirroring it would empty the other NAS (is the volume mounted? if the share was emptied on purpose, put a file back or remove the share from replication)", clean)
+		}
+	}
+	return nil
+}
+
+// effectivelyEmpty reports whether dir holds no file rsync would copy:
+// only the excluded .recycle folders and .strata-versions count as empty.
+func effectivelyEmpty(dir string) (bool, error) {
+	empty := true
+	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if p == dir {
+			return nil
+		}
+		if d.IsDir() && (d.Name() == ".recycle" || (filepath.Dir(p) == dir && d.Name() == ".strata-versions")) {
+			return filepath.SkipDir
+		}
+		if !d.IsDir() {
+			empty = false
+			return filepath.SkipAll
+		}
+		return nil
+	})
+	return empty, err
+}
+
+// syncArgs builds the rsync command line of SyncDirTo.
+func syncArgs(key, knownHosts, peer, clean, rel string, recursive bool) []string {
+	ssh := fmt.Sprintf("ssh -i %s -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=%s -o ConnectTimeout=15", key, knownHosts)
+	mode := []string{"-aHAX"}
+	if !recursive {
+		mode = []string{"-dlptgoDHAX"} // -a without recursion
+	}
+	return append(mode, "--numeric-ids", "--delete", "--max-delete="+strconv.Itoa(maxDelete), "--partial", "--mkpath", "--exclude=.recycle/", "--exclude=/.strata-versions/", "-e", ssh, "--", clean+"/", "root@"+bracket(peer)+":"+rel+"/")
+}
+
 // SyncDirTo is SyncDir to another path on the peer (volumes named differently).
 func SyncDirTo(ctx context.Context, key, knownHosts, peer, path, dst string, recursive bool, logf func(string, ...any)) error {
 	clean := filepath.Clean(path)
@@ -428,14 +555,18 @@ func SyncDirTo(ctx context.Context, key, knownHosts, peer, path, dst string, rec
 	if !ok || rel == "" || strings.HasPrefix(rel, "..") {
 		return fmt.Errorf("%s is not inside the storage", dst)
 	}
-	ssh := fmt.Sprintf("ssh -i %s -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=%s -o ConnectTimeout=15", key, knownHosts)
-	mode := []string{"-aHAX"}
-	if !recursive {
-		mode = []string{"-dlptgoDHAX"} // -a without recursion
+	if err := checkSource(clean, recursive); err != nil {
+		return err
 	}
-	args := append(mode, "--numeric-ids", "--delete", "--partial", "--mkpath", "--exclude=.recycle/", "--exclude=/.strata-versions/", "-e", ssh, "--", clean+"/", "root@"+bracket(peer)+":"+rel+"/")
+	args := syncArgs(key, knownHosts, peer, clean, rel, recursive)
+	if err := preflightDeletes(ctx, rel, args); err != nil {
+		return err
+	}
 	out, err := sys.RunOpts(ctx, sys.Opts{Timeout: 24 * time.Hour, AllowCodes: []int{24}}, "rsync", args...) // 24: files vanished meanwhile
 	if err != nil {
+		if ce, ok := err.(*sys.CmdError); ok && ce.Code == 25 {
+			return fmt.Errorf("rsync %s: deletions stopped at the safety limit of %d entries (the source changed during the run — check that it is really mounted and complete; the next run refuses before deleting if more than the limit is still pending)", rel, maxDelete)
+		}
 		return fmt.Errorf("rsync %s: %s", rel, lastLine(out+" "+err.Error()))
 	}
 	if recursive {

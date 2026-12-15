@@ -241,8 +241,6 @@ func (s *Server) runReplication(user string) (jobs.Snapshot, error) {
 
 // haLoop follows the VRRP state: the NAS that holds the shared address
 // publishes the shares; the primary also replicates on schedule.
-var splitBrainLatch time.Time
-
 func (s *Server) haLoop() {
 	last := ha.State()
 	tick := 0
@@ -281,23 +279,87 @@ func (s *Server) haLoop() {
 			s.store.Log("info", "ha", "", "Maintenance finished: this NAS serves the shared address again")
 		}
 		// Split-brain guard: if this secondary holds the shared address while
-		// the primary answers AND also holds it, step down (release the
-		// address): two masters serving the same data is worse than one.
-		if tick%15 == 0 && c.Role == "secondary" && cur == "MASTER" && time.Now().After(splitBrainLatch) {
-			p, _ := s.peer()
-			var st struct {
-				State string `json:"state"`
+		// the primary answers AND also holds it, step down durably: two
+		// masters serving the same data is worse than one. A plain
+		// keepalived restart is not a step-down (nopreempt + adverts that do
+		// not arrive make it MASTER again in seconds), so the step-down
+		// latches on disk and disables keepalived — it survives daemon and
+		// machine restarts, and is only cleared once the primary is
+		// observed not master, or after the latch expires with the primary
+		// unreachable (it may be dead: failover must resume). While the
+		// primary is confirmed MASTER the latch is renewed, so the two
+		// MASTERs cannot persist or flap.
+		if c.Role == "secondary" {
+			latch, latched := ha.ReadSplitBrainLatch()
+			if latched && latch.Peer == "" {
+				latch.Peer = c.PeerHost // corrupt latch: fail-safe, the probe decides
 			}
-			ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
-			if p.Call(ctx, "status", nil, &st) == nil && st.State == "MASTER" {
-				msg := fmt.Sprintf("Split-brain detected: both this NAS and %s answer as master of %s — this NAS steps down (data written here since the partition is NOT copied back automatically: check both NAS before handing back)", c.PeerHost, c.VIP)
-				s.store.Log("error", "ha", "", msg)
-				s.notify("error", "High availability", msg)
-				// Latch: one step-down per 10 minutes at most, no VIP flapping.
-				splitBrainLatch = time.Now().Add(10 * time.Minute)
-				_ = ha.Release()
+			if latched && latch.VIP == "" {
+				latch.VIP = c.VIP
 			}
-			cancel()
+			if latched && (latch.Peer != c.PeerHost || latch.VIP != c.VIP) {
+				// Latch of another pairing: stale, forget it and resume.
+				// On failure ResumeStaleLatch restores the latch, so the
+				// next tick retries instead of leaving keepalived disabled
+				// with nothing left to re-enable it.
+				if err := ha.ResumeStaleLatch(c, latch); err != nil {
+					slog.Error("ha split-brain stale latch resume", "err", err)
+				} else {
+					latched = false
+				}
+			}
+			if latched && cur == "MASTER" {
+				// Keepalived was restarted (by hand, or a reboot whose
+				// disable did not stick) and took the address back while
+				// latched: stop it again at once, do not wait for the
+				// next probe.
+				if err := ha.EnforceSplitBrainLatch(); err != nil {
+					slog.Error("ha split-brain enforce", "err", err)
+				}
+				cur = ha.State()
+			}
+			if tick%15 == 0 && (latched || cur == "MASTER") {
+				p, _ := s.peer()
+				var st struct {
+					State string `json:"state"`
+				}
+				ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+				err := p.Call(ctx, "status", nil, &st)
+				cancel()
+				now := time.Now()
+				switch ha.DecideSplitBrain(now, latch, latched, st.State, err == nil) {
+				case ha.SplitBrainStepDown:
+					msg := fmt.Sprintf("Split-brain detected: both this NAS and %s answer as master of %s — this NAS steps down and stays down until %s no longer holds the address (data written here since the partition is NOT copied back automatically: check both NAS before handing back)", c.PeerHost, c.VIP, c.PeerHost)
+					s.store.Log("error", "ha", "", msg)
+					s.notify("error", "High availability", msg)
+					if err := ha.StepDownSplitBrain(c.PeerHost, c.VIP, now); err != nil {
+						slog.Error("ha split-brain step-down", "err", err)
+					}
+					_ = s.applyShares()
+				case ha.SplitBrainRenew:
+					// Every probe renews: journal only, the admin was
+					// notified at the step-down (no event every 30 s).
+					slog.Warn("ha split-brain persists, staying stepped down", "peer", c.PeerHost, "vip", c.VIP)
+					if err := ha.RenewSplitBrainLatch(latch, now); err != nil {
+						slog.Error("ha split-brain renew", "err", err)
+					}
+				case ha.SplitBrainClearResume:
+					ha.ClearSplitBrainLatch()
+					if err == nil {
+						s.store.Log("info", "ha", "", fmt.Sprintf("%s no longer holds %s: this NAS takes part in the election again", c.PeerHost, c.VIP))
+					} else {
+						s.store.Log("warning", "ha", "", fmt.Sprintf("%s unreachable since the split-brain step-down: this NAS takes part in the election again (failover)", c.PeerHost))
+					}
+					if err := ha.ApplyKeepalived(c); err != nil {
+						slog.Error("ha split-brain resume", "err", err)
+						// Restore an already-expired latch so the next
+						// probe retries the resume instead of leaving
+						// keepalived disabled forever.
+						_ = ha.StepDownSplitBrain(c.PeerHost, c.VIP, now.Add(-ha.SplitBrainLatchDuration))
+					}
+				case ha.SplitBrainWait, ha.SplitBrainNone:
+				}
+			}
 		}
 		// Planned maintenance: give the address back as soon as the primary is back.
 		if tick%5 == 0 && c.Role == "secondary" && cur == "MASTER" && c.AutoReturn {
@@ -325,6 +387,9 @@ func (s *Server) haRoutes() {
 		var c store.HA
 		s.store.Read(func(st *store.State) { c = st.HA })
 		out := map[string]any{"installed": ha.Installed(), "config": maskHA(c), "state": ha.State()}
+		if latch, latched := ha.ReadSplitBrainLatch(); latched && c.Role == "secondary" {
+			out["splitBrain"] = map[string]any{"peer": latch.Peer, "vip": latch.VIP, "since": latch.Since, "until": latch.Until}
+		}
 		if c.Role == "primary" {
 			out["continuous"] = haContSnapshot()
 			type sec struct {
@@ -758,6 +823,7 @@ func (s *Server) haRoutes() {
 		if err := s.store.Update(func(st *store.State) error { st.HA = c; return nil }); err != nil {
 			return nil, err
 		}
+		ha.ClearSplitBrainLatch() // a new pairing starts unlatched
 		if err := ha.ApplyKeepalived(c); err != nil {
 			return nil, err
 		}

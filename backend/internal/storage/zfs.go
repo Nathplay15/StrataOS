@@ -200,54 +200,117 @@ var vdevMin = map[string]int{"stripe": 1, "mirror": 2, "raidz1": 2, "raidz2": 3,
 
 var reservedPool = map[string]bool{"mirror": true, "raidz": true, "raidz1": true, "raidz2": true, "raidz3": true, "spare": true, "log": true, "cache": true, "draid": true}
 
-func CreateZPool(ctx context.Context, r CreatePoolReq, logf func(string, ...any)) error {
-	if !ZFSAvailable() {
-		return fmt.Errorf("ZFS is not installed")
-	}
+// validateCreateZPoolParams checks every parameter that zpool would
+// otherwise reject after the member disks have been wiped, and returns
+// the effective ashift and compression.
+func validateCreateZPoolParams(r CreatePoolReq) (ashift int, comp string, err error) {
 	if err := ValidName(r.Name); err != nil {
-		return err
+		return 0, "", err
 	}
 	if reservedPool[r.Name] || strings.HasPrefix(r.Name, "c") && len(r.Name) > 1 && r.Name[1] >= '0' && r.Name[1] <= '9' {
-		return fmt.Errorf("%s is a reserved ZFS pool name", r.Name)
+		return 0, "", fmt.Errorf("%s is a reserved ZFS pool name", r.Name)
 	}
 	if len(r.VDevs) == 0 {
-		return fmt.Errorf("at least one vdev is required")
+		return 0, "", fmt.Errorf("at least one vdev is required")
 	}
-	var all []string
-	args := []string{"create", "-f", "-m", filepath.Join(MountRoot, r.Name)}
-	ashift := r.Ashift
+	ashift = r.Ashift
 	if ashift == 0 {
 		ashift = 12
 	}
-	args = append(args, "-o", fmt.Sprintf("ashift=%d", ashift), "-O", "acltype=posixacl", "-O", "xattr=sa", "-O", "atime=off")
-	comp := r.Compression
+	if ashift < 9 || ashift > 16 {
+		return 0, "", fmt.Errorf("invalid ashift %d (between 9 and 16)", r.Ashift)
+	}
+	comp = r.Compression
 	if comp == "" {
 		comp = "lz4"
 	}
 	if comp != "lz4" && comp != "zstd" && comp != "off" && comp != "gzip" {
-		return fmt.Errorf("unsupported compression %q", comp)
+		return 0, "", fmt.Errorf("unsupported compression %q", comp)
 	}
-	args = append(args, "-O", "compression="+comp)
-	if r.Encryption {
-		if len(r.Passphrase) < 8 {
-			return fmt.Errorf("the encryption passphrase must be at least 8 characters")
+	if r.Encryption && len(r.Passphrase) < 8 {
+		return 0, "", fmt.Errorf("the encryption passphrase must be at least 8 characters")
+	}
+	for _, v := range r.VDevs {
+		min, ok := vdevMin[v.Type]
+		if !ok {
+			return 0, "", fmt.Errorf("unknown vdev type %q", v.Type)
 		}
+		if len(v.Disks) < min {
+			return 0, "", fmt.Errorf("%s vdev needs at least %d disks", v.Type, min)
+		}
+	}
+	return ashift, comp, nil
+}
+
+// zpoolExists reports whether an imported pool exists.
+func zpoolExists(name string) (bool, error) {
+	pools, err := ListZPools(false)
+	if err != nil {
+		return false, err
+	}
+	for _, p := range pools {
+		if p.Name == name {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// CreateZPool creates a pool, erasing its disks. Parameters, the pool
+// name and every disk are validated under Lock before the first disk is
+// wiped, and zpool gets canonical (by-id when available) paths.
+func CreateZPool(ctx context.Context, r CreatePoolReq, logf func(string, ...any)) error {
+	if !ZFSAvailable() {
+		return fmt.Errorf("ZFS is not installed")
+	}
+	ashift, comp, err := validateCreateZPoolParams(r)
+	if err != nil {
+		return err
+	}
+	var all []string
+	for _, v := range r.VDevs {
+		all = append(all, v.Disks...)
+	}
+	all = append(all, r.Cache...)
+	all = append(all, r.Log...)
+	all = append(all, r.Spares...)
+	Lock.Lock()
+	defer Lock.Unlock()
+	exists, err := zpoolExists(r.Name)
+	if err != nil {
+		return err
+	}
+	if exists {
+		return fmt.Errorf("pool %s already exists", r.Name)
+	}
+	if IsMountpoint(filepath.Join(MountRoot, r.Name)) {
+		return fmt.Errorf("a volume is already mounted at %s", filepath.Join(MountRoot, r.Name))
+	}
+	vs, inv, err := validateMode(all, deviceFreeDisk, false)
+	if err != nil {
+		return err
+	}
+	// Canonical paths in the same order as all: vdevs, cache, log, spares.
+	canonical := canonicalPaths(vs)
+	next := 0
+	take := func(n int) []string {
+		out := canonical[next : next+n]
+		next += n
+		return out
+	}
+	args := []string{"create", "-f", "-m", filepath.Join(MountRoot, r.Name),
+		"-o", fmt.Sprintf("ashift=%d", ashift), "-O", "acltype=posixacl", "-O", "xattr=sa", "-O", "atime=off",
+		"-O", "compression=" + comp}
+	if r.Encryption {
 		args = append(args, "-O", "encryption=aes-256-gcm", "-O", "keyformat=passphrase", "-O", "keylocation=prompt")
 	}
 	args = append(args, r.Name)
 	for _, v := range r.VDevs {
-		min, ok := vdevMin[v.Type]
-		if !ok {
-			return fmt.Errorf("unknown vdev type %q", v.Type)
-		}
-		if len(v.Disks) < min {
-			return fmt.Errorf("%s vdev needs at least %d disks", v.Type, min)
-		}
+		disks := take(len(v.Disks))
 		if v.Type != "stripe" {
 			args = append(args, v.Type)
 		}
-		args = append(args, v.Disks...)
-		all = append(all, v.Disks...)
+		args = append(args, disks...)
 	}
 	for _, sec := range []struct {
 		kw    string
@@ -255,18 +318,17 @@ func CreateZPool(ctx context.Context, r CreatePoolReq, logf func(string, ...any)
 	}{{"cache", r.Cache}, {"log", r.Log}, {"spare", r.Spares}} {
 		if len(sec.disks) > 0 {
 			args = append(args, sec.kw)
-			args = append(args, sec.disks...)
-			all = append(all, sec.disks...)
+			args = append(args, take(len(sec.disks))...)
 		}
 	}
-	if err := ValidateFreeDisks(all, false); err != nil {
-		return err
+	for _, d := range vs {
+		logf("Wiping %s", d.Path)
+		if err := Wipe(d.Path); err != nil {
+			return err
+		}
 	}
-	Lock.Lock()
-	defer Lock.Unlock()
-	for _, d := range all {
-		logf("Wiping %s", d)
-		if err := Wipe(d); err != nil {
+	for _, d := range vs {
+		if err := inv.checkIdentity(d); err != nil {
 			return err
 		}
 	}
@@ -281,7 +343,7 @@ func CreateZPool(ctx context.Context, r CreatePoolReq, logf func(string, ...any)
 	if r.Encryption {
 		stdin = r.Passphrase + "\n" + r.Passphrase + "\n"
 	}
-	_, err := sys.RunOpts(ctx, sys.Opts{Stdin: stdin, Timeout: 10 * time.Minute}, "zpool", args...)
+	_, err = sys.RunOpts(ctx, sys.Opts{Stdin: stdin, Timeout: 10 * time.Minute}, "zpool", args...)
 	return err
 }
 
@@ -343,16 +405,89 @@ func DestroyZPool(name string) error {
 	if err := ValidName(name); err != nil {
 		return err
 	}
+	Lock.Lock()
+	defer Lock.Unlock()
 	if ZFSPoolHasLocks(name) {
 		return fmt.Errorf("pool %s holds locked snapshots: it cannot be destroyed before they expire", name)
 	}
-	Lock.Lock()
-	defer Lock.Unlock()
 	_, err := sys.Run("zpool", "destroy", "-f", name)
 	return err
 }
 
+// leafMatches reports whether leaf l is the device named device, as
+// zpool status lists it: a device path (aliases resolve), a short name,
+// or the GUID of a missing device.
+func leafMatches(l ZLeaf, device string) bool {
+	return l.Name == device || l.Was == device ||
+		(strings.HasPrefix(l.Name, "/dev/") && resolve(l.Name) == resolve(device)) ||
+		(!strings.Contains(device, "/") && filepath.Base(l.Name) == device)
+}
+
+// zpoolLeafExists reports whether device names a leaf vdev of pool.
+func zpoolLeafExists(pool, device string) (bool, error) {
+	status, err := sys.Run("zpool", "status", "-P", pool)
+	if err != nil {
+		return false, err
+	}
+	for _, v := range ParseZTopology(status) {
+		for _, l := range v.Leaves {
+			if leafMatches(l, device) {
+				return true, nil
+			}
+		}
+	}
+	return false, nil
+}
+
+// zfsReplaceNeedSize is the smallest size a disk replacing device may
+// have: the size of the device itself when it is present, else of the
+// smallest present leaf of its vdev (the vdev cannot grow past it, and
+// zpool replace refuses anything smaller). 0 when neither is known (a
+// missing single-disk vdev): zpool then decides, as before.
+func zfsReplaceNeedSize(topology []ZVdev, device string, disks []BlockDevice) int64 {
+	for _, v := range topology {
+		found := false
+		var need int64
+		for _, l := range v.Leaves {
+			size := memberOf(l.Name, disks).Size
+			if leafMatches(l, device) {
+				found = true
+				if size > 0 {
+					return size
+				}
+			}
+			if size > 0 && (need == 0 || size < need) {
+				need = size
+			}
+		}
+		if found {
+			return need
+		}
+	}
+	return 0
+}
+
+// checkZFSReplaceSize refuses, before the new disk is erased, a disk too
+// small to replace device in pool: zpool replace would only say so
+// after the wipe.
+func checkZFSReplaceSize(pool, device, newPath string, newSize int64) error {
+	status, err := sys.Run("zpool", "status", "-P", pool)
+	if err != nil {
+		return err
+	}
+	disks, err := ListDisks()
+	if err != nil {
+		return fmt.Errorf("cannot check the size needed to replace %s in %s, refusing to erase %s: %w", device, pool, newPath, err)
+	}
+	if need := zfsReplaceNeedSize(ParseZTopology(status), device, disks); need > 0 && newSize < need {
+		return fmt.Errorf("the new disk %s is too small to replace %s in %s (it must be at least as large)", newPath, device, pool)
+	}
+	return nil
+}
+
 // ZPoolAction runs scrub, scrub-stop, export, clear, or attaches/replaces devices.
+// For the actions that erase a new disk, the pool, the replaced vdev and
+// the new disk are all validated under Lock before the erasure.
 func ZPoolAction(name, action, device, newDevice string) error {
 	if err := ValidName(name); err != nil {
 		return err
@@ -372,25 +507,60 @@ func ZPoolAction(name, action, device, newDevice string) error {
 	case "trim":
 		_, err = sys.Run("zpool", "trim", name)
 	case "add-spare", "add-cache", "add-log":
-		if err := ValidateFreeDisks([]string{device}, false); err != nil {
+		exists, err := zpoolExists(name)
+		if err != nil {
 			return err
 		}
-		if err := Wipe(device); err != nil {
+		if !exists {
+			return fmt.Errorf("pool %s not found", name)
+		}
+		vs, inv, err := validateMode([]string{device}, deviceFreeDisk, false)
+		if err != nil {
+			return err
+		}
+		if err := Wipe(vs[0].Path); err != nil {
+			return err
+		}
+		if err := inv.checkIdentity(vs[0]); err != nil {
 			return err
 		}
 		kw := strings.TrimPrefix(action, "add-")
-		_, err = sys.Run("zpool", "add", "-f", name, kw, byID(device))
+		_, err = sys.Run("zpool", "add", "-f", name, kw, byID(vs[0].Path))
 	case "replace":
 		if err := validVdev(device); err != nil {
 			return err
 		}
-		if err := ValidateFreeDisks([]string{newDevice}, false); err != nil {
+		exists, err := zpoolExists(name)
+		if err != nil {
 			return err
 		}
-		if err := Wipe(newDevice); err != nil {
+		if !exists {
+			return fmt.Errorf("pool %s not found", name)
+		}
+		leaf, err := zpoolLeafExists(name, device)
+		if err != nil {
 			return err
 		}
-		_, err = sys.Run("zpool", "replace", "-f", name, device, byID(newDevice))
+		if !leaf {
+			return fmt.Errorf("%s is not a device of pool %s", device, name)
+		}
+		vs, inv, err := validateMode([]string{newDevice}, deviceFreeDisk, false)
+		if err != nil {
+			return err
+		}
+		if strings.HasPrefix(device, "/dev/") && resolve(device) == vs[0].Path {
+			return fmt.Errorf("the new disk must differ from the device it replaces")
+		}
+		if err := checkZFSReplaceSize(name, device, vs[0].Path, vs[0].Dev.Size); err != nil {
+			return err
+		}
+		if err := Wipe(vs[0].Path); err != nil {
+			return err
+		}
+		if err := inv.checkIdentity(vs[0]); err != nil {
+			return err
+		}
+		_, err = sys.Run("zpool", "replace", "-f", name, device, byID(vs[0].Path))
 	case "offline", "online":
 		if err := validVdev(device); err != nil {
 			return err

@@ -17,6 +17,10 @@ install -Dm644 packaging/systemd/strataos-hdmi.service "$ROOT/usr/lib/systemd/sy
 install -Dm644 packaging/systemd/strata-hostapd@.service "$ROOT/usr/lib/systemd/system/strata-hostapd@.service"
 install -Dm644 packaging/systemd/strata-portal@.service "$ROOT/usr/lib/systemd/system/strata-portal@.service"
 install -Dm644 packaging/systemd/strata-dl.service "$ROOT/usr/lib/systemd/system/strata-dl.service"
+# Persistent post-update check/rollback units: enabled before an update
+# installs, so a reboot during the check window cannot lose the rollback.
+install -Dm644 packaging/systemd/strata-update-check.service "$ROOT/usr/lib/systemd/system/strata-update-check.service"
+install -Dm644 packaging/systemd/strata-update-check.timer "$ROOT/usr/lib/systemd/system/strata-update-check.timer"
 install -Dm644 packaging/sysctl/10-strataos-console.conf "$ROOT/usr/lib/sysctl.d/10-strataos-console.conf"
 # VM console sockets directory, recreated at boot (/run is a tmpfs).
 install -Dm644 packaging/tmpfiles/strataos-vms.conf "$ROOT/usr/lib/tmpfiles.d/strataos-vms.conf"

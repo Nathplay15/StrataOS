@@ -175,7 +175,7 @@ func validatePull(t *store.BackupTask) error {
 func rsyncCommonArgs(t *store.BackupTask, mode []string) []string {
 	args := append(append([]string{}, mode...), "--info=progress2", "--no-inc-recursive", "--protect-args")
 	if t.Delete {
-		args = append(args, "--delete", "--delete-excluded")
+		args = append(args, "--delete", "--delete-excluded", "--max-delete="+strconv.Itoa(rsyncMaxDelete))
 	}
 	if t.BWLimit != "" {
 		args = append(args, "--bwlimit="+t.BWLimit)
@@ -221,6 +221,75 @@ func pullArgs(t *store.BackupTask, src, from, passFile string) []string {
 	}
 	dest := filepath.Join(t.DestPath, path.Base(src)) + "/"
 	return append(args, "--", spec, dest)
+}
+
+// pullSpec is the rsync source specification of one pull source.
+func pullSpec(t *store.BackupTask, src, from string) string {
+	switch t.SourceType {
+	case "ssh":
+		return fmt.Sprintf("%s@%s:%s/", t.User, sshHost(t.Host), src)
+	case "rsyncd":
+		user := ""
+		if t.User != "" {
+			user = t.User + "@"
+		}
+		return fmt.Sprintf("rsync://%s%s:%s/%s/", user, sshHost(t.Host), portOr(t.Port, 873), src)
+	case "smb":
+		_, rest, _ := strings.Cut(src, "/")
+		return strings.TrimRight(filepath.Join(from, rest), "/") + "/"
+	}
+	return ""
+}
+
+// checkPullSource refuses a mirror pull whose source is empty or cannot
+// be listed: on the other NAS that is what an unmounted volume looks
+// like, and --delete would empty the local copy. The listing applies
+// the mirror's excludes and only needs the top level: an empty root is
+// the unmounted case, and the dry-run preflight bounds the rest.
+func checkPullSource(ctx context.Context, t *store.BackupTask, src, from, passFile string) error {
+	if !t.Delete {
+		return nil
+	}
+	if t.SourceType == "smb" {
+		// The share was just mounted by mountSMB: verify it really is,
+		// then walk the local path like any local source.
+		if !isMountpoint(from) {
+			return fmt.Errorf("refusing to mirror %s: the SMB share is not mounted (nothing was deleted)", pullLabel(t, src))
+		}
+		local := strings.TrimRight(pullSpec(t, src, from), "/")
+		empty, err := dirEffectivelyEmpty(local, t.Excludes)
+		if err != nil {
+			return fmt.Errorf("refusing to mirror %s: cannot list the source (%v), nothing was deleted", pullLabel(t, src), err)
+		}
+		if empty {
+			return fmt.Errorf("refusing to mirror %s: the source is empty, mirroring it would empty the local copy (is the volume mounted on the other NAS?)", pullLabel(t, src))
+		}
+		return nil
+	}
+	args := []string{"--list-only", "--protect-args"}
+	if t.SourceType == "ssh" {
+		args = append(args, "-e", sshCommand(t))
+	}
+	if passFile != "" {
+		args = append(args, "--password-file="+passFile)
+	}
+	args = append(args, "--exclude=/.recycle/", "--exclude=/#recycle/", "--exclude=/.snapshots/", "--exclude=@eaDir/")
+	for _, e := range t.Excludes {
+		args = append(args, "--exclude="+e)
+	}
+	out, err := sys.RunOpts(ctx, sys.Opts{Timeout: 5 * time.Minute}, "rsync", append(args, "--", pullSpec(t, src, from))...)
+	if err != nil {
+		return fmt.Errorf("refusing to mirror %s: cannot list the source (%v), nothing was deleted", pullLabel(t, src), err)
+	}
+	// The listing starts with the folder itself ("."); anything else is
+	// content the mirror would keep.
+	for _, l := range strings.Split(out, "\n") {
+		f := strings.Fields(l)
+		if len(f) >= 5 && f[len(f)-1] != "." {
+			return nil
+		}
+	}
+	return fmt.Errorf("refusing to mirror %s: the source is empty, mirroring it would empty the local copy (is the volume mounted on the other NAS? do the exclude filters cover everything?)", pullLabel(t, src))
 }
 
 // smbCredentials is the mount.cifs credentials file of a task.
@@ -300,6 +369,11 @@ func runPull(ctx context.Context, t *store.BackupTask, p Progress) (string, erro
 		defer rm()
 		passFile = f
 	}
+	// Before creating anything: on an unmounted volume the destination
+	// would be created on the system disk.
+	if err := checkMounted(t.DestPath, "the destination"); err != nil {
+		return "", err
+	}
 	if t.Versions {
 		if err := prepareVersionedDir(t.DestPath, p); err != nil {
 			return "", err
@@ -318,6 +392,15 @@ func runPull(ctx context.Context, t *store.BackupTask, p Progress) (string, erro
 			defer umount()
 			from = mp
 		}
+		if err := checkPullSource(ctx, t, src, from, passFile); err != nil {
+			return "", err
+		}
+		args := pullArgs(t, src, from, passFile)
+		// Dry-run preflight: refuse before deleting anything when the
+		// mirror would delete more than the safety limit (see guard.go).
+		if err := preflightRsyncDeletes(ctx, args); err != nil {
+			return "", err
+		}
 		p.Log("rsync %s -> %s", pullLabel(t, src), filepath.Join(t.DestPath, path.Base(src)))
 		base := float64(i) / float64(len(t.Sources)) * 100
 		lw := &lineWriter{fn: func(l string) {
@@ -328,9 +411,12 @@ func runPull(ctx context.Context, t *store.BackupTask, p Progress) (string, erro
 				p.Log("%s", l)
 			}
 		}}
-		if _, err := sys.RunOpts(ctx, sys.Opts{Output: lw, Timeout: 48 * time.Hour}, "rsync", pullArgs(t, src, from, passFile)...); err != nil {
+		if _, err := sys.RunOpts(ctx, sys.Opts{Output: lw, Timeout: 48 * time.Hour}, "rsync", args...); err != nil {
 			// 24: files vanished during transfer (normal on a live NAS).
 			if ce, ok := err.(*sys.CmdError); !ok || ce.Code != 24 {
+				if ok && ce.Code == 25 {
+					return "", fmt.Errorf("deletions stopped at the safety limit of %d entries: the source changed during the run — check that it is really mounted and complete; the next run refuses before deleting if more than the limit is still pending", rsyncMaxDelete)
+				}
 				return "", err
 			}
 		}

@@ -1,0 +1,19 @@
+# Drives strata-update-check.service every minute while a post-update
+# check is armed. Enabled (not transient) by the daemon before the update
+# installs, and by postinst when the marker is present, so it survives a
+# reboot or power cut during the check window: OnBootSec re-checks shortly
+# after boot, OnUnitActiveSec keeps checking until the marker deadline
+# passes or the new version confirms itself and disarms it. The script
+# disables this timer once the check is resolved (confirmed, rolled back,
+# or rollback attempts exhausted).
+[Unit]
+Description=StrataOS post-update check timer
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=1min
+AccuracySec=15s
+Unit=strata-update-check.service
+
+[Install]
+WantedBy=timers.target

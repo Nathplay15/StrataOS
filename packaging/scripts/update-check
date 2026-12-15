@@ -1,21 +1,125 @@
 #!/bin/bash
-# Runs a few minutes after a StrataOS update (a timer the old version arms
-# before installing the new one). The new version removes the marker once it
-# answers and its services run; a marker still there means it did not: the
-# previous package is installed again, and the daemon of that version tells
-# the administrators at its start.
+# Post-update self-check / OTA rollback, driven every minute by the
+# persistent strata-update-check.timer (enabled before the update installs,
+# so a reboot or power cut during the check window cannot lose it — the
+# old transient systemd-run timer did).
+#
+# The marker /var/lib/strata/update-check.env is written by the old version
+# before installing the new one: FROM, TO, SERVICES, DEADLINE (epoch). The
+# new version removes it once it answers and its services run. This script
+# does nothing before DEADLINE; past it, a marker still there means the new
+# version did not confirm itself: the previous package is installed again.
+#
+# ROLLEDBACK=1 is written only AFTER apt succeeds (it used to be written
+# before: an apt failure then prevented every retry). A failed attempt
+# records ATTEMPTS/ROLLBACKFAILED and exits non-zero; the timer retries it
+# a minute later, up to a bound. Only then is ROLLEDBACK=1 +
+# ROLLBACKFAILED=1 recorded, the timer disabled and strata restarted so the
+# daemon reports the failure to the administrators. On success strata is
+# restarted AFTER ROLLEDBACK=1 is written: the postinst of the restored
+# package already restarted it once, but that daemon saw a marker without
+# ROLLEDBACK (and a TO that was not its version), so it reported nothing;
+# the restarted daemon finds ROLLEDBACK=1, reports it and disarms.
+#
+# An apt failure caused by the dpkg lock (the update itself, or another
+# package operation, is still installing) is not a rollback attempt: it
+# records nothing and exits 0, the timer retries a minute later. The
+# deadline itself is re-armed by postinst and by the new daemon, so a
+# slow install does not eat the new version's confirmation window.
 set -u
-f=/var/lib/strata/update-check.env
-[ -f "$f" ] || exit 0
-grep -q '^ROLLEDBACK=' "$f" && exit 0
-from=$(sed -n 's/^FROM=\([0-9A-Za-z.~+:-]*\)$/\1/p' "$f" | head -1)
-to=$(sed -n 's/^TO=\([0-9A-Za-z.~+:-]*\)$/\1/p' "$f" | head -1)
-[ -n "$from" ] || { rm -f "$f"; exit 0; }
-logger -t strata "StrataOS ${to:-update} did not pass its checks: going back to $from"
-echo "ROLLEDBACK=1" >> "$f"
-export DEBIAN_FRONTEND=noninteractive
-if ! apt-get install -y --allow-downgrades -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold "strataos=$from"; then
-  echo "ROLLBACKFAILED=1" >> "$f"
-  logger -t strata "StrataOS: going back to $from failed"
-  systemctl restart strata || true
+f=${STRATA_UPDATE_CHECK_FILE:-/var/lib/strata/update-check.env}
+apt_get=${STRATA_APT_GET:-apt-get}
+systemctl=${STRATA_SYSTEMCTL:-systemctl}
+dpkg_query=${STRATA_DPKG_QUERY:-dpkg-query}
+now=${STRATA_NOW:-$(date +%s)}
+max_attempts=${STRATA_ROLLBACK_MAX_ATTEMPTS:-30}
+case "$max_attempts" in ''|*[!0-9]*) max_attempts=30 ;; esac
+
+disable_timer() { "$systemctl" disable --now strata-update-check.timer >/dev/null 2>&1 || true; }
+
+[ -f "$f" ] || { disable_timer; exit 0; }
+
+# One run at a time (timer, daemon-triggered start and a manual run can
+# race): a second invocation leaves the work to the first.
+exec 9>"$f.lock" || exit 0
+flock -n 9 || exit 0
+[ -f "$f" ] || { disable_timer; exit 0; }
+
+get() { sed -n "s/^$1=//p" "$f" | head -1; }
+# set_key KEY VALUE: rewrite the marker atomically, preserving other keys.
+# An empty VALUE removes the key.
+set_key() {
+  [ -f "$f" ] || return 0 # disarmed meanwhile: do not resurrect the marker
+  tmp="$f.tmp.$$"
+  grep -v "^$1=" "$f" > "$tmp" 2>/dev/null || true
+  [ -n "$2" ] && echo "$1=$2" >> "$tmp"
+  chmod 600 "$tmp"
+  mv "$tmp" "$f"
+}
+
+from=$(get FROM); to=$(get TO)
+case "$from" in ''|*[!0-9A-Za-z.~+:-]*) rm -f "$f"; disable_timer; exit 0 ;; esac
+
+if [ "$(get ROLLEDBACK)" = "1" ]; then
+  if [ -n "$(get ROLLBACKFAILED)" ]; then
+    disable_timer; exit 0 # attempts exhausted: the daemon reports it
+  fi
+  # Rolled back already — or a legacy marker written before apt ran, with
+  # the machine cut in between. Trust the installed package, not the flag:
+  # only the previous version actually installed means done.
+  installed=$("$dpkg_query" -W -f='${Version}' strataos 2>/dev/null || true)
+  if [ "$installed" = "$from" ]; then
+    # Done, but the marker is still here: the daemon has not reported it
+    # yet (power cut between apt and the restart). Restart it so it does.
+    disable_timer
+    "$systemctl" restart strata || true
+    exit 0
+  fi
+  set_key ROLLEDBACK ""
 fi
+
+deadline=$(get DEADLINE)
+case "$deadline" in ''|*[!0-9]*) deadline=0 ;; esac # legacy marker: due now
+[ "$now" -ge "$deadline" ] || exit 0 # new version still has its window
+
+attempts=$(get ATTEMPTS)
+case "$attempts" in ''|*[!0-9]*) attempts=0 ;; esac
+
+logger -t strata "StrataOS ${to:-update} did not pass its checks: going back to $from (attempt $((attempts + 1))/$max_attempts)"
+[ -f "$f" ] || exit 0 # confirmed and disarmed in the meantime
+export DEBIAN_FRONTEND=noninteractive
+apt_log=$(mktemp) || exit 1
+trap 'rm -f "$apt_log"' EXIT
+if "$apt_get" install -y --allow-downgrades -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold "strataos=$from" >"$apt_log" 2>&1; then
+  cat "$apt_log"
+  set_key ATTEMPTS "$((attempts + 1))"
+  set_key ROLLBACKFAILED ""
+  set_key ROLLEDBACK 1 # only now: apt actually restored the old version
+  logger -t strata "StrataOS: back on $from"
+  disable_timer
+  # Restart AFTER the flag: the daemon postinst started saw no ROLLEDBACK
+  # and reported nothing; this one reports the rollback and disarms.
+  "$systemctl" restart strata || true
+  exit 0
+fi
+cat "$apt_log" >&2
+if grep -qiE 'could not get lock|unable to acquire.*lock|dpkg frontend lock|lock.*held by process|another process.*lock' "$apt_log"; then
+  # A package operation is in progress (maybe the update itself, still
+  # installing past its deadline): not a failed attempt. Record nothing,
+  # the timer retries once the lock is free.
+  logger -t strata "StrataOS: rollback deferred, a package operation holds the dpkg lock"
+  exit 0
+fi
+
+attempts=$((attempts + 1))
+set_key ATTEMPTS "$attempts"
+set_key ROLLBACKFAILED 1
+if [ "$attempts" -ge "$max_attempts" ]; then
+  logger -t strata "StrataOS: going back to $from failed $attempts times, giving up"
+  set_key ROLLEDBACK 1 # resolved (as a failure): the daemon reports it
+  disable_timer
+  "$systemctl" restart strata || true
+else
+  logger -t strata "StrataOS: going back to $from failed (attempt $attempts/$max_attempts), the timer retries"
+fi
+exit 1

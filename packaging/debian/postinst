@@ -26,6 +26,33 @@ case "$1" in
     # Enabling works without a running systemd too (installation from the ISO,
     # inside the installer's chroot): the services then start at first boot.
     systemctl enable strata.service >/dev/null 2>&1 || true
+    # A post-update check is armed (marker written by the previous version):
+    # enable its persistent timer now, so even if this version never starts
+    # and the machine reboots, the rollback still runs. The script disables
+    # the timer once the check is resolved.
+    if [ -e /var/lib/strata/update-check.env ]; then
+      # Re-arm the deadline from the end of the installation: it was set
+      # when the install started, and a slow install (dependencies, slow
+      # disk) must not eat the new version's confirmation window — past
+      # the deadline the timer would roll back a version that has not had
+      # its chance to answer yet. Not during the rollback install itself
+      # ($2 is then the version being rolled back from, the marker's TO),
+      # not once rolled back, and not when the daemon already made the
+      # rollback due (DEADLINE=0 after a failed self-check).
+      uc_to=$(sed -n 's/^TO=//p' /var/lib/strata/update-check.env | head -1)
+      uc_deadline=$(sed -n 's/^DEADLINE=//p' /var/lib/strata/update-check.env | head -1)
+      if [ "$2" != "$uc_to" ] && [ "$uc_deadline" != "0" ] && ! grep -q '^ROLLEDBACK=' /var/lib/strata/update-check.env; then
+        uc_tmp=/var/lib/strata/update-check.env.tmp.$$
+        if grep -v '^DEADLINE=' /var/lib/strata/update-check.env > "$uc_tmp" 2>/dev/null; then
+          echo "DEADLINE=$(( $(date +%s) + 600 ))" >> "$uc_tmp"
+          chmod 600 "$uc_tmp"
+          mv "$uc_tmp" /var/lib/strata/update-check.env
+        else
+          rm -f "$uc_tmp"
+        fi
+      fi
+      systemctl enable strata-update-check.timer >/dev/null 2>&1 || true
+    fi
     systemctl enable smbd.service nfs-server.service >/dev/null 2>&1 || true
     # nmbd (NetBIOS), winbind, wpa_supplicant, the NUT units, man-db.timer and
     # unattended-upgrades follow the settings: the daemon enables what is
@@ -44,6 +71,9 @@ case "$1" in
     if [ -d /run/systemd/system ]; then
       systemctl daemon-reload
       systemctl stop samba-ad-dc.service >/dev/null 2>&1 || true
+      if [ -e /var/lib/strata/update-check.env ]; then
+        systemctl start strata-update-check.timer >/dev/null 2>&1 || true
+      fi
       systemctl restart strata.service || true
       # The console screen runs the binary too (the daemon enables it).
       systemctl try-restart strata-console.service >/dev/null 2>&1 || true

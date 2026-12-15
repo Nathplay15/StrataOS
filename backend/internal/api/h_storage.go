@@ -118,7 +118,7 @@ func (s *Server) storageRoutes() {
 		if err := storage.ValidName(req.Name); err != nil {
 			return nil, badErr(err)
 		}
-		if err := storage.ValidateFreeDisks(append(append([]string{}, req.Devices...), req.Spares...), false); err != nil {
+		if err := storage.ValidateFreeWholeDisks(append(append([]string{}, req.Devices...), req.Spares...)); err != nil {
 			return nil, badErr(err)
 		}
 		s.audit(r, "storage", fmt.Sprintf("Creating RAID %s (level %s) on %s", req.Name, req.Level, strings.Join(req.Devices, ", ")))
@@ -331,6 +331,9 @@ func (s *Server) storageRoutes() {
 		if s.volumeNameTaken(req.Name) {
 			return nil, badRequest("a volume with this name already exists")
 		}
+		if err := storage.ValidateFilesystemRequest(req); err != nil {
+			return nil, badErr(err)
+		}
 		if err := storage.ValidateFreeDisks(req.Devices, false); err != nil {
 			return nil, badErr(err)
 		}
@@ -345,7 +348,10 @@ func (s *Server) storageRoutes() {
 			if body.CacheMode != "writethrough" && body.CacheMode != "writeback" {
 				return nil, badRequest("invalid cache mode")
 			}
-			if err := storage.ValidateFreeDisks([]string{body.CacheDevice}, false); err != nil {
+			if body.CacheDevice == req.Devices[0] {
+				return nil, badRequest("the SSD cache must differ from the data device")
+			}
+			if err := storage.ValidateFreeWholeDisks([]string{body.CacheDevice}); err != nil {
 				return nil, badErr(err)
 			}
 			managed = "vol_" + req.Name
@@ -494,14 +500,24 @@ func (s *Server) storageRoutes() {
 				return nil, err
 			}
 		} else if wipe {
+			if len(devices) == 0 {
+				return nil, badRequest("the volume devices could not be found, so they cannot be wiped")
+			}
 			storage.Lock.Lock()
+			var wipeErr error
 			for _, d := range devices {
 				if err := storage.Wipe(d); err != nil {
-					// md / LV devices are not "disks": wipe signatures only.
-					_ = wipeSignatures(d)
+					// md / LV devices are not "disks": wipe signatures
+					// only, with the same active-use refusals.
+					if serr := storage.WipeSignatures(d); serr != nil && wipeErr == nil {
+						wipeErr = serr
+					}
 				}
 			}
 			storage.Lock.Unlock()
+			if wipeErr != nil {
+				return nil, wipeErr
+			}
 		}
 		s.audit(r, "storage", "Deleted volume "+v.Name)
 		return nil, s.store.Update(func(st *store.State) error {
@@ -781,12 +797,4 @@ func (s *Server) btrfsVolume(id string) (*store.Volume, error) {
 		return nil, badRequest("not a btrfs volume")
 	}
 	return v, nil
-}
-
-func wipeSignatures(dev string) error {
-	if err := storage.ValidateDevice(dev); err != nil {
-		return err
-	}
-	_, err := runCmd("wipefs", "-a", dev)
-	return err
 }

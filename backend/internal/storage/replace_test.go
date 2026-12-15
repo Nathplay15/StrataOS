@@ -398,3 +398,27 @@ func TestPlanSystemMirror(t *testing.T) {
 		t.Fatalf("add-first: %+v", p)
 	}
 }
+
+// The size a ZFS replacement disk must have is known before the wipe:
+// the replaced device's own size, or the smallest present leaf of its
+// vdev when the device is missing. Unknown (missing single disk) stays
+// 0 and zpool decides, as before.
+func TestZFSReplaceNeedSize(t *testing.T) {
+	disks := []BlockDevice{disk("sdb", 4*gib, "zfs"), disk("sdc", 4*gib, "zfs"), disk("sdd", 4*gib, "zfs"), disk("sdf", 4*gib, "zfs")}
+	for i := range disks {
+		disks[i].Children = []BlockDevice{{Name: disks[i].Name + "1", Path: disks[i].Path + "1", Type: "part", Size: 4*gib - 8<<20}}
+	}
+	topo := ParseZTopology(zMirror)
+	if need := zfsReplaceNeedSize(topo, "/dev/sdc1", disks); need != 4*gib-8<<20 {
+		t.Errorf("present device: need %d", need)
+	}
+	if need := zfsReplaceNeedSize(topo, "934868875068009117", disks); need != 4*gib-8<<20 {
+		t.Errorf("missing device, sibling size: need %d", need)
+	}
+	if need := zfsReplaceNeedSize(topo, "/dev/sdf1", disks[:3]); need != 0 {
+		t.Errorf("missing single disk: need %d, want 0 (unknown)", need)
+	}
+	if need := zfsReplaceNeedSize(topo, "/dev/sdz1", disks); need != 0 {
+		t.Errorf("not a leaf: need %d, want 0", need)
+	}
+}
