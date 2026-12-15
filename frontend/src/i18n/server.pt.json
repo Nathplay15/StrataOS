@@ -3447,6 +3447,8 @@
  "{0} échoue aussi à son contrôle SMART : la reconstruction lit tous les disques et pourrait le perdre pendant la copie. Sauvegardez les données maintenant, puis remplacez d'abord ce disque-là.": "{0} também falha na verificação de integridade SMART: a reconstrução lê todos os discos e ele pode ser perdido durante a cópia. Faça backup dos dados agora e substitua esse disco primeiro.",
  "{0} élément(s) n'ont pas pu être importés (voir le journal)": "{0} item(ns) não puderam ser importados (veja o log)",
  "{0} élément(s) supprimé(s), dont {1} dans la corbeille": "{0} item(ns) excluído(s), {1} na lixeira",
+ "{0} élément(s) ignoré(s) : un sous-partage fermé ou la corbeille d'un autre utilisateur n'est pas archivé": "{0} item(ns) ignorado(s): um subcompartilhamento fechado ou a lixeira de outro usuário não é arquivado",
+ "{0} élément(s) ignoré(s) : un sous-partage fermé ou la corbeille d'un autre utilisateur n'est pas copié": "{0} item(ns) ignorado(s): um subcompartilhamento fechado ou a lixeira de outro usuário não é copiado",
  "{0} événement(s) d'alimentation (onduleur)": "{0} evento(s) de energia (nobreak)",
  "{0}, {1}": "{0}, {1}",
  "Échec d'une tâche": "Falha em uma tarefa",

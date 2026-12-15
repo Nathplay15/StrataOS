@@ -3447,6 +3447,8 @@
  "{0} échoue aussi à son contrôle SMART : la reconstruction lit tous les disques et pourrait le perdre pendant la copie. Sauvegardez les données maintenant, puis remplacez d'abord ce disque-là.": "Anche {0} non supera il controllo SMART: la ricostruzione legge tutti i dischi e potrebbe perderlo durante la copia. Esegua subito il backup dei dati, poi sostituisca prima quel disco.",
  "{0} élément(s) n'ont pas pu être importés (voir le journal)": "{0} elemento/i non hanno potuto essere importati (vedere il log)",
  "{0} élément(s) supprimé(s), dont {1} dans la corbeille": "{0} elementi eliminati, di cui {1} nel cestino",
+ "{0} élément(s) ignoré(s) : un sous-partage fermé ou la corbeille d'un autre utilisateur n'est pas archivé": "{0} elemento/i ignorato/i: una sottocondivisione chiusa o il cestino di un altro utente non viene archiviato",
+ "{0} élément(s) ignoré(s) : un sous-partage fermé ou la corbeille d'un autre utilisateur n'est pas copié": "{0} elemento/i ignorato/i: una sottocondivisione chiusa o il cestino di un altro utente non viene copiato",
  "{0} événement(s) d'alimentation (onduleur)": "{0} evento/i di alimentazione (UPS)",
  "{0}, {1}": "{0}, {1}",
  "Échec d'une tâche": "Attività non riuscita",
