@@ -38,7 +38,7 @@ func portalRun() {
 		w.WriteHeader(http.StatusFound)
 		fmt.Fprintf(w, "<html><body>Redirecting to the NAS: <a href=%q>%s</a></body></html>", https, https)
 	})
-	srv := &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second}
+	srv := &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second}
 	log.Printf("portal: captive portal on %s, redirecting to %s", addr, https)
 	if err := srv.Serve(ln); err != nil {
 		fmt.Fprintln(os.Stderr, "portal:", err)

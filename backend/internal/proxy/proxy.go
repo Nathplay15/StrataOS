@@ -323,8 +323,8 @@ func (s *Server) Start() error {
 		l80.Close()
 		return &ErrPortBusy{Port: portOf(a443)}
 	}
-	s.srv80 = &http.Server{Handler: http.HandlerFunc(s.serve80), ReadHeaderTimeout: 15 * time.Second}
-	s.srv443 = &http.Server{Handler: s, ReadHeaderTimeout: 15 * time.Second,
+	s.srv80 = &http.Server{Handler: http.HandlerFunc(s.serve80), ReadHeaderTimeout: 15 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: time.Minute}
+	s.srv443 = &http.Server{Handler: s, ReadHeaderTimeout: 15 * time.Second, IdleTimeout: 2 * time.Minute,
 		TLSConfig: &tls.Config{GetCertificate: s.getCertificate, MinVersion: tls.VersionTLS12, NextProtos: []string{"h2", "http/1.1"}}}
 	go serve(s.srv80, l80, false)
 	go serve(s.srv443, l443, true)

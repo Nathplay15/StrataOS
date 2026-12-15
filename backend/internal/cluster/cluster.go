@@ -309,7 +309,9 @@ func (p Peer) client() *http.Client {
 	}}
 	// No overall timeout: calls are bounded by their context (some, such as
 	// creating an OSD, take minutes).
-	return &http.Client{Transport: &http.Transport{TLSClientConfig: cfg, DisableKeepAlives: true}}
+	return &http.Client{Transport: &http.Transport{TLSClientConfig: cfg, DisableKeepAlives: true,
+		DialContext:         (&net.Dialer{Timeout: 15 * time.Second}).DialContext,
+		TLSHandshakeTimeout: 15 * time.Second}}
 }
 
 // Client is the HTTP client that pins the member's certificate (streams,

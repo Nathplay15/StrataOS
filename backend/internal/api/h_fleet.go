@@ -87,7 +87,7 @@ func fleetJoin(ctx context.Context, host, code string) (name, token, cert string
 	hreq, _ := http.NewRequestWithContext(ctx, http.MethodPost, "https://"+bracketHost(host)+":7443/api/fleet-join", strings.NewReader(string(body)))
 	hreq.Header.Set("Content-Type", "application/json")
 	hreq.Header.Set("X-Strata", "1")
-	resp, err := (&http.Client{Transport: backup.PinnedTransport(fp)}).Do(hreq)
+	resp, err := (&http.Client{Transport: backup.PinnedTransport(fp), Timeout: 30 * time.Second}).Do(hreq)
 	if err != nil {
 		return "", "", "", badErr(err)
 	}
