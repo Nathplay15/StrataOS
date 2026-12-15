@@ -141,7 +141,7 @@ func (a *Agent) openWeb(x *account, p string) (string, error) {
 			return "", err
 		}
 		wp = &webProxy{a: a, acc: x, port: ln.Addr().(*net.TCPAddr).Port, gate: newKey(24), cookies: map[string]*http.Cookie{}}
-		wp.srv = &http.Server{Handler: wp, ReadHeaderTimeout: 10 * time.Second}
+		wp.srv = &http.Server{Handler: wp, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
 		go func() { _ = wp.srv.Serve(ln) }()
 		go func() {
 			<-a.ctx.Done()

@@ -592,3 +592,46 @@ func TestStopDuringRounds(t *testing.T) {
 		}
 	}
 }
+
+// Stop returns only once the pair's goroutines (fsnotify watch, long poll,
+// round loop) have exited: afterwards nothing touches the local folder, so
+// it can be removed at once — on Windows an open watch handle or a round
+// still scanning makes RemoveAll fail (the TestResolve cleanup).
+func TestStopWaitsForPairGoroutines(t *testing.T) {
+	h := newHarness(t)
+	h.write("Sub dir/a.txt", "x", t0)
+	pr := h.pair()
+	for range 10 {
+		ctx, cancel := context.WithCancel(context.Background())
+		done := make(chan struct{})
+		go func() { h.eng.Run(ctx); close(done) }()
+		// Let a round run so the watcher holds the local folders.
+		h.eng.Trigger()
+		time.Sleep(20 * time.Millisecond)
+		cancel()
+		select {
+		case <-done:
+		case <-time.After(10 * time.Second):
+			t.Fatal("Run did not return")
+		}
+		// Run's stop waited for every goroutine of the pair.
+		waited := make(chan struct{})
+		go func() { pr.wg.Wait(); close(waited) }()
+		select {
+		case <-waited:
+		case <-time.After(5 * time.Second):
+			t.Fatal("pair goroutines still running after stop")
+		}
+		pr.wmu.Lock()
+		watching := pr.watcher != nil
+		pr.wmu.Unlock()
+		if watching {
+			t.Fatal("watcher still open after stop")
+		}
+		// The folder is free again (this is what Windows refused).
+		if err := os.RemoveAll(filepath.Join(h.local, "Sub dir")); err != nil {
+			t.Fatalf("remove watched folder after stop: %v", err)
+		}
+		h.write("Sub dir/a.txt", "x", t0)
+	}
+}

@@ -204,7 +204,7 @@ func (s *Server) serveConsole() {
 		s.store.Log("warning", "system", "", msg)
 		return nil, system.Power(a)
 	})
-	hs := &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second,
+	hs := &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: time.Minute,
 		ConnContext: func(ctx context.Context, c net.Conn) context.Context {
 			if uid, ok := peerUID(c); ok {
 				return context.WithValue(ctx, peerKey{}, uid)

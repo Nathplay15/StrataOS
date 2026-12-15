@@ -115,7 +115,7 @@ func ServeProxy() error {
 		return err
 	}
 	proxyRunning, proxyErr = true, nil
-	srv := &http.Server{Handler: proxyHandler{token: tok}, ReadHeaderTimeout: 10 * time.Second}
+	srv := &http.Server{Handler: proxyHandler{token: tok}, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
 	go func() {
 		err := srv.Serve(ln)
 		proxyMu.Lock()

@@ -66,7 +66,7 @@ func startVaultProxy(t *store.BackupTask) (*vaultProxy, error) {
 		Transport:     PinnedTransport(t.VaultCert),
 		FlushInterval: -1,
 	}
-	p := &vaultProxy{srv: &http.Server{Handler: rp, ReadHeaderTimeout: 30 * time.Second}, url: "http://" + ln.Addr().String() + "/"}
+	p := &vaultProxy{srv: &http.Server{Handler: rp, ReadHeaderTimeout: 30 * time.Second, IdleTimeout: 2 * time.Minute}, url: "http://" + ln.Addr().String() + "/"}
 	go func() { _ = p.srv.Serve(ln) }()
 	return p, nil
 }

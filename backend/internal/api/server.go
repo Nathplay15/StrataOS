@@ -272,6 +272,7 @@ func internalHTTPPath(p string) bool {
 }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	applyHTTPDeadlines(w, r) // timeouts.go: bounded, except streaming/upload
 	if !s.plainHTTPAllowed(w, r) {
 		return
 	}

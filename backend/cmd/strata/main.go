@@ -141,14 +141,14 @@ func main() {
 	if *httpAddr != "" {
 		go func() {
 			slog.Info("listening", "http", *httpAddr)
-			hs := &http.Server{Addr: *httpAddr, Handler: srv, ReadHeaderTimeout: 15 * time.Second}
+			hs := &http.Server{Addr: *httpAddr, Handler: srv, ReadHeaderTimeout: 15 * time.Second, IdleTimeout: 2 * time.Minute}
 			errc <- hs.ListenAndServe()
 		}()
 	}
 	if *httpsAddr != "" {
 		go func() {
 			slog.Info("listening", "https", *httpsAddr)
-			hs := &http.Server{Addr: *httpsAddr, Handler: srv, ReadHeaderTimeout: 15 * time.Second,
+			hs := &http.Server{Addr: *httpsAddr, Handler: srv, ReadHeaderTimeout: 15 * time.Second, IdleTimeout: 2 * time.Minute,
 				TLSConfig: &tls.Config{GetCertificate: cm.GetCertificate, MinVersion: tls.VersionTLS12}}
 			errc <- hs.ListenAndServeTLS("", "")
 		}()

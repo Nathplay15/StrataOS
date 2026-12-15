@@ -248,12 +248,15 @@ func (s *Server) assistantModelRoutes() {
 			}
 		}
 		body, _ := json.Marshal(map[string]string{"model": req.Name})
-		resp, err := ollamaCall(r.Context(), http.MethodDelete, "/api/delete", bytes.NewReader(body), "application/json")
+		dctx, dcancel := context.WithTimeout(r.Context(), 30*time.Second)
+		resp, err := ollamaCall(dctx, http.MethodDelete, "/api/delete", bytes.NewReader(body), "application/json")
 		if err != nil {
+			dcancel()
 			return nil, badRequest("Ollama is unreachable")
 		}
 		io.Copy(io.Discard, resp.Body)
 		resp.Body.Close()
+		dcancel()
 		if resp.StatusCode/100 != 2 {
 			return nil, badRequest(fmt.Sprintf("Ollama answered %d", resp.StatusCode))
 		}

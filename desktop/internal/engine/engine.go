@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/fsnotify/fsnotify"
@@ -42,10 +43,13 @@ type Engine struct {
 	remote Remote
 	st     *store
 
-	mu        sync.Mutex
-	pairs     map[string]*pairRun
-	paused    bool
-	signedOut bool
+	mu    sync.Mutex
+	pairs map[string]*pairRun
+	// paused and signedOut are atomic: a round reads them while stop
+	// waits for that round, and start may hold mu while waiting for
+	// stop — a mutex here could deadlock the three.
+	paused    atomic.Bool
+	signedOut atomic.Bool
 	runCtx    context.Context
 }
 
@@ -111,7 +115,15 @@ type pairRun struct {
 
 	trees map[string][]op // this round: local folders trashed whole, with their content's ops
 
-	kick    chan struct{}
+	kick chan struct{}
+	// lmu serializes start and stop; wg counts the goroutines of the
+	// current start (watch, poll, loop) so stop returns only once none
+	// of them can still touch the local folder or the state database.
+	// Without it a round could start after stop returned: invisible on
+	// Linux, but on Windows its open files make the folder undeletable
+	// (the TestResolve cleanup failure).
+	lmu     sync.Mutex
+	wg      sync.WaitGroup
 	cancel  context.CancelFunc
 	wmu     sync.Mutex // guards watcher and watched
 	watcher *fsnotify.Watcher
@@ -244,8 +256,8 @@ func (e *Engine) newPair(p Pair) (*pairRun, error) {
 
 // Pause stops or resumes every transfer.
 func (e *Engine) Pause(on bool) {
+	e.paused.Store(on)
 	e.mu.Lock()
-	e.paused = on
 	prs := e.list()
 	e.mu.Unlock()
 	for _, pr := range prs {
@@ -263,9 +275,7 @@ func (e *Engine) list() []*pairRun {
 }
 
 func (e *Engine) isPaused() bool {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	return e.paused || e.signedOut
+	return e.paused.Load() || e.signedOut.Load()
 }
 
 // Trigger asks every pair for a round now.
@@ -300,7 +310,7 @@ func (e *Engine) ResolveBrake(id string, apply bool) {
 // Status returns the state of every pair.
 func (e *Engine) Status() Status {
 	e.mu.Lock()
-	s := Status{Paused: e.paused, SignedOut: e.signedOut}
+	s := Status{Paused: e.paused.Load(), SignedOut: e.signedOut.Load()}
 	prs := e.list()
 	e.mu.Unlock()
 	for _, pr := range prs {
@@ -378,19 +388,32 @@ func (pr *pairRun) setCurrent(p string, size, done int64) {
 }
 
 func (pr *pairRun) start(ctx context.Context) {
+	pr.lmu.Lock()
+	defer pr.lmu.Unlock()
+	if pr.cancel != nil {
+		return // already running
+	}
 	ctx, cancel := context.WithCancel(ctx)
 	pr.cancel = cancel
 	if w, err := fsnotify.NewWatcher(); err == nil {
-		pr.wmu.Lock() // a round of a previous start may still be running
+		pr.wmu.Lock()
 		pr.watcher, pr.watched = w, map[string]bool{}
 		pr.wmu.Unlock()
-		go pr.watch(ctx, w)
+		pr.wg.Add(1)
+		go func() { defer pr.wg.Done(); pr.watch(ctx, w) }()
 	}
-	go pr.poll(ctx)
-	go pr.loop(ctx)
+	pr.wg.Add(2)
+	go func() { defer pr.wg.Done(); pr.poll(ctx) }()
+	go func() { defer pr.wg.Done(); pr.loop(ctx) }()
 }
 
+// stop cancels the pair and waits until its goroutines have all exited:
+// when it returns, nothing watches, scans or writes the local folder any
+// more, so the folder can be removed (Windows) and the state database
+// closed safely.
 func (pr *pairRun) stop() {
+	pr.lmu.Lock()
+	defer pr.lmu.Unlock()
 	if pr.cancel != nil {
 		pr.cancel()
 		pr.cancel = nil
@@ -398,17 +421,23 @@ func (pr *pairRun) stop() {
 	pr.mu.Lock() // wait for the round in progress
 	pr.wmu.Lock()
 	if pr.watcher != nil {
+		// Close is synchronous on Windows too: the directory handles
+		// are released before it returns.
 		pr.watcher.Close()
 		pr.watcher = nil
 	}
 	pr.wmu.Unlock()
-	pr.mu.Unlock()
+	pr.mu.Unlock() // a loop waiting for a round must be able to finish
+	pr.wg.Wait()
 }
 
 // loop makes rounds when something changes (debounced), and regularly.
 func (pr *pairRun) loop(ctx context.Context) {
 	backoff := 5 * time.Second
 	for {
+		if ctx.Err() != nil {
+			return // stopped while waiting: do not start another round
+		}
 		again, err := pr.round(ctx)
 		next := pr.e.opt.Interval
 		switch {
@@ -559,11 +588,7 @@ func (pr *pairRun) round(ctx context.Context) (again bool, err error) {
 		}
 	})
 	if errors.Is(err, ErrUnauthorized) {
-		pr.e.mu.Lock()
-		first := !pr.e.signedOut
-		pr.e.signedOut = true
-		pr.e.mu.Unlock()
-		if first {
+		if pr.e.signedOut.CompareAndSwap(false, true) {
 			pr.e.event(Event{Kind: "signedout", Msg: err.Error()})
 		}
 	}
