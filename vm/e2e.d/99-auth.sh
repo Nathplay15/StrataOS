@@ -184,11 +184,11 @@ check "invalid bucket name refused" "$(c PUT /api/s3 -d '{"enabled":true,"port":
 check "S3 on, Photos as a bucket" "$(c PUT /api/s3 -d '{"enabled":true,"port":7380,"buckets":[{"name":"photos","share":"Photos"}]}')" '"ok":true'
 for _ in $(seq 1 15); do vm "curl -sk -o /dev/null https://localhost:7380/" && break; sleep 1; done
 check "running over HTTPS" "$(c GET /api/s3 | py 'print(d["running"], d["endpoint"].startswith("https://"))')" "True True"
-AK=$(u POST /api/me/s3/keys -d '{"name":"e2e"}')
+AK=$(u POST /api/me/s3/keys -d "{\"name\":\"e2e\",\"password\":\"$USER_PASS\"}")
 ALICE_A=$(echo "$AK" | py 'print(d["access"])') ALICE_S=$(echo "$AK" | py 'print(d["secret"])')
 check "secret shown once" "$(u GET /api/me/s3 | grep -cF -- "$ALICE_S")" "0"
 check "the user sees the bucket read-write" "$(u GET /api/me/s3 | py 'print([(b["name"], b["perm"]) for b in d["buckets"]])')" "[('photos', 'rw')]"
-AD=$(c POST /api/me/s3/keys -d '{"name":"admin e2e"}')
+AD=$(c POST /api/me/s3/keys -d "{\"name\":\"admin e2e\",\"password\":\"$ADMIN_PASS\"}")
 ADMIN_A=$(echo "$AD" | py 'print(d["access"])') ADMIN_S=$(echo "$AD" | py 'print(d["secret"])')
 vm "command -v rclone >/dev/null || sudo apt-get install -y -qq rclone >/dev/null 2>&1"
 rc() { # rc <access> <secret> <rclone args…>, inside the VM

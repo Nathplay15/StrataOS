@@ -642,8 +642,18 @@ func (s *Server) mobileRoutes() {
 	})
 
 	// A one-time pairing code for the QR code; the address comes from the
-	// browser, the certificate fingerprint from the server.
+	// browser, the certificate fingerprint from the server. The code signs
+	// a new device in without the password, so creating one confirms it.
 	s.user("POST /api/me/devices/pairing", func(r *http.Request) (any, error) {
+		var req struct {
+			Password string `json:"password"`
+		}
+		if err := decode(r, &req); err != nil {
+			return nil, err
+		}
+		if err := s.requireConfirm(r, req.Password); err != nil {
+			return nil, err
+		}
 		host := r.Host
 		if h, _, err := net.SplitHostPort(r.Host); err == nil {
 			host = h

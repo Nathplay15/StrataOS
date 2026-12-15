@@ -15,7 +15,7 @@ GO=$(command -v go || echo "$HOME/.local/opt/go/bin/go")
 S="$TMP/strataos-sync"
 [ -x "$S" ] || (cd desktop && CGO_ENABLED=0 "$GO" build -o "$S" ./cmd/strataos-sync) 2>&1 | tail -3
 OC="$TMP/od-config" MNT="$TMP/od-mnt"
-PR=$(u POST /api/me/devices/pairing)
+PR=$(u POST /api/me/devices/pairing -d "{\"password\":\"$USER_PASS\"}")
 check "paired" "$(STRATA_LANG=en "$S" --config "$OC" pair --server "$HTTPS" --code "$(echo "$PR" | py 'print(d["code"])')" --fingerprint "$(echo "$PR" | py 'print(d["fingerprint"])')" --name ondemand-e2e 2>&1)" "paired with"
 
 # What the NAS holds: a 3 MiB file, a text, a folder, an encrypted folder.

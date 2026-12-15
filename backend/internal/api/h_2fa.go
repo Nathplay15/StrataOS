@@ -25,7 +25,18 @@ func recoveryCode() string {
 
 func (s *Server) twoFactorRoutes() {
 	// Step 1: generate a secret (not active until a valid code is entered).
+	// The password is confirmed first: a stolen session must not enrol its
+	// own authenticator and lock the account's owner out.
 	s.user("POST /api/me/2fa/setup", func(r *http.Request) (any, error) {
+		var req struct {
+			Password string `json:"password"`
+		}
+		if err := decode(r, &req); err != nil {
+			return nil, err
+		}
+		if err := s.requireConfirm(r, req.Password); err != nil {
+			return nil, err
+		}
 		name := userOf(r)
 		secret := totp.NewSecret()
 		err := s.store.Update(func(st *store.State) error {

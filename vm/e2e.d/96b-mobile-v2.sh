@@ -11,7 +11,7 @@ code() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
 WJ=$(mktemp)
 
 # ---- Web interface session ----
-PC=$(c POST /api/me/devices/pairing | py 'print(d["code"])')
+PC=$(c POST /api/me/devices/pairing -d "{\"password\":\"$ADMIN_PASS\"}" | py 'print(d["code"])')
 TW=$(curl -s -X POST "$B/api/mobile/pair" -d "{\"pairingCode\":\"$PC\",\"deviceName\":\"Web e2e\",\"model\":\"Pixel 9\"}" | py 'print(d.get("token",""))')
 check "admin phone paired" "$TW" "stdev_"
 check "app announces the new features" "$(mb "$TW" GET /api/mobile/info | py 'print("websession" in d["features"], "livevideo" in d["features"])')" "True True"

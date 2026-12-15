@@ -5,6 +5,7 @@ import { Copy, Download, Laptop } from "lucide-react";
 import { api } from "../lib/api";
 import { tr } from "../lib/i18n";
 import { Button, ErrorBox, Notice, useUI } from "./ui";
+import { ConfirmPassword, useNeedPassword } from "./ConfirmPassword";
 import type { Pairing } from "./MobileDevices";
 
 const repo = "https://github.com/Nathplay15/StrataOS";
@@ -34,6 +35,8 @@ export function DesktopApp() {
   const [pair, setPair] = useState<(Pairing & { url: string; link: string; qr: string }) | null>(null);
   const [err, setErr] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  const [password, setPassword] = useState("");
+  const needPassword = useNeedPassword();
 
   useEffect(() => {
     if (!pair) return;
@@ -45,7 +48,8 @@ export function DesktopApp() {
     setBusy(true);
     setErr(null);
     try {
-      const p = await api.post<Pairing>("/api/me/devices/pairing");
+      const p = await api.post<Pairing>("/api/me/devices/pairing", { password });
+      setPassword("");
       const host = window.location.hostname.includes(":") ? `[${window.location.hostname}]` : window.location.hostname;
       const url = `https://${host}:${p.httpsPort}`;
       const link = `strataos://pair?${new URLSearchParams({ url, fp: p.fingerprint, code: p.code, user: p.user })}`;
@@ -98,7 +102,10 @@ export function DesktopApp() {
           </div>
         </div>
       ) : (
-        <Button icon={<Laptop size={15} />} loading={busy} onClick={start}>{tr("Pair a computer")}</Button>
+        <div className="space-y-3">
+          <ConfirmPassword value={password} onChange={setPassword} />
+          <Button icon={<Laptop size={15} />} loading={busy} disabled={needPassword && !password} onClick={start}>{tr("Pair a computer")}</Button>
+        </div>
       )}
     </div>
   );

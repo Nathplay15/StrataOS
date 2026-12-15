@@ -20,7 +20,7 @@ check "device listed in the web interface" "$(u GET /api/me/devices | py 'print(
 check "token hash only in the state" "$(vm "sudo grep -c '$TA' /var/lib/strata/state.json")" "0"
 
 # Pairing with a two-factor code (here a recovery code: no wait for a new time step).
-SEC=$(u POST /api/me/2fa/setup | py 'print(d["secret"])')
+SEC=$(u POST /api/me/2fa/setup -d "{\"password\":\"$USER_PASS\"}" | py 'print(d["secret"])')
 RC=$(u POST /api/me/2fa/enable -d "{\"code\":\"$(python3 -I vm/totp.py "$SEC")\"}" | py 'print(d["recoveryCodes"][0])')
 check "two-factor code asked" "$(curl -s -X POST "$B/api/mobile/pair" -d "{\"username\":\"$USER_NAME\",\"password\":\"$USER_PASS\"}")" '"twoFactor":true'
 check "paired with password and code" "$(curl -s -X POST "$B/api/mobile/pair" -d "{\"username\":\"$USER_NAME\",\"password\":\"$USER_PASS\",\"code\":\"$RC\",\"deviceName\":\"Tablet\"}")" '"token":"stdev_'
@@ -28,7 +28,7 @@ c POST "/api/users/$USER_NAME/2fa/reset" >/dev/null
 u POST /api/login -d "{\"username\":\"$USER_NAME\",\"password\":\"$USER_PASS\"}" >/dev/null
 
 # Pairing with the QR code of the web interface (administrator).
-PR=$(c POST /api/me/devices/pairing)
+PR=$(c POST /api/me/devices/pairing -d "{\"password\":\"$ADMIN_PASS\"}")
 PC=$(echo "$PR" | py 'print(d["code"])')
 FP=$(echo | openssl s_client -connect localhost:$HTTPS_PORT 2>/dev/null | openssl x509 -noout -fingerprint -sha256 | cut -d= -f2)
 check "QR code carries the certificate fingerprint" "$(echo "$PR" | py 'print(d["fingerprint"])')" "$FP"

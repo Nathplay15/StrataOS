@@ -5,6 +5,7 @@ import { api } from "../lib/api";
 import { dateTime } from "../lib/format";
 import { tr } from "../lib/i18n";
 import { Badge, Button, ErrorBox, Field, Input, Modal, Notice, Spinner, useUI } from "./ui";
+import { ConfirmPassword, useNeedPassword } from "./ConfirmPassword";
 
 interface TokenView {
   id: string;
@@ -48,14 +49,17 @@ export function ApiTokensModal({ open, onClose }: { open: boolean; onClose: () =
   const [createdMcp, setCreatedMcp] = useState(false);
   const [err, setErr] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
-  useEffect(() => { if (!open) { setCreated(null); setCreatedMcp(false); setName(""); setScopes(["read"]); setDays(0); setErr(null); } }, [open]);
+  const [password, setPassword] = useState("");
+  const needPassword = useNeedPassword();
+  useEffect(() => { if (!open) { setCreated(null); setCreatedMcp(false); setName(""); setScopes(["read"]); setDays(0); setErr(null); setPassword(""); } }, [open]);
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
     setErr(null);
     try { await fn(); } catch (e) { setErr(e); } finally { setBusy(false); qc.invalidateQueries({ queryKey: ["my-tokens"] }); }
   };
   const create = () => run(async () => {
-    const out = await api.post<{ token: string }>("/api/me/tokens", { name, scopes, days });
+    const out = await api.post<{ token: string }>("/api/me/tokens", { name, scopes, days, password });
+    setPassword("");
     setCreated(out.token);
     setCreatedMcp(scopes.includes("mcp"));
     setName("");
@@ -137,8 +141,9 @@ export function ApiTokensModal({ open, onClose }: { open: boolean; onClose: () =
                 <p className="opacity-70">{tr("Write tools need your approval before each change: approve the requests on the Assistant page. Give the write scope only to assistants you trust.")}</p>
               </div>
             )}
+            <ConfirmPassword value={password} onChange={setPassword} />
             <ErrorBox error={err} />
-            <Button disabled={busy || !name.trim() || scopes.length === 0} icon={<Plus size={15} />} onClick={create}>{tr("Create the token")}</Button>
+            <Button disabled={busy || !name.trim() || scopes.length === 0 || (needPassword && !password)} icon={<Plus size={15} />} onClick={create}>{tr("Create the token")}</Button>
           </div>
         </div>
       )}

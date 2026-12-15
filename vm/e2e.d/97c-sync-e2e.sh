@@ -15,7 +15,7 @@ S="$TMP/strataos-sync"
 sx() { STRATA_LANG=en "$S" "$@"; } # English messages
 EA="$TMP/e2e-a" EB="$TMP/e2e-b" LA="$TMP/e2e-la" LB="$TMP/e2e-lb"
 pair_client() { # pair_client CONFIG NAME
-  local pr; pr=$(u POST /api/me/devices/pairing)
+  local pr; pr=$(u POST /api/me/devices/pairing -d "{\"password\":\"$USER_PASS\"}")
   sx --config "$1" pair --server "$HTTPS" --code "$(echo "$pr" | py 'print(d["code"])')" --fingerprint "$(echo "$pr" | py 'print(d["fingerprint"])')" --name "$2" 2>&1
 }
 once() { STRATA_LANG=en timeout -s QUIT 240 "$S" --config "$1" sync-once 2>&1; }
@@ -88,7 +88,7 @@ check "passphrase changed" "$(sx --config "$EA" passphrase --passphrase-file "$T
 check "key ID unchanged" "$(vm "sudo cat $EP/.strataos-sync-e2e.json" | py 'print(d["id"])')" "$ID_BEFORE"
 check "the second computer keeps syncing" "$(echo more > "$LA/more.txt"; once "$EA" >/dev/null; once "$EB" >/dev/null; cat "$LB/more.txt")" "more"
 EC="$TMP/e2e-c"
-sx --config "$EC" pair --server "$HTTPS" --code "$(u POST /api/me/devices/pairing | py 'print(d["code"])')" --trust >/dev/null 2>&1
+sx --config "$EC" pair --server "$HTTPS" --code "$(u POST /api/me/devices/pairing -d "{\"password\":\"$USER_PASS\"}" | py 'print(d["code"])')" --trust >/dev/null 2>&1
 check "old passphrase no longer opens it" "$(sx --config "$EC" add --local "$TMP/e2e-lc" --remote "$EP" --passphrase-file "$TMP/e2e-pass" 2>&1)" "Wrong passphrase"
 check "new passphrase opens it" "$(sx --config "$EC" add --local "$TMP/e2e-lc" --remote "$EP" --passphrase-file "$TMP/e2e-pass2" >/dev/null 2>&1 && once "$EC" >/dev/null; cat "$TMP/e2e-lc/notes/plan.txt")" "revised plan"
 
