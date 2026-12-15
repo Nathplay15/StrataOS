@@ -613,3 +613,19 @@ networks:
 		t.Error("bad container_name accepted")
 	}
 }
+
+// A writable ancestor bind mount plus a descendant bind mount lets the
+// app swap the descendant for a symlink to / and get the host root at
+// the next (possibly autonomous) start: refused. A read-only ancestor
+// cannot plant the symlink and stays allowed.
+func TestAnalyzeNestedBindMountsRefused(t *testing.T) {
+	stack := "/srv/strata/apps/demo"
+	nested := "services:\n  a:\n    image: x\n    volumes: [\"./data:/data\"]\n  b:\n    image: y\n    volumes: [\"./data/sub:/sub\"]\n"
+	if _, err := Analyze(nested, nil, stack, true); err == nil {
+		t.Error("nested writable bind mounts accepted")
+	}
+	ro := "services:\n  a:\n    image: x\n    volumes: [\"./data:/data:ro\"]\n  b:\n    image: y\n    volumes: [\"./data/sub:/sub\"]\n"
+	if _, err := Analyze(ro, nil, stack, true); err != nil {
+		t.Errorf("read-only ancestor refused: %v", err)
+	}
+}

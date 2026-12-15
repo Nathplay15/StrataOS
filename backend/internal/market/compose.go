@@ -373,6 +373,29 @@ func Analyze(compose string, env map[string]string, stackDir string, strict bool
 			return nil, fmt.Errorf("service %s: %v", name, err)
 		}
 	}
+	// Nested bind mounts are refused when the ancestor is writable: the
+	// app could replace the descendant folder with a symlink to / inside
+	// the ancestor mount, and Docker would then mount the host root at
+	// the next start — including an autonomous restart-policy start no
+	// revalidation sees. Read-only ancestors cannot plant the symlink,
+	// and a broad ancestor ("/srv/strata", a volume root…) is already
+	// behind an explicit approval naming that reach.
+	mounts := append(slices.Clone(g.Folders), g.HostPaths...)
+	for _, a := range mounts {
+		if a.ReadOnly {
+			continue
+		}
+		ancestor := Resolve(a.Source, stackDir)
+		if BroadMount(ancestor, stackDir) {
+			continue
+		}
+		for _, b := range mounts {
+			descendant := Resolve(b.Source, stackDir)
+			if descendant != ancestor && strings.HasPrefix(descendant, ancestor+"/") {
+				return nil, fmt.Errorf("nested bind mounts %s and %s are not allowed: keep one mount per folder tree", a.Source, b.Source)
+			}
+		}
+	}
 	g.DockerSocket = false
 	for _, m := range g.HostPaths {
 		s := filepath.Clean(m.Source)

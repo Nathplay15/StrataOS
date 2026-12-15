@@ -420,18 +420,21 @@ func checkDefineDoc(doc string) (string, error) {
 		}
 	}
 	for _, q := range root.children("") {
-		if !strings.HasPrefix(q.name, "qemu:") {
+		if q.ns != "" && !q.isQEMU() && q.name != "metadata" {
+			return "", fmt.Errorf("%s is not allowed in a cluster definition", q.name)
+		}
+		if !q.isQEMU() {
 			continue
 		}
-		if q.name != "qemu:commandline" {
+		if q.local() != "commandline" {
 			return "", fmt.Errorf("%s is not allowed in a cluster definition", q.name)
 		}
 		for _, a := range q.children("") {
 			v := a.attr("value")
 			switch {
-			case a.name == "qemu:arg" && strings.HasPrefix(v, "-cpu ") && !strings.ContainsAny(strings.TrimPrefix(v, "-cpu "), " /"):
-			case a.name == "qemu:arg" && strings.HasPrefix(v, "-device isa-applesmc,osk="):
-			case a.name == "qemu:arg" && v == "-smbios type=2":
+			case a.isQEMU() && a.local() == "arg" && strings.HasPrefix(v, "-cpu ") && !strings.ContainsAny(strings.TrimPrefix(v, "-cpu "), " /"):
+			case a.isQEMU() && a.local() == "arg" && strings.HasPrefix(v, "-device isa-applesmc,osk="):
+			case a.isQEMU() && a.local() == "arg" && v == "-smbios type=2":
 			default:
 				return "", fmt.Errorf("qemu command line %q is not allowed in a cluster definition", v)
 			}
@@ -442,13 +445,17 @@ func checkDefineDoc(doc string) (string, error) {
 		return "", fmt.Errorf("domain without devices")
 	}
 	for _, d := range devs.children("") {
+		if d.ns != "" {
+			return "", fmt.Errorf("%s is not allowed in a cluster definition", d.name)
+		}
 		switch d.name {
 		case "disk":
 			src := d.child("source")
 			switch d.attr("type") {
 			case "file":
-				if src != nil && strings.HasPrefix(filepath.Clean(src.attr("file")), "/dev/") {
-					return "", fmt.Errorf("host block device disk %q is not allowed in a cluster definition", src.attr("file"))
+				if src != nil && src.attr("file") != "" &&
+					!strings.HasPrefix(filepath.Clean(src.attr("file")), "/srv/strata/") {
+					return "", fmt.Errorf("disk file %q is outside the volumes, refusing the definition", src.attr("file"))
 				}
 			case "network":
 				if src == nil || src.attr("protocol") != "rbd" {
@@ -462,7 +469,8 @@ func checkDefineDoc(doc string) (string, error) {
 			}
 			for bs := d.child("backingStore"); bs != nil; bs = bs.child("backingStore") {
 				if bsrc := bs.child("source"); bsrc != nil &&
-					(bsrc.attr("dev") != "" || strings.HasPrefix(filepath.Clean(bsrc.attr("file")), "/dev/")) {
+					(bsrc.attr("dev") != "" || (bsrc.attr("file") != "" &&
+						!strings.HasPrefix(filepath.Clean(bsrc.attr("file")), "/srv/strata/"))) {
 					return "", fmt.Errorf("host block device backing store is not allowed in a cluster definition")
 				}
 			}
@@ -506,7 +514,7 @@ func checkDefineDoc(doc string) (string, error) {
 				src.delAttr("path")
 			}
 		default:
-			if strings.HasPrefix(d.name, "qemu:") {
+			if d.ns != "" || d.isQEMU() {
 				return "", fmt.Errorf("%s is not allowed in a cluster definition", d.name)
 			}
 		}

@@ -130,6 +130,20 @@ func (s *Server) dockerRoutes() {
 		s.audit(r, "docker", fmt.Sprintf("Container %s: %s", shortName(id), action))
 		ctx, cancel := context.WithTimeout(r.Context(), 90*time.Second)
 		defer cancel()
+		if action == "start" || action == "restart" {
+			var inspect struct {
+				Config struct {
+					Labels map[string]string `json:"Labels"`
+				} `json:"Config"`
+			}
+			if err := s.docker.Call(ctx, "GET", "/containers/"+url.PathEscape(id)+"/json", nil, nil, &inspect); err == nil {
+				if stack := inspect.Config.Labels["com.docker.compose.project"]; stack != "" {
+					if err := s.revalidateCommunityStack(ctx, stack); err != nil {
+						return nil, err
+					}
+				}
+			}
+		}
 		return nil, s.docker.Call(ctx, "POST", "/containers/"+url.PathEscape(id)+"/"+action, nil, nil, nil)
 	})
 	s.admin("DELETE /api/docker/containers/{id}", func(r *http.Request) (any, error) {
@@ -351,10 +365,10 @@ func (s *Server) dockerRoutes() {
 		}
 		s.audit(r, "docker", fmt.Sprintf("Stack %s: %s", name, action))
 		return s.jobs.Start("stack", fmt.Sprintf("Stack %s: %s", name, action), userOf(r), func(ctx context.Context, j *jobs.Job) error {
-			// up/update (re)create containers from the compose file as it
-			// stands now: a community app must not have widened it since
-			// its approval. stop/start/restart/pull create nothing.
-			if action == "up" || action == "update" {
+			// up/update (re)create containers, start/restart remount their
+			// bind mounts: a community app must not have widened its compose
+			// file or swapped a mounted folder for a symlink since approval.
+			if action == "up" || action == "update" || action == "start" || action == "restart" {
 				if err := s.revalidateCommunityStack(ctx, name); err != nil {
 					return err
 				}

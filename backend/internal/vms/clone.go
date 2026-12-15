@@ -117,7 +117,7 @@ func rewriteClone(doc string, o cloneOpts) (string, error) {
 		}
 	}
 	// qemu:commandline lives at domain level in real dumpxml output.
-	root.remove(func(c *node) bool { return strings.HasPrefix(c.name, "qemu:") })
+	root.remove(func(c *node) bool { return c.isQEMU() || (c.ns != "" && c.name != "metadata") })
 	devs := root.child("devices")
 	if devs == nil {
 		return "", fmt.Errorf("domain without devices")
@@ -216,7 +216,7 @@ func rewriteClone(doc string, o cloneOpts) (string, error) {
 		case c.name == "filesystem", c.name == "redirdev", c.name == "smartcard",
 			c.name == "shmem", c.name == "lease":
 			return true
-		case strings.HasPrefix(c.name, "qemu:"):
+		case c.ns != "" || c.isQEMU():
 			return true
 		case c.name == "hostdev":
 			return c.attr("type") != "usb" || !o.KeepUSB

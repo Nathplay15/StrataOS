@@ -13,7 +13,8 @@ func TestRewriteCloneWhitelist(t *testing.T) {
 	doc := `<domain type='kvm'>
   <name>evil</name>
   <uuid>11111111-2222-3333-4444-555555555555</uuid>
-  <qemu:commandline><qemu:arg value='-device'/><qemu:arg value='vfio-pci,host=01:00.0'/></qemu:commandline>
+  <x:commandline xmlns:x='http://libvirt.org/schemas/domain/qemu/1.0'><x:arg value='-device vfio-pci,host=01:00.0'/></x:commandline>
+  <commandline xmlns='http://libvirt.org/schemas/domain/qemu/1.0'><arg value='-drive file=/dev/sda'/></commandline>
   <devices>
     <disk type='file' device='disk'>
       <driver name='qemu' type='qcow2'/>
@@ -49,7 +50,7 @@ func TestRewriteCloneWhitelist(t *testing.T) {
 	for _, bad := range []string{
 		`type="dir"`, `type="volume"`, `type="nvme"`, "/etc", "shadow.iso", "/dev/sr0",
 		`type="hostdev"`, "0.0.0.0", "passwd", "5900", "evdev", "/dev/input",
-		"/dev/ttyS0", "egd", "redirdev", "192.168.1.10", "qemu:commandline", "vfio",
+		"/dev/ttyS0", "egd", "redirdev", "192.168.1.10", "commandline", "vfio", "/dev/sda",
 	} {
 		if strings.Contains(out, bad) {
 			t.Errorf("untrusted %q kept in\n%s", bad, out)
