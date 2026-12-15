@@ -125,36 +125,11 @@ func (s *Server) readOnlyReason(t target) string {
 }
 
 // quotaRoom returns how many more bytes user may store at abs (-1: no limit):
-// the share quota when it blocks writes, and the user's quota on the volume.
+// the blocking share quotas above it and the user's quota on the volume,
+// minus what the operations in flight already wrote there (quota_budget.go).
 // The daemon writes as root, which the kernel would let through.
 func (s *Server) quotaRoom(user string, admin bool, abs string) int64 {
-	if admin {
-		return -1
-	}
-	room := int64(-1)
-	lower := func(v int64) {
-		if v < 0 {
-			v = 0
-		}
-		if room < 0 || v < room {
-			room = v
-		}
-	}
-	if sh := s.shareOf(abs); sh != nil && sh.QuotaGB > 0 && sh.QuotaBlock {
-		lower(int64(sh.QuotaGB*1e9) - sh.Used)
-	}
-	best := ""
-	var q struct{ used, limit int64 }
-	for _, uq := range s.userQuotas(user) {
-		mp := filepath.Clean(uq.MountPoint)
-		if uq.Limit > 0 && (abs == mp || strings.HasPrefix(abs, mp+"/")) && len(mp) > len(best) {
-			best, q.used, q.limit = mp, uq.Used, uq.Limit
-		}
-	}
-	if best != "" {
-		lower(q.limit - q.used)
-	}
-	return room
+	return (&quotaBudget{s: s, cons: s.quotaConstraints(user, admin, abs)}).remaining()
 }
 
 // copyMeta gives the new file the owner, mode, ACL and extended attributes
@@ -228,7 +203,14 @@ func (s *Server) saveFile(t target, src io.Reader, o saveOpts) (savedFile, error
 	if pi, err := rt.Stat(path.Dir(t.rel)); err != nil || !pi.IsDir() {
 		return savedFile{}, notFound("folder not found")
 	}
-	room := s.quotaRoom(o.user, o.admin, t.abs)
+	var oldSize int64
+	if oldInfo != nil {
+		oldSize = oldInfo.Size()
+	}
+	// Counted while it flows: only the growth over the replaced file must
+	// fit the quotas, and the copy stops there instead of after it.
+	budget := s.newQuotaBudget(o.user, o.admin, t.abs, oldSize)
+	defer budget.finish(0)
 
 	rnd := make([]byte, 6)
 	_, _ = rand.Read(rnd)
@@ -262,16 +244,9 @@ func (s *Server) saveFile(t target, src io.Reader, o saveOpts) (savedFile, error
 			_ = f.Chown(uid, gid)
 		}
 	}
-	n, err := io.Copy(f, src)
+	n, err := io.Copy(budget.writer(f), src)
 	if err != nil {
 		return savedFile{}, err
-	}
-	var oldSize int64
-	if oldInfo != nil {
-		oldSize = oldInfo.Size()
-	}
-	if room >= 0 && n-oldSize > room {
-		return savedFile{}, &Error{Status: http.StatusInsufficientStorage, Msg: "quota exceeded"}
 	}
 	if err := f.Sync(); err != nil {
 		return savedFile{}, err
@@ -290,6 +265,7 @@ func (s *Server) saveFile(t target, src io.Reader, o saveOpts) (savedFile, error
 		_ = rt.Remove(tmp)
 		return savedFile{}, err
 	}
+	budget.finish(n - oldSize)
 	fi, err := rt.Lstat(t.rel)
 	if err != nil {
 		return savedFile{}, err

@@ -53,11 +53,11 @@ func TestUploadKeepNeverOverwrites(t *testing.T) {
 	rt, _ := os.OpenRoot(dir)
 	defer rt.Close()
 	// The same photo again: skipped.
-	if name, stored, err := uploadKeep(rt, "IMG_1.jpg", strings.NewReader("first photo")); err != nil || stored || name != "IMG_1.jpg" {
+	if name, stored, err := uploadKeep(rt, "IMG_1.jpg", strings.NewReader("first photo"), nil); err != nil || stored || name != "IMG_1.jpg" {
 		t.Fatalf("same file: %q %v %v", name, stored, err)
 	}
 	// Another photo with the same name: kept beside it.
-	if name, stored, err := uploadKeep(rt, "IMG_1.jpg", strings.NewReader("second photo")); err != nil || !stored || name != "IMG_1 (2).jpg" {
+	if name, stored, err := uploadKeep(rt, "IMG_1.jpg", strings.NewReader("second photo"), nil); err != nil || !stored || name != "IMG_1 (2).jpg" {
 		t.Fatalf("other file: %q %v %v", name, stored, err)
 	}
 	if b, _ := os.ReadFile(filepath.Join(dir, "IMG_1.jpg")); string(b) != "first photo" {
@@ -70,7 +70,7 @@ func TestUploadKeepNeverOverwrites(t *testing.T) {
 	victim := filepath.Join(t.TempDir(), "victim")
 	os.WriteFile(victim, []byte("keep"), 0o644)
 	os.Symlink(victim, filepath.Join(dir, "IMG_2.jpg"))
-	if name, _, err := uploadKeep(rt, "IMG_2.jpg", strings.NewReader("x")); err != nil || name == "IMG_2.jpg" {
+	if name, _, err := uploadKeep(rt, "IMG_2.jpg", strings.NewReader("x"), nil); err != nil || name == "IMG_2.jpg" {
 		t.Fatalf("link: %q %v", name, err)
 	}
 	if b, _ := os.ReadFile(victim); string(b) != "keep" {

@@ -104,8 +104,9 @@ func searchTargetN(ctx context.Context, t target, q string, out *[]fileEntry, vi
 // allow is the reader's ACL predicate on the source absolute paths
 // (srcAbs is rel's): what it closes — a nested "none" share, another
 // account's recycle bin — is skipped and counted, never copied through
-// the parent folder.
-func copyTree(ctx context.Context, src, dst *os.Root, rel, dstRel, srcAbs string, allow func(string) bool, owner func(rel string)) (skipped int, err error) {
+// the parent folder. The writes count against budget (nil: no quota), so a
+// copy stops at the destination's quota instead of filling past it.
+func copyTree(ctx context.Context, src, dst *os.Root, rel, dstRel, srcAbs string, allow func(string) bool, owner func(rel string), budget *quotaBudget) (skipped int, err error) {
 	err = fs.WalkDir(src.FS(), rel, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -143,7 +144,7 @@ func copyTree(ctx context.Context, src, dst *os.Root, rel, dstRel, srcAbs string
 				in.Close()
 				return err
 			}
-			_, err = io.Copy(out, ctxReader{ctx, in})
+			_, err = io.Copy(budget.writer(out), ctxReader{ctx, in})
 			in.Close()
 			if cerr := out.Close(); err == nil {
 				err = cerr
@@ -263,9 +264,18 @@ func (s *Server) fileMoreRoutes() {
 				moved := false
 				if req.Move && t.root == dst.root {
 					// Same root: a rename, unless it crosses file systems.
+					// Entering a quota share must still fit (renameQuota).
+					size := treeSize(srt, t.rel)
+					dstQ, srcQ, qerr := s.renameQuota(user, admin, t.abs, filepath.Join(dst.abs, name), size)
+					if qerr != nil {
+						srt.Close()
+						return qerr
+					}
 					err = srt.Rename(t.rel, to)
 					if err == nil {
 						moved = true
+						s.shareUsedDelta(dstQ, size)
+						s.shareUsedDelta(srcQ, -size)
 					} else if !errors.Is(err, syscall.EXDEV) {
 						srt.Close()
 						return fmt.Errorf("%s: %w", path.Base(t.rel), err)
@@ -273,12 +283,29 @@ func (s *Server) fileMoreRoutes() {
 				}
 				if !moved {
 					j.Logf("%s → %s", t.abs, filepath.Join(dst.abs, name))
-					skipped, err := copyTree(ctx, srt, drt, t.rel, to, t.abs, s.aclAllowFor(user, admin), owner)
+					// The destination quotas count while the copy flows. A
+					// move whose source already sits under every destination
+					// quota only relocates bytes: they are credited back.
+					budget := s.newQuotaBudget(user, admin, dst.abs, 0)
+					if req.Move && len(budget.cons) > 0 {
+						inside := true
+						for _, c := range budget.cons {
+							if t.abs != c.path && !strings.HasPrefix(t.abs, c.path+"/") {
+								inside = false
+							}
+						}
+						if inside {
+							budget.credit = treeSize(srt, t.rel)
+						}
+					}
+					skipped, err := copyTree(ctx, srt, drt, t.rel, to, t.abs, s.aclAllowFor(user, admin), owner, budget)
 					if err != nil {
+						budget.finish(0) // the partial copy is removed below
 						srt.Close()
 						_ = drt.RemoveAll(to)
 						return fmt.Errorf("%s: %w", path.Base(t.rel), err)
 					}
+					budget.finish(budget.written)
 					if skipped > 0 {
 						j.Logf("%d item(s) skipped: a closed sub-share or another user's recycle bin is not copied", skipped)
 					}
@@ -287,6 +314,9 @@ func (s *Server) fileMoreRoutes() {
 							srt.Close()
 							return err
 						}
+						// The source shares lose what the destination gained
+						// (skipped or linked entries are left to the scan).
+						s.shareUsedDeltaAt(t.abs, -budget.written)
 					}
 				}
 				srt.Close()

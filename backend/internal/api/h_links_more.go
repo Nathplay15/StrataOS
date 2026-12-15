@@ -281,7 +281,11 @@ func (s *Server) linkUpload(w http.ResponseWriter, r *http.Request) {
 	var names []string
 	var log []store.LinkUpload
 	var received int64
-	room := s.quotaRoom(l.Owner, admin, t.abs)
+	// The owner's quotas count while the files flow, reservations of the
+	// other uploads in flight included; what was kept is folded into the
+	// shares' measured usage when this upload ends, however it ends.
+	qbudget := s.newQuotaBudget(l.Owner, admin, t.abs, 0)
+	defer func() { qbudget.finish(received) }()
 	fail := func(err error) {
 		if len(log) > 0 {
 			s.linkReceived(&l, t.abs, guest, log, received)
@@ -339,11 +343,13 @@ func (s *Server) linkUpload(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		budget, err := gate.UploadBudget(l.MaxFileBytes, l.MaxTotal, l.Received+received, freeSpace(t.abs))
-		if err == nil && room >= 0 {
-			if room-received <= 0 {
-				err = errors.New("the quota of the link's owner is full")
+		if err == nil {
+			if room := qbudget.remaining(); room >= 0 {
+				if room <= 0 {
+					err = errors.New("the quota of the link's owner is full")
+				}
+				budget = min(budget, room)
 			}
-			budget = min(budget, room-received)
 		}
 		if err != nil {
 			fail(&Error{Status: http.StatusRequestEntityTooLarge, Msg: err.Error()})
@@ -356,7 +362,7 @@ func (s *Server) linkUpload(w http.ResponseWriter, r *http.Request) {
 			fail(errUploadRefused)
 			return
 		}
-		n, err := io.Copy(f, io.LimitReader(part, budget+1))
+		n, err := io.Copy(qbudget.writer(f), io.LimitReader(part, budget+1))
 		f.Close()
 		if err == nil && n > budget {
 			err = &Error{Status: http.StatusRequestEntityTooLarge, Msg: gate.ErrFileTooBig.Error()}

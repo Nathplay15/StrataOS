@@ -532,9 +532,18 @@ func (s *Server) fileRoutes() {
 		if _, err := rt.Lstat(to.rel); err == nil {
 			return nil, badRequest("destination already exists")
 		}
+		// Renaming into a quota share the file is not already in must fit:
+		// no bytes flow, but the share gains the whole tree at once.
+		size := treeSize(rt, from.rel)
+		dstQ, srcQ, err := s.renameQuota(userOf(r), isAdmin(r), from.abs, to.abs, size)
+		if err != nil {
+			return nil, err
+		}
 		if err := rt.Rename(from.rel, to.rel); err != nil {
 			return nil, badErr(err)
 		}
+		s.shareUsedDelta(dstQ, size)
+		s.shareUsedDelta(srcQ, -size)
 		return nil, nil
 	})
 
@@ -626,35 +635,51 @@ func (s *Server) fileRoutes() {
 				writeErr(w, badErr(err))
 				return
 			}
+			// The quotas holding the final path count while the file flows:
+			// a nested share may carry its own, under its parent's.
+			finalAbs := filepath.Join(t.root, filepath.FromSlash(rel))
 			if keep {
 				// Automatic uploads (phone photos): never overwrite; the same
 				// file again is skipped, another one with that name is renamed.
-				final, stored, err := uploadKeep(rt, rel, part)
+				budget := s.newQuotaBudget(userOf(r), isAdmin(r), finalAbs, 0)
+				final, stored, err := uploadKeep(rt, rel, part, budget)
 				if err != nil {
+					budget.finish(0)
 					writeErr(w, err)
 					return
 				}
 				if !stored {
+					budget.finish(0)
 					skipped++
 					continue
 				}
+				budget.finish(budget.written)
 				s.chownForUser(r, rt, final)
 				done = append(done, filepath.Join(t.root, filepath.FromSlash(final)))
 				n++
 				continue
 			}
+			// Replacing a file: only the growth over it must fit.
+			var credit int64
+			if fi, err := rt.Lstat(rel); err == nil && fi.Mode().IsRegular() {
+				credit = fi.Size()
+			}
+			budget := s.newQuotaBudget(userOf(r), isAdmin(r), finalAbs, credit)
 			f, err := rt.OpenFile(rel, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o664)
 			if err != nil {
+				budget.finish(0)
 				writeErr(w, badErr(err))
 				return
 			}
-			_, err = io.Copy(f, part)
+			_, err = io.Copy(budget.writer(f), part)
 			f.Close()
 			if err != nil {
 				_ = rt.Remove(rel)
+				budget.finish(-credit) // the replaced file is gone too
 				writeErr(w, err)
 				return
 			}
+			budget.finish(budget.written - credit)
 			s.chownForUser(r, rt, rel)
 			done = append(done, filepath.Join(t.root, filepath.FromSlash(rel)))
 			n++
@@ -781,8 +806,9 @@ func firstErr(errs ...error) error {
 // uploadKeep stores an uploaded file at rel without ever replacing a file:
 // written to a new temporary file, then linked under rel, or "name (2).ext"…
 // when rel exists with other content. A file identical to rel is dropped
-// (stored false). Returns the name used.
-func uploadKeep(rt *os.Root, rel string, src io.Reader) (string, bool, error) {
+// (stored false). Returns the name used. The writes count against budget
+// (nil: no quota), even for a duplicate, whose size is known only hashed.
+func uploadKeep(rt *os.Root, rel string, src io.Reader, budget *quotaBudget) (string, bool, error) {
 	dir, base := path.Split(rel)
 	tmp := path.Join(dir, "."+base+".upload-"+newLinkID()[:8])
 	f, err := rt.OpenFile(tmp, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o664)
@@ -790,7 +816,7 @@ func uploadKeep(rt *os.Root, rel string, src io.Reader) (string, bool, error) {
 		return "", false, badErr(err)
 	}
 	h := sha256.New()
-	size, err := io.Copy(io.MultiWriter(f, h), src)
+	size, err := io.Copy(io.MultiWriter(budget.writer(f), h), src)
 	if cerr := f.Close(); err == nil {
 		err = cerr
 	}
