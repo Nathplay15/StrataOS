@@ -1675,6 +1675,8 @@ export const serverTexts: [string, string][] = [
   ["Déplacement de {0} élément(s)", "Move {0} item(s)"],
   ["{0} vers {1}", "{0} to {1}"],
   ["{0} élément(s) supprimé(s), dont {1} dans la corbeille", "Deleted {0} item(s), {1} to the recycle bin"],
+  ["{0} élément(s) ignoré(s) : un sous-partage fermé ou la corbeille d'un autre utilisateur n'est pas archivé", "{0} item(s) skipped: a closed sub-share or another user's recycle bin is not archived"],
+  ["{0} élément(s) ignoré(s) : un sous-partage fermé ou la corbeille d'un autre utilisateur n'est pas copié", "{0} item(s) skipped: a closed sub-share or another user's recycle bin is not copied"],
   ["cherchez au moins 2 caractères", "search for at least 2 characters"],
   ["rien à copier", "nothing to copy"],
   ["un dossier ne peut pas être copié dans lui-même", "a folder cannot be copied into itself"],
