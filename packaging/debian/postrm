@@ -1,8 +1,18 @@
 #!/bin/sh
 set -e
 if [ "$1" = "purge" ]; then
-  # Configuration only: data volumes under /srv/strata are never touched.
-  rm -rf /var/lib/strata
+  # /var/lib/strata is the NAS itself, not package configuration: accounts
+  # (password hashes, second factors, passkeys), shares and settings
+  # (state.json), TLS keys, app stacks, container configs, tokens. Deleting
+  # it on purge would orphan the data volumes under /srv/strata, which are
+  # never touched: the files would stay, but nobody could sign in to reach
+  # them, and a reinstall would start from an empty NAS. So purge keeps it,
+  # exactly like remove, and a reinstall picks everything up where it left
+  # off. Erasing it for good stays an explicit, manual act:
+  if [ -d /var/lib/strata ]; then
+    echo "StrataOS settings and accounts kept in /var/lib/strata: reinstalling picks them up."
+    echo "To erase them for good: sudo rm -rf /var/lib/strata"
+  fi
 fi
 if [ "$1" = "remove" ] || [ "$1" = "purge" ]; then
   # Ordered VM shutdown unit, written by the daemon when virtualisation is installed.
