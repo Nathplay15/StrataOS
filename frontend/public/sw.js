@@ -197,6 +197,7 @@ self.addEventListener("sync", (e) => {
 });
 // The page asks for an immediate run ("Send new photos now" with a folder handle).
 self.addEventListener("message", (e) => {
+  if (e.origin && e.origin !== self.location.origin) return;
   const d = e.data || {};
   if (d.type === "upload-now") {
     e.waitUntil(uploadNewPhotos().then((r) => { if (e.source) e.source.postMessage({ type: "upload-done", sent: r.sent, failed: r.failed }); }));

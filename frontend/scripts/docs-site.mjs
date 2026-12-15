@@ -64,7 +64,12 @@ const exists = (p) => fs.existsSync(path.join(ROOT, p));
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const fmt = (s, ...a) => s.replace(/\{(\d)\}/g, (_, i) => a[i]);
 const slugify = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "section";
-const plain = (html) => html.replace(/<a class="anchor"[^>]*>.*?<\/a>/g, "").replace(/<\/?(p|li|h\d|t[rdh]|pre|div|[uo]l|br|figure|table|blockquote|section)\b[^>]*>/g, " ").replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+const plain = (html) => {
+  let text = html.replace(/<a class="anchor"[^>]*>.*?<\/a>/g, "");
+  let prev;
+  do { prev = text; text = text.replace(/<[^>]+>/g, " "); } while (text !== prev);
+  return text.replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+};
 const rel = (from, to) => path.posix.relative(path.posix.dirname(from), to) || path.posix.basename(to);
 
 // Splits a Markdown file into its "# title", the text before the first
