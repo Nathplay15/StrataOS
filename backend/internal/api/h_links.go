@@ -75,6 +75,33 @@ func (s *Server) linkToken(l *store.ShareLink) string {
 
 func linkCookie(id string) string { return "strata_link_" + id }
 
+// A counted download issues a one-hour grant cookie for that file: the
+// resumed ranges of the same download are not counted again, but a
+// first request starting at byte 1 (or an inline preview) cannot dodge
+// the limit — without a grant, every download request counts.
+func (s *Server) downloadGrant(l *store.ShareLink, file string, exp time.Time) string {
+	m := hmac.New(sha256.New, s.linkSecret())
+	fmt.Fprintf(m, "download|%s|%s|%s|%d", l.ID, l.PasswordHash, file, exp.Unix())
+	return fmt.Sprintf("%d.%s", exp.Unix(), hex.EncodeToString(m.Sum(nil)))
+}
+
+func (s *Server) hasDownloadGrant(r *http.Request, l *store.ShareLink, file string) bool {
+	c, err := r.Cookie(linkCookie(l.ID) + "_dl")
+	if err != nil {
+		return false
+	}
+	unix, _, ok := strings.Cut(c.Value, ".")
+	if !ok {
+		return false
+	}
+	var exp int64
+	if _, err := fmt.Sscan(unix, &exp); err != nil || time.Now().Unix() > exp {
+		return false
+	}
+	want := s.downloadGrant(l, file, time.Unix(exp, 0))
+	return hmac.Equal([]byte(c.Value), []byte(want))
+}
+
 // linkView is what the owner sees (never the password hash).
 type linkView struct {
 	*store.ShareLink
@@ -435,7 +462,7 @@ func (s *Server) linkRoutes() {
 			return
 		}
 		ip := clientIP(r)
-		if !s.limiter.attempt(ip) {
+		if !s.limiter.attempt(limitKey("share-link", ip, l.ID)) {
 			writeErr(w, &Error{Status: http.StatusTooManyRequests, Msg: "too many attempts, try again later"})
 			return
 		}
@@ -444,7 +471,7 @@ func (s *Server) linkRoutes() {
 			writeErr(w, &Error{Status: http.StatusUnauthorized, Msg: "wrong password"})
 			return
 		}
-		s.limiter.reset(ip)
+		s.limiter.reset(limitKey("share-link", ip, l.ID))
 		http.SetCookie(w, &http.Cookie{Name: linkCookie(l.ID), Value: s.linkToken(&l), Path: "/api/s/" + l.ID, HttpOnly: true, Secure: cookieSecure(r), SameSite: http.SameSiteLaxMode, MaxAge: 7 * 86400})
 		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 	})
@@ -549,13 +576,21 @@ func (s *Server) linkRoutes() {
 			writeErr(w, err)
 			return
 		}
-		// Previews and resumed parts are not downloads; a download is
-		// counted before it starts so the limit holds.
-		if r.URL.Query().Get("inline") != "1" && firstRange(r) {
+		// A download is counted before it starts so the limit holds,
+		// inline previews included; resumed ranges carrying the grant
+		// cookie of a counted download are not counted again.
+		if l.MaxDownloads > 0 && !s.hasDownloadGrant(r, &l, r.URL.Query().Get("path")) {
 			if err := s.reserveDownload(l.ID); err != nil {
 				writeErr(w, err)
 				return
 			}
+			exp := time.Now().Add(time.Hour)
+			http.SetCookie(w, &http.Cookie{Name: linkCookie(l.ID) + "_dl",
+				Value: s.downloadGrant(&l, r.URL.Query().Get("path"), exp),
+				Path:  "/api/s/" + l.ID, HttpOnly: true, Secure: cookieSecure(r),
+				SameSite: http.SameSiteLaxMode, MaxAge: 3600})
+		} else if l.MaxDownloads == 0 && r.URL.Query().Get("inline") != "1" && firstRange(r) {
+			_ = s.reserveDownload(l.ID) // statistics only, no limit to hold
 		}
 		s.serveTarget(w, r, t, s.aclAllowFor(l.Owner, admin), nil)
 	})))

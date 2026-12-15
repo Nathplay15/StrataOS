@@ -71,7 +71,7 @@ func s3Grants(st *store.State, groups func(string) []string) map[string][]s3gw.G
 			}
 			perm := sharePerm(sh, u.Username, groups(u.Username))
 			read, _ := s3gw.Perm(perm)
-			write := sh.Writable(perm) // read-only over quota or frozen
+			write := sh.Writable(perm) && !slices.Contains(st.Ransom.Blocked, u.Username) // read-only over quota, frozen or ransomware-blocked
 			if !read {
 				continue
 			}

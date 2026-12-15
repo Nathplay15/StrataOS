@@ -120,7 +120,7 @@ func setPendingCookie(w http.ResponseWriter, r *http.Request, value string, ttl 
 // the login history: password, twofactor, key or a provider name.
 func (s *Server) startSession(w http.ResponseWriter, r *http.Request, u store.User, remember bool, mfa, how, method string) {
 	ip := clientIP(r)
-	s.limiter.reset(ip)
+	s.limiter.reset(limitKey("login", ip, u.Username))
 	ttl := s.sessionTTL()
 	if remember {
 		ttl = 30 * 24 * time.Hour
@@ -319,10 +319,6 @@ func (s *Server) secondFactorRoutes() {
 	s.mux.Handle("POST /api/login/2fa", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, maxAuthBody)
 		ip := clientIP(r)
-		if !s.limiter.attempt(ip) {
-			writeErr(w, &Error{Status: http.StatusTooManyRequests, Msg: "too many failed attempts, try again in a few minutes"})
-			return
-		}
 		var req struct {
 			Code string `json:"code"`
 		}
@@ -333,6 +329,10 @@ func (s *Server) secondFactorRoutes() {
 		pl, k, ok := pending2FA.get(r, time.Now())
 		if !ok {
 			writeErr(w, &Error{Status: http.StatusUnauthorized, Msg: "this sign-in has expired, start again"})
+			return
+		}
+		if !s.limiter.attempt(limitKey("login-2fa", ip, pl.user)) {
+			writeErr(w, &Error{Status: http.StatusTooManyRequests, Msg: "too many failed attempts, try again in a few minutes"})
 			return
 		}
 		u, ok := s.pendingUser(pl)
@@ -388,10 +388,6 @@ func (s *Server) secondFactorRoutes() {
 	s.mux.Handle("POST /api/login/key/finish", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, maxAuthBody)
 		ip := clientIP(r)
-		if !s.limiter.attempt(ip) {
-			writeErr(w, &Error{Status: http.StatusTooManyRequests, Msg: "too many failed attempts, try again in a few minutes"})
-			return
-		}
 		var req struct {
 			Flow       string          `json:"flow"`
 			Credential json.RawMessage `json:"credential"`
@@ -401,6 +397,10 @@ func (s *Server) secondFactorRoutes() {
 			return
 		}
 		pl, k, ok := pending2FA.get(r, time.Now())
+		if ok && !s.limiter.attempt(limitKey("login-key", ip, pl.user)) {
+			writeErr(w, &Error{Status: http.StatusTooManyRequests, Msg: "too many failed attempts, try again in a few minutes"})
+			return
+		}
 		fl := pendingPasskeys.take(req.Flow, "2fa", time.Now())
 		if !ok || fl == nil || fl.user != pl.user {
 			writeErr(w, errPasskeyExpired)
@@ -463,13 +463,13 @@ func (s *Server) secondFactorRoutes() {
 			name = "Security key"
 		}
 		me, ip := userOf(r), clientIP(r)
-		if !s.limiter.attempt(ip) {
+		if !s.limiter.attempt(limitKey("confirm", ip, me)) {
 			return nil, &Error{Status: http.StatusTooManyRequests, Msg: "too many failed attempts, try again in a few minutes"}
 		}
 		if !s.confirmIdentity(r, me, req.Password) {
 			return nil, badRequest("incorrect password")
 		}
-		s.limiter.reset(ip)
+		s.limiter.reset(limitKey("confirm", ip, me))
 		var u store.User
 		err = s.store.Update(func(st *store.State) error {
 			x := st.User(me)
@@ -587,13 +587,13 @@ func (s *Server) secondFactorRoutes() {
 			return nil, err
 		}
 		me, ip := userOf(r), clientIP(r)
-		if !s.limiter.attempt(ip) {
+		if !s.limiter.attempt(limitKey("confirm", ip, me)) {
 			return nil, &Error{Status: http.StatusTooManyRequests, Msg: "too many failed attempts, try again in a few minutes"}
 		}
 		if !s.confirmIdentity(r, me, req.Password) {
 			return nil, badRequest("incorrect password")
 		}
-		s.limiter.reset(ip)
+		s.limiter.reset(limitKey("confirm", ip, me))
 		codes, hashes, err := userRecoveryCodes()
 		if err != nil {
 			return nil, err

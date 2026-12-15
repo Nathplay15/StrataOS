@@ -130,6 +130,21 @@ func (s *Server) ransomObserve(user, ip, share, target string) {
 	}
 }
 
+// ransomWriteBlocked refuses state-changing requests of a blocked
+// account on every channel (web session, device/API token), not only
+// SMB/DAV: reads stay possible, and an administrator can still reach
+// the unblock routes and log out.
+func (s *Server) ransomWriteBlocked(r *http.Request, user string) bool {
+	if r.Method == http.MethodGet || r.Method == http.MethodHead || r.Method == http.MethodOptions {
+		return false
+	}
+	switch r.URL.Path {
+	case "/api/logout", "/api/ransomware/unfreeze", "/api/ransomware/nfs-resume":
+		return false
+	}
+	return s.ransomBlocked(user)
+}
+
 func (s *Server) ransomBlocked(user string) bool {
 	var b bool
 	s.store.Read(func(st *store.State) { b = slices.Contains(st.Ransom.Blocked, user) })
@@ -213,6 +228,8 @@ func (s *Server) ransomAlert(user, ip, share, reason string) {
 		})
 		_ = s.applyShares()
 		closeSMBSessions(user) // sessions opened meanwhile
+		s.sessions.dropUser(user)
+		_ = s.applyS3()
 		// SFTP and FTP: lock the password and end the running sessions.
 		_, _ = sys.Run("usermod", "-L", "--", user)
 		_, _ = sys.Run("pkill", "-KILL", "-u", user)

@@ -140,6 +140,10 @@ func (s *Server) bearerAuth(w http.ResponseWriter, r *http.Request, next http.Ha
 	if !s.bearerGate(w, r, ss) {
 		return
 	}
+	if s.ransomWriteBlocked(r, ss.User) {
+		writeErr(w, &Error{Status: http.StatusForbidden, Msg: "your account is blocked by the ransomware protection: ask an administrator"})
+		return
+	}
 	if deviceDenied(r.URL.Path) {
 		writeErr(w, errDeviceDenied)
 		return
@@ -164,6 +168,10 @@ func (s *Server) apiTokenAuth(w http.ResponseWriter, r *http.Request, next http.
 	// Same two-factor gate as the web sessions: a bearer credential must not
 	// bypass the "second factor required for administrators" policy.
 	if !s.bearerGate(w, r, ss) {
+		return
+	}
+	if s.ransomWriteBlocked(r, ss.User) {
+		writeErr(w, &Error{Status: http.StatusForbidden, Msg: "your account is blocked by the ransomware protection: ask an administrator"})
 		return
 	}
 	if !tokenAllows(ss, r, adminOnly) {
@@ -441,10 +449,6 @@ func (s *Server) mobileRoutes() {
 	s.mux.Handle("POST /api/mobile/pair", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, maxAuthBody)
 		ip := clientIP(r)
-		if !s.limiter.attempt(ip) {
-			writeErr(w, &Error{Status: http.StatusTooManyRequests, Msg: "too many failed attempts, try again in a few minutes"})
-			return
-		}
 		var req struct {
 			Username    string `json:"username"`
 			Password    string `json:"password"`
@@ -458,6 +462,10 @@ func (s *Server) mobileRoutes() {
 		}
 		if err := decode(r, &req); err != nil {
 			writeErr(w, err)
+			return
+		}
+		if !s.limiter.attempt(limitKey("mobile-pair", ip, req.Username)) {
+			writeErr(w, &Error{Status: http.StatusTooManyRequests, Msg: "too many failed attempts, try again in a few minutes"})
 			return
 		}
 		var u store.User
@@ -483,7 +491,7 @@ func (s *Server) mobileRoutes() {
 				return
 			}
 		}
-		s.limiter.reset(ip)
+		s.limiter.reset(limitKey("mobile-pair", ip, req.Username))
 		tok, d, err := s.addDeviceKind(u.Username, req.DeviceName, req.Model, req.App, req.Kind, req.OS, ip)
 		if err != nil {
 			writeErr(w, err)

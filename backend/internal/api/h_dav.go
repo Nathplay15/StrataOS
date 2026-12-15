@@ -106,7 +106,7 @@ func (s *Server) davAuth(w http.ResponseWriter, r *http.Request, cache *davAuthC
 		}
 	}
 	ip := clientIP(r)
-	if !s.limiter.attempt(ip) {
+	if !s.limiter.attempt(limitKey("dav", ip, login)) {
 		return deny(http.StatusTooManyRequests, "too many failed attempts, try again in a few minutes")
 	}
 	valid := false
@@ -124,11 +124,17 @@ func (s *Server) davAuth(w http.ResponseWriter, r *http.Request, cache *davAuthC
 		s.guardFail(ip, "WebDAV", login)
 		return deny(http.StatusUnauthorized, "invalid credentials")
 	}
-	if hasSecondFactor(&u) {
+	passkeyOnly := false
+	s.store.Read(func(st *store.State) {
+		if x := st.User(u.Username); x != nil {
+			passkeyOnly = passkeyOnlyBlocked(st, x, time.Now())
+		}
+	})
+	if hasSecondFactor(&u) || passkeyOnly {
 		// Basic authentication cannot carry the second factor.
 		return deny(http.StatusForbidden, "two-factor authentication is enabled for this account: WebDAV is not available")
 	}
-	s.limiter.reset(ip)
+	s.limiter.reset(limitKey("dav", ip, login))
 	cache.add(key, u.Username)
 	return u, true
 }

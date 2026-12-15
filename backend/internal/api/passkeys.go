@@ -387,7 +387,7 @@ func (s *Server) passkeyRoutes() {
 	s.mux.Handle("POST /api/login/passkey/finish", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, maxAuthBody)
 		ip := clientIP(r)
-		if !s.limiter.attempt(ip) {
+		if !s.limiter.attempt(limitKey("passkey", ip, "")) {
 			writeErr(w, &Error{Status: http.StatusTooManyRequests, Msg: "too many failed attempts, try again in a few minutes"})
 			return
 		}
@@ -418,7 +418,7 @@ func (s *Server) passkeyRoutes() {
 			writeErr(w, errPasskeyRefused)
 			return
 		}
-		s.limiter.reset(ip)
+		s.limiter.reset(limitKey("passkey", ip, ""))
 		ttl := s.sessionTTL()
 		if req.Remember {
 			ttl = 30 * 24 * time.Hour
@@ -464,13 +464,13 @@ func (s *Server) passkeyRoutes() {
 			return nil, err
 		}
 		me, ip := userOf(r), clientIP(r)
-		if !s.limiter.attempt(ip) {
+		if !s.limiter.attempt(limitKey("confirm", ip, me)) {
 			return nil, &Error{Status: http.StatusTooManyRequests, Msg: "too many failed attempts, try again in a few minutes"}
 		}
 		if !s.confirmPassword(r.Context(), me, req.Password) {
 			return nil, badRequest("incorrect password")
 		}
-		s.limiter.reset(ip)
+		s.limiter.reset(limitKey("confirm", ip, me))
 		var u store.User
 		err = s.store.Update(func(st *store.State) error {
 			x := st.User(me)

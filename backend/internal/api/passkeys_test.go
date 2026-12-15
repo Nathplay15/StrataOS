@@ -359,7 +359,7 @@ func TestPasskeyRoundTrip(t *testing.T) {
 		t.Fatalf("disabled user signed in: %d", code)
 	}
 	_ = s.store.Update(func(st *store.State) error { st.User("admin").Disabled = false; return nil })
-	s.limiter.reset("192.0.2.1")
+	s.limiter.reset(limitKey("passkey", "192.0.2.1", ""))
 	if code, _ := login(anon, "", false); code != 200 {
 		t.Fatalf("login after re-enabling: %d", code)
 	}
