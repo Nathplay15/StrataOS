@@ -165,8 +165,9 @@ func (s *Server) vmcHAPeerRoutes() {
 			return nil, err
 		}
 		c := s.clusterState()
-		if _, ok := cluster.Member(c, b.From); !ok || b.From == c.Self {
-			return nil, badRequest("unknown member")
+		sender, _ := clusterPeerSenderMember(r)
+		if b.From != sender.ID || b.From == c.Self {
+			return nil, badRequest("heartbeat sender does not match the member that sent it")
 		}
 		vmcHeard(b)
 		return s.vmcLocalBeat(c), nil
@@ -184,7 +185,19 @@ func (s *Server) vmcHAPeerRoutes() {
 		if err := vmcValidTable(req.Table); err != nil {
 			return nil, badErr(err)
 		}
-		return map[string]bool{"accepted": s.vmcStore(req.Table)}, nil
+		sender, _ := clusterPeerSenderMember(r)
+		// A proposal is the next version only: a member may not jump the
+		// table to an arbitrary version (a lagging member catches up
+		// through the heartbeat table fetch instead).
+		if req.Table.Version != s.vmcTable().Version+1 {
+			s.store.Log("warning", "vms", "", fmt.Sprintf("VM cluster table version %d from %s refused: not the next version", req.Table.Version, sender.Name))
+			return map[string]bool{"accepted": false}, nil
+		}
+		accepted := s.vmcStore(req.Table)
+		if accepted {
+			s.store.Log("info", "vms", "", fmt.Sprintf("VM cluster table version %d accepted from %s", req.Table.Version, sender.Name))
+		}
+		return map[string]bool{"accepted": accepted}, nil
 	})
 }
 

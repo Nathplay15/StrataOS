@@ -632,14 +632,7 @@ func (s *Server) vnetShareRoutes() {
 	s.fleetPeer("POST /api/fleet/peer/vnets/{id}/remove", "networks", true, func(r *http.Request, m store.FleetManager) (any, error) {
 		return nil, s.vnetRemoveReceived(r, fleetOrigin(m))
 	})
-	clusterOrigin := func(r *http.Request, from string) (string, string, error) {
-		c := s.clusterState()
-		i := slices.IndexFunc(c.Members, func(m store.ClusterMember) bool { return m.ID == from })
-		if i < 0 || from == c.Self {
-			return "", "", badRequest("unknown cluster member")
-		}
-		return "cluster:" + from, c.Members[i].Name, nil
-	}
+	clusterOrigin := s.clusterVNetOrigin
 	s.clusterPeer("POST /api/cluster/peer/vnets/{id}/key", true, func(r *http.Request) (any, error) {
 		var req struct {
 			From string `json:"from"`
@@ -678,6 +671,18 @@ func (s *Server) vnetShareRoutes() {
 		}
 		return nil, s.vnetRemoveReceived(r, key)
 	})
+}
+
+// clusterVNetOrigin binds the claimed sender of a shared-network call to
+// the authenticated TCP sender member.
+func (s *Server) clusterVNetOrigin(r *http.Request, from string) (string, string, error) {
+	c := s.clusterState()
+	sender, _ := clusterPeerSenderMember(r)
+	i := slices.IndexFunc(c.Members, func(m store.ClusterMember) bool { return m.ID == from })
+	if i < 0 || from == c.Self || from != sender.ID {
+		return "", "", badRequest("shared network sender does not match the member that sent it")
+	}
+	return "cluster:" + from, c.Members[i].Name, nil
 }
 
 // vnetOriginActive tells whether the NAS that sent a network still manages

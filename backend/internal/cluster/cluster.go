@@ -217,21 +217,27 @@ func ValidToken(t string) bool {
 // comparing parsed IPs and resolving DNS names (multi-homing, IPv6 forms).
 func SenderMember(ctx context.Context, sender string, ms []store.ClusterMember) (store.ClusterMember, bool) {
 	sip := net.ParseIP(sender)
+	if sip == nil {
+		return store.ClusterMember{}, false
+	}
+	// Addresses first: a member known by its cluster address matches
+	// without resolving its host name on every peer call (heartbeats).
 	for _, m := range ms {
 		for _, a := range []string{m.Host, m.Addr, m.PrivAddr} {
-			if a == "" {
-				continue
+			if ip := net.ParseIP(a); ip != nil && ip.Equal(sip) {
+				return m, true
 			}
-			if ip := net.ParseIP(a); ip != nil {
-				if sip != nil && ip.Equal(sip) {
-					return m, true
-				}
+		}
+	}
+	for _, m := range ms {
+		for _, a := range []string{m.Host, m.Addr, m.PrivAddr} {
+			if a == "" || net.ParseIP(a) != nil {
 				continue
 			}
 			rctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 			ips, err := net.DefaultResolver.LookupIP(rctx, "ip", a)
 			cancel()
-			if err == nil && sip != nil {
+			if err == nil {
 				for _, ip := range ips {
 					if ip.Equal(sip) {
 						return m, true

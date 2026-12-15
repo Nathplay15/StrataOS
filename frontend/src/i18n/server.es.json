@@ -4427,5 +4427,9 @@
  "Révocation de {0} : {1}": "Revocando {0}: {1}",
  "Clé de {0} révoquée": "Clave de {0} revocada",
  "le cache SSD doit être différent du disque de données": "La caché SSD debe ser distinta del dispositivo de datos",
- "les disques du volume sont introuvables, ils ne peuvent donc pas être effacés": "No se encontraron los dispositivos del volumen, por lo que no se pueden borrar"
+ "les disques du volume sont introuvables, ils ne peuvent donc pas être effacés": "No se encontraron los dispositivos del volumen, por lo que no se pueden borrar",
+ "l'ordre des membres ne peut pas être modifié par un envoi": "el orden de los miembros no puede cambiarse mediante un envío",
+ "cette modification de la liste des membres n'est pas autorisée pour l'expéditeur": "este cambio en la lista de miembros no está autorizado para el remitente",
+ "l'expéditeur du heartbeat ne correspond pas au membre qui l'a envoyé": "el remitente del heartbeat no coincide con el miembro que lo envió",
+ "l'expéditeur du réseau partagé ne correspond pas au membre qui l'a envoyé": "el remitente de la red compartida no coincide con el miembro que la envió"
 }

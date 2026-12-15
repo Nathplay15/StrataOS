@@ -12,6 +12,7 @@ import (
 	"crypto/tls"
 	"encoding/hex"
 	"fmt"
+	"log/slog"
 	"net"
 	"net/http"
 	"os"
@@ -190,11 +191,26 @@ func (s *Server) clusterCall(ctx context.Context, m store.ClusterMember, timeout
 	return cluster.PeerOf(c, m).Call(ctx, path, in, out)
 }
 
-// pushMembers sends the member list to every other member.
-func (s *Server) pushClusterMembers(ctx context.Context, c store.Cluster) []string {
+// pushClusterMembers sends the member list to every other member. With
+// cephProof (a role change by the Ceph orchestrator, setClusterRoles), the
+// push carries the FSID of the Ceph cluster this NAS orchestrates, and only
+// to receivers that hold a Ceph role in the list: the FSID is the proof
+// that the sender may change roles (see the peer/members handler), and a
+// member outside Ceph must not learn it from a membership push.
+func (s *Server) pushClusterMembers(ctx context.Context, c store.Cluster, cephProof ...bool) []string {
+	fsid := ""
+	if len(cephProof) > 0 && cephProof[0] {
+		if l := s.cephLocal(); l != nil {
+			fsid = l.FSID
+		}
+	}
 	var warn []string
 	for _, m := range cluster.Others(c) {
-		if err := s.clusterCall(ctx, m, 20*time.Second, "members", map[string]any{"members": c.Members}, nil); err != nil {
+		body := map[string]any{"members": c.Members}
+		if fsid != "" && len(m.Roles) > 0 {
+			body["cephFsid"] = fsid
+		}
+		if err := s.clusterCall(ctx, m, 20*time.Second, "members", body, nil); err != nil {
 			warn = append(warn, m.Name+": "+err.Error())
 		}
 	}
@@ -223,7 +239,7 @@ func (s *Server) setClusterRoles(ctx context.Context, id string, add, remove []s
 		c.Members = slices.Clone(st.Cluster.Members)
 		return nil
 	})
-	s.pushClusterMembers(ctx, c)
+	s.pushClusterMembers(ctx, c, true)
 }
 
 func (s *Server) clusterRoutes() {
@@ -532,8 +548,40 @@ func (s *Server) clusterRoutes() {
 	s.clusterPeerRoutes()
 }
 
+// clusterPeerSenderKey carries the authenticated sender member of a peer call
+// in the request context, so handlers that also receive a claimed identity
+// (a heartbeat or shared-network "from") can bind it to the TCP sender.
+type clusterPeerSenderKey struct{}
+
+func clusterPeerSenderMember(r *http.Request) (store.ClusterMember, bool) {
+	m, ok := r.Context().Value(clusterPeerSenderKey{}).(store.ClusterMember)
+	return m, ok
+}
+
+// clusterPeerSender authenticates the TCP sender of a peer call: the shared
+// token alone never authorizes a peer operation, the sender must be a known
+// member of the cluster and never this NAS itself. It returns the request
+// carrying the sender, or false after writing the refusal. Join is the only
+// peer route without it: the joining NAS is not a member yet and proves
+// itself with the one-time pairing code instead.
+func (s *Server) clusterPeerSender(w http.ResponseWriter, r *http.Request) (*http.Request, bool) {
+	senderIP, _, _ := net.SplitHostPort(r.RemoteAddr)
+	c := s.clusterState()
+	sender, known := cluster.SenderMember(r.Context(), senderIP, c.Members)
+	if !known || sender.ID == c.Self {
+		// No guardFail and no history entry: a member the list does not
+		// know yet heartbeats every few seconds until the addition
+		// reaches this NAS, and must not get its address blocked.
+		slog.Warn("peer call refused: sender is not a known member", "sender", senderIP, "path", r.URL.Path)
+		writeErr(w, &Error{Status: http.StatusForbidden, Msg: "the sender is not a known member"})
+		return r, false
+	}
+	return r.WithContext(context.WithValue(r.Context(), clusterPeerSenderKey{}, sender)), true
+}
+
 // clusterPeer registers a call from another member, authenticated by the
-// cluster token (or, for join, by the one-time code).
+// cluster token and the sender being a known member (or, for join, by the
+// one-time code).
 func (s *Server) clusterPeer(pattern string, needToken bool, h func(r *http.Request) (any, error)) {
 	s.mux.Handle(pattern, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, 16<<20)
@@ -542,6 +590,12 @@ func (s *Server) clusterPeer(pattern string, needToken bool, h func(r *http.Requ
 			s.guardFail(clientIP(r), "cluster", "")
 			writeErr(w, &Error{Status: http.StatusUnauthorized, Msg: "unknown NAS"})
 			return
+		}
+		if needToken {
+			var ok bool
+			if r, ok = s.clusterPeerSender(w, r); !ok {
+				return
+			}
 		}
 		v, err := h(r)
 		if err != nil {
@@ -648,7 +702,8 @@ func (s *Server) clusterPeerRoutes() {
 
 	s.clusterPeer("POST /api/cluster/peer/members", true, func(r *http.Request) (any, error) {
 		var req struct {
-			Members []store.ClusterMember `json:"members"`
+			Members  []store.ClusterMember `json:"members"`
+			CephFSID string                `json:"cephFsid"`
 		}
 		if err := decode(r, &req); err != nil {
 			return nil, err
@@ -656,34 +711,133 @@ func (s *Server) clusterPeerRoutes() {
 		if err := cluster.ValidMemberList(req.Members); err != nil {
 			return nil, badRequest("invalid member list: " + err.Error())
 		}
-		senderIP, _, _ := net.SplitHostPort(r.RemoteAddr)
-		sender, inList := cluster.SenderMember(r.Context(), senderIP, req.Members)
-		if !inList {
-			s.store.Log("warning", "cluster", "", "Member list refused: sender "+senderIP+" is not in it")
+		sender, _ := clusterPeerSenderMember(r) // known member, checked by clusterPeer
+		if !slices.ContainsFunc(req.Members, func(m store.ClusterMember) bool { return m.ID == sender.ID }) {
+			s.store.Log("warning", "cluster", "", "Member list refused: sender "+sender.Name+" is not in it")
 			return nil, badRequest("the sender is not in the member list")
 		}
 		cur := s.clusterState()
-		if _, known := cluster.Member(cur, sender.ID); !known {
-			return nil, badRequest("the sender is not a known member")
+		// Membership authority: a push may not rewrite what only an
+		// administrator decision may change. The identity of a known
+		// member is frozen; roles change only with the FSID proof of
+		// the Ceph orchestrator (setClusterRoles — a member outside
+		// Ceph does not know the FSID, so it cannot grant itself a
+		// role and unlock the destructive Ceph operations); a new
+		// member is added only by the first member of the list (the
+		// NAS that created the cluster, where the guide has the
+		// administrator add the others) or is this NAS itself
+		// completing its join, and never with roles; a member is
+		// removed only by the first member or by itself. Anything
+		// else is frozen to the known state: when the push carries
+		// no authorized change at all it is refused outright, so a
+		// self-granted role or a rogue addition answers 400 and
+		// persists nothing.
+		first := ""
+		if len(cur.Members) > 0 {
+			first = cur.Members[0].ID
 		}
-		// Identity binding: a known member's name/host/cert/addresses cannot
-		// be rewritten by a push (roles may change); only additions and
-		// removals are accepted.
+		byFirst := sender.ID == first
+		roleProof := false
+		if l := s.cephLocal(); l != nil && req.CephFSID != "" && subtle.ConstantTimeCompare([]byte(req.CephFSID), []byte(l.FSID)) == 1 {
+			roleProof = true
+		}
+		// The relative order of the known members is part of the
+		// authority (the first member): a push may not reorder them
+		// to make its sender the first member.
+		var knownOrder, pushedOrder []string
+		for _, m := range cur.Members {
+			knownOrder = append(knownOrder, m.ID)
+		}
 		for _, m := range req.Members {
-			if old, ok := cluster.Member(cur, m.ID); ok {
-				if old.Name != m.Name || old.Host != m.Host || old.Cert != m.Cert || old.Addr != m.Addr || old.PrivAddr != m.PrivAddr {
-					return nil, badRequest("member identity of " + m.Name + " cannot be changed by a push")
+			if slices.Contains(knownOrder, m.ID) {
+				pushedOrder = append(pushedOrder, m.ID)
+			}
+		}
+		rest := slices.DeleteFunc(slices.Clone(knownOrder), func(id string) bool {
+			return !slices.Contains(pushedOrder, id)
+		})
+		if !slices.Equal(rest, pushedOrder) {
+			return nil, badRequest("member order cannot be changed by a push")
+		}
+		// Additions are appended, as the adder does: a new entry may not
+		// be inserted before the known members (it would take the first
+		// member's authority on this NAS).
+		seenNew := false
+		for _, m := range req.Members {
+			if slices.Contains(knownOrder, m.ID) {
+				if seenNew {
+					return nil, badRequest("member order cannot be changed by a push")
+				}
+			} else {
+				seenNew = true
+			}
+		}
+		merged := make([]store.ClusterMember, 0, len(req.Members))
+		authorized, frozen := false, false
+		for _, m := range req.Members {
+			old, known := cluster.Member(cur, m.ID)
+			if !known {
+				selfEntry := m.ID == cur.Self
+				if selfEntry {
+					// This NAS completing its join: the entry must carry
+					// the certificate this NAS actually serves.
+					if fp := s.selfCertFingerprint(); fp != "" && m.Cert != fp {
+						selfEntry = false
+					}
+				}
+				if len(m.Roles) == 0 && (byFirst || selfEntry) {
+					merged = append(merged, m)
+					authorized = true
+				} else {
+					frozen = true
+					s.store.Log("warning", "cluster", "", "Member addition refused: "+sender.Name+" may not add "+m.Name)
+				}
+				continue
+			}
+			if old.Name != m.Name || old.Host != m.Host || old.Cert != m.Cert || old.Addr != m.Addr || old.PrivAddr != m.PrivAddr {
+				return nil, badRequest("member identity of " + m.Name + " cannot be changed by a push")
+			}
+			m.Joined = old.Joined
+			if !slices.Equal(old.Roles, m.Roles) {
+				if roleProof {
+					authorized = true
+				} else {
+					m.Roles = old.Roles
+					frozen = true
+					s.store.Log("warning", "cluster", "", "Role change refused: "+sender.Name+" may not change the roles of "+m.Name)
 				}
 			}
+			merged = append(merged, m)
+		}
+		for _, old := range cur.Members {
+			if slices.ContainsFunc(req.Members, func(m store.ClusterMember) bool { return m.ID == old.ID }) {
+				continue
+			}
+			if old.ID != cur.Self && len(old.Roles) == 0 && (byFirst || old.ID == sender.ID) {
+				authorized = true
+				continue
+			}
+			// This NAS itself is never removed by a push, and a third
+			// member only by the first member or itself.
+			merged = append(merged, old)
+			frozen = true
+			s.store.Log("warning", "cluster", "", "Member removal refused: "+sender.Name+" may not remove "+old.Name)
+		}
+		if frozen && !authorized {
+			return nil, badRequest("this member list change is not authorized for the sender")
 		}
 		err := s.store.Update(func(st *store.State) error {
-			self := st.Cluster.Self
-			if !slices.ContainsFunc(req.Members, func(m store.ClusterMember) bool { return m.ID == self }) {
-				if me, ok := cluster.Member(st.Cluster, self); ok {
-					req.Members = append(req.Members, me)
+			// Re-check under the lock that the sender is still a member
+			// and this NAS is still in the merged list.
+			if _, ok := cluster.Member(st.Cluster, sender.ID); !ok {
+				return badRequest("the sender is not a known member")
+			}
+			if !slices.ContainsFunc(merged, func(m store.ClusterMember) bool { return m.ID == st.Cluster.Self }) {
+				if me, ok := cluster.Member(st.Cluster, st.Cluster.Self); ok {
+					merged = append(merged, me)
 				}
 			}
-			st.Cluster.Members = req.Members
+			st.Cluster.Members = merged
 			return nil
 		})
 		if err == nil {
@@ -691,7 +845,6 @@ func (s *Server) clusterPeerRoutes() {
 		}
 		return nil, err
 	})
-
 	// Token rotation: only a known remaining member may push it, with a
 	// strict hex token. The replaced token keeps working on the repair
 	// endpoints for a few minutes (partial rotation can be finished).

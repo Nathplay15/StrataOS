@@ -4427,5 +4427,9 @@
  "Révocation de {0} : {1}": "{0} intrekken: {1}",
  "Clé de {0} révoquée": "Sleutel van {0} ingetrokken",
  "le cache SSD doit être différent du disque de données": "De SSD-cache moet verschillen van het gegevensapparaat",
- "les disques du volume sont introuvables, ils ne peuvent donc pas être effacés": "De apparaten van het volume zijn niet gevonden en kunnen daarom niet worden gewist"
+ "les disques du volume sont introuvables, ils ne peuvent donc pas être effacés": "De apparaten van het volume zijn niet gevonden en kunnen daarom niet worden gewist",
+ "l'ordre des membres ne peut pas être modifié par un envoi": "de volgorde van de leden kan niet via een push worden gewijzigd",
+ "cette modification de la liste des membres n'est pas autorisée pour l'expéditeur": "deze wijziging van de ledenlijst is niet toegestaan voor de afzender",
+ "l'expéditeur du heartbeat ne correspond pas au membre qui l'a envoyé": "de afzender van de heartbeat komt niet overeen met het lid dat deze heeft gestuurd",
+ "l'expéditeur du réseau partagé ne correspond pas au membre qui l'a envoyé": "de afzender van het gedeelde netwerk komt niet overeen met het lid dat het heeft gestuurd"
 }

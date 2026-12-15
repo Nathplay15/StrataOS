@@ -390,12 +390,140 @@ func DomainRBDSecrets(doc string) []RBDSecret {
 	return out
 }
 
+// checkDefineDoc refuses the host-code and host-device parts of a domain
+// definition received from another member, before anything is defined: the
+// same refusals as a cloned or restored definition (refuseHostCode —
+// emulator, direct kernel, firmware loader, seclabel), plus the shapes a
+// StrataOS cluster VM never has and migration already refuses (host block
+// disks and other non-file/non-RBD disks, PCI/USB host devices, hostdev or
+// direct interfaces, virtiofs mounts, arbitrary qemu command lines, host
+// serial/input/rng/tpm sources). The guest-agent channel keeps its target
+// but loses the sender's socket path, as in a clone. The macOS qemu
+// arguments StrataOS itself generates are the one command line allowed.
+func checkDefineDoc(doc string) (string, error) {
+	root, err := parseXML(doc)
+	if err != nil {
+		return "", err
+	}
+	if root.name != "domain" {
+		return "", fmt.Errorf("not a libvirt domain")
+	}
+	if err := refuseHostCode(root); err != nil {
+		return "", err
+	}
+	if osn := root.child("os"); osn != nil {
+		if nv := osn.child("nvram"); nv != nil {
+			if p := filepath.Clean(strings.TrimSpace(nv.text())); p != "." &&
+				!strings.HasPrefix(p, "/var/lib/libvirt/qemu/nvram/") && !strings.HasPrefix(p, "/srv/strata/") {
+				return "", fmt.Errorf("nvram %q is outside the VM folders, refusing the definition", p)
+			}
+		}
+	}
+	for _, q := range root.children("") {
+		if !strings.HasPrefix(q.name, "qemu:") {
+			continue
+		}
+		if q.name != "qemu:commandline" {
+			return "", fmt.Errorf("%s is not allowed in a cluster definition", q.name)
+		}
+		for _, a := range q.children("") {
+			v := a.attr("value")
+			switch {
+			case a.name == "qemu:arg" && strings.HasPrefix(v, "-cpu ") && !strings.ContainsAny(strings.TrimPrefix(v, "-cpu "), " /"):
+			case a.name == "qemu:arg" && strings.HasPrefix(v, "-device isa-applesmc,osk="):
+			case a.name == "qemu:arg" && v == "-smbios type=2":
+			default:
+				return "", fmt.Errorf("qemu command line %q is not allowed in a cluster definition", v)
+			}
+		}
+	}
+	devs := root.child("devices")
+	if devs == nil {
+		return "", fmt.Errorf("domain without devices")
+	}
+	for _, d := range devs.children("") {
+		switch d.name {
+		case "disk":
+			src := d.child("source")
+			switch d.attr("type") {
+			case "file":
+				if src != nil && strings.HasPrefix(filepath.Clean(src.attr("file")), "/dev/") {
+					return "", fmt.Errorf("host block device disk %q is not allowed in a cluster definition", src.attr("file"))
+				}
+			case "network":
+				if src == nil || src.attr("protocol") != "rbd" {
+					return "", fmt.Errorf("network disk that is not Ceph RBD is not allowed in a cluster definition")
+				}
+			default:
+				return "", fmt.Errorf("disk type %q is not allowed in a cluster definition", d.attr("type"))
+			}
+			if src != nil && src.attr("dev") != "" {
+				return "", fmt.Errorf("host block device disk %q is not allowed in a cluster definition", src.attr("dev"))
+			}
+			for bs := d.child("backingStore"); bs != nil; bs = bs.child("backingStore") {
+				if bsrc := bs.child("source"); bsrc != nil &&
+					(bsrc.attr("dev") != "" || strings.HasPrefix(filepath.Clean(bsrc.attr("file")), "/dev/")) {
+					return "", fmt.Errorf("host block device backing store is not allowed in a cluster definition")
+				}
+			}
+		case "hostdev", "filesystem", "redirdev", "smartcard", "shmem", "lease":
+			return "", fmt.Errorf("%s device is not allowed in a cluster definition", d.name)
+		case "interface":
+			switch d.attr("type") {
+			case "network", "bridge", "user":
+			default:
+				return "", fmt.Errorf("interface type %q is not allowed in a cluster definition", d.attr("type"))
+			}
+		case "input":
+			switch d.attr("type") {
+			case "tablet", "mouse", "keyboard":
+			default:
+				return "", fmt.Errorf("input type %q is not allowed in a cluster definition", d.attr("type"))
+			}
+		case "rng":
+			b := d.child("backend")
+			if b == nil || b.attr("type") != "random" {
+				return "", fmt.Errorf("rng backend is not allowed in a cluster definition")
+			}
+			if dev := strings.TrimSpace(b.text()); dev != "/dev/urandom" && dev != "/dev/random" && dev != "" {
+				return "", fmt.Errorf("rng device %q is not allowed in a cluster definition", dev)
+			}
+		case "tpm":
+			if b := d.child("backend"); b != nil && b.attr("type") == "passthrough" {
+				return "", fmt.Errorf("tpm passthrough is not allowed in a cluster definition")
+			}
+		case "serial", "parallel", "console":
+			switch d.attr("type") {
+			case "pty", "null", "vc", "stdio", "":
+			default:
+				return "", fmt.Errorf("%s type %q is not allowed in a cluster definition", d.name, d.attr("type"))
+			}
+		case "channel":
+			if tgt := d.child("target"); tgt != nil && tgt.attr("name") != "" && tgt.attr("name") != "org.qemu.guest_agent.0" {
+				return "", fmt.Errorf("channel %q is not allowed in a cluster definition", tgt.attr("name"))
+			}
+			if src := d.child("source"); src != nil {
+				src.delAttr("path")
+			}
+		default:
+			if strings.HasPrefix(d.name, "qemu:") {
+				return "", fmt.Errorf("%s is not allowed in a cluster definition", d.name)
+			}
+		}
+	}
+	return root.String(), nil
+}
+
 // DefineDoc defines a VM from a definition received from another member.
-// The graphics are rewritten to this host's safe VNC socket first, so an
-// imported or cluster definition can never point the console at an
-// arbitrary socket or a TCP port.
+// The host-code parts are refused first (checkDefineDoc) and the graphics
+// are rewritten to this host's safe VNC socket, so a cluster definition can
+// never run host code or point the console at an arbitrary socket or port.
 func DefineDoc(doc string) error {
 	name, err := DomainName(doc)
+	if err != nil {
+		return err
+	}
+	doc, err = checkDefineDoc(doc)
 	if err != nil {
 		return err
 	}

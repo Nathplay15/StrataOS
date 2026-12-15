@@ -64,9 +64,10 @@ func TestClusterPeerMembersValidated(t *testing.T) {
 	if rec := peerReq(t, s, "/api/cluster/peer/members", "10.0.0.5:4321", body); rec.Code != http.StatusBadRequest {
 		t.Fatalf("injected host accepted: %d", rec.Code)
 	}
-	// Duplicate IDs: refused.
+	// Duplicate IDs, sent by this NAS itself: refused (a peer call never
+	// comes from this NAS, the sender guard answers first).
 	body = `{"members":[` + self + `,` + self + `]}`
-	if rec := peerReq(t, s, "/api/cluster/peer/members", "10.0.0.1:4321", body); rec.Code != http.StatusBadRequest {
+	if rec := peerReq(t, s, "/api/cluster/peer/members", "10.0.0.1:4321", body); rec.Code != http.StatusForbidden {
 		t.Fatalf("duplicate IDs accepted: %d", rec.Code)
 	}
 	// Bad cert / bad ID: refused.

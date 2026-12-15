@@ -4516,4 +4516,8 @@ export const serverTexts: [string, string][] = [
   ["Clé de {0} révoquée", "Key of {0} revoked"],
   ["le cache SSD doit être différent du disque de données", "the SSD cache must differ from the data device"],
   ["les disques du volume sont introuvables, ils ne peuvent donc pas être effacés", "the volume devices could not be found, so they cannot be wiped"],
+  ["l'ordre des membres ne peut pas être modifié par un envoi", "member order cannot be changed by a push"],
+  ["cette modification de la liste des membres n'est pas autorisée pour l'expéditeur", "this member list change is not authorized for the sender"],
+  ["l'expéditeur du heartbeat ne correspond pas au membre qui l'a envoyé", "heartbeat sender does not match the member that sent it"],
+  ["l'expéditeur du réseau partagé ne correspond pas au membre qui l'a envoyé", "shared network sender does not match the member that sent it"],
 ];
