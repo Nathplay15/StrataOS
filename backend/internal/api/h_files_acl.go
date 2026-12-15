@@ -2,22 +2,27 @@ package api
 
 // POSIX ACLs of a file or folder of a share ("advanced permissions" in the
 // properties of the file manager): read with getfacl, replaced with setfacl.
-// The path goes through locate (share confinement) and is checked against
-// symlinks through the share's os.Root, so setfacl can never be pointed
-// outside the share. Writing needs write access to the share.
+// The path goes through locate (share confinement), then the file is opened
+// once through the share's os.Root and getfacl/setfacl are given that
+// descriptor (aclOpen), never the path: setfacl can never be pointed outside
+// the share, even by a folder swapped for a symlink after the checks. Writing needs write access to the share.
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"net/http"
+	"os"
 	"syscall"
+
+	"golang.org/x/sys/unix"
 
 	"strataos/internal/accounts"
 	"strataos/internal/acl"
 )
 
-// aclTarget locates p and refuses a symlink at the end (setfacl follows
-// symlinks; the share's os.Root already confines every component).
+// aclTarget locates p and checks the caller's access to it. The file itself
+// is opened by aclOpen.
 func (s *Server) aclTarget(r *http.Request, p string, write bool) (target, error) {
 	t, err := s.locate(r, p)
 	if err != nil {
@@ -31,39 +36,56 @@ func (s *Server) aclTarget(r *http.Request, p string, write bool) (target, error
 	if write && !t.acc.write {
 		return t, &Error{Status: http.StatusForbidden, Msg: "read-only access to this folder"}
 	}
-	if t.rel != "." {
-		rt, err := t.open()
-		if err != nil {
-			return t, err
-		}
-		fi, err := rt.Lstat(t.rel)
-		if err != nil {
-			return t, notFound("no such file or folder")
-		}
-		if fi.Mode()&fs.ModeSymlink != 0 {
-			return t, &Error{Status: http.StatusForbidden, Msg: "ACLs cannot be set on a symbolic link"}
-		}
-	}
 	return t, nil
 }
 
-// ownerUID returns the uid owning the target (for the ownership check on ACL
-// changes: any writer on a share must not be able to rewrite the permissions
-// of the files of the other accounts).
-func ownerUID(t target) (int, error) {
+// aclFile is the file or folder whose ACL is read or changed, held open.
+type aclFile struct {
+	f   *os.File
+	uid int
+}
+
+// path names the open file for getfacl/setfacl: the magic link of the
+// daemon's descriptor, which the kernel resolves to the very inode that was
+// opened (never re-walking the share path). A folder of the path swapped
+// for a symlink after the checks therefore cannot redirect setfacl, which
+// runs as root, outside the share.
+func (a aclFile) path() string {
+	return fmt.Sprintf("/proc/%d/fd/%d", os.Getpid(), a.f.Fd())
+}
+
+func (a aclFile) Close() error { return a.f.Close() }
+
+// aclOpen opens the target through the share's os.Root (every component
+// confined to the share) with O_PATH|O_NOFOLLOW: nothing is read, any kind
+// of file can be opened, and a symlink at the end is opened as itself, then
+// refused (setfacl would follow it). The owner comes from the same
+// descriptor, so the ownership check and setfacl see the same file.
+func aclOpen(t target) (aclFile, error) {
 	rt, err := t.open()
 	if err != nil {
-		return 0, err
+		return aclFile{}, err
 	}
 	defer rt.Close()
-	fi, err := rt.Lstat(t.rel)
+	f, err := rt.OpenFile(t.rel, unix.O_PATH|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
 	if err != nil {
-		return 0, err
+		return aclFile{}, notFound("no such file or folder")
 	}
-	if st, ok := fi.Sys().(*syscall.Stat_t); ok {
-		return int(st.Uid), nil
+	fi, err := f.Stat()
+	if err != nil {
+		f.Close()
+		return aclFile{}, notFound("no such file or folder")
 	}
-	return 0, errors.New("cannot determine the owner of this file")
+	if fi.Mode()&fs.ModeSymlink != 0 {
+		f.Close()
+		return aclFile{}, &Error{Status: http.StatusForbidden, Msg: "ACLs cannot be set on a symbolic link"}
+	}
+	st, ok := fi.Sys().(*syscall.Stat_t)
+	if !ok {
+		f.Close()
+		return aclFile{}, errors.New("cannot determine the owner of this file")
+	}
+	return aclFile{f: f, uid: int(st.Uid)}, nil
 }
 
 func (s *Server) aclRoutes() {
@@ -73,19 +95,23 @@ func (s *Server) aclRoutes() {
 		if err != nil {
 			return nil, err
 		}
+		af, err := aclOpen(t)
+		if err != nil {
+			return nil, err
+		}
+		defer af.Close()
 		if !isAdmin(r) && !s.aclAllow(r)(t.abs) {
 			// Closed to the caller by ACL: only its owner may still see
 			// (and fix) the entries.
 			uid, _, err := accounts.LookupIDs(userOf(r))
-			owner, oerr := ownerUID(t)
-			if err != nil || oerr != nil || owner != uid {
+			if err != nil || af.uid != uid {
 				return nil, &Error{Status: http.StatusForbidden, Msg: "access denied"}
 			}
 		}
 		if !acl.Has() {
 			return map[string]any{"available": false, "entries": []acl.Entry{}}, nil
 		}
-		entries, err := acl.Get(t.abs)
+		entries, err := acl.Get(af.path())
 		if err != nil {
 			return nil, err
 		}
@@ -106,6 +132,11 @@ func (s *Server) aclRoutes() {
 		if err != nil {
 			return nil, err
 		}
+		af, err := aclOpen(t)
+		if err != nil {
+			return nil, err
+		}
+		defer af.Close()
 		if !isAdmin(r) {
 			// Only the owner of the file (or an administrator) may change its
 			// ACL: write access to the share is not enough.
@@ -114,22 +145,18 @@ func (s *Server) aclRoutes() {
 			if err != nil {
 				return nil, &Error{Status: http.StatusForbidden, Msg: "unknown account"}
 			}
-			owner, err := ownerUID(t)
-			if err != nil {
-				return nil, err
-			}
-			if owner != uid {
+			if af.uid != uid {
 				return nil, &Error{Status: http.StatusForbidden, Msg: "only the owner of a file can change its advanced permissions"}
 			}
 		}
 		if !acl.Has() {
 			return nil, &Error{Status: http.StatusConflict, Msg: "the acl tools (getfacl/setfacl) are not installed on this NAS"}
 		}
-		if err := acl.Set(t.abs, req.Entries); err != nil {
+		if err := acl.Set(af.path(), req.Entries); err != nil {
 			return nil, badRequest(err.Error())
 		}
 		s.audit(r, "files", "ACL changed on "+t.abs)
-		entries, _ := acl.Get(t.abs)
+		entries, _ := acl.Get(af.path())
 		return map[string]any{"available": true, "entries": entries}, nil
 	})
 }
