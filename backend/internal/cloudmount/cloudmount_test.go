@@ -104,6 +104,17 @@ func TestUnit(t *testing.T) {
 			t.Errorf("unit missing %q", want)
 		}
 	}
+	for _, want := range []string{"Documentation=https://github.com/Nathplay15/StrataOS", "NoNewPrivileges=yes", "RestrictNamespaces=yes", "MemoryDenyWriteExecute=yes"} {
+		if !strings.Contains(u, want) {
+			t.Errorf("unit missing %q", want)
+		}
+	}
+	// No mount-namespace sandbox: it would hide the FUSE mount from the host.
+	for _, banned := range []string{"ProtectSystem=", "PrivateTmp=", "ProtectHome=", "ProtectProc=", "InaccessiblePaths=", "PrivateDevices="} {
+		if strings.Contains(u, banned) {
+			t.Errorf("unit has %q: the mount would not propagate", banned)
+		}
+	}
 	if strings.Contains(u, "--read-only") {
 		t.Error("read-only on a writable mount")
 	}

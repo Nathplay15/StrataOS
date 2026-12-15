@@ -23,6 +23,7 @@ func unitName(name string) string { return "strata-lxc@" + name + ".service" }
 func unitText() string {
 	return fmt.Sprintf(`[Unit]
 Description=StrataOS container %%i
+Documentation=https://github.com/Nathplay15/StrataOS
 After=network-online.target lxc-net.service lxcfs.service zfs-mount.service
 Wants=lxc-net.service
 
@@ -99,6 +100,7 @@ func writeMountUnit(st *StorageSpec) error {
 	}
 	text := fmt.Sprintf(`[Unit]
 Description=Root file system of a StrataOS container
+Documentation=https://github.com/Nathplay15/StrataOS
 RequiresMountsFor=%s
 
 [Mount]

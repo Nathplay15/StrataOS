@@ -5,6 +5,7 @@
 # the browser as the unprivileged strata-kiosk account, with its own /tmp.
 [Unit]
 Description=StrataOS cinema menu on the HDMI output
+Documentation=https://github.com/Nathplay15/StrataOS
 After=strata.service network-online.target
 Wants=network-online.target
 ConditionPathExists=/sys/class/drm
@@ -17,6 +18,12 @@ RestartSec=5
 User=root
 PrivateTmp=yes
 KillMode=control-group
+# The runner starts Xorg, a browser (JIT: no MemoryDenyWriteExecute), TV
+# apps and Waydroid (namespaces, devices, home profile): only measures
+# none of those children can need are applied.
+ProtectKernelLogs=yes
+ProtectClock=yes
+ProtectHostname=yes
 
 [Install]
 WantedBy=multi-user.target

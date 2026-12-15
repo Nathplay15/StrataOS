@@ -64,7 +64,7 @@ func TestMiniDLNAConf(t *testing.T) {
 		}
 	}
 	u := DLNAUnitFile()
-	for _, want := range []string{"CapabilityBoundingSet=CAP_DAC_READ_SEARCH", "NoNewPrivileges=yes", "ProtectSystem=strict", "-f " + DLNAConfPath, "InaccessiblePaths=-/var/lib/strata"} {
+	for _, want := range []string{"CapabilityBoundingSet=CAP_DAC_READ_SEARCH", "NoNewPrivileges=yes", "ProtectSystem=strict", "-f " + DLNAConfPath, "InaccessiblePaths=-/var/lib/strata", "Documentation=https://github.com/Nathplay15/StrataOS", "ProtectProc=invisible", "RestrictNamespaces=yes", "MemoryDenyWriteExecute=yes", "KeyringMode=private"} {
 		if !strings.Contains(u, want) {
 			t.Errorf("unit lacks %s", want)
 		}

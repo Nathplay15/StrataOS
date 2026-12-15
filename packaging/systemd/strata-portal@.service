@@ -5,6 +5,7 @@
 # trial apply/rollback with the access point.
 [Unit]
 Description=StrataOS captive portal (access point on %i)
+Documentation=https://github.com/Nathplay15/StrataOS
 After=network.target strata.service
 
 [Service]
@@ -33,6 +34,12 @@ ProtectHostname=yes
 RestrictSUIDSGID=yes
 LockPersonality=yes
 SystemCallArchitectures=native
+ProtectProc=invisible
+RestrictNamespaces=yes
+MemoryDenyWriteExecute=yes
+RestrictRealtime=yes
+KeyringMode=private
+RemoveIPC=yes
 
 [Install]
 WantedBy=multi-user.target

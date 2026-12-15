@@ -8,6 +8,7 @@
 # or rollback attempts exhausted).
 [Unit]
 Description=StrataOS post-update check timer
+Documentation=https://github.com/Nathplay15/StrataOS
 
 [Timer]
 OnBootSec=1min

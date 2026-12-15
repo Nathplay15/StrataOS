@@ -189,6 +189,7 @@ func UnitFile(o Options) string {
 # Certificate: %s
 [Unit]
 Description=StrataOS S3 service (versitygw)
+Documentation=https://github.com/Nathplay15/StrataOS
 After=network-online.target local-fs.target
 Wants=network-online.target
 
@@ -203,9 +204,21 @@ ProtectHome=yes
 ProtectSystem=full
 ProtectKernelTunables=yes
 ProtectKernelModules=yes
+ProtectKernelLogs=yes
 ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+PrivateDevices=yes
+InaccessiblePaths=-/etc/shadow -/etc/gshadow -/root
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
 RestrictSUIDSGID=yes
 LockPersonality=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+MemoryDenyWriteExecute=yes
+RestrictRealtime=yes
+KeyringMode=private
+SystemCallArchitectures=native
 CapabilityBoundingSet=CAP_CHOWN CAP_FOWNER CAP_DAC_OVERRIDE CAP_DAC_READ_SEARCH CAP_NET_BIND_SERVICE
 LimitNOFILE=65536
 

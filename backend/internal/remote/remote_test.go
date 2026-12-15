@@ -86,7 +86,7 @@ func TestParseTunnelToken(t *testing.T) {
 
 func TestTunnelUnit(t *testing.T) {
 	u := TunnelUnit("/usr/bin/cloudflared")
-	for _, want := range []string{"EnvironmentFile=" + TunnelEnvPath, "ExecStart=/usr/bin/cloudflared --no-autoupdate --metrics 127.0.0.1:20241 tunnel run", "DynamicUser=yes"} {
+	for _, want := range []string{"EnvironmentFile=" + TunnelEnvPath, "ExecStart=/usr/bin/cloudflared --no-autoupdate --metrics 127.0.0.1:20241 tunnel run", "DynamicUser=yes", "Documentation=https://github.com/Nathplay15/StrataOS", "CapabilityBoundingSet=\n", "PrivateDevices=yes", "ProtectKernelLogs=yes", "RestrictNamespaces=yes", "MemoryDenyWriteExecute=yes"} {
 		if !strings.Contains(u, want) {
 			t.Errorf("unit lacks %q", want)
 		}
