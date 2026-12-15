@@ -150,7 +150,7 @@ Pre-releases (`0.8.0-beta.1`, `0.8.0-rc.1`…) are marked as such on the Release
 sudo apt install ./strataos_<version>_amd64.deb
 ```
 
-Then open `http://<address-of-the-NAS>:7070` (HTTPS on port 7443). The setup wizard creates the administrator account and helps you prepare your disks, a first shared folder and the alerts.
+Then open `http://<address-of-the-NAS>:7070` (HTTPS on port 7443). The setup wizard creates the administrator account and helps you prepare your disks, a first shared folder and the alerts, and recommends the HTTPS address for everyday use; plain HTTP stays available on your local network unless you choose otherwise in Settings → Security.
 
 The **[documentation](https://nathplay15.github.io/StrataOS/docs/)** (in English and French) walks you through everything, step by step: the user guide, a FAQ, tested hardware and the release notes. The user guide is also built into the interface (**Help** menu), and its source is here: [docs/GUIDE.md](docs/GUIDE.md) ([French](docs/GUIDE.fr.md)), with the [FAQ](docs/FAQ.md) next to it. What comes next is in the [roadmap](ROADMAP.md).
 

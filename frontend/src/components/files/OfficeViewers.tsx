@@ -4,7 +4,7 @@
 // with no script and no network: nothing of the file runs on this origin.
 import { useEffect, useMemo, useState } from "react";
 import { renderAsync } from "docx-preview";
-import * as XLSX from "xlsx";
+import { readSheetBook, sheetColumnName, sheetGrid, sheetMaxCols, sheetMaxRows, type SheetBook } from "../../lib/sheetBook";
 import { q } from "../../lib/api";
 import type { FileEntry } from "../../lib/types";
 import { cx } from "../../lib/format";
@@ -43,11 +43,8 @@ export function DocxViewer({ entry }: { entry: FileEntry }) {
   );
 }
 
-const MAX_ROWS = 5000;
-const MAX_COLS = 200;
-
 export function SheetViewer({ entry }: { entry: FileEntry }) {
-  const [book, setBook] = useState<XLSX.WorkBook | null>(null);
+  const [book, setBook] = useState<SheetBook | null>(null);
   const [error, setError] = useState<unknown>(null);
   const posKey = `sheet:${entry.path}`;
   const [sheet, setSheet] = useState(() => getPos(posKey) ?? 0);
@@ -57,37 +54,30 @@ export function SheetViewer({ entry }: { entry: FileEntry }) {
     setError(null);
     (async () => {
       const data = await fetchBytes(raw(entry.path), ac.signal);
-      // sheetRows: big sheets are only read up to what is shown.
-      const wb = XLSX.read(data, { type: "array", sheetRows: MAX_ROWS + 1, cellDates: true, cellFormula: false, cellHTML: false, cellStyles: false, bookVBA: false, WTF: false });
+      const wb = readSheetBook(data);
       if (!ac.signal.aborted) setBook(wb);
     })().catch((e) => { if (!ac.signal.aborted) setError(e); });
     return () => ac.abort();
   }, [entry.path, entry.modTime]);
   const names = book?.SheetNames ?? [];
   const cur = Math.min(sheet, Math.max(0, names.length - 1));
-  const rows = useMemo(() => {
-    const ws = book?.Sheets[names[cur]];
-    if (!ws) return [] as string[][];
-    return XLSX.utils.sheet_to_json<string[]>(ws, { header: 1, raw: false, defval: "", blankrows: true });
-  }, [book, names, cur]);
-  const cols = Math.min(MAX_COLS, rows.reduce((m, r) => Math.max(m, r.length), 0));
-  const cut = rows.length > MAX_ROWS || rows.some((r) => r.length > MAX_COLS);
+  const { rows, cols, cut } = useMemo(() => (book ? sheetGrid(book, cur) : { rows: [] as string[][], cols: 0, cut: false }), [book, cur]);
   return (
     <>
       <Toolbar entry={entry} />
       {error ? <div className="p-4"><ErrorBox error={error} /></div> : !book ? <Spinner /> : (
         <>
-          {cut && <Notice tone="warn">{tr("Large sheet: only the first {0} rows and {1} columns are shown. Download the file to see everything.", MAX_ROWS, MAX_COLS)}</Notice>}
+          {cut && <Notice tone="warn">{tr("Large sheet: only the first {0} rows and {1} columns are shown. Download the file to see everything.", sheetMaxRows, sheetMaxCols)}</Notice>}
           <div className="min-h-0 flex-1 overflow-auto bg-panel">
             <table className="border-collapse text-[12.5px]">
               <thead className="sticky top-0 z-10 bg-panel-2">
                 <tr>
                   <th className="sticky left-0 z-20 min-w-10 border border-line bg-panel-2 px-1 text-muted" />
-                  {Array.from({ length: cols }, (_, i) => <th key={i} className="min-w-16 border border-line px-2 py-0.5 font-medium text-muted">{XLSX.utils.encode_col(i)}</th>)}
+                  {Array.from({ length: cols }, (_, i) => <th key={i} className="min-w-16 border border-line px-2 py-0.5 font-medium text-muted">{sheetColumnName(i)}</th>)}
                 </tr>
               </thead>
               <tbody>
-                {rows.slice(0, MAX_ROWS).map((r, i) => (
+                {rows.map((r, i) => (
                   <tr key={i}>
                     <td className="sticky left-0 border border-line bg-panel-2 px-1.5 text-right text-muted">{i + 1}</td>
                     {Array.from({ length: cols }, (_, j) => <td key={j} className="max-w-[320px] truncate border border-line px-2 py-0.5 whitespace-pre" title={r[j] ? String(r[j]) : undefined}>{r[j] ?? ""}</td>)}

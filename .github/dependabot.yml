@@ -82,9 +82,13 @@ updates:
 
   # xlsx (SheetJS) is NOT on npm: frontend/package.json pins the tarball
   # from cdn.sheetjs.com and package-lock.json carries its sha512 integrity,
-  # which npm verifies at install. Dependabot and npm audit cannot see it:
-  # check https://cdn.sheetjs.com/ for new versions/security fixes by hand
-  # (current: 0.20.3) and bump the URL + lockfile together.
+  # which npm verifies at install. Dependabot and npm audit cannot see it,
+  # so frontend/scripts/xlsx-check.mjs tracks it instead: it pins the
+  # reviewed version, vendor URL and sha512 fingerprint, runs with
+  # `npm test` (hence in CI), and with --online verifies the fingerprint
+  # against the tarball the vendor actually serves. Check
+  # https://cdn.sheetjs.com/ for new versions/security fixes by hand
+  # (current: 0.20.3); the bump procedure is at the top of that script.
   - package-ecosystem: "npm"
     directory: "/frontend"
     schedule:
