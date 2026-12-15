@@ -3449,6 +3449,7 @@
  "{0} élément(s) supprimé(s), dont {1} dans la corbeille": "已删除 {0} 个项目，其中 {1} 个移入回收站",
  "{0} élément(s) ignoré(s) : un sous-partage fermé ou la corbeille d'un autre utilisateur n'est pas archivé": "已跳过 {0} 项：已关闭的子共享或他人的回收站不会被归档",
  "{0} élément(s) ignoré(s) : un sous-partage fermé ou la corbeille d'un autre utilisateur n'est pas copié": "已跳过 {0} 项：已关闭的子共享或他人的回收站不会被复制",
+ "Ce dossier contient un sous-partage fermé ou la corbeille d'un autre utilisateur : il ne peut pas être supprimé ou déplacé en entier": "此文件夹包含已关闭的子共享或他人的回收站：不能整体删除或移动",
  "{0} événement(s) d'alimentation (onduleur)": "{0} 起电源事件（UPS）",
  "{0}, {1}": "{0}，{1}",
  "Échec d'une tâche": "任务失败",
