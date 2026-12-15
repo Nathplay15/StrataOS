@@ -3449,6 +3449,7 @@
  "{0} élément(s) supprimé(s), dont {1} dans la corbeille": "{0} elementi eliminati, di cui {1} nel cestino",
  "{0} élément(s) ignoré(s) : un sous-partage fermé ou la corbeille d'un autre utilisateur n'est pas archivé": "{0} elemento/i ignorato/i: una sottocondivisione chiusa o il cestino di un altro utente non viene archiviato",
  "{0} élément(s) ignoré(s) : un sous-partage fermé ou la corbeille d'un autre utilisateur n'est pas copié": "{0} elemento/i ignorato/i: una sottocondivisione chiusa o il cestino di un altro utente non viene copiato",
+ "Ce dossier contient un sous-partage fermé ou la corbeille d'un autre utilisateur : il ne peut pas être supprimé ou déplacé en entier": "Questa cartella contiene una sottocondivisione chiusa o il cestino di un altro utente: non può essere eliminata o spostata per intero",
  "{0} événement(s) d'alimentation (onduleur)": "{0} evento/i di alimentazione (UPS)",
  "{0}, {1}": "{0}, {1}",
  "Échec d'une tâche": "Attività non riuscita",
