@@ -8,10 +8,11 @@ import { Badge, Button, Card, Empty, ErrorBox, Field, IconButton, Input, Notice,
 import { AppLink } from "../components/AppLink";
 import { CastNotes, ReceiverIcon, SessionPanel, useReceivers, type CastSession } from "../components/Cast";
 import { tr } from "../lib/i18n";
+import { revealElement } from "../lib/intent";
 import { CinemaTab } from "./media/Cinema";
 import { cx } from "../lib/format";
 
-type Tab = "cinema" | "dlna" | "music" | "cast";
+type Tab = "cinema" | "dlna" | "music" | "cast" | "tv";
 
 export default function Media({ me }: { me: Me }) {
   const admin = me.role === "admin";
@@ -21,6 +22,7 @@ export default function Media({ me }: { me: Me }) {
     ...(admin ? [{ id: "dlna" as Tab, label: tr("DLNA server") }] : []),
     { id: "music", label: tr("Music & speakers") },
     { id: "cast", label: tr("Cast") },
+    ...(admin ? [{ id: "tv" as Tab, label: tr("TV (HDMI)") }] : []),
   ];
   return (
     <div>
@@ -30,6 +32,7 @@ export default function Media({ me }: { me: Me }) {
       {tab === "dlna" && admin && <DLNATab />}
       {tab === "music" && <MusicTab admin={admin} />}
       {tab === "cast" && <CastTab />}
+      {tab === "tv" && admin && <TVTab />}
     </div>
   );
 }
@@ -367,5 +370,23 @@ function CastTab() {
         <div className="mt-4"><CastNotes /></div>
       </Card>
     </div>
+  );
+}
+
+/* ---------- TV plugged into the NAS (HDMI): the door to its settings ---------- */
+
+function TVTab() {
+  return (
+    <Card title={<span className="flex items-center gap-2"><Tv size={16} className="text-accent" />{tr("HDMI output (TV)")}</span>}>
+      <div className="space-y-3">
+        <p className="text-[13px]">{tr("A TV plugged into the NAS (HDMI) shows a full-screen menu: films, series, photos, music and TV apps, driven with the TV remote or your phone.")}</p>
+        <p className="text-[12.5px] text-muted">{tr("While a screen is connected to the HDMI output, the NAS runs a full-screen menu on it (films, series, photos, music), driven with the TV's own remote, a Bluetooth remote, a gamepad, a keyboard or the phone remote.")}</p>
+        <div className="flex flex-wrap gap-2">
+          <span onClick={() => revealElement("settings-hdmi")}><AppLink to="/system/settings" className="btn inline-flex items-center rounded-[9px] border border-line bg-panel px-3 py-1.5 text-[12.5px] font-medium hover:border-accent/50">{tr("Open the TV settings")}</AppLink></span>
+          <span onClick={() => revealElement("settings-tv-apps")}><AppLink to="/system/settings" className="btn inline-flex items-center rounded-[9px] border border-line bg-panel px-3 py-1.5 text-[12.5px] font-medium hover:border-accent/50">{tr("Apps on the TV")}</AppLink></span>
+          <span onClick={() => revealElement("settings-tv-cec")}><AppLink to="/system/settings" className="btn inline-flex items-center rounded-[9px] border border-line bg-panel px-3 py-1.5 text-[12.5px] font-medium hover:border-accent/50">{tr("TV remote (HDMI-CEC)")}</AppLink></span>
+        </div>
+      </div>
+    </Card>
   );
 }

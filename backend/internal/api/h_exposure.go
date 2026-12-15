@@ -174,7 +174,7 @@ func (s *Server) exposureRoutes() {
 			return nil, badErr(err)
 		}
 		if req.Mode != "local" && req.Mode != "domain" && req.Mode != "tunnel" {
-			return nil, badRequest("unknown exposure mode")
+			return nil, badRequest("unknown internet access mode")
 		}
 		host := ""
 		if req.Mode != "local" {
@@ -277,11 +277,11 @@ func (s *Server) exposureRoutes() {
 		}
 		switch req.Mode {
 		case "local":
-			s.audit(r, "remote", "App "+stack+" exposure: local only")
+			s.audit(r, "remote", "App "+stack+" internet access: local only")
 		case "tunnel":
-			s.audit(r, "remote", "App "+stack+" exposure: Cloudflare Tunnel ("+host+")")
+			s.audit(r, "remote", "App "+stack+" internet access: Cloudflare Tunnel ("+host+")")
 		default:
-			s.audit(r, "remote", "App "+stack+" exposure: reverse proxy ("+host+")")
+			s.audit(r, "remote", "App "+stack+" internet access: reverse proxy ("+host+")")
 		}
 		// A direct domain gets its certificate right away, like a domain
 		// saved from the advanced settings. A tunnel name is served by

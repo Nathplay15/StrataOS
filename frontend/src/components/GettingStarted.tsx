@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bell, Check, DatabaseBackup, HardDrive, Rocket, Share2, Users } from "lucide-react";
+import { Bell, Check, DatabaseBackup, FolderInput, HardDrive, Rocket, Share2, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import { api, errorDetail } from "../lib/api";
 import { cx } from "../lib/format";
@@ -87,6 +87,16 @@ export function GettingStartedCard({ onStorage }: { onStorage?: () => void }) {
           );
         })}
       </ol>
+      {/* Coming from another NAS is not a step (nothing to tick): a door,
+          always there while the list shows, to the Migration page. */}
+      <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-line px-4 py-3">
+        <FolderInput size={17} className="shrink-0 text-accent" />
+        <div className="min-w-[12rem] flex-1">
+          <div className="text-[13.5px] font-medium">{tr("Coming from Synology, QNAP or UGREEN?")}</div>
+          <div className="mt-0.5 text-muted text-[12.5px]">{tr("Copy the files of your old NAS (SMB, NFS or rsync) into a shared folder here, at your pace. Nothing is deleted on the old NAS unless you ask for it.")}</div>
+        </div>
+        <div className="ml-auto"><AppLink to="/migration" className="btn inline-flex items-center rounded-[9px] border border-line bg-panel px-3 py-1.5 text-[12.5px] font-medium hover:border-accent/50">{tr("Open Migration")}</AppLink></div>
+      </div>
     </section>
   );
 }

@@ -103,6 +103,16 @@ Un **point de restauration** est créé avant chaque mise à jour. Mises à jour
 
 Les applications et les conteneurs se mettent à jour séparément de StrataOS. Toutes les 12 heures, StrataOS regarde si une image plus récente existe ; l'application ou le conteneur affiche alors **Mise à jour disponible**, et **Mettre à jour** (ou **Tout mettre à jour**) le recrée avec les mêmes réglages, en remettant la version précédente si la nouvelle ne démarre pas. Les mises à jour peuvent aussi suivre un planning (Tâches planifiées).
 
+## Venir d'un autre NAS
+
+### J'ai un Synology / QNAP / UGREEN. Comment déplacer mes fichiers ?
+
+Gardez les deux NAS allumés et ouvrez **Migration** ici (dans le menu, dans la liste Premiers pas, et la recherche la retrouve avec « Synology », « QNAP » ou « UGREEN »). **Nouvel import** copie un dossier partagé de l'ancien NAS dans un dossier partagé ici, en SMB, NFS ou rsync, comme une tâche que vous pouvez suivre, annuler et répéter selon un planning. Rien n'est supprimé sur l'ancien NAS sauf si vous le demandez. La même page importe les listes d'utilisateurs et de dossiers partagés exportées en CSV (les mots de passe ne sont pas importés). Le [guide](GUIDE.fr.md) donne le parcours complet, avec où sont passés File Station, Synology Photos, Hyper Backup, Package Center et QuickConnect.
+
+### Puis-je mettre les disques de mon ancien NAS dans celui-ci ?
+
+Pas pour les lire tels quels : chaque marque organise ses disques à sa façon. Copiez par le réseau (Migration, ci-dessus) ou via un disque USB, puis réutilisez les anciens disques ici une fois la copie vérifiée — ils seront effacés quand vous créerez un stockage dessus.
+
 ## Accès à distance
 
 ### Comment joindre mon NAS depuis l'extérieur ?

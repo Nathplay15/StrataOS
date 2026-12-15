@@ -53,7 +53,7 @@ const nav: { title: string; items: NavItem[] }[] = [
       { to: "/storage/media", label: tr("Video compression"), icon: <Film size={17} />, admin: true, level: "advanced", feature: "videocompression" },
       { to: "/backup", label: tr("Backup"), icon: <DatabaseBackup size={17} />, admin: true },
       { to: "/cloudsync", label: tr("Cloud sync"), icon: <CloudCog size={17} />, admin: true, level: "advanced", feature: "cloudsync" },
-      { to: "/migration", label: tr("Migration"), icon: <FolderInput size={17} />, admin: true, level: "advanced", feature: "migration" },
+      { to: "/migration", label: tr("Migration"), icon: <FolderInput size={17} />, admin: true },
     ],
   },
   {

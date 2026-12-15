@@ -701,7 +701,7 @@ func (s *Server) remoteRoutes() {
 		}
 		req.Host = host
 		if req.Ingress != "" && req.Ingress != "direct" && req.Ingress != "tunnel" {
-			return nil, badRequest("unknown exposure mode")
+			return nil, badRequest("unknown internet access mode")
 		}
 		if err := s.checkTarget(&req); err != nil {
 			return nil, badErr(err)

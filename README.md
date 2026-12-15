@@ -26,6 +26,14 @@ On a phone, and in the desktop app, the interface comes in two styles, each in l
 
 Clients: an **Android app** (files, photo backup, folder sync, managing the NAS, updates itself) and a **desktop app** for Windows, macOS and Linux (two-way folder sync, optionally end-to-end encrypted, and managing the NAS), described below. The Android and desktop apps have their own versions and releases, independent of the NAS version.
 
+## Start here
+
+New to StrataOS? Three doors, in order:
+
+1. **Install** (below): write the ISO or the Raspberry Pi image, boot, open the address shown on the screen. The setup wizard creates your account, your storage and your first shared folders.
+2. **Coming from Synology, QNAP or UGREEN?** Keep the old NAS on and open **Migration** in the interface (also in the getting-started list, and found by searching "Synology"): it copies your shared folders over SMB, NFS or rsync, at your pace, deleting nothing on the old NAS. The guide's [Coming from another NAS](docs/GUIDE.md#coming-from-another-nas-synology-qnap-ugreen) section walks through it, including where File Station, Hyper Backup, Package Center and QuickConnect went. ([En français](docs/GUIDE.fr.md#venir-dun-autre-nas-synology-qnap-ugreen).)
+3. **Lost?** The **Help** page in the interface is the full user guide with a table of contents ([docs/GUIDE.md](docs/GUIDE.md), [en français](docs/GUIDE.fr.md)), the [FAQ](docs/FAQ.md) answers the common questions, and the search box (Ctrl+K) understands the words of your old NAS.
+
 ## Screenshots
 
 | | |
