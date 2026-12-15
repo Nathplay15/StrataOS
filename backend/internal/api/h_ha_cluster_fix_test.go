@@ -50,7 +50,7 @@ func clusterServer(t *testing.T) *Server {
 func TestClusterTokenSenderAndFormat(t *testing.T) {
 	s := clusterServer(t)
 	newTok := strings.Repeat("12", 32)
-	if rec := peerReq(t, s, "/api/cluster/peer/token", "10.9.9.9:1", `{"token":"`+newTok+`"}`); rec.Code != http.StatusBadRequest {
+	if rec := peerReq(t, s, "/api/cluster/peer/token", "10.9.9.9:1", `{"token":"`+newTok+`"}`); rec.Code != http.StatusForbidden {
 		t.Fatalf("unknown sender rotation: %d", rec.Code)
 	}
 	if rec := peerReq(t, s, "/api/cluster/peer/token", "10.0.0.5:1", `{"token":"`+strings.Repeat("zz", 32)+`"}`); rec.Code != http.StatusBadRequest {

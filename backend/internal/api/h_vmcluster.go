@@ -624,12 +624,18 @@ func (s *Server) vncProxy(w http.ResponseWriter, r *http.Request, c store.Cluste
 }
 
 // clusterPeerRaw registers a raw peer handler (websocket, stream),
-// authenticated by the cluster token.
+// authenticated like clusterPeer: the cluster token and a known member as
+// the TCP sender (the console and the container archive never run on the
+// shared token alone).
 func (s *Server) clusterPeerRaw(pattern string, h http.HandlerFunc) {
 	s.mux.Handle(pattern, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !cluster.TokenOK(s.clusterState(), r.Header.Get(cluster.Header)) {
 			s.guardFail(clientIP(r), "cluster", "")
 			writeErr(w, &Error{Status: http.StatusUnauthorized, Msg: "unknown NAS"})
+			return
+		}
+		var ok bool
+		if r, ok = s.clusterPeerSender(w, r); !ok {
 			return
 		}
 		h(w, r)
