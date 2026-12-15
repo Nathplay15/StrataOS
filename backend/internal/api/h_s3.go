@@ -507,12 +507,17 @@ func (s *Server) s3Routes() {
 		return map[string]any{"enabled": c.Enabled, "endpoint": s.s3Endpoint(r, c), "domain": c.Domain, "region": "us-east-1", "keys": keys, "buckets": buckets}, nil
 	})
 
-	// A new key: the secret is in this answer only.
+	// A new key: the secret is in this answer only. Like a token, it is a
+	// durable credential: the password is confirmed again.
 	s.user("POST /api/me/s3/keys", func(r *http.Request) (any, error) {
 		var req struct {
-			Name string `json:"name"`
+			Name     string `json:"name"`
+			Password string `json:"password"`
 		}
 		if err := decode(r, &req); err != nil {
+			return nil, err
+		}
+		if err := s.requireConfirm(r, req.Password); err != nil {
 			return nil, err
 		}
 		name := oidcText(req.Name, 64)

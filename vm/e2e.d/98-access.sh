@@ -29,7 +29,7 @@ check "hidden once postponed" "$(c GET /api/me/2fa/prompt | py 'print(d["show"],
 check "requiring needs a second factor of one's own" "$(c PUT /api/security/2fa-policy -d '{"require":true}')" "your own account first"
 check "second admin" "$(c POST /api/users -d '{"username":"e2e2fa","password":"E2e-2fa-Pass-1","role":"admin"}')" '"ok":true'
 a2 POST /api/login -d '{"username":"e2e2fa","password":"E2e-2fa-Pass-1"}' >/dev/null
-SECRET=$(a2 POST /api/me/2fa/setup | py 'print(d["secret"])')
+SECRET=$(a2 POST /api/me/2fa/setup -d '{"password":"E2e-2fa-Pass-1"}' | py 'print(d["secret"])')
 check "TOTP enabled" "$(a2 POST /api/me/2fa/enable -d "{\"code\":\"$(totp "$SECRET")\"}" | py 'print(len(d["recoveryCodes"]))')" "8"
 check "protected admin not prompted" "$(a2 GET /api/me/2fa/prompt | py 'print(d["show"])')" "False"
 check "require, no grace" "$(a2 PUT /api/security/2fa-policy -d '{"require":true,"graceDays":-1}')" '"ok":true'
@@ -37,7 +37,7 @@ check "policy lists the admins" "$(a2 GET /api/security/2fa-policy | py "print(d
 check "unprotected admin limited to the setup" "$(c GET /api/users)" '"twoFactorSetup":true'
 check "…and to no settings" "$(c PUT /api/security/2fa-policy -d '{"require":false}')" '"twoFactorSetup":true'
 check "…but still knows who it is" "$(c GET /api/me | py 'print(d["username"], d["twoFactorPrompt"]["enforced"], d["twoFactorPrompt"]["canPostpone"])')" "$ADMIN_USER True False"
-check "…and can start the TOTP setup" "$(c POST /api/me/2fa/setup | py 'print(len(d["secret"]) > 10)')" "True"
+check "…and can start the TOTP setup" "$(c POST /api/me/2fa/setup -d "{\"password\":\"$ADMIN_PASS\"}" | py 'print(len(d["secret"]) > 10)')" "True"
 check "sign-in still works (no lockout)" "$(curl -s -X POST -H 'X-Strata: 1' "$B/api/login" -d "{\"username\":\"$ADMIN_USER\",\"password\":\"$ADMIN_PASS\"}" | py 'print(d["username"], d["twoFactorPrompt"]["enforced"])')" "$ADMIN_USER True"
 check "users are not concerned" "$(u GET /api/me | py 'print(d.get("twoFactorPrompt", {}).get("show", False))')" "False"
 check "last second factor kept while required" "$(a2 POST /api/me/2fa/disable -d '{"password":"E2e-2fa-Pass-1"}')" "add another passkey"

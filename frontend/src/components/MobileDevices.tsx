@@ -6,6 +6,7 @@ import { api } from "../lib/api";
 import { dateTime } from "../lib/format";
 import { tr } from "../lib/i18n";
 import { Badge, Button, ErrorBox, Input, Modal, Notice, Spinner, useUI } from "./ui";
+import { ConfirmPassword, useNeedPassword } from "./ConfirmPassword";
 import { BrowserPush } from "./BrowserPush";
 import { DesktopApp } from "./DesktopApp";
 
@@ -45,9 +46,11 @@ export function MobileDevicesModal({ open, onClose }: { open: boolean; onClose: 
   const [edit, setEdit] = useState<{ id: string; name: string } | null>(null);
   const [err, setErr] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  const [password, setPassword] = useState("");
+  const needPassword = useNeedPassword();
 
   useEffect(() => {
-    if (!open) { setPair(null); setEdit(null); setErr(null); }
+    if (!open) { setPair(null); setEdit(null); setErr(null); setPassword(""); }
   }, [open]);
   // The QR code expires: hide it then.
   useEffect(() => {
@@ -62,7 +65,8 @@ export function MobileDevicesModal({ open, onClose }: { open: boolean; onClose: 
     try { await fn(); } catch (e) { setErr(e); } finally { setBusy(false); qc.invalidateQueries({ queryKey: ["mobile-devices"] }); }
   };
   const startPairing = () => run(async () => {
-    const p = await api.post<Pairing>("/api/me/devices/pairing");
+    const p = await api.post<Pairing>("/api/me/devices/pairing", { password });
+    setPassword("");
     const host = window.location.hostname.includes(":") ? `[${window.location.hostname}]` : window.location.hostname;
     const url = `https://${host}:${p.httpsPort}`;
     const uri = `strataos://pair?${new URLSearchParams({ url, fp: p.fingerprint, code: p.code, user: p.user })}`;
@@ -148,7 +152,10 @@ export function MobileDevicesModal({ open, onClose }: { open: boolean; onClose: 
             </div>
           </div>
         ) : (
-          <Button variant="primary" icon={<QrCode size={15} />} loading={busy} onClick={startPairing}>{tr("Pair a phone")}</Button>
+          <div className="space-y-3">
+            <ConfirmPassword value={password} onChange={setPassword} />
+            <Button variant="primary" icon={<QrCode size={15} />} loading={busy} disabled={needPassword && !password} onClick={startPairing}>{tr("Pair a phone")}</Button>
+          </div>
         )}
         <DesktopApp />
         <p className="text-muted text-[12px]">{tr("NAS notifications reach the phones of administrators through a UnifiedPush distributor installed on the phone (for example the ntfy app); without one, the app checks every 15 minutes.")}</p>

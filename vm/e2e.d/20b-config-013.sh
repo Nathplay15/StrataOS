@@ -33,7 +33,7 @@ check "desktop preferences" "$(dk PUT /api/me/desktop -d '{"widgets":["status","
 C12_S3=$(job "$(c POST /api/system/components/s3/install)")
 check "S3 component" "$C12_S3" "success"
 check "S3 bucket with versioning and object lock" "$(c PUT /api/s3 -d '{"enabled":true,"port":7380,"buckets":[{"name":"cfgs3","share":"CfgS3","versioning":"enabled","lock":true,"lockMode":"GOVERNANCE","lockDays":1}]}')" '"ok":true'
-AK=$(u POST /api/me/s3/keys -d '{"name":"cfg"}')
+AK=$(u POST /api/me/s3/keys -d "{\"name\":\"cfg\",\"password\":\"$USER_PASS\"}")
 C12_A=$(echo "$AK" | py 'print(d["access"])' 2>/dev/null) C12_K=$(echo "$AK" | py 'print(d["secret"])' 2>/dev/null)
 check "user's S3 key" "$([ -n "$C12_A" ] && echo created || echo "${AK:0:200}")" "created"
 

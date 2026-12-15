@@ -5,7 +5,7 @@
 
 section "Pairing with a 6-digit code"
 pc() { curl -s -X POST "$B/api/mobile/pair" -H 'Content-Type: application/json' -d "$1"; }
-PR=$(c POST /api/me/devices/pairing)
+PR=$(c POST /api/me/devices/pairing -d "{\"password\":\"$ADMIN_PASS\"}")
 SC=$(echo "$PR" | py 'print(d.get("short",""))')
 check "a short code of six digits" "$(echo "$PR" | py 'import re; print(bool(re.fullmatch(r"[0-9]{6}", d["short"])), bool(d["code"]))')" "True True"
 check "the short code lives a few minutes" "$(echo "$PR" | py 'import datetime as t; e=t.datetime.fromisoformat(d["shortExpires"].replace("Z","+00:00")); n=t.datetime.now(t.timezone.utc); print(60*4 < (e-n).total_seconds() <= 60*5+5)')" "True"
@@ -18,7 +18,7 @@ check "the device still cannot create pairing codes" "$(curl -s -o /dev/null -w 
 
 # Guessing: wrong codes from many addresses cancel every live short code
 # (sent through the VM's loopback with X-Forwarded-For, documentation addresses).
-SC2=$(u POST /api/me/devices/pairing | py 'print(d["short"])')
+SC2=$(u POST /api/me/devices/pairing -d "{\"password\":\"$USER_PASS\"}" | py 'print(d["short"])')
 n=0
 for i in $(seq 0 40); do
   g=$(printf '%06d' $((i * 7919)))
@@ -28,7 +28,7 @@ for i in $(seq 0 40); do
   [ "$n" -ge 10 ] && break
 done
 check "after ten wrong codes the right one no longer works" "$(pc "{\"pairingCode\":\"$SC2\"}")" "invalid or expired pairing code"
-SC3=$(u POST /api/me/devices/pairing | py 'print(d["short"])')
+SC3=$(u POST /api/me/devices/pairing -d "{\"password\":\"$USER_PASS\"}" | py 'print(d["short"])')
 TU=$(pc "{\"pairingCode\":\"$SC3\",\"deviceName\":\"e2e laptop 2\",\"kind\":\"desktop\"}" | py 'print(d.get("token",""))')
 check "a new code works again" "$TU" "stdev_"
 check "members' devices get no badge number" "$(curl -s -H "Authorization: Bearer $TU" "$B/api/me/badge" | py 'print(d["count"])')" "0"

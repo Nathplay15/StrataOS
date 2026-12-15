@@ -5,6 +5,7 @@ import { api } from "../lib/api";
 import { dateTime } from "../lib/format";
 import { tr } from "../lib/i18n";
 import { Badge, Button, ErrorBox, Field, Input, Modal, Notice, Spinner, useUI } from "./ui";
+import { ConfirmPassword, useNeedPassword } from "./ConfirmPassword";
 
 interface MyS3 {
   enabled: boolean;
@@ -34,14 +35,17 @@ export function S3KeysModal({ open, onClose }: { open: boolean; onClose: () => v
   const [created, setCreated] = useState<{ access: string; secret: string } | null>(null);
   const [err, setErr] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
-  useEffect(() => { if (!open) { setCreated(null); setName(""); setErr(null); } }, [open]);
+  const [password, setPassword] = useState("");
+  const needPassword = useNeedPassword();
+  useEffect(() => { if (!open) { setCreated(null); setName(""); setErr(null); setPassword(""); } }, [open]);
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
     setErr(null);
     try { await fn(); } catch (e) { setErr(e); } finally { setBusy(false); qc.invalidateQueries({ queryKey: ["my-s3"] }); }
   };
   const create = () => run(async () => {
-    setCreated(await api.post<{ access: string; secret: string }>("/api/me/s3/keys", { name }));
+    setCreated(await api.post<{ access: string; secret: string }>("/api/me/s3/keys", { name, password }));
+    setPassword("");
     setName("");
   });
   const revoke = async (access: string) => {
@@ -90,10 +94,11 @@ export function S3KeysModal({ open, onClose }: { open: boolean; onClose: () => v
               </div>
             ))}
           </div>
-          <div className="flex items-end gap-2">
-            <Field label={tr("Name of the new key")} className="flex-1"><Input value={name} maxLength={64} placeholder={tr("e.g. Backup laptop")} onChange={(e) => setName(e.target.value)} /></Field>
-            <Button variant="primary" icon={<Plus size={15} />} loading={busy} onClick={create}>{tr("Create a key")}</Button>
+          <div className="grid items-end gap-2 sm:grid-cols-2">
+            <Field label={tr("Name of the new key")}><Input value={name} maxLength={64} placeholder={tr("e.g. Backup laptop")} onChange={(e) => setName(e.target.value)} /></Field>
+            <ConfirmPassword value={password} onChange={setPassword} />
           </div>
+          <Button variant="primary" icon={<Plus size={15} />} loading={busy} disabled={needPassword && !password} onClick={create}>{tr("Create a key")}</Button>
           <ErrorBox error={err} />
         </div>
       )}

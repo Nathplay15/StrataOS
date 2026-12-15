@@ -231,7 +231,7 @@ check "ZFS replication (incremental)" "$(job "$(c POST /api/backups/$ZR/run)")" 
 check "replica exists" "$(vm "sudo zfs list -H -o name tank/backup/media")" "tank/backup/media"
 
 section "Two-factor authentication"
-SEC=$(u POST /api/me/2fa/setup | py 'print(d["secret"])')
+SEC=$(u POST /api/me/2fa/setup -d "{\"password\":\"$USER_PASS\"}" | py 'print(d["secret"])')
 check "2FA enabled" "$(u POST /api/me/2fa/enable -d "{\"code\":\"$(python3 -I vm/totp.py $SEC)\"}" | py 'print(len(d["recoveryCodes"]))')" "8"
 check "password alone refused" "$(curl -s -X POST -H 'X-Strata: 1' $B/api/login -d "{\"username\":\"$USER_NAME\",\"password\":\"$USER_PASS\"}")" '"twoFactor":true'
 sleep 31

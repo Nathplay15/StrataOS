@@ -26,7 +26,7 @@ web_put() { # web_put <folder> <file>: upload through the web file manager
 }
 
 # Pairing: the code and fingerprint the web interface shows.
-PR=$(u POST /api/me/devices/pairing)
+PR=$(u POST /api/me/devices/pairing -d "{\"password\":\"$USER_PASS\"}")
 PC=$(echo "$PR" | py 'print(d["code"])')
 FP=$(echo "$PR" | py 'print(d["fingerprint"])')
 check "a wrong fingerprint is refused" "$("$S" --config "$SC" pair --server "$HTTPS" --code "$PC" --fingerprint "$(echo "$FP" | tr '0-9A-F' 'A-F0-9')" 2>&1)" "pairing refused"

@@ -53,13 +53,20 @@ func (s *Server) tokenRoutes() {
 		})
 		return out, nil
 	})
+	// Creating a token hands out a durable credential (an administrator's
+	// token is a second administrator session): the password is confirmed
+	// again, whatever the scopes.
 	s.user("POST /api/me/tokens", func(r *http.Request) (any, error) {
 		var in struct {
-			Name   string   `json:"name"`
-			Scopes []string `json:"scopes"`
-			Days   int      `json:"days"`
+			Name     string   `json:"name"`
+			Scopes   []string `json:"scopes"`
+			Days     int      `json:"days"`
+			Password string   `json:"password"`
 		}
 		if err := decode(r, &in); err != nil {
+			return nil, err
+		}
+		if err := s.requireConfirm(r, in.Password); err != nil {
 			return nil, err
 		}
 		in.Name = strings.TrimSpace(in.Name)

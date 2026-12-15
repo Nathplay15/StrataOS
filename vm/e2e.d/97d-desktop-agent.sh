@@ -14,7 +14,7 @@ AC="$TMP/agent-config" AL="$TMP/agent-local"
 (cd desktop && CGO_ENABLED=0 "$GO" build -o "$S" ./cmd/strataos-sync) 2>&1 | tail -3
 mkdir -p "$AL"
 
-PR=$(u POST /api/me/devices/pairing)
+PR=$(u POST /api/me/devices/pairing -d "{\"password\":\"$USER_PASS\"}")
 check "paired (main account)" "$("$S" --config "$AC" pair --server "$HTTPS" --code "$(echo "$PR" | py 'print(d["code"])')" --fingerprint "$(echo "$PR" | py 'print(d["fingerprint"])')" --name e2e-agent 2>&1)" "paired with"
 check "headless accounts list" "$("$S" --config "$AC" accounts 2>&1)" "main"
 

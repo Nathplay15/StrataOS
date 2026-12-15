@@ -62,7 +62,7 @@ func tokenReq(t *testing.T, s *Server, method, path, tok string, body any) *http
 func createToken(t *testing.T, s *Server, user string, scopes []string, days int) string {
 	t.Helper()
 	c := &jarClient{t: t, s: s, host: testHost, jar: map[string]string{cookieName: s.sessions.create(user, roleOf(s, user), "192.0.2.9", time.Hour)}}
-	w := c.req("POST", "/api/me/tokens", map[string]any{"name": "ci", "scopes": scopes, "days": days})
+	w := c.req("POST", "/api/me/tokens", map[string]any{"name": "ci", "scopes": scopes, "days": days, "password": "Secret-Pass-1"})
 	if w.Code != 200 {
 		t.Fatalf("create token: %d %s", w.Code, w.Body.String())
 	}
