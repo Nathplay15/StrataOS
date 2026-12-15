@@ -60,7 +60,8 @@ function serve(fixtures) {
       return;
     }
     let p = path.join(DIST, decodeURIComponent(u.split("?")[0]));
-    if (!p.startsWith(DIST) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) p = path.join(DIST, "index.html");
+    const rel = path.relative(DIST, p);
+    if (rel === ".." || rel.startsWith(".." + path.sep) || path.isAbsolute(rel) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) p = path.join(DIST, "index.html");
     if (path.basename(p) === "sw.js") { res.writeHead(404); res.end(); return; }
     res.writeHead(200, { "Content-Type": types[path.extname(p)] || "application/octet-stream" });
     fs.createReadStream(p).pipe(res);
