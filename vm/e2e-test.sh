@@ -95,6 +95,9 @@ check "RAID 5 created" "$(job "$(c POST /api/storage/raid -d '{"name":"data","le
 check "ext4 volume on RAID" "$(job "$(c POST /api/storage/volumes -d '{"name":"main","fsType":"ext4","devices":["/dev/md/data"]}')")" "success"
 check "btrfs RAID1 volume" "$(job "$(c POST /api/storage/volumes -d '{"name":"fast","fsType":"btrfs","devices":["'"$H4"'","'"$H5"'"],"dataProfile":"raid1","compression":true}')")" "success"
 check "volumes mounted" "$(c GET /api/storage/volumes | py 'print(sorted(v["name"] for v in d if v["mounted"]))')" "['fast', 'main']"
+# The daemon's mounts must be visible from the host (a mount-namespace
+# directive on strata.service once hid them from SMB/FTP/Photos).
+check "volume mounts propagate to the host" "$(vm "findmnt -no TARGET /srv/strata/main; findmnt -no TARGET /srv/strata/fast")" "/srv/strata/fast"
 check "LVM group" "$(c POST /api/storage/lvm -d '{"name":"vg0","devices":["'"$H6"'"]}')" '"ok":true'
 check "LVM volume" "$(c POST /api/storage/lvm/vg0/lv -d '{"name":"lv0","size":1073741824}')" '"ok":true'
 SSD=$(dev STRATA-SSD-1)
