@@ -3447,6 +3447,8 @@
  "{0} échoue aussi à son contrôle SMART : la reconstruction lit tous les disques et pourrait le perdre pendant la copie. Sauvegardez les données maintenant, puis remplacez d'abord ce disque-là.": "{0} tampoco supera su comprobación SMART: la reconstrucción lee todos los discos y podría perderlo durante la copia. Haga ahora una copia de los datos y sustituya primero ese disco.",
  "{0} élément(s) n'ont pas pu être importés (voir le journal)": "No se pudieron importar {0} elemento(s) (consulte el registro)",
  "{0} élément(s) supprimé(s), dont {1} dans la corbeille": "{0} elemento(s) eliminado(s), {1} de ellos a la papelera",
+ "{0} élément(s) ignoré(s) : un sous-partage fermé ou la corbeille d'un autre utilisateur n'est pas archivé": "{0} elemento(s) omitido(s): una subcarpeta compartida cerrada o la papelera de otro usuario no se archiva",
+ "{0} élément(s) ignoré(s) : un sous-partage fermé ou la corbeille d'un autre utilisateur n'est pas copié": "{0} elemento(s) omitido(s): una subcarpeta compartida cerrada o la papelera de otro usuario no se copia",
  "{0} événement(s) d'alimentation (onduleur)": "{0} evento(s) de alimentación (SAI)",
  "{0}, {1}": "{0}, {1}",
  "Échec d'une tâche": "Fallo de una tarea",
