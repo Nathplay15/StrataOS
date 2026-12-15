@@ -78,7 +78,7 @@ func TestDatastore(ctx context.Context, ds *store.Datastore) error {
 
 // forgetArgs are the retention options of a task (fixed order).
 func forgetArgs(t *store.BackupTask) []string {
-	args := []string{"--tag", "strata-" + t.ID, "--group-by", "host,tags"}
+	args := []string{"--host", hostname(), "--tag", "strata-" + t.ID, "--group-by", "host,tags"}
 	for _, k := range []struct {
 		flag string
 		n    int

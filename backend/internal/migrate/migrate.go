@@ -113,7 +113,7 @@ func Build(m store.Migration, dest string) (Plan, error) {
 
 // RsyncArgs is the rsync command of a plan (archive, stats, read-only source).
 func (p Plan) RsyncArgs() []string {
-	a := []string{"-a", "--stats", "--timeout=60", "--contimeout=30"}
+	a := []string{"-a", "--no-D", "--chmod=ug-s", "--stats", "--timeout=60", "--contimeout=30"}
 	if p.Delete {
 		a = append(a, "--delete")
 	}
@@ -123,9 +123,9 @@ func (p Plan) RsyncArgs() []string {
 // MountArgs is the mount command of a plan (smb or nfs), read-only.
 func (p Plan) MountArgs(m store.Migration) []string {
 	if p.Kind == "smb" {
-		return []string{"-t", "cifs", "-o", "ro,credentials=" + p.CredFile + ",iocharset=utf8,vers=3.0", "//" + m.Host + "/" + m.Share, p.Mount}
+		return []string{"-t", "cifs", "-o", "ro,nosuid,nodev,noexec,credentials=" + p.CredFile + ",iocharset=utf8,vers=3.0", "//" + m.Host + "/" + m.Share, p.Mount}
 	}
-	return []string{"-t", "nfs", "-o", "ro,soft,timeo=50", m.Host + ":/" + m.Share, p.Mount}
+	return []string{"-t", "nfs", "-o", "ro,nosuid,nodev,noexec,soft,timeo=50", m.Host + ":/" + m.Share, p.Mount}
 }
 
 // Executors, replaced in tests.

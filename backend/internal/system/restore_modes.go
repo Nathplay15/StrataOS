@@ -102,7 +102,7 @@ func RollbackTo(name string) error {
 	case "lvm":
 		vg, _ := rootLV()
 		// The root volume is in use: the merge happens at the next start.
-		_, err := sys.Run("lvconvert", "-y", "--merge", vg+"/"+lvName(name))
+		_, err := sys.RunOpts(context.Background(), sys.Opts{Timeout: 6 * time.Hour}, "lvconvert", "-y", "--merge", vg+"/"+lvName(name))
 		return err
 	case "packages":
 		return pkgRollback(name)

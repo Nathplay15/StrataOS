@@ -5,6 +5,7 @@ package storage
 // The SSD is remembered by its PV UUID (kernel names change between boots).
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"time"
@@ -146,14 +147,14 @@ func attachCacheLocked(vg, lv, dev, mode string) error {
 		undo()
 		return err
 	}
-	if _, err := sys.Run("lvconvert", "-y", "--type", "cache", "--cachepool", vg+"/"+lv+"_ssd", "--cachemode", mode, name); err != nil {
+	if _, err := sys.RunOpts(context.Background(), sys.Opts{Timeout: 6 * time.Hour}, "lvconvert", "-y", "--type", "cache", "--cachepool", vg+"/"+lv+"_ssd", "--cachemode", mode, name); err != nil {
 		undo()
 		return err
 	}
 	if _, err := sys.Run("lvchange", "--addtag", cacheTag+uuid, name); err != nil {
 		// Without the tag, DetachCache cannot find the SSD again:
 		// undo the cache rather than leave it untracked.
-		if _, uerr := sys.Run("lvconvert", "-y", "--uncache", name); uerr != nil {
+		if _, uerr := sys.RunOpts(context.Background(), sys.Opts{Timeout: 6 * time.Hour}, "lvconvert", "-y", "--uncache", name); uerr != nil {
 			return fmt.Errorf("tagging the cache SSD failed (%v) and removing the cache failed too (%v): %s has a cache whose SSD is not recorded", err, uerr, name)
 		}
 		undo()
@@ -171,7 +172,7 @@ func DetachCache(vg, lv string) error {
 	Lock.Lock()
 	defer Lock.Unlock()
 	tags, _ := sys.Run("lvs", "--noheadings", "-o", "lv_tags", name)
-	if _, err := sys.Run("lvconvert", "-y", "--uncache", name); err != nil {
+	if _, err := sys.RunOpts(context.Background(), sys.Opts{Timeout: 6 * time.Hour}, "lvconvert", "-y", "--uncache", name); err != nil {
 		return err
 	}
 	for _, t := range strings.Split(strings.TrimSpace(tags), ",") {

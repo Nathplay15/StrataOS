@@ -65,14 +65,21 @@ class BackupWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
         var done = 0
         var sent = 0
         var skipped = 0
+        var failed = 0
         foreground(title, ctx.getString(R.string.backup_progress, 0, pending.size), 0, pending.size)
         val uploader = ChunkedUploader(ApiTransport(api), db)
         try {
             for ((folder, batch) in BackupPlanner.batches(pending, settings.destination)) {
                 // Already on the NAS (reinstalled app, another phone, copied by hand): skipped.
-                val found = api.exists(ExistsRequest(folder, batch.map { ExistsFile(it.name, it.size) })).files
+                val found = try {
+                    api.exists(ExistsRequest(folder, batch.map { ExistsFile(it.name, it.size) })).files
+                } catch (e: ApiException) {
+                    if (e.status == 401 || e.status == 507 || e.status == 429 || e.status >= 500) throw e
+                    emptyList() // one bad batch must not block the rest: upload item by item
+                }
                 for ((i, item) in batch.withIndex()) {
                     if (isStopped) return Result.retry()
+                    try {
                     if (found.getOrNull(i)?.exists == true) {
                         db.markDone(item.key, folder + "/" + found[i].`as`.ifEmpty { item.name })
                         skipped++
@@ -82,6 +89,14 @@ class BackupWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
                         }
                         db.markDone(item.key, st.path)
                         sent++
+                    }
+                    } catch (e: ApiException) {
+                        // A poison item (400/403/413…) is skipped this run;
+                        // global failures still stop everything.
+                        if (e.status == 401 || e.status == 507 || e.status == 429 || e.status >= 500) throw e
+                        failed++
+                    } catch (e: SecurityException) {
+                        failed++ // revoked URI of one item, not of the whole backup
                     }
                     done++
                     foreground(title, ctx.getString(R.string.backup_progress, done, pending.size), done, pending.size)
@@ -103,7 +118,7 @@ class BackupWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
         }
         settings.lastRun = System.currentTimeMillis()
         settings.lastResult = ctx.getString(R.string.backup_result, sent, skipped)
-        return Result.success()
+        return if (failed > 0) Result.retry() else Result.success()
     }
 
     private suspend fun foreground(title: String, text: String, done: Int, total: Int) {
