@@ -524,3 +524,92 @@ func TestAnalyzeBroadMountsNeedApproval(t *testing.T) {
 		t.Errorf("symlink to the storage root: folders=%+v hostPaths=%+v", g.Folders, g.HostPaths)
 	}
 }
+
+// group_add, container_name, labels, sysctls and ipam are approvals with
+// their exact values, in the template reading and in the normalized
+// compose reading alike (the two must agree, or every install of such an
+// app would be refused after the compose check).
+func TestAnalyzeDangerousKeys(t *testing.T) {
+	compose := `services:
+  web:
+    image: nginx
+    container_name: fixed-name
+    group_add: [0, "1001"]
+    labels:
+      - traefik.enable=true
+      - plain-label
+    sysctls:
+      net.core.somaxconn: 1024
+    networks: [front]
+networks:
+  front:
+    ipam:
+      config:
+        - subnet: 192.168.1.0/24
+          gateway: 192.168.1.1
+`
+	g, err := analyze(t, compose, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := g.Required()
+	if req.Empty() {
+		t.Fatal("dangerous keys need no approval")
+	}
+	for name, got := range map[string][]string{
+		"groups": req.Groups, "containerNames": req.ContainerNames, "labels": req.Labels,
+		"sysctls": req.Sysctls, "ipam": req.IPAM,
+	} {
+		if len(got) == 0 {
+			t.Errorf("%s empty in %+v", name, req)
+		}
+	}
+	if !slices.Contains(req.Groups, "web: 0") || !slices.Contains(req.ContainerNames, "web: fixed-name") ||
+		!slices.Contains(req.Labels, "web: traefik.enable=true") || !slices.Contains(req.Labels, "web: plain-label") ||
+		!slices.Contains(req.Sysctls, "web: net.core.somaxconn=1024") ||
+		!slices.Contains(req.IPAM, "front: subnet 192.168.1.0/24, gateway 192.168.1.1") {
+		t.Errorf("required: %+v", req)
+	}
+	if err := (Approval{}).Covers(req); err == nil {
+		t.Error("an empty approval covers the dangerous keys")
+	}
+	partial := req
+	partial.Groups = nil
+	if err := partial.Covers(req); err == nil || !strings.Contains(err.Error(), "group") {
+		t.Errorf("missing group approval: %v", err)
+	}
+	if err := req.Covers(req); err != nil {
+		t.Error(err)
+	}
+
+	// The normalized compose output of the same app (labels and sysctls as
+	// mappings, group_add as strings, compose's own labels and the empty
+	// default ipam added) requires exactly the same approval.
+	out := `{"name":"demo","networks":{"default":{"name":"demo_default","ipam":{}},
+"front":{"name":"demo_front","ipam":{"driver":"default","config":[{"subnet":"192.168.1.0/24","gateway":"192.168.1.1"}]}}},
+"services":{"web":{"image":"nginx","container_name":"fixed-name","group_add":["0","1001"],
+"labels":{"com.docker.compose.project":"demo","com.docker.compose.service":"web","traefik.enable":"true","plain-label":""},
+"sysctls":{"net.core.somaxconn":"1024"}}}}`
+	g2, err := Analyze(out, nil, stackDir, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	j1, _ := json.Marshal(req)
+	j2, _ := json.Marshal(g2.Required())
+	if string(j1) != string(j2) {
+		t.Errorf("template and compose readings differ:\n%s\n%s", j1, j2)
+	}
+
+	// Claiming compose's own labels in a template is not waved through.
+	g3, err := analyze(t, "services:\n  a:\n    image: x\n    labels: {com.docker.compose.project: other}\n", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(g3.Required().Labels) != 1 {
+		t.Errorf("compose label spoofing not an approval: %+v", g3.Required())
+	}
+	// A bad container name is refused in a template.
+	if _, err := analyze(t, "services:\n  a:\n    image: x\n    container_name: \"bad name!\"\n", nil); err == nil {
+		t.Error("bad container_name accepted")
+	}
+}
