@@ -23,4 +23,8 @@ export VM_DISKS=13
 ./vm/vm.sh stop
 ./vm/vm.sh start
 ./vm/vm.sh deploy "$DEB"
-./vm/e2e-test.sh | tee vm/last-test.log
+set +e
+bash ./vm/e2e-test.sh | tee vm/last-test.log
+rc=${PIPESTATUS[0]}
+grep -E "FAIL|passed" vm/last-test.log | tail -20 | while IFS= read -r line; do echo "::error::$line"; done
+exit "$rc"

@@ -642,7 +642,7 @@ Not done yet: "Copy a StrataOS share link" and "Open on the NAS" in the new-styl
 
 - **Add a disk**, or **Remove** one: Ceph first copies its data to the other disks, then the disk is erased. **Replace** puts a new disk in place of a failed one (it keeps its number).
 - **Maintenance mode** stops Ceph from moving data while you restart a NAS.
-- **Add to Ceph** another member of the cluster, or remove a NAS that no longer holds disks.
+- **Add to Ceph** another member of the cluster, or remove a NAS that no longer holds disks. Removing a NAS revokes its own Ceph keys, but the keys shared by all nodes are not changed automatically: the removal job warns about it — if the NAS leaves your control, rotate those shared keys by hand before trusting the remaining cluster against it.
 - **Client keys** give another NAS or computer access to one pool or filesystem only.
 
 **Using Ceph as storage** (Ceph → Storage on this NAS, also for an external cluster: enter its monitor addresses, a Ceph user and its key, which stays on the NAS, readable by the system only; "Test the connection" checks them first):

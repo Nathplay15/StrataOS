@@ -772,7 +772,19 @@ func (s *Server) haRoutes() {
 		return map[string]string{"state": ha.State(), "name": host}, nil
 	})
 
+	// Replication writes accounts, password hashes and share definitions:
+	// the shared token is not enough. Only this NAS's primary may send it,
+	// and only to a secondary — a passive (or compromised) secondary must
+	// never rewrite the primary, and a token holder that is not the paired
+	// primary writes nothing. fromPrimary binds both the local role
+	// (secondary) and the TCP sender (the paired primary), like
+	// members/settoken/unpair already do.
 	peerHandle("POST /api/ha/peer/sync", true, func(r *http.Request) (any, error) {
+		if !fromPrimary(r) {
+			sender, _, _ := net.SplitHostPort(r.RemoteAddr)
+			s.store.Log("warning", "ha", "", "Replication refused: sender "+sender+" is not the primary of this NAS")
+			return nil, &Error{Status: http.StatusForbidden, Msg: "only the primary NAS may replicate accounts and shares to this NAS"}
+		}
 		var req haSyncPayload
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			return nil, badRequest("invalid data")
@@ -839,6 +851,9 @@ func (s *Server) haRoutes() {
 	})
 
 	peerHandle("POST /api/ha/peer/maintenance", true, func(r *http.Request) (any, error) {
+		if !fromPrimary(r) {
+			return nil, &Error{Status: http.StatusForbidden, Msg: "only the primary NAS may request maintenance mode"}
+		}
 		err := s.store.Update(func(st *store.State) error { st.HA.AutoReturn = true; return nil })
 		s.store.Log("info", "ha", "", "Maintenance of the primary: this NAS serves the shares until it is back")
 		return nil, err

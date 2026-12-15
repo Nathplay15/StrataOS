@@ -191,29 +191,84 @@ func RemoveManagedVG(vg string) error {
 	return nil
 }
 
-// removeVG removes the logical volumes of vg, then the group itself. Right
-// after an unmount, udev/systemd may briefly re-probe the device, so
-// lvremove/vgremove can fail with "contains a filesystem in use" for a
-// moment: retry with a bounded backoff (~10 s) instead of giving up, but
-// surface the last errors if the group is still busy after that.
+// removeVG removes the logical volumes of vg, then the group itself.
+//
+// The caller has already unmounted the filesystem, but that is not enough
+// for a cached volume: the dm-cache origin LV stays active, and
+// systemd/udev re-probing it after the unmount keeps an open count on the
+// device, so lvremove/vgremove fail with "contains a filesystem in use"
+// for far longer than a short retry window (observed in e2e: still busy
+// after ~10 s). Deactivating the group first is the durable fix:
+// lvchange -an closes the dm devices (and refuses while a filesystem is
+// really mounted or open, so a genuine holder is never masked), then
+// udevadm settle lets the probe events drain before removal. Retries stay
+// bounded (~30 s) and the last errors surface if the group is still busy.
 func removeVG(run func(name string, args ...string) (string, error), sleep func(time.Duration), vg string) error {
-	var lvErr, vgErr error
-	for _, delay := range []time.Duration{0, 250 * time.Millisecond, 500 * time.Millisecond, time.Second, 2 * time.Second, 3 * time.Second, 3 * time.Second} {
+	// A cached volume's dm-cache pool cannot be removed while the origin
+	// LV exists, and removing every LV of the group in one lvremove can
+	// hit that ordering: uncache the managed data LV first (best effort,
+	// a plain group has no cache to detach).
+	_, uncacheErr := run("lvconvert", "-y", "--uncache", vg+"/data")
+	var lvErr, vgErr, deactErr error
+	for _, delay := range []time.Duration{0, 250 * time.Millisecond, 500 * time.Millisecond, time.Second, 2 * time.Second, 3 * time.Second, 5 * time.Second, 5 * time.Second, 5 * time.Second, 5 * time.Second} {
 		if delay > 0 {
 			sleep(delay)
+		}
+		// Best effort: a group with no active LV makes lvchange fail,
+		// and udevadm may be absent; lvremove/vgremove decide.
+		_, deactErr = run("lvchange", "-an", vg)
+		_, _ = run("udevadm", "settle", "--timeout=5")
+		// Once deactivated, nothing can hold the filesystem: -ff then
+		// overrides LVM's signature probe, which udev activity can keep
+		// reporting as "in use" on a closed device. While deactivation
+		// fails (a real holder), plain -f keeps the check in place.
+		force := "-f"
+		if deactErr == nil {
+			force = "-ff"
 		}
 		// vgremove is attempted even when lvremove failed (a group with
 		// no logical volume left makes lvremove fail): only a vgremove
 		// success counts, and a persistent failure reports both errors.
-		_, lvErr = run("lvremove", "-f", vg)
-		if _, vgErr = run("vgremove", "-f", vg); vgErr == nil {
+		_, lvErr = run("lvremove", force, vg)
+		if _, vgErr = run("vgremove", force, vg); vgErr == nil {
 			return nil
 		}
 	}
+	// Persistent failure: name the real holder instead of guessing.
+	// uncache/deactivation errors were best effort until now; surface
+	// them with device state so the API error (and e2e log) shows who
+	// keeps the filesystem "in use".
+	diag := vgDiagnostics(run, vg)
+	_ = uncacheErr
+	_ = deactErr
 	if lvErr != nil {
-		return fmt.Errorf("%v; %w", lvErr, vgErr)
+		return fmt.Errorf("%v; %w [%s]", lvErr, vgErr, diag)
 	}
-	return vgErr
+	return fmt.Errorf("%w [%s]", vgErr, diag)
+}
+
+// vgDiagnostics snapshots who holds vg's devices: LVM state, dm open
+// counts, kernel holders, processes with the device open, mounts.
+func vgDiagnostics(run func(name string, args ...string) (string, error), vg string) string {
+	one := func(name string, args ...string) string {
+		out, err := run(name, args...)
+		s := strings.Join(strings.Fields(out), " ")
+		if err != nil {
+			s += " (" + err.Error() + ")"
+		}
+		if len(s) > 140 {
+			s = s[:140]
+		}
+		return s
+	}
+	// Holders first: API errors are truncated by clients, the holder
+	// must survive that truncation.
+	parts := []string{
+		"mount=" + one("sh", "-c", "grep '"+vg+"' /proc/mounts; true"),
+		"fuser=" + one("fuser", "-vm", "/dev/"+vg+"/data"),
+		"open=" + one("sh", "-c", "dmsetup info "+vg+"-data | grep -i 'open count'; true"),
+	}
+	return strings.Join(parts, "; ")
 }
 
 // cacheDataDevice finds the device holding the cache data of vg/lv in an

@@ -4404,7 +4404,9 @@
  "seul le NAS principal peut envoyer la liste des membres": "只有主 NAS 可以发送成员列表",
  "seul le NAS principal peut dissocier ce NAS": "只有主 NAS 可以取消此 NAS 的配对",
  "l'expéditeur n'est pas un NAS secondaire connu": "发送方不是已知的辅助 NAS",
+ "seul le NAS principal peut demander le mode maintenance": "只有主 NAS 可以请求维护模式",
  "seul le NAS principal peut renouveler le jeton": "只有主 NAS 可以轮换令牌",
+ "seul le NAS principal peut répliquer les comptes et les partages vers ce NAS": "只有主 NAS 可以将账户和共享复制到此 NAS",
  "mot de passe VRRP invalide": "VRRP 密码无效",
  "AVERTISSEMENT : {0} détenait aussi les clés partagées client.admin, bootstrap-osd et mon. ; elles ne sont pas renouvelées automatiquement — renouvelez-les avant de faire confiance au cluster restant face à ce NAS": "警告：{0} 还持有共享密钥 client.admin、bootstrap-osd 和 mon.；这些密钥不会自动轮换——在信任剩余集群以防范此 NAS 之前，请先轮换它们",
  "Une cible avec des LUN inscriptibles exige des identifiants CHAP (un nom d'initiateur seul peut être usurpé par n'importe quel hôte du réseau) ; ajoutez CHAP dans Accès, ou passez tous les LUN en lecture seule": "具有可写 LUN 的目标需要 CHAP 凭据（网络上的任何主机都可以冒充启动器名称）；请在“访问”中添加 CHAP，或将所有 LUN 设为只读",
@@ -4419,5 +4421,9 @@
  "Exposition de l'app {0} : local uniquement": "应用 {0} 的暴露方式：仅本地",
  "Exposition de l'app {0} : reverse proxy ({1})": "应用 {0} 的暴露方式：反向代理（{1}）",
  "Mode d'exposition inconnu": "未知的暴露方式",
- "le service de mise à jour de Google n'a pas de Widevine pour cette version du navigateur": "Google 的更新服务没有此浏览器版本的 Widevine"
+ "le service de mise à jour de Google n'a pas de Widevine pour cette version du navigateur": "Google 的更新服务没有此浏览器版本的 Widevine",
+ "l'expéditeur n'est pas un nœud Ceph": "发送方不是 Ceph 节点",
+ "la confirmation ne correspond pas à ce cluster Ceph": "确认与此 Ceph 集群不匹配",
+ "Révocation de {0} : {1}": "撤销 {0}：{1}",
+ "Clé de {0} révoquée": "{0} 的密钥已撤销"
 }

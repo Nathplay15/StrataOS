@@ -26,8 +26,8 @@ func TestRemoveVGSucceedsAfterRetries(t *testing.T) {
 	if calls["lvremove"] != 3 || calls["vgremove"] != 3 {
 		t.Errorf("calls: %v", calls)
 	}
-	if slept <= 0 || slept > 10*time.Second {
-		t.Errorf("total backoff %v, want within (0, 10s]", slept)
+	if slept <= 0 || slept > 30*time.Second {
+		t.Errorf("total backoff %v, want within (0, 30s]", slept)
 	}
 }
 
@@ -49,7 +49,7 @@ func TestRemoveVGPersistentFailureIsReported(t *testing.T) {
 	if calls["lvremove"] != calls["vgremove"] || calls["lvremove"] < 2 {
 		t.Errorf("calls: %v", calls)
 	}
-	if slept > 10*time.Second {
+	if slept > 30*time.Second {
 		t.Errorf("retries must stay bounded, slept %v", slept)
 	}
 }
@@ -65,5 +65,29 @@ func TestRemoveVGEmptyGroupStillRemoved(t *testing.T) {
 	}
 	if err := removeVG(run, func(time.Duration) { t.Error("no retry expected") }, "vol_empty"); err != nil {
 		t.Fatalf("removeVG: %v", err)
+	}
+}
+
+func TestRemoveVGDeactivatesBeforeRemoval(t *testing.T) {
+	// Cached volume (e2e regression): the dm-cache LV stays active after unmount and udev
+	// re-probes it, so the group must be deactivated and udev settled
+	// before lvremove, on every attempt.
+	var order []string
+	run := func(name string, args ...string) (string, error) {
+		order = append(order, name)
+		if name == "lvremove" && len(order) < 9 {
+			return "", errors.New("lvremove: contains a filesystem in use")
+		}
+		if name == "vgremove" && len(order) < 9 {
+			return "", errors.New("vgremove: contains a filesystem in use")
+		}
+		return "", nil
+	}
+	if err := removeVG(run, func(time.Duration) {}, "vol_cached"); err != nil {
+		t.Fatalf("removeVG: %v", err)
+	}
+	want := []string{"lvconvert", "lvchange", "udevadm", "lvremove", "vgremove", "lvchange", "udevadm", "lvremove", "vgremove"}
+	if strings.Join(order, ",") != strings.Join(want, ",") {
+		t.Errorf("order %v, want %v", order, want)
 	}
 }

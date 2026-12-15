@@ -4494,6 +4494,8 @@ export const serverTexts: [string, string][] = [
   ["seul le NAS principal peut dissocier ce NAS", "only the primary may unpair this NAS"],
   ["l'expéditeur n'est pas un NAS secondaire connu", "the sender is not a known secondary"],
   ["seul le NAS principal peut renouveler le jeton", "only the primary may rotate the token"],
+  ["seul le NAS principal peut demander le mode maintenance", "only the primary NAS may request maintenance mode"],
+  ["seul le NAS principal peut répliquer les comptes et les partages vers ce NAS", "only the primary NAS may replicate accounts and shares to this NAS"],
   ["mot de passe VRRP invalide", "invalid VRRP password"],
   ["AVERTISSEMENT : {0} détenait aussi les clés partagées client.admin, bootstrap-osd et mon. ; elles ne sont pas renouvelées automatiquement — renouvelez-les avant de faire confiance au cluster restant face à ce NAS", "WARNING: {0} also held the shared client.admin, bootstrap-osd and mon. keys; they are not rotated automatically — rotate them before trusting the remaining cluster against this NAS"],
   ["Une cible avec des LUN inscriptibles exige des identifiants CHAP (un nom d'initiateur seul peut être usurpé par n'importe quel hôte du réseau) ; ajoutez CHAP dans Accès, ou passez tous les LUN en lecture seule", "a target with writable LUNs needs CHAP credentials (an initiator name alone can be spoofed by any host on the network); add CHAP under Access, or make every LUN read-only"],
@@ -4508,4 +4510,8 @@ export const serverTexts: [string, string][] = [
   ["Exposition de l'app {0} : local uniquement", "App {0} exposure: local only"],
   ["Exposition de l'app {0} : Cloudflare Tunnel ({1})", "App {0} exposure: Cloudflare Tunnel ({1})"],
   ["Exposition de l'app {0} : reverse proxy ({1})", "App {0} exposure: reverse proxy ({1})"],
+  ["l'expéditeur n'est pas un nœud Ceph", "the sender is not a Ceph node"],
+  ["la confirmation ne correspond pas à ce cluster Ceph", "the confirmation does not match this Ceph cluster"],
+  ["Révocation de {0} : {1}", "Revoking {0}: {1}"],
+  ["Clé de {0} révoquée", "Key of {0} revoked"],
 ];
