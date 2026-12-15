@@ -750,7 +750,7 @@ func (s *Server) haRoutes() {
 
 	peerHandle("POST /api/ha/peer/join", false, func(r *http.Request) (any, error) {
 		ip := clientIP(r)
-		if !s.limiter.attempt(ip) {
+		if !s.limiter.attempt(limitKey("ha-join", ip, "")) {
 			return nil, &Error{Status: http.StatusTooManyRequests, Msg: "too many attempts"}
 		}
 		var req struct {
@@ -780,7 +780,7 @@ func (s *Server) haRoutes() {
 			s.store.Log("warning", "ha", "", "Rejected pairing attempt from "+ip)
 			return nil, &Error{Status: http.StatusForbidden, Msg: "wrong or expired pairing code"}
 		}
-		s.limiter.reset(ip)
+		s.limiter.reset(limitKey("ha-join", ip, ""))
 		if !ha.ValidToken(req.Token) || len(req.AuthPass) != 8 {
 			return nil, badRequest("invalid pairing data")
 		}

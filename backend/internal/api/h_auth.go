@@ -149,7 +149,7 @@ func (s *Server) authRoutes() {
 	s.mux.Handle("POST /api/setup", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, maxAuthBody)
 		ip := clientIP(r)
-		if !s.limiter.attempt(ip) {
+		if !s.limiter.attempt(limitKey("setup", ip, "")) {
 			writeErr(w, &Error{Status: http.StatusTooManyRequests, Msg: "too many failed attempts, try again in a few minutes"})
 			return
 		}
@@ -338,10 +338,6 @@ func (s *Server) authRoutes() {
 	s.mux.Handle("POST /api/login", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, maxAuthBody)
 		ip := clientIP(r)
-		if !s.limiter.attempt(ip) {
-			writeErr(w, &Error{Status: http.StatusTooManyRequests, Msg: "too many failed attempts, try again in a few minutes"})
-			return
-		}
 		var req struct {
 			Username string `json:"username"`
 			Password string `json:"password"`
@@ -353,6 +349,10 @@ func (s *Server) authRoutes() {
 			return
 		}
 		req.Username = strings.ToLower(strings.TrimSpace(req.Username))
+		if !s.limiter.attempt(limitKey("login", ip, req.Username)) {
+			writeErr(w, &Error{Status: http.StatusTooManyRequests, Msg: "too many failed attempts, try again in a few minutes"})
+			return
+		}
 		var u store.User
 		var found bool
 		s.store.Read(func(st *store.State) {
@@ -531,6 +531,12 @@ func (s *Server) changePassword(name, pw string) error {
 	}
 	return s.store.Update(func(st *store.State) error {
 		if u := st.User(name); u != nil {
+			// Changing (not first setting) a password revokes the other
+			// credentials of the account: API tokens, S3 keys and paired
+			// devices must not survive a password reset after a compromise.
+			if u.PasswordHash != "" {
+				u.APITokens, u.S3Keys, u.MobileDevices = nil, nil, nil
+			}
 			u.PasswordHash = h
 		}
 		return nil

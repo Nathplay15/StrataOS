@@ -298,6 +298,29 @@ func TestClientConf(t *testing.T) {
 	if ValidateClient(store.VPN{}, &x) == nil {
 		t.Error("bad container name accepted")
 	}
+	// A configuration backup carrying a newline in a rendered field must
+	// be refused: wg-quick would run the injected PostUp as root.
+	for name, mutate := range map[string]func(*store.VPNClient){
+		"address postup":    func(c *store.VPNClient) { c.Addresses = []string{"10.66.0.2/32\nPostUp = id > /tmp/pwned"} },
+		"allowed postup":    func(c *store.VPNClient) { c.AllowedIPs = []string{"0.0.0.0/0\nPostUp = id"} },
+		"endpoint newline":  func(c *store.VPNClient) { c.Endpoint = "vpn.example.com:51820\nPostUp = id" },
+		"dns newline":       func(c *store.VPNClient) { c.DNS = []string{"10.66.0.1\nPostUp = id"} },
+		"bad mtu":           func(c *store.VPNClient) { c.MTU = 100 },
+		"bad keepalive":     func(c *store.VPNClient) { c.Keepalive = 99999 },
+		"no ipv4 address":   func(c *store.VPNClient) { c.Addresses = []string{"fd00:66::2/128"} },
+		"host bits allowed": func(c *store.VPNClient) { c.AllowedIPs = []string{"10.0.0.1/8"} },
+	} {
+		y := cl
+		mutate(&y)
+		err := ValidateClient(store.VPN{}, &y)
+		if name == "host bits allowed" {
+			if err != nil || y.AllowedIPs[0] != "10.0.0.0/8" {
+				t.Errorf("%s: %v %v", name, err, y.AllowedIPs)
+			}
+		} else if err == nil {
+			t.Errorf("%s accepted", name)
+		}
+	}
 }
 
 func rules(cmds [][]string) []string {

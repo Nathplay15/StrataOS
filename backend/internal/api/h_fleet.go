@@ -142,7 +142,7 @@ func (s *Server) fleetRoutes() {
 	s.mux.HandleFunc("POST /api/fleet-join", func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
 		ip := clientIP(r)
-		if !s.limiter.attempt(ip) {
+		if !s.limiter.attempt(limitKey("fleet-join", ip, "")) {
 			writeErr(w, &Error{Status: http.StatusTooManyRequests, Msg: "too many attempts, try again later"})
 			return
 		}
@@ -164,7 +164,7 @@ func (s *Server) fleetRoutes() {
 			writeErr(w, &Error{Status: http.StatusForbidden, Msg: "wrong or expired pairing code"})
 			return
 		}
-		s.limiter.reset(ip)
+		s.limiter.reset(limitKey("fleet-join", ip, ""))
 		name := strings.TrimSpace(req.Name)
 		if name == "" || len(name) > 64 {
 			name = ip

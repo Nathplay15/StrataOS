@@ -288,7 +288,7 @@ func (s *Server) shareRoutes() {
 			return nil, notFound("encrypted share not found")
 		}
 		ip := clientIP(r)
-		if !s.limiter.attempt(ip) {
+		if !s.limiter.attempt(limitKey("share-unlock", ip, sh.Name)) {
 			return nil, &Error{Status: http.StatusTooManyRequests, Msg: "too many attempts, try again later"}
 		}
 		secret, recovery := req.Passphrase, false
@@ -299,7 +299,7 @@ func (s *Server) shareRoutes() {
 			s.audit(r, "shares", "Failed to unlock encrypted share "+sh.Name)
 			return nil, badErr(err)
 		}
-		s.limiter.reset(ip)
+		s.limiter.reset(limitKey("share-unlock", ip, sh.Name))
 		s.audit(r, "shares", "Unlocked encrypted share "+sh.Name)
 		return nil, s.applyShares()
 	})

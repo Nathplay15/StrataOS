@@ -612,7 +612,7 @@ func (s *Server) clusterPeer(pattern string, needToken bool, h func(r *http.Requ
 func (s *Server) clusterPeerRoutes() {
 	s.clusterPeer("POST /api/cluster/peer/join", false, func(r *http.Request) (any, error) {
 		ip := clientIP(r)
-		if !s.limiter.attempt(ip) {
+		if !s.limiter.attempt(limitKey("cluster-join", ip, "")) {
 			return nil, &Error{Status: http.StatusTooManyRequests, Msg: "too many attempts"}
 		}
 		var req struct {
@@ -634,7 +634,7 @@ func (s *Server) clusterPeerRoutes() {
 			s.store.Log("warning", "cluster", "", "Rejected cluster join attempt from "+ip)
 			return nil, &Error{Status: http.StatusForbidden, Msg: "wrong or expired pairing code"}
 		}
-		s.limiter.reset(ip)
+		s.limiter.reset(limitKey("cluster-join", ip, ""))
 		c := req.Cluster
 		if c.ID == "" || !cluster.ValidToken(c.Token) || cluster.ValidName(c.Name) != nil || cluster.ValidNet(c.PublicNet, false) != nil || cluster.ValidNet(c.PrivateNet, true) != nil || cluster.ValidMemberList(c.Members) != nil {
 			return nil, badRequest("invalid cluster data")

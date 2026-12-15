@@ -289,7 +289,11 @@ func (s *sessions) dropDevice(user, device string) {
 	s.mu.Unlock()
 }
 
-// limiter blocks an IP after too many failed logins.
+// limiter blocks a key after too many failed attempts. Keys are scoped
+// by purpose and, where the account is known, by account: a success on
+// one account or endpoint must never clear another account's failures
+// from the same address (a shared NAT would otherwise let any user
+// reset the admin guessing counter at will).
 type limiter struct {
 	mu   sync.Mutex
 	hits map[string][]time.Time
@@ -300,18 +304,18 @@ const (
 	limiterMax    = 8
 )
 
-// recentLocked returns the attempts of ip inside the window, dropping older ones.
-func (l *limiter) recentLocked(ip string, now time.Time) []time.Time {
+// recentLocked returns the attempts of key inside the window, dropping older ones.
+func (l *limiter) recentLocked(key string, now time.Time) []time.Time {
 	var recent []time.Time
-	for _, t := range l.hits[ip] {
+	for _, t := range l.hits[key] {
 		if now.Sub(t) < limiterWindow {
 			recent = append(recent, t)
 		}
 	}
 	if len(recent) == 0 {
-		delete(l.hits, ip)
+		delete(l.hits, key)
 	} else {
-		l.hits[ip] = recent
+		l.hits[key] = recent
 	}
 	return recent
 }
@@ -319,7 +323,11 @@ func (l *limiter) recentLocked(ip string, now time.Time) []time.Time {
 // attempt records a login attempt before the (expensive) password check and reports
 // whether it may proceed. Counting up front bounds the number of concurrent bcrypt
 // checks a single client can trigger; a successful login calls reset.
-func (l *limiter) attempt(ip string) bool {
+func limitKey(scope, ip, subject string) string {
+	return scope + "\x00" + ip + "\x00" + strings.ToLower(strings.TrimSpace(subject))
+}
+
+func (l *limiter) attempt(key string) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	now := time.Now()
@@ -328,16 +336,16 @@ func (l *limiter) attempt(ip string) bool {
 			l.recentLocked(k, now)
 		}
 	}
-	if len(l.recentLocked(ip, now)) >= limiterMax {
+	if len(l.recentLocked(key, now)) >= limiterMax {
 		return false
 	}
-	l.hits[ip] = append(l.hits[ip], now)
+	l.hits[key] = append(l.hits[key], now)
 	return true
 }
 
-func (l *limiter) reset(ip string) {
+func (l *limiter) reset(key string) {
 	l.mu.Lock()
-	delete(l.hits, ip)
+	delete(l.hits, key)
 	l.mu.Unlock()
 }
 
@@ -442,6 +450,10 @@ func (s *Server) authenticate(next http.Handler, adminOnly bool) http.Handler {
 		// Two-factor required (h_access.go): only its setup until done.
 		if setup && !gate.SetupAllowed(r.Pattern) {
 			writeJSON(w, http.StatusForbidden, map[string]any{"error": errSetupFirst, "twoFactorSetup": true})
+			return
+		}
+		if s.ransomWriteBlocked(r, ss.User) {
+			writeErr(w, &Error{Status: http.StatusForbidden, Msg: "your account is blocked by the ransomware protection: ask an administrator"})
 			return
 		}
 		if ss.Device != "" && deviceDenied(r.URL.Path) && r.URL.Path != "/api/logout" {

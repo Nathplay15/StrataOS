@@ -67,7 +67,7 @@ func (s *Server) mobileWebSessionRoutes() {
 	s.mux.HandleFunc("GET /api/mobile/websession/{code}", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		ip := clientIP(r)
-		if !s.limiter.attempt(ip) {
+		if !s.limiter.attempt(limitKey("mobile-websession", ip, "")) {
 			writeErr(w, &Error{Status: http.StatusTooManyRequests, Msg: "too many failed attempts, try again in a few minutes"})
 			return
 		}
@@ -90,7 +90,7 @@ func (s *Server) mobileWebSessionRoutes() {
 			writeErr(w, &Error{Status: http.StatusUnauthorized, Msg: "invalid or expired sign-in code: open the web interface from the app again"})
 			return
 		}
-		s.limiter.reset(ip)
+		s.limiter.reset(limitKey("mobile-websession", ip, ""))
 		ttl := s.sessionTTL()
 		// One web session per device: opening it again replaces the previous one.
 		s.sessions.dropDevice(u.Username, d.ID)

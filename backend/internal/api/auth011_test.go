@@ -175,7 +175,7 @@ func TestSecurityKeySecondFactor(t *testing.T) {
 	for range pendingTries {
 		rc.do("POST", "/api/login/2fa", map[string]any{"code": "000000"})
 	}
-	s.limiter.reset("192.0.2.1")
+	s.limiter.reset(limitKey("login-2fa", "192.0.2.1", "admin"))
 	if code, _ := rc.do("POST", "/api/login/2fa", map[string]any{"code": codes[1]}); code != 401 {
 		t.Fatalf("pending sign-in survived %d wrong codes: %d", pendingTries, code)
 	}

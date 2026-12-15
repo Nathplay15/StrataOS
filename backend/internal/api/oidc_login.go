@@ -396,7 +396,7 @@ func (s *Server) oidcCallback(w http.ResponseWriter, r *http.Request) {
 		}
 		s.oidcFail(w, r, msg)
 	}
-	if !s.limiter.attempt(ip) {
+	if !s.limiter.attempt(limitKey("oidc", ip, "")) {
 		fail("", "too many failed attempts, try again in a few minutes", false)
 		return
 	}
@@ -480,7 +480,7 @@ func (s *Server) oidcCallback(w http.ResponseWriter, r *http.Request) {
 		if c, err := r.Cookie(cookieName); err == nil {
 			s.sessions.delete(c.Value)
 		}
-		s.limiter.reset(ip)
+		s.limiter.reset(limitKey("oidc", ip, ""))
 		s.setCookie(w, r, s.sessions.add(&session{User: u.Username, Role: u.Role, Expires: time.Now().Add(ttl), Created: time.Now(), IP: ip, MFA: mfa}), ttl)
 		s.recordLogin(r, u.Username, true, "oidc")
 		how := "Signed in with " + p.Name

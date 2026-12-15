@@ -290,6 +290,57 @@ func ValidateClient(c store.VPN, cl *store.VPNClient) error {
 	if cl.Enabled && cl.PrivateKey == "" {
 		return fmt.Errorf("import the configuration file of the VPN provider first")
 	}
+	// Every value rendered into the wg-quick file is validated and
+	// canonicalised here, whatever its source: a configuration backup
+	// must not smuggle a newline (PostUp = …) through Addresses or
+	// AllowedIPs into a file wg-quick runs as root. An untouched client
+	// (no key yet) keeps only its routing choices.
+	if cl.PrivateKey != "" || cl.PeerPublicKey != "" || cl.PresharedKey != "" || cl.Endpoint != "" ||
+		len(cl.Addresses) > 0 || len(cl.AllowedIPs) > 0 || len(cl.DNS) > 0 || cl.MTU != 0 || cl.Keepalive != 0 {
+		if !ValidKey(cl.PrivateKey) || !ValidKey(cl.PeerPublicKey) ||
+			(cl.PresharedKey != "" && !ValidKey(cl.PresharedKey)) || !ValidEndpoint(cl.Endpoint) {
+			return fmt.Errorf("invalid outgoing tunnel")
+		}
+		if len(cl.Addresses) == 0 || len(cl.Addresses) > 8 || len(cl.AllowedIPs) == 0 || len(cl.AllowedIPs) > 64 || len(cl.DNS) > 8 {
+			return fmt.Errorf("invalid outgoing tunnel addresses")
+		}
+		addresses := make([]string, 0, len(cl.Addresses))
+		for _, a := range cl.Addresses {
+			ip, n, err := net.ParseCIDR(strings.TrimSpace(a))
+			if err != nil {
+				return fmt.Errorf("invalid outgoing tunnel address %q", a)
+			}
+			ones, _ := n.Mask.Size()
+			if ip.To4() != nil {
+				ip = ip.To4()
+			}
+			addresses = append(addresses, fmt.Sprintf("%s/%d", ip, ones))
+		}
+		cl.Addresses = addresses
+		if TunnelIP(*cl) == "" {
+			return fmt.Errorf("the outgoing tunnel has no IPv4 address")
+		}
+		allowed := make([]string, 0, len(cl.AllowedIPs))
+		for _, a := range cl.AllowedIPs {
+			_, n, err := net.ParseCIDR(strings.TrimSpace(a))
+			if err != nil {
+				return fmt.Errorf("invalid outgoing tunnel allowed IPs %q", a)
+			}
+			allowed = append(allowed, n.String())
+		}
+		cl.AllowedIPs = allowed
+		for _, d := range cl.DNS {
+			if net.ParseIP(d) == nil && !dnsNameRe.MatchString(d) {
+				return fmt.Errorf("invalid outgoing tunnel DNS server %q", d)
+			}
+		}
+		if cl.MTU != 0 && (cl.MTU < 1280 || cl.MTU > 9000) {
+			return fmt.Errorf("invalid outgoing tunnel MTU")
+		}
+		if cl.Keepalive < 0 || cl.Keepalive > 3600 {
+			return fmt.Errorf("invalid outgoing tunnel keepalive")
+		}
+	}
 	return nil
 }
 
