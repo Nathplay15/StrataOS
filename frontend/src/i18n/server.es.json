@@ -3449,6 +3449,7 @@
  "{0} élément(s) supprimé(s), dont {1} dans la corbeille": "{0} elemento(s) eliminado(s), {1} de ellos a la papelera",
  "{0} élément(s) ignoré(s) : un sous-partage fermé ou la corbeille d'un autre utilisateur n'est pas archivé": "{0} elemento(s) omitido(s): una subcarpeta compartida cerrada o la papelera de otro usuario no se archiva",
  "{0} élément(s) ignoré(s) : un sous-partage fermé ou la corbeille d'un autre utilisateur n'est pas copié": "{0} elemento(s) omitido(s): una subcarpeta compartida cerrada o la papelera de otro usuario no se copia",
+ "Ce dossier contient un sous-partage fermé ou la corbeille d'un autre utilisateur : il ne peut pas être supprimé ou déplacé en entier": "Esta carpeta contiene una subcarpeta compartida cerrada o la papelera de otro usuario: no se puede eliminar ni mover entera",
  "{0} événement(s) d'alimentation (onduleur)": "{0} evento(s) de alimentación (SAI)",
  "{0}, {1}": "{0}, {1}",
  "Échec d'une tâche": "Fallo de una tarea",
