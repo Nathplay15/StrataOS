@@ -4425,5 +4425,7 @@
  "l'expéditeur n'est pas un nœud Ceph": "o remetente não é um nó Ceph",
  "la confirmation ne correspond pas à ce cluster Ceph": "a confirmação não corresponde a este cluster Ceph",
  "Révocation de {0} : {1}": "Revogando {0}: {1}",
- "Clé de {0} révoquée": "Chave de {0} revogada"
+ "Clé de {0} révoquée": "Chave de {0} revogada",
+ "le cache SSD doit être différent du disque de données": "A cache SSD deve ser diferente do dispositivo de dados",
+ "les disques du volume sont introuvables, ils ne peuvent donc pas être effacés": "Os dispositivos do volume não foram encontrados, pelo que não podem ser apagados"
 }
