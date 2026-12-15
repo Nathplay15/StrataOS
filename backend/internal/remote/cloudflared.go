@@ -67,6 +67,7 @@ func ParseTunnelToken(tok string) (token, tunnelID string, err error) {
 func TunnelUnit(bin string) string {
 	return `[Unit]
 Description=Cloudflare Tunnel (StrataOS)
+Documentation=https://github.com/Nathplay15/StrataOS
 After=network-online.target
 Wants=network-online.target
 
@@ -76,10 +77,29 @@ ExecStart=` + bin + ` --no-autoupdate --metrics ` + MetricsAddr + ` tunnel run
 Restart=on-failure
 RestartSec=5s
 DynamicUser=yes
+CapabilityBoundingSet=
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
+PrivateDevices=yes
+InaccessiblePaths=-/etc/shadow -/etc/gshadow -/root
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RemoveIPC=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+MemoryDenyWriteExecute=yes
+RestrictRealtime=yes
+KeyringMode=private
+SystemCallArchitectures=native
 
 [Install]
 WantedBy=multi-user.target

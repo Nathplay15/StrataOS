@@ -1,6 +1,6 @@
 [Unit]
 Description=StrataOS NAS management service
-Documentation=https://github.com/strataos/strataos
+Documentation=https://github.com/Nathplay15/StrataOS
 # Not after docker.service: Docker sleeps until the first app or stack, and
 # the daemon copes with it starting later.
 After=network-online.target local-fs.target zfs-mount.service
@@ -25,6 +25,11 @@ RestartSec=3
 User=root
 LimitNOFILE=65536
 ProtectKernelLogs=yes
+# ProtectClock only: time and timezone go through timedated (D-Bus), so
+# blocking direct clock setting cannot break them. ProtectHostname is
+# deliberately absent: it would give the daemon a private UTS namespace
+# whose name hostnamectl (also D-Bus) could no longer update.
+ProtectClock=yes
 LockPersonality=yes
 SystemCallArchitectures=native
 

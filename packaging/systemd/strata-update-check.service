@@ -9,6 +9,7 @@
 # retried; it disables the timer when there is nothing left to do.
 [Unit]
 Description=StrataOS post-update check and rollback
+Documentation=https://github.com/Nathplay15/StrataOS
 After=network.target
 
 [Service]
@@ -16,3 +17,8 @@ Type=oneshot
 ExecStart=/usr/lib/strata/scripts/update-check
 # A rollback is an apt install: give it room, but bound a hung apt.
 TimeoutStartSec=30min
+# No filesystem sandbox: a rollback is an apt install, maintainer scripts
+# included, on the critical recovery path. Only measures that cannot
+# interfere with apt/dpkg are applied.
+ProtectKernelLogs=yes
+ProtectClock=yes

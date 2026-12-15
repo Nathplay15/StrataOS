@@ -368,7 +368,7 @@ func TestEscapes(t *testing.T) {
 	if got := systemdQuote("/srv/strata/main/50% off/x y"); got != `/srv/strata/main/50%%\x20off/x\x20y` {
 		t.Errorf("systemd %q", got)
 	}
-	if !strings.Contains(unitText(), "ExecStart=/usr/bin/lxc-start -F -P /var/lib/strata/lxc -n %i\n") || !strings.Contains(unitText(), "Delegate=yes") {
+	if !strings.Contains(unitText(), "ExecStart=/usr/bin/lxc-start -F -P /var/lib/strata/lxc -n %i\n") || !strings.Contains(unitText(), "Delegate=yes") || !strings.Contains(unitText(), "Documentation=https://github.com/Nathplay15/StrataOS") {
 		t.Errorf("unit:\n%s", unitText())
 	}
 }

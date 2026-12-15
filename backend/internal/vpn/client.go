@@ -465,7 +465,7 @@ func DockerDropIn(cl store.VPNClient, v6 bool) string {
 // networks exempted.
 func KillSwitchUnit(cl store.VPNClient, v6 bool, aptUID int) string {
 	var b strings.Builder
-	b.WriteString("# Managed by StrataOS: whole NAS routed through the outgoing VPN.\n[Unit]\nDescription=StrataOS outgoing VPN kill switch\nDefaultDependencies=no\nBefore=network-pre.target\nWants=network-pre.target\n\n[Service]\nType=oneshot\nRemainAfterExit=yes\n")
+	b.WriteString("# Managed by StrataOS: whole NAS routed through the outgoing VPN.\n[Unit]\nDescription=StrataOS outgoing VPN kill switch\nDocumentation=https://github.com/Nathplay15/StrataOS\nDefaultDependencies=no\nBefore=network-pre.target\nWants=network-pre.target\n\n[Service]\nType=oneshot\nRemainAfterExit=yes\n# ip rule only: the network capability and nothing else, and no\n# mount-namespace sandbox this early in boot (a sandbox setup failure\n# would leave the blackhole rules unapplied).\nCapabilityBoundingSet=CAP_NET_ADMIN\nNoNewPrivileges=yes\nRestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK\nProtectKernelLogs=yes\nProtectClock=yes\nProtectHostname=yes\nLockPersonality=yes\nRestrictNamespaces=yes\nMemoryDenyWriteExecute=yes\nRestrictRealtime=yes\nKeyringMode=private\nSystemCallArchitectures=native\n")
 	for _, r := range KillRules(cl, v6, aptUID) {
 		fmt.Fprintf(&b, "ExecStart=/usr/sbin/ip %s\n", strings.Join(r, " "))
 	}

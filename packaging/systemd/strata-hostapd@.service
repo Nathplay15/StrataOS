@@ -3,6 +3,7 @@
 # the hostapd configuration StrataOS writes (/etc/hostapd/strata-ap-%i.conf).
 [Unit]
 Description=StrataOS WiFi access point on %i
+Documentation=https://github.com/Nathplay15/StrataOS
 After=network.target systemd-networkd.service
 Wants=systemd-networkd.service
 
@@ -34,6 +35,11 @@ ProtectHostname=yes
 RestrictSUIDSGID=yes
 LockPersonality=yes
 SystemCallArchitectures=native
+ProtectProc=invisible
+RestrictNamespaces=yes
+MemoryDenyWriteExecute=yes
+RestrictRealtime=yes
+KeyringMode=private
 
 [Install]
 WantedBy=multi-user.target

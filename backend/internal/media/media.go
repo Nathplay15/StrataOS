@@ -159,6 +159,7 @@ func MiniDLNAConf(c DLNAConfig) (string, error) {
 func DLNAUnitFile() string {
 	return `[Unit]
 Description=DLNA media server (StrataOS)
+Documentation=https://github.com/Nathplay15/StrataOS
 After=network-online.target local-fs.target remote-fs.target zfs-mount.service
 Wants=network-online.target
 
@@ -184,6 +185,12 @@ RestrictSUIDSGID=yes
 LockPersonality=yes
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
 InaccessiblePaths=-/var/lib/strata -/etc/strata -/etc/shadow -/etc/gshadow -/root
+ProtectProc=invisible
+RestrictNamespaces=yes
+MemoryDenyWriteExecute=yes
+RestrictRealtime=yes
+KeyringMode=private
+SystemCallArchitectures=native
 Restart=on-failure
 RestartSec=5s
 

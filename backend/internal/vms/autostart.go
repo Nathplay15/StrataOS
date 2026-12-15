@@ -143,6 +143,7 @@ const shutdownUnit = "/etc/systemd/system/strata-vms.service"
 // shut down first, libvirt-guests then handles any other VM as configured.
 const shutdownUnitText = `[Unit]
 Description=StrataOS virtual machines (ordered shutdown)
+Documentation=https://github.com/Nathplay15/StrataOS
 After=libvirtd.service virtqemud.service libvirt-guests.service
 Wants=libvirtd.service
 
@@ -152,6 +153,20 @@ RemainAfterExit=yes
 ExecStart=/bin/true
 ExecStop=/usr/bin/strata -vm-shutdown
 TimeoutStopSec=900
+# Reads the state and asks libvirt to shut the VMs down: no mount-namespace
+# sandbox (it runs while the machine is stopping), only measures the
+# shutdown path cannot need.
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+ProtectKernelLogs=yes
+ProtectClock=yes
+ProtectHostname=yes
+LockPersonality=yes
+RestrictNamespaces=yes
+MemoryDenyWriteExecute=yes
+RestrictRealtime=yes
+KeyringMode=private
+SystemCallArchitectures=native
 
 [Install]
 WantedBy=multi-user.target

@@ -290,6 +290,7 @@ func Unit(m *store.CloudMount) string {
 	}
 	return fmt.Sprintf(`[Unit]
 Description=StrataOS cloud folder %s
+Documentation=https://github.com/Nathplay15/StrataOS
 After=network-online.target
 Wants=network-online.target
 
@@ -299,6 +300,23 @@ ExecStart=/usr/bin/rclone %s
 ExecStop=/bin/sh -c 'fusermount -u %s 2>/dev/null || fusermount3 -u %s 2>/dev/null || true'
 Restart=on-failure
 RestartSec=5s
+# Only measures that create no mount namespace: the FUSE mount must
+# propagate to the host for the shares and apps to see it, so
+# ProtectSystem/PrivateTmp/ProtectHome/ProtectProc/InaccessiblePaths
+# (private mount namespace, slave propagation) would hide the mount.
+# The cache lives under /root/.cache, which ProtectHome would also cut.
+UMask=0027
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+ProtectKernelLogs=yes
+ProtectClock=yes
+ProtectHostname=yes
+LockPersonality=yes
+RestrictNamespaces=yes
+MemoryDenyWriteExecute=yes
+RestrictRealtime=yes
+KeyringMode=private
+SystemCallArchitectures=native
 
 [Install]
 WantedBy=multi-user.target

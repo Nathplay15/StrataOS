@@ -454,7 +454,7 @@ func TestWholeNASKillSwitch(t *testing.T) {
 	u := KillSwitchUnit(cl, true, 42)
 	local := strings.Index(u, "ExecStart=/usr/sbin/ip -4 rule add pref 5298 lookup main suppress_prefixlength 0")
 	kill := strings.Index(u, "ExecStart=/usr/sbin/ip -4 rule add pref 5305 not fwmark 0xcb20 blackhole")
-	if local < 0 || kill < local || strings.Contains(u, "ExecStart=-") || !strings.Contains(u, "Before=network-pre.target") || !strings.Contains(u, "WantedBy=multi-user.target") {
+	if local < 0 || kill < local || strings.Contains(u, "ExecStart=-") || !strings.Contains(u, "Before=network-pre.target") || !strings.Contains(u, "WantedBy=multi-user.target") || !strings.Contains(u, "Documentation=https://github.com/Nathplay15/StrataOS") || !strings.Contains(u, "CapabilityBoundingSet=CAP_NET_ADMIN") {
 		t.Errorf("unit\n%s", u)
 	}
 }

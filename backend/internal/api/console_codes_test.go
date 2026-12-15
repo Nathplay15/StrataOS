@@ -58,12 +58,16 @@ func TestRecoveryCodeFlow(t *testing.T) {
 		t.Fatal("the previous code must be cancelled")
 	}
 
-	// Wrong codes burn the current one.
-	for i := 0; i < recoveryMaxFails; i++ {
-		rc.check("AAAA-AAAA-AAAA")
+	// Wrong codes never burn the current one: an unauthenticated caller
+	// spamming guesses (or the owner mistyping) must not invalidate the
+	// code shown on the console. Guessing stays hopeless at 59 bits.
+	for i := 0; i < 100; i++ {
+		if rc.check("AAAA-AAAA-AAAA") || rc.consume("AAAA-AAAA-AAAA") {
+			t.Fatal("wrong code accepted")
+		}
 	}
-	if rc.check(code) {
-		t.Fatal("code still valid after too many wrong attempts")
+	if !rc.check(code) || !rc.consume(code) {
+		t.Fatal("code burned by wrong attempts")
 	}
 
 	// clear (recovery codes switched off).

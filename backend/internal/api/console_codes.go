@@ -14,10 +14,15 @@ import (
 // kept, in memory: restarting the daemon cancels it.
 const (
 	recoveryTTL = 15 * time.Minute
-	// At most recoveryMaxIssued codes per hour, and recoveryMaxFails wrong
-	// codes burn the current one (59 random bits already defeat guessing).
+	// At most recoveryMaxIssued codes per hour (physical console only).
+	// Wrong codes deliberately never burn the current one: at 59 random
+	// bits guessing is hopeless within the 15-minute life even without a
+	// cap (the per-IP limiter in recoveryGate bounds the attempt rate
+	// further), while a burn threshold handed any unauthenticated caller
+	// a denial of service — five wrong codes invalidated the code the
+	// person standing at the NAS had just generated, and repeating it
+	// exhausted the hourly issue budget and locked recovery out.
 	recoveryMaxIssued = 5
-	recoveryMaxFails  = 5
 	// Without look-alike characters (0/O, 1/I/L).
 	recoveryAlphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 	recoveryLen      = 12
@@ -28,7 +33,6 @@ type recoveryCodes struct {
 	now     func() time.Time
 	hash    []byte
 	expires time.Time
-	fails   int
 	issued  []time.Time
 }
 
@@ -61,7 +65,7 @@ func (rc *recoveryCodes) issue() (string, time.Time, error) {
 		}
 	}
 	h := sha256.Sum256(code)
-	rc.hash, rc.expires, rc.fails = h[:], now.Add(recoveryTTL), 0
+	rc.hash, rc.expires = h[:], now.Add(recoveryTTL)
 	rc.issued = append(rc.issued, now)
 	s := string(code)
 	return s[:4] + "-" + s[4:8] + "-" + s[8:], rc.expires, nil
@@ -78,21 +82,15 @@ func normalizeCode(s string) string {
 	}, s)
 }
 
-// matchLocked tells whether code is the current valid code; a wrong code
-// counts towards burning it.
+// matchLocked tells whether code is the current valid code. A wrong code
+// changes nothing (see recoveryMaxIssued): it must not burn the real one.
 func (rc *recoveryCodes) matchLocked(code string) bool {
 	if rc.hash == nil || !rc.now().Before(rc.expires) {
 		rc.hash = nil
 		return false
 	}
 	h := sha256.Sum256([]byte(normalizeCode(code)))
-	if subtle.ConstantTimeCompare(h[:], rc.hash) == 1 {
-		return true
-	}
-	if rc.fails++; rc.fails >= recoveryMaxFails {
-		rc.hash = nil
-	}
-	return false
+	return subtle.ConstantTimeCompare(h[:], rc.hash) == 1
 }
 
 // check validates a code without using it (first step of the web form).
