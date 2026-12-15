@@ -35,45 +35,81 @@ type ReplaceStatus struct {
 func sameDev(a, b string) bool { return a != "" && b != "" && (a == b || resolve(a) == resolve(b)) }
 
 // Start erases the new disk and starts the copy or rebuild onto it.
+// The kind, mode, target group, old member and new disk are all
+// validated under Lock before the new disk is wiped, so an invalid
+// replacement is never discovered after the erasure.
 func (o ReplaceOp) Start(ctx context.Context, logf func(string, ...any)) error {
-	if err := ValidateDevice(o.New); err != nil {
-		return err
-	}
 	Lock.Lock()
 	defer Lock.Unlock()
+	if o.Mode != "add-first" && o.Mode != "degraded" {
+		return fmt.Errorf("unknown replacement mode %q", o.Mode)
+	}
+	vs, inv, err := validateMode([]string{o.New}, deviceWipeable, false)
+	if err != nil {
+		return err
+	}
+	newDev := vs[0]
+	o.New = newDev.Path
+	wipeNew := func() error {
+		logf("Erasing %s", o.New)
+		if err := Wipe(o.New); err != nil {
+			return err
+		}
+		return inv.checkIdentity(newDev)
+	}
 	switch o.Kind {
 	case "btrfs":
-		return o.btrfsStart(ctx, logf)
+		return o.btrfsStart(ctx, logf, newDev, wipeNew)
 	case "raid":
 		a, err := findArray(o.Group)
 		if err != nil {
 			return err
 		}
+		if a.Health == "failed" || a.Health == "inactive" {
+			return fmt.Errorf("array %s is %s; its disk cannot be replaced", o.Group, a.Health)
+		}
+		if o.Mode == "add-first" && o.Old == "" {
+			return fmt.Errorf("add-first replacement needs the disk to replace")
+		}
+		oldMember := ""
 		if o.Old != "" {
-			if err := a.hasMember(o.Old); err != nil {
+			member, err := a.memberDevice(o.Old)
+			if err != nil {
 				return err
 			}
+			oldMember = member
 		}
-		logf("Erasing %s", o.New)
-		if err := Wipe(o.New); err != nil {
+		for _, m := range a.Members {
+			if m.Device != "" && resolve(m.Device) == o.New {
+				return fmt.Errorf("the new disk %s is already a member of %s", o.New, a.Name)
+			}
+		}
+		if a.UsedDevSize > 0 && newDev.Dev.Size < a.UsedDevSize {
+			return fmt.Errorf("the new disk %s is too small for %s", o.New, a.Name)
+		}
+		if err := wipeNew(); err != nil {
 			return err
 		}
 		if o.Mode == "degraded" && o.Old != "" {
 			// The failed disk is still listed: take it out first.
-			logf("Removing the failed disk %s from %s", o.Old, a.Device)
-			_, _ = sys.Run("mdadm", "--manage", a.Device, "--fail", o.Old)
-			if _, err := sys.Run("mdadm", "--manage", a.Device, "--remove", o.Old); err != nil {
+			old := oldMember
+			logf("Removing the failed disk %s from %s", old, a.Device)
+			_, _ = sys.Run("mdadm", "--manage", a.Device, "--fail", old)
+			if _, err := sys.Run("mdadm", "--manage", a.Device, "--remove", old); err != nil {
 				return err
 			}
-			_, _ = sys.Run("mdadm", "--zero-superblock", o.Old)
+			if _, err := sys.Run("mdadm", "--zero-superblock", old); err != nil {
+				return err
+			}
 		}
 		logf("mdadm --manage %s --add %s", a.Device, o.New)
 		if _, err := sys.Run("mdadm", "--manage", a.Device, "--add", o.New); err != nil {
 			return err
 		}
 		if o.Mode == "add-first" {
-			logf("mdadm --manage %s --replace %s --with %s", a.Device, o.Old, o.New)
-			if _, err := sys.Run("mdadm", "--manage", a.Device, "--replace", o.Old, "--with", o.New); err != nil {
+			old := oldMember
+			logf("mdadm --manage %s --replace %s --with %s", a.Device, old, o.New)
+			if _, err := sys.Run("mdadm", "--manage", a.Device, "--replace", old, "--with", o.New); err != nil {
 				// Leave nothing half done: the new disk was only a spare.
 				_, _ = sys.Run("mdadm", "--manage", a.Device, "--remove", o.New)
 				_, _ = sys.Run("mdadm", "--zero-superblock", o.New)
@@ -88,23 +124,61 @@ func (o ReplaceOp) Start(ctx context.Context, logf func(string, ...any)) error {
 		if err := validVdev(o.Old); err != nil {
 			return err
 		}
-		logf("Erasing %s", o.New)
-		if err := Wipe(o.New); err != nil {
+		exists, err := zpoolExists(o.Group)
+		if err != nil {
+			return err
+		}
+		if !exists {
+			return fmt.Errorf("pool %s not found", o.Group)
+		}
+		leaf, err := zpoolLeafExists(o.Group, o.Old)
+		if err != nil {
+			return err
+		}
+		if !leaf {
+			return fmt.Errorf("%s is not a device of pool %s", o.Old, o.Group)
+		}
+		if strings.HasPrefix(o.Old, "/dev/") && resolve(o.Old) == o.New {
+			return fmt.Errorf("the new disk must differ from the device it replaces")
+		}
+		// Size before wipe: zpool replace would refuse a too-small disk
+		// only after the new disk was erased.
+		if err := checkZFSReplaceSize(o.Group, o.Old, o.New, newDev.Dev.Size); err != nil {
+			return err
+		}
+		if err := wipeNew(); err != nil {
 			return err
 		}
 		nd := byID(o.New)
 		logf("zpool replace %s %s %s", o.Group, o.Old, nd)
-		_, err := sys.RunOpts(ctx, sys.Opts{Timeout: 10 * time.Minute}, "zpool", "replace", "-f", o.Group, o.Old, nd)
+		_, err = sys.RunOpts(ctx, sys.Opts{Timeout: 10 * time.Minute}, "zpool", "replace", "-f", o.Group, o.Old, nd)
 		return err
 	case "lvm":
+		if o.Mode != "add-first" {
+			return fmt.Errorf("an LVM disk can only be replaced add-first")
+		}
 		if err := ValidName(o.Group); err != nil {
 			return err
+		}
+		exists, err := vgExists(o.Group)
+		if err != nil {
+			return err
+		}
+		if !exists {
+			return fmt.Errorf("volume group %s not found", o.Group)
 		}
 		if !devNameRe.MatchString(o.Old) || pvVG(o.Old) != o.Group {
 			return fmt.Errorf("%s is not a physical volume of %s", o.Old, o.Group)
 		}
-		logf("Erasing %s", o.New)
-		if err := Wipe(o.New); err != nil {
+		if resolve(o.Old) == o.New {
+			return fmt.Errorf("the new disk must differ from the device it replaces")
+		}
+		if used, err := sys.Run("pvs", "--noheadings", "--units", "b", "--nosuffix", "-o", "pv_used", o.Old); err == nil {
+			if n, perr := strconv.ParseInt(strings.TrimSpace(used), 10, 64); perr == nil && newDev.Dev.Size < n {
+				return fmt.Errorf("the new disk %s is too small to hold the data of %s", o.New, o.Old)
+			}
+		}
+		if err := wipeNew(); err != nil {
 			return err
 		}
 		if _, err := sys.Run("pvcreate", "-ff", "-y", o.New); err != nil {

@@ -275,19 +275,37 @@ func BtrfsBalance(ctx context.Context, mp, dataProfile, metaProfile string, w fu
 	return err
 }
 
+// BtrfsAddDevice erases a free disk and adds it to the mounted btrfs
+// volume at mp. The mount, the current members and the new disk are all
+// checked under Lock before the disk is wiped.
 func BtrfsAddDevice(mp, dev string) error {
+	Lock.Lock()
+	defer Lock.Unlock()
 	if err := checkBtrfsMount(mp); err != nil {
 		return err
 	}
-	if err := ValidateFreeDisks([]string{dev}, false); err != nil {
+	vs, inv, err := validateMode([]string{dev}, deviceFreeDisk, false)
+	if err != nil {
 		return err
 	}
-	Lock.Lock()
-	defer Lock.Unlock()
-	if err := Wipe(dev); err != nil {
+	if info, err := BtrfsDetail(mp); err == nil {
+		for _, d := range info.Devices {
+			if resolve(d.Path) == vs[0].Path {
+				return fmt.Errorf("%s is already a device of this volume", dev)
+			}
+		}
+	}
+	if err := Wipe(vs[0].Path); err != nil {
 		return err
 	}
-	_, err := sys.Run("btrfs", "device", "add", "-f", dev, mp)
+	if err := inv.checkIdentity(vs[0]); err != nil {
+		return err
+	}
+	// The volume must still be mounted on the same filesystem.
+	if err := checkBtrfsMount(mp); err != nil {
+		return err
+	}
+	_, err = sys.Run("btrfs", "device", "add", "-f", vs[0].Path, mp)
 	return err
 }
 

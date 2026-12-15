@@ -1,0 +1,18 @@
+# Post-update self-check / OTA rollback (scripts/update-check).
+# Armed by the old version before it installs a new StrataOS package, and
+# driven by strata-update-check.timer — a persistent, enabled timer, so a
+# reboot or power cut during the check window cannot lose the rollback
+# (the previous mechanism was a transient systemd-run timer, gone at
+# reboot). The script itself decides from the marker
+# /var/lib/strata/update-check.env whether the deadline has passed, whether
+# the new version confirmed itself, and whether a failed rollback must be
+# retried; it disables the timer when there is nothing left to do.
+[Unit]
+Description=StrataOS post-update check and rollback
+After=network.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/strata/scripts/update-check
+# A rollback is an apt install: give it room, but bound a hung apt.
+TimeoutStartSec=30min

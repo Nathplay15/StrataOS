@@ -32,6 +32,24 @@ func StatFS(path string) (Usage, error) {
 	return Usage{Total: total, Used: used, Free: free}, nil
 }
 
+// VolumeMountpoint returns the mount point of the volume holding p, p
+// being a path under root (root/<volume>/...): root/<volume>. It returns
+// "" when p is root itself or outside root. Replication guards use it to
+// refuse copying from (or into) a volume that is not mounted, where the
+// path is just an empty folder of the system disk and a mirror would
+// propagate that emptiness as deletions.
+func VolumeMountpoint(root, p string) string {
+	rel, ok := strings.CutPrefix(filepath.Clean(p), filepath.Clean(root)+"/")
+	if !ok || rel == "" || rel == "." {
+		return ""
+	}
+	vol, _, _ := strings.Cut(rel, "/")
+	if vol == "" || vol == "." || vol == ".." {
+		return ""
+	}
+	return filepath.Join(root, vol)
+}
+
 // IsMountpoint reports whether path is currently a mount point.
 func IsMountpoint(path string) bool {
 	data, _ := os.ReadFile("/proc/self/mounts")
@@ -61,87 +79,128 @@ type CreateFSReq struct {
 
 var btrfsProfiles = map[string]int{"single": 1, "dup": 1, "raid0": 2, "raid1": 2, "raid1c3": 3, "raid1c4": 4, "raid10": 4, "raid5": 2, "raid6": 3}
 
-// CreateFilesystem formats devices and mounts the result under MountRoot/<name>.
-func CreateFilesystem(ctx context.Context, r CreateFSReq, logf func(string, ...any)) (uuid, mountpoint string, err error) {
+// btrfsProfilePair resolves the data/metadata profiles of a btrfs
+// request and checks them against the device count.
+func btrfsProfilePair(r CreateFSReq) (string, string, error) {
+	dp := r.DataProfile
+	if dp == "" {
+		dp = "single"
+		if len(r.Devices) > 1 {
+			dp = "raid1"
+		}
+	}
+	mp := r.MetaProfile
+	if mp == "" {
+		mp = dp
+		if len(r.Devices) == 1 {
+			mp = "dup"
+		}
+		if dp == "raid5" || dp == "raid6" || dp == "raid0" {
+			mp = "raid1" // never put metadata on parity/striped profiles
+			if len(r.Devices) >= 3 && dp == "raid6" {
+				mp = "raid1c3"
+			}
+		}
+	}
+	for _, p := range []string{dp, mp} {
+		min, ok := btrfsProfiles[p]
+		if !ok {
+			return "", "", fmt.Errorf("unknown btrfs profile %q", p)
+		}
+		if len(r.Devices) < min {
+			return "", "", fmt.Errorf("btrfs profile %s needs %d devices", p, min)
+		}
+	}
+	return dp, mp, nil
+}
+
+// ValidateFilesystemRequest checks every parameter of a filesystem
+// creation that mkfs or the fstab entry would otherwise reject after a
+// device has been formatted (or, with an SSD cache, after the data and
+// cache devices have been wiped to build the cached volume). Callers
+// that prepare devices first must run it before that preparation.
+func ValidateFilesystemRequest(r CreateFSReq) error {
 	if err := ValidName(r.Name); err != nil {
+		return err
+	}
+	if len(r.Devices) == 0 {
+		return fmt.Errorf("no device selected")
+	}
+	switch r.FSType {
+	case "ext4", "xfs":
+		if len(r.Devices) > 1 {
+			return fmt.Errorf("%s supports a single device; use RAID, LVM or btrfs for several disks", r.FSType)
+		}
+	case "btrfs":
+		if _, _, err := btrfsProfilePair(r); err != nil {
+			return err
+		}
+	default:
+		return fmt.Errorf("unsupported filesystem %q", r.FSType)
+	}
+	if r.MountOpts != "" && strings.ContainsAny(r.MountOpts, " \t\n\r#\\") {
+		return fmt.Errorf("invalid mount options %q", r.MountOpts)
+	}
+	return nil
+}
+
+// CreateFilesystem formats devices and mounts the result under MountRoot/<name>.
+// Parameters are checked first; then, under Lock, the mount point and
+// every device are re-validated (known, free, unsigned, unmounted)
+// before mkfs runs on canonical paths.
+func CreateFilesystem(ctx context.Context, r CreateFSReq, logf func(string, ...any)) (uuid, mountpoint string, err error) {
+	if err := ValidateFilesystemRequest(r); err != nil {
 		return "", "", err
 	}
 	mountpoint = filepath.Join(MountRoot, r.Name)
-	if _, err := os.Stat(mountpoint); err == nil && IsMountpoint(mountpoint) {
+	Lock.Lock()
+	defer Lock.Unlock()
+	if IsMountpoint(mountpoint) {
 		return "", "", fmt.Errorf("a volume is already mounted at %s", mountpoint)
 	}
-	if len(r.Devices) == 0 {
-		return "", "", fmt.Errorf("no device selected")
-	}
-	if r.FSType != "btrfs" && len(r.Devices) > 1 {
-		return "", "", fmt.Errorf("%s supports a single device; use RAID, LVM or btrfs for several disks", r.FSType)
-	}
-	if err := ValidateFreeDisks(r.Devices, false); err != nil {
+	vs, inv, err := validateMode(r.Devices, deviceFree, false)
+	if err != nil {
 		return "", "", err
 	}
-	for _, d := range r.Devices {
+	devices := canonicalPaths(vs)
+	for _, d := range devices {
 		if fs, _, _ := Probe(d); fs != "" {
 			return "", "", fmt.Errorf("%s already contains a %s signature; wipe it first", d, fs)
 		}
-		if mounted(resolve(d)) {
+		if mounted(d) {
 			return "", "", fmt.Errorf("%s is mounted", d)
 		}
 	}
-	Lock.Lock()
-	defer Lock.Unlock()
 	var args []string
 	var cmd string
 	switch r.FSType {
 	case "ext4":
 		cmd = "mkfs.ext4"
 		// User quotas are built in from the start (ext4 "quota" feature).
-		args = []string{"-F", "-m", "1", "-L", trunc(r.Name, 16), "-O", "quota", "-E", "lazy_itable_init=1,lazy_journal_init=1,quotatype=usrquota", r.Devices[0]}
+		args = []string{"-F", "-m", "1", "-L", trunc(r.Name, 16), "-O", "quota", "-E", "lazy_itable_init=1,lazy_journal_init=1,quotatype=usrquota", devices[0]}
 	case "xfs":
 		cmd = "mkfs.xfs"
-		args = []string{"-f", "-L", trunc(r.Name, 12), r.Devices[0]}
+		args = []string{"-f", "-L", trunc(r.Name, 12), devices[0]}
 	case "btrfs":
 		cmd = "mkfs.btrfs"
-		args = []string{"-f", "-L", r.Name}
-		dp := r.DataProfile
-		if dp == "" {
-			dp = "single"
-			if len(r.Devices) > 1 {
-				dp = "raid1"
-			}
+		dp, mp, err := btrfsProfilePair(r)
+		if err != nil {
+			return "", "", err
 		}
-		mp := r.MetaProfile
-		if mp == "" {
-			mp = dp
-			if len(r.Devices) == 1 {
-				mp = "dup"
-			}
-			if dp == "raid5" || dp == "raid6" || dp == "raid0" {
-				mp = "raid1" // never put metadata on parity/striped profiles
-				if len(r.Devices) >= 3 && dp == "raid6" {
-					mp = "raid1c3"
-				}
-			}
+		args = append([]string{"-f", "-L", r.Name, "-d", dp, "-m", mp}, devices...)
+	}
+	for _, v := range vs {
+		if err := inv.checkIdentity(v); err != nil {
+			return "", "", err
 		}
-		for _, p := range []string{dp, mp} {
-			min, ok := btrfsProfiles[p]
-			if !ok {
-				return "", "", fmt.Errorf("unknown btrfs profile %q", p)
-			}
-			if len(r.Devices) < min {
-				return "", "", fmt.Errorf("btrfs profile %s needs %d devices", p, min)
-			}
-		}
-		args = append(args, "-d", dp, "-m", mp)
-		args = append(args, r.Devices...)
-	default:
-		return "", "", fmt.Errorf("unsupported filesystem %q", r.FSType)
 	}
 	logf("%s %s", cmd, strings.Join(args, " "))
 	if _, err := sys.RunOpts(ctx, sys.Opts{Timeout: -1}, cmd, args...); err != nil {
 		return "", "", err
 	}
 	_, _ = sys.Run("udevadm", "settle")
-	_, uuid, _ = Probe(r.Devices[0])
+	ForgetDevices()
+	_, uuid, _ = Probe(devices[0])
 	if uuid == "" {
 		return "", "", fmt.Errorf("could not read the UUID of the new filesystem")
 	}
@@ -180,9 +239,16 @@ func MountExistingOpts(name, dev, extra string) (fstype, uuid, mountpoint string
 	if err := ValidName(name); err != nil {
 		return "", "", "", err
 	}
-	if err := ValidateDevice(dev); err != nil {
+	if extra != "" && strings.ContainsAny(extra, " \t\n\r#\\") {
+		return "", "", "", fmt.Errorf("invalid mount options %q", extra)
+	}
+	Lock.Lock()
+	defer Lock.Unlock()
+	vs, _, err := validateMode([]string{dev}, deviceKnown, false)
+	if err != nil {
 		return "", "", "", err
 	}
+	dev = vs[0].Path
 	fstype, uuid, _ = Probe(dev)
 	switch fstype {
 	case "ext4", "ext3", "ext2", "xfs", "btrfs", "exfat", "vfat", "ntfs", "ntfs3":
@@ -191,12 +257,16 @@ func MountExistingOpts(name, dev, extra string) (fstype, uuid, mountpoint string
 	default:
 		return "", "", "", fmt.Errorf("filesystem %s cannot be mounted as a volume", fstype)
 	}
+	if uuid == "" {
+		return "", "", "", fmt.Errorf("could not read the UUID of %s", dev)
+	}
 	if fstype == "ntfs" {
 		fstype = "ntfs3"
 	}
 	mountpoint = filepath.Join(MountRoot, name)
-	Lock.Lock()
-	defer Lock.Unlock()
+	if IsMountpoint(mountpoint) {
+		return "", "", "", fmt.Errorf("a volume is already mounted at %s", mountpoint)
+	}
 	opts := "defaults,noatime,nofail,x-systemd.device-timeout=30s"
 	if extra != "" {
 		opts += "," + extra

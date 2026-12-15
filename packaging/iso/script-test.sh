@@ -72,5 +72,111 @@ else
   check "no pattern matching on cmdline disks" "absent" "absent"
 fi
 
+# --- update-check (OTA rollback) -------------------------------------------
+# Stubs record their calls; APT_FAIL=1 makes apt fail, APT_LOCK=1 makes
+# it fail on the dpkg lock, INSTALLED is what dpkg-query reports.
+mkdir -p "$T/bin"
+cat > "$T/bin/apt-get" <<'STUB'
+#!/bin/sh
+echo "apt-get $*" >> "$CALLS"
+if [ "${APT_LOCK:-0}" = "1" ]; then
+  echo "E: Could not get lock /var/lib/dpkg/lock-frontend. It is held by process 1234 (apt-get)" >&2
+  exit 100
+fi
+[ "${APT_FAIL:-0}" = "1" ] && exit 100
+exit 0
+STUB
+cat > "$T/bin/systemctl" <<'STUB'
+#!/bin/sh
+echo "systemctl $*" >> "$CALLS"
+exit 0
+STUB
+cat > "$T/bin/dpkg-query" <<'STUB'
+#!/bin/sh
+echo "${INSTALLED:-0.18.6}"
+STUB
+printf '#!/bin/sh\nexit 0\n' > "$T/bin/logger"
+chmod +x "$T/bin/"*
+export CALLS="$T/calls"
+run_update_check() { # extra env assignments as arguments
+  env STRATA_UPDATE_CHECK_FILE="$T/update-check.env" \
+    STRATA_APT_GET="$T/bin/apt-get" STRATA_SYSTEMCTL="$T/bin/systemctl" \
+    STRATA_DPKG_QUERY="$T/bin/dpkg-query" PATH="$T/bin:$PATH" \
+    STRATA_NOW=1700000000 "$@" bash packaging/scripts/update-check
+}
+marker() { printf '%s\n' "$@" > "$T/update-check.env"; : > "$CALLS"; }
+
+# Before the deadline the new version keeps its window: no rollback.
+marker "FROM=0.18.5" "TO=0.18.6" "SERVICES=smbd" "DEADLINE=1700000600"
+run_update_check; check "update-check waits for the deadline" "$? $(grep -c apt-get "$CALLS")" "0 0"
+
+# Past the deadline, apt success marks ROLLEDBACK (only after apt),
+# disables the persistent timer and restarts strata AFTER the flag: the
+# daemon postinst started saw no ROLLEDBACK and reported nothing, the
+# restarted one reports the rollback and disarms.
+marker "FROM=0.18.5" "TO=0.18.6" "SERVICES=smbd" "DEADLINE=1699999900"
+run_update_check
+check "rollback succeeds, marks after apt, restarts strata" "$? $(grep -c '^ROLLEDBACK=1' "$T/update-check.env") $(grep -c 'strataos=0.18.5' "$CALLS") $(grep -c 'disable --now strata-update-check.timer' "$CALLS") $(grep -c 'restart strata' "$CALLS")" "0 1 1 1 1"
+
+# An apt failure must NOT mark ROLLEDBACK nor disable the timer: the next
+# timer run retries, and can then succeed.
+marker "FROM=0.18.5" "TO=0.18.6" "SERVICES=" "DEADLINE=1699999900"
+run_update_check APT_FAIL=1; rc=$?
+check "apt failure leaves the rollback retryable" "$rc $(grep -c '^ROLLEDBACK=' "$T/update-check.env") $(grep -c '^ATTEMPTS=1' "$T/update-check.env") $(grep -c 'disable --now' "$CALLS")" "1 0 1 0"
+: > "$CALLS"
+run_update_check; rc=$?
+check "rollback retry succeeds" "$rc $(grep -c '^ROLLEDBACK=1' "$T/update-check.env") $(grep -c '^ATTEMPTS=2' "$T/update-check.env") $(grep -c '^ROLLBACKFAILED=' "$T/update-check.env") $(grep -c 'restart strata' "$CALLS")" "0 1 1 0 1"
+
+# The dpkg lock held by another package operation (the update itself
+# still installing past its deadline) is not a failed attempt: nothing
+# is recorded, the timer stays armed, and the retry can succeed.
+marker "FROM=0.18.5" "TO=0.18.6" "SERVICES=" "DEADLINE=1699999900"
+run_update_check APT_LOCK=1; rc=$?
+check "dpkg lock defers the rollback without burning an attempt" "$rc $(grep -c '^ATTEMPTS=' "$T/update-check.env") $(grep -c '^ROLLEDBACK=' "$T/update-check.env") $(grep -c 'disable --now' "$CALLS")" "0 0 0 0"
+: > "$CALLS"
+run_update_check; rc=$?
+check "rollback after the lock succeeds" "$rc $(grep -c '^ROLLEDBACK=1' "$T/update-check.env") $(grep -c '^ATTEMPTS=1' "$T/update-check.env") $(grep -c 'restart strata' "$CALLS")" "0 1 1 1"
+
+# Attempts are bounded: exhausted, the failure is recorded for the daemon
+# to report, the timer is disabled and strata restarted; no further apt.
+marker "FROM=0.18.5" "TO=0.18.6" "SERVICES=" "DEADLINE=1699999900"
+run_update_check APT_FAIL=1 STRATA_ROLLBACK_MAX_ATTEMPTS=2
+run_update_check APT_FAIL=1 STRATA_ROLLBACK_MAX_ATTEMPTS=2; rc=$?
+check "rollback attempts exhausted" "$rc $(grep -c '^ROLLEDBACK=1' "$T/update-check.env") $(grep -c '^ROLLBACKFAILED=1' "$T/update-check.env") $(grep -c 'disable --now strata-update-check.timer' "$CALLS") $(grep -c 'restart strata' "$CALLS")" "1 1 1 1 1"
+: > "$CALLS"
+run_update_check APT_FAIL=1
+check "exhausted rollback does not retry apt" "$? $(grep -c apt-get "$CALLS")" "0 0"
+
+# Legacy marker: ROLLEDBACK was written before apt, then power was cut.
+# The installed package decides: still the new version -> retry apt;
+# already the old one -> done, no apt, but strata is restarted so the
+# daemon reports the rollback the power cut interrupted.
+marker "FROM=0.18.5" "TO=0.18.6" "SERVICES=" "ROLLEDBACK=1"
+run_update_check INSTALLED=0.18.6
+check "legacy marker, new version installed: apt retries" "$? $(grep -c 'strataos=0.18.5' "$CALLS")" "0 1"
+marker "FROM=0.18.5" "TO=0.18.6" "SERVICES=" "ROLLEDBACK=1"
+run_update_check INSTALLED=0.18.5
+check "legacy marker, old version installed: done, strata restarted" "$? $(grep -c apt-get "$CALLS") $(grep -c 'restart strata' "$CALLS")" "0 0 1"
+
+# No marker: nothing to do, and the timer disables itself.
+rm -f "$T/update-check.env"; : > "$CALLS"
+run_update_check
+check "no marker disables the timer" "$? $(grep -c 'disable --now strata-update-check.timer' "$CALLS")" "0 1"
+
+# The timer unit is persistent and boot-proof, shipped in the package, and
+# postinst arms it when a marker is present.
+grep -q '^OnBootSec=' packaging/systemd/strata-update-check.timer
+check "update-check timer re-checks after boot" "$?" "0"
+grep -q '^OnUnitActiveSec=' packaging/systemd/strata-update-check.timer
+check "update-check timer repeats (retry)" "$?" "0"
+grep -q 'WantedBy=timers.target' packaging/systemd/strata-update-check.timer
+check "update-check timer is enable-able" "$?" "0"
+grep -q 'strata-update-check.timer' packaging/build-deb.sh
+check "update-check units shipped in the package" "$?" "0"
+grep -q 'enable strata-update-check.timer' packaging/debian/postinst
+check "postinst arms the timer when a marker exists" "$?" "0"
+grep -q 'DEADLINE=$(( $(date +%s) + 600 ))' packaging/debian/postinst
+check "postinst re-arms the deadline at the end of the install" "$?" "0"
+
 [ "$fails" -eq 0 ] && echo "all script checks passed" || echo "$fails check(s) failed"
 [ "$fails" -eq 0 ]

@@ -330,7 +330,7 @@ func (o ReplaceOp) btrfsMount() (string, error) {
 	return mp, nil
 }
 
-func (o ReplaceOp) btrfsStart(ctx context.Context, logf func(string, ...any)) error {
+func (o ReplaceOp) btrfsStart(ctx context.Context, logf func(string, ...any), newDev validatedDevice, wipeNew func() error) error {
 	mp, err := o.btrfsMount()
 	if err != nil {
 		return err
@@ -340,9 +340,31 @@ func (o ReplaceOp) btrfsStart(ctx context.Context, logf func(string, ...any)) er
 		if err := ValidateDevice(src); err != nil {
 			return err
 		}
+		if resolve(src) == newDev.Path {
+			return fmt.Errorf("the new disk must differ from the device it replaces")
+		}
 	}
-	logf("Erasing %s", o.New)
-	if err := Wipe(o.New); err != nil {
+	// The replaced device must belong to this filesystem, and the new
+	// disk must be at least as large, before anything is erased.
+	if info, err := BtrfsDetail(mp); err == nil {
+		found := false
+		for _, d := range info.Devices {
+			if btrfsDevidRe.MatchString(src) && strconv.Itoa(d.ID) == src ||
+				!btrfsDevidRe.MatchString(src) && resolve(d.Path) == resolve(src) {
+				found = true
+				if d.Size > 0 && newDev.Dev.Size < d.Size {
+					return fmt.Errorf("the new disk %s is too small to replace %s", newDev.Path, src)
+				}
+			}
+			if resolve(d.Path) == newDev.Path {
+				return fmt.Errorf("the new disk %s is already a device of this volume", newDev.Path)
+			}
+		}
+		if !found && !btrfsDevidRe.MatchString(src) {
+			return fmt.Errorf("%s is not a device of this volume", src)
+		}
+	}
+	if err := wipeNew(); err != nil {
 		return err
 	}
 	// -r: read from the other copies when the old disk is still there but

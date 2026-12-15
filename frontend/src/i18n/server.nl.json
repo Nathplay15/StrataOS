@@ -4425,5 +4425,7 @@
  "l'expéditeur n'est pas un nœud Ceph": "de afzender is geen Ceph-knooppunt",
  "la confirmation ne correspond pas à ce cluster Ceph": "de bevestiging komt niet overeen met dit Ceph-cluster",
  "Révocation de {0} : {1}": "{0} intrekken: {1}",
- "Clé de {0} révoquée": "Sleutel van {0} ingetrokken"
+ "Clé de {0} révoquée": "Sleutel van {0} ingetrokken",
+ "le cache SSD doit être différent du disque de données": "De SSD-cache moet verschillen van het gegevensapparaat",
+ "les disques du volume sont introuvables, ils ne peuvent donc pas être effacés": "De apparaten van het volume zijn niet gevonden en kunnen daarom niet worden gewist"
 }

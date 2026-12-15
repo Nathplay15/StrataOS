@@ -4425,5 +4425,7 @@
  "l'expéditeur n'est pas un nœud Ceph": "der Absender ist kein Ceph-Knoten",
  "la confirmation ne correspond pas à ce cluster Ceph": "die Bestätigung entspricht nicht diesem Ceph-Cluster",
  "Révocation de {0} : {1}": "Widerruf von {0}: {1}",
- "Clé de {0} révoquée": "Schlüssel von {0} widerrufen"
+ "Clé de {0} révoquée": "Schlüssel von {0} widerrufen",
+ "le cache SSD doit être différent du disque de données": "Der SSD-Cache muss sich vom Datenträger unterscheiden",
+ "les disques du volume sont introuvables, ils ne peuvent donc pas être effacés": "Die Datenträger des Volumes wurden nicht gefunden und können daher nicht gelöscht werden"
 }

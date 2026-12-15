@@ -197,30 +197,62 @@ type CreateRaidReq struct {
 
 var minDevices = map[string]int{"linear": 1, "0": 2, "1": 2, "4": 3, "5": 3, "6": 4, "10": 2}
 
-// CreateRaid creates an mdadm array. Output of the long-running steps goes to w.
-func CreateRaid(ctx context.Context, r CreateRaidReq, logf func(string, ...any)) (string, error) {
+// validateCreateRaidParams checks every parameter that mdadm would
+// otherwise reject after the member disks have been wiped.
+func validateCreateRaidParams(r CreateRaidReq) error {
 	if err := ValidName(r.Name); err != nil {
-		return "", err
+		return err
 	}
 	min, ok := minDevices[r.Level]
 	if !ok {
-		return "", fmt.Errorf("unsupported RAID level %q", r.Level)
+		return fmt.Errorf("unsupported RAID level %q", r.Level)
 	}
 	if len(r.Devices) < min {
-		return "", fmt.Errorf("RAID %s needs at least %d disks", r.Level, min)
+		return fmt.Errorf("RAID %s needs at least %d disks", r.Level, min)
 	}
-	all := append(append([]string{}, r.Devices...), r.Spares...)
-	if err := ValidateFreeDisks(all, false); err != nil {
+	if len(r.Spares) > 0 && (r.Level == "0" || r.Level == "linear") {
+		return fmt.Errorf("RAID %s cannot have spare disks", r.Level)
+	}
+	if r.Chunk != 0 && (r.Chunk < 4 || r.Chunk > 32768 || r.Chunk&(r.Chunk-1) != 0) {
+		return fmt.Errorf("invalid chunk size %d KiB (a power of two between 4 and 32768)", r.Chunk)
+	}
+	return nil
+}
+
+// CreateRaid creates an mdadm array. Output of the long-running steps goes to w.
+// Parameters, the array name and every disk are validated under Lock
+// before the first disk is wiped, and mdadm gets canonical paths.
+func CreateRaid(ctx context.Context, r CreateRaidReq, logf func(string, ...any)) (string, error) {
+	if err := validateCreateRaidParams(r); err != nil {
 		return "", err
 	}
+	all := append(append([]string{}, r.Devices...), r.Spares...)
+	Lock.Lock()
+	defer Lock.Unlock()
 	if _, err := os.Stat("/dev/md/" + r.Name); err == nil {
 		return "", fmt.Errorf("an array named %s already exists", r.Name)
 	}
-	Lock.Lock()
-	defer Lock.Unlock()
-	for _, d := range all {
-		logf("Wiping %s", d)
-		if err := Wipe(d); err != nil {
+	if arrays, err := ListRaid(); err == nil {
+		for _, a := range arrays {
+			if a.Name == r.Name || a.Label == r.Name {
+				return "", fmt.Errorf("an array named %s already exists", r.Name)
+			}
+		}
+	} else {
+		return "", err
+	}
+	vs, inv, err := validateMode(all, deviceFreeDisk, false)
+	if err != nil {
+		return "", err
+	}
+	for _, d := range vs {
+		logf("Wiping %s", d.Path)
+		if err := Wipe(d.Path); err != nil {
+			return "", err
+		}
+	}
+	for _, d := range vs {
+		if err := inv.checkIdentity(d); err != nil {
 			return "", err
 		}
 	}
@@ -236,7 +268,7 @@ func CreateRaid(ctx context.Context, r CreateRaidReq, logf func(string, ...any))
 	if r.Level == "1" || r.Level == "5" || r.Level == "6" || r.Level == "10" {
 		args = append(args, "--bitmap=internal")
 	}
-	args = append(args, all...)
+	args = append(args, canonicalPaths(vs)...)
 	logf("mdadm %s", strings.Join(args, " "))
 	if _, err := sys.RunOpts(ctx, sys.Opts{Stdin: "y\n"}, "mdadm", args...); err != nil {
 		return "", err
@@ -319,40 +351,58 @@ func findArray(name string) (*RaidArray, error) {
 
 // RaidAction performs a management action on an array.
 // Actions: add, add-spare, fail, remove, replace, grow, check, repair, stop-check.
+// The array is looked up and the new disk validated under Lock, before
+// anything is wiped.
 func RaidAction(name, action, device string, count int) error {
+	Lock.Lock()
+	defer Lock.Unlock()
 	a, err := findArray(name)
 	if err != nil {
 		return err
 	}
-	Lock.Lock()
-	defer Lock.Unlock()
 	switch action {
 	case "add", "add-spare":
-		if err := ValidateFreeDisks([]string{device}, false); err != nil {
+		if a.Health == "failed" || a.Health == "inactive" {
+			return fmt.Errorf("array %s is %s; a disk cannot be added to it", name, a.Health)
+		}
+		vs, inv, err := validateMode([]string{device}, deviceFreeDisk, false)
+		if err != nil {
 			return err
 		}
-		if err := Wipe(device); err != nil {
+		for _, m := range a.Members {
+			if m.Device != "" && resolve(m.Device) == vs[0].Path {
+				return fmt.Errorf("%s is already a member of array %s", device, a.Name)
+			}
+		}
+		if err := Wipe(vs[0].Path); err != nil {
 			return err
 		}
-		if _, err := sys.Run("mdadm", "--manage", a.Device, "--add", device); err != nil {
+		if err := inv.checkIdentity(vs[0]); err != nil {
+			return err
+		}
+		if _, err := sys.Run("mdadm", "--manage", a.Device, "--add", vs[0].Path); err != nil {
 			return err
 		}
 	case "fail":
-		if err := a.hasMember(device); err != nil {
+		member, err := a.memberDevice(device)
+		if err != nil {
 			return err
 		}
-		if _, err := sys.Run("mdadm", "--manage", a.Device, "--fail", device); err != nil {
+		if _, err := sys.Run("mdadm", "--manage", a.Device, "--fail", member); err != nil {
 			return err
 		}
 	case "remove":
-		if err := a.hasMember(device); err != nil {
+		member, err := a.memberDevice(device)
+		if err != nil {
 			return err
 		}
-		_, _ = sys.Run("mdadm", "--manage", a.Device, "--fail", device)
-		if _, err := sys.Run("mdadm", "--manage", a.Device, "--remove", device); err != nil {
+		_, _ = sys.Run("mdadm", "--manage", a.Device, "--fail", member)
+		if _, err := sys.Run("mdadm", "--manage", a.Device, "--remove", member); err != nil {
 			return err
 		}
-		_, _ = sys.Run("mdadm", "--zero-superblock", device)
+		if _, err := sys.Run("mdadm", "--zero-superblock", member); err != nil {
+			return err
+		}
 	case "grow":
 		// Turn spares into active members (expansion), e.g. RAID5 3 -> 4 disks.
 		if count <= a.RaidDevices {
@@ -377,14 +427,23 @@ func RaidAction(name, action, device string, count int) error {
 // value passed to --fail/--remove/--zero-superblock is never an option or an
 // unrelated disk.
 func (a *RaidArray) hasMember(device string) error {
+	_, err := a.memberDevice(device)
+	return err
+}
+
+// memberDevice returns the member path mdadm itself reports for device
+// (aliases such as /dev/disk/by-id links resolve to it), or an error when
+// device is not a member of the array.
+func (a *RaidArray) memberDevice(device string) (string, error) {
 	if devNameRe.MatchString(device) {
+		real := resolve(device)
 		for _, m := range a.Members {
-			if m.Device == device {
-				return nil
+			if m.Device != "" && (m.Device == device || resolve(m.Device) == real) {
+				return m.Device, nil
 			}
 		}
 	}
-	return fmt.Errorf("%q is not a member of array %s", device, a.Name)
+	return "", fmt.Errorf("%q is not a member of array %s", device, a.Name)
 }
 
 func resolve(p string) string {
@@ -395,8 +454,11 @@ func resolve(p string) string {
 	return r
 }
 
-// DeleteRaid stops an array and wipes its members' superblocks.
+// DeleteRaid stops an array and wipes its members' superblocks. The
+// array state is checked under Lock, right before it is stopped.
 func DeleteRaid(name string) error {
+	Lock.Lock()
+	defer Lock.Unlock()
 	a, err := findArray(name)
 	if err != nil {
 		return err
@@ -409,16 +471,20 @@ func DeleteRaid(name string) error {
 	if a.UsedBy != "" {
 		return fmt.Errorf("array %s is used by volume group %s", name, a.UsedBy)
 	}
-	Lock.Lock()
-	defer Lock.Unlock()
-	_, _ = sys.Run("wipefs", "-a", "--", a.Device)
+	if _, err := sys.Run("wipefs", "-a", "--", a.Device); err != nil {
+		return err
+	}
 	if _, err := sys.Run("mdadm", "--stop", a.Device); err != nil {
 		return err
 	}
 	for _, m := range a.Members {
 		if m.Device != "" {
-			_, _ = sys.Run("mdadm", "--zero-superblock", m.Device)
-			_, _ = sys.Run("wipefs", "-a", "--", m.Device)
+			if _, err := sys.Run("mdadm", "--zero-superblock", m.Device); err != nil {
+				return err
+			}
+			if _, err := sys.Run("wipefs", "-a", "--", m.Device); err != nil {
+				return err
+			}
 		}
 	}
 	return SaveMdadmConf()

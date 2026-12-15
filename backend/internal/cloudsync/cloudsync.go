@@ -424,7 +424,7 @@ func commonArgs(conf string, t *store.CloudSync) []string {
 		args = append(args, "--exclude", e)
 	}
 	// Never sync the recycle bin of SMB shares or Synology/macOS metadata.
-	args = append(args, "--exclude", ".recycle/**", "--exclude", "#recycle/**", "--exclude", ".DS_Store", "--exclude", "@eaDir/**")
+	args = append(args, "--exclude", ".recycle/**", "--exclude", "#recycle/**", "--exclude", ".DS_Store", "--exclude", "**/@eaDir/**")
 	if t.Provider == "s3" || t.Provider == "b2" {
 		args = append(args, "--fast-list")
 	}
@@ -478,6 +478,30 @@ const maxDeleteCap = 1000
 // (never unlimited), and only ever set for a single manual run.
 const MaxDeleteOverrideCap = 1000000
 
+// bisyncMaxDeletePercent bounds, in percent of the tracked files, the
+// deletions one bisync run may propagate on either side. The bisync
+// --max-delete is a percentage, not the file count of rclone sync:
+// passing the count cap (1000) was at best no cap at all and is refused
+// by recent rclone. The rclone default is 50, tightened here so a
+// partially unmounted source is caught too. An administrator override
+// raises it to 100 for one run; the empty-side guard still applies.
+const bisyncMaxDeletePercent = 25
+
+// isMountpoint is storage.IsMountpoint, replaced in tests.
+var isMountpoint = storage.IsMountpoint
+
+// maxDeleteArg is the --max-delete value of a run: a file count for a
+// mirror (sync), a percentage for bisync.
+func maxDeleteArg(t *store.CloudSync, maxDelete int, override bool) string {
+	if t.Direction == "bisync" {
+		if override {
+			return "100"
+		}
+		return strconv.Itoa(bisyncMaxDeletePercent)
+	}
+	return strconv.Itoa(maxDelete)
+}
+
 // RunOptions carries the per-run choices of one synchronisation. The zero
 // value is the safe default every scheduled run uses.
 type RunOptions struct {
@@ -512,7 +536,7 @@ func listEffectiveEmpty(ctx context.Context, t *store.CloudSync, conf, side stri
 	for _, e := range t.Excludes {
 		args = append(args, "--exclude", e)
 	}
-	args = append(args, "--exclude", ".recycle/**", "--exclude", "#recycle/**", "--exclude", ".DS_Store", "--exclude", "@eaDir/**", side)
+	args = append(args, "--exclude", ".recycle/**", "--exclude", "#recycle/**", "--exclude", ".DS_Store", "--exclude", "**/@eaDir/**", side)
 	out, err := sys.RunOpts(ctx, sys.Opts{Timeout: 5 * time.Minute}, "rclone", args...)
 	if err != nil {
 		return false, err
@@ -529,7 +553,7 @@ func listEffectiveEmpty(ctx context.Context, t *store.CloudSync, conf, side stri
 // (user patterns plus the built-ins): a source whose every file is excluded
 // is as empty, for a mirror, as a bare mount point.
 func localEffectiveEmpty(t *store.CloudSync) (bool, error) {
-	excludes := append(append([]string{}, t.Excludes...), ".recycle/**", "#recycle/**", ".DS_Store", "@eaDir/**")
+	excludes := append(append([]string{}, t.Excludes...), ".recycle/**", "#recycle/**", ".DS_Store", "**/@eaDir/**")
 	empty := true
 	err := filepath.WalkDir(t.LocalPath, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -557,23 +581,55 @@ func localEffectiveEmpty(t *store.CloudSync) (bool, error) {
 	return empty, err
 }
 
+// matchExclude reads an exclude pattern like the backup mirror guard:
+// no slash matches the base name at any depth, a slash anchors at the
+// root, and "**" segments match zero or more whole segments — so
+// **/*.tmp matches at the top and at any depth below, and **/@eaDir/**
+// matches a nested @eaDir. Under-matching here would read a fully
+// excluded source as non-empty and let the mirror empty the other side.
 func matchExclude(pat, rel string) bool {
-	if strings.HasSuffix(pat, "/**") {
-		return rel == strings.TrimSuffix(pat, "/**") || strings.HasPrefix(rel, strings.TrimSuffix(pat, "**"))
+	anchored := strings.HasPrefix(pat, "/")
+	pat = strings.TrimSuffix(strings.TrimPrefix(pat, "/"), "/")
+	if pat == "" {
+		return false
 	}
-	if !strings.Contains(pat, "/") {
+	if !anchored && !strings.Contains(pat, "/") {
 		ok, _ := path.Match(pat, path.Base(rel))
 		return ok
 	}
-	ok, _ := path.Match(pat, rel)
-	return ok
+	return matchSegments(strings.Split(pat, "/"), strings.Split(rel, "/"))
+}
+
+func matchSegments(pat, rel []string) bool {
+	for len(pat) > 0 {
+		if pat[0] == "**" {
+			if len(pat) == 1 {
+				return true
+			}
+			for i := 0; i <= len(rel); i++ {
+				if matchSegments(pat[1:], rel[i:]) {
+					return true
+				}
+			}
+			return false
+		}
+		if len(rel) == 0 {
+			return false
+		}
+		ok, _ := path.Match(pat[0], rel[0])
+		if !ok {
+			return false
+		}
+		pat, rel = pat[1:], rel[1:]
+	}
+	return len(rel) == 0
 }
 
 // mirrorGuard refuses a mirror/bisync run whose source side is effectively
 // empty (unmounted volume, wrong cloud path, everything excluded) or cannot
 // be listed. Bisync checks both sides once initialised: an empty remote
-// would otherwise propagate the deletion of the whole local side, and
-// --max-delete does not apply to bisync.
+// would otherwise propagate the deletion of the whole local side, which
+// the percentage --max-delete alone would only bound, not explain.
 func mirrorGuard(ctx context.Context, t *store.CloudSync, conf string) error {
 	if !t.Mirror && t.Direction != "bisync" {
 		return nil
@@ -616,6 +672,12 @@ func RunWithOptions(ctx context.Context, t store.CloudSync, p Progress, opts Run
 	if !Installed() {
 		return "", fmt.Errorf("rclone is not installed")
 	}
+	// The local volume must be mounted: otherwise the folder is an empty
+	// directory of the system disk, a mirror/bisync would propagate that
+	// emptiness as deletions, and a download would land on the system disk.
+	if vol := storage.VolumeMountpoint(storage.MountRoot, t.LocalPath); vol != "" && !isMountpoint(vol) {
+		return "", fmt.Errorf("refusing to sync %s: the volume %s is not mounted (nothing was deleted)", t.LocalPath, vol)
+	}
 	if fi, err := os.Stat(t.LocalPath); err != nil || !fi.IsDir() {
 		if t.Direction == "upload" || t.Direction == "bisync" {
 			return "", fmt.Errorf("%s does not exist", t.LocalPath)
@@ -633,9 +695,10 @@ func RunWithOptions(ctx context.Context, t store.CloudSync, p Progress, opts Run
 	}
 	args := commonArgs(conf, &t)
 	if t.Mirror || t.Direction == "bisync" {
-		// Second guard: at most maxDelete deletions per run (the default
-		// cap, or the administrator's one-shot override).
-		args = append(args, "--max-delete", strconv.Itoa(maxDelete))
+		// Second guard: bounded deletions per run (the default cap, or
+		// the administrator's one-shot override); a percentage for
+		// bisync, a file count for a mirror.
+		args = append(args, "--max-delete", maxDeleteArg(&t, maxDelete, opts.MaxDelete != 0))
 	}
 	verb := "copy"
 	if t.Mirror {
@@ -682,6 +745,9 @@ func RunWithOptions(ctx context.Context, t store.CloudSync, p Progress, opts Run
 			}
 		}
 		if all := firstErr + last + err.Error(); strings.Contains(all, "max-delete") || strings.Contains(all, "max deletion") || strings.Contains(all, "maxDelete") {
+			if t.Direction == "bisync" {
+				return "", fmt.Errorf("the sync would delete more than %s%% of the files on one side: refused — check that the source folder is mounted and the cloud path is correct; an administrator can confirm a larger one-time deletion limit from the Cloud sync page", maxDeleteArg(&t, maxDelete, opts.MaxDelete != 0))
+			}
 			return "", fmt.Errorf("the mirror would delete more than %d files: refused — check that the source folder is mounted and the cloud path is correct; an administrator can confirm a larger one-time deletion limit from the Cloud sync page", maxDelete)
 		}
 		if strings.Contains(firstErr+last, "modification time support is missing") {

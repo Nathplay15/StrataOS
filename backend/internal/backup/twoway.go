@@ -69,9 +69,13 @@ func rcloneConfig(t *store.BackupTask, algos, obscured string) string {
 }
 
 // bisyncArgs builds the rclone command line. resync initialises the sync:
-// both sides are merged, nothing is deleted.
+// both sides are merged, nothing is deleted. --max-delete is a
+// percentage for bisync (not a file count): rclone aborts without
+// changes when more than that share of the tracked files would be
+// deleted on either side.
 func bisyncArgs(t *store.BackupTask, conf string, resync bool) []string {
 	args := []string{"bisync", t.Sources[0], "strata:" + t.DestPath, "--config", conf, "--workdir", syncWork(t.ID),
+		"--max-delete", strconv.Itoa(bisyncMaxDeletePercent),
 		"--stats", "2s", "--stats-one-line", "--stats-log-level", "NOTICE", "-v", "--retries", "3"}
 	if resync {
 		args = append(args, "--resync")
@@ -82,7 +86,7 @@ func bisyncArgs(t *store.BackupTask, conf string, resync bool) []string {
 	for _, e := range t.Excludes {
 		args = append(args, "--exclude", e)
 	}
-	return append(args, "--exclude", ".recycle/**", "--exclude", "#recycle/**", "--exclude", ".snapshots/**", "--exclude", ".DS_Store", "--exclude", "@eaDir/**")
+	return append(args, "--exclude", ".recycle/**", "--exclude", "#recycle/**", "--exclude", ".snapshots/**", "--exclude", ".DS_Store", "--exclude", "**/@eaDir/**")
 }
 
 func writeSyncConf(ctx context.Context, t *store.BackupTask) (string, error) {
@@ -121,12 +125,50 @@ var (
 	syncLevelRe = regexp.MustCompile(`^(<[0-9]>)?(DEBUG|INFO|NOTICE|ERROR|CRITICAL)? *: *`)
 )
 
+// checkSyncSides refuses an initialised two-way sync whose local or
+// remote side is empty or cannot be listed: that is what an unmounted
+// volume (or a wrong remote path) looks like, and bisync would
+// propagate the deletion of the whole other side. The first sync
+// (resync) merges both sides and deletes nothing, so an empty side is
+// legitimate there; the mountpoint check in runSync still applies.
+func checkSyncSides(ctx context.Context, t *store.BackupTask, conf string) error {
+	if !t.Synced {
+		return nil
+	}
+	empty, err := dirEffectivelyEmpty(t.Sources[0], t.Excludes)
+	if err != nil {
+		return fmt.Errorf("refusing to sync %s: cannot list the local folder (%v), nothing was deleted", t.Sources[0], err)
+	}
+	if empty {
+		return fmt.Errorf("refusing to sync %s: the local folder is empty, syncing would delete the remote side (is the volume mounted? do the exclude filters cover everything?)", t.Sources[0])
+	}
+	args := []string{"--config", conf, "lsf", "--max-depth", "1"}
+	for _, e := range t.Excludes {
+		args = append(args, "--exclude", e)
+	}
+	args = append(args, "--exclude", ".recycle/**", "--exclude", "#recycle/**", "--exclude", ".snapshots/**", "--exclude", ".DS_Store", "--exclude", "**/@eaDir/**", "strata:"+t.DestPath)
+	out, err := sys.RunOpts(ctx, sys.Opts{Timeout: 5 * time.Minute}, "rclone", args...)
+	if err != nil {
+		return fmt.Errorf("refusing to sync %s: cannot list the remote folder %s (%v), nothing was deleted", t.Sources[0], t.DestPath, err)
+	}
+	if strings.TrimSpace(out) == "" {
+		return fmt.Errorf("refusing to sync %s: the remote folder %s is empty, syncing would delete the local side (is the volume mounted on the other NAS? is the remote path correct?)", t.Sources[0], t.DestPath)
+	}
+	return nil
+}
+
 func runSync(ctx context.Context, t *store.BackupTask, p Progress) (string, error) {
 	if fi, err := os.Stat(t.Sources[0]); err != nil || !fi.IsDir() {
 		return "", fmt.Errorf("%s does not exist", t.Sources[0])
 	}
+	if err := checkMounted(t.Sources[0], "the local folder"); err != nil {
+		return "", err
+	}
 	conf, err := writeSyncConf(ctx, t)
 	if err != nil {
+		return "", err
+	}
+	if err := checkSyncSides(ctx, t, conf); err != nil {
 		return "", err
 	}
 	// Recovery point before anything is changed or deleted here.
@@ -164,6 +206,9 @@ func runSync(ctx context.Context, t *store.BackupTask, p Progress) (string, erro
 		p.Log("%s", l)
 	}}
 	if _, err := sys.RunOpts(ctx, sys.Opts{Timeout: 48 * time.Hour, Output: out}, "rclone", bisyncArgs(t, conf, resync)...); err != nil {
+		if all := firstErr + last + err.Error(); strings.Contains(all, "max-delete") || strings.Contains(all, "max deletion") {
+			return "", fmt.Errorf("the sync would delete more than %d%% of the files on one side: refused, nothing was changed — check that both volumes are mounted and the remote path is correct; delete in smaller batches, or use Resync to merge both sides again", bisyncMaxDeletePercent)
+		}
 		if strings.Contains(firstErr+last, "--resync") {
 			return "", fmt.Errorf("the two-way sync must be initialised again: use Resync (%s)", last)
 		}

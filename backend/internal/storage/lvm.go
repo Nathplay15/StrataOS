@@ -115,52 +115,129 @@ func pvVG(dev string) string {
 	return strings.TrimSpace(out)
 }
 
+// vgExists reports whether a volume group exists. A missing LVM tool is
+// an error, not an empty list: destructive callers must not wipe a disk
+// for a group they could not even look up.
+func vgExists(name string) (bool, error) {
+	if !sys.Has("vgs") {
+		return false, fmt.Errorf("LVM tools are not installed")
+	}
+	rows, err := lvmReport("vgs", "vg_name")
+	if err != nil {
+		return false, err
+	}
+	for _, r := range rows {
+		if r["vg_name"] == name {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// pvCreateAll wipes and pvcreates every validated device. All devices
+// were validated together under Lock before the first wipe; each one is
+// re-validated by Wipe itself and its identity re-checked right before
+// pvcreate, so nothing is erased on the strength of a stale check.
+func pvCreateAll(inv *deviceInventory, devices []validatedDevice) error {
+	for _, d := range devices {
+		// A whole disk or data partition is fully wiped; an array, a
+		// volume or an RBD image only loses its signatures before
+		// pvcreate (Wipe rightly refuses those targets).
+		wipe := WipeSignatures
+		if d.DataPart || isPhysicalDisk(d.Dev) {
+			wipe = Wipe
+		}
+		if err := wipe(d.Path); err != nil {
+			return err
+		}
+		if err := inv.checkIdentity(d); err != nil {
+			return err
+		}
+		if _, err := sys.Run("pvcreate", "-ff", "-y", d.Path); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// CreateVG creates a volume group on free devices (disks, data
+// partitions, md arrays…), erasing them. Validation and erasure happen
+// under Lock, and the group name is checked before anything is wiped.
 func CreateVG(name string, devices []string) error {
 	if err := ValidName(name); err != nil {
 		return err
 	}
-	if err := ValidateFreeDisks(devices, false); err != nil {
-		return err
-	}
 	Lock.Lock()
 	defer Lock.Unlock()
-	for _, d := range devices {
-		if err := Wipe(d); err != nil {
-			return err
-		}
-		if _, err := sys.Run("pvcreate", "-ff", "-y", d); err != nil {
-			return err
-		}
-	}
-	_, err := sys.Run("vgcreate", append([]string{name}, devices...)...)
-	return err
+	return createVGLocked(name, devices)
 }
 
+// createVGLocked is CreateVG with Lock already held.
+func createVGLocked(name string, devices []string) error {
+	exists, err := vgExists(name)
+	if err != nil {
+		return err
+	}
+	if exists {
+		return fmt.Errorf("volume group %s already exists", name)
+	}
+	vs, inv, err := validateMode(devices, deviceFree, false)
+	if err != nil {
+		return err
+	}
+	if err := pvCreateAll(inv, vs); err != nil {
+		return err
+	}
+	if _, err := sys.Run("vgcreate", append([]string{name}, canonicalPaths(vs)...)...); err != nil {
+		// Leave no orphan PV labels behind, unless the group was
+		// created after all.
+		if exists, _ := vgExists(name); !exists {
+			for _, d := range vs {
+				pvRemove(d.Path)
+			}
+		}
+		return err
+	}
+	return nil
+}
+
+// ExtendVG adds free devices to an existing volume group, erasing them.
+// The group is checked to exist, under Lock, before anything is wiped.
 func ExtendVG(name string, devices []string) error {
 	if err := ValidName(name); err != nil {
 		return err
 	}
-	if err := ValidateFreeDisks(devices, false); err != nil {
-		return err
-	}
 	Lock.Lock()
 	defer Lock.Unlock()
-	for _, d := range devices {
-		if err := Wipe(d); err != nil {
-			return err
-		}
-		if _, err := sys.Run("pvcreate", "-ff", "-y", d); err != nil {
-			return err
-		}
+	exists, err := vgExists(name)
+	if err != nil {
+		return err
 	}
-	_, err := sys.Run("vgextend", append([]string{name}, devices...)...)
-	return err
+	if !exists {
+		return fmt.Errorf("volume group %s not found", name)
+	}
+	vs, inv, err := validateMode(devices, deviceFree, false)
+	if err != nil {
+		return err
+	}
+	if err := pvCreateAll(inv, vs); err != nil {
+		return err
+	}
+	if _, err := sys.Run("vgextend", append([]string{name}, canonicalPaths(vs)...)...); err != nil {
+		for _, d := range vs {
+			pvRemove(d.Path)
+		}
+		return err
+	}
+	return nil
 }
 
 func RemoveVG(name string) error {
 	if err := ValidName(name); err != nil {
 		return err
 	}
+	Lock.Lock()
+	defer Lock.Unlock()
 	vgs, err := ListLVM()
 	if err != nil {
 		return err
@@ -172,8 +249,6 @@ func RemoveVG(name string) error {
 		if len(vg.LVs) > 0 {
 			return fmt.Errorf("volume group %s still has logical volumes", name)
 		}
-		Lock.Lock()
-		defer Lock.Unlock()
 		if _, err := sys.Run("vgremove", "-f", name); err != nil {
 			return err
 		}
@@ -193,11 +268,21 @@ type CreateLVReq struct {
 }
 
 func CreateLV(vg string, r CreateLVReq) error {
+	Lock.Lock()
+	defer Lock.Unlock()
+	return createLVLocked(vg, r)
+}
+
+// createLVLocked is CreateLV with Lock already held.
+func createLVLocked(vg string, r CreateLVReq) error {
 	if err := ValidName(vg); err != nil {
 		return err
 	}
 	if err := ValidName(r.Name); err != nil {
 		return err
+	}
+	if r.Size < 0 || r.Stripes < 0 {
+		return fmt.Errorf("invalid LV size or stripe count")
 	}
 	args := []string{"-y", "-W", "y", "-n", r.Name}
 	if r.Size > 0 {
@@ -222,9 +307,23 @@ func CreateLV(vg string, r CreateLVReq) error {
 	default:
 		return fmt.Errorf("unsupported LV type %q", r.Type)
 	}
-	Lock.Lock()
-	defer Lock.Unlock()
-	_, err := sys.Run("lvcreate", append(args, vg)...)
+	exists, err := vgExists(vg)
+	if err != nil {
+		return err
+	}
+	if !exists {
+		return fmt.Errorf("volume group %s not found", vg)
+	}
+	rows, err := lvmReport("lvs", "lv_name,vg_name", "-a")
+	if err != nil {
+		return err
+	}
+	for _, row := range rows {
+		if row["vg_name"] == vg && row["lv_name"] == r.Name {
+			return fmt.Errorf("logical volume %s/%s already exists", vg, r.Name)
+		}
+	}
+	_, err = sys.Run("lvcreate", append(args, vg)...)
 	return err
 }
 
@@ -256,11 +355,11 @@ func RemoveLV(vg, lv string) error {
 		return err
 	}
 	path := "/dev/" + vg + "/" + lv
+	Lock.Lock()
+	defer Lock.Unlock()
 	if mounted(resolve(path)) {
 		return fmt.Errorf("%s is mounted; delete the volume first", path)
 	}
-	Lock.Lock()
-	defer Lock.Unlock()
 	_, err := sys.Run("lvremove", "-f", path)
 	return err
 }

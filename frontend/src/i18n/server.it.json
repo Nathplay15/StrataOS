@@ -4425,5 +4425,7 @@
  "l'expéditeur n'est pas un nœud Ceph": "il mittente non è un nodo Ceph",
  "la confirmation ne correspond pas à ce cluster Ceph": "la conferma non corrisponde a questo cluster Ceph",
  "Révocation de {0} : {1}": "Revoca di {0}: {1}",
- "Clé de {0} révoquée": "Chiave di {0} revocata"
+ "Clé de {0} révoquée": "Chiave di {0} revocata",
+ "le cache SSD doit être différent du disque de données": "La cache SSD deve essere diversa dal dispositivo dati",
+ "les disques du volume sont introuvables, ils ne peuvent donc pas être effacés": "I dispositivi del volume non sono stati trovati, quindi non possono essere cancellati"
 }

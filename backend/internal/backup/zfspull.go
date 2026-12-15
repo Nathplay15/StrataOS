@@ -8,7 +8,6 @@ package backup
 import (
 	"context"
 	"fmt"
-	"path/filepath"
 	"sort"
 	"strings"
 	"time"
@@ -40,8 +39,11 @@ func validateZFSPull(t *store.BackupTask) error {
 
 func pullPrefix(t *store.BackupTask) string { return "strata-pull-" + t.ID + "-" }
 
-// remotePath finds zfs in sbin for accounts other than root, and on FreeBSD.
-const remotePath = `PATH="$PATH:/usr/sbin:/sbin:/usr/local/sbin" `
+// remotePath finds zfs in sbin for accounts other than root, and on
+// FreeBSD. LC_ALL=C keeps zfs error messages in English, which the
+// destination-listing guard relies on to tell "dataset does not exist"
+// (first replication) from a real failure.
+const remotePath = `PATH="$PATH:/usr/sbin:/sbin:/usr/local/sbin" LC_ALL=C LANG=C `
 
 // remoteCommand quotes a command for the remote shell.
 func remoteCommand(args ...string) string {
@@ -101,17 +103,41 @@ func runZFSPull(ctx context.Context, t *store.BackupTask, p Progress) (string, e
 	if err != nil {
 		return "", fmt.Errorf("cannot list the snapshots of %s on %s: %w", src, t.Host, err)
 	}
+	// The local destination listing is blocking, like the remote one
+	// above: reading a failure as "no snapshots" would turn the run
+	// into a full receive and zfs recv -F would destroy the local
+	// replica's diverged snapshots. Only a confirmed not-yet-existing
+	// destination (first replication) is accepted.
+	listLocal := func(args ...string) (string, error) { return sys.RunCtx(ctx, "zfs", args...) }
+	out, destExists, err := destSnapshots(listLocal, dest)
+	if err != nil {
+		return "", err
+	}
 	local := map[string]bool{}
-	if out, err := sys.RunCtx(ctx, "zfs", "list", "-H", "-t", "snapshot", "-o", "name", "-d", "1", dest); err == nil {
-		for _, s := range ownNames(out, pullPrefix(t)) {
-			local[s] = true
-		}
+	for _, s := range ownNames(out, pullPrefix(t)) {
+		local[s] = true
 	}
 	base := ""
 	for i := len(before) - 1; i >= 0; i-- {
 		if local[before[i]] {
 			base = before[i]
 			break
+		}
+	}
+	if base == "" && destExists {
+		// No snapshot in common with an existing destination: the full
+		// recv -F would destroy whatever it holds. Only an empty dataset
+		// created for this replication may receive it. Checked before
+		// asking the remote to snapshot.
+		if err := checkDestForFullRecv(listLocal, dest, out); err != nil {
+			return "", err
+		}
+	}
+	if !destExists {
+		// Create and verify the destination's parent before asking the
+		// remote to snapshot: a refused run leaves nothing behind.
+		if err := ensureDestParent(listLocal, dest); err != nil {
+			return "", err
 		}
 	}
 	p.Log("Snapshot %s@%s on %s", src, snap, t.Host)
@@ -126,9 +152,6 @@ func runZFSPull(ctx context.Context, t *store.BackupTask, p Progress) (string, e
 		p.Log("Incremental receive from %s", base)
 	} else {
 		p.Log("Full receive (first replication)")
-		if parent := filepath.Dir(dest); parent != "." && parent != dest && strings.Contains(dest, "/") {
-			_, _ = sys.RunCtx(ctx, "zfs", "create", "-p", parent)
-		}
 	}
 	// Every value reaches bash as a positional parameter; the remote command
 	// is quoted for the remote shell.
