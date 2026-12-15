@@ -531,6 +531,11 @@ func (s *Server) updateStack(ctx context.Context, stack string, j *jobs.Job) err
 	if err := docker.ValidStack(stack); err != nil {
 		return badErr(err)
 	}
+	// An update recreates the containers from the compose file as it
+	// stands: same revalidation as a generic start, before pulling.
+	if err := s.revalidateCommunityStack(ctx, stack); err != nil {
+		return err
+	}
 	ids, before, err := s.stackContainers(ctx, stack)
 	if err != nil {
 		return err

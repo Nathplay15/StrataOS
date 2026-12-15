@@ -101,15 +101,29 @@ func searchTargetN(ctx context.Context, t target, q string, out *[]fileEntry, vi
 
 // copyTree copies rel from src into dstRel of dst (files, folders, no
 // symlinks), keeping modification times; owner gives new files to a user.
-func copyTree(ctx context.Context, src, dst *os.Root, rel, dstRel string, owner func(rel string)) error {
-	return fs.WalkDir(src.FS(), rel, func(p string, d fs.DirEntry, err error) error {
+// allow is the reader's ACL predicate on the source absolute paths
+// (srcAbs is rel's): what it closes — a nested "none" share, another
+// account's recycle bin — is skipped and counted, never copied through
+// the parent folder.
+func copyTree(ctx context.Context, src, dst *os.Root, rel, dstRel, srcAbs string, allow func(string) bool, owner func(rel string)) (skipped int, err error) {
+	err = fs.WalkDir(src.FS(), rel, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		to := path.Join(dstRel, strings.TrimPrefix(strings.TrimPrefix(p, rel), "/"))
+		if p != rel && allow != nil && !allow(filepath.Join(srcAbs, filepath.FromSlash(relTo(rel, p)))) {
+			skipped++
+			if d.IsDir() {
+				return fs.SkipDir
+			}
+			return nil
+		}
+		to := dstRel
+		if p != rel {
+			to = path.Join(dstRel, relTo(rel, p))
+		}
 		info, err := d.Info()
 		if err != nil {
 			return err
@@ -145,6 +159,7 @@ func copyTree(ctx context.Context, src, dst *os.Root, rel, dstRel string, owner 
 		owner(to)
 		return nil
 	})
+	return skipped, err
 }
 
 func (s *Server) fileMoreRoutes() {
@@ -205,6 +220,13 @@ func (s *Server) fileMoreRoutes() {
 			if !t.acc.read || t.acc.ancestor || (req.Move && (!t.removable() || t.protected())) {
 				return nil, &Error{Status: http.StatusForbidden, Msg: "cannot move " + p}
 			}
+			// A move takes (or deletes) the whole tree: a closed descendant
+			// refuses it whole, where a copy simply skips that descendant.
+			if req.Move {
+				if err := s.checkRemovableTree(userOf(r), isAdmin(r), t); err != nil {
+					return nil, err
+				}
+			}
 			if dst.abs == t.abs || strings.HasPrefix(dst.abs, t.abs+"/") {
 				return nil, badRequest("a folder cannot be copied into itself")
 			}
@@ -251,10 +273,14 @@ func (s *Server) fileMoreRoutes() {
 				}
 				if !moved {
 					j.Logf("%s → %s", t.abs, filepath.Join(dst.abs, name))
-					if err := copyTree(ctx, srt, drt, t.rel, to, owner); err != nil {
+					skipped, err := copyTree(ctx, srt, drt, t.rel, to, t.abs, s.aclAllowFor(user, admin), owner)
+					if err != nil {
 						srt.Close()
 						_ = drt.RemoveAll(to)
 						return fmt.Errorf("%s: %w", path.Base(t.rel), err)
+					}
+					if skipped > 0 {
+						j.Logf("%d item(s) skipped: a closed sub-share or another user's recycle bin is not copied", skipped)
 					}
 					if req.Move {
 						if err := srt.RemoveAll(t.rel); err != nil {
@@ -287,6 +313,9 @@ func (s *Server) fileMoreRoutes() {
 			}
 			if !t.removable() || t.protected() {
 				return nil, &Error{Status: http.StatusForbidden, Msg: "cannot delete " + p}
+			}
+			if err := s.checkRemovableTree(userOf(r), isAdmin(r), t); err != nil {
+				return nil, err
 			}
 			targets = append(targets, t)
 		}

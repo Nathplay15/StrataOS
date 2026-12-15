@@ -272,7 +272,7 @@ func (s *Server) snapshotRoutes() {
 			return
 		}
 		v := target{root: sc.root, rel: sc.rel, abs: filepath.Join(t.abs, path.Base(sc.rel)), acc: access{read: true}}
-		s.serveTarget(w, r, v, nil)
+		s.serveTarget(w, r, v, s.aclAllow(r), nil)
 	})
 
 	// Puts files and folders of a snapshot back into the folder, as a copy
@@ -323,7 +323,7 @@ func (s *Server) snapshotRoutes() {
 				src.Close()
 				return nil, badRequest(name + " is a folder: folders are restored as a copy")
 			}
-			items = append(items, snapItem{name: name, rel: c.rel, fi: fi})
+			items = append(items, snapItem{name: name, rel: c.rel, live: filepath.Join(t.abs, name), fi: fi})
 			if fi.IsDir() {
 				big = true
 			} else if fi.Mode().IsRegular() {
@@ -331,7 +331,7 @@ func (s *Server) snapshotRoutes() {
 			}
 		}
 		user, admin := userOf(r), isAdmin(r)
-		rs := &snapRestore{src: src, room: snapRestoreRoom(s, user, admin, t.abs)}
+		rs := &snapRestore{src: src, room: snapRestoreRoom(s, user, admin, t.abs), allow: s.aclAllowFor(user, admin)}
 		if !admin {
 			rs.own = func(dst *os.Root, rel string) { s.chownTo(user, dst, rel) }
 		}
@@ -370,6 +370,7 @@ func (s *Server) snapshotRoutes() {
 type snapItem struct {
 	name string
 	rel  string // in the snapshot scope
+	live string // the live path it stands for (ACL predicates judge it)
 	fi   os.FileInfo
 }
 
@@ -379,6 +380,7 @@ type snapItem struct {
 type snapRestore struct {
 	ctx      context.Context
 	src, dst *os.Root
+	allow    func(string) bool              // reader's ACL predicate on live paths
 	own      func(dst *os.Root, rel string) // nil: administrators keep root
 	room     int64                          // bytes left (-1: no limit)
 	job      *jobs.Job
@@ -397,7 +399,7 @@ func (rs *snapRestore) restore(items []snapItem, dir, stamp string, replace bool
 	// The size is measured before writing anything: a restore that cannot
 	// fit is refused whole rather than left half-way.
 	for _, it := range items {
-		n, err := rs.measure(it.rel, it.fi)
+		n, err := rs.measure(it)
 		if err != nil {
 			return nil, err
 		}
@@ -437,7 +439,7 @@ func (rs *snapRestore) restore(items []snapItem, dir, stamp string, replace bool
 				return restored, err
 			}
 			rs.chown(drel)
-			err = rs.dir(it.rel, drel, it.fi)
+			err = rs.dir(it.rel, drel, it.fi, it.live)
 		} else {
 			err = rs.file(it.rel, drel, it.fi, replace && taken)
 		}
@@ -449,18 +451,25 @@ func (rs *snapRestore) restore(items []snapItem, dir, stamp string, replace bool
 	return restored, nil
 }
 
-// measure adds up the bytes of the regular files under rel (links not followed).
-func (rs *snapRestore) measure(rel string, fi os.FileInfo) (int64, error) {
-	if fi.Mode().IsRegular() {
-		return fi.Size(), nil
+// measure adds up the bytes of the regular files under the item (links
+// not followed, closed descendants not counted: they are not restored).
+func (rs *snapRestore) measure(it snapItem) (int64, error) {
+	if it.fi.Mode().IsRegular() {
+		return it.fi.Size(), nil
 	}
-	if !fi.IsDir() {
+	if !it.fi.IsDir() {
 		return 0, nil
 	}
 	var n int64
-	err := fs.WalkDir(rs.src.FS(), rel, func(p string, d fs.DirEntry, err error) error {
+	err := fs.WalkDir(rs.src.FS(), it.rel, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
+		}
+		if p != it.rel && rs.allow != nil && !rs.allow(filepath.Join(it.live, filepath.FromSlash(relTo(it.rel, p)))) {
+			if d.IsDir() {
+				return fs.SkipDir
+			}
+			return nil
 		}
 		if rs.ctx.Err() != nil {
 			return rs.ctx.Err()
@@ -520,8 +529,11 @@ func (rs *snapRestore) file(srel, drel string, fi os.FileInfo, replace bool) err
 }
 
 // dir copies the content of a folder of the snapshot into the new folder
-// drel; links and special files are skipped and reported.
-func (rs *snapRestore) dir(srel, drel string, fi os.FileInfo) error {
+// drel; links and special files are skipped and reported, and so is what
+// allow closes at the live path (a nested "none" share, another bin):
+// restoring the parent must not hand those back. A closed folder is not
+// named in the report.
+func (rs *snapRestore) dir(srel, drel string, fi os.FileInfo, live string) error {
 	d, err := rs.src.Open(srel)
 	if err != nil {
 		return err
@@ -536,6 +548,13 @@ func (rs *snapRestore) dir(srel, drel string, fi os.FileInfo) error {
 			return err
 		}
 		child, dchild := path.Join(srel, e.Name()), path.Join(drel, e.Name())
+		clive := filepath.Join(live, e.Name())
+		if rs.allow != nil && !rs.allow(clive) {
+			if !slices.Contains(rs.skipped, "a closed subfolder") {
+				rs.skipped = append(rs.skipped, "a closed subfolder")
+			}
+			continue
+		}
 		cfi, err := rs.src.Lstat(child)
 		if err != nil {
 			continue
@@ -546,7 +565,7 @@ func (rs *snapRestore) dir(srel, drel string, fi os.FileInfo) error {
 				return err
 			}
 			rs.chown(dchild)
-			if err := rs.dir(child, dchild, cfi); err != nil {
+			if err := rs.dir(child, dchild, cfi, clive); err != nil {
 				return err
 			}
 		case cfi.Mode().IsRegular():

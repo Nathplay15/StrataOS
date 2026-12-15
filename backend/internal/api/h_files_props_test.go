@@ -28,7 +28,7 @@ func TestWalkProps(t *testing.T) {
 	rt, err := os.OpenRoot(dir)
 	must(err)
 	defer rt.Close()
-	files, dirs, total, truncated := walkProps(rt, ".")
+	files, dirs, total, truncated := walkProps(rt, ".", dir, nil)
 	if files != 3 || dirs != 2 || total != 18 || truncated {
 		t.Errorf("walkProps: files=%d dirs=%d total=%d truncated=%v, want 3 2 18 false", files, dirs, total, truncated)
 	}
@@ -54,7 +54,7 @@ func TestZipTreeRoundTrip(t *testing.T) {
 	var buf bytes.Buffer
 	zw := zip.NewWriter(&buf)
 	tg := target{root: dir, rel: "docs", abs: filepath.Join(dir, "docs"), acc: access{read: true}}
-	if err := zipTree(context.Background(), rt, tg, zw); err != nil {
+	if _, err := zipTree(context.Background(), rt, tg, nil, zw); err != nil {
 		t.Fatal(err)
 	}
 	must(zw.Close())

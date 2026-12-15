@@ -501,6 +501,9 @@ func (s *Server) syncRoutes() {
 		if from.root != to.root || from.protected() || to.protected() {
 			return nil, errForbidden
 		}
+		if err := s.checkRemovableTree(userOf(r), isAdmin(r), from); err != nil {
+			return nil, err
+		}
 		rt, err := from.open()
 		if err != nil {
 			return nil, err

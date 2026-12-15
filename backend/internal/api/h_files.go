@@ -242,6 +242,60 @@ func physicalGrant(me string, grants []shareGrant, clean string, write *bool) er
 	return nil
 }
 
+// treeAbs is the absolute path a walk entry p (relative to t.root) stands
+// for, judged from t.abs: for a snapshot target t.abs is the live path, so
+// the ACL predicates see the share path, not the snapshot one.
+func treeAbs(t target, p string) string {
+	return filepath.Join(t.abs, filepath.FromSlash(relTo(t.rel, p)))
+}
+
+// errClosedTree refuses a recursive delete/move/rename whose tree holds
+// something the account may not write (see checkRemovableTree).
+var errClosedTree = &Error{Status: http.StatusForbidden, Msg: "this folder contains a closed sub-share or another user's recycle bin: it cannot be deleted or moved as a whole"}
+
+// checkRemovableTree refuses when t is a folder holding a descendant the
+// account may not write: a nested share that is "none" or read-only for
+// them, or another account's recycle bin. Deleting, trashing, renaming or
+// moving the parent must not destroy or carry away what locateFor would
+// refuse directly. Links are not followed (deleting a link is fine, and
+// RemoveAll never follows it either). This is a check at authorization
+// time, like physicalGrant: a share change racing the operation is the
+// administrator's own doing.
+func (s *Server) checkRemovableTree(me string, admin bool, t target) error {
+	if admin {
+		return nil
+	}
+	rt, err := t.open()
+	if err != nil {
+		return err
+	}
+	defer rt.Close()
+	fi, err := rt.Lstat(t.rel)
+	if err != nil || !fi.IsDir() {
+		return nil // a file, a link, or gone: nothing recursive to protect
+	}
+	write := s.aclWriteFor(me, admin)
+	err = fs.WalkDir(rt.FS(), t.rel, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			if errors.Is(err, fs.ErrNotExist) {
+				return nil
+			}
+			return err // cannot verify the tree: refuse rather than guess
+		}
+		if p == t.rel {
+			return nil
+		}
+		if !write(treeAbs(t, p)) {
+			return errClosedTree
+		}
+		return nil
+	})
+	if errors.Is(err, errClosedTree) {
+		return errClosedTree
+	}
+	return err
+}
+
 // e2eTarget makes the inside of an end-to-end encrypted folder read-only.
 func e2eTarget(t target) target {
 	if root := e2eRootOf(t.abs); root != "" {
@@ -464,6 +518,9 @@ func (s *Server) fileRoutes() {
 		if !from.removable() || !to.acc.write || from.protected() || to.rel == "." {
 			return nil, errForbidden
 		}
+		if err := s.checkRemovableTree(userOf(r), isAdmin(r), from); err != nil {
+			return nil, err
+		}
 		if from.root != to.root {
 			return nil, badRequest("moving files between shares is not supported")
 		}
@@ -493,6 +550,9 @@ func (s *Server) fileRoutes() {
 			}
 			if !t.removable() || t.protected() {
 				return nil, &Error{Status: http.StatusForbidden, Msg: "cannot delete " + raw}
+			}
+			if err := s.checkRemovableTree(userOf(r), isAdmin(r), t); err != nil {
+				return nil, err
 			}
 			rt, err := t.open()
 			if err != nil {
@@ -615,13 +675,17 @@ func (s *Server) fileRoutes() {
 			}
 			t = st
 		}
-		s.serveTarget(w, r, t, nil)
+		s.serveTarget(w, r, t, s.aclAllow(r), nil)
 	})
 }
 
 // serveTarget sends a file (inline previews for safe types when inline=1) or
-// a folder as a ZIP. onFile, when set, is called before a file is sent.
-func (s *Server) serveTarget(w http.ResponseWriter, r *http.Request, t target, onFile func()) {
+// a folder as a ZIP. allow is the reader's ACL predicate (aclAllowFor of
+// the account the target was located for): a folder ZIP skips what it
+// closes — a nested "none" share, another account's recycle bin — instead
+// of handing it over through the parent. onFile, when set, is called
+// before a file is sent.
+func (s *Server) serveTarget(w http.ResponseWriter, r *http.Request, t target, allow func(string) bool, onFile func()) {
 	rt, err := t.open()
 	if err != nil {
 		writeErr(w, err)
@@ -672,7 +736,16 @@ func (s *Server) serveTarget(w http.ResponseWriter, r *http.Request, t target, o
 	defer zw.Close()
 	rfs := rt.FS()
 	_ = fs.WalkDir(rfs, t.rel, func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || !d.Type().IsRegular() {
+		if err != nil {
+			return nil
+		}
+		if p != t.rel && allow != nil && !allow(treeAbs(t, p)) {
+			if d.IsDir() {
+				return fs.SkipDir // closed sub-share, another bin: not in the ZIP
+			}
+			return nil
+		}
+		if d.IsDir() || !d.Type().IsRegular() {
 			return nil // symlinks and special files are skipped
 		}
 		info, err := d.Info()

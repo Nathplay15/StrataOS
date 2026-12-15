@@ -408,7 +408,7 @@ func (s *Server) officeRoutes() {
 			return
 		}
 		r.URL.RawQuery = "" // never inline
-		s.serveTarget(w, r, t, nil)
+		s.serveTarget(w, r, t, s.aclAllowFor(cl.User, admin), nil)
 	})
 
 	s.mux.HandleFunc("POST /api/office/callback", func(w http.ResponseWriter, r *http.Request) {

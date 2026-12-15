@@ -56,7 +56,8 @@ func TestSearchAndCopyTree(t *testing.T) {
 	must(err)
 	defer rt.Close()
 	owned := 0
-	must(copyTree(context.Background(), rt, rt, "a", "b", func(string) { owned++ }))
+	_, err = copyTree(context.Background(), rt, rt, "a", "b", filepath.Join(dir, "a"), nil, func(string) { owned++ })
+	must(err)
 	if b, err := os.ReadFile(filepath.Join(dir, "b/Holidays/2024/beach.jpg")); err != nil || string(b) != "jpg" {
 		t.Errorf("copied file: %q %v", b, err)
 	}
@@ -70,7 +71,7 @@ func TestSearchAndCopyTree(t *testing.T) {
 		t.Errorf("owner callback called %d times", owned)
 	}
 	// Never overwrites: copying again onto an existing file fails.
-	if err := copyTree(context.Background(), rt, rt, "a/notes.txt", "b/notes.txt", func(string) {}); err == nil {
+	if _, err := copyTree(context.Background(), rt, rt, "a/notes.txt", "b/notes.txt", filepath.Join(dir, "a/notes.txt"), nil, func(string) {}); err == nil {
 		t.Error("existing file overwritten")
 	}
 }

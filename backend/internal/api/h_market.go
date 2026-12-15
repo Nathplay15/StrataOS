@@ -63,6 +63,10 @@ type communityMeta struct {
 
 const communityFile = ".strata-community.json"
 
+// stackConfigJSON is `docker compose config --format json` of a stack
+// (a variable for the tests).
+var stackConfigJSON = docker.StackConfigJSON
+
 func readCommunity(stack string) *communityMeta {
 	if docker.ValidStack(stack) != nil {
 		return nil
@@ -448,7 +452,7 @@ func (s *Server) deployCommunity(ctx context.Context, j *jobs.Job, stack, compos
 		}
 		return err
 	}
-	out, err := docker.StackConfigJSON(ctx, stack)
+	out, err := stackConfigJSON(ctx, stack)
 	if err != nil {
 		undo()
 		return fmt.Errorf("compose config: %v", err)
@@ -874,6 +878,35 @@ func (s *Server) communityUpdate(stack string) (*communityMeta, *market.App, map
 	return m, a, values, nil
 }
 
+// revalidateCommunityStack checks, right before a generic stack start
+// (Docker page, stack editor deploy, container update, routine), that a
+// community app's compose file still asks only for what was approved at
+// install or update. An app given its own stack folder could otherwise
+// rewrite compose.yaml (or an override) after approval and wait for the
+// next innocent "start" to gain privileged mode, a host path, a fixed
+// container name… Stacks that are not community apps (the administrator's
+// own, the built-in catalog) are not second-guessed.
+func (s *Server) revalidateCommunityStack(ctx context.Context, stack string) error {
+	m := readCommunity(stack)
+	if m == nil {
+		return nil
+	}
+	out, err := stackConfigJSON(ctx, stack)
+	if err != nil {
+		return fmt.Errorf("compose config: %v", err)
+	}
+	stackDir := filepath.Join(docker.StacksDir, stack)
+	g, err := market.Analyze(out, nil, stackDir, false)
+	if err != nil {
+		return fmt.Errorf("refused: the compose file of this community app is no longer acceptable: %v", err)
+	}
+	s.hostCheck(g, stackDir)
+	if err := m.Approved.Covers(g.Required()); err != nil {
+		return fmt.Errorf("refused: this community app now asks for more than was approved (%v). Review it through its App Center update, which shows the new grants, before starting it", err)
+	}
+	return nil
+}
+
 func approvalText(a market.Approval) string {
 	var p []string
 	if a.Privileged {
@@ -889,6 +922,11 @@ func approvalText(a market.Approval) string {
 	p = append(p, a.Devices...)
 	p = append(p, a.Capabilities...)
 	p = append(p, a.SecurityOpts...)
+	p = append(p, a.Groups...)
+	p = append(p, a.ContainerNames...)
+	p = append(p, a.Labels...)
+	p = append(p, a.Sysctls...)
+	p = append(p, a.IPAM...)
 	return strings.Join(p, ", ")
 }
 

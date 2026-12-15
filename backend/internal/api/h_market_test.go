@@ -10,11 +10,14 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"strataos/internal/docker"
 	"strataos/internal/market"
 	"strataos/internal/store"
 )
@@ -341,5 +344,39 @@ func TestHostCheckShareAncestorNeedsApproval(t *testing.T) {
 	}
 	if (market.Approval{}).Covers(g.Required()) == nil {
 		t.Error("an empty approval covers the share ancestor")
+	}
+}
+
+// A community app that rewrote its compose file after approval (through
+// an approved stack-folder mount) is refused at the next generic start:
+// revalidateCommunityStack compares what compose now reads against the
+// stored approval. Other stacks are not second-guessed.
+func TestRevalidateCommunityStack(t *testing.T) {
+	s := newTestServer(t)
+	dir := t.TempDir()
+	oldDir, oldCfg := docker.StacksDir, stackConfigJSON
+	docker.StacksDir = dir
+	t.Cleanup(func() { docker.StacksDir, stackConfigJSON = oldDir, oldCfg })
+	if err := os.MkdirAll(filepath.Join(dir, "demo"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeCommunity("demo", communityMeta{Source: "src", App: "demo", Name: "Demo", Version: "1",
+		Approved: market.Approval{Labels: []string{"web: traefik.enable=true"}}}); err != nil {
+		t.Fatal(err)
+	}
+	config := `{"services":{"web":{"image":"nginx","labels":{"traefik.enable":"true"}}}}`
+	stackConfigJSON = func(ctx context.Context, stack string) (string, error) { return config, nil }
+	if err := s.revalidateCommunityStack(context.Background(), "demo"); err != nil {
+		t.Errorf("approved compose refused: %v", err)
+	}
+	// The app widened its compose file: privileged + root group appear.
+	config = `{"services":{"web":{"image":"nginx","privileged":true,"group_add":["0"],"labels":{"traefik.enable":"true"}}}}`
+	err := s.revalidateCommunityStack(context.Background(), "demo")
+	if err == nil || !strings.Contains(err.Error(), "more than was approved") {
+		t.Errorf("widened compose accepted: %v", err)
+	}
+	// A stack that is not a community app is the administrator's own.
+	if err := s.revalidateCommunityStack(context.Background(), "mine"); err != nil {
+		t.Errorf("non-community stack second-guessed: %v", err)
 	}
 }
