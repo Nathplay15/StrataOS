@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/xml"
 	"fmt"
+	"io"
 	"os"
 	"os/user"
 	"path/filepath"
@@ -447,20 +448,39 @@ func Create(ctx context.Context, r CreateReq, logf func(string, ...any)) error {
 	return nil
 }
 
-// install runs virt-install. The VM starts right away unless spec says otherwise.
-func install(ctx context.Context, r CreateReq, spec installSpec, logf func(string, ...any)) error {
+// Test seams for install: virt-install and virsh need libvirt and root.
+var (
+	runVirtInstall = func(ctx context.Context, args []string) (string, error) {
+		return sys.RunOpts(ctx, sys.Opts{Timeout: 10 * time.Minute}, "virt-install", args...)
+	}
+	defineDomainXML = defineXML
+	createDomainXML = createXML
+	startDomain     = func(name string) error {
+		_, err := virsh("start", name)
+		return err
+	}
+	undefineDomain = func(name string) {
+		if _, err := virsh("undefine", name, "--nvram", "--tpm"); err != nil {
+			_, _ = virsh("undefine", name)
+		}
+	}
+)
+
+// installArgs builds the virt-install arguments of a creation. virt-install
+// is only asked to print the generated XML (--print-xml, which still creates
+// the storage): it never defines or starts the VM, so the console never
+// exists on a TCP port or on a libvirt-generated socket. The graphics
+// placeholder is vnc,listen=socket (virt-install has no syntax for a chosen
+// unix socket path: listen=unix:<path> is rejected as an address);
+// defineAndStart rewrites it to the exact VNCSockPath(name) before defining
+// and starting anything.
+func installArgs(r CreateReq, spec installSpec) ([]string, error) {
 	video := spec.video
 	if video == "" {
 		video = "virtio"
 	}
-	// The VNC console listens on a unix socket in VNCSockDir
-	// (root:libvirt-qemu 2770), not on a loopback TCP port: no other local
-	// process (container with host network, shell user) can reach it.
-	if err := EnsureVNCSockDir(); err != nil {
-		return err
-	}
 	args := []string{"--connect", "qemu:///system", "--name", r.Name, "--memory", strconv.Itoa(r.MemoryMB), "--vcpus", strconv.Itoa(r.VCPUs),
-		"--graphics", "vnc,listen=unix:" + VNCSockPath(r.Name), "--video", video, "--noautoconsole", "--wait", "0", "--channel", "unix,target.type=virtio,target.name=org.qemu.guest_agent.0"}
+		"--graphics", "vnc,listen=socket", "--video", video, "--channel", "unix,target.type=virtio,target.name=org.qemu.guest_agent.0"}
 	variant := "generic"
 	switch r.OS {
 	case "linux":
@@ -483,11 +503,10 @@ func install(ctx context.Context, r CreateReq, spec installSpec, logf func(strin
 	}
 	switch {
 	case r.Network == "" || r.Network == "nat":
-		ensureDefaultNetwork()
 		args = append(args, "--network", "network=default,model="+model)
 	case bridgeRe.MatchString(r.Network):
 		if _, err := os.Stat("/sys/class/net/" + r.Network + "/bridge"); err != nil {
-			return fmt.Errorf("%s is not a bridge (create one in Network)", r.Network)
+			return nil, fmt.Errorf("%s is not a bridge (create one in Network)", r.Network)
 		}
 		nw := "bridge=" + r.Network + ",model=" + model
 		// A VXLAN virtual network has a smaller MTU: virtio tells the guest.
@@ -498,7 +517,7 @@ func install(ctx context.Context, r CreateReq, spec installSpec, logf func(strin
 		}
 		args = append(args, "--network", nw)
 	default:
-		return fmt.Errorf("invalid network")
+		return nil, fmt.Errorf("invalid network")
 	}
 	if r.Firmware == "uefi" {
 		args = append(args, "--boot", "uefi")
@@ -508,26 +527,129 @@ func install(ctx context.Context, r CreateReq, spec installSpec, logf func(strin
 	}
 	if r.CPUModel != "" {
 		if !cpuModelRe.MatchString(r.CPUModel) {
-			return fmt.Errorf("invalid CPU model")
+			return nil, fmt.Errorf("invalid CPU model")
 		}
 		args = append(args, "--cpu", r.CPUModel)
 	}
 	args = append(args, spec.extra...)
 	// Autostart is handled by StrataOS itself (ordered start), not by libvirt.
-	logf("virt-install %s", strings.Join(args, " "))
-	_, err := sys.RunOpts(ctx, sys.Opts{Timeout: 10 * time.Minute, Output: &prefixWriter{logf}}, "virt-install", args...)
-	return err
+	// Last, with no value: print every generated step (see defineAndStart).
+	args = append(args, "--print-xml")
+	return args, nil
 }
 
-type prefixWriter struct{ logf func(string, ...any) }
+// install creates a VM: virt-install generates the XML (and the storage),
+// then defineAndStart defines and starts it with the safe VNC socket. The
+// VM starts right away, on its ISO when it has one.
+func install(ctx context.Context, r CreateReq, spec installSpec, logf func(string, ...any)) error {
+	// The VNC console listens on a unix socket in VNCSockDir
+	// (root:libvirt-qemu 2770), not on a loopback TCP port: no other local
+	// process (container with host network, shell user) can reach it.
+	if err := EnsureVNCSockDir(); err != nil {
+		return err
+	}
+	args, err := installArgs(r, spec)
+	if err != nil {
+		return err
+	}
+	if r.Network == "" || r.Network == "nat" {
+		ensureDefaultNetwork()
+	}
+	logf("virt-install %s", strings.Join(args, " "))
+	out, err := runVirtInstall(ctx, args)
+	if err != nil {
+		return err
+	}
+	return defineAndStart(r.Name, out)
+}
 
-func (p *prefixWriter) Write(b []byte) (int, error) {
-	for _, l := range strings.Split(strings.TrimRight(string(b), "\n"), "\n") {
-		if strings.TrimSpace(l) != "" {
-			p.logf("%s", l)
+// splitDomainXML splits the --print-xml output into its domain documents:
+// one for an import (no install phase), two for an ISO install (the install
+// step, then the final config). Anything else is refused, so a changed
+// virt-install output can never define or start a partial VM.
+func splitDomainXML(out string) ([]string, error) {
+	d := xml.NewDecoder(strings.NewReader(out))
+	var docs []string
+	depth, start := 0, -1
+	for {
+		offset := int(d.InputOffset())
+		tok, err := d.RawToken()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return nil, fmt.Errorf("virt-install printed invalid XML: %w", err)
+		}
+		switch t := tok.(type) {
+		case xml.StartElement:
+			if depth == 0 {
+				if rawName(t.Name) != "domain" {
+					return nil, fmt.Errorf("virt-install printed a <%s> document, not a domain", rawName(t.Name))
+				}
+				start = offset
+			}
+			depth++
+		case xml.EndElement:
+			depth--
+			if depth < 0 {
+				return nil, fmt.Errorf("virt-install printed unbalanced XML")
+			}
+			if depth == 0 && start >= 0 {
+				docs = append(docs, strings.TrimSpace(out[start:int(d.InputOffset())]))
+				start = -1
+			}
+		case xml.CharData:
+			if depth == 0 && strings.TrimSpace(string(t)) != "" {
+				return nil, fmt.Errorf("virt-install printed unexpected text outside the domain XML")
+			}
 		}
 	}
-	return len(b), nil
+	if depth != 0 || len(docs) == 0 || len(docs) > 2 {
+		return nil, fmt.Errorf("virt-install printed %d domain documents, want 1 or 2", len(docs))
+	}
+	return docs, nil
+}
+
+// defineAndStart defines and starts a VM from the --print-xml output. Every
+// document first goes through migrateVNCGraphics, so the only console ever
+// defined or started is the exact VNCSockPath(name) socket (no TCP port, no
+// libvirt-generated socket, no password, no SPICE): a document without that
+// socket is refused before anything is defined.
+//
+// An ISO install has two documents, as virt-install itself would use them:
+// the final config is defined (persistent: boots the disk, ISO ejected) and
+// the install step is started as a one-time configuration (virsh create:
+// boots the ISO, on_reboot destroy, persistent XML untouched), so the first
+// reboot lands on the installed disk. An import has one document: defined,
+// then started. If the start fails, the definition is removed again, so the
+// caller can clean the VM folder without leaving a dangling domain.
+func defineAndStart(name, out string) error {
+	docs, err := splitDomainXML(out)
+	if err != nil {
+		return err
+	}
+	safe := make([]string, len(docs))
+	for i, doc := range docs {
+		if safe[i], err = migrateVNCGraphics(doc, name); err != nil {
+			return fmt.Errorf("rewriting the VNC console of %s to %s: %w", name, VNCSockPath(name), err)
+		}
+		if !strings.Contains(safe[i], `<graphics type="vnc" socket="`+VNCSockPath(name)+`"/>`) {
+			return fmt.Errorf("virt-install generated no VNC console for %s: refusing to define it without %s", name, VNCSockPath(name))
+		}
+	}
+	if err := defineDomainXML(safe[len(safe)-1]); err != nil {
+		return err
+	}
+	if len(safe) == 2 {
+		err = createDomainXML(safe[0])
+	} else {
+		err = startDomain(name)
+	}
+	if err != nil {
+		undefineDomain(name)
+		return fmt.Errorf("starting %s: %w", name, err)
+	}
+	return nil
 }
 
 // ensureDefaultNetwork starts libvirt's NAT network.
