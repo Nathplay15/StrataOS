@@ -100,8 +100,8 @@ check "password asked" "$(pub "$B/api/s/$DID" | py 'print(d["password"], d["unlo
 check "locked download" "$(pub -o /dev/null -w '%{http_code}' "$B/api/s/$DID/download")" "401"
 check "wrong password" "$(pub -X POST -H 'Content-Type: application/json' "$B/api/s/$DID/unlock" -d '{"password":"nope"}')" "wrong password"
 check "unlocked" "$(pub -X POST -H 'Content-Type: application/json' "$B/api/s/$DID/unlock" -d '{"password":"open-sesame"}')" '"ok":true'
-check "preview does not count" "$(pub -o /dev/null -w '%{http_code}' "$B/api/s/$DID/download?inline=1")" "200"
-check "download" "$(pub "$B/api/s/$DID/download")" "download-me"
+check "preview counts as the download" "$(pub "$B/api/s/$DID/download?inline=1")" "download-me"
+check "resumed range does not recount" "$(pub -H 'Range: bytes=1-' "$B/api/s/$DID/download")" "ownload-me"
 check "limit reached" "$(pub "$B/api/s/$DID/download")" "download limit"
 check "state for the owner" "$(c GET /api/links | py "print([(l['downloads'], l['state']) for l in d if l['id']=='$DID'])")" "(1, 'exhausted')"
 check "limit raised" "$(c PUT /api/links/$DID -d '{"maxDownloads":5}' | py 'print(d["state"])')" "active"

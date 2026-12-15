@@ -579,7 +579,7 @@ func (s *Server) linkRoutes() {
 		// A download is counted before it starts so the limit holds,
 		// inline previews included; resumed ranges carrying the grant
 		// cookie of a counted download are not counted again.
-		if l.MaxDownloads > 0 && !s.hasDownloadGrant(r, &l, r.URL.Query().Get("path")) {
+		if l.MaxDownloads > 0 && !(s.hasDownloadGrant(r, &l, r.URL.Query().Get("path")) && !firstRange(r)) {
 			if err := s.reserveDownload(l.ID); err != nil {
 				writeErr(w, err)
 				return
