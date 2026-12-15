@@ -4514,4 +4514,6 @@ export const serverTexts: [string, string][] = [
   ["la confirmation ne correspond pas à ce cluster Ceph", "the confirmation does not match this Ceph cluster"],
   ["Révocation de {0} : {1}", "Revoking {0}: {1}"],
   ["Clé de {0} révoquée", "Key of {0} revoked"],
+  ["le cache SSD doit être différent du disque de données", "the SSD cache must differ from the data device"],
+  ["les disques du volume sont introuvables, ils ne peuvent donc pas être effacés", "the volume devices could not be found, so they cannot be wiped"],
 ];
