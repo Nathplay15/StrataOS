@@ -103,6 +103,16 @@ A **restore point** is created before each update. Updates → Restore brings th
 
 Apps and containers are updated separately from StrataOS. Every 12 hours StrataOS checks whether a newer image exists; the app or container then shows **Update available**, and **Update** (or **Update all**) recreates it with the same settings, putting the previous version back if the new one doesn't start. Updates can also run on a schedule (Scheduled tasks).
 
+## Coming from another NAS
+
+### I have a Synology / QNAP / UGREEN. How do I move my files?
+
+Keep both NAS switched on and open **Migration** here (it is in the menu, in the getting-started list, and the search finds it with "Synology", "QNAP" or "UGREEN"). **New import** copies a shared folder of the old NAS into a shared folder here over SMB, NFS or rsync, as a task you can follow, cancel and repeat on a schedule. Nothing is deleted on the old NAS unless you ask for it. The same page imports the user and shared-folder lists exported as CSV (passwords are not imported). The [guide](GUIDE.md) has the full walk-through, with where File Station, Synology Photos, Hyper Backup, Package Center and QuickConnect went.
+
+### Can I put the disks of my old NAS into this one?
+
+Not to read them as they are: each brand lays its disks out its own way. Copy over the network (Migration, above) or through a USB disk, then reuse the old disks here once the copy is checked — they will be erased when you create storage on them.
+
 ## Remote access
 
 ### How do I reach my NAS from outside?

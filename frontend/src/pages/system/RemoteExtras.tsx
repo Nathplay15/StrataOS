@@ -156,7 +156,7 @@ export function CloudflareTunnel() {
         </ol>
         <div className="mt-3 space-y-1.5 text-[13px]">
           <div><span className="mono rounded bg-panel-2 px-1.5 py-0.5">http://localhost:7070</span> — {tr("the StrataOS interface")}</div>
-          <div><span className="mono rounded bg-panel-2 px-1.5 py-0.5">https://localhost:443</span> — {tr("an app: choose Cloudflare Tunnel in its Exposure in the App Center, then use the same host name here (enable \"No TLS Verify\" in the tunnel). The NAS reverse proxy then applies sign-in and restrictions.")}</div>
+          <div><span className="mono rounded bg-panel-2 px-1.5 py-0.5">https://localhost:443</span> — {tr("an app: choose Cloudflare Tunnel in its Internet access in the App Center, then use the same host name here (enable \"No TLS Verify\" in the tunnel). The NAS reverse proxy then applies sign-in and restrictions.")}</div>
         </div>
         <Notice tone="warn">{tr("Everything you publish this way is reachable from the whole Internet: keep sign-in and two-factor authentication on. StrataOS sees the real address of the visitors (blocked addresses and countries apply).")}</Notice>
       </Card>

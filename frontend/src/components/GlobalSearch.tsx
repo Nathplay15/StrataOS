@@ -49,9 +49,9 @@ const GROUPS: { id: Group; label: string; max: number }[] = [
 /** Extra words finding an app or a Control Panel section (English, and translated). */
 const KEYWORDS: Record<string, string> = {
   overview: tr("dashboard home status"),
-  files: tr("explorer documents upload download folder"),
-  photos: tr("pictures images albums gallery"),
-  media: tr("video music movies streaming"),
+  files: tr("explorer documents upload download folder file station"),
+  photos: tr("pictures images albums gallery synology photos photo station moments"),
+  media: tr("video music movies streaming video station audio station dlna tv hdmi jellyfin plex"),
   links: tr("share link public"),
   myvpn: tr("wireguard phone"),
   storage: tr("disk volume pool raid"),
@@ -66,7 +66,7 @@ const KEYWORDS: Record<string, string> = {
   antivirus: tr("clamav virus scan"),
   guard: tr("firewall ban block ip"),
   network: tr("ip dhcp dns bridge bond vlan hostname interface"),
-  remote: tr("internet tunnel vpn ddns"),
+  remote: tr("internet tunnel vpn ddns quickconnect myqnapcloud ugreenlink"),
   ha: tr("failover replication cluster"),
   ups: tr("battery power outage nut"),
   energy: tr("sleep schedule wake power"),
@@ -74,19 +74,24 @@ const KEYWORDS: Record<string, string> = {
   services: tr("daemon systemd ssh"),
   updates: tr("upgrade apt version"),
   settings: tr("smtp email notifications time certificate"),
-  backup: tr("rsync restic snapshot restore"),
+  backup: tr("rsync restic snapshot restore hyper backup hybrid backup"),
+  migration: tr("synology qnap ugreen truenas dsm qts ugos import copy transfer old nas"),
   cloudsync: tr("s3 google drive dropbox rclone"),
-  appcenter: tr("install apps store"),
-  docker: tr("compose container image"),
-  containers: tr("docker compose"),
-  vms: tr("kvm qemu lxc virtual machine"),
-  surveillance: tr("camera nvr cctv"),
+  appcenter: tr("install apps store package center"),
+  docker: tr("compose container image container manager"),
+  containers: tr("docker compose container manager"),
+  vms: tr("kvm qemu lxc virtual machine virtualization station"),
+  surveillance: tr("camera nvr cctv surveillance station qvr"),
   monitor: tr("cpu memory processes performance"),
   logs: tr("events journal audit"),
   terminal: tr("shell console ssh command"),
   fleet: tr("multiple nas"),
-  help: tr("guide documentation faq"),
+  help: tr("guide documentation faq synology qnap ugreen"),
 };
+
+/** Other names an app is known by: the old NAS a beginner is coming from
+ *  finds Migration first, before the apps that merely mention it. */
+const ALIASES: Record<string, string[]> = { migration: ["Synology", "QNAP", "UGREEN"] };
 
 const words = (id: string) => (KEYWORDS[id] ? [...KEYWORDS[id].split(" "), ...english(KEYWORDS[id]).split(" ")] : []);
 const both = (label: string) => [label, english(label)];
@@ -171,7 +176,7 @@ function SearchPalette({ me, openPage, onClose, desktop }: { me: Me; openPage: (
     const out: (Hit & { group: Group })[] = [];
     for (const a of appsFor(ui, admin)) {
       const path = a.path ?? a.sections?.[0]?.path ?? "/";
-      out.push({ group: "apps", key: "app-" + a.id, labels: both(a.title), keywords: words(a.id), icon: <AppIcon app={a} size={26} />, run: done(() => openPage(path)) });
+      out.push({ group: "apps", key: "app-" + a.id, labels: [...both(a.title), ...(ALIASES[a.id] ?? [])], keywords: words(a.id), icon: <AppIcon app={a} size={26} />, run: done(() => openPage(path)) });
       for (const s of a.sections ?? []) {
         out.push({ group: "apps", key: "sec-" + s.id, labels: both(s.label), keywords: words(s.id), sub: a.title, icon: <AppIcon app={a} size={26} />, run: done(() => openPage(s.path)) });
       }
@@ -188,6 +193,7 @@ function SearchPalette({ me, openPage, onClose, desktop }: { me: Me; openPage: (
     setting("settings-time", tr("Date and time"), tr("time zone ntp clock"));
     setting("settings-https", tr("HTTPS certificate"), tr("tls ssl let's encrypt certificate"));
     setting("settings-components", tr("Components"), tr("install uninstall packages"));
+    setting("settings-hdmi", tr("HDMI output (TV)"), tr("tv hdmi television screen kiosk netflix youtube remote cec"));
     const personal = (d: AccountDialog, label: string, kw: string, icon: ReactNode) =>
       out.push({ group: "settings", key: "me-" + d, labels: both(label), keywords: [...kw.split(" "), ...english(kw).split(" ")], sub: tr("My account"), icon, run: done(() => openAccountDialog(d)) });
     personal("appearance", tr("Appearance"), tr("wallpaper background accent colour color theme personalize"), <Palette size={18} />);

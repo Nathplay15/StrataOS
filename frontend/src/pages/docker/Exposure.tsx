@@ -37,12 +37,12 @@ export function exposureUrl(exposure: AppExposure | undefined, host: string, por
 
 type Mode = AppExposure["mode"];
 
-/** Exposure choice of one installed app: local, NAS reverse proxy, or Cloudflare Tunnel. */
+/** Internet-access choice of one installed app: local, NAS reverse proxy, or Cloudflare Tunnel. */
 export function ExposureButton({ stack, name, exposure, meta }: { stack: string; name: string; exposure?: AppExposure; meta?: ExposureMeta }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button size="sm" variant="ghost" onClick={() => setOpen(true)}>{tr("Exposure")}</Button>
+      <Button size="sm" variant="ghost" onClick={() => setOpen(true)}>{tr("Internet access")}</Button>
       {open && <ExposureModal stack={stack} name={name} exposure={exposure} meta={meta} onClose={() => setOpen(false)} />}
     </>
   );
@@ -60,7 +60,7 @@ function ExposureModal({ stack, name, exposure, meta, onClose }: { stack: string
       mode, host: host.trim(), sso, lanOnly,
       allowedIPs: allowedIPs.split(/[\s,]+/).filter(Boolean),
     }),
-    { success: tr("Exposure saved"), onDone: onClose },
+    { success: tr("Internet access saved"), onDone: onClose },
   );
   const test = useAction(() => api.post<{ verdict: string }>("/api/remote/check", { host: host.trim(), port: 443, ui: false, via: "tunnel" }));
   const card = (m: Mode, icon: React.ReactNode, title: string, text: string) => (
@@ -80,7 +80,7 @@ function ExposureModal({ stack, name, exposure, meta, onClose }: { stack: string
   );
   return (
     <Modal
-      open onClose={onClose} title={tr("Exposure of {0}", name)} wide
+      open onClose={onClose} title={tr("Internet access of {0}", name)} wide
       footer={<>
         <Button onClick={onClose}>{tr("Cancel")}</Button>
         <Button variant="primary" loading={save.isPending} disabled={mode !== "local" && (!host.trim() || (mode === "tunnel" && !meta?.tunnelConfigured))} onClick={() => save.mutate()}>{tr("Save")}</Button>

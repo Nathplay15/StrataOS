@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from "react";
+import { Fragment, useMemo, type ReactNode } from "react";
 import { LifeBuoy } from "lucide-react";
 import guideEn from "../../../docs/GUIDE.md?raw";
 import guideFr from "../../../docs/GUIDE.fr.md?raw";
@@ -28,6 +28,9 @@ function inline(text: string): ReactNode[] {
   return out;
 }
 
+/** Anchor of a heading, for the table of contents. */
+const slug = (s: string) => "help-" + s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
 /** Renders the user guide (headings, paragraphs, lists). */
 function Markdown({ src }: { src: string }) {
   const blocks: ReactNode[] = [];
@@ -52,8 +55,8 @@ function Markdown({ src }: { src: string }) {
     if (line.startsWith("# ")) continue; // the page header shows the title
     if (line.startsWith("![")) continue; // screenshots: shown on GitHub and the website only
     if (line.startsWith("#### ")) blocks.push(<h4 key={blocks.length} className="mt-3 text-[13.5px] font-semibold">{inline(line.slice(5))}</h4>);
-    else if (line.startsWith("### ")) blocks.push(<h3 key={blocks.length} className="mt-4 text-[14.5px] font-semibold">{inline(line.slice(4))}</h3>);
-    else if (line.startsWith("## ")) blocks.push(<h2 key={blocks.length} className="mt-6 text-[16px] font-semibold">{inline(line.slice(3))}</h2>);
+    else if (line.startsWith("### ")) blocks.push(<h3 key={blocks.length} id={slug(line.slice(4))} className="mt-4 scroll-mt-4 text-[14.5px] font-semibold">{inline(line.slice(4))}</h3>);
+    else if (line.startsWith("## ")) blocks.push(<h2 key={blocks.length} id={slug(line.slice(3))} className="mt-6 scroll-mt-4 text-[16px] font-semibold">{inline(line.slice(3))}</h2>);
     else blocks.push(<p key={blocks.length}>{inline(line)}</p>);
   }
   flush();
@@ -61,9 +64,22 @@ function Markdown({ src }: { src: string }) {
 }
 
 export default function Help() {
+  // The sections of the guide, in order, so a beginner sees the whole map
+  // before scrolling (and jumps straight to the one they need).
+  const toc = useMemo(() => guide.split("\n")
+    .filter((l) => l.startsWith("## "))
+    .map((l) => l.slice(3).trim()), []);
+  const jump = (title: string) => document.getElementById(slug(title))?.scrollIntoView({ behavior: "smooth", block: "start" });
   return (
     <div>
       <PageHeader title={tr("Help")} subtitle={tr("StrataOS user guide")} icon={<LifeBuoy size={20} />} />
+      <Card title={tr("Contents of the guide")} className="mb-5">
+        <ol className="grid gap-x-6 gap-y-1.5 sm:grid-cols-2">
+          {toc.map((title) => (
+            <li key={title}><button type="button" onClick={() => jump(title)} className="text-left text-[13px] text-accent hover:underline">{title}</button></li>
+          ))}
+        </ol>
+      </Card>
       <Card><div className="mx-auto max-w-3xl"><Markdown src={guide} /></div></Card>
     </div>
   );
