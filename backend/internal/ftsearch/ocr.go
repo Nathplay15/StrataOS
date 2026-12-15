@@ -1,7 +1,7 @@
 // Optional OCR: images and scanned PDFs are indexed when the "Text
 // recognition" component (tesseract, poppler-utils) is installed. Results are
 // cached on disk so a lost index or a reindex does not recognize everything
-// again. The tools run at the lowest priority with a memory cap
+// again. The tools run sandboxed at the lowest priority with a memory cap
 // (limitedCommand) and read the file from their standard input.
 
 package ftsearch
@@ -22,6 +22,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"strataos/internal/sys"
 )
 
 // imageExt: formats tesseract reads directly.
@@ -71,7 +73,7 @@ func ocrProbe() {
 		_, err := exec.LookPath("pdftoppm")
 		ocrState.raster = err == nil
 		have := map[string]bool{}
-		if out, err := exec.Command("tesseract", "--list-langs").Output(); err == nil {
+		if out, err := sys.RunOpts(context.Background(), sys.Opts{Sandbox: true, Timeout: 30 * time.Second}, "tesseract", "--list-langs"); err == nil {
 			for _, l := range parseLangs(string(out)) {
 				have[strings.ToLower(l)] = true
 			}
@@ -113,22 +115,23 @@ func ocrImage(f *os.File, path string, info fs.FileInfo) (string, error) {
 		}
 		// tesseract reads the image from its standard input: it never opens
 		// a path inside a share.
-		return ocrRun("stdin", f)
+		return ocrRun("stdin", "", f)
 	})
 }
 
-// ocrRun runs tesseract on one image (stdin: the image is read from in).
-func ocrRun(path string, in io.Reader) (string, error) {
+// ocrRun runs tesseract on one image (stdin: the image is read from in;
+// dir: the private folder holding a rasterized page).
+func ocrRun(path, dir string, in io.Reader) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), maxOcrRun)
 	defer cancel()
 	args := []string{path, "stdout"}
 	if ocrState.langs != "" {
 		args = append(args, "-l", ocrState.langs)
 	}
-	cmd := limitedCommand(ctx, maxOcrMemory, "tesseract", args...)
+	cmd := limitedCommand(ctx, maxOcrMemory, dir, "tesseract", args...)
 	cmd.Stdin = in
 	// One thread: OCR is background work, it must not take every core.
-	cmd.Env = append(os.Environ(), "OMP_THREAD_LIMIT=1")
+	cmd.Env = append(cmd.Env, "OMP_THREAD_LIMIT=1")
 	var out bytes.Buffer
 	cmd.Stdout = &limitedWriter{w: &out, n: maxTextBytes + 4}
 	if err := cmd.Run(); err != nil {
@@ -143,14 +146,16 @@ func ocrPdf(f *os.File) (string, error) {
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
 		return "", err
 	}
-	dir, err := os.MkdirTemp("", "strata-ocr")
+	// The pages land in a private folder of the sandbox account:
+	// pdftoppm writes them and tesseract reads them as that account.
+	dir, err := sys.SandboxWorkDir("", "strata-ocr-")
 	if err != nil {
 		return "", err
 	}
 	defer os.RemoveAll(dir)
 	ctx, cancel := context.WithTimeout(context.Background(), maxOcrPdf)
 	defer cancel()
-	cmd := limitedCommand(ctx, maxOcrMemory, "pdftoppm", "-png", "-r", "120", "-f", "1",
+	cmd := limitedCommand(ctx, maxOcrMemory, dir, "pdftoppm", "-png", "-r", "120", "-f", "1",
 		"-l", strconv.Itoa(maxOcrPages), "-", filepath.Join(dir, "page"))
 	cmd.Stdin = f
 	if err := cmd.Run(); err != nil {
@@ -166,7 +171,7 @@ func ocrPdf(f *os.File) (string, error) {
 		if ctx.Err() != nil {
 			break
 		}
-		text, err := ocrRun(p, nil)
+		text, err := ocrRun(p, dir, nil)
 		if err != nil {
 			continue
 		}

@@ -48,7 +48,12 @@ type Opts struct {
 	// Output, when set, receives combined stdout/stderr as it is produced.
 	Output io.Writer
 	// Input, when set (and Stdin empty), is streamed to the command's stdin.
+	// An *os.File is handed over as the descriptor itself (ffmpeg fd:).
 	Input io.Reader
+	// Sandbox runs the command as SandboxUser with a minimal environment
+	// (Env replaces it entirely when set): for the converters and decoders
+	// of user files, which must never run as root on untrusted content.
+	Sandbox bool
 }
 
 // Run executes name with args and returns its stdout.
@@ -78,9 +83,21 @@ func RunOpts(ctx context.Context, o Opts, name string, args ...string) (string, 
 		defer cancel()
 	}
 	cmd := exec.CommandContext(ctx, name, args...)
+	if o.Sandbox {
+		cmd.SysProcAttr = Sandboxed()
+	}
 	GroupKill(cmd)
-	cmd.Env = append(os.Environ(), "LC_ALL=C", "LANG=C")
-	cmd.Env = append(cmd.Env, o.Env...)
+	if o.Sandbox && o.Env == nil {
+		cmd.Env = SandboxEnv(o.Dir)
+		if o.Dir == "" {
+			cmd.Env = SandboxEnv("/nonexistent")
+		}
+	} else if o.Sandbox {
+		cmd.Env = o.Env
+	} else {
+		cmd.Env = append(os.Environ(), "LC_ALL=C", "LANG=C")
+		cmd.Env = append(cmd.Env, o.Env...)
+	}
 	cmd.Dir = o.Dir
 	if o.Stdin != "" {
 		cmd.Stdin = strings.NewReader(o.Stdin)
@@ -184,9 +201,23 @@ func Stream(ctx context.Context, o Opts, w io.Writer, name string, args ...strin
 		defer cancel()
 	}
 	cmd := exec.CommandContext(ctx, name, args...)
+	if o.Sandbox {
+		cmd.SysProcAttr = Sandboxed()
+	}
 	GroupKill(cmd)
-	cmd.Env = append(os.Environ(), "LC_ALL=C", "LANG=C")
-	cmd.Env = append(cmd.Env, o.Env...)
+	if o.Sandbox && o.Env == nil {
+		cmd.Env = SandboxEnv("/nonexistent")
+	} else if o.Sandbox {
+		cmd.Env = o.Env
+	} else {
+		cmd.Env = append(os.Environ(), "LC_ALL=C", "LANG=C")
+		cmd.Env = append(cmd.Env, o.Env...)
+	}
+	if o.Stdin != "" {
+		cmd.Stdin = strings.NewReader(o.Stdin)
+	} else if o.Input != nil {
+		cmd.Stdin = o.Input
+	}
 	var stderr bytes.Buffer
 	cmd.Stdout = w
 	cmd.Stderr = &stderr
@@ -212,7 +243,10 @@ var KillGrace = 10 * time.Second
 // with their children (ssh, zfs send…) instead of being left behind.
 // SIGTERM first so they can release locks, SIGKILL after KillGrace.
 func GroupKill(cmd *exec.Cmd) {
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	if cmd.SysProcAttr == nil {
+		cmd.SysProcAttr = &syscall.SysProcAttr{}
+	}
+	cmd.SysProcAttr.Setpgid = true
 	cmd.Cancel = func() error {
 		pgid := cmd.Process.Pid
 		err := syscall.Kill(-pgid, syscall.SIGTERM)

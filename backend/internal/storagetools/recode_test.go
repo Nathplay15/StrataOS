@@ -79,6 +79,13 @@ func ffmpegFixture(t *testing.T, path string) {
 
 func TestRecodeVideos(t *testing.T) {
 	dir := t.TempDir()
+	oldWork := RecodeWorkDir
+	work, err := os.MkdirTemp("/tmp", "strata-recode-test-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	RecodeWorkDir = work
+	t.Cleanup(func() { RecodeWorkDir = oldWork; os.RemoveAll(work) })
 	vid := filepath.Join(dir, "clip.mp4")
 	ffmpegFixture(t, vid)
 	if err := os.Chmod(vid, 0o640); err != nil {
@@ -146,6 +153,13 @@ func TestRecodeVideos(t *testing.T) {
 			t.Errorf("extended attribute lost: %v", err)
 		}
 	}
+	// +faststart survived the sandboxed encode: moov before mdat.
+	if b, err := os.ReadFile(vid); err == nil {
+		moov, mdat := strings.Index(string(b), "moov"), strings.Index(string(b), "mdat")
+		if moov < 0 || mdat < 0 || moov > mdat {
+			t.Errorf("faststart lost: moov at %d, mdat at %d", moov, mdat)
+		}
+	}
 	if m, _ := filepath.Glob(filepath.Join(dir, ".*.strata-recode.tmp")); len(m) != 0 {
 		t.Errorf("temporary file left: %v", m)
 	}
@@ -164,12 +178,12 @@ func TestSameDuration(t *testing.T) {
 
 func TestRecodeArgsWhitelist(t *testing.T) {
 	for name, args := range map[string][]string{
-		"probe":  probeArgs("/v/a.mp4", "-show_entries", "format=duration"),
-		"encode": encodeArgs("/v/a.mp4", "/v/.tmp", ".mp4", []string{"-c:a", "copy"}),
-		"check":  checkArgs("/v/.tmp"),
+		"probe":  probeArgs("-show_entries", "format=duration"),
+		"encode": encodeArgs("/work/out.mp4", ".mp4", []string{"-c:a", "copy"}),
+		"check":  checkArgs(),
 	} {
 		joined := strings.Join(args, " ")
-		if !strings.Contains(joined, "-protocol_whitelist file") ||
+		if !strings.Contains(joined, "-protocol_whitelist fd,file") || !strings.Contains(joined, " -i fd:") ||
 			strings.Index(joined, "-protocol_whitelist") > strings.Index(joined, " -i ") {
 			t.Errorf("%s args lack the file whitelist before -i: %s", name, joined)
 		}

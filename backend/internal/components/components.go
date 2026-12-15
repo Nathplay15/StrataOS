@@ -128,7 +128,7 @@ var All = []Component{
 		Caches:   []string{"/var/cache/strata/previews"}},
 	{ID: "stt", Name: "Speech to text (whisper.cpp)",
 		Packages: []string{"libgomp1"}, // kept while another package needs it
-		Caches:   []string{"/usr/local/lib/strata/whisper", "/var/lib/strata/tmp/stt"},
+		Caches:   []string{"/usr/local/lib/strata/whisper", "/var/cache/strata/stt"},
 		Data:     []string{"/var/lib/strata/stt"}},
 	{ID: "tv", Name: "TV remote and accessories (HDMI-CEC, Bluetooth)",
 		Packages: []string{"v4l-utils", "bluez", "xdotool"},

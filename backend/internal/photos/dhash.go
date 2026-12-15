@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"time"
 
 	"strataos/internal/sys"
@@ -18,24 +19,34 @@ import (
 // adjacent pixels (difference hash). It returns 0 when the tools are missing
 // or the picture cannot be read: those items are ignored by Duplicates.
 func dhash(ctx context.Context, path string) uint64 {
-	dir, err := os.MkdirTemp("", "strata-dhash")
-	if err != nil {
-		return 0
-	}
-	defer os.RemoveAll(dir)
-	out := filepath.Join(dir, "h.png")
-	cctx, cancel := context.WithTimeout(ctx, time.Minute)
-	defer cancel()
-	// "!": the exact 9x8 size regardless of the aspect ratio.
-	if _, err := sys.RunOpts(cctx, sys.Opts{Timeout: time.Minute}, "nice", "-n19", "ionice", "-c3", "vipsthumbnail", path, "--colourspace", "b-w", "--size", "9x8!", "-o", out); err != nil {
-		return 0
-	}
-	f, err := os.Open(out)
+	// Sandboxed, on a private copy, like the thumbnails (sandbox.go).
+	f, _, err := sys.OpenRegularNoFollow(path)
 	if err != nil {
 		return 0
 	}
 	defer f.Close()
-	img, err := png.Decode(f)
+	dir, err := workDir()
+	if err != nil {
+		return 0
+	}
+	defer os.RemoveAll(dir)
+	in, err := copyIn(f, dir, strings.ToLower(filepath.Ext(path)))
+	if err != nil {
+		return 0
+	}
+	out := filepath.Join(dir, "h.png")
+	cctx, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
+	// "!": the exact 9x8 size regardless of the aspect ratio.
+	if _, err := runTool(cctx, dir, nil, "vipsthumbnail", in, "--colourspace", "b-w", "--size", "9x8!", "-o", out); err != nil {
+		return 0
+	}
+	pf, err := os.Open(out)
+	if err != nil {
+		return 0
+	}
+	defer pf.Close()
+	img, err := png.Decode(pf)
 	if err != nil {
 		return 0
 	}

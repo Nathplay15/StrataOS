@@ -69,16 +69,18 @@ func TestSubtitleSidecarServed(t *testing.T) {
 // lang; restored when the test ends.
 func fakeSTT(t *testing.T, lang *string) {
 	t.Helper()
-	oldInst, oldRun, oldBin, oldModel := stt.Installed, stt.Run, stt.BinDir, stt.ModelDir
-	t.Cleanup(func() { stt.Installed, stt.Run, stt.BinDir, stt.ModelDir = oldInst, oldRun, oldBin, oldModel })
+	oldInst, oldRun, oldBin, oldModel, oldWork := stt.Installed, stt.Run, stt.BinDir, stt.ModelDir, stt.WorkDir
+	t.Cleanup(func() {
+		stt.Installed, stt.Run, stt.BinDir, stt.ModelDir, stt.WorkDir = oldInst, oldRun, oldBin, oldModel, oldWork
+	})
 	dir := t.TempDir()
-	stt.BinDir, stt.ModelDir = filepath.Join(dir, "bin"), filepath.Join(dir, "models")
+	stt.BinDir, stt.ModelDir, stt.WorkDir = filepath.Join(dir, "bin"), filepath.Join(dir, "models"), filepath.Join(dir, "work")
 	os.MkdirAll(stt.BinDir, 0o755)
 	os.MkdirAll(stt.ModelDir, 0o755)
 	os.WriteFile(filepath.Join(stt.BinDir, "whisper-cli"), []byte("#!/bin/sh\n"), 0o755)
 	os.WriteFile(filepath.Join(stt.ModelDir, stt.Models[0].File), make([]byte, 2<<20), 0o644)
 	stt.Installed = func() bool { return true }
-	stt.Run = func(ctx context.Context, onLine func(string), name string, args ...string) ([]byte, error) {
+	stt.Run = func(ctx context.Context, onLine func(string), dir string, input *os.File, name string, args ...string) ([]byte, error) {
 		for i, a := range args {
 			if a == "-of" && i+1 < len(args) {
 				prefix := args[i+1]

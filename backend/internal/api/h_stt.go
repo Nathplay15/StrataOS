@@ -161,7 +161,7 @@ func (s *Server) sttRoutes() {
 			}
 			defer sttMu.Unlock()
 			j.SetProgress(0)
-			res, err := stt.Transcribe(ctx, t.abs, filepath.Join(s.dataDir, "tmp", "stt"), stt.Options{Translate: req.Translate, Progress: func(p float64) { j.SetProgress(p * 99) }})
+			res, err := stt.Transcribe(ctx, t.abs, stt.WorkDir, stt.Options{Translate: req.Translate, Progress: func(p float64) { j.SetProgress(p * 99) }})
 			if err != nil {
 				return err
 			}

@@ -296,14 +296,31 @@ func takenAt(p, ext string, mtime time.Time) (int64, float64, float64) {
 	date := mtime.Unix()
 	var lat, lon float64
 	if ext == ".heic" || ext == ".heif" || ext == ".tif" || ext == ".tiff" || ext == ".avif" || ext == ".webp" {
-		if out, err := sys.RunLow("vipsheader", "-f", "exif-ifd2-DateTimeOriginal", p); err == nil {
+		// vipsheader and exiftool decode the file: sandboxed, on a private
+		// copy, never as root on the share path (sandbox.go).
+		f, _, err := sys.OpenRegularNoFollow(p)
+		if err != nil {
+			return date, lat, lon
+		}
+		defer f.Close()
+		dir, err := workDir()
+		if err != nil {
+			return date, lat, lon
+		}
+		defer os.RemoveAll(dir)
+		in, err := copyIn(f, dir, ext)
+		if err != nil {
+			return date, lat, lon
+		}
+		ctx := context.Background()
+		if out, err := runTool(ctx, dir, nil, "vipsheader", "-f", "exif-ifd2-DateTimeOriginal", in); err == nil {
 			if t, ok := parseExifDate(strings.TrimSpace(out)); ok {
 				date = t.Unix()
 			}
 		}
 		// exiftool (Media tools) reads the positions of these formats.
 		if sys.Has("exiftool") {
-			if out, err := sys.RunLow("exiftool", "-n", "-s3", "-GPSLatitude", "-GPSLongitude", "--", p); err == nil {
+			if out, err := runTool(ctx, dir, nil, "exiftool", "-n", "-s3", "-GPSLatitude", "-GPSLongitude", "--", in); err == nil {
 				f := strings.Fields(out)
 				if len(f) == 2 {
 					la, e1 := strconv.ParseFloat(f[0], 64)
@@ -341,7 +358,7 @@ type exifMeta struct {
 // jpegMeta reads DateTimeOriginal (or DateTime) and the GPS position from
 // the EXIF block of a JPEG.
 func jpegMeta(p string) (exifMeta, bool) {
-	f, err := os.Open(p)
+	f, _, err := sys.OpenRegularNoFollow(p)
 	if err != nil {
 		return exifMeta{}, false
 	}
@@ -484,16 +501,17 @@ var thumbSem = make(chan struct{}, 2)
 // Sizes: small for the grid, large for the viewer (formats browsers cannot show, e.g. HEIC).
 var sizes = map[string]int{"s": 360, "l": 1600}
 
-// thumbArgs is the ffmpeg command extracting one frame of a video. The
-// file is untrusted and ffmpeg runs as root: the protocol whitelist
-// keeps it on local files, so a crafted container or playlist cannot
-// make it open a URL, a pipe or a device.
-func thumbArgs(path, tmp string, px int, seek bool) []string {
-	args := []string{"-nostdin", "-loglevel", "error", "-y", "-protocol_whitelist", "file"}
+// thumbArgs is the ffmpeg command extracting one frame of a video, fed
+// the open file on its standard input (fd:). The file is untrusted and
+// ffmpeg runs sandboxed: the protocol whitelist keeps it on that
+// descriptor and the output file, so a crafted container or playlist
+// cannot make it open a URL, a pipe or a device.
+func thumbArgs(tmp string, px int, seek bool) []string {
+	args := []string{"-loglevel", "error", "-y", "-protocol_whitelist", "fd,file"}
 	if seek {
 		args = append(args, "-ss", "1")
 	}
-	return append(args, "-i", path, "-frames:v", "1", "-vf", fmt.Sprintf("scale='min(%d,iw)':-2", px), tmp)
+	return append(args, "-i", "fd:", "-frames:v", "1", "-vf", fmt.Sprintf("scale='min(%d,iw)':-2", px), tmp)
 }
 
 // Thumb returns the path of the cached thumbnail of it, making it if needed.
@@ -520,20 +538,48 @@ func Thumb(ctx context.Context, it Item, size string) (string, error) {
 	if err := os.MkdirAll(filepath.Dir(out), 0o700); err != nil {
 		return "", err
 	}
-	tmp := out + ".tmp.jpg"
-	var err error
-	if it.Video {
-		_, err = sys.RunOpts(ctx, sys.Opts{Timeout: time.Minute}, "ffmpeg", thumbArgs(it.Path, tmp, px, true)...)
-		if err != nil { // shorter than one second
-			_, err = sys.RunOpts(ctx, sys.Opts{Timeout: time.Minute}, "ffmpeg", thumbArgs(it.Path, tmp, px, false)...)
-		}
-	} else {
-		// vipsthumbnail applies the EXIF orientation and never upscales.
-		_, err = sys.RunOpts(ctx, sys.Opts{Timeout: time.Minute}, "vipsthumbnail", it.Path, "--size", fmt.Sprintf("%dx%d>", px, px), "-o", tmp+"[Q=82,strip]")
-	}
+	// Opened without following a final link, decoded sandboxed in a
+	// private folder: the tool never sees the share path (sandbox.go).
+	f, _, err := sys.OpenRegularNoFollow(it.Path)
 	if err != nil {
-		_ = os.Remove(tmp)
 		return "", fmt.Errorf("thumbnail: %w", err)
 	}
-	return out, os.Rename(tmp, out)
+	defer f.Close()
+	dir, err := workDir()
+	if err != nil {
+		return "", err
+	}
+	defer os.RemoveAll(dir)
+	tmp := filepath.Join(dir, "thumb.jpg")
+	if it.Video {
+		_, err = runTool(ctx, dir, f, "ffmpeg", thumbArgs(tmp, px, true)...)
+		if err != nil { // shorter than one second
+			_, err = runTool(ctx, dir, f, "ffmpeg", thumbArgs(tmp, px, false)...)
+		}
+	} else {
+		var in string
+		in, err = copyIn(f, dir, strings.ToLower(filepath.Ext(it.Path)))
+		if err == nil {
+			// vipsthumbnail applies the EXIF orientation and never upscales.
+			_, err = runTool(ctx, dir, nil, "vipsthumbnail", in, "--size", fmt.Sprintf("%dx%d>", px, px), "-o", tmp+"[Q=82,strip]")
+		}
+	}
+	if err != nil {
+		return "", fmt.Errorf("thumbnail: %w", err)
+	}
+	// The cached thumbnail is the daemon's again, not the sandbox user's.
+	if err := os.Chown(tmp, 0, 0); err != nil && os.Geteuid() == 0 {
+		return "", err
+	}
+	if err := os.Rename(tmp, out); err != nil {
+		// Work folder and cache on different file systems: copy across.
+		b, rerr := os.ReadFile(tmp)
+		if rerr != nil {
+			return "", rerr
+		}
+		if werr := os.WriteFile(out, b, 0o600); werr != nil {
+			return "", werr
+		}
+	}
+	return out, nil
 }
