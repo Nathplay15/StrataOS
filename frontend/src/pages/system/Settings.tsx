@@ -23,6 +23,7 @@ import { EmailCard } from "./EmailAlerts";
 import { SetupGuide } from "../../components/SetupGuide";
 import { useUILevel } from "../../lib/uilevel";
 import { bytes } from "../../lib/format";
+import { normalizeWebHttp, recommendedHttpsUrl, type WebHttpMode } from "../../lib/webAccess";
 
 type CertInfo = { source: "self-signed" | "custom" | "letsencrypt" | "letsencrypt-dns"; subject: string; issuer: string; dnsNames: string[] | null; notAfter: string; active: boolean };
 
@@ -219,6 +220,9 @@ export default function SettingsPage({ me }: { me?: Me }) {
   }, []);
   if (isLoading || !s) return <Spinner />;
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => setS({ ...s, [k]: v });
+  // Opened over plain HTTP, the Security tab recommends the HTTPS
+  // address; the HTTP choice above stays the administrator's.
+  const httpsUrl = recommendedHttpsUrl(location.protocol, location.hostname);
   // Save applies the settings form (tabs Notifications, Security, Advanced);
   // the cards of General apply at once.
   const saveButton = tab !== "general" && <Button variant="primary" loading={save.isPending} onClick={() => save.mutate()}>{tr("Save")}</Button>;
@@ -308,13 +312,14 @@ export default function SettingsPage({ me }: { me?: Me }) {
             <Field label={tr("Session duration (hours)")}><Input type="number" min={1} max={720} value={s.sessionHours} onChange={(e) => set("sessionHours", +e.target.value)} /></Field>
             <div className="mt-4">
               <Field label={tr("Plain HTTP access to the interface (port 7070)")} hint={tr("HTTPS on port 7443 always works. Plain HTTP is not encrypted: anyone on the path can read the password and the session.")}>
-                <Select value={s.webHttp || "local"} onChange={(e) => set("webHttp", e.target.value)}>
+                <Select value={normalizeWebHttp(s.webHttp)} onChange={(e) => set("webHttp", e.target.value as WebHttpMode)}>
                   <option value="local">{tr("Local network only (recommended)")}</option>
                   <option value="https">{tr("HTTPS only: redirect HTTP to HTTPS")}</option>
                   <option value="any">{tr("Everywhere, including the Internet (not recommended)")}</option>
                 </Select>
               </Field>
             </div>
+            {httpsUrl && <div className="mt-3"><Notice>{tr("Recommended: open StrataOS over HTTPS, so your password and session stay encrypted on the network:")} <a className="mono font-medium text-accent underline" href={httpsUrl}>{httpsUrl}</a><span className="mt-1 block">{tr("The browser may warn about the self-signed certificate the first time: that is expected on your own network. Plain HTTP stays available as chosen above.")}</span></Notice></div>}
             <p className="mt-3 text-[12.5px] text-muted">{tr("The interface is available over HTTPS on port 7443 (self-signed certificate generated on first boot). Do not expose it directly to the Internet: use a VPN.")}</p>
           </Card>
           <AdminTwoFactorPolicy />

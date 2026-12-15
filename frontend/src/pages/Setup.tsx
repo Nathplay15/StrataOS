@@ -9,6 +9,7 @@ import { Button, Checkbox, ErrorBox, Field, Input, Notice, Select, Switch } from
 import { useTheme } from "../components/Layout";
 import { lang, languages, setLang, tr } from "../lib/i18n";
 import { shareNameOK } from "../lib/shares";
+import { recommendedHttpsUrl } from "../lib/webAccess";
 
 // The default shared folders of a new NAS, named in the interface's
 // language ("Vidéos" in French). A translation the share name rule refuses
@@ -75,6 +76,10 @@ export function Setup({ hostname, onDone, resume, account }: { hostname: string;
   const [sysNow, setSysNow] = useState<{ placement?: string; mirrored?: boolean } | null>(null);
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   const labels = [tr("Welcome"), tr("Administrator"), tr("Storage"), tr("Folders"), tr("Services"), tr("Completed")];
+  // Opened over plain HTTP, the last step recommends the HTTPS address.
+  // A recommendation only: HTTP on the local network stays available and
+  // the choice stays the administrator's (Settings → Security).
+  const httpsUrl = recommendedHttpsUrl(location.protocol, location.hostname);
 
   useEffect(() => {
     if (step === 2 && me && !disks) {
@@ -311,6 +316,7 @@ export function Setup({ hostname, onDone, resume, account }: { hostname: string;
               </ul>
               <div className="mt-4"><Notice>{tr("Coming from Synology, QNAP or UGREEN?")} {tr("Copy the files of your old NAS (SMB, NFS or rsync) into a shared folder here, at your pace. Nothing is deleted on the old NAS unless you ask for it.")}</Notice></div>
               <div className="mt-4"><Notice>{tr("From a Windows PC, open \\\\{0} in File Explorer; on a Mac, Finder → Go → smb://{0}.", f.hostname)}</Notice></div>
+              {httpsUrl && <div className="mt-4"><Notice>{tr("Recommended: open StrataOS over HTTPS, so your password and session stay encrypted on the network:")} <a className="mono font-medium text-accent underline" href={httpsUrl}>{httpsUrl}</a><span className="mt-1 block">{tr("The browser may warn about the self-signed certificate the first time: that is expected on your own network. Plain HTTP stays available on your local network — the choice is yours, in Settings → Security.")}</span></Notice></div>}
               {sysPlace !== "own" && <div className="mt-3"><Notice>{sysPlace === "mirror" ? tr("Next: mirror the system onto a second disk. The System disk page opens with the disks it can use.") : tr("Next: move the system onto the data disks. The System disk page opens with the disks it can use.")}</Notice></div>}
               {nav(false, <Button variant="primary" icon={<ArrowRight size={15} />} onClick={() => {
                 if (sysPlace !== "own") {

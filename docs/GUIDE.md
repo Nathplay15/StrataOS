@@ -14,7 +14,7 @@ This guide walks you through installing StrataOS and using it day to day. Each p
 
 **Check your download** (recommended): each release comes with `SHA256SUMS` and its signature `SHA256SUMS.asc`, made with the StrataOS archive key (the one that signs the updates). The [website](https://nathplay15.github.io/StrataOS/#verify) gives the two commands to run and the key fingerprint to expect.
 
-When it's done, the machine's screen shows the interface address and a QR code: `http://<address>:7070` (HTTPS: port 7443). Section 2 explains this screen.
+When it's done, the machine's screen shows the interface address and a QR code: `http://<address>:7070` (HTTPS: port 7443). Section 2 explains this screen. For everyday use, HTTPS (`https://<address>:7443`) is recommended, so your password and session stay encrypted on the network; the browser may warn about the self-signed certificate the first time, which is expected on your own network. Plain HTTP stays available on your local network unless you choose otherwise in Settings → Security — the setup wizard and that settings page both show the HTTPS address when you arrive over HTTP.
 
 ## 2. First start
 
