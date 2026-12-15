@@ -14,14 +14,34 @@ import (
 // kept as written) and written back verbatim apart from the edits.
 type node struct {
 	name  string // with its prefix, e.g. "libosinfo:os"
+	ns    string // namespace URI the prefix (or the default) resolves to
 	attrs []xml.Attr
 	kids  []any // *node | xml.CharData | xml.Comment
+}
+
+// qemuNS is the libvirt namespace of qemu:commandline: libvirt recognises
+// the URI, not the prefix, so checks must too (any prefix, or the default
+// namespace, can carry it).
+const qemuNS = "http://libvirt.org/schemas/domain/qemu/1.0"
+
+func (n *node) local() string {
+	if _, local, ok := strings.Cut(n.name, ":"); ok {
+		return local
+	}
+	return n.name
+}
+
+// isQEMU reports whether n is in the libvirt qemu namespace, under
+// whatever prefix — or an undeclared qemu: prefix, refused the same way.
+func (n *node) isQEMU() bool {
+	return n.ns == qemuNS || strings.HasPrefix(n.name, "qemu:")
 }
 
 func parseXML(s string) (*node, error) {
 	d := xml.NewDecoder(strings.NewReader(s))
 	var stack []*node
 	var root *node
+	var scopes []map[string]string // xmlns declarations, one map per open element
 	for {
 		tok, err := d.RawToken()
 		if err == io.EOF {
@@ -32,7 +52,27 @@ func parseXML(s string) (*node, error) {
 		}
 		switch t := tok.(type) {
 		case xml.StartElement:
+			scope := map[string]string{}
+			if len(scopes) > 0 {
+				for k, v := range scopes[len(scopes)-1] {
+					scope[k] = v
+				}
+			}
+			for _, a := range t.Attr {
+				switch raw := rawName(a.Name); {
+				case raw == "xmlns":
+					scope[""] = a.Value
+				case strings.HasPrefix(raw, "xmlns:"):
+					scope[strings.TrimPrefix(raw, "xmlns:")] = a.Value
+				}
+			}
 			n := &node{name: rawName(t.Name), attrs: append([]xml.Attr(nil), t.Attr...)}
+			if prefix, _, ok := strings.Cut(n.name, ":"); ok {
+				n.ns = scope[prefix]
+			} else {
+				n.ns = scope[""]
+			}
+			scopes = append(scopes, scope)
 			if len(stack) > 0 {
 				p := stack[len(stack)-1]
 				p.kids = append(p.kids, n)
@@ -45,6 +85,9 @@ func parseXML(s string) (*node, error) {
 				return nil, fmt.Errorf("unbalanced XML")
 			}
 			stack = stack[:len(stack)-1]
+			if len(scopes) > 0 {
+				scopes = scopes[:len(scopes)-1]
+			}
 		case xml.CharData:
 			if len(stack) > 0 {
 				p := stack[len(stack)-1]

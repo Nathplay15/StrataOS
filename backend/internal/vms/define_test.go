@@ -58,6 +58,9 @@ func TestCheckDefineDocRefusesHostCode(t *testing.T) {
 		"evdev input":         strings.Replace(base(""), "</devices>", `<input type='evdev'><source dev='/dev/input/event3'/></input></devices>`, 1),
 		"serial dev":          strings.Replace(base(""), `<serial type='pty'>`, `<serial type='dev'><source path='/dev/ttyS0'/>`, 1),
 		"tpm passthrough":     strings.Replace(base(""), "</devices>", `<tpm model='tpm-crb'><backend type='passthrough'><device path='/dev/tpm0'/></backend></tpm></devices>`, 1),
+		"qemu other prefix":   base(`<x:commandline xmlns:x='http://libvirt.org/schemas/domain/qemu/1.0'><x:arg value='-device vfio-pci,host=01:00.0'/></x:commandline>`),
+		"qemu default ns":     base(`<commandline xmlns='http://libvirt.org/schemas/domain/qemu/1.0'><arg value='-drive file=/dev/sda'/></commandline>`),
+		"file disk outside":   strings.Replace(base(""), `file='/srv/strata/main/VMs/vm1/disk0.qcow2'`, `file='/etc/passwd'`, 1),
 		"rng egd":             strings.Replace(base(""), `<backend type='random'>/dev/urandom</backend>`, `<backend type='egd'><source mode='connect' path='/run/egd.sock'/></backend>`, 1),
 	} {
 		if _, err := checkDefineDoc(doc); err == nil {
