@@ -556,7 +556,7 @@ func (s *Server) linkRoutes() {
 			writeErr(w, &Error{Status: http.StatusForbidden, Msg: "downloads are not allowed"})
 			return
 		}
-		if l.MaxDownloads > 0 && l.Downloads >= l.MaxDownloads {
+		if l.MaxDownloads > 0 && l.Downloads >= l.MaxDownloads && !(s.hasDownloadGrant(r, &l, r.URL.Query().Get("path")) && !firstRange(r)) {
 			writeErr(w, &Error{Status: http.StatusGone, Msg: "the download limit of this link is reached"})
 			return
 		}
