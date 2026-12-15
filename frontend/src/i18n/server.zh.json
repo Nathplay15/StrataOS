@@ -4425,5 +4425,7 @@
  "l'expéditeur n'est pas un nœud Ceph": "发送方不是 Ceph 节点",
  "la confirmation ne correspond pas à ce cluster Ceph": "确认与此 Ceph 集群不匹配",
  "Révocation de {0} : {1}": "撤销 {0}：{1}",
- "Clé de {0} révoquée": "{0} 的密钥已撤销"
+ "Clé de {0} révoquée": "{0} 的密钥已撤销",
+ "le cache SSD doit être différent du disque de données": "SSD 缓存必须与数据设备不同",
+ "les disques du volume sont introuvables, ils ne peuvent donc pas être effacés": "找不到该卷的设备，因此无法擦除它们"
 }
