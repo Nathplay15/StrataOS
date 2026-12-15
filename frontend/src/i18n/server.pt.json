@@ -3449,6 +3449,7 @@
  "{0} élément(s) supprimé(s), dont {1} dans la corbeille": "{0} item(ns) excluído(s), {1} na lixeira",
  "{0} élément(s) ignoré(s) : un sous-partage fermé ou la corbeille d'un autre utilisateur n'est pas archivé": "{0} item(ns) ignorado(s): um subcompartilhamento fechado ou a lixeira de outro usuário não é arquivado",
  "{0} élément(s) ignoré(s) : un sous-partage fermé ou la corbeille d'un autre utilisateur n'est pas copié": "{0} item(ns) ignorado(s): um subcompartilhamento fechado ou a lixeira de outro usuário não é copiado",
+ "Ce dossier contient un sous-partage fermé ou la corbeille d'un autre utilisateur : il ne peut pas être supprimé ou déplacé en entier": "Esta pasta contém uma subpartilha fechada ou a reciclagem de outro utilizador: não pode ser eliminada nem movida por inteiro",
  "{0} événement(s) d'alimentation (onduleur)": "{0} evento(s) de energia (nobreak)",
  "{0}, {1}": "{0}, {1}",
  "Échec d'une tâche": "Falha em uma tarefa",
