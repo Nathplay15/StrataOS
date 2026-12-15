@@ -336,6 +336,9 @@ func (s *Server) dockerRoutes() {
 			return nil, nil
 		}
 		return s.jobs.Start("stack", "Deploy stack "+name, userOf(r), func(ctx context.Context, j *jobs.Job) error {
+			if err := s.revalidateCommunityStack(ctx, name); err != nil {
+				return err
+			}
 			return docker.StackAction(ctx, name, "up", j)
 		}), nil
 	}
@@ -348,6 +351,14 @@ func (s *Server) dockerRoutes() {
 		}
 		s.audit(r, "docker", fmt.Sprintf("Stack %s: %s", name, action))
 		return s.jobs.Start("stack", fmt.Sprintf("Stack %s: %s", name, action), userOf(r), func(ctx context.Context, j *jobs.Job) error {
+			// up/update (re)create containers from the compose file as it
+			// stands now: a community app must not have widened it since
+			// its approval. stop/start/restart/pull create nothing.
+			if action == "up" || action == "update" {
+				if err := s.revalidateCommunityStack(ctx, name); err != nil {
+					return err
+				}
+			}
 			return docker.StackAction(ctx, name, action, j)
 		}), nil
 	})

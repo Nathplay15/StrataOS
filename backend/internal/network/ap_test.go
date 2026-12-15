@@ -196,3 +196,106 @@ func TestWPAMultiProfileConf(t *testing.T) {
 		t.Errorf("auto should be WPA-PSK SAE:\n%s", c3)
 	}
 }
+
+// A guest hotspot is fail-closed: the nft isolation table is applied and
+// verified before hostapd starts, and when nft fails the guest AP is
+// stopped and never started (no open hotspot on the LAN).
+func TestActivateAPGuestFailClosed(t *testing.T) {
+	apTestDirs(t)
+	if err := writeAP(Config{AP: &AP{Enabled: true, Iface: "wlan0", SSID: "Guest", PSK: "password123", Guest: true, Portal: true}}); err != nil {
+		t.Fatal(err)
+	}
+	oldRun, oldInput := sysRun, sysRunInput
+	t.Cleanup(func() { sysRun, sysRunInput = oldRun, oldInput })
+
+	var calls []string
+	nftErr := error(nil)
+	sysRunInput = func(stdin, name string, args ...string) (string, error) {
+		calls = append(calls, name+" -f -")
+		if !strings.Contains(stdin, "iifname \"wlan0\" drop") {
+			t.Errorf("nft input without guest isolation:\n%s", stdin)
+		}
+		return "", nftErr
+	}
+	sysRun = func(name string, args ...string) (string, error) {
+		calls = append(calls, name+" "+strings.Join(args, " "))
+		return "", nil
+	}
+
+	// Happy path: nft first, verified, then hostapd and the portal.
+	activateAP([]string{"wlan0"})
+	joined := strings.Join(calls, "\n")
+	iNFT := strings.Index(joined, "nft -f -")
+	iList := strings.Index(joined, "nft list table inet strata_ap")
+	iHostapd := strings.Index(joined, "systemctl restart strata-hostapd@wlan0.service")
+	if iNFT < 0 || iList < iNFT || iHostapd < iList {
+		t.Errorf("order nft < verify < hostapd expected:\n%s", joined)
+	}
+
+	// nft fails: hostapd/portal are stopped, never (re)started.
+	calls = nil
+	nftErr = os.ErrPermission
+	activateAP([]string{"wlan0"})
+	joined = strings.Join(calls, "\n")
+	for _, bad := range []string{"restart strata-hostapd", "enable strata-hostapd", "restart strata-portal", "restart dnsmasq"} {
+		if strings.Contains(joined, bad) {
+			t.Errorf("guest AP started despite nft failure (%s):\n%s", bad, joined)
+		}
+	}
+	for _, want := range []string{"disable --now strata-hostapd@wlan0.service", "disable --now strata-portal@wlan0.service"} {
+		if !strings.Contains(joined, want) {
+			t.Errorf("guest AP not stopped on nft failure (%s):\n%s", want, joined)
+		}
+	}
+
+	// The table missing after a "successful" apply is a failure too.
+	calls = nil
+	nftErr = nil
+	sysRun = func(name string, args ...string) (string, error) {
+		calls = append(calls, name+" "+strings.Join(args, " "))
+		if name == "nft" {
+			return "", os.ErrNotExist
+		}
+		return "", nil
+	}
+	activateAP([]string{"wlan0"})
+	if strings.Contains(strings.Join(calls, "\n"), "restart strata-hostapd") {
+		t.Errorf("guest AP started with the nft table missing:\n%s", strings.Join(calls, "\n"))
+	}
+}
+
+// A non-guest AP keeps starting when nft fails (LAN access is its point;
+// only NAT is missing), and removing the AP stops it before the table goes.
+func TestActivateAPNonGuestAndRemoval(t *testing.T) {
+	apTestDirs(t)
+	if err := writeAP(Config{AP: &AP{Enabled: true, Iface: "wlan0", SSID: "Home", PSK: "password123"}}); err != nil {
+		t.Fatal(err)
+	}
+	oldRun, oldInput := sysRun, sysRunInput
+	t.Cleanup(func() { sysRun, sysRunInput = oldRun, oldInput })
+	var calls []string
+	sysRunInput = func(stdin, name string, args ...string) (string, error) {
+		calls = append(calls, name+" -f -")
+		return "", os.ErrPermission
+	}
+	sysRun = func(name string, args ...string) (string, error) {
+		calls = append(calls, name+" "+strings.Join(args, " "))
+		return "", nil
+	}
+	activateAP([]string{"wlan0"})
+	if !strings.Contains(strings.Join(calls, "\n"), "restart strata-hostapd@wlan0.service") {
+		t.Errorf("non-guest AP should still start:\n%s", strings.Join(calls, "\n"))
+	}
+	// Removal: files gone, hostapd stopped, table deleted after.
+	if err := writeAP(Config{}); err != nil {
+		t.Fatal(err)
+	}
+	calls = nil
+	activateAP([]string{"wlan0"})
+	joined := strings.Join(calls, "\n")
+	iStop := strings.Index(joined, "disable --now strata-hostapd@wlan0.service")
+	iDel := strings.Index(joined, "nft delete table inet strata_ap")
+	if iStop < 0 || iDel < iStop {
+		t.Errorf("removal order stop < delete table expected:\n%s", joined)
+	}
+}

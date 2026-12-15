@@ -45,7 +45,7 @@ func TestPDFViewerRequestAuthenticated(t *testing.T) {
 	}
 	// The download handler, on a temporary root instead of /srv/strata.
 	s.userRaw("GET /api/files/download", func(w http.ResponseWriter, r *http.Request) {
-		s.serveTarget(w, r, target{root: root, rel: "doc.pdf", abs: "/srv/strata/main/doc.pdf", acc: access{read: true}}, nil)
+		s.serveTarget(w, r, target{root: root, rel: "doc.pdf", abs: "/srv/strata/main/doc.pdf", acc: access{read: true}}, nil, nil)
 	})
 	cookie := s.sessions.create("alice", "user", "127.0.0.1", time.Hour)
 

@@ -118,7 +118,8 @@ The install dialog lists everything the app gets: images, ports of the NAS, fold
 - **privileged mode** (shown in red: full control of the NAS);
 - **bind mounts outside `/srv/strata`** and the app's own folder (each path; the Docker socket is shown in red, it controls every container). A path under `/srv/strata` that is a symbolic link to elsewhere counts as its target;
 - the **host network**, **host namespaces** (`pid`, `ipc`, `uts`, `userns_mode`, `cgroup`: `host`);
-- each **device**, each added **capability**, each **security option**.
+- each **device**, each added **capability**, each **security option**;
+- each extra **group** (`group_add`; group 0 is root's group), each fixed **container name** (`container_name`), each **label**, each **sysctl**, and each chosen network address plan (**ipam** subnet/gateway/options, which can overlap the home network).
 
 An update shows the new version's list and marks what the previous approval did not include.
 
@@ -126,4 +127,4 @@ Keep apps in `/srv/strata` (variables of type `path` with defaults like `/srv/st
 
 ## Installed apps
 
-A community app is installed as a Compose stack (`/var/lib/strata/stacks/<name>`), with `.strata-community.json` next to it (catalog, app id, version, what was approved). Removing a catalog keeps its installed apps (they no longer get updates); they are uninstalled like any app.
+A community app is installed as a Compose stack (`/var/lib/strata/stacks/<name>`), with `.strata-community.json` next to it (catalog, app id, version, what was approved). Removing a catalog keeps its installed apps (they no longer get updates); they are uninstalled like any app. Starting or updating the stack from the Docker page re-checks the compose file as it stands against that approval: an app that rewrote its own compose file after approval is refused until the new grants are reviewed through its App Center update.

@@ -557,7 +557,7 @@ func (s *Server) linkRoutes() {
 				return
 			}
 		}
-		s.serveTarget(w, r, t, nil)
+		s.serveTarget(w, r, t, s.aclAllowFor(l.Owner, admin), nil)
 	})))
 
 	// Thumbnails of the photos of an album or a folder link.

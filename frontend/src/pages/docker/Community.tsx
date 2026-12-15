@@ -122,6 +122,11 @@ interface Grants {
   devices: string[];
   capabilities: string[];
   securityOpts: string[];
+  groups: string[];
+  containerNames: string[];
+  labels: string[];
+  sysctls: string[];
+  ipam: string[];
   dockerSocket: boolean;
 }
 interface Approval {
@@ -132,6 +137,11 @@ interface Approval {
   devices?: string[];
   capabilities?: string[];
   securityOpts?: string[];
+  groups?: string[];
+  containerNames?: string[];
+  labels?: string[];
+  sysctls?: string[];
+  ipam?: string[];
 }
 interface Check { grants: Grants; required: Approval; previous?: Approval; version: string; from?: string }
 
@@ -188,7 +198,7 @@ function Permissions({ check, approve, setApprove }: { check: Check; approve: Ap
   const g = check.grants;
   const req = check.required;
   const prev = check.previous;
-  const toggle = (key: "hostPaths" | "devices" | "capabilities" | "securityOpts", item: string, on: boolean) => {
+  const toggle = (key: "hostPaths" | "devices" | "capabilities" | "securityOpts" | "groups" | "containerNames" | "labels" | "sysctls" | "ipam", item: string, on: boolean) => {
     const cur = new Set(approve[key] ?? []);
     if (on) cur.add(item); else cur.delete(item);
     setApprove({ ...approve, [key]: [...cur] });
@@ -235,13 +245,28 @@ function Permissions({ check, approve, setApprove }: { check: Check; approve: Ap
       {(req.securityOpts ?? []).map((o) => (
         <Risk key={o} danger checked={!!approve.securityOpts?.includes(o)} onChange={(v) => toggle("securityOpts", o, v)}>{tr("Security option {0}", o)}{newTag(isNew(prev, "securityOpts", o))}</Risk>
       ))}
+      {(req.groups ?? []).map((x) => (
+        <Risk key={x} danger={/(^|:\s*)0$/.test(x)} checked={!!approve.groups?.includes(x)} onChange={(v) => toggle("groups", x, v)}>{tr("Extra group {0} (group 0 is root's group and can open files of the NAS)", x)}{newTag(isNew(prev, "groups", x))}</Risk>
+      ))}
+      {(req.containerNames ?? []).map((x) => (
+        <Risk key={x} checked={!!approve.containerNames?.includes(x)} onChange={(v) => toggle("containerNames", x, v)}>{tr("Fixed container name {0} (it can collide with another app's container)", x)}{newTag(isNew(prev, "containerNames", x))}</Risk>
+      ))}
+      {(req.labels ?? []).map((x) => (
+        <Risk key={x} checked={!!approve.labels?.includes(x)} onChange={(v) => toggle("labels", x, v)}>{tr("Label {0} (a reverse proxy on the NAS may route or expose the app on its labels)", x)}{newTag(isNew(prev, "labels", x))}</Risk>
+      ))}
+      {(req.sysctls ?? []).map((x) => (
+        <Risk key={x} checked={!!approve.sysctls?.includes(x)} onChange={(v) => toggle("sysctls", x, v)}>{tr("Kernel setting (sysctl) {0}", x)}{newTag(isNew(prev, "sysctls", x))}</Risk>
+      ))}
+      {(req.ipam ?? []).map((x) => (
+        <Risk key={x} checked={!!approve.ipam?.includes(x)} onChange={(v) => toggle("ipam", x, v)}>{tr("Chosen network addresses {0} (a subnet overlapping your home network can break or intercept its traffic)", x)}{newTag(isNew(prev, "ipam", x))}</Risk>
+      ))}
     </div>
   );
 }
 
 const covered = (req: Approval, a: Approval) =>
   (!req.privileged || !!a.privileged) && (!req.hostNetwork || !!a.hostNetwork) && (!req.hostNamespaces || !!a.hostNamespaces) &&
-  (["hostPaths", "devices", "capabilities", "securityOpts"] as const).every((k) => (req[k] ?? []).every((x) => (a[k] ?? []).includes(x)));
+  (["hostPaths", "devices", "capabilities", "securityOpts", "groups", "containerNames", "labels", "sysctls", "ipam"] as const).every((k) => (req[k] ?? []).every((x) => (a[k] ?? []).includes(x)));
 
 export function CommunityInstallModal({ app, onClose }: { app: CommunityApp; onClose: () => void }) {
   const [name, setName] = useState(app.id);

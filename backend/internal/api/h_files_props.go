@@ -48,12 +48,21 @@ const maxPropsVisited = 200000
 // maxHashSize is the largest file hashed on demand (SHA-256 in Properties).
 const maxHashSize = 512 << 20
 
-// walkProps counts what a folder holds (recursively, capped).
-func walkProps(rt *os.Root, rel string) (files, dirs, total int64, truncated bool) {
+// walkProps counts what a folder holds (recursively, capped). allow is
+// the reader's ACL predicate on the absolute paths (abs is rel's): a
+// closed sub-share or another account's bin is not counted either — its
+// size must not leak through the parent's properties.
+func walkProps(rt *os.Root, rel, abs string, allow func(string) bool) (files, dirs, total int64, truncated bool) {
 	visited := 0
 	_ = fs.WalkDir(rt.FS(), rel, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return fs.SkipDir
+		}
+		if p != rel && allow != nil && !allow(filepath.Join(abs, filepath.FromSlash(relTo(rel, p)))) {
+			if d.IsDir() {
+				return fs.SkipDir
+			}
+			return nil
 		}
 		visited++
 		if visited > maxPropsVisited {
@@ -118,7 +127,7 @@ func (s *Server) filePropsRoutes() {
 		}
 		switch {
 		case p.Dir:
-			p.Files, p.Dirs, p.TotalSize, p.Truncated = walkProps(rt, t.rel)
+			p.Files, p.Dirs, p.TotalSize, p.Truncated = walkProps(rt, t.rel, t.abs, s.aclAllow(r))
 		case r.URL.Query().Get("hash") == "1" && !p.Link:
 			if !info.Mode().IsRegular() {
 				p.HashError = "not a regular file"
@@ -244,6 +253,7 @@ func (s *Server) filePropsRoutes() {
 			return nil, &Error{Status: http.StatusForbidden, Msg: "not enough room left (quota or free space)"}
 		}
 		s.audit(r, "files", fmt.Sprintf("Compressing %d item(s) into %s", len(srcs), req.Name))
+		allow := s.aclAllow(r)
 		return s.jobs.Start("files", "Compressing into "+req.Name, userOf(r), func(ctx context.Context, j *jobs.Job) error {
 			rt, err := parent.open()
 			if err != nil {
@@ -263,13 +273,19 @@ func (s *Server) filePropsRoutes() {
 			if room >= 0 {
 				zw = zip.NewWriter(&roomWriter{w: out, room: room})
 			}
+			skipped := 0
 			for i, t := range srcs {
-				if err := zipTree(ctx, rt, t, zw); err != nil {
+				n, err := zipTree(ctx, rt, t, allow, zw)
+				skipped += n
+				if err != nil {
 					zw.Close()
 					_ = rt.Remove(path.Join(parent.rel, name))
 					return fmt.Errorf("%s: %w", path.Base(t.rel), err)
 				}
 				j.SetProgress(float64(i+1) / float64(len(srcs)) * 100)
+			}
+			if skipped > 0 {
+				j.Logf("%d item(s) skipped: a closed sub-share or another user's recycle bin is not archived", skipped)
 			}
 			if err := zw.Close(); err != nil {
 				_ = rt.Remove(path.Join(parent.rel, name))
@@ -284,15 +300,25 @@ func (s *Server) filePropsRoutes() {
 }
 
 // zipTree adds a file or folder (walked) to a ZIP writer, keeping relative
-// paths under its own name. Symlinks and special files are skipped.
-func zipTree(ctx context.Context, rt *os.Root, t target, zw *zip.Writer) error {
+// paths under its own name. Symlinks and special files are skipped, and so
+// is what allow (the reader's ACL predicate) closes: a nested "none" share
+// or another account's recycle bin never enters the archive through the
+// parent folder. The skipped count says how much was left out.
+func zipTree(ctx context.Context, rt *os.Root, t target, allow func(string) bool, zw *zip.Writer) (skipped int, err error) {
 	base := path.Base(t.rel)
-	return fs.WalkDir(rt.FS(), t.rel, func(p string, d fs.DirEntry, err error) error {
+	err = fs.WalkDir(rt.FS(), t.rel, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
 		if ctx.Err() != nil {
 			return ctx.Err()
+		}
+		if p != t.rel && allow != nil && !allow(treeAbs(t, p)) {
+			skipped++
+			if d.IsDir() {
+				return fs.SkipDir
+			}
+			return nil
 		}
 		rel, err := filepath.Rel(t.rel, filepath.FromSlash(p))
 		if err != nil {
@@ -328,6 +354,7 @@ func zipTree(ctx context.Context, rt *os.Root, t target, zw *zip.Writer) error {
 		_, err = io.Copy(w, f)
 		return err
 	})
+	return skipped, err
 }
 
 // errNoRoom: an archive being written would go over the quota or the free space.

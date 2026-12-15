@@ -105,6 +105,25 @@ func (s *Server) aclAllowFor(me string, admin bool) func(string) bool {
 	}
 }
 
+// aclWriteFor is the write counterpart of aclAllowFor at share level: the
+// most specific share containing the path must grant "rw", and another
+// account's recycle bin is never writable. It decides whether a recursive
+// delete, move or rename of a parent folder may take a descendant with it:
+// a nested share closed ("none") or read-only for the account, or the bin
+// of another account, must refuse the whole operation instead of being
+// destroyed through the parent. POSIX ACLs are not re-checked here (the
+// share grant is what locateFor enforces for writing, too).
+func (s *Server) aclWriteFor(me string, admin bool) func(string) bool {
+	if admin {
+		return func(p string) bool { return under([]string{storage.MountRoot}, p) }
+	}
+	grants := s.shareGrants(me)
+	return func(p string) bool {
+		g, ok := grantFor(grants, p)
+		return ok && g.perm == "rw" && !otherBin(relTo(g.path, p), me)
+	}
+}
+
 func (s *Server) photoFolders() []string {
 	var f []string
 	s.store.Read(func(st *store.State) { f = append(f, st.Photos.Folders...) })

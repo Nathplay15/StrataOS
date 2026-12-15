@@ -2,6 +2,7 @@ package network
 
 import (
 	"fmt"
+	"log/slog"
 	"net"
 	"os"
 	"path/filepath"
@@ -311,14 +312,70 @@ func apState(iface string) (guest, portal bool) {
 	return guest, portal
 }
 
+// sysRunInput runs a command feeding stdin (variable for tests).
+var sysRunInput = sys.RunInput
+
+// applyAPNFT loads the AP nftables table and verifies it is there: a
+// guest hotspot must never run on a table that only exists on paper.
+func applyAPNFT(ifaces []apIface) error {
+	if out, err := sysRunInput(apNFT(ifaces), "nft", "-f", "-"); err != nil {
+		return fmt.Errorf("nft apply: %v %s", err, strings.TrimSpace(out))
+	}
+	if out, err := sysRun("nft", "list", "table", "inet", APTable); err != nil {
+		return fmt.Errorf("nft table %s missing after apply: %v %s", APTable, err, strings.TrimSpace(out))
+	}
+	return nil
+}
+
 // activateAP starts/stops the AP services (hostapd, dnsmasq, portal) to match
 // the hostapd files now present, and applies or removes the AP nftables table.
+//
+// Fail-closed for a guest hotspot: the isolation table is applied and
+// verified BEFORE hostapd (re)starts, so there is no window where guests
+// reach the LAN or the NAS unfiltered. If nft fails, the guest access
+// point is stopped and not started, and the failure is logged — an open
+// guest AP on the LAN is never the fallback. A non-guest AP (LAN access
+// is its point) still starts, without NAT until nft works again.
 func activateAP(links []string) {
 	active := map[string]bool{}
 	for _, n := range dedupe(append(links, apLinks()...)) {
 		if _, err := os.Stat(apHostapdFile(n)); err == nil {
 			active[n] = true
 		}
+	}
+	names := make([]string, 0, len(active))
+	for n := range active {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	ifaces := make([]apIface, 0, len(names))
+	guest := map[string]bool{}
+	for _, n := range names {
+		g, p := apState(n)
+		ifaces = append(ifaces, apIface{name: n, guest: g, portal: p})
+		guest[n] = g
+	}
+	// Links touched by the change but without an AP file anymore: stop them.
+	for _, n := range links {
+		if !active[n] {
+			_, _ = sysRun("systemctl", "disable", "--now", "strata-hostapd@"+n+".service")
+			_, _ = sysRun("systemctl", "disable", "--now", "strata-portal@"+n+".service")
+		}
+	}
+	if len(active) == 0 {
+		_, _ = sysRun("nft", "delete", "table", "inet", APTable) // absent: fine
+	} else if err := applyAPNFT(ifaces); err != nil {
+		slog.Error("AP nftables table failed, guest hotspot kept off", "error", err)
+		for _, n := range names {
+			if guest[n] {
+				_, _ = sysRun("systemctl", "disable", "--now", "strata-hostapd@"+n+".service")
+				_, _ = sysRun("systemctl", "disable", "--now", "strata-portal@"+n+".service")
+				delete(active, n)
+			}
+		}
+	} else if _, err := sysRun("sysctl", "-w", "net.ipv4.ip_forward=1"); err != nil {
+		// Guests stay isolated; only their Internet access is missing.
+		slog.Error("AP forwarding could not be enabled", "error", err)
 	}
 	anyDNS := false
 	for n := range active {
@@ -339,13 +396,6 @@ func activateAP(links []string) {
 			_, _ = sysRun("systemctl", "disable", "--now", punit)
 		}
 	}
-	// Links touched by the change but without an AP file anymore: stop them.
-	for _, n := range links {
-		if !active[n] {
-			_, _ = sysRun("systemctl", "disable", "--now", "strata-hostapd@"+n+".service")
-			_, _ = sysRun("systemctl", "disable", "--now", "strata-portal@"+n+".service")
-		}
-	}
 	if anyDNS {
 		_, _ = sysRun("systemctl", "enable", "dnsmasq.service")
 		_, _ = sysRun("systemctl", "restart", "dnsmasq.service")
@@ -361,25 +411,6 @@ func activateAP(links []string) {
 		if !ours {
 			_, _ = sysRun("systemctl", "disable", "--now", "dnsmasq.service")
 		}
-	}
-	// The AP nftables table: isolation (guest) and NAT, applied while an AP
-	// is up, removed otherwise. It is independent of the NAS firewall: a
-	// guest hotspot stays isolated even when that firewall is off.
-	if len(active) > 0 {
-		_, _ = sysRun("sysctl", "-w", "net.ipv4.ip_forward=1")
-		names := make([]string, 0, len(active))
-		for n := range active {
-			names = append(names, n)
-		}
-		sort.Strings(names)
-		ifaces := make([]apIface, 0, len(names))
-		for _, n := range names {
-			g, p := apState(n)
-			ifaces = append(ifaces, apIface{name: n, guest: g, portal: p})
-		}
-		_, _ = sys.RunInput(apNFT(ifaces), "nft", "-f", "-")
-	} else {
-		_, _ = sysRun("nft", "delete", "table", "inet", APTable) // absent: fine
 	}
 }
 

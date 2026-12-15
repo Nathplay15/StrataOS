@@ -47,7 +47,12 @@ type Grants struct {
 	Devices        []string `json:"devices"`
 	Capabilities   []string `json:"capabilities"`
 	SecurityOpts   []string `json:"securityOpts"`
-	DockerSocket   bool     `json:"dockerSocket"` // control of Docker, so of the whole NAS
+	Groups         []string `json:"groups"`         // "service: group" (group_add; 0 is root's group)
+	ContainerNames []string `json:"containerNames"` // "service: name" (a fixed name can hijack another container)
+	Labels         []string `json:"labels"`         // "service: key=value" (a reverse proxy may route on them)
+	Sysctls        []string `json:"sysctls"`        // "service: key=value" (kernel settings of the container)
+	IPAM           []string `json:"ipam"`           // "network: subnet …" (a subnet overlapping the LAN)
+	DockerSocket   bool     `json:"dockerSocket"`   // control of Docker, so of the whole NAS
 }
 
 // Approval lists the risky grants the administrator explicitly accepted.
@@ -59,6 +64,11 @@ type Approval struct {
 	Devices        []string `json:"devices,omitempty"`
 	Capabilities   []string `json:"capabilities,omitempty"`
 	SecurityOpts   []string `json:"securityOpts,omitempty"`
+	Groups         []string `json:"groups,omitempty"`
+	ContainerNames []string `json:"containerNames,omitempty"`
+	Labels         []string `json:"labels,omitempty"`
+	Sysctls        []string `json:"sysctls,omitempty"`
+	IPAM           []string `json:"ipam,omitempty"`
 }
 
 // Required is the approval an install with these grants needs.
@@ -75,13 +85,19 @@ func (g *Grants) Required() Approval {
 	a.Devices = slices.Clone(g.Devices)
 	a.Capabilities = slices.Clone(g.Capabilities)
 	a.SecurityOpts = slices.Clone(g.SecurityOpts)
+	a.Groups = slices.Clone(g.Groups)
+	a.ContainerNames = slices.Clone(g.ContainerNames)
+	a.Labels = slices.Clone(g.Labels)
+	a.Sysctls = slices.Clone(g.Sysctls)
+	a.IPAM = slices.Clone(g.IPAM)
 	sort.Strings(a.HostPaths)
 	return a
 }
 
 // Empty tells whether nothing needs an approval.
 func (a Approval) Empty() bool {
-	return len(a.HostPaths) == 0 && !a.Privileged && !a.HostNetwork && !a.HostNamespaces && len(a.Devices) == 0 && len(a.Capabilities) == 0 && len(a.SecurityOpts) == 0
+	return len(a.HostPaths) == 0 && !a.Privileged && !a.HostNetwork && !a.HostNamespaces && len(a.Devices) == 0 && len(a.Capabilities) == 0 && len(a.SecurityOpts) == 0 &&
+		len(a.Groups) == 0 && len(a.ContainerNames) == 0 && len(a.Labels) == 0 && len(a.Sysctls) == 0 && len(a.IPAM) == 0
 }
 
 // Covers checks that a (given by the administrator) includes every item of
@@ -115,6 +131,31 @@ func (a Approval) Covers(req Approval) error {
 	for _, o := range req.SecurityOpts {
 		if !slices.Contains(a.SecurityOpts, o) {
 			miss = append(miss, "security option "+o)
+		}
+	}
+	for _, x := range req.Groups {
+		if !slices.Contains(a.Groups, x) {
+			miss = append(miss, "extra group "+x)
+		}
+	}
+	for _, x := range req.ContainerNames {
+		if !slices.Contains(a.ContainerNames, x) {
+			miss = append(miss, "fixed container name "+x)
+		}
+	}
+	for _, x := range req.Labels {
+		if !slices.Contains(a.Labels, x) {
+			miss = append(miss, "label "+x)
+		}
+	}
+	for _, x := range req.Sysctls {
+		if !slices.Contains(a.Sysctls, x) {
+			miss = append(miss, "sysctl "+x)
+		}
+	}
+	for _, x := range req.IPAM {
+		if !slices.Contains(a.IPAM, x) {
+			miss = append(miss, "network address plan "+x)
 		}
 	}
 	if len(miss) > 0 {
@@ -283,7 +324,8 @@ func Analyze(compose string, env map[string]string, stackDir string, strict bool
 		}
 	}
 	g := &Grants{Images: []string{}, Ports: []Port{}, Folders: []Mount{}, HostPaths: []Mount{}, Volumes: []string{},
-		Privileged: []string{}, HostNetwork: []string{}, HostNamespaces: []string{}, Devices: []string{}, Capabilities: []string{}, SecurityOpts: []string{}}
+		Privileged: []string{}, HostNetwork: []string{}, HostNamespaces: []string{}, Devices: []string{}, Capabilities: []string{}, SecurityOpts: []string{},
+		Groups: []string{}, ContainerNames: []string{}, Labels: []string{}, Sysctls: []string{}, IPAM: []string{}}
 	volumes, _ := top["volumes"].(map[string]any)
 	if top["volumes"] != nil && volumes == nil {
 		return nil, fmt.Errorf("volumes must be a mapping")
@@ -294,8 +336,13 @@ func Analyze(compose string, env map[string]string, stackDir string, strict bool
 		}
 	}
 	if nets, _ := top["networks"].(map[string]any); nets != nil {
-		for name, v := range nets {
-			if err := checkTopNetwork(name, v, strict); err != nil {
+		names := make([]string, 0, len(nets))
+		for name := range nets {
+			names = append(names, name)
+		}
+		sort.Strings(names)
+		for _, name := range names {
+			if err := checkTopNetwork(name, nets[name], strict, g); err != nil {
 				return nil, err
 			}
 		}
@@ -456,13 +503,26 @@ func checkTopVolume(name string, v any, strict bool, g *Grants) error {
 	return nil
 }
 
-func checkTopNetwork(name string, v any, strict bool) error {
-	if !strict {
-		return nil
-	}
+func checkTopNetwork(name string, v any, strict bool, g *Grants) error {
 	m, _ := v.(map[string]any)
 	if v != nil && m == nil {
 		return fmt.Errorf("network %s must be a mapping", name)
+	}
+	// The address plan is an approval in both readings: a subnet chosen by
+	// the app can overlap the LAN (or another app's network) and put its
+	// containers on addresses the NAS already uses. The empty ipam compose
+	// itself writes on the default network is not a choice of the app.
+	if ipam, ok := m["ipam"].(map[string]any); ok {
+		for _, item := range ipamItems(name, ipam) {
+			if !slices.Contains(g.IPAM, item) {
+				g.IPAM = append(g.IPAM, item)
+			}
+		}
+	} else if m["ipam"] != nil && strict {
+		return fmt.Errorf("network %s: ipam must be a mapping", name)
+	}
+	if !strict {
+		return nil
 	}
 	for k, val := range m {
 		switch k {
@@ -478,6 +538,103 @@ func checkTopNetwork(name string, v any, strict bool) error {
 		}
 	}
 	return nil
+}
+
+// ipamItems renders what an ipam block asks for, one approval item per
+// configured subnet (plus a non-default driver or options): the exact
+// values the administrator approves, in a stable order.
+func ipamItems(network string, ipam map[string]any) []string {
+	var out []string
+	if d := str(ipam["driver"]); d != "" && d != "default" {
+		out = append(out, network+": driver "+d)
+	}
+	if opts, ok := ipam["options"].(map[string]any); ok {
+		for _, kv := range sortedKV(opts) {
+			out = append(out, network+": option "+kv)
+		}
+	}
+	config, _ := ipam["config"].([]any)
+	for _, c := range config {
+		cm, _ := c.(map[string]any)
+		if cm == nil {
+			out = append(out, network+": "+str(c))
+			continue
+		}
+		var parts []string
+		for _, k := range []string{"subnet", "gateway", "ip_range"} {
+			if v := str(cm[k]); v != "" {
+				parts = append(parts, k+" "+v)
+			}
+		}
+		if aux, ok := cm["aux_addresses"].(map[string]any); ok {
+			for _, kv := range sortedKV(aux) {
+				parts = append(parts, "aux "+kv)
+			}
+		}
+		// Anything else in the entry is named too: the approval must not
+		// hide a key this reader does not know.
+		for _, k := range sortedKeys(cm) {
+			switch k {
+			case "subnet", "gateway", "ip_range", "aux_addresses":
+			default:
+				parts = append(parts, k+" "+str(cm[k]))
+			}
+		}
+		if len(parts) == 0 {
+			parts = append(parts, "empty config")
+		}
+		out = append(out, network+": "+strings.Join(parts, ", "))
+	}
+	sort.Strings(out)
+	return out
+}
+
+func sortedKeys(m map[string]any) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+// sortedKV renders a mapping as sorted "key=value" items. An empty value
+// renders as the bare key, like the list form ("label" and "label=" are
+// the same label, and compose normalizes one into the other: the strict
+// and normalized readings must agree).
+func sortedKV(m map[string]any) []string {
+	var out []string
+	for _, k := range sortedKeys(m) {
+		if v := str(m[k]); v != "" {
+			out = append(out, k+"="+v)
+		} else {
+			out = append(out, k)
+		}
+	}
+	return out
+}
+
+// kvItems reads a compose key given as a mapping or as a list of
+// "key=value" (labels, sysctls), as sorted "key=value" items.
+func kvItems(v any) ([]string, error) {
+	switch x := v.(type) {
+	case nil:
+		return nil, nil
+	case map[string]any:
+		return sortedKV(x), nil
+	case []any:
+		var out []string
+		for _, e := range x {
+			item := str(e)
+			if strings.HasSuffix(item, "=") && strings.Count(item, "=") == 1 {
+				item = strings.TrimSuffix(item, "=")
+			}
+			out = append(out, item)
+		}
+		sort.Strings(out)
+		return out, nil
+	}
+	return nil, fmt.Errorf("a mapping or a list was expected")
 }
 
 func checkService(name string, svc map[string]any, services map[string]any, volumes map[string]any, stackDir string, strict bool, g *Grants) error {
@@ -538,6 +695,58 @@ func checkService(name string, svc map[string]any, services map[string]any, volu
 	for _, o := range opts {
 		if s := str(o); !slices.Contains(g.SecurityOpts, s) {
 			g.SecurityOpts = append(g.SecurityOpts, s)
+		}
+	}
+	// Keys that reach beyond the container's own sandbox without looking
+	// like it are approvals, with their exact values: extra groups
+	// (group_add 0 is root's group, and a group can open the NAS's files
+	// through a shared folder), a fixed container name (it can collide
+	// with or hijack another app's container, and other tools route on
+	// names), labels (a reverse proxy present on the NAS may route or
+	// expose on them), and sysctls (kernel settings).
+	groups, err := list(svc["group_add"])
+	if err != nil {
+		return fmt.Errorf("group_add: %v", err)
+	}
+	for _, gr := range groups {
+		item := name + ": " + str(gr)
+		if !slices.Contains(g.Groups, item) {
+			g.Groups = append(g.Groups, item)
+		}
+	}
+	if cn := str(svc["container_name"]); cn != "" {
+		if strict && !nameRe.MatchString(cn) {
+			return fmt.Errorf("bad container_name %q", cn)
+		}
+		item := name + ": " + cn
+		if !slices.Contains(g.ContainerNames, item) {
+			g.ContainerNames = append(g.ContainerNames, item)
+		}
+	}
+	labels, err := kvItems(svc["labels"])
+	if err != nil {
+		return fmt.Errorf("labels: %v", err)
+	}
+	for _, l := range labels {
+		// The labels compose itself stamps on its containers are not the
+		// app's choice in the normalized reading; in a template, claiming
+		// them is spoofing another stack and stays an approval.
+		if !strict && strings.HasPrefix(l, "com.docker.compose.") {
+			continue
+		}
+		item := name + ": " + l
+		if !slices.Contains(g.Labels, item) {
+			g.Labels = append(g.Labels, item)
+		}
+	}
+	sysctls, err := kvItems(svc["sysctls"])
+	if err != nil {
+		return fmt.Errorf("sysctls: %v", err)
+	}
+	for _, x := range sysctls {
+		item := name + ": " + x
+		if !slices.Contains(g.Sysctls, item) {
+			g.Sysctls = append(g.Sysctls, item)
 		}
 	}
 	devs, err := list(svc["devices"])

@@ -68,7 +68,7 @@ func (s *Server) versionRoutes() {
 			writeErr(w, err)
 			return
 		}
-		s.serveTarget(w, r, v, nil)
+		s.serveTarget(w, r, v, s.aclAllow(r), nil)
 	})
 
 	// Puts a version back, as a copy next to the file or in its place.

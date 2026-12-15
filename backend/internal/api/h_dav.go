@@ -396,6 +396,11 @@ func (f *davFS) RemoveAll(ctx context.Context, name string) error {
 	if p.share == nil || p.rel == "." || !p.write || p.e2e {
 		return os.ErrPermission
 	}
+	// A folder holding a closed nested share (or another bin) is not
+	// deleted or recycled through its parent, here either.
+	if err := f.s.checkRemovableTree(f.user, f.admin, target{root: p.share.Path, rel: p.rel, abs: filepath.Join(p.share.Path, filepath.FromSlash(p.rel))}); err != nil {
+		return os.ErrPermission
+	}
 	rt, err := p.open()
 	if err != nil {
 		return err
@@ -435,6 +440,9 @@ func (f *davFS) Rename(ctx context.Context, oldName, newName string) error {
 		return os.ErrPermission
 	}
 	if a.share == nil || a.rel == "." || b.rel == "." || !a.write || !b.write || a.e2e || b.e2e || a.share.Name != b.share.Name {
+		return os.ErrPermission
+	}
+	if err := f.s.checkRemovableTree(f.user, f.admin, target{root: a.share.Path, rel: a.rel, abs: filepath.Join(a.share.Path, filepath.FromSlash(a.rel))}); err != nil {
 		return os.ErrPermission
 	}
 	rt, err := a.open()
