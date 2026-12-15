@@ -1,5 +1,8 @@
 # iSCSI targets (LIO): a fileio LUN on volume main and a zvol LUN on tank,
-# reached by the VM's own initiator (open-iscsi) through 127.0.0.1.
+# reached by the VM's own initiator (open-iscsi) through 127.0.0.1. The LUNs
+# are writable, so the target carries CHAP credentials from creation: an
+# initiator name alone can be spoofed, the API refuses writable LUNs without
+# CHAP (checked below).
 section "iSCSI targets"
 check "iSCSI component installed" "$(job "$(c POST /api/system/components/iscsi/install)")" "success"
 check "iSCSI reported installed" "$(c GET /api/iscsi | py 'print(d["installed"], d["supported"])')" "True True"
@@ -16,10 +19,11 @@ check "image inside a share refused" "$(c POST /api/iscsi/targets -d '{"name":"b
 vm "sudo zfs create -V 64M tank/e2e-busy && sleep 2 && sudo mkfs.ext4 -q /dev/zvol/tank/e2e-busy && sudo mkdir -p /mnt/e2e-busy && sudo mount /dev/zvol/tank/e2e-busy /mnt/e2e-busy"
 check "mounted block device refused" "$(c POST /api/iscsi/targets -d '{"name":"busy","luns":[{"kind":"zvol","path":"tank/e2e-busy"}]}')" "is mounted"
 vm "sudo umount /mnt/e2e-busy; sudo rmdir /mnt/e2e-busy; sudo zfs destroy tank/e2e-busy"
+check "writable LUN without CHAP refused" "$(c POST /api/iscsi/targets -d '{"name":"nochap","initiators":["'"$INI"'"],"luns":[{"kind":"fileio","path":"/srv/strata/main/iscsi/nochap.img","size":67108864}]}')" "needs CHAP credentials"
 check "refused targets not kept" "$(c GET /api/iscsi | py 'print(len(d["targets"]))')" "0"
 
-# Target with two LUNs, open to the VM's initiator only.
-T=$(c POST /api/iscsi/targets -d '{"name":"e2e","initiators":["'"$INI"'"],"luns":[{"kind":"fileio","path":"/srv/strata/main/iscsi/e2e.img","size":67108864},{"kind":"zvol","path":"tank/iscsi-e2e","size":67108864,"create":true,"sparse":true}]}')
+# Target with two LUNs, open to the VM's initiator only, CHAP from the start.
+T=$(c POST /api/iscsi/targets -d '{"name":"e2e","initiators":["'"$INI"'"],"chap":{"user":"e2e","secret":"E2e-Chap-Secret1"},"luns":[{"kind":"fileio","path":"/srv/strata/main/iscsi/e2e.img","size":67108864},{"kind":"zvol","path":"tank/iscsi-e2e","size":67108864,"create":true,"sparse":true}]}')
 check "target created" "$T" '"name":"e2e"'
 TID=$(echo "$T" | py 'print(d["id"])')
 IQN=$(echo "$T" | py 'print(d["iqn"])')
@@ -32,6 +36,8 @@ check "port 3260 open" "$(open3260)" "open"
 check "discovery" "$(vm "sudo iscsiadm -m discovery -t sendtargets -p 127.0.0.1 2>&1")" "$IQN"
 login() { vm "sudo iscsiadm -m node -T $IQN -p 127.0.0.1:3260 --login 2>&1; echo rc=\$?"; }
 logout() { vm "sudo iscsiadm -m node -T $IQN -p 127.0.0.1:3260 --logout 2>&1"; }
+nodeauth() { vm "for kv in authmethod=CHAP username=e2e password=$1; do sudo iscsiadm -m node -T $IQN -p 127.0.0.1:3260 -o update -n node.session.auth.\${kv%%=*} -v \${kv#*=}; done"; }
+nodeauth E2e-Chap-Secret1
 check "login" "$(login)" "successful"
 vm "sudo udevadm settle; sleep 2"
 D0=/dev/disk/by-path/ip-127.0.0.1:3260-iscsi-$IQN-lun-0
@@ -51,14 +57,14 @@ check "logout" "$(logout)" "successful"
 sleep 1
 check "no session after logout" "$(c GET /api/iscsi | py 'print(sum(len(t["sessions"]) for t in d["targets"]))')" "0"
 
-# ACL: another initiator only → this one is refused.
-check "ACL changed" "$(c PUT "/api/iscsi/targets/$TID" -d '{"iqn":"'"$IQN"'","initiators":["iqn.2026-01.test.e2e:other"]}')" '"ok":true'
-check "initiator outside the ACL refused" "$(login)" "rc=2"
+# ACL: another initiator only → this one is refused, CHAP credentials or not
+# (the masked secret keeps the stored one, as in the save check below).
+check "ACL changed" "$(c PUT "/api/iscsi/targets/$TID" -d '{"iqn":"'"$IQN"'","initiators":["iqn.2026-01.test.e2e:other"],"chap":{"user":"e2e","secret":"********"}}')" '"ok":true'
+check "initiator outside the ACL refused" "$(login | grep -Eiv 'successful' | grep -Eiq 'authorization|rc=[1-9]' && echo refused)" "refused"
 # CHAP.
-check "CHAP enabled" "$(c PUT "/api/iscsi/targets/$TID" -d '{"iqn":"'"$IQN"'","initiators":["'"$INI"'"],"chap":{"user":"e2e","secret":"E2e-Chap-Secret1"}}')" '"ok":true'
+check "ACL restored with CHAP" "$(c PUT "/api/iscsi/targets/$TID" -d '{"iqn":"'"$IQN"'","initiators":["'"$INI"'"],"chap":{"user":"e2e","secret":"E2e-Chap-Secret1"}}')" '"ok":true'
 check "CHAP secret masked" "$(c GET /api/iscsi | py 'print([t["chap"] for t in d["targets"]])')" "'secret': '********'"
 check "masked secret kept on save" "$(c PUT "/api/iscsi/targets/$TID" -d '{"iqn":"'"$IQN"'","initiators":["'"$INI"'"],"chap":{"user":"e2e","secret":"********"}}')" '"ok":true'
-nodeauth() { vm "for kv in authmethod=CHAP username=e2e password=$1; do sudo iscsiadm -m node -T $IQN -p 127.0.0.1:3260 -o update -n node.session.auth.\${kv%%=*} -v \${kv#*=}; done"; }
 nodeauth wrong-secret-123
 check "wrong CHAP secret refused" "$(login)" "authorization failure"
 nodeauth E2e-Chap-Secret1
