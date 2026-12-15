@@ -13,12 +13,12 @@ import (
 func TestForgetArgs(t *testing.T) {
 	task := &store.BackupTask{ID: "t1", KeepLast: 3, KeepHourly: 24, KeepDaily: 7, KeepWeekly: 4, KeepMonthly: 12, KeepYearly: 2}
 	got := strings.Join(forgetArgs(task), " ")
-	want := "--tag strata-t1 --group-by host,tags --keep-last 3 --keep-hourly 24 --keep-daily 7 --keep-weekly 4 --keep-monthly 12 --keep-yearly 2"
+	want := "--host " + hostname() + " --tag strata-t1 --group-by host,tags --keep-last 3 --keep-hourly 24 --keep-daily 7 --keep-weekly 4 --keep-monthly 12 --keep-yearly 2"
 	if got != want {
 		t.Fatalf("forget args:\n got %s\nwant %s", got, want)
 	}
 	got = strings.Join(forgetArgs(&store.BackupTask{ID: "x", KeepYearly: 5}), " ")
-	if got != "--tag strata-x --group-by host,tags --keep-yearly 5" {
+	if got != "--host "+hostname()+" --tag strata-x --group-by host,tags --keep-yearly 5" {
 		t.Fatalf("only yearly: %s", got)
 	}
 }

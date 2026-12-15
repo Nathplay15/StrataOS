@@ -54,7 +54,7 @@ func TestBuild(t *testing.T) {
 		t.Errorf("env = %v (the password must go through the environment, not the command line)", p.Env)
 	}
 	args := strings.Join(p.RsyncArgs(), " ")
-	if !strings.Contains(args, "--delete") || !strings.Contains(args, "-a --stats") || !strings.Contains(args, "/srv/strata/main/r/") {
+	if !strings.Contains(args, "--delete") || !strings.Contains(args, "-a --no-D --chmod=ug-s --stats") || !strings.Contains(args, "/srv/strata/main/r/") {
 		t.Errorf("args = %q", args)
 	}
 	if strings.Contains(args, "pw") {
@@ -75,7 +75,7 @@ func TestBuild(t *testing.T) {
 		t.Errorf("smb plan = %+v", p)
 	}
 	ma := strings.Join(p.MountArgs(smb), " ")
-	if !strings.Contains(ma, "//nas.local/data") || !strings.Contains(ma, "ro,credentials=") || !strings.Contains(ma, "vers=3.0") {
+	if !strings.Contains(ma, "//nas.local/data") || !strings.Contains(ma, "ro,nosuid,nodev,noexec,credentials=") || !strings.Contains(ma, "vers=3.0") {
 		t.Errorf("mount args = %q", ma)
 	}
 	nfs := store.Migration{ID: "m3", Name: "n", Kind: "nfs", Host: "nas.local", Share: "export", Dest: "/Main/n"}

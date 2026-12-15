@@ -433,9 +433,20 @@ func managedFiles() ([]string, error) {
 	return out, nil
 }
 
+func syncDir(dir string) {
+	if d, err := os.Open(dir); err == nil {
+		_ = d.Sync()
+		d.Close()
+	}
+}
+
+// snapshot saves the managed files into a fresh directory, fsynced, then
+// swaps it in by rename: a power cut can never destroy the previous
+// rollback point before the new one is complete on disk.
 func snapshot() error {
-	_ = os.RemoveAll(backupDir())
-	if err := os.MkdirAll(backupDir(), 0o700); err != nil {
+	tmp := backupDir() + ".tmp"
+	_ = os.RemoveAll(tmp)
+	if err := os.MkdirAll(tmp, 0o700); err != nil {
 		return err
 	}
 	files, err := managedFiles()
@@ -452,12 +463,26 @@ func snapshot() error {
 			return err
 		}
 		index[f] = true
-		if err := os.WriteFile(filepath.Join(backupDir(), hexName(f)), data, 0o600); err != nil {
+		if err := sys.WriteFileAtomic(filepath.Join(tmp, hexName(f)), data, 0o600); err != nil {
 			return err
 		}
 	}
 	b, _ := json.Marshal(index)
-	return os.WriteFile(filepath.Join(backupDir(), "index.json"), b, 0o600)
+	if err := sys.WriteFileAtomic(filepath.Join(tmp, "index.json"), b, 0o600); err != nil {
+		return err
+	}
+	syncDir(tmp)
+	old := backupDir() + ".old"
+	_ = os.RemoveAll(old)
+	_ = os.Rename(backupDir(), old)
+	if err := os.Rename(tmp, backupDir()); err != nil {
+		_ = os.Rename(old, backupDir())
+		return err
+	}
+	syncDir(filepath.Dir(backupDir()))
+	_ = os.RemoveAll(old)
+	syncDir(filepath.Dir(backupDir()))
+	return nil
 }
 
 func hexName(p string) string { return hex.EncodeToString([]byte(p)) }
@@ -566,16 +591,20 @@ func Apply(next, prev Config, timeout time.Duration) (*Pending, error) {
 	wifiTouched := append(wifiLinks(next), wpaLinks()...)
 	apTouched := append(apIfaces(next), apIfaces(prev)...)
 	apTouched = append(apTouched, apLinks()...)
-	if err := write(next, mgr); err != nil {
-		_ = restore()
-		return nil, err
-	}
 	tok := make([]byte, 24)
 	_, _ = rand.Read(tok)
 	p := &Pending{Token: hex.EncodeToString(tok), Deadline: time.Now().Add(timeout), Links: dedupe(touched), WiFi: dedupe(wifiTouched), AP: dedupe(apTouched), Config: &next}
+	// The pending intent is durable BEFORE the configuration changes: a
+	// power cut at any later point leaves a recoverable trial, never a
+	// silently kept unconfirmed configuration.
 	b, _ := json.Marshal(p)
-	if err := os.WriteFile(pendingPath(), b, 0o600); err != nil {
+	if err := sys.WriteFileAtomic(pendingPath(), b, 0o600); err != nil {
+		return nil, err
+	}
+	if err := write(next, mgr); err != nil {
 		_ = restore()
+		_ = os.Remove(pendingPath())
+		syncDir(filepath.Dir(pendingPath()))
 		return nil, err
 	}
 	p.ReadyAt = time.Now().Add(24 * time.Hour) // set for real once activated
@@ -761,6 +790,7 @@ func Confirm(token string) (*Config, error) {
 	cfg := pending.Config
 	pending = nil
 	_ = os.Remove(pendingPath())
+	syncDir(filepath.Dir(pendingPath()))
 	return cfg, nil
 }
 
@@ -797,6 +827,7 @@ func Rollback(reason string) error {
 	}
 	pending = nil
 	_ = os.Remove(pendingPath())
+	syncDir(filepath.Dir(pendingPath()))
 	// Every wireless link of either side: restarted on the old network and
 	// password, or stopped when it had none (a wrong password is undone).
 	activate(names, Manager(), append(wifi, wpaLinks()...), append(ap, apLinks()...))
@@ -841,7 +872,9 @@ func Recover() {
 	}
 	var p Pending
 	if json.Unmarshal(b, &p) != nil {
-		_ = os.Remove(pendingPath())
+		// A torn pending file means a trial was in flight: roll back from
+		// the snapshot rather than keep an unconfirmed configuration.
+		_ = Rollback("corrupt pending")
 		return
 	}
 	if time.Now().After(p.Deadline) {

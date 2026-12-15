@@ -63,7 +63,16 @@ fun trashTime(name: String, zone: ZoneId = ZoneId.systemDefault()): Long? =
 class FileFs(private val root: File, fold: Boolean? = null) : LocalFs {
     override val caseInsensitive: Boolean by lazy { fold ?: probeCase(root) }
 
-    private fun f(rel: String) = if (rel.isEmpty()) root else File(root, rel)
+    private fun f(rel: String): File {
+        if (rel.isEmpty()) return root
+        // Defense in depth: a hostile or buggy NAS path must never escape
+        // the pair folder, whatever the caller already validated.
+        require(pathProblem(rel, ::localNameProblem).isEmpty()) { "invalid path: $rel" }
+        val out = File(root, rel)
+        val rootPath = root.canonicalPath
+        require(out.canonicalPath == rootPath || out.canonicalPath.startsWith(rootPath + File.separator)) { "path escapes the folder: $rel" }
+        return out
+    }
 
     override fun rootExists() = root.isDirectory
 
@@ -119,6 +128,7 @@ class FileFs(private val root: File, fold: Boolean? = null) : LocalFs {
     override fun setMtime(rel: String, ms: Long) { f(rel).setLastModified(ms) }
 
     override fun trash(rel: String, stamp: Long) {
+        require(pathProblem(rel, ::localNameProblem).isEmpty()) { "invalid path: $rel" }
         val dst = File(root, trashFolder(stamp) + "/" + rel)
         dst.parentFile?.mkdirs()
         var d = dst

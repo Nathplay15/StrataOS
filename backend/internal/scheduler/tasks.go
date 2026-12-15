@@ -287,7 +287,10 @@ func zfsTagged(dataset, tag string) ([]storage.ZSnapshot, error) {
 	}
 	var mine []storage.ZSnapshot
 	for _, sn := range all {
-		if strings.HasPrefix(sn.Name, dataset+"@"+tag) {
+		if rest, ok := strings.CutPrefix(sn.Name, dataset+"@"+tag); ok {
+			if _, err := time.ParseInLocation(stampLayout, rest, time.Local); err != nil {
+				continue // a manual snapshot sharing the prefix is not ours to expire
+			}
 			mine = append(mine, sn)
 		}
 	}

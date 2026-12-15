@@ -7,6 +7,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 
 	"strataos/internal/sys"
 )
@@ -72,7 +73,7 @@ func EnableQuota(ctx context.Context, mp, uuid, fstype string, logf func(string,
 	switch fstype {
 	case "ext4":
 		logf("Enabling the ext4 quota feature")
-		if _, err = sys.RunCtx(ctx, "tune2fs", "-O", "quota", "-Q", "usrquota", dev); err == nil {
+		if _, err = sys.RunOpts(ctx, sys.Opts{Timeout: 6 * time.Hour}, "tune2fs", "-O", "quota", "-Q", "usrquota", dev); err == nil {
 			err = fstabAddOption(mp, "usrquota")
 		}
 	case "xfs":

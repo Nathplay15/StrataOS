@@ -73,6 +73,7 @@ fun globMatch(pattern: String, s: String): Boolean {
  * instead of being renamed behind the user's back.
  */
 fun localNameProblem(name: String): String {
+    if (name.isEmpty() || name == "." || name == "..") return "invalid name"
     if (!validUtf16(name)) return "invalid characters"
     if (name.any { it in "\"*:<>?\\|" }) return "the name contains a character the phone refuses (\" * : < > ? \\ |)"
     if (name.any { it.code < 0x20 || it.code == 0x7f }) return "the name contains a control character"
@@ -82,6 +83,7 @@ fun localNameProblem(name: String): String {
 
 /** Why a phone name cannot be stored on the NAS ("" = fine). */
 fun remoteNameProblem(name: String): String = when {
+    name.isEmpty() || name == "." || name == ".." -> "invalid name"
     !validUtf16(name) -> "invalid characters"
     '\\' in name -> "the NAS refuses names with \"\\\""
     name.toByteArray().size > 255 -> "the name is too long"
@@ -107,7 +109,11 @@ private fun validUtf16(s: String): Boolean {
 
 /** The problem of the first part of [rel] that [check] refuses. */
 fun pathProblem(rel: String, check: (String) -> String): String {
-    for (part in rel.split('/')) check(part).let { if (it.isNotEmpty()) return it }
+    if (rel.isEmpty() || rel.startsWith('/') || '\\' in rel || '\u0000' in rel) return "invalid path"
+    for (part in rel.split('/')) {
+        if (part.isEmpty() || part == "." || part == "..") return "invalid path"
+        check(part).let { if (it.isNotEmpty()) return it }
+    }
     return ""
 }
 

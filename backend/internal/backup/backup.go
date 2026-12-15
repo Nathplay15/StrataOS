@@ -875,6 +875,9 @@ func ownSnapshots(src string, t *store.BackupTask) ([]string, error) {
 	var out []string
 	for _, s := range snaps {
 		if _, name, ok := strings.Cut(s.Name, "@"); ok && strings.HasPrefix(name, replPrefix(t)) {
+			if _, err := time.ParseInLocation("20060102-150405", strings.TrimPrefix(name, replPrefix(t)), time.Local); err != nil {
+				continue
+			}
 			out = append(out, name)
 		}
 	}

@@ -79,6 +79,9 @@ func ownNames(list, prefix string) []string {
 	var out []string
 	for _, l := range strings.Fields(list) {
 		if _, s, ok := strings.Cut(l, "@"); ok && strings.HasPrefix(s, prefix) {
+			if _, err := time.ParseInLocation("20060102-150405", strings.TrimPrefix(s, prefix), time.Local); err != nil {
+				continue
+			}
 			out = append(out, s)
 		}
 	}
