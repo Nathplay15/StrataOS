@@ -146,6 +146,25 @@ func TestPdfHelperProcess(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if os.Geteuid() == 0 {
+		// The helper runs as the sandbox account: it must be able to
+		// execute the program, like /usr/local/bin/strata in the daemon.
+		// The go-build folder is private, so copy the test binary out.
+		dir, err := os.MkdirTemp("/tmp", "strata-helper-")
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { os.RemoveAll(dir) })
+		_ = os.Chmod(dir, 0o755)
+		b, err := os.ReadFile(exe)
+		if err != nil {
+			t.Fatal(err)
+		}
+		exe = filepath.Join(dir, "helper")
+		if err := os.WriteFile(exe, b, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
 	SetHelper(exe)
 	oldRun := maxPdfRun
 	maxPdfRun = 5 * time.Second
@@ -311,17 +330,17 @@ func TestPostingsCap(t *testing.T) {
 // OCR tools and the PDF helper run with a memory cap at the lowest priority
 // (review 0.12.0: tesseract and pdftoppm ran as root without limits).
 func TestLimitArgv(t *testing.T) {
-	got := strings.Join(limitArgv(true, true, "1G", "tesseract", "stdin", "stdout"), " ")
-	for _, want := range []string{"systemd-run --scope", "MemoryMax=1G", "CPUQuota=100%", "--nice=19", "IOSchedulingClass=idle", "-- tesseract stdin stdout"} {
+	got := strings.Join(limitArgv(true, true, 999, 999, "1G", "tesseract", "stdin", "stdout"), " ")
+	for _, want := range []string{"systemd-run --scope", "MemoryMax=1G", "CPUQuota=100%", "--nice=19", "ionice -c 3", "setpriv --reuid=999 --regid=999", "--no-new-privs -- tesseract stdin stdout"} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("%q lacks %q", got, want)
 		}
 	}
-	got = strings.Join(limitArgv(false, true, "768M", "pdftoppm", "-"), " ")
+	got = strings.Join(limitArgv(false, true, -1, -1, "768M", "pdftoppm", "-"), " ")
 	if got != "prlimit --as=3221225472 -- nice -n 19 pdftoppm -" {
 		t.Fatalf("prlimit: %q", got)
 	}
-	if got = strings.Join(limitArgv(false, false, "1G", "x"), " "); got != "nice -n 19 x" {
+	if got = strings.Join(limitArgv(false, false, -1, -1, "1G", "x"), " "); got != "nice -n 19 x" {
 		t.Fatalf("plain: %q", got)
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"os/exec"
 	"os/user"
 	"strconv"
 	"sync"
@@ -26,7 +27,9 @@ var sandbox = sync.OnceValue(func() sandboxIDs {
 		return sandboxIDs{} // unit tests and development: nothing to drop
 	}
 	if _, err := user.Lookup(SandboxUser); err != nil {
-		_, _ = Run("useradd", "--system", "--no-create-home", "--home-dir", "/nonexistent", "--shell", "/usr/sbin/nologin", "--user-group", SandboxUser)
+		// Directly, not through Run: RunOpts itself consults this value
+		// for its Sandbox option (initialization cycle).
+		_ = exec.Command("useradd", "--system", "--no-create-home", "--home-dir", "/nonexistent", "--shell", "/usr/sbin/nologin", "--user-group", SandboxUser).Run()
 	}
 	u, err := user.Lookup(SandboxUser)
 	if err != nil {

@@ -24,9 +24,3 @@ func InBackground(fn func()) {
 	}()
 	<-done
 }
-
-// RunLow runs a command under nice -n19 ionice -c3, for helpers started by
-// background work (metadata readers of an index).
-func RunLow(name string, args ...string) (string, error) {
-	return Run("nice", append([]string{"-n19", "ionice", "-c3", name}, args...)...)
-}

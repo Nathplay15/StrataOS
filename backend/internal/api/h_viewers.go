@@ -374,7 +374,7 @@ func (s *Server) viewerRoutes() {
 		defer sttMu.Unlock()
 		ctx, cancel := context.WithTimeout(r.Context(), 30*time.Minute)
 		defer cancel()
-		res, err := stt.Transcribe(ctx, t.abs, filepath.Join(s.dataDir, "tmp", "stt"), stt.Options{})
+		res, err := stt.Transcribe(ctx, t.abs, stt.WorkDir, stt.Options{})
 		if err != nil {
 			return nil, &Error{Status: http.StatusBadGateway, Msg: err.Error()}
 		}

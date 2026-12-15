@@ -14,9 +14,9 @@ import (
 )
 
 func TestArgs(t *testing.T) {
-	a := ExtractAudioArgs("/v/movie.mkv", "/w/audio.wav")
+	a := ExtractAudioArgs("/w/audio.wav")
 	joined := strings.Join(a, " ")
-	for _, want := range []string{"-protocol_whitelist file -i /v/movie.mkv", "-vn", "-ac 1", "-ar 16000", "-f wav /w/audio.wav"} {
+	for _, want := range []string{"-protocol_whitelist fd,file -i fd:", "-vn", "-ac 1", "-ar 16000", "-f wav /w/audio.wav"} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("extract args missing %q: %s", want, joined)
 		}
@@ -114,7 +114,7 @@ func TestTranscribe(t *testing.T) {
 	old := Run
 	defer func() { Run = old }()
 	var calls [][]string
-	Run = func(ctx context.Context, onLine func(string), name string, args ...string) ([]byte, error) {
+	Run = func(ctx context.Context, onLine func(string), dir string, input *os.File, name string, args ...string) ([]byte, error) {
 		calls = append(calls, append([]string{name}, args...))
 		all := strings.Join(args, " ")
 		if strings.Contains(all, "16000") {
@@ -156,7 +156,7 @@ func TestTranscribeFailure(t *testing.T) {
 	os.WriteFile(media, []byte("x"), 0o644)
 	old := Run
 	defer func() { Run = old }()
-	Run = func(ctx context.Context, onLine func(string), name string, args ...string) ([]byte, error) {
+	Run = func(ctx context.Context, onLine func(string), dir string, input *os.File, name string, args ...string) ([]byte, error) {
 		return []byte("boom: no model"), &Error{"exit 1"}
 	}
 	_, err := Transcribe(context.Background(), media, filepath.Join(dir, "w"), Options{})

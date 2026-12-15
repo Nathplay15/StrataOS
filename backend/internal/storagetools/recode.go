@@ -12,6 +12,7 @@ package storagetools
 import (
 	"context"
 	"fmt"
+	"io"
 	"math"
 	"os"
 	"os/exec"
@@ -22,6 +23,8 @@ import (
 	"time"
 
 	"golang.org/x/sys/unix"
+
+	"strataos/internal/sys"
 )
 
 // VideoExt: containers the re-encode writes back (mp4 and mkv accept every
@@ -92,19 +95,27 @@ func PlanRecode(ctx context.Context, root string, minSize int64, progress Recode
 	return out, nil
 }
 
-// The media files are untrusted and ffmpeg/ffprobe run as root: every
-// command whitelists the file protocol only, so a crafted container or
-// playlist cannot make them open a URL, a pipe or a device. (The null
-// output of the decode check needs no pipe entry: the whitelist is an
-// input option.)
-func probeArgs(path string, entries ...string) []string {
-	args := []string{"-v", "error", "-protocol_whitelist", "file"}
+// RecodeWorkDir holds the private work folder of one re-encode. The
+// result is written there, as the sandbox account, then copied next to
+// the original by the daemon: ffmpeg never gets a path inside a share
+// (it could not traverse it as the sandbox account anyway), and a real
+// output file keeps +faststart working, which an fd: output breaks.
+var RecodeWorkDir = "/var/cache/strata/recode"
+
+// The media files are untrusted and ffmpeg/ffprobe run sandboxed, fed
+// the open file on their standard input (fd:): every command whitelists
+// the fd and file protocols only, so a crafted container or playlist
+// cannot make them open a URL, a pipe or a device. (The null output of
+// the decode check needs no pipe entry: the whitelist is an input
+// option.)
+func probeArgs(entries ...string) []string {
+	args := []string{"-v", "error", "-protocol_whitelist", "fd,file"}
 	args = append(args, entries...)
-	return append(args, "-i", path)
+	return append(args, "-i", "fd:")
 }
 
-func encodeArgs(src, dst, ext string, extra []string) []string {
-	args := append([]string{"-y", "-nostdin", "-protocol_whitelist", "file", "-i", src, "-map", "0", "-c:v", "libx265", "-crf", "28", "-preset", "medium"}, extra...)
+func encodeArgs(dst, ext string, extra []string) []string {
+	args := append([]string{"-y", "-hide_banner", "-loglevel", "error", "-protocol_whitelist", "fd,file", "-i", "fd:", "-map", "0", "-c:v", "libx265", "-crf", "28", "-preset", "medium"}, extra...)
 	// hvc1: the tag Apple players need for H.265 in MP4/MOV.
 	if muxer(ext) != "matroska" {
 		args = append(args, "-tag:v", "hvc1")
@@ -112,18 +123,29 @@ func encodeArgs(src, dst, ext string, extra []string) []string {
 	return append(args, "-f", muxer(ext), dst)
 }
 
-func checkArgs(out string) []string {
-	return []string{"-nostdin", "-v", "error", "-xerror", "-protocol_whitelist", "file", "-i", out, "-map", "0:v:0", "-f", "null", "-"}
+func checkArgs() []string {
+	return []string{"-v", "error", "-xerror", "-protocol_whitelist", "fd,file", "-i", "fd:", "-map", "0:v:0", "-f", "null", "-"}
+}
+
+// probe runs ffprobe sandboxed on the open file at path.
+func probe(path string, entries ...string) (string, error) {
+	f, _, err := sys.OpenRegularNoFollow(path)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	return sys.RunOpts(context.Background(),
+		sys.Opts{Sandbox: true, Input: f, Timeout: time.Minute}, "ffprobe", probeArgs(entries...)...)
 }
 
 // videoCodec returns the codec of the first video stream, "" when unknown.
 func videoCodec(path string) string {
-	out, err := exec.Command("ffprobe", probeArgs(path, "-select_streams", "v:0",
-		"-show_entries", "stream=codec_name", "-of", "csv=p=0")...).Output()
+	out, err := probe(path, "-select_streams", "v:0",
+		"-show_entries", "stream=codec_name", "-of", "csv=p=0")
 	if err != nil {
 		return ""
 	}
-	return strings.TrimSpace(strings.SplitN(string(out), "\n", 2)[0])
+	return strings.TrimSpace(strings.SplitN(out, "\n", 2)[0])
 }
 
 // RecodeOptions says what becomes of the originals.
@@ -200,7 +222,7 @@ func recodeOne(ctx context.Context, path string, info os.FileInfo, o RecodeOptio
 	tmp := filepath.Join(filepath.Dir(path), "."+filepath.Base(path)+".strata-recode.tmp")
 	os.Remove(tmp)
 	defer os.Remove(tmp)
-	if err := ffmpegEncode(ctx, path, tmp, filepath.Ext(path)); err != nil {
+	if err := ffmpegEncode(ctx, path, tmp, info.Size(), filepath.Ext(path)); err != nil {
 		return 0, err.Error(), true
 	}
 	nf, err := os.Lstat(tmp)
@@ -242,11 +264,14 @@ func checkRecode(ctx context.Context, orig, out string) error {
 	if !sameDuration(d1, d2) {
 		return fmt.Errorf("the result lasts %.1f s instead of %.1f s", d2, d1)
 	}
-	rctx, cancel := context.WithTimeout(ctx, maxRecodeRun)
-	defer cancel()
-	cmd := exec.CommandContext(rctx, "ffmpeg", checkArgs(out)...)
-	if b, err := cmd.CombinedOutput(); err != nil || strings.TrimSpace(string(b)) != "" {
-		return fmt.Errorf("the result does not decode cleanly: %s", lastLine(string(b), err))
+	f, _, err := sys.OpenRegularNoFollow(out)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	b, err := sys.RunOpts(ctx, sys.Opts{Sandbox: true, Input: f, Timeout: maxRecodeRun}, "ffmpeg", checkArgs()...)
+	if err != nil || strings.TrimSpace(b) != "" {
+		return fmt.Errorf("the result does not decode cleanly: %s", lastLine(b, err))
 	}
 	return nil
 }
@@ -261,11 +286,11 @@ func sameDuration(a, b float64) bool {
 
 // duration of a file in seconds, 0 when unknown.
 func duration(path string) float64 {
-	out, err := exec.Command("ffprobe", probeArgs(path, "-show_entries", "format=duration", "-of", "csv=p=0")...).Output()
+	out, err := probe(path, "-show_entries", "format=duration", "-of", "csv=p=0")
 	if err != nil {
 		return 0
 	}
-	d, _ := strconv.ParseFloat(strings.TrimSpace(string(out)), 64)
+	d, _ := strconv.ParseFloat(strings.TrimSpace(out), 64)
 	return d
 }
 
@@ -320,16 +345,44 @@ func copyFileMeta(src string, info os.FileInfo, dst string) error {
 	return nil
 }
 
-// ffmpegEncode writes the H.265 copy of src to dst. Audio and subtitles are
+// ffmpegEncode writes the H.265 copy of src to dst. The encode itself runs
+// sandboxed in a private work folder (RecodeWorkDir), fed the open source
+// file; the daemon copies the result to dst. Audio and subtitles are
 // streamed as they are; a container refusing one of them gets a second run
 // with everything transcoded.
-func ffmpegEncode(ctx context.Context, src, dst, ext string) error {
+func ffmpegEncode(ctx context.Context, src, dst string, srcSize int64, ext string) error {
+	if err := os.MkdirAll(RecodeWorkDir, 0o711); err != nil {
+		return err
+	}
+	// The result sits on the work volume until it is copied back: refuse
+	// up front rather than fill a small system volume mid-encode. The
+	// result is kept only under 80% of the source, but the encode itself
+	// may pass that before the check.
+	var st unix.Statfs_t
+	if err := unix.Statfs(RecodeWorkDir, &st); err == nil {
+		if free := int64(st.Bavail) * int64(st.Bsize); free < srcSize {
+			return fmt.Errorf("not enough free space to re-encode (%s free where the work folder is)", humanBytes(free))
+		}
+	}
+	work, err := sys.SandboxWorkDir(RecodeWorkDir, "job-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(work)
+	out := filepath.Join(work, "out"+strings.ToLower(ext))
+	in, _, err := sys.OpenRegularNoFollow(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
 	run := func(extra ...string) error {
-		rctx, cancel := context.WithTimeout(ctx, maxRecodeRun)
-		defer cancel()
-		cmd := exec.CommandContext(rctx, "ffmpeg", encodeArgs(src, dst, ext, extra)...)
-		if out, err := cmd.CombinedOutput(); err != nil {
-			return fmt.Errorf("ffmpeg: %s", lastLine(string(out), err))
+		if _, err := in.Seek(0, io.SeekStart); err != nil {
+			return err
+		}
+		os.Remove(out)
+		o := sys.Opts{Sandbox: true, Input: in, Dir: work, Env: sys.SandboxEnv(work), Timeout: maxRecodeRun}
+		if msg, err := sys.RunOpts(ctx, o, "ffmpeg", encodeArgs(out, ext, extra)...); err != nil {
+			return fmt.Errorf("ffmpeg: %s", lastLine(msg, err))
 		}
 		return nil
 	}
@@ -337,11 +390,47 @@ func ffmpegEncode(ctx context.Context, src, dst, ext string) error {
 	if muxer(ext) != "matroska" {
 		audio = append(audio, "-movflags", "+faststart")
 	}
-	if err := run(audio...); err == nil {
-		return nil
+	if err := run(audio...); err != nil {
+		if muxer(ext) == "matroska" {
+			err = run("-c:a", "aac", "-b:a", "192k", "-c:s", "srt", "-dn")
+		} else {
+			err = run("-c:a", "aac", "-b:a", "192k", "-c:s", "mov_text", "-dn", "-movflags", "+faststart")
+		}
+		if err != nil {
+			return err
+		}
 	}
-	if muxer(ext) == "matroska" {
-		return run("-c:a", "aac", "-b:a", "192k", "-c:s", "srt", "-dn")
+	// Copy the result next to the original, as the daemon: the temporary
+	// file the rest of the flow renames into place.
+	res, _, err := sys.OpenRegularNoFollow(out)
+	if err != nil {
+		return fmt.Errorf("unreadable result")
 	}
-	return run("-c:a", "aac", "-b:a", "192k", "-c:s", "mov_text", "-dn", "-movflags", "+faststart")
+	defer res.Close()
+	tmp, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return err
+	}
+	_, err = io.Copy(tmp, res)
+	if cerr := tmp.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		os.Remove(dst)
+	}
+	return err
+}
+
+// humanBytes formats a size for the report.
+func humanBytes(n int64) string {
+	const unit = 1024
+	if n < unit {
+		return fmt.Sprintf("%d B", n)
+	}
+	div, exp := int64(unit), 0
+	for m := n / unit; m >= unit; m /= unit {
+		div *= unit
+		exp++
+	}
+	return fmt.Sprintf("%.1f %ciB", float64(n)/float64(div), "KMGTPE"[exp])
 }

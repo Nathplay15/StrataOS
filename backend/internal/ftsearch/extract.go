@@ -26,6 +26,8 @@ import (
 	"unicode/utf8"
 
 	pdflib "github.com/ledongthuc/pdf"
+
+	"strataos/internal/sys"
 )
 
 // plainExt: files whose bytes are the text itself.
@@ -278,7 +280,7 @@ func pdfText(f *os.File, info fs.FileInfo) (string, error) {
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
 		return "", err
 	}
-	cmd := limitedCommand(ctx, maxPdfMemory, helperExe, HelperArg)
+	cmd := limitedCommand(ctx, maxPdfMemory, "", helperExe, HelperArg)
 	cmd.Stdin = f // the open file itself: the helper seeks in it
 	var out, errb bytes.Buffer
 	cmd.Stdout = &limitedWriter{w: &out, n: maxTextBytes + utf8.UTFMax}
@@ -309,23 +311,54 @@ func (l *limitedWriter) Write(p []byte) (int, error) {
 }
 
 // limitedCommand runs a command at the lowest CPU and disk priority, with a
-// memory cap: in its own systemd scope (MemoryMax, one CPU at most) when the
-// daemon runs as root under systemd, otherwise with an address-space limit.
-func limitedCommand(ctx context.Context, memory, name string, args ...string) *exec.Cmd {
+// memory cap and as the sandbox account (these commands decode untrusted
+// files; they never run as root): in its own systemd scope (MemoryMax, one
+// CPU at most, privileges dropped by setpriv inside the scope) when the
+// daemon runs as root under systemd, otherwise with an address-space limit
+// and the credential dropped by the kernel. dir, when set, is the private
+// work folder of the command; the environment is minimal either way.
+func limitedCommand(ctx context.Context, memory, dir, name string, args ...string) *exec.Cmd {
 	_, errRun := exec.LookPath("systemd-run")
 	_, errSd := os.Stat("/run/systemd/system")
 	_, errPr := exec.LookPath("prlimit")
-	argv := limitArgv(os.Geteuid() == 0 && errRun == nil && errSd == nil, errPr == nil, memory, name, args...)
-	return exec.CommandContext(ctx, argv[0], argv[1:]...)
+	_, errSp := exec.LookPath("setpriv")
+	uid, gid := sys.SandboxOwner()
+	// The scope branch drops privileges with setpriv; without it, fall
+	// back to the credential branch rather than run as root.
+	systemd := os.Geteuid() == 0 && errRun == nil && errSd == nil && (uid < 0 || errSp == nil)
+	argv := limitArgv(systemd, errPr == nil, uid, gid, memory, name, args...)
+	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
+	if !systemd {
+		cmd.SysProcAttr = sys.Sandboxed()
+	}
+	sys.GroupKill(cmd)
+	envDir := dir
+	if envDir == "" {
+		envDir = "/nonexistent"
+	}
+	cmd.Env = sys.SandboxEnv(envDir)
+	cmd.Dir = dir
+	return cmd
 }
 
-// limitArgv builds the command line of limitedCommand.
-func limitArgv(systemd, prlimit bool, memory, name string, args ...string) []string {
+// limitArgv builds the command line of limitedCommand. uid/gid >= 0 (the
+// daemon is root) drop to the sandbox account inside the systemd scope;
+// the other branches drop through SysProcAttr instead.
+func limitArgv(systemd, prlimit bool, uid, gid int, memory, name string, args ...string) []string {
 	switch {
 	case systemd:
-		return append([]string{"systemd-run", "--scope", "--quiet", "--collect",
+		// ionice, not -p IOSchedulingClass: a scope unit refuses the
+		// exec properties, which made every helper fail to start.
+		argv := []string{"systemd-run", "--scope", "--quiet", "--collect",
 			"-p", "MemoryMax=" + memory, "-p", "MemorySwapMax=0", "-p", "CPUQuota=100%",
-			"--nice=19", "-p", "IOSchedulingClass=idle", "--", name}, args...)
+			"--nice=19", "--", "ionice", "-c", "3"}
+		if uid >= 0 {
+			argv = append(argv, "setpriv",
+				"--reuid="+fmt.Sprint(uid), "--regid="+fmt.Sprint(gid), "--clear-groups",
+				"--inh-caps=-all", "--ambient-caps=-all", "--bounding-set=-all",
+				"--no-new-privs", "--")
+		}
+		return append(append(argv, name), args...)
 	case prlimit:
 		// Address space, not resident memory: give four times the budget
 		// (thread stacks and the Go runtime reserve more than they use).

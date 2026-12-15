@@ -31,10 +31,23 @@ import (
 	"strataos/internal/sys"
 )
 
-// Run executes one command; onLine receives each line of its output as it
-// comes (progress), and the combined output is returned. Replaced in tests.
-var Run = func(ctx context.Context, onLine func(string), name string, args ...string) ([]byte, error) {
+// Run executes one command sandboxed in dir (the decoders of untrusted
+// media never run as root, and the media itself is handed over as the
+// open input file, never as a share path); onLine receives each line of
+// its output as it comes (progress), and the combined output is
+// returned. Replaced in tests.
+var Run = func(ctx context.Context, onLine func(string), dir string, input *os.File, name string, args ...string) ([]byte, error) {
 	cmd := exec.CommandContext(ctx, name, args...)
+	cmd.SysProcAttr = sys.Sandboxed()
+	sys.GroupKill(cmd)
+	cmd.Dir = dir
+	cmd.Env = sys.SandboxEnv(dir)
+	if input != nil {
+		if _, err := input.Seek(0, io.SeekStart); err != nil {
+			return nil, err
+		}
+		cmd.Stdin = input
+	}
 	cmd.WaitDelay = 5 * time.Second
 	pr, pw := io.Pipe()
 	cmd.Stdout, cmd.Stderr = pw, pw
@@ -72,6 +85,9 @@ var (
 	BinDir = "/usr/local/lib/strata/whisper"
 	// ModelDir holds the downloaded models and the choice (model.json).
 	ModelDir = "/var/lib/strata/stt"
+	// WorkDir holds the private folder of one transcription. Not under
+	// the daemon's 0700 folders: the sandbox account must traverse it.
+	WorkDir = "/var/cache/strata/stt"
 )
 
 // Model is a whisper.cpp model StrataOS can download.
@@ -286,14 +302,15 @@ func FileMatches(path, sum string) (bool, error) {
 	return hex.EncodeToString(h.Sum(nil)) == sum, nil
 }
 
-// ExtractAudioArgs builds the ffmpeg command that turns a media file into a
-// 16 kHz mono WAV for the model. The protocol whitelist keeps ffmpeg on
-// local files only: a crafted media file cannot make it open a URL, a pipe,
-// a device, or embedded crypto/data segments.
-func ExtractAudioArgs(in, out string) []string {
-	return []string{"-hide_banner", "-nostdin", "-loglevel", "error", "-y",
-		"-protocol_whitelist", "file",
-		"-i", in, "-vn", "-ac", "1", "-ar", "16000", "-f", "wav", out}
+// ExtractAudioArgs builds the ffmpeg command that turns a media file,
+// handed over on its standard input (fd:), into a 16 kHz mono WAV for the
+// model. The protocol whitelist keeps ffmpeg on that descriptor and the
+// output file: a crafted media file cannot make it open a URL, a pipe, a
+// device, or embedded crypto/data segments.
+func ExtractAudioArgs(out string) []string {
+	return []string{"-hide_banner", "-loglevel", "error", "-y",
+		"-protocol_whitelist", "fd,file",
+		"-i", "fd:", "-vn", "-ac", "1", "-ar", "16000", "-f", "wav", out}
 }
 
 // Options of a transcription.
@@ -379,14 +396,21 @@ func Transcribe(ctx context.Context, mediaPath, workDir string, o Options) (*Res
 	if err := os.MkdirAll(workDir, 0o700); err != nil {
 		return nil, err
 	}
-	dir, err := os.MkdirTemp(workDir, "job-")
+	// The job folder belongs to the sandbox account: ffmpeg and whisper
+	// write the WAV and the subtitles there, as that account.
+	dir, err := sys.SandboxWorkDir(workDir, "job-")
 	if err != nil {
 		return nil, err
 	}
 	defer os.RemoveAll(dir)
+	media, _, err := sys.OpenRegularNoFollow(mediaPath)
+	if err != nil {
+		return nil, err
+	}
+	defer media.Close()
 	audio := filepath.Join(dir, "audio.wav")
-	name, args := lowPriority("ffmpeg", ExtractAudioArgs(mediaPath, audio)...)
-	if out, err := Run(ctx, nil, name, args...); err != nil {
+	name, args := lowPriority("ffmpeg", ExtractAudioArgs(audio)...)
+	if out, err := Run(ctx, nil, dir, media, name, args...); err != nil {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
@@ -398,7 +422,7 @@ func Transcribe(ctx context.Context, mediaPath, workDir string, o Options) (*Res
 		if p, ok := ParseProgress(line); ok && o.Progress != nil {
 			o.Progress(p)
 		}
-	}, name, args...)
+	}, dir, nil, name, args...)
 	if err != nil {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()

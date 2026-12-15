@@ -223,12 +223,12 @@ func TestMemories(t *testing.T) {
 
 func TestThumbArgsWhitelist(t *testing.T) {
 	for _, seek := range []bool{true, false} {
-		joined := strings.Join(thumbArgs("/v/movie.mp4", "/t/out.jpg", 360, seek), " ")
-		want := "-protocol_whitelist file"
+		joined := strings.Join(thumbArgs("/t/out.jpg", 360, seek), " ")
+		want := "-protocol_whitelist fd,file"
 		if seek {
 			want += " -ss 1"
 		}
-		want += " -i /v/movie.mp4"
+		want += " -i fd:"
 		if !strings.Contains(joined, want) {
 			t.Errorf("seek=%v: %s lacks %q", seek, joined, want)
 		}
