@@ -289,7 +289,7 @@ func TestNestedShareRecursiveOps(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer drt.Close()
-	skipped, err = copyTree(context.Background(), rt, drt, docsT.rel, "Copy/Docs", docs, allow, func(string) {})
+	skipped, err = copyTree(context.Background(), rt, drt, docsT.rel, "Copy/Docs", docs, allow, func(string) {}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
