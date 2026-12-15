@@ -302,13 +302,13 @@ Restart=on-failure
 RestartSec=5s
 # Only measures that create no mount namespace: the FUSE mount must
 # propagate to the host for the shares and apps to see it, so
-# ProtectSystem/PrivateTmp/ProtectHome/ProtectProc/InaccessiblePaths
+# ProtectKernelLogs/ProtectSystem/PrivateTmp/ProtectHome/ProtectProc/
+# InaccessiblePaths
 # (private mount namespace, slave propagation) would hide the mount.
 # The cache lives under /root/.cache, which ProtectHome would also cut.
 UMask=0027
 NoNewPrivileges=yes
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
-ProtectKernelLogs=yes
 ProtectClock=yes
 ProtectHostname=yes
 LockPersonality=yes

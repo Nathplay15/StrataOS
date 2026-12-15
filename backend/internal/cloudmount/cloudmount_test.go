@@ -110,7 +110,7 @@ func TestUnit(t *testing.T) {
 		}
 	}
 	// No mount-namespace sandbox: it would hide the FUSE mount from the host.
-	for _, banned := range []string{"ProtectSystem=", "PrivateTmp=", "ProtectHome=", "ProtectProc=", "InaccessiblePaths=", "PrivateDevices="} {
+	for _, banned := range []string{"ProtectKernelLogs=", "ProtectSystem=", "PrivateTmp=", "ProtectHome=", "ProtectProc=", "InaccessiblePaths=", "PrivateDevices="} {
 		if strings.Contains(u, banned) {
 			t.Errorf("unit has %q: the mount would not propagate", banned)
 		}

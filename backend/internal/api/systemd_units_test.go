@@ -60,6 +60,14 @@ func TestPackagedSystemdUnits(t *testing.T) {
 	if !strings.Contains(units["strata.service"], "ProtectClock=yes\n") {
 		t.Error("strata.service lacks ProtectClock")
 	}
+	// No mount-namespace directive on the daemon: its volume/share mounts
+	// must propagate to the host (ProtectKernelLogs alone hid them from
+	// SMB/FTP/Photos and emptied whole e2e families).
+	for _, banned := range []string{"ProtectKernelLogs=", "PrivateTmp=", "ProtectHome=", "ProtectProc=", "InaccessiblePaths=", "RootDirectory="} {
+		if strings.Contains(units["strata.service"], banned) {
+			t.Errorf("strata.service has %s, which creates a mount namespace and hides daemon mounts from the host", banned)
+		}
+	}
 	if strings.Contains(units["strata.service"], "ProtectHostname=yes") {
 		t.Error("strata.service: ProtectHostname would freeze the name the daemon sees")
 	}

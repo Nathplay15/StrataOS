@@ -24,7 +24,11 @@ RestartSec=3
 # applied to the daemon itself.
 User=root
 LimitNOFILE=65536
-ProtectKernelLogs=yes
+# No directive that creates a mount namespace (ProtectKernelLogs,
+# ProtectSystem, PrivateTmp, ProtectHome, ProtectProc, InaccessiblePaths,
+# RootDirectory...): the daemon mounts volumes, ZFS/btrfs datasets and
+# gocryptfs shares, and those mounts must propagate to the host or SMB,
+# FTP, Photos and every other service see empty folders.
 # ProtectClock only: time and timezone go through timedated (D-Bus), so
 # blocking direct clock setting cannot break them. ProtectHostname is
 # deliberately absent: it would give the daemon a private UTS namespace
