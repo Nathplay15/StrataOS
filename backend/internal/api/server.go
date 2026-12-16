@@ -160,7 +160,11 @@ func New(c Config) *Server {
 		if level == "error" {
 			// Key and arguments: the title and the plain error are
 			// translated each on their own, never as one mixed sentence.
-			s.notifyKey("error", "Task failed", "{0}: failed — {1}", j.Title, j.Error)
+			if name, ok := strings.CutPrefix(j.Title, "Backup: "); ok && j.Type == "backup" {
+				s.notifyKey("error", "Backup failed", "The backup “{0}” failed: {1}", name, j.Error)
+			} else {
+				s.notifyKey("error", "Task failed", "{0}: failed — {1}", j.Title, j.Error)
+			}
 		}
 	}
 	network.OnRollback = func(reason string) {

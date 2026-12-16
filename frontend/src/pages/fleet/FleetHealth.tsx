@@ -6,7 +6,7 @@ import { useAction } from "../../lib/hooks";
 import { ago, bytes, pct } from "../../lib/format";
 import { Badge, Button, Card, ErrorBox, Progress, Spinner } from "../../components/ui";
 import { AppLink } from "../../components/AppLink";
-import { srv, tr } from "../../lib/i18n";
+import { srv, tr, trn } from "../../lib/i18n";
 
 export type FleetHealth = {
   hostname: string; version: string; uptimeDays: number;
@@ -72,7 +72,7 @@ function Disks({ h }: { h?: FleetHealth }) {
     <div className="space-y-0.5 text-[12px]">
       {bad > 0 ? <div className="text-danger">{d.failing > 0 && tr("{0} failing", d.failing)}{d.failing > 0 && a.degraded > 0 && ", "}{a.degraded > 0 && tr("{0} degraded", a.degraded)}</div>
         : d.warning > 0 ? <div className="text-warn">{tr("{0} with warnings", d.warning)}</div>
-        : <div className="text-ok">{tr("{0} disk(s) OK", d.total)}</div>}
+        : <div className="text-ok">{trn(d.total, "{0} disk OK", "{0} disks OK")}</div>}
       {a.rebuilding > 0 && <div className="text-accent">{tr("{0} rebuilding", a.rebuilding)}</div>}
       {d.maxWear != null && <div className={d.maxWear >= 90 ? "text-warn" : "text-muted"}>{tr("SSD wear {0} %", d.maxWear)}</div>}
     </div>
@@ -164,7 +164,7 @@ function Details({ r }: { r: HealthRow }) {
             <Progress value={pct(v.used, v.total)} tone={pct(v.used, v.total) >= 90 ? "danger" : pct(v.used, v.total) >= 80 ? "warn" : "ok"} />
           </div>
         ))}
-        {h && <div className="mt-2 text-muted">{tr("running for {0} day(s)", h.uptimeDays)}{r.checked && ` · ${tr("checked {0}", ago(r.checked))}`}</div>}
+        {h && <div className="mt-2 text-muted">{trn(h.uptimeDays, "running for {0} day", "running for {0} days")}{r.checked && ` · ${tr("checked {0}", ago(r.checked))}`}</div>}
       </div>
     </div>
   );
@@ -262,8 +262,8 @@ export function FleetHealthBoard({ onUpdate }: { onUpdate: (id: string) => void 
                       <td><Temps h={h} /></td>
                       <td className="text-[12px]">
                         {!h ? <span className="text-muted">—</span> : h.alerts.errors + h.alerts.warnings === 0 ? <span className="text-ok">{tr("None")}</span> : <>
-                          {h.alerts.errors > 0 && <div className="text-danger">{tr("{0} error(s)", h.alerts.errors)}</div>}
-                          {h.alerts.warnings > 0 && <div className="text-warn">{tr("{0} warning(s)", h.alerts.warnings)}</div>}
+                          {h.alerts.errors > 0 && <div className="text-danger">{trn(h.alerts.errors, "{0} error", "{0} errors")}</div>}
+                          {h.alerts.warnings > 0 && <div className="text-warn">{trn(h.alerts.warnings, "{0} warning", "{0} warnings")}</div>}
                         </>}
                       </td>
                       <td className="whitespace-nowrap text-right">

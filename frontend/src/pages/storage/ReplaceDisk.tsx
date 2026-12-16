@@ -6,7 +6,7 @@ import { useJobs } from "../../lib/jobs";
 import type { Disk, Job } from "../../lib/types";
 import { bytes, cx, dateTime, duration, num } from "../../lib/format";
 import { Badge, Button, Checkbox, ErrorBox, Field, Input, Modal, Notice, Progress, Spinner, useUI } from "../../components/ui";
-import { srv, tr } from "../../lib/i18n";
+import { srv, tr, trn } from "../../lib/i18n";
 import { AppLink } from "../../components/AppLink";
 import { postIntent } from "../../lib/intent";
 
@@ -89,7 +89,7 @@ function Situation({ plan }: { plan: Plan }) {
         <div className="rounded-xl bg-panel-2 p-3">
           <div className="text-muted text-[12px]">{tr("Redundancy left")}</div>
           <div className={cx("font-semibold", plan.left <= 0 ? "text-warn" : "")}>
-            {g.tolerates === 0 ? tr("None (no redundant copy)") : plan.left <= 0 ? tr("None until the rebuild ends") : tr("{0} more disk(s) can fail", plan.left)}
+            {g.tolerates === 0 ? tr("None (no redundant copy)") : plan.left <= 0 ? tr("None until the rebuild ends") : trn(plan.left, "{0} more disk can fail", "{0} more disks can fail")}
           </div>
         </div>
         <div className="rounded-xl bg-panel-2 p-3">

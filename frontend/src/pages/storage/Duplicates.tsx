@@ -6,7 +6,7 @@ import { useAction } from "../../lib/hooks";
 import { useJobs } from "../../lib/jobs";
 import { bytes, dateTime } from "../../lib/format";
 import { useUI, Badge, Button, Card, Checkbox, Empty, ErrorBox, Field, Input, Notice, PageHeader, Progress, Select, Spinner, Stat } from "../../components/ui";
-import { locale, tr } from "../../lib/i18n";
+import { locale, tr, trn } from "../../lib/i18n";
 import { kindLabel, type ScanTarget } from "./SpaceAnalyzer";
 
 type DupFile = { path: string; modTime: string; links?: number };
@@ -31,8 +31,8 @@ export default function Duplicates() {
   const del = useAction((paths: string[]) => api.post<{ recycled: number; deleted: number; freed: number; skipped: string[] }>("/api/storagetools/duplicates/delete", { paths }), {
     onDone: (r) => {
       setSel(new Set());
-      toast(tr("{0} file(s) moved to the recycle bin, {1} deleted", r.recycled, r.deleted));
-      if (r.skipped.length) toast(tr("{0} file(s) skipped: changed since the search, or no other copy left", r.skipped.length), "error");
+      toast(trn(r.recycled, "{0} file moved to the recycle bin, {1} deleted", "{0} files moved to the recycle bin, {1} deleted", r.deleted));
+      if (r.skipped.length) toast(trn(r.skipped.length, "{0} file skipped: changed since the search, or no other copy left", "{0} files skipped: changed since the search, or no other copy left"), "error");
     },
   });
   const rep = data.data?.report;
@@ -67,8 +67,8 @@ export default function Duplicates() {
     const paths = [...sel];
     const toBin = paths.filter(inBin).length;
     const ok = await confirm({
-      title: tr("Delete {0} duplicate file(s)?", paths.length),
-      text: <>{toBin > 0 && <p>{tr("{0} file(s) go to the recycle bin of their shared folder.", toBin)}</p>}{paths.length - toBin > 0 && <p><b>{tr("{0} file(s) have no recycle bin: they are deleted permanently.", paths.length - toBin)}</b></p>}<p className="mt-2 text-muted">{tr("At least one copy of each group is always kept.")}</p></>,
+      title: trn(paths.length, "Delete {0} duplicate file?", "Delete {0} duplicate files?"),
+      text: <>{toBin > 0 && <p>{trn(toBin, "{0} file goes to the recycle bin of its shared folder.", "{0} files go to the recycle bin of their shared folder.")}</p>}{paths.length - toBin > 0 && <p><b>{trn(paths.length - toBin, "{0} file has no recycle bin: it is deleted permanently.", "{0} files have no recycle bin: they are deleted permanently.")}</b></p>}<p className="mt-2 text-muted">{tr("At least one copy of each group is always kept.")}</p></>,
       danger: paths.length - toBin > 0, confirm: tr("Delete"),
     });
     if (ok) del.mutate(paths);

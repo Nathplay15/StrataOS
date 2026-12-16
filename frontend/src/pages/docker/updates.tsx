@@ -6,7 +6,7 @@ import { api } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
 import { ago } from "../../lib/format";
 import { Badge, Button } from "../../components/ui";
-import { tr } from "../../lib/i18n";
+import { tr, trn } from "../../lib/i18n";
 
 export type ContainerUpdate = { id: string; name: string; image: string; stack?: string; status: "current" | "available" | "unsupported" | "error"; error?: string };
 export type DockerUpdates = { checked?: string; running: boolean; containers: ContainerUpdate[]; stacks: Record<string, boolean>; available: number };
@@ -33,7 +33,7 @@ export function UpdatesBar() {
     <div className="mb-4 flex flex-wrap items-center gap-2 text-[12.5px] text-muted">
       <span className="mr-auto">
         {data?.checked ? tr("Updates checked {0}", ago(data.checked)) : tr("Updates not checked yet")}
-        {data && data.available > 0 && <> · <b className="text-warn">{tr("{0} update(s) available", data.available)}</b></>}
+        {data && data.available > 0 && <> · <b className="text-warn">{trn(data.available, "{0} update available", "{0} updates available")}</b></>}
       </span>
       <Button size="sm" icon={<RefreshCw size={13} />} loading={check.isPending || data?.running} onClick={() => check.mutate()}>{tr("Check for updates")}</Button>
       {data && data.available > 0 && <Button size="sm" variant="primary" icon={<ArrowUpCircle size={13} />} loading={all.isPending} onClick={() => all.mutate()}>{tr("Update all")}</Button>}

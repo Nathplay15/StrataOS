@@ -3,7 +3,7 @@ import { SetupGuide } from "./SetupGuide";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, Edit3, LogIn, Plus, Trash2 } from "lucide-react";
 import { api } from "../lib/api";
-import { srv, tr } from "../lib/i18n";
+import { srv, tr, trn } from "../lib/i18n";
 import { Badge, Button, Card, Checkbox, ErrorBox, Field, Input, Modal, Notice, Spinner, Switch, useUI } from "./ui";
 import { TLSTrustField } from "./TLSTrust";
 
@@ -108,7 +108,7 @@ export function SignInProviders() {
                 <div key={p.id} className="flex items-center gap-3 px-4 py-2.5">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5 font-medium">{p.name} {!p.enabled && <Badge>{tr("Off")}</Badge>} {p.autoCreate && <Badge tone="accent">{tr("Creates accounts")}</Badge>} {p.trustMfa && <Badge tone="ok">{tr("Trusts its second factor")}</Badge>}</div>
-                    <div className="mono truncate text-muted text-[12px]">{p.issuer} · {tr("{0} account(s)", p.accounts ?? 0)}</div>
+                    <div className="mono truncate text-muted text-[12px]">{p.issuer} · {trn(p.accounts ?? 0, "{0} account", "{0} accounts")}</div>
                   </div>
                   <Button size="sm" variant="ghost" title={tr("Edit")} icon={<Edit3 size={14} />} onClick={() => open(p, false)} />
                   <Button size="sm" variant="ghost" className="text-danger" title={tr("Delete")} icon={<Trash2 size={14} />} onClick={() => remove(p)} />
@@ -130,7 +130,7 @@ export function SignInProviders() {
                 <div className="flex gap-2"><Input value={edit.p.issuer} onChange={(e) => set({ issuer: e.target.value })} /><Button onClick={check}>{tr("Test")}</Button></div>
               </Field>
               <div className="sm:col-span-2"><TLSTrustField address={edit.p.issuer} value={{ tlsCert: edit.p.tlsCert, tlsFingerprint: edit.p.tlsFingerprint }} onChange={(v) => set({ tlsCert: v.tlsCert, tlsFingerprint: v.tlsFingerprint })} allowInsecure={false} note={tr("A self-hosted provider whose certificate comes from a private authority is refused: check its certificate, then trust it for this provider only. Certificate errors can never be ignored for sign-in.")} /></div>
-              {test && <div className="sm:col-span-2">{test.ok ? <Notice>{tr("Provider found: {0} signing key(s).", test.keys ?? 0)}</Notice> : <Notice tone="warn">{srv(test.error)}</Notice>}</div>}
+              {test && <div className="sm:col-span-2">{test.ok ? <Notice>{trn(test.keys ?? 0, "Provider found: {0} signing key.", "Provider found: {0} signing keys.")}</Notice> : <Notice tone="warn">{srv(test.error)}</Notice>}</div>}
               <Field label={tr("Client ID")}><Input value={edit.p.clientId} onChange={(e) => set({ clientId: e.target.value })} /></Field>
               <Field label={tr("Client secret")} hint={edit.p.hasSecret ? tr("Saved; leave blank to keep it, \"-\" to remove it") : tr("Blank for a public client (PKCE only)")}><Input type="password" autoComplete="new-password" value={edit.p.clientSecret ?? ""} onChange={(e) => set({ clientSecret: e.target.value })} /></Field>
               <Field label={tr("Scopes")} hint={tr("Besides openid; default: profile, email")}><Input value={txt.scopes} onChange={(e) => setTxt({ ...txt, scopes: e.target.value })} placeholder="profile, email, groups" /></Field>

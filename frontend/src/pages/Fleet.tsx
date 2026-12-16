@@ -7,7 +7,7 @@ import { ago, bytes, dateTime, pct } from "../lib/format";
 import { Badge, Button, Card, Checkbox, Empty, ErrorBox, Field, IconButton, Input, Modal, Notice, PageHeader, Progress, Select, Spinner, Switch, Tabs, useUI } from "../components/ui";
 import { FleetHealthBoard, type Dashboard } from "./fleet/FleetHealth";
 import { FleetTransfers } from "./fleet/FleetTransfers";
-import { srv, tr } from "../lib/i18n";
+import { srv, tr, trn } from "../lib/i18n";
 
 type Vol = { name: string; total: number; used: number; health: string };
 type Updates = { version: string; installed: string; candidate: string; system: number; rebootRequired: boolean; aptBusy: boolean; checked?: string };
@@ -40,7 +40,7 @@ function UpdateBadges({ u }: { u?: Updates }) {
   return (
     <div className="mt-3 flex flex-wrap items-center gap-1.5">
       {u.candidate && <Badge tone="accent">{tr("StrataOS {0} available", u.candidate)}</Badge>}
-      {u.system > 0 && <Badge>{tr("{0} system update(s)", u.system)}</Badge>}
+      {u.system > 0 && <Badge>{trn(u.system, "{0} system update", "{0} system updates")}</Badge>}
       {u.rebootRequired && <Badge tone="warn">{tr("Restart required")}</Badge>}
       {u.aptBusy && <Badge tone="accent" dot>{tr("Updating")}</Badge>}
       {none && <span className="flex items-center gap-1 text-ok text-[12px]"><CheckCircle2 size={13} />{tr("Up to date")}</span>}
@@ -62,12 +62,12 @@ function NASCard({ r, onRemove, selected, onSelect }: { r: Row; onRemove?: () =>
             <div className="truncate font-semibold">{s?.hostname ?? r.name}{r.id === "local" && <span className="ml-2 text-muted text-[12px] font-normal">{tr("(this NAS)")}</span>}</div>
             <div className="mono truncate text-muted text-[12px]">{r.host || location.host}</div>
           </div>
-          {!r.online ? <Badge tone="danger" dot>{tr("Unreachable")}</Badge> : errors ? <Badge tone="warn" dot>{tr("{0} alert(s)", errors)}</Badge> : <Badge tone="ok" dot>{tr("Healthy")}</Badge>}
+          {!r.online ? <Badge tone="danger" dot>{tr("Unreachable")}</Badge> : errors ? <Badge tone="warn" dot>{trn(errors, "{0} alert", "{0} alerts")}</Badge> : <Badge tone="ok" dot>{tr("Healthy")}</Badge>}
         </div>
         {!r.online && <div className="mt-3 break-words text-danger text-[12.5px]">{r.error}</div>}
         {r.lastSeen && <div className="mt-2 text-muted text-[11.5px]">{tr("Last seen {0}", ago(r.lastSeen))}</div>}
         {s && <>
-          <div className="mt-3 text-muted text-[12px]">StrataOS {s.version} · {tr("running for {0} day(s)", s.uptimeDays)} · {tr("{0}/{1} container(s)", s.containers.running, s.containers.total)}</div>
+          <div className="mt-3 text-muted text-[12px]">StrataOS {s.version} · {trn(s.uptimeDays, "running for {0} day", "running for {0} days")} · {trn(s.containers.total, "{1}/{0} container", "{1}/{0} containers", s.containers.running)}</div>
           <UpdateBadges u={s.updates} />
           {s.ha && <div className="mt-2 text-muted text-[12px]">{s.ha.role === "primary" ? tr("High availability: primary") : tr("High availability: secondary")}</div>}
           {r.id !== "local" && s.access && !s.access.updates && <div className="mt-2 text-muted text-[12px]">{tr("This NAS does not allow the console to install updates: allow it on that NAS (Multi-NAS Console → Authorized access).")}</div>}

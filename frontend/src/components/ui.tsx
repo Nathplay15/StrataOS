@@ -120,9 +120,9 @@ export function Card({ id, title, actions, children, className, pad = true }: { 
   return (
     <section id={id} className={cx("card overflow-hidden scroll-mt-4", className)}>
       {(title || actions) && (
-        <header className="flex items-center justify-between gap-3 border-b border-line px-5 py-3.5">
+        <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-line px-5 py-3.5">
           <h2 className="font-semibold text-[14px]">{title}</h2>
-          {actions && <div className="flex items-center gap-2">{actions}</div>}
+          {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
         </header>
       )}
       <div className={pad ? "p-5" : ""}>{children}</div>

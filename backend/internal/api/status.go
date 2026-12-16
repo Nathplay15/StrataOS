@@ -77,12 +77,12 @@ func backupItems(st *store.State, mounted func(string) bool) []statusItem {
 				continue
 			}
 		}
-		if n := len(b.History); n > 0 && b.History[n-1].Status == "failed" {
+		if len(b.History) > 0 && b.History[0].Status == "failed" { // newest first
 			out = append(out, statusItem{Level: "warning", Key: "The backup “{0}” failed", Args: []string{b.Name}, Action: "/backup", Area: "backup"})
 		}
 	}
 	for _, c := range st.Clouds {
-		if n := len(c.History); c.Enabled && n > 0 && c.History[n-1].Status == "failed" {
+		if c.Enabled && len(c.History) > 0 && c.History[0].Status == "failed" {
 			out = append(out, statusItem{Level: "warning", Key: "The cloud sync “{0}” failed", Args: []string{c.Name}, Action: "/cloudsync", Area: "backup"})
 		}
 	}

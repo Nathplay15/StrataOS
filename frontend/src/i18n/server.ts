@@ -4526,4 +4526,22 @@ export const serverTexts: [string, string][] = [
   // NAS import into a volume (0.18.7)
   ["il n'y a pas encore de volume de stockage : créez-en un dans Stockage avant d'importer des dossiers partagés", "there is no storage volume yet: create one in Storage before importing shared folders"],
   ["choisissez un volume monté pour les dossiers partagés", "choose a mounted volume for the shared folders"],
+  // Storage plan, unified status, backup space (0.19.0)
+  ["tâche de stockage invalide", "invalid storage job"],
+  ["{0} est un disque USB : il est gardé pour les sauvegardes et pas utilisé pour le stockage", "{0} is a USB disk: it is kept for backups and not used for storage"],
+  ["Création du stockage {0} ({1}) sur {2}", "Creating storage {0} ({1}) on {2}"],
+  ["Création du stockage {0}", "Create storage {0}"],
+  ["Échec de la sauvegarde", "Backup failed"],
+  ["La sauvegarde « {0} » a échoué : {1}", "The backup “{0}” failed: {1}"],
+  ["Création de la grappe RAID 5…", "Creating RAID 5 array…"],
+  ["Création du volume…", "Creating volume…"],
+  ["les disques sont en cours de préparation", "the disks are being prepared"],
+  ["Le disque de la sauvegarde « {0} » n'est pas branché", "The disk of the backup “{0}” is not connected"],
+  ["La sauvegarde « {0} » a échoué", "The backup “{0}” failed"],
+  ["La synchronisation cloud « {0} » a échoué", "The cloud sync “{0}” failed"],
+  ["Une mise à jour attend un redémarrage du NAS", "An update waits for a restart of the NAS"],
+  ["La dernière mise à jour automatique a échoué", "The last automatic update failed"],
+  ["Des mises à jour sont prêtes à installer", "Updates are ready to install"],
+  ["Pas assez de place sur la destination : {0} à copier, {1} libres. Choisissez moins de dossiers ou un disque plus grand.", "Not enough space on the destination: {0} to copy, {1} free. Choose fewer folders or a larger disk."],
+  ["{0} à copier, {1} libres sur la destination", "{0} to copy, {1} free on the destination"],
 ];

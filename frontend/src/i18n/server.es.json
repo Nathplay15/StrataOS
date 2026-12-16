@@ -4436,5 +4436,22 @@
  "l'expéditeur du heartbeat ne correspond pas au membre qui l'a envoyé": "el remitente del heartbeat no coincide con el miembro que lo envió",
  "l'expéditeur du réseau partagé ne correspond pas au membre qui l'a envoyé": "el remitente de la red compartida no coincide con el miembro que la envió",
  "choisissez un volume monté pour les dossiers partagés": "elija un volumen montado para las carpetas compartidas",
- "il n'y a pas encore de volume de stockage : créez-en un dans Stockage avant d'importer des dossiers partagés": "todavía no hay ningún volumen de almacenamiento: cree uno en Almacenamiento antes de importar carpetas compartidas"
+ "il n'y a pas encore de volume de stockage : créez-en un dans Stockage avant d'importer des dossiers partagés": "todavía no hay ningún volumen de almacenamiento: cree uno en Almacenamiento antes de importar carpetas compartidas",
+ "tâche de stockage invalide": "tarea de almacenamiento no válida",
+ "{0} est un disque USB : il est gardé pour les sauvegardes et pas utilisé pour le stockage": "{0} es un disco USB: se reserva para las copias de seguridad y no se usa para el almacenamiento",
+ "Création du stockage {0} ({1}) sur {2}": "Creación del almacenamiento {0} ({1}) en {2}",
+ "Création du stockage {0}": "Crear el almacenamiento {0}",
+ "Échec de la sauvegarde": "La copia de seguridad falló",
+ "La sauvegarde « {0} » a échoué : {1}": "La copia de seguridad «{0}» falló: {1}",
+ "Création de la grappe RAID 5…": "Creando el conjunto RAID 5…",
+ "Création du volume…": "Creando el volumen…",
+ "les disques sont en cours de préparation": "los discos se están preparando",
+ "Le disque de la sauvegarde « {0} » n'est pas branché": "El disco de la copia de seguridad «{0}» no está conectado",
+ "La sauvegarde « {0} » a échoué": "La copia de seguridad «{0}» falló",
+ "La synchronisation cloud « {0} » a échoué": "La sincronización en la nube «{0}» falló",
+ "Une mise à jour attend un redémarrage du NAS": "Una actualización espera un reinicio del NAS",
+ "La dernière mise à jour automatique a échoué": "La última actualización automática falló",
+ "Des mises à jour sont prêtes à installer": "Hay actualizaciones listas para instalar",
+ "Pas assez de place sur la destination : {0} à copier, {1} libres. Choisissez moins de dossiers ou un disque plus grand.": "No hay espacio suficiente en el destino: {0} por copiar, {1} libres. Elige menos carpetas o un disco más grande.",
+ "{0} à copier, {1} libres sur la destination": "{0} por copiar, {1} libres en el destino"
 }

@@ -602,6 +602,8 @@ export interface ScheduleRun {
   duration: number;
   status: "success" | "failed" | "stopped";
   message: string;
+  /** The raw technical text behind a plain failure message. */
+  detail?: string;
   manual?: boolean;
 }
 

@@ -4436,5 +4436,22 @@
  "l'expéditeur du heartbeat ne correspond pas au membre qui l'a envoyé": "il mittente dell'heartbeat non corrisponde al membro che l'ha inviato",
  "l'expéditeur du réseau partagé ne correspond pas au membre qui l'a envoyé": "il mittente della rete condivisa non corrisponde al membro che l'ha inviata",
  "choisissez un volume monté pour les dossiers partagés": "scegli un volume montato per le cartelle condivise",
- "il n'y a pas encore de volume de stockage : créez-en un dans Stockage avant d'importer des dossiers partagés": "non c'è ancora nessun volume di archiviazione: creane uno in Archiviazione prima di importare cartelle condivise"
+ "il n'y a pas encore de volume de stockage : créez-en un dans Stockage avant d'importer des dossiers partagés": "non c'è ancora nessun volume di archiviazione: creane uno in Archiviazione prima di importare cartelle condivise",
+ "tâche de stockage invalide": "attività di archiviazione non valida",
+ "{0} est un disque USB : il est gardé pour les sauvegardes et pas utilisé pour le stockage": "{0} è un disco USB: è tenuto per i backup e non usato per l'archiviazione",
+ "Création du stockage {0} ({1}) sur {2}": "Creazione dello spazio di archiviazione {0} ({1}) su {2}",
+ "Création du stockage {0}": "Creare lo spazio di archiviazione {0}",
+ "Échec de la sauvegarde": "Backup non riuscito",
+ "La sauvegarde « {0} » a échoué : {1}": "Il backup «{0}» non è riuscito: {1}",
+ "Création de la grappe RAID 5…": "Creazione dell'array RAID 5…",
+ "Création du volume…": "Creazione del volume…",
+ "les disques sont en cours de préparation": "i dischi sono in preparazione",
+ "Le disque de la sauvegarde « {0} » n'est pas branché": "Il disco del backup «{0}» non è collegato",
+ "La sauvegarde « {0} » a échoué": "Il backup «{0}» non è riuscito",
+ "La synchronisation cloud « {0} » a échoué": "La sincronizzazione cloud «{0}» non è riuscita",
+ "Une mise à jour attend un redémarrage du NAS": "Un aggiornamento attende un riavvio del NAS",
+ "La dernière mise à jour automatique a échoué": "L'ultimo aggiornamento automatico non è riuscito",
+ "Des mises à jour sont prêtes à installer": "Ci sono aggiornamenti pronti da installare",
+ "Pas assez de place sur la destination : {0} à copier, {1} libres. Choisissez moins de dossiers ou un disque plus grand.": "Spazio insufficiente sulla destinazione: {0} da copiare, {1} liberi. Scegli meno cartelle o un disco più grande.",
+ "{0} à copier, {1} libres sur la destination": "{0} da copiare, {1} liberi sulla destinazione"
 }

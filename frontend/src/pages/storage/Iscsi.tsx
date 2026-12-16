@@ -5,7 +5,7 @@ import { api } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
 import { bytes, parseSize } from "../../lib/format";
 import { Badge, Button, Card, Checkbox, Empty, ErrorBox, Field, IconButton, Input, Modal, Notice, PageHeader, Select, Spinner, Switch, useUI } from "../../components/ui";
-import { tr } from "../../lib/i18n";
+import { tr, trn } from "../../lib/i18n";
 
 type Kind = "fileio" | "lvm" | "zvol";
 type Session = { initiator: string; address?: string };
@@ -242,7 +242,7 @@ function CreateTarget({ data, onClose }: { data: Data; onClose: () => void }) {
           <div><span className="text-muted">{tr("Target name (IQN)")}: </span><span className="mono">{iqn || `${data.prefix}:${name}`}</span></div>
           <div><span className="text-muted">{tr("Portal")}: </span><span className="mono">{portalIp || "0.0.0.0"}:{port}</span></div>
           {drafts.map((d, i) => { const r = lunReq(d); return <div key={i}><span className="text-muted">LUN {i}: </span>{kindLabel(r.kind)} <span className="mono">{r.path}</span>{r.create && r.size ? ` · ${bytes(r.size)}` : ""}{r.readOnly ? ` · ${tr("read-only")}` : ""}</div>; })}
-          <div><span className="text-muted">{tr("Access")}: </span>{access.allowAny ? tr("any initiator (unsafe)") : tr("{0} initiator(s)", accessReq(access).initiators.length)}{access.chap ? ` · CHAP${access.mutual ? " " + tr("mutual") : ""}` : ""}</div>
+          <div><span className="text-muted">{tr("Access")}: </span>{access.allowAny ? tr("any initiator (unsafe)") : trn(accessReq(access).initiators.length, "{0} initiator", "{0} initiators")}{access.chap ? ` · CHAP${access.mutual ? " " + tr("mutual") : ""}` : ""}</div>
           {!access.allowAny && !accessReq(access).initiators.length && <Notice tone="warn">{tr("No initiator is allowed yet: nobody will be able to connect.")}</Notice>}
         </div>
       )}
@@ -351,7 +351,7 @@ function TargetCard({ t, enabled }: { t: Target; enabled: boolean }) {
   return (
     <Card title={<span className="flex flex-wrap items-center gap-2">{t.name}
       {enabled && (t.live ? <Badge tone="ok" dot>{tr("active")}</Badge> : <Badge tone="danger" dot>{tr("not running")}</Badge>)}
-      {t.allowAny ? <Badge tone="danger"><ShieldAlert size={11} className="mr-1 inline" />{tr("any initiator")}</Badge> : <Badge><Users size={11} className="mr-1 inline" />{tr("{0} initiator(s)", t.initiators.length)}</Badge>}
+      {t.allowAny ? <Badge tone="danger"><ShieldAlert size={11} className="mr-1 inline" />{tr("any initiator")}</Badge> : <Badge><Users size={11} className="mr-1 inline" />{trn(t.initiators.length, "{0} initiator", "{0} initiators")}</Badge>}
       {t.chap.user && <Badge tone="accent"><KeyRound size={11} className="mr-1 inline" />CHAP{t.chap.mutualUser ? " " + tr("mutual") : ""}</Badge>}
       {t.warning && <Badge tone="danger"><ShieldAlert size={11} className="mr-1 inline" />{tr("CHAP required")}</Badge>}
     </span>} actions={<>
@@ -410,7 +410,7 @@ export default function Iscsi() {
   if (isLoading || !data) return <div>{header}<ErrorBox error={error} /><Spinner /></div>;
   const connected = data.targets.reduce((n, t) => n + t.sessions.length, 0);
   const setEnabled = async (v: boolean) => {
-    if (!v && connected > 0 && !(await confirm({ title: tr("Stop the iSCSI service?"), text: tr("{0} initiator(s) are connected and lose their disks at once.", connected), danger: true }))) return;
+    if (!v && connected > 0 && !(await confirm({ title: tr("Stop the iSCSI service?"), text: trn(connected, "{0} initiator is connected and loses its disks at once.", "{0} initiators are connected and lose their disks at once."), danger: true }))) return;
     toggle.mutate({ enabled: v, force: !v });
   };
   return (

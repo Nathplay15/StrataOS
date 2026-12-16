@@ -385,7 +385,9 @@ type ScheduleRun struct {
 	Duration float64   `json:"duration"` // seconds
 	Status   string    `json:"status"`   // success | failed
 	Message  string    `json:"message"`
-	Manual   bool      `json:"manual,omitempty"`
+	// Detail: the raw technical text behind a plain failure message.
+	Detail string `json:"detail,omitempty"`
+	Manual bool   `json:"manual,omitempty"`
 }
 
 const MaxScheduleHistory = 30

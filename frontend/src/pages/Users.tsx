@@ -3,10 +3,13 @@ import { useQuery } from "@tanstack/react-query";
 import { Edit3, FingerprintPattern, Plus, Shield, ShieldOff, Trash2, UserPlus, Users as UsersIcon } from "lucide-react";
 import { api } from "../lib/api";
 import { useAction } from "../lib/hooks";
-import type { Group, Me, User, UserQuota } from "../lib/types";
+import type { Group, Me, Perm, Share, User, UserQuota } from "../lib/types";
 import { bytes, dateTime } from "../lib/format";
 import { Badge, Button, Card, Checkbox, Empty, ErrorBox, Field, Input, Modal, Notice, PageHeader, Select, Spinner, Switch, Tabs, useUI } from "../components/ui";
-import { tr } from "../lib/i18n";
+import { tr, trn } from "../lib/i18n";
+import { effectivePerm } from "../lib/shares";
+import { PermPicker, whoLabel } from "./Shares";
+import { simpleMode, useUILevel } from "../lib/uilevel";
 import { useIntent } from "../lib/intent";
 import { AdminDevices } from "../components/AdminDevices";
 import { AdvancedOptions } from "../components/AdvancedOptions";
@@ -30,14 +33,28 @@ export function suggestLogin(fullName: string, taken: string[]): string {
   return tries[0] ?? "";
 }
 
-function UserModal({ user, groups, taken, onClose }: { user: User | null; groups: Group[]; taken: string[]; onClose: () => void }) {
+function UserModal({ user, groups, taken, shares, onClose }: { user: User | null; groups: Group[]; taken: string[]; shares: Share[]; onClose: () => void }) {
   const editing = !!user;
+  // The person's own right on each folder (changed here, saved with the account).
+  const [access, setAccess] = useState<Record<string, Perm | undefined>>(() => Object.fromEntries(shares.map((sh) => [sh.name, user ? sh.permissions[user.username] : undefined])));
   const [f, setF] = useState<Form>(user ? { ...user, password: "" } : { username: "", fullName: "", email: "", role: "user", password: "", groups: [], ssh: false, docker: false, disabled: false });
   // The login follows the full name until it is typed by hand.
   const [loginTyped, setLoginTyped] = useState(editing);
   const [lowered, setLowered] = useState(false);
   const loginBad = !editing && !!f.username && !loginOK(f.username);
-  const save = useAction(() => (editing ? api.put(`/api/users/${encodeURIComponent(user!.username)}`, f) : api.post("/api/users", f)), { success: editing ? tr("User updated") : tr("User created"), onDone: onClose });
+  const saveAccess = async () => {
+    for (const sh of shares) {
+      const want = access[sh.name];
+      if (want === sh.permissions[f.username]) continue;
+      const permissions = { ...sh.permissions };
+      if (want) permissions[f.username] = want; else delete permissions[f.username];
+      await api.put(`/api/shares/${encodeURIComponent(sh.name)}`, { ...sh, permissions });
+    }
+  };
+  const save = useAction(async () => {
+    if (editing) await api.put(`/api/users/${encodeURIComponent(user!.username)}`, f); else await api.post("/api/users", f);
+    await saveAccess();
+  }, { success: editing ? tr("User updated") : tr("User created"), onDone: onClose });
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((p) => ({ ...p, [k]: v }));
   return (
     <Modal open onClose={onClose} title={editing ? tr("Edit {0}", user!.username) : tr("New user")} footer={<>
@@ -59,7 +76,7 @@ function UserModal({ user, groups, taken, onClose }: { user: User | null; groups
           </Field>
         </div>
         {f.source ? <Notice>{tr("Directory account: its password and groups are managed in the directory (Active Directory / LDAP).")}</Notice> : <>
-        <Field label={editing ? tr("New password (leave empty to keep unchanged)") : tr("Password")} hint={tr("Used for the web interface, SMB and SSH. 8 characters minimum.")}>
+        <Field label={editing ? tr("New password (leave empty to keep unchanged)") : tr("Password")} hint={tr("Used to sign in and to open the shared folders from a computer. 8 characters minimum.")}>
           <Input type="password" autoComplete="new-password" value={f.password} onChange={(e) => set("password", e.target.value)} />
         </Field>
         {groups.length > 0 && (
@@ -71,6 +88,26 @@ function UserModal({ user, groups, taken, onClose }: { user: User | null; groups
           </div>
         )}
         </>}
+        {shares.length > 0 && (
+          <div>
+            <div className="mb-1 text-[12.5px] font-medium text-muted">{tr("Access to the shared folders")}</div>
+            <div className="divide-y divide-line rounded-xl border border-line">
+              {shares.map((sh) => {
+                const own = access[sh.name];
+                const eff = effectivePerm({ ...sh.permissions, [f.username]: own as Perm }, f.username, f.groups);
+                return (
+                  <div key={sh.name} className="flex flex-wrap items-center gap-2 px-3 py-2 text-[13px]">
+                    <div className="min-w-[120px] flex-1">
+                      <div className="font-medium">{sh.name}</div>
+                      {!own && eff.via && <div className="text-muted text-[11.5px]">{eff.perm === "rw" ? tr("Read and write through {0}", whoLabel(eff.via)) : tr("Read only through {0}", whoLabel(eff.via))}</div>}
+                    </div>
+                    <PermPicker value={own} onChange={(p) => setAccess((a) => ({ ...a, [sh.name]: p }))} />
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
         {editing && (
           <div>
             <div className="mb-2 text-[12.5px] font-medium text-muted">{tr("Disk space quotas")}</div>
@@ -163,10 +200,14 @@ export default function Users({ me }: { me: Me }) {
   const delPasskeys = useAction((n: string) => api.del(`/api/users/${encodeURIComponent(n)}/passkeys`), { success: tr("Passkeys removed") });
   const delGroup = useAction((n: string) => api.del(`/api/groups/${n}`), { success: tr("Group deleted") });
   const userGroups = (groups.data ?? []).filter((g) => !g.system);
+  const shares = useQuery({ queryKey: ["shares"], queryFn: () => api.get<Share[]>("/api/shares") });
+  // Simple mode: who can open which folder; SSH, Docker and SMB badges in advanced mode.
+  const simple = simpleMode(useUILevel(me));
+  const foldersOf = (u: User) => (shares.data ?? []).map((sh) => ({ sh, ...effectivePerm(sh.permissions, u.username, u.groups) })).filter((x) => x.perm !== "none");
 
   return (
     <div>
-      <PageHeader title={tr("Users and groups")} subtitle={tr("NAS accounts (web interface, SMB, NFS, SSH)")} icon={<UsersIcon size={20} />} actions={tab === "devices" ? undefined : tab === "users"
+      <PageHeader title={tr("Users and groups")} subtitle={simple ? tr("The people who use the NAS, and the folders they can open") : tr("NAS accounts (web interface, SMB, NFS, SSH)")} icon={<UsersIcon size={20} />} actions={tab === "devices" ? undefined : tab === "users"
         ? <Button variant="primary" icon={<UserPlus size={15} />} onClick={() => setEditUser(null)}>{tr("New user")}</Button>
         : <Button variant="primary" icon={<Plus size={15} />} onClick={() => setEditGroup(null)}>{tr("New group")}</Button>} />
       <Tabs value={tab} onChange={setTab} tabs={[{ id: "users", label: tr("Users ({0})", users.data?.length ?? 0) }, { id: "groups", label: tr("Groups ({0})", userGroups.length) }, { id: "devices", label: tr("Devices") }]} />
@@ -176,7 +217,7 @@ export default function Users({ me }: { me: Me }) {
           {users.isLoading ? <Spinner /> : (
             <div className="overflow-x-auto">
               <table className="table">
-                <thead><tr><th>{tr("User")}</th><th>{tr("Role")}</th><th>{tr("Groups")}</th><th>{tr("Access")}</th><th>{tr("Created on")}</th><th /></tr></thead>
+                <thead><tr><th>{tr("User")}</th><th>{tr("Role")}</th><th>{tr("Groups")}</th><th>{tr("Folders")}</th>{!simple && <th>{tr("Access")}</th>}{!simple && <th>{tr("Created on")}</th>}<th /></tr></thead>
                 <tbody>
                   {users.data?.map((u) => (
                     <tr key={u.username} className={u.disabled ? "opacity-60" : ""}>
@@ -188,8 +229,9 @@ export default function Users({ me }: { me: Me }) {
                       </td>
                       <td>{u.role === "admin" ? <Badge tone="accent"><Shield size={11} /> {" "}{tr("Admin")}</Badge> : <Badge>{tr("User")}</Badge>}{u.disabled && <span className="ml-1"><Badge tone="danger">{tr("Disabled")}</Badge></span>}</td>
                       <td className="text-[12.5px]">{u.groups.join(", ") || <span className="text-muted">—</span>}</td>
-                      <td className="space-x-1">{u.source && <Badge tone="accent">{u.source === "ad" ? "Active Directory" : "LDAP"}</Badge>}{u.ssh && <Badge>SSH</Badge>}{u.docker && <Badge>{tr("Docker")}</Badge>}<Badge>SMB</Badge>{u.twoFactor && <Badge tone="ok">2FA</Badge>}{!!u.passkeys && <Badge tone="ok">{u.passkeys === 1 ? tr("1 passkey") : tr("{0} passkeys", u.passkeys)}</Badge>}</td>
-                      <td className="text-muted text-[12.5px]">{dateTime(u.createdAt)}</td>
+                      <td className="max-w-[16rem] text-[12.5px]">{(() => { const list = foldersOf(u); return list.length === 0 ? <span className="text-muted">{tr("None")}</span> : <span title={list.map((x) => `${x.sh.name} (${x.perm === "rw" ? tr("read and write") : tr("read only")})`).join(", ")}>{list.slice(0, 3).map((x) => x.sh.name).join(", ")}{list.length > 3 ? " " + trn(list.length - 3, "and {0} more", "and {0} more") : ""}</span>; })()}</td>
+                      {!simple && <td className="space-x-1">{u.source && <Badge tone="accent">{u.source === "ad" ? "Active Directory" : "LDAP"}</Badge>}{u.ssh && <Badge>SSH</Badge>}{u.docker && <Badge>{tr("Docker")}</Badge>}<Badge>SMB</Badge>{u.twoFactor && <Badge tone="ok">2FA</Badge>}{!!u.passkeys && <Badge tone="ok">{trn(u.passkeys, "{0} passkey", "{0} passkeys")}</Badge>}</td>}
+                      {!simple && <td className="text-muted text-[12.5px]">{dateTime(u.createdAt)}</td>}
                       <td className="text-right whitespace-nowrap">
                         <Button size="sm" variant="ghost" icon={<Edit3 size={14} />} onClick={() => setEditUser(u)} />
                         {u.twoFactor && u.username !== me.username && <Button size="sm" variant="ghost" title={tr("Reset two-factor authentication")} icon={<ShieldOff size={14} />} onClick={async () => { if (await confirm({ title: tr("Reset two-factor authentication for {0}?", u.username), text: tr("Use if the user has lost their phone and backup codes. They will be able to sign in with their password alone and then set it up again."), danger: true })) reset2fa.mutate(u.username); }} />}
@@ -225,7 +267,7 @@ export default function Users({ me }: { me: Me }) {
           )}
         </Card>
       )}
-      {editUser !== undefined && <UserModal user={editUser} groups={userGroups} taken={(users.data ?? []).map((u) => u.username)} onClose={() => setEditUser(undefined)} />}
+      {editUser !== undefined && <UserModal user={editUser} groups={userGroups} shares={shares.data ?? []} taken={(users.data ?? []).map((u) => u.username)} onClose={() => setEditUser(undefined)} />}
       {editGroup !== undefined && <GroupModal group={editGroup} users={users.data ?? []} onClose={() => setEditGroup(undefined)} />}
     </div>
   );

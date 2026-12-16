@@ -5,7 +5,7 @@ import { api } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
 import { ago, bytes, cx, dateTime } from "../../lib/format";
 import { Badge, Button, Card, Checkbox, Empty, ErrorBox, Field, IconButton, Input, Modal, Notice, Select, Spinner, Switch, useUI } from "../../components/ui";
-import { tr, srv } from "../../lib/i18n";
+import { tr, srv, trn } from "../../lib/i18n";
 import { StorageSelect } from "../vms/panels";
 import { FolderPicker } from "../../components/FolderPicker";
 import { StopJobButton } from "../../components/StopJob";
@@ -277,7 +277,7 @@ export function DatastoresCard({ volumes }: { volumes: { path: string; label: st
               {!last ? <AlertTriangle size={15} className="mt-0.5 shrink-0 text-warn" /> : last.status === "success" ? <ShieldCheck size={15} className="mt-0.5 shrink-0 text-ok" /> : <XCircle size={15} className="mt-0.5 shrink-0" />}
               <button className="min-w-0 flex-1 text-left" onClick={() => setHist(d)}>
                 {!last ? tr("Never checked") : last.status === "success" ? tr("Checked {0}: no errors", ago(last.started)) : tr("Check failed {0}: {1}", ago(last.started), srv(last.message))}
-                {last && last.status !== "success" && !!last.affected?.length && <span> · {tr("{0} snapshot(s) affected", last.affected.length)}</span>}
+                {last && last.status !== "success" && !!last.affected?.length && <span> · {trn(last.affected.length, "{0} version affected", "{0} versions affected")}</span>}
                 <span className="block text-muted text-[11.5px]">{d.lastVerified ? tr("Last verified {0}", dateTime(d.lastVerified)) : ""}{d.verify.off ? ` ${tr("Scheduled checks are off.")}` : d.nextVerify ? ` · ${tr("next check {0}", dateTime(d.nextVerify))} (${tr("1/{0} of the data", d.subsets ?? 4)})` : ""}</span>
               </button>
             </div>

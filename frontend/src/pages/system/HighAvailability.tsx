@@ -5,7 +5,7 @@ import { api } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
 import { ago, dateTime } from "../../lib/format";
 import { Badge, Button, Card, ErrorBox, Field, Input, Notice, Modal, PageHeader, Select, Spinner, Switch, useUI } from "../../components/ui";
-import { srv, tr } from "../../lib/i18n";
+import { srv, tr, trn } from "../../lib/i18n";
 
 type Config = { continuous?: boolean; maintenance?: boolean; autoReturn?: boolean; role: "" | "primary" | "secondary"; peerHost: string; peerName: string; vip: string; interface: string; vrid: number; interval: number; lastSync: string; lastResult: string; pairedAt: string };
 type Sec = { host: string; name: string; priority: number; pathMap?: Record<string, string>; lastSync: string; lastResult: string; state: string };
@@ -118,7 +118,7 @@ export default function HighAvailability() {
                   <div className="text-muted text-[12px]">{tr("Continuous replication")}</div>
                   {!data.continuous.active ? <div className="text-muted">{tr("Paused (this NAS is not serving the shared address)")}</div>
                     : data.continuous.error ? <div className="text-danger">{srv(data.continuous.error)}</div>
-                    : data.continuous.pending > 0 ? <div>{tr("{0} folder(s) being copied", data.continuous.pending)}</div>
+                    : data.continuous.pending > 0 ? <div>{trn(data.continuous.pending, "{0} folder being copied", "{0} folders being copied")}</div>
                     : <div className="text-ok">{tr("Up to date")}{data.continuous.last && !data.continuous.last.startsWith("0001") ? ` · ${tr("last copy {0}", ago(data.continuous.last))}` : ""}</div>}
                   {data.continuous.watchLimit && <div className="text-warn text-[12px]">{tr("Too many folders to watch: some are only copied by the full replication.")}</div>}
                 </div>

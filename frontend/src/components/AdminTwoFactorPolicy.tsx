@@ -6,7 +6,7 @@ import type { Me } from "../lib/types";
 import { useAction } from "../lib/hooks";
 import { dateTime } from "../lib/format";
 import { openAccountDialog } from "../lib/intent";
-import { tr } from "../lib/i18n";
+import { tr, trn } from "../lib/i18n";
 import { Badge, Button, Card, ErrorBox, Field, Notice, Select, Spinner, Switch } from "./ui";
 
 type Admin = { username: string; totp: boolean; passkeys: number; securityKeys: number; deadline?: string; postponedUntil?: string; enforced: boolean };
@@ -70,8 +70,8 @@ export function AdminTwoFactorPolicy() {
                     <td>
                       <div className="flex flex-wrap gap-1">
                         {a.totp && <Badge tone="ok">{tr("Authenticator app")}</Badge>}
-                        {a.passkeys > 0 && <Badge tone="ok">{tr("{0} passkey(s)", a.passkeys)}</Badge>}
-                        {a.securityKeys > 0 && <Badge tone="ok">{tr("{0} security key(s)", a.securityKeys)}</Badge>}
+                        {a.passkeys > 0 && <Badge tone="ok">{trn(a.passkeys, "{0} passkey", "{0} passkeys")}</Badge>}
+                        {a.securityKeys > 0 && <Badge tone="ok">{trn(a.securityKeys, "{0} security key", "{0} security keys")}</Badge>}
                         {!a.totp && !a.passkeys && !a.securityKeys && <Badge tone={a.enforced ? "danger" : "warn"}>{tr("None")}</Badge>}
                       </div>
                     </td>

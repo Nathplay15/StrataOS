@@ -11,6 +11,7 @@ import (
 
 	"strataos/internal/backup"
 	"strataos/internal/jobs"
+	"strataos/internal/plainerr"
 	"strataos/internal/scheduler"
 	"strataos/internal/storage"
 	"strataos/internal/storagetools"
@@ -111,6 +112,10 @@ func (s *Server) runBackup(id, user string, manual bool) (jobs.Snapshot, error) 
 			}
 		} else if err != nil {
 			run.Status, run.Message = "failed", err.Error()
+			// One plain sentence; the raw rsync/ssh output behind "Technical details".
+			if pe := plainerr.Of(err); pe != nil {
+				run.Message, run.Detail = pe.Msg, pe.Detail
+			}
 		} else {
 			j.Logf("%s", msg)
 		}

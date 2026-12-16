@@ -94,7 +94,7 @@ export default function Updates() {
       <ErrorBox error={error} />
       <Card pad={false} title={data ? trn(data.length, "{0} update available{1}", "{0} updates available{1}", security ? tr(" including {0} security", security) : "") : undefined} actions={<>
         <Button size="sm" icon={<RefreshCcw size={14} />} loading={refresh.isPending} onClick={() => refresh.mutate()}>{tr("Search")}</Button>
-        <Button size="sm" variant="primary" disabled={!data?.length} loading={upgrade.isPending} onClick={async () => { if (await confirm({ title: tr("Install updates?"), text: tr("{0} package(s) will be updated. Some services may restart.", data?.length) })) upgrade.mutate(); }}>{tr("Update all")}</Button>
+        <Button size="sm" variant="primary" disabled={!data?.length} loading={upgrade.isPending} onClick={async () => { if (await confirm({ title: tr("Install updates?"), text: trn(data?.length ?? 0, "{0} package will be updated. Some services may restart.", "{0} packages will be updated. Some services may restart.") })) upgrade.mutate(); }}>{tr("Update all")}</Button>
       </>}>
         {isLoading ? <Spinner /> : !data?.length ? <Empty icon={<CheckCircle2 />} title={tr("The system is up to date")} text={tr("Click \"Search\" to refresh the package list.")} /> : (
           <div className="overflow-x-auto">
@@ -264,7 +264,7 @@ function AutoUpdatesCard() {
     if (r.status === "running") return tr("In progress");
     if (r.status === "skipped") return tr("Skipped: a task was running ({0})", r.message ?? "");
     if (r.status === "failed") return tr("Failed: {0}", r.message ?? "");
-    if (r.dryRun) return tr("Simulation: {0} package(s) would be updated", n);
+    if (r.dryRun) return trn(n, "Simulation: {0} package would be updated", "Simulation: {0} packages would be updated");
     return n ? trn(n, "{0} package updated", "{0} packages updated") : tr("Nothing to install");
   };
   return (

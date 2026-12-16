@@ -7,7 +7,7 @@ import { useJobs } from "../../lib/jobs";
 import type { Job } from "../../lib/types";
 import { bytes, cx, dateTime, num } from "../../lib/format";
 import { Badge, Button, Card, ErrorBox, Field, Input, Modal, Notice, Progress, Spinner, useUI } from "../../components/ui";
-import { tr, srv } from "../../lib/i18n";
+import { tr, srv, trn } from "../../lib/i18n";
 
 // System disk (Storage → Disks): where the system lives — its own disk,
 // mirrored on a second disk, or on the data disks (each keeping a data
@@ -181,7 +181,7 @@ function OpPanel({ op }: { op: Op }) {
       {op.error && <p className="mt-2 text-danger text-[13px]">{srv(op.error)}</p>}
       {!!op.unreadableCount && (
         <Notice tone="warn">
-          {tr("{0} file(s) could not be read on the old disk and are missing from the copy:", op.unreadableCount)}
+          {trn(op.unreadableCount, "{0} file could not be read on the old disk and is missing from the copy:", "{0} files could not be read on the old disk and are missing from the copy:")}
           <div className="mono mt-1 max-h-32 overflow-auto text-[12px]">{op.unreadable?.map((f) => <div key={f}>{f}</div>)}</div>
         </Notice>
       )}

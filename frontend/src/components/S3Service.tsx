@@ -5,7 +5,7 @@ import { api } from "../lib/api";
 import { useAction } from "../lib/hooks";
 import { dateTime } from "../lib/format";
 import { openAccountDialog } from "../lib/intent";
-import { srv, tr } from "../lib/i18n";
+import { srv, tr, trn } from "../lib/i18n";
 import { Badge, Button, Card, ErrorBox, Field, Input, Modal, Notice, Select, Spinner, Switch } from "./ui";
 
 type Protection = { versioning?: "" | "enabled" | "suspended"; lock?: boolean; lockMode?: "" | "GOVERNANCE" | "COMPLIANCE"; lockDays?: number };
@@ -63,7 +63,7 @@ export function S3Service() {
                     <div key={b.share} className="flex flex-wrap items-center gap-2">
                       <Input className="mono max-w-60" value={b.name} onChange={(e) => setF({ ...f, buckets: f.buckets.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)) })} />
                       <span className="text-muted text-[13px]">→ {b.share}</span>
-                      {live && <Badge>{tr("{0} key(s) with access", live.keys)}</Badge>}
+                      {live && <Badge>{trn(live.keys, "{0} key with access", "{0} keys with access")}</Badge>}
                       {live?.readOnly && <Badge tone="warn">{tr("Read-only (quota)")}</Badge>}
                       {live?.issue && <Badge tone="danger">{srv(live.issue)}</Badge>}
                       {b.versioning === "enabled" && <Badge tone="ok">{tr("Versioning")}</Badge>}

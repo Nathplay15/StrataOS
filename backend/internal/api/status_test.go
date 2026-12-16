@@ -10,7 +10,7 @@ import (
 func TestHomeStatusParts(t *testing.T) {
 	st := &store.State{
 		Backups: []*store.BackupTask{
-			{Name: "Photos → office NAS", Enabled: true, History: []store.ScheduleRun{{Status: "success"}, {Status: "failed"}}},
+			{Name: "Photos → office NAS", Enabled: true, History: []store.ScheduleRun{{Status: "failed"}, {Status: "success"}}},
 			{Name: "USB", Enabled: true, DestType: "local", Cron: "0 1 * * *", DestPath: "/srv/strata/usb-sandisk/NAS backup", History: []store.ScheduleRun{{Status: "success", Started: time.Unix(100, 0)}}},
 			{Name: "off", Enabled: false, History: []store.ScheduleRun{{Status: "failed"}}},
 			{Name: "ok", Enabled: true, History: []store.ScheduleRun{{Status: "success", Started: time.Unix(200, 0)}}},

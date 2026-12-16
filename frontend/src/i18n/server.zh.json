@@ -4436,5 +4436,22 @@
  "l'expéditeur du heartbeat ne correspond pas au membre qui l'a envoyé": "心跳的发送方与发送它的成员不匹配",
  "l'expéditeur du réseau partagé ne correspond pas au membre qui l'a envoyé": "共享网络的发送方与发送它的成员不匹配",
  "choisissez un volume monté pour les dossiers partagés": "请为共享文件夹选择一个已挂载的卷",
- "il n'y a pas encore de volume de stockage : créez-en un dans Stockage avant d'importer des dossiers partagés": "还没有存储卷：请先在“存储”中创建一个，再导入共享文件夹"
+ "il n'y a pas encore de volume de stockage : créez-en un dans Stockage avant d'importer des dossiers partagés": "还没有存储卷：请先在“存储”中创建一个，再导入共享文件夹",
+ "tâche de stockage invalide": "无效的存储任务",
+ "{0} est un disque USB : il est gardé pour les sauvegardes et pas utilisé pour le stockage": "{0} 是 USB 磁盘：保留用于备份，不用于存储",
+ "Création du stockage {0} ({1}) sur {2}": "正在 {2} 上创建存储 {0}（{1}）",
+ "Création du stockage {0}": "创建存储 {0}",
+ "Échec de la sauvegarde": "备份失败",
+ "La sauvegarde « {0} » a échoué : {1}": "备份“{0}”失败：{1}",
+ "Création de la grappe RAID 5…": "正在创建 RAID 5 阵列…",
+ "Création du volume…": "正在创建卷…",
+ "les disques sont en cours de préparation": "正在准备磁盘",
+ "Le disque de la sauvegarde « {0} » n'est pas branché": "备份“{0}”的磁盘未连接",
+ "La sauvegarde « {0} » a échoué": "备份“{0}”失败",
+ "La synchronisation cloud « {0} » a échoué": "云同步“{0}”失败",
+ "Une mise à jour attend un redémarrage du NAS": "有更新正在等待 NAS 重启",
+ "La dernière mise à jour automatique a échoué": "上次自动更新失败",
+ "Des mises à jour sont prêtes à installer": "有更新可以安装",
+ "Pas assez de place sur la destination : {0} à copier, {1} libres. Choisissez moins de dossiers ou un disque plus grand.": "目标空间不足：需要复制 {0}，剩余 {1}。请选择更少的文件夹或更大的磁盘。",
+ "{0} à copier, {1} libres sur la destination": "需要复制 {0}，目标剩余 {1}"
 }

@@ -4436,5 +4436,22 @@
  "l'expéditeur du heartbeat ne correspond pas au membre qui l'a envoyé": "der Absender des Heartbeats entspricht nicht dem Mitglied, das ihn gesendet hat",
  "l'expéditeur du réseau partagé ne correspond pas au membre qui l'a envoyé": "der Absender des gemeinsam genutzten Netzwerks entspricht nicht dem Mitglied, das es gesendet hat",
  "choisissez un volume monté pour les dossiers partagés": "wählen Sie ein eingebundenes Volume für die freigegebenen Ordner",
- "il n'y a pas encore de volume de stockage : créez-en un dans Stockage avant d'importer des dossiers partagés": "es gibt noch kein Speicher-Volume: Legen Sie eines unter Speicher an, bevor Sie freigegebene Ordner importieren"
+ "il n'y a pas encore de volume de stockage : créez-en un dans Stockage avant d'importer des dossiers partagés": "es gibt noch kein Speicher-Volume: Legen Sie eines unter Speicher an, bevor Sie freigegebene Ordner importieren",
+ "tâche de stockage invalide": "ungültiger Speicherauftrag",
+ "{0} est un disque USB : il est gardé pour les sauvegardes et pas utilisé pour le stockage": "{0} ist eine USB-Festplatte: Sie bleibt für Sicherungen reserviert und wird nicht für den Speicher verwendet",
+ "Création du stockage {0} ({1}) sur {2}": "Speicher {0} ({1}) wird auf {2} erstellt",
+ "Création du stockage {0}": "Speicher {0} erstellen",
+ "Échec de la sauvegarde": "Sicherung fehlgeschlagen",
+ "La sauvegarde « {0} » a échoué : {1}": "Die Sicherung „{0}“ ist fehlgeschlagen: {1}",
+ "Création de la grappe RAID 5…": "RAID-5-Array wird erstellt…",
+ "Création du volume…": "Volume wird erstellt…",
+ "les disques sont en cours de préparation": "die Festplatten werden vorbereitet",
+ "Le disque de la sauvegarde « {0} » n'est pas branché": "Die Festplatte der Sicherung „{0}“ ist nicht angeschlossen",
+ "La sauvegarde « {0} » a échoué": "Die Sicherung „{0}“ ist fehlgeschlagen",
+ "La synchronisation cloud « {0} » a échoué": "Die Cloud-Synchronisierung „{0}“ ist fehlgeschlagen",
+ "Une mise à jour attend un redémarrage du NAS": "Ein Update wartet auf einen Neustart des NAS",
+ "La dernière mise à jour automatique a échoué": "Das letzte automatische Update ist fehlgeschlagen",
+ "Des mises à jour sont prêtes à installer": "Updates sind bereit zur Installation",
+ "Pas assez de place sur la destination : {0} à copier, {1} libres. Choisissez moins de dossiers ou un disque plus grand.": "Nicht genug Platz am Ziel: {0} zu kopieren, {1} frei. Wählen Sie weniger Ordner oder eine größere Festplatte.",
+ "{0} à copier, {1} libres sur la destination": "{0} zu kopieren, {1} frei am Ziel"
 }

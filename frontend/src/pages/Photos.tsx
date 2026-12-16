@@ -145,7 +145,7 @@ function AddToAlbum({ items, onClose }: { items: string[]; onClose: () => void }
   const albums = useQuery({ queryKey: ["albums"], queryFn: () => api.get<Album[]>("/api/photos/albums") });
   const [target, setTarget] = useState<string>("new");
   const [name, setName] = useState("");
-  const save = useAction(() => (target === "new" ? api.post("/api/photos/albums", { name, items }) : api.put(`/api/photos/albums/${target}`, { add: items })), { success: tr("{0} photo(s) added to the album", items.length), onDone: onClose });
+  const save = useAction(() => (target === "new" ? api.post("/api/photos/albums", { name, items }) : api.put(`/api/photos/albums/${target}`, { add: items })), { success: trn(items.length, "{0} photo added to the album", "{0} photos added to the album"), onDone: onClose });
   return (
     <Modal open onClose={onClose} title={tr("Add to album")} footer={<><Button onClick={onClose}>{tr("Cancel")}</Button><Button variant="primary" loading={save.isPending} disabled={target === "new" && !name.trim()} onClick={() => save.mutate()}>{tr("Add")}</Button></>}>
       <div className="space-y-2">
@@ -215,7 +215,7 @@ function DuplicatesView() {
           <div className="flex-1" />
           {selected.length > 0 && <span>{tr("{0} selected", selected.length)}</span>}
           <Button size="sm" variant="ghost" onClick={() => setSelected(groups.flatMap((g) => g.slice(1).map((i) => i.path)))}>{tr("Select the older copies")}</Button>
-          <Button size="sm" variant="danger" icon={<Trash2 size={14} />} disabled={!selected.length} loading={trash.isPending} onClick={async () => { if (await confirm({ title: tr("Move to the trash?"), text: tr("{0} photo(s) will be moved to the trash of their share.", selected.length), danger: true })) trash.mutate(selected); }}>{tr("Move to the trash")}</Button>
+          <Button size="sm" variant="danger" icon={<Trash2 size={14} />} disabled={!selected.length} loading={trash.isPending} onClick={async () => { if (await confirm({ title: tr("Move to the trash?"), text: trn(selected.length, "{0} photo will be moved to the trash of its share.", "{0} photos will be moved to the trash of their share."), danger: true })) trash.mutate(selected); }}>{tr("Move to the trash")}</Button>
         </div>
       )}
       {groups.length === 0 && (

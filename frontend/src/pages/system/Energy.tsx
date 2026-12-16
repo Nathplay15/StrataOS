@@ -6,7 +6,7 @@ import { useAction } from "../../lib/hooks";
 import { bytes, dateTime } from "../../lib/format";
 import { AreaChart } from "../../components/charts";
 import { Badge, Button, Card, ErrorBox, Field, Input, Notice, PageHeader, Select, Spinner, Switch } from "../../components/ui";
-import { locale, tr } from "../../lib/i18n";
+import { locale, tr, trn } from "../../lib/i18n";
 
 type Schedule = { enabled: boolean; days: number[]; shutdown: string; wake: string };
 type Device = { name: string; mac: string };
@@ -75,7 +75,7 @@ export default function Energy() {
             <Field label={tr("Spin down inactive hard disks after")} hint={tr("SSDs and USB disks are not affected. A disk wakes up within a few seconds on first access.")}>
               <Select value={c.spindownMin} onChange={(e) => setC({ ...c, spindownMin: +e.target.value })}>
                 <option value={0}>{tr("Never")}</option>
-                {[10, 20, 30, 60, 120, 240].map((m) => <option key={m} value={m}>{m < 60 ? tr("{0} minutes", m) : tr("{0} hour(s)", m / 60)}</option>)}
+                {[10, 20, 30, 60, 120, 240].map((m) => <option key={m} value={m}>{m < 60 ? tr("{0} minutes", m) : trn(m / 60, "{0} hour", "{0} hours")}</option>)}
               </Select>
             </Field>
             {data.disks.length === 0 ? <div className="text-muted text-[13px]">{tr("No spinning hard disk detected.")}</div> : (
@@ -160,7 +160,7 @@ export default function Energy() {
               <Switch checked={!!guard.users} onChange={(v) => setGuard({ users: v })} label={tr("Also wait while someone uses the NAS")} hint={tr("Files open over SMB, a shell session or a video being played.")} />
               <div className="grid gap-4 sm:grid-cols-3">
                 <Field label={tr("Check again every")}><Select value={guard.retryMin || 10} onChange={(e) => setGuard({ retryMin: +e.target.value })}>{[5, 10, 15, 30].map((m) => <option key={m} value={m}>{tr("{0} minutes", m)}</option>)}</Select></Field>
-                <Field label={tr("Give up after")}><Select value={guard.maxMin || 120} onChange={(e) => setGuard({ maxMin: +e.target.value })}>{[30, 60, 120, 240, 480].map((m) => <option key={m} value={m}>{m < 60 ? tr("{0} minutes", m) : tr("{0} hour(s)", m / 60)}</option>)}</Select></Field>
+                <Field label={tr("Give up after")}><Select value={guard.maxMin || 120} onChange={(e) => setGuard({ maxMin: +e.target.value })}>{[30, 60, 120, 240, 480].map((m) => <option key={m} value={m}>{m < 60 ? tr("{0} minutes", m) : trn(m / 60, "{0} hour", "{0} hours")}</option>)}</Select></Field>
                 <Field label={tr("Warn users")}><Select value={guard.warnMin || 10} onChange={(e) => setGuard({ warnMin: +e.target.value })}><option value={-1}>{tr("Never")}</option>{[5, 10, 15, 30].map((m) => <option key={m} value={m}>{tr("{0} minutes before", m)}</option>)}</Select></Field>
               </div>
             </div>}

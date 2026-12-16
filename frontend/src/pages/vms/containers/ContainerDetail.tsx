@@ -7,7 +7,7 @@ import { bytes, dateTime, rate } from "../../../lib/format";
 import { Badge, Button, Card, Empty, ErrorBox, Field, IconButton, Input, Modal, Notice, Select, Spinner, Switch, Tabs, useUI } from "../../../components/ui";
 import { AreaChart } from "../../../components/charts";
 import { Terminal } from "../../../components/Terminal";
-import { tr } from "../../../lib/i18n";
+import { tr, trn } from "../../../lib/i18n";
 import { StorageSelect } from "../panels";
 import { GuestFirewall } from "../../system/firewall/GuestFirewall";
 import type { Container, LXCArchive, LXCMount, LXCSettings, LXCSnapshot, LXCStats } from "./types";
@@ -107,7 +107,7 @@ function Summary({ c }: { c: Container }) {
         <Row k={tr("Features")}>{[c.features.nesting && tr("nesting"), c.features.keyctl && "keyctl", c.features.fuse && "FUSE", c.features.tun && "TUN"].filter(Boolean).join(", ") || "—"}</Row>
       </Card>
       <Card title={tr("Resources")}>
-        <Row k={tr("CPU")}>{c.cpus ? tr("{0} core(s)", c.cpus) : tr("No limit")}</Row>
+        <Row k={tr("CPU")}>{c.cpus ? trn(c.cpus, "{0} core", "{0} cores") : tr("No limit")}</Row>
         <Row k={tr("Memory")}>{memLabel(c.memoryMb)}{c.memoryMb ? ` · ${tr("swap {0}", memLabel(c.swapMb) )}` : ""}</Row>
         <Row k={tr("Storage")}>{backendLabel[c.storage.backend]}{c.storage.sizeGb ? ` · ${tr("{0} GB", c.storage.sizeGb)}` : ""}<div className="text-muted mono text-[11.5px]">{c.storage.base}</div></Row>
         <Row k={tr("Network")}>{c.network.mode === "nat" ? tr("NAT") : c.network.mode === "bridge" ? tr("Bridge {0}", c.network.bridge ?? "") : tr("No network")}{c.network.mode !== "none" && <span className="mono text-muted"> · {c.network.mac}</span>}</Row>

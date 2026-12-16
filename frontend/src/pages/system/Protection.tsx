@@ -6,7 +6,7 @@ import { useAction } from "../../lib/hooks";
 import { ago, cx } from "../../lib/format";
 import type { BackupTask } from "../../lib/types";
 import { Badge, Button, Card, Modal, Notice, Switch } from "../../components/ui";
-import { tr, srv } from "../../lib/i18n";
+import { tr, srv, trn } from "../../lib/i18n";
 
 type Copy = { id: string; name: string; kind: string; media: "nas" | "usb" | "remote" | "cloud"; offsite: boolean; healthy: boolean; lastOk?: string; why?: string };
 type RestoreTest = { time: string; status: "success" | "failed"; files: number; verified: number; bytes: number; message: string };
@@ -27,7 +27,7 @@ export function RestoreTestBadge({ t }: { t?: RestoreTest }) {
   return (
     <div className={cx("mt-2 flex items-start gap-2 rounded-lg px-3 py-1.5 text-[12px]", t.status === "success" ? "bg-ok/10" : "bg-danger/10 text-danger")} title={srv(t.message)}>
       <FlaskConical size={14} className="mt-0.5 shrink-0" />
-      <span className="min-w-0 break-words">{t.status === "success" ? tr("Restore test passed {0}: {1} file(s), {2} checked against the original", ago(t.time), t.files, t.verified) : tr("Restore test failed {0}: {1}", ago(t.time), srv(t.message))}</span>
+      <span className="min-w-0 break-words">{t.status === "success" ? trn(t.files, "Restore test passed {1}: {0} file, {2} checked against the original", "Restore test passed {1}: {0} files, {2} checked against the original", ago(t.time), t.verified) : tr("Restore test failed {0}: {1}", ago(t.time), srv(t.message))}</span>
     </div>
   );
 }

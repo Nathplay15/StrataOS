@@ -5,7 +5,7 @@ import { api, q } from "../lib/api";
 import { useAction } from "../lib/hooks";
 import { bytes, dateTime } from "../lib/format";
 import { Button, Checkbox, Empty, ErrorBox, Field, Modal, Notice, Select, Spinner, useUI } from "./ui";
-import { tr } from "../lib/i18n";
+import { tr, trn } from "../lib/i18n";
 
 type SnapPoint = { snapshot: string; time: string };
 type SnapEntry = { name: string; dir: boolean; size?: number; modTime: string };
@@ -54,7 +54,7 @@ export function SnapshotsBrowser({ path, name, onClose }: { path: string; name: 
     <Modal open onClose={onClose} wide title={<span className="flex items-center gap-2"><History size={17} />{tr("Previous versions of {0}", name)}</span>}
       footer={<>
         <Button onClick={onClose}>{tr("Close")}</Button>
-        <Button variant="primary" icon={<RotateCcw size={14} />} disabled={!sel.length || !writable || !exists} loading={restore.isPending} onClick={() => doRestore(sel, false)}>{sel.length ? tr("Restore {0} item(s)", sel.length) : tr("Restore")}</Button>
+        <Button variant="primary" icon={<RotateCcw size={14} />} disabled={!sel.length || !writable || !exists} loading={restore.isPending} onClick={() => doRestore(sel, false)}>{sel.length ? trn(sel.length, "Restore {0} item", "Restore {0} items") : tr("Restore")}</Button>
       </>}>
       <ErrorBox error={restore.error} />
       {result && result.skipped.length > 0 && <div className="mb-3"><Notice tone="warn">{tr("Skipped: {0}", result.skipped.join(", "))}</Notice></div>}

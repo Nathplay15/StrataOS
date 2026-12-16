@@ -4436,5 +4436,22 @@
  "l'expéditeur du heartbeat ne correspond pas au membre qui l'a envoyé": "de afzender van de heartbeat komt niet overeen met het lid dat deze heeft gestuurd",
  "l'expéditeur du réseau partagé ne correspond pas au membre qui l'a envoyé": "de afzender van het gedeelde netwerk komt niet overeen met het lid dat het heeft gestuurd",
  "choisissez un volume monté pour les dossiers partagés": "kies een gekoppeld volume voor de gedeelde mappen",
- "il n'y a pas encore de volume de stockage : créez-en un dans Stockage avant d'importer des dossiers partagés": "er is nog geen opslagvolume: maak er een aan in Opslag voordat u gedeelde mappen importeert"
+ "il n'y a pas encore de volume de stockage : créez-en un dans Stockage avant d'importer des dossiers partagés": "er is nog geen opslagvolume: maak er een aan in Opslag voordat u gedeelde mappen importeert",
+ "tâche de stockage invalide": "ongeldige opslagtaak",
+ "{0} est un disque USB : il est gardé pour les sauvegardes et pas utilisé pour le stockage": "{0} is een USB-schijf: die wordt bewaard voor back-ups en niet gebruikt voor opslag",
+ "Création du stockage {0} ({1}) sur {2}": "Opslag {0} ({1}) wordt gemaakt op {2}",
+ "Création du stockage {0}": "Opslag {0} maken",
+ "Échec de la sauvegarde": "Back-up mislukt",
+ "La sauvegarde « {0} » a échoué : {1}": "De back-up „{0}” is mislukt: {1}",
+ "Création de la grappe RAID 5…": "RAID 5-array wordt gemaakt…",
+ "Création du volume…": "Volume wordt gemaakt…",
+ "les disques sont en cours de préparation": "de schijven worden voorbereid",
+ "Le disque de la sauvegarde « {0} » n'est pas branché": "De schijf van de back-up „{0}” is niet aangesloten",
+ "La sauvegarde « {0} » a échoué": "De back-up „{0}” is mislukt",
+ "La synchronisation cloud « {0} » a échoué": "De cloudsynchronisatie „{0}” is mislukt",
+ "Une mise à jour attend un redémarrage du NAS": "Een update wacht op een herstart van de NAS",
+ "La dernière mise à jour automatique a échoué": "De laatste automatische update is mislukt",
+ "Des mises à jour sont prêtes à installer": "Er staan updates klaar om te installeren",
+ "Pas assez de place sur la destination : {0} à copier, {1} libres. Choisissez moins de dossiers ou un disque plus grand.": "Niet genoeg ruimte op de bestemming: {0} te kopiëren, {1} vrij. Kies minder mappen of een grotere schijf.",
+ "{0} à copier, {1} libres sur la destination": "{0} te kopiëren, {1} vrij op de bestemming"
 }

@@ -6,7 +6,7 @@ import { useAction } from "../../lib/hooks";
 import type { Schedule, ScheduleTarget } from "../../lib/types";
 import { ago, bytes, cx, dateTime } from "../../lib/format";
 import { Badge, Button, Card, Checkbox, Empty, ErrorBox, Field, IconButton, Input, Modal, Notice, PageHeader, Select, Spinner, Switch, useUI } from "../../components/ui";
-import { locale, tr, srv } from "../../lib/i18n";
+import { locale, tr, srv, trn } from "../../lib/i18n";
 import { RestoreWizard } from "../../components/RestoreWizard";
 
 type ShareTarget = { share: string; kind: Schedule["targetKind"]; value: string; subvolume?: string; whole?: boolean };
@@ -379,7 +379,7 @@ function SnapshotsModal({ s, onClose, onRestore }: { s: Schedule; onClose: () =>
               </div>
             ))}
           </div>
-          <p className="mt-3 text-[12px] text-muted">{tr("{0} snapshot(s), retention: {1}", data.length, retentionLabel(s))}</p>
+          <p className="mt-3 text-[12px] text-muted">{trn(data.length, "{0} version kept, rule: {1}", "{0} versions kept, rule: {1}", retentionLabel(s))}</p>
         </>
       )}
     </Modal>
@@ -472,7 +472,7 @@ export default function Schedules() {
   const toggle = useAction((s: Schedule) => api.put(`/api/schedules/${s.id}`, { ...s, enabled: !s.enabled }));
   const run = useAction((id: string) => api.post(`/api/schedules/${id}/run`));
   const del = useAction((id: string) => api.del(`/api/schedules/${id}`), { success: tr("Task deleted") });
-  const defaults = useAction(() => api.post<{ created: number }>("/api/schedules/defaults"), { success: (r) => (r.created ? tr("{0} recommended task(s) added", r.created) : tr("The recommended plan is already in place")) });
+  const defaults = useAction(() => api.post<{ created: number }>("/api/schedules/defaults"), { success: (r) => (r.created ? trn(r.created, "{0} recommended task added", "{0} recommended tasks added") : tr("The recommended plan is already in place")) });
 
   return (
     <div>

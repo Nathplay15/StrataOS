@@ -7,7 +7,7 @@ import type { RaidArray } from "../../lib/types";
 import { bytes, cx, duration, num } from "../../lib/format";
 import { Badge, Button, Card, Empty, ErrorBox, Field, Health, Input, Modal, Notice, PageHeader, Progress, Spinner, useUI } from "../../components/ui";
 import { DiskPicker, useCandidates } from "../../components/DiskPicker";
-import { tr } from "../../lib/i18n";
+import { tr, trn } from "../../lib/i18n";
 import { ReplaceBanner, ReplaceWizard, type ReplaceSel } from "./ReplaceDisk";
 import { useSysDisk } from "./SystemDisk";
 
@@ -148,7 +148,7 @@ function ArrayCard({ a, onReplace, system }: { a: RaidArray; onReplace: (s: Repl
       </div>
       {spares > 0 && ["raid5", "raid6", "raid1", "raid10", "raid4", "linear"].includes(a.level) && (
         <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-dashed border-line px-4 py-3 text-[13px]">
-          <span>{spares} {" "}{tr("spare disk(s) available: you can extend the array.")}</span>
+          <span>{trn(spares, "{0} spare disk available: you can extend the array.", "{0} spare disks available: you can extend the array.")}</span>
           <Button size="sm" onClick={async () => { if (await confirm({ title: tr("Expand the array?"), text: tr("The array will grow to {0} active disks. Reshaping may take several hours; then resize the volume.", a.raidDevices + spares) })) act.mutate({ action: "grow", count: a.raidDevices + spares }); }}>{tr("Expand")}</Button>
         </div>
       )}

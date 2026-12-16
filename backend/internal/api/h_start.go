@@ -104,7 +104,7 @@ func (s *Server) startRoutes() {
 	})
 }
 
-// succeeded: the last run of a task succeeded.
+// succeeded: the last run of a task succeeded (history newest first).
 func succeeded(h []store.ScheduleRun) bool {
-	return len(h) > 0 && h[len(h)-1].Status == "success"
+	return len(h) > 0 && h[0].Status == "success"
 }

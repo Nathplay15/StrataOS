@@ -26,7 +26,7 @@ export function RecycleBinModal({ share, onClose }: { share: string; onClose: ()
   });
   const items = data?.items ?? [];
   const del = async (paths: string[]) => {
-    if (await confirm({ title: tr("Delete permanently?"), text: tr("{0} item(s) will be deleted permanently. This action is irreversible.", String(paths.length)), danger: true })) empty.mutate(paths);
+    if (await confirm({ title: tr("Delete permanently?"), text: trn(paths.length, "{0} item will be deleted permanently. This cannot be undone.", "{0} items will be deleted permanently. This cannot be undone."), danger: true })) empty.mutate(paths);
   };
   return (
     <Modal open onClose={onClose} wide title={<span className="flex items-center gap-2"><History size={17} />{tr("Recycle bin")}</span>} footer={<>

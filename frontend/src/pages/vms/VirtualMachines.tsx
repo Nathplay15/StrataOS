@@ -5,7 +5,7 @@ import { api, wsURL } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
 import { bytes, cx, num } from "../../lib/format";
 import { Badge, Button, Card, Checkbox, Empty, ErrorBox, Field, IconButton, Input, Modal, Notice, PageHeader, Popover, Select, Spinner, Switch, Tabs, useUI } from "../../components/ui";
-import { tr } from "../../lib/i18n";
+import { tr, trn } from "../../lib/i18n";
 import { QuickBridge } from "../../components/QuickBridge";
 import { useIntent } from "../../lib/intent";
 import type { CloudImage, ImportInfo, Installer, MacOSHost, MacOSVersion, VM, VMData } from "./types";
@@ -267,7 +267,7 @@ function VMCard({ vm, mem, onConsole, onEdit, onSnapshots, onClone, onLog, onFir
           <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-accent-soft text-accent"><Monitor size={22} /></div>
           <div>
             <div className="font-semibold">{vm.name}</div>
-            <div className="text-muted text-[12px]">{vm.os === "windows" ? tr("Windows") : vm.os === "linux" ? tr("Linux") : tr("Other")} · {vm.firmware.toUpperCase()}{vm.autostart && ` · ${tr("auto-start #{0}", vm.autostartOrder ?? 0)}`}{vm.snapshots > 0 && ` · ${tr("{0} snapshot(s)", vm.snapshots)}`}</div>
+            <div className="text-muted text-[12px]">{vm.os === "windows" ? tr("Windows") : vm.os === "linux" ? tr("Linux") : tr("Other")} · {vm.firmware.toUpperCase()}{vm.autostart && ` · ${tr("auto-start #{0}", vm.autostartOrder ?? 0)}`}{vm.snapshots > 0 && ` · ${trn(vm.snapshots, "{0} snapshot", "{0} snapshots")}`}</div>
           </div>
         </div>
         <Badge tone={tone} dot>{label}</Badge>
@@ -384,7 +384,7 @@ function CreateVM({ bridges, onClose }: { bridges: string[]; onClose: () => void
               </Select>
             </Field>
           </div>
-          {info && <div className="text-muted text-[12.5px]">{tr("Format: {0}", info.format.toUpperCase())} · {bytes(info.size)}{info.ovf && ` · ${tr("{0} disk(s), settings read from the OVF", info.ovf.disks.length)}`}</div>}
+          {info && <div className="text-muted text-[12.5px]">{tr("Format: {0}", info.format.toUpperCase())} · {bytes(info.size)}{info.ovf && ` · ${trn(info.ovf.disks.length, "{0} disk, settings read from the OVF", "{0} disks, settings read from the OVF")}`}</div>}
         </div>
       )}
       <div className="grid gap-4 sm:grid-cols-2">

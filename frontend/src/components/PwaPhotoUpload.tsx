@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Images, Send } from "lucide-react";
 import { api, q } from "../lib/api";
 import type { Share } from "../lib/types";
-import { tr } from "../lib/i18n";
+import { tr, trn } from "../lib/i18n";
 import { Button, Card, ErrorBox, Field, Select, Switch, useUI } from "./ui";
 
 const KEY = "strata-pwa-upload";
@@ -88,8 +88,8 @@ export function PwaPhotoUpload() {
       const d = e.data as { type?: string; sent?: number; failed?: number } | undefined;
       if (d?.type !== "upload-done") return;
       setBusy(false);
-      toast(d.sent ? tr("{0} new photo(s)/video(s) sent", d.sent) : tr("Nothing new to send"));
-      if (d.failed) setErr(new Error(tr("{0} upload(s) failed", d.failed)));
+      toast(d.sent ? trn(d.sent, "{0} new photo or video sent", "{0} new photos and videos sent") : tr("Nothing new to send"));
+      if (d.failed) setErr(new Error(trn(d.failed, "{0} upload failed", "{0} uploads failed")));
       qc.invalidateQueries({ queryKey: ["files"] });
       qc.invalidateQueries({ queryKey: ["photos"] });
     };
@@ -154,7 +154,7 @@ export function PwaPhotoUpload() {
         xhr.send(fd);
       });
       setPct(0);
-      toast(tr("{0} new photo(s)/video(s) sent", fresh.length));
+      toast(trn(fresh.length, "{0} new photo or video sent", "{0} new photos and videos sent"));
       qc.invalidateQueries({ queryKey: ["files"] });
       qc.invalidateQueries({ queryKey: ["photos"] });
     } catch (e) {

@@ -8,7 +8,7 @@ import { ago } from "../../lib/format";
 import { Badge, Button, Card, Empty, ErrorBox, Field, Health, Input, Modal, PageHeader, Spinner, Tabs, useUI } from "../../components/ui";
 import { DockerGuard } from "./Containers";
 import { CustomMetaModal } from "./AppStore";
-import { tr } from "../../lib/i18n";
+import { tr, trn } from "../../lib/i18n";
 import { UpdateBadge, UpdatesBar, useApplyUpdate, useDockerUpdates } from "./updates";
 
 const sample = `services:
@@ -87,7 +87,7 @@ export default function Stacks() {
                     <Health value={s.status} />
                   </div>
                   <div className="mt-2 flex gap-2 text-[12.5px] text-muted">
-                    <span>{s.running}/{s.services} {" "}{tr("active container(s)")}</span>
+                    <span>{trn(s.services, "{1}/{0} container active", "{1}/{0} containers active", s.running)}</span>
                     <span>{tr("· modified")}{" "}{ago(s.modifiedAt)}</span>
                   </div>
                   {updates.data?.stacks[s.name] && <div className="mt-2"><UpdateBadge /></div>}

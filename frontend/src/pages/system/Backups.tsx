@@ -7,9 +7,10 @@ import { useAction } from "../../lib/hooks";
 import type { BackupTask, Job } from "../../lib/types";
 import { waitJob } from "../storage/StorageAssistant";
 import { ago, bytes, cx, dateTime } from "../../lib/format";
-import { Badge, Button, Card, Checkbox, Empty, ErrorBox, Field, IconButton, Input, Modal, Notice, PageHeader, Select, Spinner, Switch, useUI } from "../../components/ui";
+import { Badge, Button, Card, Checkbox, Empty, ErrorBox, Field, IconButton, Input, Modal, Notice, PageHeader, Select, Spinner, Switch, TechnicalDetails, useUI } from "../../components/ui";
 import { ScheduleEditor, describeCron, fromCron, toCron, type Plan } from "./Schedules";
-import { tr, srv } from "../../lib/i18n";
+import { tr, trn, srv } from "../../lib/i18n";
+import { simpleMode, useUILevel } from "../../lib/uilevel";
 import { certChanged, TLSTrustField, trustOf } from "../../components/TLSTrust";
 import { TimeMachineCard } from "./TimeMachine";
 import { BackupVMPicker } from "./BackupVMs";
@@ -134,6 +135,39 @@ function srcLabel(b: BackupTask, src?: Sources) {
 }
 
 const blank: BackupTask = { id: "", name: "", kind: "rsync", sources: [], destType: "local", destPath: "", port: 22, cron: "0 1 * * *", enabled: true, history: [], keepDaily: 7, keepWeekly: 4, keepMonthly: 12, keepLast: 7 };
+
+/** Where a backup goes, in words: "USB disk SanDisk › NAS backup", "the other NAS 192.0.2.30". */
+export function plainDest(b: BackupTask, stores?: { id: string; name: string }[], src?: Sources): string {
+  if (b.destType === "local" && b.kind !== "zfs") {
+    const disk = (src?.usb ?? []).find((d) => d.path && b.destPath.startsWith(d.path + "/"));
+    if (disk) return tr("USB disk {0} › {1}", disk.model || disk.name, b.destPath.slice(disk.path!.length + 1).split("/").join(" › "));
+    const m = /^\/srv\/strata\/([^/]+)\/?(.*)$/.exec(b.destPath);
+    if (m) {
+      const where = m[2].split("/").filter(Boolean).join(" › ");
+      return /^usb-/.test(m[1]) ? tr("USB disk {0} › {1}", m[1].slice(4), where) : where || m[1];
+    }
+  }
+  if ((b.destType === "ssh" || b.destType === "sftp") && b.host) return tr("the other NAS {0}", b.host);
+  return destLabel(b, stores) ?? "";
+}
+
+/** A successful run in plain words ("12 new or changed files (301 MB)"), null when unknown. */
+export function runSummary(message: string): string | null {
+  const snap = /^Snapshot \S+: (\d+) new, (\d+) changed, (.+) added$/.exec(message);
+  if (snap) {
+    const n = +snap[1] + +snap[2];
+    return n === 0 ? tr("Nothing new since the last backup") : trn(n, "{0} new or changed file ({1})", "{0} new or changed files ({1})", snap[3]);
+  }
+  const copy = /^Copy of (\d+) folder\(s\) finished in (.+)$/.exec(message);
+  if (copy) return trn(+copy[1], "{0} folder copied", "{0} folders copied");
+  return null;
+}
+
+/** The last run in plain words ("Saved 2 hours ago: 12 new or changed files (301 MB)"). */
+export function runText(r: { message: string; started: string; status: string }): string {
+  const sum = r.status === "success" ? runSummary(r.message) : null;
+  return sum ? tr("Saved {0}: {1}", ago(r.started), sum) : `${ago(r.started)} — ${srv(r.message)}`;
+}
 
 function destLabel(b: BackupTask, stores?: { id: string; name: string }[]) {
   switch (b.destType) {
@@ -574,7 +608,7 @@ export function HistoryModal({ b, onClose }: { b: Pick<BackupTask, "name" | "his
           {b.history.map((h, i) => (
             <div key={i} className="flex items-start gap-3 rounded-xl bg-panel-2 px-4 py-3">
               <RunIcon status={h.status} size={17} />
-              <div className="min-w-0"><div className="text-[13px] break-words">{srv(h.message)}</div><div className="text-muted text-[11.5px]">{dateTime(h.started)} · {Math.max(1, Math.round(h.duration))} s{h.manual ? tr(" · manual") : ""}</div></div>
+              <div className="min-w-0"><div className="text-[13px] break-words">{runSummary(h.message) ?? srv(h.message)}</div>{h.detail && <TechnicalDetails text={h.detail} />}<div className="text-muted text-[11.5px]">{dateTime(h.started)} · {Math.max(1, Math.round(h.duration))} s{h.manual ? tr(" · manual") : ""}</div></div>
             </div>
           ))}
         </div>
@@ -596,10 +630,13 @@ export default function Backups() {
   const toggle = useAction((b: BackupTask) => api.put(`/api/backups/${b.id}`, { ...b, enabled: !b.enabled }));
   const del = useAction((id: string) => api.del(`/api/backups/${id}`), { success: tr("Backup deleted (backed-up data is kept)") });
   const stores = useDatastores();
+  const vaults = useQuery({ queryKey: ["vaults"], queryFn: () => api.get<unknown[]>("/api/vaults") });
+  // Simple mode: plain destinations; repositories and vaults only once there are some.
+  const simple = simpleMode(useUILevel());
 
   return (
     <div>
-      <PageHeader title={tr("Backup")} subtitle={tr("Copies, versioned backups, replication and sync, to or from a disk, another NAS or the cloud")} icon={<DatabaseBackup size={20} />} actions={<><Button icon={<ArchiveRestore size={15} />} onClick={() => setRestore({})}>{tr("Restore…")}</Button><Button variant="primary" icon={<Plus size={15} />} disabled={!sources.data} onClick={() => { setPreset(undefined); setEdit(null); }}>{tr("New backup")}</Button></>} />
+      <PageHeader title={tr("Backup")} subtitle={simple ? tr("Copies of your folders on a USB disk, another NAS or the cloud") : tr("Copies, versioned backups, replication and sync, to or from a disk, another NAS or the cloud")} icon={<DatabaseBackup size={20} />} actions={<><Button icon={<ArchiveRestore size={15} />} onClick={() => setRestore({})}>{tr("Restore…")}</Button><Button variant="primary" icon={<Plus size={15} />} disabled={!sources.data} onClick={() => { setPreset(undefined); setEdit(null); }}>{tr("New backup")}</Button></>} />
       <ProtectionCard sources={sources.data?.folders.filter((f) => f.label.startsWith("Share")).map((f) => f.path) ?? []} onPreset={(b) => { setPreset(b); setEdit(null); }} />
       <ErrorBox error={error || sources.error} />
       {isLoading ? <Spinner /> : !data?.length ? (
@@ -621,15 +658,16 @@ export default function Backups() {
                   </div>
                   <div className="mt-3 space-y-1 text-[12.5px]">
                     <div className="truncate"><span className="text-muted">{tr("From")}{" "}</span><span title={b.sources.join(", ")}>{srcLabel(b, sources.data)}</span></div>
-                    <div className="truncate"><span className="text-muted">{b.kind === "sync" ? tr("With") : tr("To")}{" "}</span><span className="mono">{destLabel(b, stores.data)}</span></div>
+                    <div className="truncate"><span className="text-muted">{b.kind === "sync" ? tr("With") : tr("To")}{" "}</span>{simple ? <span title={destLabel(b, stores.data)}>{plainDest(b, stores.data, sources.data)}</span> : <span className="mono">{destLabel(b, stores.data)}</span>}</div>
                     <div className="text-muted">{b.cron ? describeCron(b.cron) : tr("On demand")}{b.enabled && b.nextRun ? tr(" · next {0}", dateTime(b.nextRun)) : ""}</div>
                   </div>
-                  {last && (
+                  {last && (<>
                     <button onClick={() => setHist(b)} className={cx("mt-3 flex w-full items-start gap-2 rounded-lg px-3 py-2 text-left text-[12.5px]", runTone(last.status))}>
                       <RunIcon status={last.status} />
-                      <span className="min-w-0 break-words">{ago(last.started)} — {srv(last.message)}</span>
+                      <span className="min-w-0 break-words">{runText(last)}</span>
                     </button>
-                  )}
+                    {last.detail && <TechnicalDetails text={last.detail} />}
+                  </>)}
                   <RestoreTestBadge t={b.restoreTest} />
                 </div>
                 <div className="flex flex-wrap justify-end gap-1 border-t border-line bg-panel-2/50 px-3 py-2">
@@ -646,9 +684,9 @@ export default function Backups() {
           })}
         </div></div>
       )}
-      <DatastoresCard volumes={sources.data?.folders.filter((f) => f.label.startsWith("Volume") || f.label.startsWith("ZFS")) ?? []} />
+      {(!simple || !!stores.data?.length) && <DatastoresCard volumes={sources.data?.folders.filter((f) => f.label.startsWith("Volume") || f.label.startsWith("ZFS")) ?? []} />}
       <TimeMachineCard volumes={sources.data?.folders.filter((f) => f.label.startsWith("Volume") || f.label.startsWith("ZFS")) ?? []} />
-      <VaultsCard sources={sources.data} />
+      {(!simple || !!vaults.data?.length) && <VaultsCard sources={sources.data} />}
       {edit !== undefined && sources.data && <Editor initial={edit} preset={edit ? undefined : preset} sources={sources.data} onClose={() => setEdit(undefined)} />}
       {restore && <RestoreWizard initialSource={restore.source} onClose={() => setRestore(null)} />}
       {hist && <HistoryModal b={data?.find((x) => x.id === hist.id) ?? hist} onClose={() => setHist(null)} />}

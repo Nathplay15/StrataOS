@@ -44,7 +44,7 @@ function DomainPerms({ perms, local, setPerm }: { perms: Record<string, Perm>; l
   );
 }
 
-function PermPicker({ value, onChange }: { value?: Perm; onChange: (p?: Perm) => void }) {
+export function PermPicker({ value, onChange }: { value?: Perm; onChange: (p?: Perm) => void }) {
   const opts: { v?: Perm; label: string; cls: string }[] = [
     { v: "rw", label: tr("Read and write"), cls: "bg-ok text-white" },
     { v: "ro", label: tr("Read only"), cls: "bg-accent text-white" },

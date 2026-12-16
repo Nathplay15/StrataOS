@@ -6,7 +6,7 @@ import { useAction } from "../../lib/hooks";
 import { bytes, dateTime } from "../../lib/format";
 import type { Share } from "../../lib/types";
 import { Badge, Button, Card, Checkbox, Empty, ErrorBox, Field, IconButton, Input, Modal, Notice, Select, Spinner, useUI } from "../../components/ui";
-import { tr, srv } from "../../lib/i18n";
+import { tr, trn, srv } from "../../lib/i18n";
 import type { AutostartEntry, IOMMU, PCIDevice, Snapshot, USBDevice, VM, VMBackup } from "./types";
 
 const enc = encodeURIComponent;
@@ -284,7 +284,7 @@ export function PCIPanel({ vms }: { vms: VM[] }) {
   const give = async (d: PCIDevice, vm: string) => {
     const group = groups.get(d.group) ?? [];
     if (!(await confirm({ title: tr("Give {0} to {1}?", d.name || d.address, vm), danger: true, confirm: tr("Give the device"),
-      text: tr("Every device of IOMMU group {0} ({1} device(s)) is taken from the NAS and bound to vfio-pci when the VM starts: the NAS can no longer use them until you give them back. Passing through the wrong device can freeze the NAS.", d.group, group.length) }))) return;
+      text: tr("Every device of IOMMU group {0} ({1}) is taken from the NAS and bound to vfio-pci when the VM starts: the NAS can no longer use them until you give them back. Passing through the wrong device can freeze the NAS.", d.group, trn(group.length, "{0} device", "{0} devices")) }))) return;
     attach.mutate({ vm, address: d.address });
   };
 

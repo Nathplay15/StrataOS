@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, History, Laptop, LogOut, Smartphone, XCircle } from "lucide-react";
 import { api } from "../lib/api";
 import { ago, dateTime } from "../lib/format";
-import { tr } from "../lib/i18n";
+import { tr, trn } from "../lib/i18n";
 import { Badge, Button, Empty, ErrorBox, Modal, Spinner, useUI } from "./ui";
 
 interface SessionInfo {
@@ -50,7 +50,7 @@ export function SessionsModal({ open, onClose, me }: { open: boolean; onClose: (
     mutationFn: () => api.del<{ ended: number }>("/api/sessions/others"),
     onSuccess: (r) => {
       qc.invalidateQueries({ queryKey: ["sessions"] });
-      toast(tr("{0} session(s) signed out", r.ended));
+      toast(trn(r.ended, "{0} session signed out", "{0} sessions signed out"));
     },
   });
 

@@ -6,7 +6,7 @@ import { useAction } from "../lib/hooks";
 import { ago, bytes, cx, dateTime } from "../lib/format";
 import type { Job } from "../lib/types";
 import { Badge, Button, Checkbox, Empty, ErrorBox, Field, Modal, Notice, Spinner } from "./ui";
-import { tr } from "../lib/i18n";
+import { tr, trn } from "../lib/i18n";
 import { ImportModal, JobLog, type Doc } from "../pages/system/ConfigBackup";
 import { FolderPicker } from "./FolderPicker";
 
@@ -273,13 +273,13 @@ export function RestoreWizard({ onClose, initialPath, initialSource }: { onClose
               {browse.data && !browse.data.entries.length && <div className="p-4 text-muted text-[13px]">{tr("Empty folder")}</div>}
             </div>
           )}
-          <div className="text-[12.5px] text-muted">{sel.length ? tr("{0} item(s) selected: {1}", sel.length, sel.map((e) => e.name).join(", ")) : scope === "share" ? tr("Select the shared folder to restore.") : tr("Select files or folders.")}</div>
+          <div className="text-[12.5px] text-muted">{sel.length ? trn(sel.length, "{0} item selected: {1}", "{0} items selected: {1}", sel.map((e) => e.name).join(", ")) : scope === "share" ? tr("Select the shared folder to restore.") : tr("Select files or folders.")}</div>
         </div>
       )}
 
       {step === 3 && (
         <div className="space-y-4">
-          <div className="text-[12.5px] text-muted">{tr("{0} item(s) from the version of {1}", sel.length, dateTime(point?.time ?? ""))}</div>
+          <div className="text-[12.5px] text-muted">{trn(sel.length, "{0} item from the version of {1}", "{0} items from the version of {1}", dateTime(point?.time ?? ""))}</div>
           <div className="grid gap-2 sm:grid-cols-3">
             {([["inplace", tr("In place"), tr("Where they were")], ["folder", tr("To another folder"), tr("Nothing existing is touched")], ["download", tr("Download"), tr("One file, or a folder as a zip")]] as [Mode, string, string][]).map(([k, l, sub]) => (
               <button key={k} type="button" disabled={(k === "download" && !canDownload) || (k === "inplace" && isImage)} onClick={() => setMode(k)} className={cx("rounded-xl border px-3 py-2.5 text-left disabled:opacity-50", mode === k ? "border-accent bg-accent-soft" : "border-line bg-panel-2 hover:border-accent/40")}>
@@ -309,7 +309,7 @@ export function RestoreWizard({ onClose, initialPath, initialSource }: { onClose
                 <div><div className="text-muted text-[11.5px]">{tr("Overwritten / conflicts")}</div><b>{preview.overwrite}</b> / <b className={preview.conflicts ? "text-warn" : ""}>{preview.conflicts}</b></div>
               </div>
               {preview.truncated && <Notice tone="warn">{tr("The listing stopped at 200,000 entries: the counts are partial.")}</Notice>}
-              {preview.conflicts > 0 && <Notice tone="warn"><span className="flex items-center gap-2"><AlertTriangle size={15} />{tr("{0} file(s) changed after this version: “{1}” applies to them.", preview.conflicts, { rename: tr("Keep both (restored copy renamed)"), skip: tr("Keep the current file"), overwrite: tr("Replace with the backup") }[policy])}</span></Notice>}
+              {preview.conflicts > 0 && <Notice tone="warn"><span className="flex items-center gap-2"><AlertTriangle size={15} />{trn(preview.conflicts, "{0} file changed after this version: “{1}” applies to it.", "{0} files changed after this version: “{1}” applies to them.", { rename: tr("Keep both (restored copy renamed)"), skip: tr("Keep the current file"), overwrite: tr("Replace with the backup") }[policy])}</span></Notice>}
               {preview.items.length > 0 && (
                 <div className="max-h-56 overflow-y-auto">
                   <table className="table">

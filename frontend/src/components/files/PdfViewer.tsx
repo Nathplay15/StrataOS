@@ -8,7 +8,7 @@ import type { PDFDocumentProxy, PDFPageProxy } from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import { ChevronDown, ChevronUp, FileDown, Minus, Plus, Printer, Search, StretchHorizontal } from "lucide-react";
 import type { FileEntry } from "../../lib/types";
-import { tr } from "../../lib/i18n";
+import { tr, trn } from "../../lib/i18n";
 import { Button, ErrorBox, Input, Modal, Spinner } from "../ui";
 import { Toolbar, getPos, setPos, usePanel } from "./common";
 import "./pdf.css";
@@ -227,7 +227,7 @@ export default function PdfViewer({ source, entry, posKey, pdfName }: { source: 
                 <input ref={searchBox} value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tr("Search")} className="input !h-8 !w-36 !pl-7 text-[12.5px]"
                   onKeyDown={(e) => { if (e.key === "Enter" && e.shiftKey) { e.preventDefault(); void find(true); } }} />
               </div>
-              {search && <span className="text-[12px] text-muted">{search.busy ? "…" : search.pages.length ? tr("{0} page(s)", search.pages.length) : tr("Not found")}</span>}
+              {search && <span className="text-[12px] text-muted">{search.busy ? "…" : search.pages.length ? trn(search.pages.length, "{0} page", "{0} pages") : tr("Not found")}</span>}
               {search && search.pages.length > 0 && <>
                 <Button size="sm" variant="ghost" icon={<ChevronUp size={14} />} title={tr("Previous result")} onClick={() => void find(true)} />
                 <Button size="sm" variant="ghost" icon={<ChevronDown size={14} />} title={tr("Next result")} onClick={() => void find()} />

@@ -39,3 +39,15 @@ export function modeWords(mode?: string): string {
   const all = o[1] === "w" ? tr("anyone can change it") : o[0] === "r" ? tr("anyone can read it") : "";
   return all ? `${own} · ${all}` : own;
 }
+
+/** What a person can do in a share: their own right, else the best of their
+ *  groups (and of all users). via: the group it comes from, if any. */
+export function effectivePerm(perms: Record<string, "rw" | "ro" | "none">, user: string, groups: string[]): { perm: "rw" | "ro" | "none"; via?: string } {
+  if (perms[user]) return { perm: perms[user] };
+  let best: { perm: "rw" | "ro" | "none"; via?: string } = { perm: "none" };
+  for (const g of [...groups.map((x) => "@" + x), ALL_USERS]) {
+    const p = perms[g];
+    if (p === "rw" || (p === "ro" && best.perm === "none")) best = { perm: p, via: g };
+  }
+  return best;
+}

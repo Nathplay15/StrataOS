@@ -4,7 +4,7 @@ import { Check, Copy, Edit3, KeyRound, Link2, Plus, RefreshCw, Trash2, Unlink, X
 import { api } from "../lib/api";
 import type { Me } from "../lib/types";
 import { dateTime } from "../lib/format";
-import { srv, tr } from "../lib/i18n";
+import { srv, tr, trn } from "../lib/i18n";
 import { cancelled, createPasskey, passkeysSupported } from "../lib/webauthn";
 import { Badge, Button, ErrorBox, Field, Input, Modal, Notice, Spinner, useUI } from "./ui";
 
@@ -187,7 +187,7 @@ export function SecurityKeysModal({ open, onClose }: { open: boolean; onClose: (
                 <Button variant="primary" icon={<Plus size={15} />} disabled={!d.available || !browser} onClick={() => setAdding(true)}>{tr("Add a security key")}</Button>
                 {(d.keys.length > 0 || d.totp) && <Button icon={<RefreshCw size={15} />} onClick={() => setRegen(true)}>{tr("New recovery codes")}</Button>}
               </div>
-              {(d.keys.length > 0 || d.totp) && <p className="text-muted text-[12px]">{tr("{0} recovery code(s) left.", d.recoveryCodes)}</p>}
+              {(d.keys.length > 0 || d.totp) && <p className="text-muted text-[12px]">{trn(d.recoveryCodes, "{0} recovery code left.", "{0} recovery codes left.")}</p>}
             </>
           )}
 

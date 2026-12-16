@@ -66,7 +66,7 @@ func TestGettingStarted(t *testing.T) {
 		t.Fatalf("failing backup ticked: %v", m)
 	}
 	_ = s.store.Update(func(st *store.State) error {
-		st.Backups[0].History = append(st.Backups[0].History, store.ScheduleRun{Status: "success"})
+		st.Backups[0].History = append([]store.ScheduleRun{{Status: "success"}}, st.Backups[0].History...)
 		return nil
 	})
 	if _, me := call(adm, "GET", "/api/me", ""); me["twoFactorPrompt"] == nil || me["twoFactorPrompt"].(map[string]any)["show"] != true {

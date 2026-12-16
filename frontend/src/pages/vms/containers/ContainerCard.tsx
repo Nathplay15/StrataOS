@@ -3,7 +3,7 @@ import { api } from "../../../lib/api";
 import { useAction } from "../../../lib/hooks";
 import { bytes, num } from "../../../lib/format";
 import { Badge, Button, Card, IconButton, useUI } from "../../../components/ui";
-import { tr } from "../../../lib/i18n";
+import { tr, trn } from "../../../lib/i18n";
 import type { Container } from "./types";
 
 export const lxcState: Record<string, [string, "ok" | "warn" | "neutral" | "danger"]> = {
@@ -39,14 +39,14 @@ export function ContainerCard({ c, onOpen, onConsole }: { c: Container; onOpen: 
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold">{c.name}<Badge tone="accent">{tr("Container")}</Badge></div>
             <div className="text-muted truncate text-[12px]">
-              {c.image.distro} {c.image.release}{c.privileged ? ` · ${tr("privileged")}` : ""}{c.autostart && ` · ${tr("auto-start #{0}", c.autostartOrder ?? 0)}`}{c.snapshots > 0 && ` · ${tr("{0} snapshot(s)", c.snapshots)}`}
+              {c.image.distro} {c.image.release}{c.privileged ? ` · ${tr("privileged")}` : ""}{c.autostart && ` · ${tr("auto-start #{0}", c.autostartOrder ?? 0)}`}{c.snapshots > 0 && ` · ${trn(c.snapshots, "{0} snapshot", "{0} snapshots")}`}
             </div>
           </div>
         </button>
         <Badge tone={c.missing ? "danger" : tone} dot>{c.missing ? tr("Storage missing") : label}</Badge>
       </div>
       <div className="@container mt-4"><div className="grid grid-cols-2 gap-3 text-[12.5px] @md:grid-cols-4">
-        <div><div className="text-muted flex items-center gap-1"><Cpu size={12} />{tr("CPU")}</div><b>{c.cpus ? tr("{0} core(s)", c.cpus) : tr("No limit")}</b></div>
+        <div><div className="text-muted flex items-center gap-1"><Cpu size={12} />{tr("CPU")}</div><b>{c.cpus ? trn(c.cpus, "{0} core", "{0} cores") : tr("No limit")}</b></div>
         <div><div className="text-muted">{tr("Memory")}</div><b>{memLabel(c.memoryMb)}</b>{running && c.memoryBytes ? <span className="text-muted"> ({bytes(c.memoryBytes)})</span> : null}</div>
         <div><div className="text-muted flex items-center gap-1"><HardDrive size={12} />{tr("Disk")}</div><b>{c.storage.sizeGb ? tr("{0} GB", c.storage.sizeGb) : "—"}</b> <span className="text-muted">{backendLabel[c.storage.backend]}</span></div>
         <div><div className="text-muted">{tr("IP address")}</div><b className="mono">{c.ips[0] ?? (running ? "…" : "—")}</b></div>

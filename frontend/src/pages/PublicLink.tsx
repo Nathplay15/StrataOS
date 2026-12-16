@@ -6,7 +6,7 @@ import { api, ApiError, q } from "../lib/api";
 import { bytes, dateTime } from "../lib/format";
 import { Button, Card, Empty, ErrorBox, Input, Progress, Spinner } from "../components/ui";
 import { LangSwitch } from "../components/LangSwitch";
-import { srv, tr } from "../lib/i18n";
+import { srv, tr, trn } from "../lib/i18n";
 import logo from "../logo.svg";
 
 type Info = {
@@ -97,7 +97,7 @@ function DropZone({ id, info }: { id: string; info: Info }) {
         <label className="cursor-pointer"><span className="inline-flex items-center gap-2 rounded-lg bg-accent px-3 py-2 text-[13px] font-medium text-white"><Upload size={15} />{tr("Choose files")}</span><input type="file" multiple hidden onChange={(e) => { if (e.target.files) send(e.target.files); e.target.value = ""; }} /></label>
         {up && <div className="w-full max-w-sm"><Progress value={up.pct} /><div className="mt-1 text-muted text-[12px]">{up.pct.toFixed(0)} %</div></div>}
         {err && <div className="text-danger text-[13px]">{err}</div>}
-        {done.length > 0 && <div className="text-ok text-[13px]">{tr("{0} file(s) received:", done.length)} {done.slice(0, 8).join(", ")}{done.length > 8 ? "…" : ""}</div>}
+        {done.length > 0 && <div className="text-ok text-[13px]">{trn(done.length, "{0} file received:", "{0} files received:")} {done.slice(0, 8).join(", ")}{done.length > 8 ? "…" : ""}</div>}
       </div>
     </Card>
   );
@@ -224,7 +224,7 @@ export default function PublicLink({ id }: { id: string }) {
         <img src={logo} alt="" className="h-7 w-7" />
         <div className="min-w-0 flex-1">
           <div className="truncate font-semibold">{info?.title || info?.name || "StrataOS"}</div>
-          {info && <div className="text-muted text-[12px]">{tr("Shared by {0}", info.owner)}{info.expires ? ` · ${tr("until {0}", dateTime(info.expires))}` : ""}{info.downloadsLeft !== undefined ? ` · ${tr("{0} download(s) remaining", info.downloadsLeft)}` : ""}</div>}
+          {info && <div className="text-muted text-[12px]">{tr("Shared by {0}", info.owner)}{info.expires ? ` · ${tr("until {0}", dateTime(info.expires))}` : ""}{info.downloadsLeft !== undefined ? ` · ${trn(info.downloadsLeft, "{0} download remaining", "{0} downloads remaining")}` : ""}</div>}
         </div>
         <LangSwitch className="flex items-center gap-1.5 text-muted text-[12.5px]" />
       </header>
