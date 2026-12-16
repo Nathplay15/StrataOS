@@ -1,0 +1,118 @@
+# Durations of the sections of the full end-to-end suite (seconds, from the
+# "(time)" lines of a full local run, 16 December 2026, 0.18.7 + this split:
+# 3968 s of sections, setup 45 s) and their dependencies, read by
+# vm/e2e-shard.py to split the suite into shards (CI: 4).
+#   <file> <seconds> [every] [with:<file>,...]
+# every: run by every shard (state used by most sections);
+# with: needs state left by those sections, kept in the same shard, after them.
+# Sections not listed count as 60 s. Refresh the durations from a full run:
+#   sed 's/\x1b\[[0-9;]*m//g' vm/last-test.log | grep '^  (time) '
+
+001-docker-apps.sh               58  every  # Uptime Kuma: 60-remote, 90-apps, 95-uninstall, z2-reboot
+002-zfs.sh                      254  every  # pool tank and share Media: most sections
+003-notifications.sh              3
+004-quotas.sh                     1
+005-backups.sh                   16
+006-two-factor.sh                35
+007-https-cert.sh                 1
+008-ups.sh                       24
+009-vms-kvm.sh                   35
+010-cloud-sync.sh                11
+011-file-services.sh             13
+012-antivirus.sh                 49
+013-ransomware.sh                22
+014-vpn-client.sh                20
+015-photos.sh                    66
+016-share-links.sh                3
+017-energy.sh                     4
+018-previous-versions.sh          2
+019-encrypted-shares.sh           3
+020-address-blocking.sh          41  with:011-file-services.sh  # failed FTP logins: the FTP server of 011
+021-backup-vault.sh              11
+022-metrics.sh                   41
+023-multi-nas.sh                  1
+024-share-quota.sh                2
+025-directory.sh                131  with:011-file-services.sh  # WebDAV upload of $TMP/dav.txt, written by 011
+026-network.sh                   49
+027-scheduled-tasks.sh            9
+10-notify.sh                      3
+12-api-contracts.sh              24
+20-config.sh                     26
+20b-config-013.sh                26
+30-backup.sh                     43  with:005-backups.sh  # pulls Photos/2026/plage.txt, written by 005
+32-restore.sh                    26
+33-datastore.sh                  67
+34-selfservice-restore.sh         3
+40-iscsi.sh                      66
+50-vms.sh                       118  with:009-vms-kvm.sh  # same
+50b-vms-linked-rename.sh         17  with:009-vms-kvm.sh  # virtualisation component installed by 009
+50c-macos.sh                      0  with:009-vms-kvm.sh  # same (E2E_MACOS=1 only)
+50d-macos-images.sh               1  with:009-vms-kvm.sh  # same
+51-lxc.sh                        78
+60-remote.sh                     31
+62-job-cancel.sh                 29
+63-folder-picker.sh               5
+64-tls-trust.sh                  31
+65-ssh-password.sh               11
+70-storagetools.sh                9
+70b-recycle-recode.sh             7
+72-disk-replace.sh              223
+72b-btrfs-missing.sh             53
+72c-btrfs-return.sh              76
+73-system-disk.sh               105
+80-editor.sh                      6
+81-files-viewers.sh              85
+85-media.sh                      45
+86-media-limits.sh               71  with:85-media.sh  # OwnTone app installed by 85
+87-vpn.sh                        44
+87b-vpn-limits.sh                42
+88-nvr.sh                       173
+89-passkeys.sh                    3
+90-apps.sh                       14
+90b-docker-updates.sh            54
+90c-app-sources.sh               14
+90d-app-paths.sh                  0
+91-health.sh                      6
+91b-routines.sh                 117
+91c-storage-trends.sh            86
+91d-power-gpu.sh                  1
+91e-routines-act.sh              20
+92-fleet-updates.sh              12
+93-rpi-kernel.sh                  0
+93-updates.sh                    36
+94-appliance.sh                  20
+95-uninstall.sh                 148  with:011-file-services.sh,015-photos.sh,86-media-limits.sh  # uninstalls FTP (011) and DLNA (86), needs the photo tools (015) and the recorder (86)
+96-mobile-api.sh                 16
+96b-mobile-v2.sh                 31
+96c-smart-photos.sh             108
+97-ceph.sh                        1
+97-desktop-sync.sh               12
+97b-desktop-prefs.sh              1
+97c-sync-e2e.sh                   8
+97d-desktop-agent.sh              8
+97e-ondemand.sh                  16
+98-access.sh                     64
+98-ux-010.sh                      3
+99-auth.sh                       69
+99c-fixes-0152.sh                 7
+99d-wifi-hwsim.sh                69
+99e-fixes-0154.sh                25
+99f-fixes-0156.sh                10
+99g-ux016-batch2.sh               2
+99h-ux016-batch3.sh              22
+99i-0160-stt.sh                  36
+99j-0160-cloud-import.sh          2
+99k-0160-presets-badge.sh         2
+99l-0160-tv.sh                   18
+99m-0161-pairing-code.sh          4
+99n-0161-private-folder.sh        1
+99o-0162-os-cleanup.sh           47
+99p-0170-tv-apps.sh              23
+99q-0170-waydroid.sh              4
+99r-0171-stores.sh              159
+99s-0172-tv-volume.sh             1
+99t-0187-downloads.sh            12
+99u-0187-nas-import.sh            3
+z1-restore-points.sh            119
+z2-reboot.sh                     40  with:019-encrypted-shares.sh  # encrypted share Coffre of 019
+z3-missing-disks.sh             189
