@@ -1,6 +1,7 @@
 package api
 
 import (
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -162,5 +163,30 @@ func TestAssistantQuota(t *testing.T) {
 	})
 	if q := s.assistantQuota("bob"); q != 0 {
 		t.Fatalf("0 quota means unlimited: %d", q)
+	}
+}
+
+// The monthly usage history keeps the 13 most recent months: the oldest go
+// first, the current month always stays (map order used to decide).
+func TestTrimUsageMonthsDropsOldest(t *testing.T) {
+	for range 20 { // map order is random: try it several times
+		m := map[string]int64{}
+		for y := 2025; y <= 2026; y++ {
+			for mo := 1; mo <= 12; mo++ {
+				m[fmt.Sprintf("%d-%02d", y, mo)] = 1
+			}
+		}
+		trimUsageMonths(m, "2026-12", 13)
+		if len(m) != 13 {
+			t.Fatalf("%d months kept", len(m))
+		}
+		for _, k := range []string{"2025-12", "2026-01", "2026-11", "2026-12"} {
+			if _, ok := m[k]; !ok {
+				t.Fatalf("recent month %s dropped: %v", k, m)
+			}
+		}
+		if _, ok := m["2025-11"]; ok {
+			t.Fatalf("old month kept: %v", m)
+		}
 	}
 }

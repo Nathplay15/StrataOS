@@ -3,6 +3,7 @@ package api
 import (
 	"fmt"
 	"net/http"
+	"sort"
 	"strings"
 	"time"
 
@@ -129,14 +130,31 @@ func (s *Server) assistantRecordUsage(user string, used int64, conv []assistantM
 			st.AssistantUsage[user] = m
 		}
 		m[month] += used
-		// Keep at most 13 months of history.
-		for k := range m {
-			if k != month && len(m) > 13 {
-				delete(m, k)
-			}
-		}
+		trimUsageMonths(m, month, 13)
 		return nil
 	})
+}
+
+// trimUsageMonths keeps at most keep months of history, dropping the oldest
+// ("2006-01" keys sort by date) and never the current month. Before 0.18.7
+// it deleted keys in map order, so recent months could go and old ones stay.
+func trimUsageMonths(m map[string]int64, current string, keep int) {
+	if len(m) <= keep {
+		return
+	}
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		if k != current {
+			keys = append(keys, k)
+		}
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		if len(m) <= keep {
+			break
+		}
+		delete(m, k)
+	}
 }
 
 // assistantMemoryRoutes: the memory of the signed-in account (or of ?user= for
