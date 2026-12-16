@@ -13,6 +13,7 @@ import (
 	"strataos/internal/jobs"
 	"strataos/internal/scheduler"
 	"strataos/internal/storage"
+	"strataos/internal/storagetools"
 	"strataos/internal/store"
 )
 
@@ -177,6 +178,41 @@ func (s *Server) backupRoutes() {
 	s.admin("GET /api/backups/ssh-key", func(r *http.Request) (any, error) {
 		k, err := backup.PublicKey()
 		return map[string]string{"publicKey": k}, err
+	})
+
+	// The size of folders of this NAS, before a copy to a USB disk ("about
+	// 120 GB to copy, 380 GB free"): measured for at most 20 s, folders not
+	// measured by then are missing from the answer.
+	s.admin("POST /api/backups/estimate", func(r *http.Request) (any, error) {
+		var req struct {
+			Paths []string `json:"paths"`
+		}
+		if err := decode(r, &req); err != nil {
+			return nil, err
+		}
+		var ok []string
+		s.store.Read(func(st *store.State) {
+			for _, p := range req.Paths {
+				for _, sh := range st.Shares {
+					if sh.Path == p {
+						ok = append(ok, p)
+					}
+				}
+				for _, v := range st.Volumes {
+					if v.MountPoint == p {
+						ok = append(ok, p)
+					}
+				}
+			}
+		})
+		ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+		defer cancel()
+		sizes, _ := storagetools.MeasureShares(ctx, ok)
+		var total int64
+		for _, n := range sizes {
+			total += n
+		}
+		return map[string]any{"sizes": sizes, "total": total, "complete": len(sizes) == len(ok)}, nil
 	})
 
 	// What can be backed up: share and volume folders, ZFS datasets.

@@ -352,6 +352,31 @@ func runRsync(ctx context.Context, t *store.BackupTask, p Progress) (string, err
 			return "", err
 		}
 	}
+	if t.DestType == "local" {
+		// What the copy would write against the free space, before writing.
+		if free, ok := freeAt(t.DestPath); ok {
+			var need int64
+			for _, src := range t.Sources {
+				if fi, err := os.Stat(src); err != nil || !fi.IsDir() {
+					continue // reported below
+				}
+				args := rsyncCommonArgs(t, []string{"-aHAX", "--numeric-ids"})
+				args = append(args, "--", strings.TrimRight(src, "/")+"/", filepath.Join(t.DestPath, filepath.Base(src))+"/")
+				n, err := rsyncWouldWrite(ctx, args)
+				if err != nil {
+					need = -1 // unknown: the copy itself will tell
+					break
+				}
+				need += n
+			}
+			if need > 0 {
+				p.Log("%s to copy, %s free on the destination", humanBytes(need), humanBytes(free))
+				if err := checkSpace(need, free); err != nil {
+					return "", err
+				}
+			}
+		}
+	}
 	for i, src := range t.Sources {
 		fi, err := os.Stat(src)
 		if err != nil || !fi.IsDir() {

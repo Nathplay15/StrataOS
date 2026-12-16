@@ -4,7 +4,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArchiveRestore, ArrowLeftRight, Cloud, Download, Copy, DatabaseBackup, Edit3, FolderSync, HardDrive, History, Layers, Play, Plus, RefreshCw, RotateCcw, Trash2, Vault as VaultIcon } from "lucide-react";
 import { api } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
-import type { BackupTask } from "../../lib/types";
+import type { BackupTask, Job } from "../../lib/types";
+import { waitJob } from "../storage/StorageAssistant";
 import { ago, bytes, cx, dateTime } from "../../lib/format";
 import { Badge, Button, Card, Checkbox, Empty, ErrorBox, Field, IconButton, Input, Modal, Notice, PageHeader, Select, Spinner, Switch, useUI } from "../../components/ui";
 import { ScheduleEditor, describeCron, fromCron, toCron, type Plan } from "./Schedules";
@@ -20,11 +21,15 @@ import { FolderPicker } from "../../components/FolderPicker";
 import { AdvancedOptions } from "../../components/AdvancedOptions";
 import { sourceLabel, type SourceFolder } from "../../lib/shares";
 
-type UsbDisk = { path?: string; device?: string; name: string; model: string; size: number; fsType?: string };
+type UsbDisk = { path?: string; device?: string; name: string; model: string; size: number; fsType?: string; free?: number; blank?: boolean };
 type Sources = { folders: SourceFolder[]; datasets: { path: string; label: string }[]; usb?: UsbDisk[] };
 
 // The shared folders among the sources (the guided backups offer these).
 const shareFolders = (s: Sources) => s.folders.filter((f) => f.label.startsWith("Share"));
+
+/** Big media and other backups (films, Time Machine) are not ticked at first
+ *  for a USB disk: documents and photos are; the others stay a tick away. */
+export const bulkyFolder = (name: string) => /^(media|m[ée]dias?|vid[ée]os?|films?|movies|tv|s[ée]ries|time ?machine|backups?|sauvegardes?|downloads?|t[ée]l[ée]chargements?)$/i.test(name.trim());
 
 // A volume name for a USB disk used as it is (letters, digits, - and _),
 // not taken yet.
@@ -42,7 +47,18 @@ function UsbPicker({ sources, value, onPick }: { sources: Sources; value: string
   const qc = useQueryClient();
   const [pending, setPending] = useState("");
   const refresh = () => qc.invalidateQueries({ queryKey: ["backup-sources"] });
+  const { confirm } = useUI();
   const use = useAction((d: UsbDisk) => { const name = usbVolumeName(d, sources); setPending(name); return api.post("/api/storage/volumes/import", { name, device: d.device }); }, { onDone: refresh });
+  // A blank disk (new from the shop): formatted for the NAS, after a confirmation.
+  const prepare = useAction(async (d: UsbDisk) => {
+    const name = usbVolumeName(d, sources);
+    const j = await api.post<Job>("/api/storage/volumes", { name, fsType: "ext4", devices: [d.device] });
+    await waitJob(j);
+    setPending(name);
+  }, { onDone: refresh });
+  const askPrepare = async (d: UsbDisk) => {
+    if (await confirm({ title: tr("Prepare this USB disk?"), text: tr("{0} ({1}) is empty. Preparing it for the backups erases everything on it.", d.model || tr("USB disk"), bytes(d.size)), danger: true, confirm: tr("Erase and prepare") })) prepare.mutate(d);
+  };
   const disks = sources.usb ?? [];
   useEffect(() => {
     const d = pending && disks.find((x) => x.path && x.name === pending);
@@ -52,7 +68,7 @@ function UsbPicker({ sources, value, onPick }: { sources: Sources; value: string
   return (
     <div className="space-y-2">
       {!disks.length && (
-        <Notice>{tr("No USB disk found. Plug the disk into the NAS, wait a few seconds, then click \"Search again\".")} <span className="text-muted">{tr("A new disk without any file system must first be prepared in Storage Manager → Disks (this erases it).")}</span></Notice>
+        <Notice>{tr("No USB disk found. Plug the disk into the NAS, wait a few seconds, then click \"Search again\".")}</Notice>
       )}
       {disks.map((d) => {
         const on = !!d.path && value.startsWith(d.path + "/");
@@ -61,9 +77,11 @@ function UsbPicker({ sources, value, onPick }: { sources: Sources; value: string
             <HardDrive size={18} className="shrink-0 text-accent" />
             <div className="min-w-0 flex-1">
               <div className="truncate text-[13px] font-medium">{d.model || d.name || tr("USB disk")}{d.name && d.model ? ` · ${d.name}` : ""}</div>
-              <div className="text-[11.5px] text-muted">{bytes(d.size)}{foreign(d.fsType) ? ` · ${tr("formatted for Windows and Mac: files and dates are copied, not the owners and rights")}` : ""}</div>
+              <div className="text-[11.5px] text-muted">{d.blank ? tr("USB disk found, empty: prepare it (erases it)") : d.free !== undefined && d.path ? tr("{0} free of {1}", bytes(d.free), bytes(d.size)) : bytes(d.size)}{foreign(d.fsType) ? ` · ${tr("formatted for Windows and Mac: files and dates are copied, not the owners and rights")}` : ""}</div>
             </div>
-            {d.path ? (
+            {d.blank ? (
+              <Button size="sm" loading={prepare.isPending} onClick={() => askPrepare(d)}>{tr("Prepare")}</Button>
+            ) : d.path ? (
               <Button size="sm" variant={on ? "primary" : "secondary"} onClick={() => onPick(d.path!)}>{on ? tr("Chosen") : tr("Choose")}</Button>
             ) : (
               <Button size="sm" loading={use.isPending} onClick={() => use.mutate(d)}>{tr("Use this disk")}</Button>
@@ -72,9 +90,26 @@ function UsbPicker({ sources, value, onPick }: { sources: Sources; value: string
         );
       })}
       <Button size="sm" variant="ghost" icon={<RefreshCw size={14} />} onClick={refresh}>{tr("Search again")}</Button>
-      <ErrorBox error={use.error} />
+      <ErrorBox error={use.error || prepare.error} />
     </div>
   );
+}
+
+/** What a copy to a USB disk would take, against the disk's free space. */
+function SpaceCheck({ sources, disk, onFit }: { sources: string[]; disk?: UsbDisk; onFit: (fits: boolean) => void }) {
+  const est = useQuery({
+    queryKey: ["backup-estimate", [...sources].sort().join("|")],
+    queryFn: () => api.post<{ total: number; complete: boolean }>("/api/backups/estimate", { paths: sources }),
+    enabled: sources.length > 0,
+    staleTime: 60_000,
+  });
+  const free = disk?.free;
+  const fits = !est.data || free === undefined || est.data.total <= free;
+  useEffect(() => onFit(fits), [fits, onFit]);
+  if (!sources.length || !disk?.path) return null;
+  if (!est.data) return <p className="text-muted text-[12px]">{tr("Measuring the folders…")}</p>;
+  const text = tr("About {0} to copy, {1} free on the disk.", bytes(est.data.total), free !== undefined ? bytes(free) : "?");
+  return fits ? <p className="text-muted text-[12px]">{text}</p> : <Notice tone="warn">{text} {tr("Too big for this disk: untick some folders or use a larger disk.")}</Notice>;
 }
 
 const kinds = {
@@ -270,6 +305,8 @@ function Editor({ initial, preset, sources, onClose }: { initial: BackupTask | n
   // "Other types" show every kind.
   const [mode, setMode] = useState<"choose" | "usb" | "cloud" | "full">(initial || preset ? "full" : "choose");
   const guided = mode === "usb" || mode === "cloud";
+  // A copy to a USB disk that does not fit is not created.
+  const [fits, setFits] = useState(true);
   const [scheduled, setScheduled] = useState(!!(initial ?? blank).cron);
   const [plan, setPlan] = useState<Plan>(fromCron((initial ?? blank).cron || "0 1 * * *"));
   const [excludes, setExcludes] = useState((initial?.excludes ?? []).join("\n"));
@@ -297,7 +334,7 @@ function Editor({ initial, preset, sources, onClose }: { initial: BackupTask | n
   };
   const startGuided = (m: "usb" | "cloud") => {
     const shares = shareFolders(sources).map((f) => f.path);
-    if (m === "usb") set({ kind: "rsync", sourceType: "", destType: "local", destPath: "", sources: shares, versions: false, keepLast: 7, name: tr("Copy to the USB disk") });
+    if (m === "usb") set({ kind: "rsync", sourceType: "", destType: "local", destPath: "", sources: shareFolders(sources).filter((f) => !bulkyFolder(f.name ?? f.label.replace(/^Share /, ""))).map((f) => f.path), versions: false, keepLast: 7, name: tr("Copy to the USB disk") });
     else set({ kind: "restic", sourceType: "", destType: "s3", destPath: "", sources: shares, keepLast: 7, keepDaily: 7, keepWeekly: 4, keepMonthly: 12, name: tr("Copy in the cloud") });
     setMode(m);
   };
@@ -308,7 +345,7 @@ function Editor({ initial, preset, sources, onClose }: { initial: BackupTask | n
     <Modal open onClose={onClose} title={editing ? tr("Edit \"{0}\"", b.name) : tr("New backup")} wide footer={mode === "choose" ? <Button onClick={onClose}>{tr("Cancel")}</Button> : <>
       <Button className="mr-auto" loading={test.isPending} onClick={() => test.mutate()}>{pull || card === "sync" ? tr("Test connection") : tr("Test destination")}</Button>
       <Button onClick={onClose}>{tr("Cancel")}</Button>
-      <Button variant="primary" loading={save.isPending} disabled={!b.name || !hasSources || !hasDest || (card === "sync" && !b.destPath)} onClick={() => save.mutate()}>{editing ? tr("Save") : tr("Create")}</Button>
+      <Button variant="primary" loading={save.isPending} disabled={!b.name || !hasSources || !hasDest || (card === "sync" && !b.destPath) || (mode === "usb" && !fits)} onClick={() => save.mutate()}>{editing ? tr("Save") : tr("Create")}</Button>
     </>}>
       {mode === "choose" ? (
         <div className="space-y-4">
@@ -423,6 +460,7 @@ function Editor({ initial, preset, sources, onClose }: { initial: BackupTask | n
           <div className="space-y-3 rounded-xl border border-line p-4">
             <div className="font-medium text-[13px]">{tr("USB disk")}</div>
             <UsbPicker sources={sources} value={b.destPath} onPick={(m) => set({ destPath: `${m}/${tr("NAS backup")}` })} />
+            <SpaceCheck sources={b.sources} disk={(sources.usb ?? []).find((d) => d.path && b.destPath.startsWith(d.path + "/"))} onFit={setFits} />
           </div>
         )}
         {mode === "cloud" && (

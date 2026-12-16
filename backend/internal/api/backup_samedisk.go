@@ -143,6 +143,16 @@ type usbDisk struct {
 	Model  string `json:"model"` // the disk's maker and model
 	Size   int64  `json:"size"`
 	FSType string `json:"fsType,omitempty"`
+	// Free: the free space of a mounted disk (Path).
+	Free int64 `json:"free,omitempty"`
+	// Blank: a disk without any file system or partition (new from the
+	// shop, or wiped): offered to be prepared, which erases it.
+	Blank bool `json:"blank,omitempty"`
+}
+
+// blankDisk: a whole disk with no file system, partition or other use.
+func blankDisk(d storage.BlockDevice) bool {
+	return d.Type == "disk" && d.FSType == "" && len(d.Children) == 0 && len(d.Mountpoints) == 0 && d.Size > 0
 }
 
 // usbDisks lists the USB disks for "To a USB disk".
@@ -174,7 +184,8 @@ func (s *Server) usbDisks() []usbDisk {
 			for _, v := range vols {
 				if v.UUID != "" && v.UUID == b.UUID || slices.Contains(v.Devices, b.Path) {
 					if storage.IsMountpoint(v.MountPoint) {
-						out = append(out, usbDisk{Path: v.MountPoint, Name: v.Name, Model: model, Size: b.Size, FSType: b.FSType})
+						u, _ := storage.StatFS(v.MountPoint)
+						out = append(out, usbDisk{Path: v.MountPoint, Name: v.Name, Model: model, Size: b.Size, FSType: b.FSType, Free: u.Free})
 					}
 					return
 				}
@@ -186,6 +197,10 @@ func (s *Server) usbDisks() []usbDisk {
 			case "ext4", "ext3", "ext2", "xfs", "btrfs", "exfat", "vfat", "ntfs":
 				out = append(out, usbDisk{Device: b.Path, Name: b.Label, Model: model, Size: b.Size, FSType: b.FSType})
 			}
+		}
+		if blankDisk(d) {
+			out = append(out, usbDisk{Device: d.Path, Model: model, Size: d.Size, Blank: true})
+			continue
 		}
 		visit(d)
 	}

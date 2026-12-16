@@ -20,3 +20,20 @@ func TestUSBVolumes(t *testing.T) {
 		t.Fatal("data volume taken for a USB one")
 	}
 }
+
+func TestBlankUSBDisk(t *testing.T) {
+	if !blankDisk(storage.BlockDevice{Type: "disk", Size: 500e9}) {
+		t.Fatal("a new disk is blank")
+	}
+	for _, d := range []storage.BlockDevice{
+		{Type: "disk", Size: 500e9, FSType: "exfat"},
+		{Type: "disk", Size: 500e9, Children: []storage.BlockDevice{{Type: "part"}}},
+		{Type: "part", Size: 500e9},
+		{Type: "disk", Size: 0},
+		{Type: "disk", Size: 500e9, Mountpoints: []string{"/media/x"}},
+	} {
+		if blankDisk(d) {
+			t.Fatalf("%+v taken for blank", d)
+		}
+	}
+}
