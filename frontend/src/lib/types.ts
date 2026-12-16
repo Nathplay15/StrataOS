@@ -605,6 +605,8 @@ export interface ScheduleRun {
   /** The raw technical text behind a plain failure message. */
   detail?: string;
   manual?: boolean;
+  /** What a successful backup saved (0.19). */
+  files?: { new: number; changed: number; added: number; folders?: number };
 }
 
 export interface Schedule {

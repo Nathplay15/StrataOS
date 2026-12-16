@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArchiveRestore, ArrowLeftRight, Cloud, Download, Copy, DatabaseBackup, Edit3, FolderSync, HardDrive, History, Layers, Play, Plus, RefreshCw, RotateCcw, Trash2, Vault as VaultIcon } from "lucide-react";
 import { api } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
-import type { BackupTask, Job } from "../../lib/types";
+import type { BackupTask, Job, ScheduleRun } from "../../lib/types";
 import { waitJob } from "../storage/StorageAssistant";
 import { ago, bytes, cx, dateTime } from "../../lib/format";
 import { Badge, Button, Card, Checkbox, Empty, ErrorBox, Field, IconButton, Input, Modal, Notice, PageHeader, Select, Spinner, Switch, TechnicalDetails, useUI } from "../../components/ui";
@@ -151,21 +151,19 @@ export function plainDest(b: BackupTask, stores?: { id: string; name: string }[]
   return destLabel(b, stores) ?? "";
 }
 
-/** A successful run in plain words ("12 new or changed files (301 MB)"), null when unknown. */
-export function runSummary(message: string): string | null {
-  const snap = /^Snapshot \S+: (\d+) new, (\d+) changed, (.+) added$/.exec(message);
-  if (snap) {
-    const n = +snap[1] + +snap[2];
-    return n === 0 ? tr("Nothing new since the last backup") : trn(n, "{0} new or changed file ({1})", "{0} new or changed files ({1})", snap[3]);
-  }
-  const copy = /^Copy of (\d+) folder\(s\) finished in (.+)$/.exec(message);
-  if (copy) return trn(+copy[1], "{0} folder copied", "{0} folders copied");
-  return null;
+/** A successful run in plain words ("12 new or changed files (301 MB)"), null when
+ *  unknown (runs before 0.19 have only their message, shown as it is). */
+export function runSummary(run: ScheduleRun): string | null {
+  const f = run.files;
+  if (!f) return null;
+  if (f.folders) return trn(f.folders, "{0} folder copied", "{0} folders copied");
+  const n = f.new + f.changed;
+  return n === 0 ? tr("Nothing new since the last backup") : trn(n, "{0} new or changed file ({1})", "{0} new or changed files ({1})", bytes(f.added));
 }
 
 /** The last run in plain words ("Saved 2 hours ago: 12 new or changed files (301 MB)"). */
-export function runText(r: { message: string; started: string; status: string }): string {
-  const sum = r.status === "success" ? runSummary(r.message) : null;
+export function runText(r: ScheduleRun): string {
+  const sum = r.status === "success" ? runSummary(r) : null;
   return sum ? tr("Saved {0}: {1}", ago(r.started), sum) : `${ago(r.started)} — ${srv(r.message)}`;
 }
 
@@ -608,7 +606,7 @@ export function HistoryModal({ b, onClose }: { b: Pick<BackupTask, "name" | "his
           {b.history.map((h, i) => (
             <div key={i} className="flex items-start gap-3 rounded-xl bg-panel-2 px-4 py-3">
               <RunIcon status={h.status} size={17} />
-              <div className="min-w-0"><div className="text-[13px] break-words">{runSummary(h.message) ?? srv(h.message)}</div>{h.detail && <TechnicalDetails text={h.detail} />}<div className="text-muted text-[11.5px]">{dateTime(h.started)} · {Math.max(1, Math.round(h.duration))} s{h.manual ? tr(" · manual") : ""}</div></div>
+              <div className="min-w-0"><div className="text-[13px] break-words">{(h.status === "success" && runSummary(h)) || srv(h.message)}</div>{h.detail && <TechnicalDetails text={h.detail} />}<div className="text-muted text-[11.5px]">{dateTime(h.started)} · {Math.max(1, Math.round(h.duration))} s{h.manual ? tr(" · manual") : ""}</div></div>
             </div>
           ))}
         </div>

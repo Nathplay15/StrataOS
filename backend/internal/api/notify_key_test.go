@@ -48,3 +48,16 @@ func TestNotificationKeepsKey(t *testing.T) {
 		t.Fatalf("plain notification: %+v", events[1])
 	}
 }
+
+func TestRunFiles(t *testing.T) {
+	f := runFiles("Snapshot edd8daec: 166 new, 2 changed, 1.5 MB added")
+	if f == nil || f.New != 166 || f.Changed != 2 || f.Added != 1572864 {
+		t.Fatalf("snapshot: %+v", f)
+	}
+	if f := runFiles("Copy of 3 folder(s) finished in 2s"); f == nil || f.Folders != 3 {
+		t.Fatalf("copy: %+v", f)
+	}
+	if runFiles("something else") != nil {
+		t.Fatal("unknown message read")
+	}
+}

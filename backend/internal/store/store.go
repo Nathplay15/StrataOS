@@ -388,6 +388,17 @@ type ScheduleRun struct {
 	// Detail: the raw technical text behind a plain failure message.
 	Detail string `json:"detail,omitempty"`
 	Manual bool   `json:"manual,omitempty"`
+	// Files: what a successful backup saved, for a sentence in the
+	// reader's language (the message is translated as a whole).
+	Files *RunFiles `json:"files,omitempty"`
+}
+
+// RunFiles counts what a backup run saved.
+type RunFiles struct {
+	New     int   `json:"new"`
+	Changed int   `json:"changed"`
+	Added   int64 `json:"added"`             // bytes
+	Folders int   `json:"folders,omitempty"` // copies (rsync): folders copied
 }
 
 const MaxScheduleHistory = 30

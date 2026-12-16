@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -117,6 +119,7 @@ func (s *Server) runBackup(id, user string, manual bool) (jobs.Snapshot, error) 
 				run.Message, run.Detail = pe.Msg, pe.Detail
 			}
 		} else {
+			run.Files = runFiles(msg)
 			j.Logf("%s", msg)
 		}
 		if t.Datastore != "" && ctx.Err() == nil {
@@ -437,4 +440,34 @@ func (s *Server) backupRoutes() {
 			return err
 		}), nil
 	})
+}
+
+var (
+	snapshotRunRe = regexp.MustCompile(`^Snapshot \S+: (\d+) new, (\d+) changed, ([\d.]+) (B|KB|MB|GB|TB) added$`)
+	copyRunRe     = regexp.MustCompile(`^Copy of (\d+) folder\(s\) finished`)
+)
+
+// runFiles reads the counts out of the message of a successful run
+// (backup.Run), nil when it has none.
+func runFiles(msg string) *store.RunFiles {
+	if m := snapshotRunRe.FindStringSubmatch(msg); m != nil {
+		n, _ := strconv.Atoi(m[1])
+		c, _ := strconv.Atoi(m[2])
+		f, _ := strconv.ParseFloat(m[3], 64)
+		for _, u := range []string{"KB", "MB", "GB", "TB"} {
+			if m[4] == "B" {
+				break
+			}
+			f *= 1024
+			if m[4] == u {
+				break
+			}
+		}
+		return &store.RunFiles{New: n, Changed: c, Added: int64(f)}
+	}
+	if m := copyRunRe.FindStringSubmatch(msg); m != nil {
+		n, _ := strconv.Atoi(m[1])
+		return &store.RunFiles{Folders: n}
+	}
+	return nil
 }
