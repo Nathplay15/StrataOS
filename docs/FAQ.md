@@ -29,7 +29,7 @@ Debian 14 (forky) is not released yet. The same StrataOS package already install
 
 ### Where is the web interface?
 
-At `http://<address>:7070`, or `https://<address>:7443` over HTTPS. The machine's screen shows the address when it starts. HTTPS uses a self-signed certificate until you import your own or get a Let's Encrypt one, so the browser warns you the first time. The Let's Encrypt certificate is requested with the HTTP-01 challenge (port 80 forwarded) or the DNS-01 challenge (a Cloudflare API token, no port forwarding needed).
+At `https://<address>:7443` over HTTPS (recommended), or `http://<address>:7070` in plain HTTP from your local network (Settings → Security → *Plain HTTP access to the interface*: local network only by default, HTTPS only, or everywhere). The machine's screen shows the address when it starts. HTTPS uses a self-signed certificate until you import your own or get a Let's Encrypt one, so the browser warns you the first time. The Let's Encrypt certificate is requested with the HTTP-01 challenge (port 80 forwarded) or the DNS-01 challenge (a Cloudflare API token, no port forwarding needed).
 
 ### I installed StrataOS but I can't find it on the network.
 
@@ -126,7 +126,7 @@ From the safest to the most exposed:
 
 ### Should I open port 7070 on my router?
 
-Avoid it. Use the VPN or Tailscale instead. If you must publish the web interface, turn on HTTPS, two-factor authentication and address blocking.
+Avoid it. Use the VPN, Tailscale or Cloudflare Tunnel instead. By default the interface refuses plain HTTP from the Internet anyway (it redirects to HTTPS on port 7443). If you must publish the web interface, forward 7443 (HTTPS), and turn on two-factor authentication and address blocking.
 
 ## Raspberry Pi
 
