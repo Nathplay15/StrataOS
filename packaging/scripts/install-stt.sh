@@ -47,6 +47,8 @@ done
 echo "$REL" > "$DIR.new/.release"
 rm -rf "$DIR"
 mv "$DIR.new" "$DIR"
-install -d -m 755 /var/lib/strata/stt
+# The models: readable by the sandbox account whisper runs as (not under
+# the daemon's 0700 /var/lib/strata).
+install -d -m 755 /usr/local/lib/strata/whisper-models
 "$DIR/whisper-cli" --help >/dev/null 2>&1 || { echo "whisper.cpp does not start on this machine" >&2; exit 1; }
 echo ">> whisper.cpp is installed"

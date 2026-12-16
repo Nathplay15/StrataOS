@@ -84,7 +84,13 @@ var (
 	// libraries next to it, found through its $ORIGIN run path).
 	BinDir = "/usr/local/lib/strata/whisper"
 	// ModelDir holds the downloaded models and the choice (model.json).
-	ModelDir = "/var/lib/strata/stt"
+	// whisper.cpp runs as the sandbox account, which must read the model:
+	// the folder and its parents are 0755 and the models 0644 (never under
+	// the daemon's 0700 /var/lib/strata, where 0.16-0.18.6 kept them).
+	ModelDir = "/usr/local/lib/strata/whisper-models"
+	// LegacyModelDir is where the models were before 0.18.7; MigrateModels
+	// moves them to ModelDir.
+	LegacyModelDir = "/var/lib/strata/stt"
 	// WorkDir holds the private folder of one transcription. Not under
 	// the daemon's 0700 folders: the sandbox account must traverse it.
 	WorkDir = "/var/cache/strata/stt"
@@ -199,6 +205,94 @@ func InUse() string {
 	return ""
 }
 
+// MigrateModels moves the models (and the choice) of LegacyModelDir to
+// ModelDir, readable by the sandbox account: a pinned model must still
+// match its SHA-256 after the move (else it is dropped and has to be
+// downloaded again), a hand-installed one is kept as it is. Nothing is
+// replaced in ModelDir. Run once at start; the old folder is removed when
+// it is empty.
+func MigrateModels() error {
+	ents, err := os.ReadDir(LegacyModelDir)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
+	}
+	if err := os.MkdirAll(ModelDir, 0o755); err != nil {
+		return err
+	}
+	_ = os.Chmod(ModelDir, 0o755)
+	sums := map[string]string{legacyModel: "", "model.json": ""}
+	for _, m := range Models {
+		sums[m.File] = m.SHA256
+	}
+	var errs []error
+	for _, e := range ents {
+		sum, known := sums[e.Name()]
+		if !known || !e.Type().IsRegular() {
+			continue
+		}
+		src, dst := filepath.Join(LegacyModelDir, e.Name()), filepath.Join(ModelDir, e.Name())
+		if _, err := os.Lstat(dst); err == nil {
+			os.Remove(src) // already there (an earlier move, or a new download)
+			continue
+		}
+		if err := moveFile(src, dst); err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		if sum != "" {
+			if ok, _ := FileMatches(dst, sum); !ok {
+				os.Remove(dst)
+				errs = append(errs, fmt.Errorf("%s does not match its checksum: removed, download it again", e.Name()))
+				continue
+			}
+		}
+		if err := os.Chmod(dst, 0o644); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	_ = os.Remove(LegacyModelDir) // only when empty
+	if len(errs) > 0 {
+		return fmt.Errorf("speech-to-text models: %v", errs)
+	}
+	return nil
+}
+
+// moveFile renames src to dst, copying when they are on different file
+// systems (/var and /usr/local may be). Symlinks are never followed.
+func moveFile(src, dst string) error {
+	if err := os.Rename(src, dst); err == nil {
+		return nil
+	}
+	in, _, err := sys.OpenRegularNoFollow(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	tmp, err := os.CreateTemp(filepath.Dir(dst), ".move-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	if _, err := io.Copy(tmp, in); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Sync(); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	if err := os.Rename(tmp.Name(), dst); err != nil {
+		return err
+	}
+	return os.Remove(src)
+}
+
 // Downloaded tells which models are on the NAS.
 func Downloaded() map[string]bool {
 	out := map[string]bool{}
@@ -232,6 +326,7 @@ func DownloadModel(ctx context.Context, m Model, dir string, progress func(float
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
+	_ = os.Chmod(dir, 0o755) // the sandbox account reads the model
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, m.URL, nil)
 	if err != nil {
 		return err

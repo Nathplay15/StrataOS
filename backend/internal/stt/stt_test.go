@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -217,5 +218,124 @@ func TestDownloadModelChecksum(t *testing.T) {
 		if !strings.HasPrefix(m.URL, "https://") || len(m.SHA256) != 64 || m.Size < 1<<20 {
 			t.Errorf("model %s not pinned", m.ID)
 		}
+	}
+}
+
+// whisper.cpp runs as the sandbox account (strata-preview): every folder it
+// reads (the program, the model) or writes (the job folder) must be
+// traversable by that account. 0.16-0.18.6 kept the model under
+// /var/lib/strata, which the package makes 0700: every transcription failed
+// with "failed to open model". The folders the packaging makes 0700 are
+// read from the maintainer scripts, so a new one is caught too.
+func TestSandboxPathsOutsidePrivateFolders(t *testing.T) {
+	re := regexp.MustCompile(`(?:chmod 0?700|install -d -m 0?700) (/[^\s;|&]+)`)
+	var private []string
+	for _, f := range []string{"../../../packaging/debian/postinst", "../../../packaging/scripts/install-stt.sh"} {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range re.FindAllStringSubmatch(string(b), -1) {
+			private = append(private, m[1])
+		}
+	}
+	if !slices.Contains(private, "/var/lib/strata") {
+		t.Fatalf("the 0700 folders were not found in postinst: %v", private)
+	}
+	for _, p := range []string{BinDir, ModelDir, WorkDir} {
+		for _, d := range private {
+			if p == d || strings.HasPrefix(p, d+"/") {
+				t.Errorf("%s is under %s (0700): the sandbox account cannot read it", p, d)
+			}
+		}
+	}
+	// The install script creates the model folder 0755.
+	b, _ := os.ReadFile("../../../packaging/scripts/install-stt.sh")
+	if !strings.Contains(string(b), "install -d -m 755 "+ModelDir) {
+		t.Errorf("install-stt.sh does not create %s 0755", ModelDir)
+	}
+}
+
+// A downloaded model is world-readable in a world-traversable folder, even
+// when the folder existed with a stricter mode.
+func TestDownloadedModelReadableBySandbox(t *testing.T) {
+	data := []byte(strings.Repeat("model-bytes ", 1000))
+	sum := sha256.Sum256(data)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write(data) }))
+	defer srv.Close()
+	dir := filepath.Join(t.TempDir(), "models")
+	os.MkdirAll(dir, 0o700)
+	m := Model{ID: "t", File: "m.bin", URL: srv.URL, Size: int64(len(data)), SHA256: hex.EncodeToString(sum[:])}
+	if err := DownloadModel(context.Background(), m, dir, nil); err != nil {
+		t.Fatal(err)
+	}
+	if st, _ := os.Stat(dir); st.Mode().Perm() != 0o755 {
+		t.Errorf("model folder %v", st.Mode().Perm())
+	}
+	if st, _ := os.Stat(filepath.Join(dir, "m.bin")); st.Mode().Perm() != 0o644 {
+		t.Errorf("model %v", st.Mode().Perm())
+	}
+}
+
+// The models of the old folder move to the new one: pinned models only if
+// they still match their checksum, the choice and a hand-installed model
+// as they are, nothing replaced, symlinks and strangers left alone.
+func TestMigrateModels(t *testing.T) {
+	base := t.TempDir()
+	oldM, oldL, oldModels := ModelDir, LegacyModelDir, Models
+	t.Cleanup(func() { ModelDir, LegacyModelDir, Models = oldM, oldL, oldModels })
+	ModelDir, LegacyModelDir = filepath.Join(base, "new"), filepath.Join(base, "old")
+	good := []byte(strings.Repeat("good model ", 200000)) // > 1 MB (modelOK)
+	gs := sha256.Sum256(good)
+	Models = []Model{
+		{ID: "fast", File: "fast.bin", SHA256: hex.EncodeToString(gs[:])},
+		{ID: "better", File: "better.bin", SHA256: strings.Repeat("0", 64)},
+	}
+	os.MkdirAll(LegacyModelDir, 0o700)
+	os.WriteFile(filepath.Join(LegacyModelDir, "fast.bin"), good, 0o600)
+	os.WriteFile(filepath.Join(LegacyModelDir, "better.bin"), []byte("altered"), 0o600)
+	os.WriteFile(filepath.Join(LegacyModelDir, legacyModel), []byte("hand"), 0o600)
+	os.WriteFile(filepath.Join(LegacyModelDir, "model.json"), []byte(`{"model":"fast"}`), 0o600)
+	os.WriteFile(filepath.Join(base, "secret"), []byte("x"), 0o600)
+	os.Symlink(filepath.Join(base, "secret"), filepath.Join(LegacyModelDir, "evil.bin"))
+
+	if err := MigrateModels(); err == nil || !strings.Contains(err.Error(), "better.bin") {
+		t.Fatalf("altered model not reported: %v", err)
+	}
+	for _, f := range []string{"fast.bin", legacyModel, "model.json"} {
+		st, err := os.Stat(filepath.Join(ModelDir, f))
+		if err != nil || st.Mode().Perm() != 0o644 {
+			t.Errorf("%s not moved readable: %v %v", f, err, st)
+		}
+		if _, err := os.Lstat(filepath.Join(LegacyModelDir, f)); err == nil {
+			t.Errorf("%s left in the old folder", f)
+		}
+	}
+	if st, _ := os.Stat(ModelDir); st.Mode().Perm() != 0o755 {
+		t.Errorf("model folder %v", st.Mode().Perm())
+	}
+	if _, err := os.Stat(filepath.Join(ModelDir, "better.bin")); err == nil {
+		t.Error("model failing its checksum kept")
+	}
+	if _, err := os.Lstat(filepath.Join(ModelDir, "evil.bin")); err == nil {
+		t.Error("unknown file or symlink moved")
+	}
+	if Chosen() != "fast" || ModelPath() != filepath.Join(ModelDir, "fast.bin") {
+		t.Errorf("choice %q path %q", Chosen(), ModelPath())
+	}
+	// Nothing replaced, and a second run with nothing left is a no-op.
+	os.WriteFile(filepath.Join(LegacyModelDir, "model.json"), []byte(`{"model":"better"}`), 0o600)
+	if err := MigrateModels(); err != nil {
+		t.Fatal(err)
+	}
+	if Chosen() != "fast" {
+		t.Error("the choice in the new folder was replaced")
+	}
+	os.Remove(filepath.Join(LegacyModelDir, "evil.bin"))
+	if err := MigrateModels(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(LegacyModelDir); !os.IsNotExist(err) {
+		t.Error("empty old folder kept")
 	}
 }

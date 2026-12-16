@@ -28,6 +28,7 @@ import (
 	"strataos/internal/plainerr"
 	"strataos/internal/sso"
 	"strataos/internal/store"
+	"strataos/internal/stt"
 	"strataos/internal/sys"
 	"strataos/internal/system"
 	"strataos/internal/tvapps"
@@ -170,6 +171,12 @@ func New(c Config) *Server {
 	s.routes()
 	reportServer.Store(s)
 	go s.applyProfile()
+	go func() {
+		// Speech-to-text models out of the daemon's 0700 folder (0.18.7).
+		if err := stt.MigrateModels(); err != nil {
+			s.store.Log("warning", "stt", "", err.Error())
+		}
+	}()
 	go s.applyServiceDefaults()
 	go s.healthWatcher()
 	go s.dockerHealthLoop()
