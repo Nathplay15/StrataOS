@@ -8,7 +8,10 @@ c POST /api/shares -d "{\"name\":\"SnapB\",\"path\":\"$FB\",\"smb\":true,\"brows
 vm "sudo mkdir -p $FA/docs/deep $FB && echo mine | sudo tee $FA/docs/a.txt >/dev/null && echo deep | sudo tee $FA/docs/deep/d.txt >/dev/null \
   && echo secret-of-b | sudo tee $FB/secret.txt >/dev/null && sudo ln -sfn ../SnapB $FA/link && sudo mkdir -p /srv/strata/fast/.snapshots \
   && sudo btrfs subvolume snapshot -r /srv/strata/fast /srv/strata/fast/.snapshots/root@\$(date +%Y%m%d-%H%M%S) >/dev/null \
-  && sudo rm -rf $FA/docs/a.txt $FA/docs/deep"
+  && sudo rm -rf $FA/docs/a.txt $FA/docs/deep $FA/link"
+# The live link is gone (it is refused on its own, by the share confinement):
+# what follows checks the link kept in the snapshot only.
+check "live link removed" "$(vm "sudo test -e $FA/link || sudo test -L $FA/link || echo gone")" "gone"
 SS=$(u GET "/api/files/snapshots?path=$FA" | py 'print(d["points"][0]["snapshot"] if d["points"] else "")')
 check "snapshot timeline of the share" "$SS" "root@"
 check "snapshot browsed" "$(u GET "/api/files/snapshots/browse?path=$FA/docs&snapshot=$SS" | py 'print([e["name"] for e in d["entries"]], d["exists"])')" "['deep', 'a.txt'] True"

@@ -62,7 +62,12 @@ check "risky app: privileged and the Docker socket" "$(c POST "/api/apps/communi
 check "risky app refused without approval" "$(c POST "/api/apps/community/$SRC/e2e-risky/install" -d '{}')" "not approved: access to /var/run/docker.sock, privileged mode"
 check "path outside /srv/strata needs approval" "$(c POST "/api/apps/community/$SRC/e2e-hostinfo/check" -d '{"values":{"DATA_DIR":"/etc/e2e"}}' | py 'print(d["required"]["hostPaths"])')" "['/etc/e2e', '/etc/hostname']"
 check "unapproved host path refused" "$(c POST "/api/apps/community/$SRC/e2e-hostinfo/install" -d '{"approve":{"hostPaths":["/etc/hostname"]},"values":{"DATA_DIR":"/etc/e2e"}}')" "not approved: access to /etc/e2e"
-check "a symlink under /srv/strata counts as its target" "$(vm "sudo ln -sfn /etc /srv/strata/main/e2e-etc"; c POST "/api/apps/community/$SRC/e2e-hostinfo/check" -d '{"values":{"DATA_DIR":"/srv/strata/main/e2e-etc"}}' | py 'print(d["required"]["hostPaths"])'; vm "sudo rm /srv/strata/main/e2e-etc")" "['/etc', '/etc/hostname']"
+# A symlink under /srv/strata is judged as its target (/opt: outside the
+# storage, so it needs an approval); pointed at /etc, the writable data
+# folder would contain the app's /etc/hostname mount, which the nested-mount
+# rule refuses (0.18.4).
+check "a symlink under /srv/strata counts as its target" "$(vm "sudo ln -sfn /opt /srv/strata/main/e2e-etc"; c POST "/api/apps/community/$SRC/e2e-hostinfo/check" -d '{"values":{"DATA_DIR":"/srv/strata/main/e2e-etc"}}' | py 'print(d["required"]["hostPaths"])')" "['/etc/hostname', '/opt']"
+check "a symlink to a folder holding another mount refused" "$(vm "sudo ln -sfn /etc /srv/strata/main/e2e-etc"; c POST "/api/apps/community/$SRC/e2e-hostinfo/check" -d '{"values":{"DATA_DIR":"/srv/strata/main/e2e-etc"}}'; vm "sudo rm /srv/strata/main/e2e-etc")" "nested bind mounts"
 
 # Installs: a plain one, and one with an approved host path (checked
 # again on what docker compose itself reads).
