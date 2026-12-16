@@ -163,3 +163,87 @@ func TestACLAncestorRefused(t *testing.T) {
 		}
 	}
 }
+
+// getfacl/setfacl run as root on the descriptor opened at check time, never
+// on the path: a folder of the path swapped for a symlink to outside the
+// share after the checks (a user can create symlinks in a share) must not
+// redirect them. Before the fix, setfacl got t.abs and followed the swap.
+func TestACLOpenNotRedirectedBySwappedFolder(t *testing.T) {
+	base := t.TempDir()
+	share := filepath.Join(base, "share")
+	outside := filepath.Join(base, "outside")
+	for _, d := range []string{filepath.Join(share, "sub"), filepath.Join(outside, "sub")} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	os.WriteFile(filepath.Join(share, "sub", "f.txt"), []byte("mine"), 0o644)
+	os.WriteFile(filepath.Join(outside, "sub", "f.txt"), []byte("not mine"), 0o644)
+	os.Symlink(filepath.Join(outside, "sub", "f.txt"), filepath.Join(share, "link.txt"))
+	tg := target{root: share, rel: "sub/f.txt", abs: filepath.Join(share, "sub", "f.txt")}
+
+	// A symlink at the end is refused.
+	if af, err := aclOpen(target{root: share, rel: "link.txt"}); err == nil {
+		af.Close()
+		t.Fatal("aclOpen accepted a final symlink")
+	}
+
+	af, err := aclOpen(tg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer af.Close()
+	if me := os.Getuid(); af.uid != me {
+		t.Errorf("owner %d, want %d", af.uid, me)
+	}
+	// The user swaps the folder for a symlink to outside the share.
+	if err := os.Rename(filepath.Join(share, "sub"), filepath.Join(share, "sub.old")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(outside, "sub"), filepath.Join(share, "sub")); err != nil {
+		t.Fatal(err)
+	}
+	orig, _ := os.Stat(filepath.Join(share, "sub.old", "f.txt"))
+	out, _ := os.Stat(filepath.Join(outside, "sub", "f.txt"))
+	if viaPath, _ := os.Stat(tg.abs); !os.SameFile(viaPath, out) {
+		t.Fatal("test setup: the path should now lead outside")
+	}
+	got, err := os.Stat(af.path())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !os.SameFile(got, orig) || os.SameFile(got, out) {
+		t.Fatal("the path given to getfacl/setfacl follows the swapped folder outside the share")
+	}
+
+	// With the real tools (when present and the file system has ACLs):
+	// setfacl changes the checked file, not the outside one.
+	if !acl.Has() || acl.Validate([]acl.Entry{{Type: "user", Name: "nobody", Perms: "r--"}}) != nil {
+		return
+	}
+	if _, err := user.Lookup("nobody"); err != nil {
+		return
+	}
+	entries := []acl.Entry{
+		{Type: "user", Perms: "rw-"},
+		{Type: "user", Name: "nobody", Perms: "r--"},
+		{Type: "group", Perms: "r--"},
+		{Type: "mask", Perms: "r--"},
+		{Type: "other", Perms: "r--"},
+	}
+	if err := acl.Set(af.path(), entries); err != nil {
+		t.Skipf("setfacl unavailable here: %v", err)
+	}
+	has := func(p string) bool {
+		e, _ := acl.Get(p)
+		for _, x := range e {
+			if x.Name == "nobody" {
+				return true
+			}
+		}
+		return false
+	}
+	if !has(filepath.Join(share, "sub.old", "f.txt")) || has(filepath.Join(outside, "sub", "f.txt")) {
+		t.Fatal("setfacl did not act on the checked file only")
+	}
+}
