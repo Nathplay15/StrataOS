@@ -177,7 +177,7 @@ function UserMenu({ me }: { me: Me }) {
   );
 }
 
-function Taskbar({ me, apps, alerts }: { me: Me; apps: AppDef[]; alerts: Overview["alerts"] }) {
+function Taskbar({ me, apps, ov }: { me: Me; apps: AppDef[]; ov?: Overview }) {
   const wm = useWM()!;
   const [launcher, setLauncher] = useState(false);
   const [theme, setTheme] = useTheme();
@@ -212,7 +212,7 @@ function Taskbar({ me, apps, alerts }: { me: Me; apps: AppDef[]; alerts: Overvie
       <GlobalSearch me={me} dark openPage={openPage} />
       {/* Only the trigger takes the taskbar colours: its list is a themed card. */}
       <div className="[&>div>button:first-child]:text-dk-fg/80 [&>div>button:first-child:hover]:bg-dk-hover [&>div>button:first-child:hover]:text-dk-fg"><JobsMenu /></div>
-      <NotificationCenter me={me} alerts={alerts} openPage={openPage} tray />
+      <NotificationCenter me={me} ov={ov} openPage={openPage} tray />
       <TrayBtn title={theme === "dark" ? tr("Light theme") : tr("Dark theme")} onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>{theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}</TrayBtn>
       <div className="hidden px-2 text-right leading-tight sm:block" role="timer" aria-label={now.toLocaleString(locale, { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}>
         <div className="text-[13px] font-medium" aria-hidden>{now.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}</div>
@@ -430,7 +430,7 @@ function DesktopInner({ me }: { me: Me }) {
       const r = e.clientX || e.clientY ? null : (document.activeElement as HTMLElement | null)?.getBoundingClientRect();
       setMenu(r ? { x: r.left + 8, y: r.bottom } : { x: e.clientX, y: e.clientY });
     }}>
-      <Taskbar me={me} apps={apps} alerts={ov.data?.alerts ?? []} />
+      <Taskbar me={me} apps={apps} ov={ov.data} />
       <main ref={mainRef} className="relative flex-1" onMouseDown={() => setMenu(null)}>
         {/* Icons wait for the saved layout, so they do not jump once it arrives. */}
         <div role="group" aria-label={tr("Desktop icons")} aria-describedby="strata-desktop-keys" className={cx("absolute inset-0", prefs.isLoading && "invisible")}>

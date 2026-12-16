@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, Circle, GripVertical, Rocket, Settings2, XCircle } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, Circle, GripVertical, Settings2, XCircle } from "lucide-react";
 import { api, errorDetail } from "../lib/api";
 import type { Container, Disk, Me, Overview, ScheduleRun, SystemInfo } from "../lib/types";
 import type { VMData } from "../pages/vms/types";
@@ -15,6 +15,7 @@ import { fetchStats } from "../lib/stats";
 import { shown, useUILevel } from "../lib/uilevel";
 import { useStartSteps } from "../components/GettingStarted";
 import { revealElement } from "../lib/intent";
+import { itemText, summary, SummaryIcon } from "../components/StatusBanner";
 
 // Side panel of the desktop mode: widgets chosen and ordered by each user
 // (kept on the NAS with the icon layout). A widget only polls while it is on
@@ -128,19 +129,18 @@ function WidgetBody({ id, me, ov, live }: { id: WidgetId; me: Me; ov?: Overview;
         </Frame>
       );
     case "status": {
-      const errors = ov?.alerts.filter((a) => a.level === "error").length ?? 0;
-      // No data volume yet: nothing is wrong, but nothing is set up either.
-      const toSetUp = ov && ov.alerts.length === 0 && ov.volumes.length === 0;
-      const healthy = ov && ov.alerts.length === 0 && !toSetUp;
+      // The same answer as the Overview and the bell (StatusBanner).
+      const sum = summary(ov?.status, (ov?.volumes ?? []).filter((v) => !v.usb).length === 0);
+      const bg = { ok: "bg-ok/25 text-ok", warn: "bg-warn/25 text-warn", danger: "bg-danger/25 text-danger", setup: "bg-accent/25 text-accent" };
       return (
         <Frame title={WIDGET_LABELS.status} onClick={() => wm.open("overview")}>
           <div className="flex items-center gap-3">
-            <div className={cx("flex h-11 w-11 items-center justify-center rounded-full", healthy ? "bg-ok/25 text-ok" : toSetUp ? "bg-accent/25 text-accent" : errors ? "bg-danger/25 text-danger" : "bg-warn/25 text-warn")}>
-              {healthy ? <CheckCircle2 size={22} /> : toSetUp ? <Rocket size={22} /> : <AlertTriangle size={22} />}
+            <div className={cx("flex h-11 w-11 items-center justify-center rounded-full", sum ? bg[sum.tone] : "bg-dk-hover")}>
+              {sum && <SummaryIcon tone={sum.tone} size={22} />}
             </div>
             <div className="min-w-0">
-              <div className="font-semibold">{!ov ? "…" : healthy ? tr("Healthy") : toSetUp ? tr("To set up") : errors ? tr("Attention required") : tr("Warning")}</div>
-              <div className="truncate text-[12px] text-dk-fg/70">{srv(ov?.alerts[0]?.message) || (toSetUp ? tr("No storage yet") : info.data ? tr("{0} · active since {1}", info.data.hostname, duration(info.data.uptime)) : "")}</div>
+              <div className="font-semibold">{sum?.title ?? "…"}</div>
+              <div className="line-clamp-2 text-[12px] text-dk-fg/70">{sum?.cause || (info.data ? tr("{0} · active since {1}", info.data.hostname, duration(info.data.uptime)) : "")}</div>
             </div>
           </div>
         </Frame>
@@ -274,14 +274,14 @@ function WidgetBody({ id, me, ov, live }: { id: WidgetId; me: Me; ov?: Overview;
     case "notifications":
       return (
         <Frame title={WIDGET_LABELS.notifications}>
-          <State q={ovQ}>{() => ov!.alerts.length === 0 ? (
-            <div className="flex items-center gap-2 text-[12.5px] text-ok"><CheckCircle2 size={15} /> {" "}{tr("Everything is working normally")}</div>
+          <State q={ovQ}>{() => (ov!.status?.items.length ?? 0) === 0 ? (
+            <div className="flex items-center gap-2 text-[12.5px] text-ok"><CheckCircle2 size={15} /> {" "}{tr("Everything is fine")}</div>
           ) : (
             <div className="space-y-1.5 text-[12.5px]">
-              {ov!.alerts.slice(0, 5).map((a) => (
-                <div key={a.message} className="flex items-start gap-2">
-                  {a.level === "error" ? <XCircle size={14} className="mt-0.5 shrink-0 text-danger" /> : <AlertTriangle size={14} className="mt-0.5 shrink-0 text-warn" />}
-                  <span className="line-clamp-2">{srv(a.message)}</span>
+              {ov!.status.items.slice(0, 5).map((it, i) => (
+                <div key={`${it.key}-${i}`} className="flex items-start gap-2">
+                  {it.level === "error" ? <XCircle size={14} className="mt-0.5 shrink-0 text-danger" /> : <AlertTriangle size={14} className="mt-0.5 shrink-0 text-warn" />}
+                  <span className="line-clamp-2">{itemText(it)}</span>
                 </div>
               ))}
             </div>

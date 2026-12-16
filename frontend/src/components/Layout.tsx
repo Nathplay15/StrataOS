@@ -344,7 +344,7 @@ export function Layout({ me }: { me: Me }) {
           </button>
           <div className="flex flex-1 justify-start lg:justify-center"><GlobalSearch me={me} openPage={(p) => nav_(p)} /></div>
           <JobsMenu />
-          <NotificationCenter me={me} alerts={overview?.alerts ?? []} openPage={(p) => nav_(p)} />
+          <NotificationCenter me={me} ov={overview} openPage={(p) => nav_(p)} />
           <button onClick={() => setTheme(theme === "dark" ? "light" : "dark")} className="flex h-9 w-9 items-center justify-center rounded-lg text-muted hover:bg-panel-2 hover:text-fg" title={tr("Theme")}>
             {theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}
           </button>

@@ -70,8 +70,9 @@ type volumeSummary struct {
 	USB bool `json:"usb,omitempty"`
 }
 
-// overview is the dashboard summary.
-func (s *Server) overview() map[string]any {
+// overview is the dashboard summary; admin adds what only administrators
+// deal with to its status (backups, updates, remote access).
+func (s *Server) overview(admin bool) map[string]any {
 	disks, _ := storage.ListDisks()
 	raids, _ := storage.ListRaid()
 	pools, _ := storage.ListZPools(false)
@@ -98,6 +99,7 @@ func (s *Server) overview() map[string]any {
 	return map[string]any{
 		"disks": len(disks), "raids": len(raids), "pools": len(pools), "volumes": vols,
 		"users": users, "shares": shares, "containers": ctr, "alerts": alerts,
+		"status": s.homeStatus(alerts, vols, admin),
 	}
 }
 

@@ -343,7 +343,7 @@ func (s *Server) fleetPeerRoutes() {
 		st := fleetPeerStatus{fleetUpdateInfo: s.updateInfo(r.URL.Query().Get("fresh") == "1"), Access: accessOf(m)}
 		if r.URL.Query().Get("health") == "1" {
 			n := 0
-			for _, a := range s.overview()["alerts"].([]alert) {
+			for _, a := range s.overview(false)["alerts"].([]alert) {
 				if a.Level == "error" {
 					if n == 0 {
 						st.FirstError = a.Message

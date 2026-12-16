@@ -57,8 +57,16 @@ func TestGettingStarted(t *testing.T) {
 	_ = s.store.Update(func(st *store.State) error {
 		st.Volumes = append(st.Volumes, &store.Volume{ID: "v", Name: "volume1"})
 		st.Shares = append(st.Shares, &store.Share{Name: "Photos"})
-		st.Backups = append(st.Backups, &store.BackupTask{ID: "b", Name: "usb", Enabled: true})
+		st.Backups = append(st.Backups, &store.BackupTask{ID: "b", Name: "usb", Enabled: true, History: []store.ScheduleRun{{Status: "failed"}}})
 		st.Settings.NtfyURL = "https://ntfy.sh/strata-test"
+		return nil
+	})
+	// A backup that never worked protects nothing yet: the step stays open.
+	if _, m := call(adm, "GET", "/api/ui/start", ""); m["backup"] != false {
+		t.Fatalf("failing backup ticked: %v", m)
+	}
+	_ = s.store.Update(func(st *store.State) error {
+		st.Backups[0].History = append(st.Backups[0].History, store.ScheduleRun{Status: "success"})
 		return nil
 	})
 	if _, me := call(adm, "GET", "/api/me", ""); me["twoFactorPrompt"] == nil || me["twoFactorPrompt"].(map[string]any)["show"] != true {

@@ -73,7 +73,7 @@ func (s *Server) systemRoutes() {
 
 	// Dashboard summary combining storage health and usage.
 	s.user("GET /api/system/overview", func(r *http.Request) (any, error) {
-		return s.overview(), nil
+		return s.overview(isAdmin(r)), nil
 	})
 
 	s.admin("GET /api/system/services", func(r *http.Request) (any, error) {

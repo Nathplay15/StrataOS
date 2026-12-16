@@ -323,8 +323,30 @@ export interface Overview {
   users: number;
   shares: number;
   containers: { running: number; total: number };
-  volumes: { name: string; kind: string; mountPoint: string; total: number; used: number; free: number; health: string }[];
+  volumes: { name: string; kind: string; mountPoint: string; total: number; used: number; free: number; health: string; usb?: boolean }[];
   alerts: { level: "error" | "warning"; message: string; replace?: { disk?: string; group?: string; member?: string }; id?: string; known?: boolean }[];
+  /** "Is everything OK?": the same answer for the Overview, the widget and the bell (api/status.go). */
+  status: HomeStatus;
+}
+
+export interface StatusItem {
+  level: "error" | "warning";
+  /** English server text, {0}… are args. */
+  key: string;
+  args?: string[];
+  /** The page that deals with it. */
+  action?: string;
+  area: string;
+  known?: boolean;
+}
+
+export interface HomeStatus {
+  level: "ok" | "warning" | "error";
+  items: StatusItem[];
+  space: { free: number; total: number };
+  protection?: { copies: number; tasks: number; lastSuccess?: string };
+  updates?: "uptodate" | "auto" | "available" | "restart" | "failed";
+  remote?: string[];
 }
 
 export interface Container {

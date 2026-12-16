@@ -11,6 +11,7 @@ import { Button, ErrorBox, Modal, Notice } from "./ui";
 import { TwoFactorModal } from "./TwoFactor";
 import { PasskeysModal } from "./Passkeys";
 import { SecurityKeysModal } from "./SecurityKeys";
+import { useStartList } from "./GettingStarted";
 
 function Choices({ prompt, onApp, onPasskey, onKey }: { prompt: Prompt; onApp: () => void; onPasskey: () => void; onKey: () => void }) {
   const choice = "flex w-full items-start gap-3 rounded-xl border border-line p-4 text-left transition hover:border-accent hover:bg-accent-soft";
@@ -53,6 +54,10 @@ export function TwoFactorPrompt({ me }: { me: Me }) {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ["me"], queryFn: () => api.get<Me>("/api/me"), initialData: me, staleTime: 60_000, enabled: me.role === "admin" });
   const prompt = (q.data ?? me).twoFactorPrompt;
+  // While the getting-started list is on the Overview, the step is a line
+  // of that list, not a window over everything (unless the NAS requires it).
+  const start = useStartList(me.role === "admin");
+  const waitList = !prompt?.enforced && !prompt?.required && (!start.data || (start.data.show && !start.data.done));
   const [hidden, setHidden] = useState(false);
   const [tfa, setTfa] = useState(false);
   const [passkeys, setPasskeys] = useState(false);
@@ -68,7 +73,7 @@ export function TwoFactorPrompt({ me }: { me: Me }) {
     <SecurityKeysModal open={keys} onClose={() => { setKeys(false); refresh(); }} />
   </>;
   // Once protected, the sub-dialog stays until closed (recovery codes).
-  if (!prompt?.show || (hidden && !prompt.enforced)) return tfa || passkeys || keys ? subs : null;
+  if (!prompt?.show || (hidden && !prompt.enforced) || waitList) return tfa || passkeys || keys ? subs : null;
 
   const postpone = async () => {
     setBusy(true);

@@ -31,7 +31,7 @@ var fleetCodes struct {
 // fleetSummary is what a watched NAS tells about itself.
 func (s *Server) fleetSummary() map[string]any {
 	host, _ := hostname()
-	ov := s.overview()
+	ov := s.overview(false)
 	s.monitor.Touch() // the watching NAS shows the last sample
 	h, _ := s.monitor.History()
 	var last any

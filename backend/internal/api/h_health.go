@@ -23,6 +23,7 @@ import (
 	"strataos/internal/docker"
 	"strataos/internal/health"
 	"strataos/internal/protect"
+	"strataos/internal/remote"
 	"strataos/internal/scheduler"
 	"strataos/internal/storage"
 	"strataos/internal/store"
@@ -399,6 +400,11 @@ func (s *Server) advisorFacts() health.Facts {
 	var acmeDomain string
 	s.store.Read(func(st *store.State) { acmeDomain = advisorStateFacts(st, &f) })
 	f.SFTPOn = s.sftpOn()
+	{
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		f.Tailscale = remote.TailscaleInstalled() && remote.TailscaleStatus(ctx).LoggedIn
+		cancel()
+	}
 	if len(f.Backups) > 0 {
 		r := protect.Assess(s.protectionCopies(f.Now))
 		f.Rule321 = &r

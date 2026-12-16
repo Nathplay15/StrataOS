@@ -28,7 +28,10 @@ type Facts struct {
 
 	// Exposure lists what is reachable from the Internet (app domains,
 	// Cloudflare tunnel, DDNS name, VPN server…).
-	Exposure     []string
+	Exposure []string
+	// Tailscale: the NAS is signed in to Tailscale (reachable from the
+	// devices of the account, not from the whole Internet).
+	Tailscale    bool
 	CertProblems []string // domains without a valid certificate
 
 	SecurityUpdates bool   // Debian security updates installed automatically
@@ -136,7 +139,13 @@ func Advise(f Facts, ignored []string) []store.AdvisorItem {
 	exposed := len(f.Exposure) > 0
 
 	if len(f.AdminsNo2FA) > 0 {
-		add("admin-2fa", "high", sub("Administrators without two-factor authentication: {0}", list(f.AdminsNo2FA)),
+		// Important when the NAS is reachable from outside; at home only,
+		// recommended (no red label on a new NAS).
+		sev := "medium"
+		if exposed || f.Tailscale {
+			sev = "high"
+		}
+		add("admin-2fa", sev, sub("Administrators without two-factor authentication: {0}", list(f.AdminsNo2FA)),
 			"A stolen or guessed password is enough to take over the NAS. Each administrator should turn on two-factor authentication or add a passkey from the account menu (top right).", "", "/system/settings#settings-2fa")
 	}
 	if f.SSHActive && f.SSHRootLogin == "yes" {

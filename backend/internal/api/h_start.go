@@ -33,11 +33,13 @@ func (s *Server) startList() startList {
 		vols = len(st.Volumes) > 0
 		l.Share = len(st.Shares) > 0
 		l.User = len(st.Users) > 1
+		// Done once a backup really worked: a task that never succeeded
+		// (or keeps failing) protects nothing yet.
 		for _, b := range st.Backups {
-			l.Backup = l.Backup || b.Enabled
+			l.Backup = l.Backup || (b.Enabled && succeeded(b.History))
 		}
 		for _, c := range st.Clouds {
-			l.Backup = l.Backup || c.Enabled
+			l.Backup = l.Backup || (c.Enabled && succeeded(c.History))
 		}
 	})
 	l.Storage = vols || s.hasZPool()
@@ -100,4 +102,9 @@ func (s *Server) startRoutes() {
 		}
 		return s.startList(), nil
 	})
+}
+
+// succeeded: the last run of a task succeeded.
+func succeeded(h []store.ScheduleRun) bool {
+	return len(h) > 0 && h[len(h)-1].Status == "success"
 }

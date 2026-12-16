@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, AppWindow, Box, Container, Cpu, Database, HardDrive, Package, Share2, ShieldCheck, Sparkles, Thermometer, XCircle } from "lucide-react";
-import { AppLink } from "../components/AppLink";
+import { AppWindow, Box, Container, Cpu, Database, DatabaseBackup, FolderOpen, Globe, HardDrive, Images, Monitor, Package, RefreshCw, Share2, ShieldCheck, Sparkles, Thermometer } from "lucide-react";
+import { AppLink, useOpenPage } from "../components/AppLink";
 import { api } from "../lib/api";
 import type { Me, Overview, SetupState, Stack, SystemInfo } from "../lib/types";
-import { bytes, duration, num, pct, rate } from "../lib/format";
+import { ago, bytes, cx, duration, num, pct, rate } from "../lib/format";
 import { Button, Card, Empty, Health, PageHeader, Progress, Spinner, Stat, useUI } from "../components/ui";
 import { AreaChart, Ring } from "../components/charts";
 import { tr, srv, trn } from "../lib/i18n";
@@ -13,7 +13,9 @@ import { AlertKnownButton, KnownBadge } from "../components/AlertKnown";
 import { StorageAssistant } from "./storage/StorageAssistant";
 import { UpdateBadge, useDockerUpdates } from "./docker/updates";
 import { fetchStats } from "../lib/stats";
-import { shown, useUILevel } from "../lib/uilevel";
+import { shown, simpleMode, useUILevel } from "../lib/uilevel";
+import { StatusBanner } from "../components/StatusBanner";
+import { ConnectShare } from "../components/ConnectShare";
 import { GettingStartedCard, useStartList } from "../components/GettingStarted";
 
 /** Opens the first-run wizard again where it stopped. */
@@ -52,40 +54,46 @@ export default function Dashboard({ me }: { me: Me }) {
   const resumeSetup = () => resumeWizard((e) => toast(e.message, "error"));
   // The getting-started list replaces the "Finish setting up" card while it is shown.
   const start = useStartList(me.role === "admin");
+  const admin = me.role === "admin";
+  const ui = useUILevel(me);
+  // Simple mode: the answer and the four cards; the resources, the kernel
+  // and the I/O charts are in the Monitor (and here in advanced mode).
+  const simple = simpleMode(ui);
+  const openPage = useOpenPage();
+  if (!admin) return <UserHome me={me} ov={o} />;
 
   return (
     <div>
-      <PageHeader title={tr("Hello {0}", me.fullName || me.username)} subtitle={i ? tr("{0} · {1} · active since {2}", i.hostname, i.os, duration(i.uptime)) : tr("Loading…")} />
+      <PageHeader title={tr("Hello {0}", me.fullName || me.username)} subtitle={i ? (simple ? tr("{0} · active since {1}", i.hostname, duration(i.uptime)) : tr("{0} · {1} · active since {2}", i.hostname, i.os, duration(i.uptime))) : tr("Loading…")} />
 
-      {o && o.alerts.length > 0 && (
-        <div className="mb-5 space-y-2">
-          {o.alerts.map((a) => (
-            <div key={a.message} className={`flex flex-wrap items-center gap-2.5 rounded-xl border px-4 py-3 text-[13.5px] ${a.level === "error" ? "border-danger/30 bg-danger/10 text-danger" : "border-warn/30 bg-warn/10 text-warn"} ${a.known ? "opacity-75" : ""}`}>
-              {a.level === "error" ? <XCircle size={17} className="shrink-0" /> : <AlertTriangle size={17} className="shrink-0" />}
-              <span className="min-w-0 flex-1">{srv(a.message)}</span>
-              <KnownBadge alert={a} />
-              {me.role === "admin" && <AlertKnownButton alert={a} />}
-              {a.replace && me.role === "admin" && <ReplaceLink sel={a.replace}><span className="shrink-0 rounded-lg border border-current px-2.5 py-1 text-[12.5px] font-medium">{tr("Replace the disk")}</span></ReplaceLink>}
-            </div>
-          ))}
-        </div>
-      )}
+      {o && <StatusBanner ov={o} onOpen={openPage} extra={(it) => {
+        const a = o.alerts.find((x) => x.message === it.key);
+        if (!a) return null;
+        return <>
+          <KnownBadge alert={a} />
+          {admin && <AlertKnownButton alert={a} />}
+          {a.replace && admin && <ReplaceLink sel={a.replace}><span className="shrink-0 rounded-lg border border-current px-2.5 py-1 text-[12.5px] font-medium">{tr("Replace the disk")}</span></ReplaceLink>}
+        </>;
+      }} />}
 
       {me.role === "admin" && <GettingStartedCard onStorage={me.setup?.postponed ? resumeSetup : () => setGuided(true)} />}
       {me.role === "admin" && me.setup?.postponed && o && o.volumes.length === 0 && !start.data?.show && <FinishSetup />}
       {guided && <StorageAssistant onClose={() => setGuided(false)} />}
 
-      <div className="@container"><div className="mb-5 grid gap-4 @xl:grid-cols-2 @4xl:grid-cols-4">
-        <Stat label={tr("Disks")} value={o?.disks ?? "—"} sub={o ? [trn(o.volumes.length, "{0} volume", "{0} volumes"), o.raids ? trn(o.raids, "{0} RAID array", "{0} RAID arrays") : "", o.pools ? trn(o.pools, "{0} ZFS pool", "{0} ZFS pools") : ""].filter(Boolean).join(" · ") : undefined} icon={<HardDrive size={20} />} />
-        <Stat label={tr("Shares")} value={o?.shares ?? "—"} sub={trn(o?.users ?? 0, "{0} user", "{0} users")} icon={<Share2 size={20} />} tone="ok" />
-        <Stat label={tr("Containers")} value={o ? `${o.containers.running}/${o.containers.total}` : "—"} sub={tr("running")} icon={<Container size={20} />} tone="accent" />
-        <Stat label={tr("Max temperature")} value={hottest ? `${hottest.toFixed(0)} °C` : "—"} sub={i?.cpuModel} icon={<Thermometer size={20} />} tone={hottest > 80 ? "danger" : hottest > 65 ? "warn" : "ok"} />
-      </div></div>
+      {o?.status && <HomeCards ov={o} />}
+      {!simple && (
+        <div className="@container"><div className="mb-5 grid gap-4 @xl:grid-cols-2 @4xl:grid-cols-4">
+          <Stat label={tr("Disks")} value={o?.disks ?? "—"} sub={o ? [trn(o.volumes.length, "{0} volume", "{0} volumes"), o.raids ? trn(o.raids, "{0} RAID array", "{0} RAID arrays") : "", o.pools ? trn(o.pools, "{0} ZFS pool", "{0} ZFS pools") : ""].filter(Boolean).join(" · ") : undefined} icon={<HardDrive size={20} />} />
+          <Stat label={tr("Shares")} value={o?.shares ?? "—"} sub={trn(o?.users ?? 0, "{0} user", "{0} users")} icon={<Share2 size={20} />} tone="ok" />
+          <Stat label={tr("Containers")} value={o ? `${o.containers.running}/${o.containers.total}` : "—"} sub={tr("running")} icon={<Container size={20} />} tone="accent" />
+          <Stat label={tr("Max temperature")} value={hottest ? `${hottest.toFixed(0)} °C` : "—"} sub={i?.cpuModel} icon={<Thermometer size={20} />} tone={hottest > 80 ? "danger" : hottest > 65 ? "warn" : "ok"} />
+        </div></div>
+      )}
 
       {me.role === "admin" && <AppsCard me={me} />}
-      {me.role === "admin" && <SecurityCard />}
+      {me.role === "admin" && <SecurityCard simple={simple} />}
 
-      <div className="@container"><div className="grid gap-5 @4xl:grid-cols-3">
+      {!simple && <div className="@container"><div className="grid gap-5 @4xl:grid-cols-3">
         <Card title={tr("Resources")} className="@4xl:col-span-1">
           {!last ? (
             <Spinner />
@@ -119,7 +127,7 @@ export default function Dashboard({ me }: { me: Me }) {
             ]}
           />
         </Card>
-      </div></div>
+      </div></div>}
 
       <Card title={tr("Storage volumes")} className="mt-5" actions={me.role === "admin" && <AppLink to="/storage/volumes" className="text-accent text-[13px]">{tr("Manage")}</AppLink>}>
         {!o ? (
@@ -137,7 +145,8 @@ export default function Dashboard({ me }: { me: Me }) {
                       <Database size={17} className="text-accent" />
                       <div className="min-w-0">
                         <div className="truncate font-medium">{v.name}</div>
-                        <div className="text-muted text-[11.5px]">{v.kind.toUpperCase()} · {v.mountPoint}</div>
+                        {!simple && <div className="text-muted text-[11.5px]">{v.kind.toUpperCase()} · {v.mountPoint}</div>}
+                        {v.usb && <div className="text-muted text-[11.5px]">{tr("USB disk — for backups")}</div>}
                       </div>
                     </div>
                     <Health value={v.health} />
@@ -154,7 +163,7 @@ export default function Dashboard({ me }: { me: Me }) {
         )}
       </Card>
 
-      {i && (
+      {i && !simple && (
         <Card title={tr("System")} className="mt-5">
           <div className="@container"><dl className="grid gap-x-8 gap-y-3 text-[13px] @xl:grid-cols-2 @4xl:grid-cols-4">
             {[
@@ -190,7 +199,7 @@ export default function Dashboard({ me }: { me: Me }) {
 
 type AdvisorRun = { score: number; time: string; items: { id: string; title: string; severity: string; ignored?: boolean }[] };
 
-function SecurityCard() {
+function SecurityCard({ simple }: { simple: boolean }) {
   const { data } = useQuery({
     queryKey: ["advisor"],
     queryFn: (): Promise<AdvisorRun> => api.get("/api/security/advisor"),
@@ -211,6 +220,25 @@ function SecurityCard() {
         ) : (
           <AppLink to="/system/security" className="block">
             <div className="text-[15px] font-medium">{tr("To do to start well ({0})", gaps)}</div>
+            <ul className="mt-2 space-y-1 text-[12.5px] text-muted">
+              {todo.slice(0, 3).map((i) => <li key={i.id} className="flex items-start gap-2"><span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />{srv(i.title)}</li>)}
+              {gaps > 3 && <li className="pl-3.5">{tr("and {0} more", gaps - 3)}</li>}
+            </ul>
+          </AppLink>
+        )}
+      </Card>
+    );
+  }
+  if (simple) {
+    // No grade in simple mode: tips, red only for what is really urgent.
+    const urgent = active.some((i) => i.severity === "high");
+    return (
+      <Card title={tr("Security")} className="mt-5" actions={<AppLink to="/system/security" className="text-accent text-[13px]">{tr("Open the security advisor →")}</AppLink>}>
+        {gaps === 0 ? (
+          <div className="flex items-center gap-2 text-[13.5px] text-ok"><ShieldCheck size={18} />{tr("Nothing to improve: every check passes.")}</div>
+        ) : (
+          <AppLink to="/system/security" className="block">
+            <div className={cx("text-[15px] font-medium", urgent ? "text-danger" : "text-warn")}>{trn(gaps, "{0} tip to better protect your NAS", "{0} tips to better protect your NAS")}</div>
             <ul className="mt-2 space-y-1 text-[12.5px] text-muted">
               {todo.slice(0, 3).map((i) => <li key={i.id} className="flex items-start gap-2"><span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />{srv(i.title)}</li>)}
               {gaps > 3 && <li className="pl-3.5">{tr("and {0} more", gaps - 3)}</li>}
@@ -274,5 +302,101 @@ function AppsCard({ me }: { me: Me }) {
         </div></div>
       )}
     </Card>
+  );
+}
+
+/** One of the four cards: a title, the answer in words, a link. */
+function HomeCard({ icon, title, value, sub, tone = "ok", to, action, children }: { icon: React.ReactNode; title: string; value: React.ReactNode; sub?: React.ReactNode; tone?: "ok" | "warn" | "danger" | "muted"; to?: string; action?: string; children?: React.ReactNode }) {
+  return (
+    <div className="card flex flex-col gap-1.5 p-4">
+      <div className="flex items-center gap-2 text-[12.5px] font-medium text-muted"><span className="text-accent">{icon}</span>{title}</div>
+      <div className={cx("text-[15px] font-semibold", tone === "warn" ? "text-warn" : tone === "danger" ? "text-danger" : tone === "muted" ? "text-muted" : "")}>{value}</div>
+      {sub && <div className="text-muted text-[12.5px]">{sub}</div>}
+      {children}
+      {to && action && <AppLink to={to} className="mt-auto pt-1 text-[12.5px] text-accent">{action}</AppLink>}
+    </div>
+  );
+}
+
+/** Space, protection, updates and access, in plain words (administrators). */
+function HomeCards({ ov }: { ov: Overview }) {
+  const st = ov.status;
+  const sp = st.space;
+  const used = sp.total ? pct(sp.total - sp.free, sp.total) : 0;
+  const p = st.protection;
+  const remote = st.remote ?? [];
+  const updates: Record<string, [string, "ok" | "warn" | "danger" | "muted"]> = {
+    uptodate: [tr("Up to date"), "ok"],
+    auto: [tr("Installed automatically at night"), "ok"],
+    available: [tr("Updates are ready to install"), "warn"],
+    restart: [tr("A restart is needed"), "warn"],
+    failed: [tr("The last update failed"), "warn"],
+  };
+  const [uText, uTone] = updates[st.updates ?? "uptodate"] ?? updates.uptodate;
+  return (
+    <div className="@container"><div className="mb-5 grid gap-4 @xl:grid-cols-2 @4xl:grid-cols-4">
+      <HomeCard icon={<HardDrive size={16} />} title={tr("Space")} value={sp.total ? tr("{0} free of {1}", bytes(sp.free), bytes(sp.total)) : tr("No storage yet")} tone={!sp.total ? "muted" : used >= 95 ? "danger" : used >= 85 ? "warn" : "ok"} to="/storage/analyzer" action={tr("See what takes space")}>
+        {sp.total > 0 && <Progress value={used} tone={used >= 95 ? "danger" : used >= 85 ? "warn" : "ok"} />}
+      </HomeCard>
+      <HomeCard icon={<DatabaseBackup size={16} />} title={tr("Protection")}
+        value={!p?.tasks ? tr("No backup yet") : tr("{0} of 3 copies", p.copies)}
+        sub={p?.lastSuccess ? tr("Last backup {0}", ago(p.lastSuccess)) : p?.tasks ? tr("No backup has worked yet") : tr("A copy on a USB disk, another NAS or the cloud")}
+        tone={!p?.tasks || !p.lastSuccess ? "warn" : p.copies >= 3 ? "ok" : "warn"} to="/backup" action={p?.tasks ? tr("Open Backup") : tr("Set up a backup")} />
+      <HomeCard icon={<RefreshCw size={16} />} title={tr("Updates")} value={uText} tone={uTone} to="/system/updates" action={tr("Open Updates")} />
+      <HomeCard icon={<Globe size={16} />} title={tr("Access")} value={tr("On your local network")}
+        sub={remote.length ? tr("From outside: {0}", remote.map((r) => (r === "domain" ? tr("your domain name") : r)).join(", ")) : tr("Not reachable from outside")}
+        to="/system/remote" action={remote.length ? tr("Open Remote access") : tr("Access my NAS from outside")} />
+    </div></div>
+  );
+}
+
+type MyShare = { name: string; path: string; writable: boolean };
+
+/** The home of a plain user: their folders, how to open them on a computer, their space. */
+function UserHome({ me, ov }: { me: Me; ov?: Overview }) {
+  const openPage = useOpenPage();
+  const shares = useQuery({ queryKey: ["my-shares"], queryFn: () => api.get<MyShare[]>("/api/sync/shares") });
+  const quotas = useQuery({ queryKey: ["my-quotas"], queryFn: () => api.get<{ kind: string; target: string; name: string; used: number; limit: number }[]>("/api/me/quotas"), staleTime: 60000 });
+  const [connect, setConnect] = useState<string | null>(null);
+  return (
+    <div>
+      <PageHeader title={tr("Hello {0}", me.fullName || me.username)} subtitle={tr("Your folders on the NAS")} />
+      {ov && ov.status.items.length > 0 && <StatusBanner ov={ov} onOpen={openPage} />}
+      <Card title={tr("My folders")} actions={<AppLink to="/files" className="text-accent text-[13px]">{tr("Open Files")}</AppLink>}>
+        {!shares.data ? <Spinner /> : shares.data.length === 0 ? (
+          <Empty icon={<FolderOpen size={22} />} title={tr("No shared folder for you yet")} text={tr("Ask the administrator of the NAS to give you access to a folder.")} />
+        ) : (
+          <div className="@container"><div className="grid gap-3 @2xl:grid-cols-2 @4xl:grid-cols-3">
+            {shares.data.map((s) => (
+              <div key={s.path} className="flex items-center gap-3 rounded-xl border border-line bg-panel-2 p-3.5">
+                <FolderOpen size={18} className="shrink-0 text-accent" />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate font-medium">{s.name}</div>
+                  <div className="text-muted text-[11.5px]">{s.writable ? tr("You can add and change files") : tr("You can read the files")}</div>
+                </div>
+                <Button size="sm" variant="ghost" icon={<Monitor size={14} />} onClick={() => setConnect(s.name)} title={tr("Open on my computer")} aria-label={tr("Open {0} on my computer", s.name)} />
+              </div>
+            ))}
+          </div></div>
+        )}
+      </Card>
+      {!!quotas.data?.length && (
+        <Card title={tr("My space")} className="mt-5">
+          <div className="space-y-3">
+            {quotas.data.map((q) => (
+              <div key={q.kind + q.target}>
+                <div className="mb-1 flex justify-between text-[12.5px]"><span>{q.name}</span><span className="text-muted">{tr("{0} used of {1}", bytes(q.used), bytes(q.limit))}</span></div>
+                <Progress value={pct(q.used, q.limit)} />
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+      <div className="mt-5 flex flex-wrap gap-3">
+        <AppLink to="/photos" className="card flex items-center gap-2 px-4 py-3 text-[13px] hover:border-accent/40"><Images size={16} className="text-accent" />{tr("My photos")}</AppLink>
+        <AppLink to="/files" className="card flex items-center gap-2 px-4 py-3 text-[13px] hover:border-accent/40"><FolderOpen size={16} className="text-accent" />{tr("Files")}</AppLink>
+      </div>
+      {connect && <ConnectShare name={connect} onClose={() => setConnect(null)} />}
+    </div>
   );
 }

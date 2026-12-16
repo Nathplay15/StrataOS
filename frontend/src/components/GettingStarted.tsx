@@ -1,10 +1,11 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bell, Check, DatabaseBackup, FolderInput, HardDrive, Rocket, Share2, Users } from "lucide-react";
+import { Bell, Check, DatabaseBackup, FolderInput, HardDrive, Rocket, Share2, ShieldCheck, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import { api, errorDetail } from "../lib/api";
 import { cx } from "../lib/format";
 import { tr } from "../lib/i18n";
-import { revealElement } from "../lib/intent";
+import { openAccountDialog, revealElement } from "../lib/intent";
+import type { Me } from "../lib/types";
 import { AppLink } from "./AppLink";
 import { Button, Progress, useUI } from "./ui";
 
@@ -87,6 +88,7 @@ export function GettingStartedCard({ onStorage }: { onStorage?: () => void }) {
           );
         })}
       </ol>
+      <ProtectAccount />
       {/* Coming from another NAS is not a step (nothing to tick): a door,
           always there while the list shows, to the Migration page. */}
       <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-line px-4 py-3">
@@ -98,6 +100,23 @@ export function GettingStartedCard({ onStorage }: { onStorage?: () => void }) {
         <div className="ml-auto"><AppLink to="/migration" className="btn inline-flex items-center rounded-[9px] border border-line bg-panel px-3 py-1.5 text-[12.5px] font-medium hover:border-accent/50">{tr("Open Migration")}</AppLink></div>
       </div>
     </section>
+  );
+}
+
+/** Two-factor authentication, while the account has none: a line of the
+ *  list instead of a window at sign-in (TwoFactorPrompt waits for the list). */
+function ProtectAccount() {
+  const me = useQuery({ queryKey: ["me"], queryFn: () => api.get<Me>("/api/me"), staleTime: 60_000 });
+  if (!me.data?.twoFactorPrompt?.show) return null;
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-panel-2 px-4 py-3">
+      <ShieldCheck size={17} className="shrink-0 text-accent" />
+      <div className="min-w-[12rem] flex-1">
+        <div className="text-[13.5px] font-medium">{tr("Protect your account")}</div>
+        <div className="mt-0.5 text-muted text-[12.5px]">{tr("A second step at sign-in (a code on your phone or a passkey): a stolen password is then no longer enough.")}</div>
+      </div>
+      <div className="ml-auto"><Button size="sm" onClick={() => openAccountDialog("2fa")}>{tr("Turn it on")}</Button></div>
+    </div>
   );
 }
 
