@@ -113,7 +113,7 @@
 99s-0172-tv-volume.sh             1
 99t-0187-downloads.sh            12
 99u-0187-nas-import.sh            3
-99v-0190-ux-a.sh                 60
+99v-0190-ux-a.sh                 18
 z1-restore-points.sh            119
 z2-reboot.sh                     40  with:019-encrypted-shares.sh  # encrypted share Coffre of 019
 z3-missing-disks.sh             189
