@@ -42,6 +42,27 @@ func TestSnapTreesWalksUpToTheVolume(t *testing.T) {
 	}
 }
 
+// A single-file version under a folder or link gone from the live tree is
+// found from the volume (then refused by scopeIn when it crosses a link),
+// not answered "version not found" (e2e 34: link to another share).
+func TestSnapshotNamedForAPathGoneLive(t *testing.T) {
+	trees := []storage.SnapshotTree{{Name: "main@20261117-080000", Root: "/snap", Base: "/srv/strata/main"}}
+	old := snapshotTreesAt
+	snapshotTreesAt = func(p string) []storage.SnapshotTree {
+		if p == "/srv/strata/main" {
+			return trees
+		}
+		return nil
+	}
+	defer func() { snapshotTreesAt = old }()
+	if tr, ok := snapshotNamed("/srv/strata/main/A/link/secret.txt", trees[0].Name); !ok || tr.Root != "/snap" {
+		t.Fatalf("snapshot of a removed link: %+v %v", tr, ok)
+	}
+	if _, ok := snapshotNamed("/srv/strata/main/A/link/secret.txt", "other"); ok {
+		t.Fatal("an unknown snapshot name must not be found")
+	}
+}
+
 func TestVersionName(t *testing.T) {
 	stamp := "2026-11-17 08h00"
 	for name, want := range map[string]string{

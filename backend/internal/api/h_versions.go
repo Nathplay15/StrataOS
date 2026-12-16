@@ -22,7 +22,7 @@ func (s *Server) versionTarget(r *http.Request, p, snap string) (target, target,
 	if err != nil || !t.acc.read || t.acc.ancestor {
 		return target{}, target{}, firstErr(err, errForbidden)
 	}
-	tree, ok := storage.FindSnapshot(t.abs, snap)
+	tree, ok := snapshotNamed(t.abs, snap)
 	if !ok {
 		return target{}, target{}, notFound("version not found")
 	}
@@ -33,6 +33,19 @@ func (s *Server) versionTarget(r *http.Request, p, snap string) (target, target,
 		return target{}, target{}, err
 	}
 	return t, target{root: sc.root, rel: sc.rel, abs: t.abs, acc: access{read: true}}, nil
+}
+
+// snapshotNamed finds snapshot snap of p as the folder restore does
+// (snapTrees): from the nearest existing folder, so the version of a file,
+// or of a link, that is gone from the live tree is still found (and then
+// checked by scopeIn) instead of "version not found".
+func snapshotNamed(p, snap string) (storage.SnapshotTree, bool) {
+	for _, tr := range snapTrees(p) {
+		if tr.Name == snap {
+			return tr, true
+		}
+	}
+	return storage.SnapshotTree{}, false
 }
 
 func (s *Server) versionRoutes() {
