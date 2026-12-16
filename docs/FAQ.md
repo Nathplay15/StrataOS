@@ -65,6 +65,15 @@ Storage → Disks → **Replace** on the disk's card (the same wizard opens from
 
 For backups, yes. For a RAID array, avoid them if you can: some USB enclosures hide SMART data or disconnect under load. On a Raspberry Pi, prefer disks with their own power supply or a powered hub.
 
+
+### Why doesn't the wizard offer my USB disk for storage?
+
+On purpose: a USB disk is meant for backups, and putting it in the storage would erase it and limit the space to the smallest disk. USB disks are listed apart, “kept for backups”; Backup → USB disk uses them.
+
+### I closed the tab while the storage was being created.
+
+Nothing is lost: the creation runs on the NAS. Sign in again: the wizard follows it until the end, or offers **Finish** if it was interrupted with the disks ready.
+
 ## Backups
 
 ### What is the 3-2-1 rule?
@@ -147,6 +156,14 @@ The new StrataOS desktop app replaces it and keeps the same settings folder, so 
 ### Do I need Google services for the Android app?
 
 No. The app is an APK from the Releases page and updates itself from the signed GitHub releases; instant notifications use UnifiedPush (for example the ntfy app), otherwise the app checks the NAS every 15 minutes.
+
+### How do I open a shared folder on my computer?
+
+Shared folders → **Open on my computer** (also in Files and on the home page): it shows the address of the folder (`\\nas\Photos` on Windows, `smb://nas/Photos` on a Mac or Linux), a copy button and the steps for your system. If the name of the NAS does not work, use the IP address listed under *If it does not work*.
+
+### I deleted a file in Files. Where is it?
+
+In the recycle bin of its shared folder: **Recycle bin** in Files, from any folder of that share. It stays there until it is restored or deleted from the bin. Only a folder without a recycle bin deletes for good, and it asks first.
 
 ## Docker apps
 

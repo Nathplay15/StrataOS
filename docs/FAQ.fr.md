@@ -65,6 +65,15 @@ Stockage → Disques → **Remplacer** sur la carte du disque (le même assistan
 
 Pour les sauvegardes, oui. Pour une grappe RAID, évitez-les si possible : certains boîtiers USB cachent les données SMART ou se déconnectent sous la charge. Sur un Raspberry Pi, préférez des disques avec leur propre alimentation ou un hub alimenté.
 
+
+### Pourquoi l'assistant ne propose-t-il pas mon disque USB pour le stockage ?
+
+Exprès : un disque USB sert aux sauvegardes, et le mettre dans le stockage l'effacerait et limiterait la place au plus petit disque. Les disques USB sont listés à part, « gardés pour les sauvegardes » ; Sauvegarde → Disque USB les utilise.
+
+### J'ai fermé l'onglet pendant la création du stockage.
+
+Rien n'est perdu : la création tourne sur le NAS. Reconnectez-vous : l'assistant la suit jusqu'au bout, ou propose **Terminer** si elle a été interrompue avec les disques prêts.
+
 ## Sauvegardes
 
 ### Qu'est-ce que la règle 3-2-1 ?
@@ -147,6 +156,14 @@ La nouvelle application StrataOS pour ordinateur la remplace et garde le même d
 ### Faut-il les services Google pour l'application Android ?
 
 Non. L'application est un APK de la page des versions et se met à jour toute seule depuis les versions signées publiées sur GitHub ; les notifications instantanées passent par UnifiedPush (par exemple l'application ntfy), sinon l'application interroge le NAS toutes les 15 minutes.
+
+### Comment ouvrir un dossier partagé sur mon ordinateur ?
+
+Dossiers partagés → **Ouvrir sur mon ordinateur** (aussi dans Fichiers et sur la page d'accueil) : l'adresse du dossier s'affiche (`\\nas\Photos` sous Windows, `smb://nas/Photos` sur Mac ou Linux), avec un bouton Copier et les étapes pour votre système. Si le nom du NAS ne marche pas, utilisez l'adresse IP indiquée sous *Si cela ne fonctionne pas*.
+
+### J'ai supprimé un fichier dans Fichiers. Où est-il ?
+
+Dans la corbeille de son dossier partagé : **Corbeille** dans Fichiers, depuis n'importe quel dossier de ce partage. Il y reste jusqu'à ce qu'il soit restauré ou supprimé depuis la corbeille. Seul un dossier sans corbeille supprime pour de bon, et il demande d'abord.
 
 ## Applications Docker
 
