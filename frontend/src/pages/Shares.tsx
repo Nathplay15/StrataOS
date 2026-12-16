@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Copy, Edit3, Lock, Monitor, Plus, Share2, Trash2, Unlock, User as UserIcon, Users as UsersIcon } from "lucide-react";
+import { Edit3, Lock, Monitor, Plus, Share2, Trash2, Unlock, User as UserIcon, Users as UsersIcon } from "lucide-react";
 import { api } from "../lib/api";
 import { useAction } from "../lib/hooks";
 import type { Group, Me, Perm, Share, User } from "../lib/types";
 import { bytes, cx } from "../lib/format";
 import { Badge, Button, Card, Empty, ErrorBox, Field, Input, Modal, Notice, PageHeader, Progress, Select, Spinner, Switch, Tabs, useUI } from "../components/ui";
-import { lang, tr } from "../lib/i18n";
+import { lang, tr, trn } from "../lib/i18n";
+import { simpleMode, useUILevel } from "../lib/uilevel";
 
 import { ALL_USERS, emptyShare as empty, newShareDefaults, permWords, shareNameOK, shareNameRule } from "../lib/shares";
 import { AdvancedOptions } from "../components/AdvancedOptions";
-import { copyText } from "../lib/clipboard";
+import { ConnectShare } from "../components/ConnectShare";
 
 /** Rights of domain (Active Directory / LDAP) users and groups, with a search box. */
 function DomainPerms({ perms, local, setPerm }: { perms: Record<string, Perm>; local: Set<string>; setPerm: (who: string, p?: Perm) => void }) {
@@ -59,47 +60,6 @@ function PermPicker({ value, onChange }: { value?: Perm; onChange: (p?: Perm) =>
   );
 }
 
-/** One address to type, with its copy button. */
-function Address({ text }: { text: string }) {
-  const { toast } = useUI();
-  return (
-    <div className="flex items-center gap-2">
-      <code className="mono min-w-0 flex-1 break-all rounded-lg bg-panel-2 px-3 py-2 text-[13px]">{text}</code>
-      <Button size="sm" icon={<Copy size={14} />} onClick={async () => toast((await copyText(text)) ? tr("Copied") : tr("Select the address and copy it by hand"))}>{tr("Copy")}</Button>
-    </div>
-  );
-}
-
-/** "Connect from…": how to open a shared folder from Windows, a Mac or a phone. */
-function ConnectModal({ name, onClose }: { name: string; onClose: () => void }) {
-  const host = location.hostname;
-  const unc = `\\\\${host}\\${name}`;
-  const url = `smb://${host}/${encodeURIComponent(name)}`;
-  return (
-    <Modal open onClose={onClose} title={tr("Connect to {0}", name)} footer={<Button onClick={onClose}>{tr("Close")}</Button>}>
-      <div className="space-y-5 text-[13px]">
-        <section className="space-y-2">
-          <h4 className="font-semibold">{tr("From Windows")}</h4>
-          <p>{tr("Open the File Explorer, click in the address bar, paste this address and press Enter. Sign in with your NAS user name and password.")}</p>
-          <Address text={unc} />
-          <p className="text-[12px] text-muted">{tr("To find it again each time: right-click \"This PC\" → \"Map network drive\" and paste the same address.")}</p>
-        </section>
-        <section className="space-y-2">
-          <h4 className="font-semibold">{tr("From a Mac")}</h4>
-          <p>{tr("In the Finder, menu Go → Connect to Server (⌘K), paste this address, then Connect.")}</p>
-          <Address text={url} />
-        </section>
-        <section className="space-y-2">
-          <h4 className="font-semibold">{tr("From a phone or a tablet")}</h4>
-          <p>{tr("iPhone and iPad: in the Files app, tap ⋯ → Connect to Server and paste the address. Android: in a file manager that can open network folders (SMB), add a network location with this address.")}</p>
-          <Address text={url} />
-          <p className="text-[12px] text-muted">{tr("Or open the NAS's web page in the phone's browser: Files shows the same folders.")}</p>
-        </section>
-      </div>
-    </Modal>
-  );
-}
-
 function UnlockModal({ name, onClose }: { name: string; onClose: () => void }) {
   const [secret, setSecret] = useState("");
   const [recovery, setRecovery] = useState(false);
@@ -118,7 +78,8 @@ function UnlockModal({ name, onClose }: { name: string; onClose: () => void }) {
 function ShareModal({ initial, onClose }: { initial: Share | null; onClose: () => void }) {
   const editing = !!initial?.name;
   const [s, setS] = useState<Share>(initial ?? empty);
-  const locations = useQuery({ queryKey: ["locations"], queryFn: () => api.get<{ path: string; label: string; free: number }[]>("/api/storage/locations") });
+  const locations = useQuery({ queryKey: ["locations"], queryFn: () => api.get<{ path: string; label: string; free: number; name: string; usb?: boolean }[]>("/api/storage/locations") });
+  const simple = simpleMode(useUILevel());
   const users = useQuery({ queryKey: ["users"], queryFn: () => api.get<User[]>("/api/users") });
   const groups = useQuery({ queryKey: ["groups"], queryFn: () => api.get<Group[]>("/api/groups") });
   const me = useQuery({ queryKey: ["me"], queryFn: () => api.get<Me>("/api/me"), enabled: !editing });
@@ -141,9 +102,11 @@ function ShareModal({ initial, onClose }: { initial: Share | null; onClose: () =
     const locs = locations.data;
     if (!defaulted.current.base && locs) {
       defaulted.current.base = true;
-      if (locs.length === 1 && !base) {
-        setBase(locs[0].path);
-        setS((p) => ({ ...p, path: `${locs[0].path}/${p.name || "share"}` }));
+      // A USB disk (kept for backups) is never preselected.
+      const data = locs.filter((l) => !l.usb);
+      if (data.length === 1 && !base) {
+        setBase(data[0].path);
+        setS((p) => ({ ...p, path: `${data[0].path}/${p.name || "share"}` }));
       }
     }
     const who = me.data?.username;
@@ -185,7 +148,7 @@ function ShareModal({ initial, onClose }: { initial: Share | null; onClose: () =
           <Field label={tr("Location")} hint={locations.data?.length === 0 ? tr("First create a volume or a ZFS pool.") : undefined}>
             <Select value={base} onChange={(e) => pickBase(e.target.value)}>
               <option value="">{tr("Choose a volume…")}</option>
-              {locations.data?.map((l) => <option key={l.path} value={l.path}>{l.label} — {tr("{0} free", bytes(l.free))}</option>)}
+              {locations.data?.map((l) => <option key={l.path} value={l.path}>{simple ? l.name || l.label : l.label}{l.usb ? ` (${tr("USB disk")})` : ""} — {tr("{0} free", bytes(l.free))}</option>)}
             </Select>
           </Field>
         )}
@@ -219,7 +182,7 @@ function ShareModal({ initial, onClose }: { initial: Share | null; onClose: () =
                 </div>
                 {groups.data?.map((g) => (
                   <div key={g.name} className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5">
-                    <span className="flex items-center gap-2"><UsersIcon size={15} className="text-accent" />@{g.name}<span className="text-muted text-[12px]">{tr("group ·")}{" "}{tr("{0} member(s)", g.members.length)}</span></span>
+                    <span className="flex items-center gap-2"><UsersIcon size={15} className="text-accent" />{tr("Group {0}", g.name)}<span className="text-muted text-[12px]">{trn(g.members.length, "{0} member", "{0} members")}</span></span>
                     <PermPicker value={s.permissions["@" + g.name]} onChange={(p) => setPerm("@" + g.name, p)} />
                   </div>
                 ))}
@@ -228,7 +191,7 @@ function ShareModal({ initial, onClose }: { initial: Share | null; onClose: () =
             <DomainPerms perms={s.permissions} local={new Set([ALL_USERS, ...(users.data ?? []).map((u) => u.username), ...(groups.data ?? []).map((g) => "@" + g.name)])} setPerm={setPerm} />
           </div>
         )}
-        <Switch checked={s.recycleBin} onChange={(v) => set("recycleBin", v)} label={tr("Network recycle bin")} hint={tr("Deleted files kept in .recycle")} />
+        <Switch checked={s.recycleBin} onChange={(v) => set("recycleBin", v)} label={tr("Recycle bin")} hint={tr("Deleted files are kept so you can get them back")} />
 
         <AdvancedOptions open={editing && (!s.smb || s.nfs || !s.browseable || s.timeMachine || s.guest || !!s.quotaGb)} summary={s.path}>
         <Field label={tr("Folder path")} hint={tr("Created automatically if it does not exist.")}><Input className="mono" value={s.path} onChange={(e) => set("path", e.target.value)} /></Field>
@@ -259,12 +222,16 @@ function ShareModal({ initial, onClose }: { initial: Share | null; onClose: () =
   );
 }
 
+/** Who a right is for, in words: "All StrataOS users", "Group family", a user name. */
+export const whoLabel = (k: string) => (k === ALL_USERS ? tr("All StrataOS users") : k.startsWith("@") ? tr("Group {0}", k.slice(1)) : k);
+
 export default function Shares() {
   const { confirm } = useUI();
   const [tab, setTab] = useState<"shares" | "sessions">("shares");
   const [edit, setEdit] = useState<Share | null | undefined>(undefined);
   const [unlocking, setUnlocking] = useState<string | null>(null);
   const lock = useAction((n: string) => api.post(`/api/shares/${encodeURIComponent(n)}/lock`), { success: tr("Folder locked") });
+  const simple = simpleMode(useUILevel());
   const { data, isLoading, error } = useQuery({ queryKey: ["shares"], queryFn: () => api.get<Share[]>("/api/shares") });
   const sessions = useQuery({ queryKey: ["smb-sessions"], queryFn: () => api.get<{ pid: string; username: string; machine: string; protocol: string }[]>("/api/shares/sessions"), enabled: tab === "sessions", refetchInterval: 5000 });
   const del = useAction((n: string) => api.del(`/api/shares/${encodeURIComponent(n)}`), { success: tr("Share deleted (files kept)") });
@@ -272,7 +239,7 @@ export default function Shares() {
 
   return (
     <div>
-      <PageHeader title={tr("Shared folders")} subtitle={tr("SMB and NFS shares, access rights per user and group")} icon={<Share2 size={20} />} actions={<Button variant="primary" icon={<Plus size={15} />} onClick={() => setEdit(null)}>{tr("New share")}</Button>} />
+      <PageHeader title={tr("Shared folders")} subtitle={simple ? tr("Folders shared on the network, and who can open them") : tr("SMB and NFS shares, access rights per user and group")} icon={<Share2 size={20} />} actions={<Button variant="primary" icon={<Plus size={15} />} onClick={() => setEdit(null)}>{tr("New share")}</Button>} />
       <Tabs value={tab} onChange={setTab} tabs={[{ id: "shares", label: tr("Shares") }, { id: "sessions", label: tr("Active connections") }]} />
       <ErrorBox error={error} />
       {tab === "shares" ? (
@@ -295,8 +262,8 @@ export default function Shares() {
                   {s.description && <p className="mt-3 text-[13px] text-muted">{s.description}</p>}
                   <div className="mt-3 flex flex-wrap gap-1.5">
                     {s.encrypted && <Badge tone={s.locked ? "warn" : "ok"}>{s.locked ? tr("Encrypted · locked") : tr("Encrypted · unlocked")}</Badge>}
-                    {s.smb && <Badge tone="accent">SMB</Badge>}
-                    {s.nfs && <Badge tone="accent">NFS</Badge>}
+                    {s.smb && !simple && <Badge tone="accent">SMB</Badge>}
+                    {s.nfs && !simple && <Badge tone="accent">NFS</Badge>}
                     {s.guest && <Badge tone="warn">{tr("Guest")}</Badge>}
                     {s.recycleBin && <Badge>{tr("Recycle bin")}</Badge>}
                     {s.timeMachine && <Badge>{tr("Time Machine")}</Badge>}
@@ -311,9 +278,9 @@ export default function Shares() {
                     </div>
                   )}
                   <div className="mt-3 text-[12px] text-muted">
-                    {Object.entries(s.permissions).length === 0 ? tr("Read-only for all users") : Object.entries(s.permissions).map(([k, v]) => `${k === ALL_USERS ? tr("All StrataOS users") : k}: ${permWords(v)}`).join(" · ")}
+                    {Object.entries(s.permissions).length === 0 ? tr("Read-only for all users") : Object.entries(s.permissions).map(([k, v]) => `${whoLabel(k)}: ${permWords(v)}`).join(" · ")}
                   </div>
-                  {s.smb && <Button size="sm" variant="ghost" className="mt-2 !px-0" icon={<Monitor size={14} />} onClick={() => setConnect(s.name)}>{tr("Connect from…")}</Button>}
+                  {s.smb && <Button size="sm" variant="ghost" className="mt-2 !px-0" icon={<Monitor size={14} />} onClick={() => setConnect(s.name)}>{tr("Open on my computer")}</Button>}
                 </div>
                 <div className="flex justify-end gap-1 border-t border-line bg-panel-2/50 px-4 py-2.5">
                   {s.encrypted && (s.locked
@@ -338,7 +305,7 @@ export default function Shares() {
       )}
       {edit !== undefined && <ShareModal initial={edit} onClose={() => setEdit(undefined)} />}
       {unlocking && <UnlockModal name={unlocking} onClose={() => setUnlocking(null)} />}
-      {connect && <ConnectModal name={connect} onClose={() => setConnect(null)} />}
+      {connect && <ConnectShare name={connect} onClose={() => setConnect(null)} />}
     </div>
   );
 }

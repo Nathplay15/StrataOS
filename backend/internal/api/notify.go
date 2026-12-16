@@ -65,6 +65,9 @@ type volumeSummary struct {
 	MountPoint string `json:"mountPoint"`
 	storage.Usage
 	Health string `json:"health"`
+	// USB: a USB disk mounted as a volume (kept for backups, not counted
+	// in the space of the NAS).
+	USB bool `json:"usb,omitempty"`
 }
 
 // overview is the dashboard summary.
@@ -106,8 +109,9 @@ func (s *Server) volumeSummaries(raids []storage.RaidArray, pools []storage.ZPoo
 			vols = append(vols, *v)
 		}
 	})
+	usb := usbBlockDevices()
 	for _, v := range vols {
-		vs := volumeSummary{Name: v.Name, Kind: v.FSType, MountPoint: v.MountPoint, Health: "healthy"}
+		vs := volumeSummary{Name: v.Name, Kind: v.FSType, MountPoint: v.MountPoint, Health: "healthy", USB: usb.isUSB(v)}
 		if storage.IsMountpoint(v.MountPoint) {
 			vs.Usage, _ = storage.StatFS(v.MountPoint)
 		} else {
@@ -423,11 +427,42 @@ func (s *Server) notify(level, subject, msg string) {
 
 // notifMedia is attached to a notification for the channels that can show it:
 // the push carries the picture and the clip, and opening the notification
-// plays the clip (surveillance events).
+// plays the clip (surveillance events). It also carries the texts before
+// their translation, for the feed (mobileEvent.SubjectEn…).
 type notifMedia struct {
 	Image string
 	Clip  string
+	// MessageKey and Args: the message as a server text key and its
+	// arguments (notifyKey); SubjectEn and MessageEn are filled by
+	// sendNotificationEx.
+	SubjectEn, MessageEn, MessageKey string
+	Args                             []string
 }
+
+// notifyKey is notify with the message given as a key of the server text
+// tables (English, {0}, {1}…) and its arguments: each reader sees it in
+// their own language, arguments that are server texts included (a job
+// title, a plain error), never a sentence mixing two languages.
+func (s *Server) notifyKey(level, subject, key string, args ...string) {
+	s.bg.Go(func() {
+		if _, err := s.sendNotificationEx(level, subject, fillKey(key, args), &notifMedia{MessageKey: key, Args: args}); err != nil && !errors.Is(err, errNoChannel) {
+			slog.Warn("notification failed", "err", err)
+		}
+	})
+}
+
+// fillKey writes a key with its arguments (the English text).
+func fillKey(key string, args []string) string {
+	return keyArgRe.ReplaceAllStringFunc(key, func(x string) string {
+		i, _ := strconv.Atoi(x[1 : len(x)-1])
+		if i < len(args) {
+			return args[i]
+		}
+		return ""
+	})
+}
+
+var keyArgRe = regexp.MustCompile(`\{\d+\}`)
 
 // notifyMedia is notify with a picture and a clip attached.
 func (s *Server) notifyMedia(level, subject, msg, image, clip string) {
@@ -453,7 +488,19 @@ func (s *Server) sendNotificationEx(level, subject, msg string, media *notifMedi
 	var lang string
 	s.store.Read(func(st *store.State) { set, lang = st.Settings, st.MessageLang() })
 	kind := notifKindOf(subject, msg) // from the English texts, before translation
-	subject, msg = i18n.Lines(lang, subject), i18n.Lines(lang, msg)
+	if media == nil {
+		media = &notifMedia{}
+	} else {
+		c := *media
+		media = &c
+	}
+	media.SubjectEn, media.MessageEn = subject, msg
+	subject = i18n.Lines(lang, subject)
+	if media.MessageKey != "" {
+		msg = i18n.Key(lang, media.MessageKey, media.Args...)
+	} else {
+		msg = i18n.Lines(lang, msg)
+	}
 	host, _ := hostname()
 	quiet := !quietAllows(set.QuietHours, level, time.Now())
 	ch := set.NotifyChannels

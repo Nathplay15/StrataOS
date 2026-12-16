@@ -32,7 +32,7 @@ import (
 // that are texts for people (-1: every string argument with a space).
 var calls = map[string][]int{
 	"badRequest": {0}, "notFound": {0}, "forbidden": {0},
-	"notify": {1, 2}, "notifyMedia": {1, 2}, "notifyLinkOwner": {1, 2},
+	"notify": {1, 2}, "notifyKey": {1, 2}, "notifyMedia": {1, 2}, "notifyLinkOwner": {1, 2},
 	"audit": {2},
 	"add":   {-1},
 }

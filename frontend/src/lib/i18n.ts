@@ -129,7 +129,7 @@ function buildRules(): Rule[] {
 
 const short = (s: string) => s.length <= 40 && s.trim().split(/\s+/).length <= 2;
 
-function match(text: string, depth: number): string | null {
+function match(text: string, depth: number, loose = false): string | null {
   if (!text) return null;
   const e = exact.get(text);
   if (e !== undefined) return e;
@@ -142,7 +142,7 @@ function match(text: string, depth: number): string | null {
     let ok = true;
     for (const c of m.slice(1)) {
       const v = match(c, depth + 1);
-      if (v === null && r.weak && !short(c)) { ok = false; break; }
+      if (v === null && r.weak && !short(c) && !loose) { ok = false; break; }
       parts.push(v ?? c);
     }
     if (ok) return r.to.replace(/\{(\d)\}/g, (_, i) => parts[+i] ?? "");
@@ -165,7 +165,8 @@ export function srvKey(key: string, args: string[] = []): string {
     for (const [fr, en] of serverTexts) byKey.set(en, lang === "fr" ? fr : lang === "en" ? en : (serverDict[fr] || en));
   }
   const to = byKey.get(key) ?? key;
-  return to.replace(/\{(\d+)\}/g, (_, i) => srv(args[+i] ?? ""));
+  // An argument is a server text itself: a weak template ("Backup: {0}") applies to it.
+  return to.replace(/\{(\d+)\}/g, (_, i) => { const a = args[+i] ?? ""; return a ? match(a, 1, true) ?? a : a; });
 }
 
 /** A job log in the current language: the lines the server wrote with a

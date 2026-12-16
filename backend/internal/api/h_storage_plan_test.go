@@ -35,10 +35,10 @@ func TestPlanSteps(t *testing.T) {
 
 func TestUSBDisksRefused(t *testing.T) {
 	disks := []storage.BlockDevice{{Name: "sda", Path: "/dev/sda", Transport: "sata"}, {Name: "sde", Path: "/dev/sde", Transport: "usb"}}
-	if got := usbDisks(disks, []string{"/dev/sda", "/dev/sde"}); !reflect.DeepEqual(got, []string{"/dev/sde"}) {
+	if got := usbDevices(disks, []string{"/dev/sda", "/dev/sde"}); !reflect.DeepEqual(got, []string{"/dev/sde"}) {
 		t.Fatalf("usbDisks = %v", got)
 	}
-	if got := usbDisks(disks, []string{"/dev/sda"}); len(got) != 0 {
+	if got := usbDevices(disks, []string{"/dev/sda"}); len(got) != 0 {
 		t.Fatalf("usbDisks = %v", got)
 	}
 }

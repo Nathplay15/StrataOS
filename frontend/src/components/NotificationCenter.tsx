@@ -4,7 +4,7 @@ import { AlertTriangle, Bell, CheckCheck, CheckCircle2, Info, Trash2, XCircle } 
 import { api } from "../lib/api";
 import type { Me, Overview } from "../lib/types";
 import { ago, cx } from "../lib/format";
-import { srv, tr } from "../lib/i18n";
+import { srv, srvKey, tr } from "../lib/i18n";
 import { useDismiss } from "../lib/a11y";
 import { AlertKnownButton, KnownBadge } from "./AlertKnown";
 
@@ -12,7 +12,17 @@ import { AlertKnownButton, KnownBadge } from "./AlertKnown";
 // of the NAS notifications (GET /api/notifications, administrators), grouped
 // by kind, with a direct action that opens the right page or window.
 
-type Note = { id: number; time: string; level: string; subject: string; message: string; kind?: string; action?: string; link?: string };
+type Note = { id: number; time: string; level: string; subject: string; message: string; kind?: string; action?: string; link?: string; subjectEn?: string; messageEn?: string; messageKey?: string; args?: string[] };
+
+/** A notification in the reader's language: from its key and arguments, or
+ *  its English text; one recorded before 0.19 from its stored text. */
+export function noteTexts(n: Pick<Note, "subject" | "message" | "subjectEn" | "messageEn" | "messageKey" | "args">): { subject: string; message: string } {
+  const lines = (t: string) => t.split("\n").map((l) => srv(l)).join("\n");
+  return {
+    subject: srv(n.subjectEn || n.subject),
+    message: n.messageKey ? srvKey(n.messageKey, n.args ?? []) : lines(n.messageEn || n.message),
+  };
+}
 type Notes = { items: Note[]; unread: number; read: number };
 
 const KINDS: Record<string, string> = {
@@ -138,10 +148,10 @@ export function NotificationCenter({ me, alerts, openPage, tray }: {
                       <LevelIcon level={n.level} />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-baseline gap-2">
-                          <span className="min-w-0 flex-1 truncate font-medium">{srv(n.subject)}</span>
+                          <span className="min-w-0 flex-1 truncate font-medium">{noteTexts(n).subject}</span>
                           <time className="shrink-0 text-[11px] text-muted" dateTime={n.time}>{ago(n.time)}</time>
                         </div>
-                        <div className="line-clamp-3 whitespace-pre-line text-[12.5px] text-muted">{n.message.split("\n").map((l) => srv(l)).join("\n")}</div>
+                        <div className="line-clamp-3 whitespace-pre-line text-[12.5px] text-muted">{noteTexts(n).message}</div>
                         {n.action && n.link && (
                           <button type="button" onClick={() => go(n.link!)} className="mt-1 rounded-md bg-panel-2 px-2 py-0.5 text-[12px] font-medium text-accent hover:bg-accent-soft">
                             {ACTIONS[n.action] ?? ACTIONS.open}

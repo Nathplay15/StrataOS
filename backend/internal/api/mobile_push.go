@@ -41,6 +41,15 @@ type mobileEvent struct {
 	// Badge: the number of problems for the icon of the installed web app
 	// (push only; h_badge.go).
 	Badge *int `json:"badge,omitempty"`
+	// The texts as the server wrote them (English), before their
+	// translation in the NAS language: the web notification centre renders
+	// them in the reader's language. MessageKey and Args: the message as a
+	// key of the server text tables and its arguments (notifyKey). Absent
+	// on events recorded before 0.19 (Subject and Message are shown then).
+	SubjectEn  string   `json:"subjectEn,omitempty"`
+	MessageEn  string   `json:"messageEn,omitempty"`
+	MessageKey string   `json:"messageKey,omitempty"`
+	Args       []string `json:"args,omitempty"`
 }
 
 const maxMobileEvents = 200
@@ -69,18 +78,22 @@ func (s *Server) feedLoadLocked() {
 
 // mobileFeedAdd records a notification for the app.
 func (s *Server) mobileFeedAdd(level, subject, msg string, k notifKind) mobileEvent {
-	return s.mobileFeedAddM(level, subject, msg, k, "", "")
+	return s.mobileFeedAddM(level, subject, msg, k, nil)
 }
 
 // mobileFeedAddM is mobileFeedAdd with an optional picture and clip.
-func (s *Server) mobileFeedAddM(level, subject, msg string, k notifKind, image, clip string) mobileEvent {
+func (s *Server) mobileFeedAddM(level, subject, msg string, k notifKind, media *notifMedia) mobileEvent {
 	feed.mu.Lock()
 	defer feed.mu.Unlock()
 	s.feedLoadLocked()
 	if level == "" {
 		level = "info"
 	}
-	e := mobileEvent{ID: feed.Next, Time: time.Now(), Level: level, Subject: subject, Message: msg, Kind: k.Kind, Action: k.Action, Link: k.Link, Image: image, Clip: clip}
+	e := mobileEvent{ID: feed.Next, Time: time.Now(), Level: level, Subject: subject, Message: msg, Kind: k.Kind, Action: k.Action, Link: k.Link}
+	if media != nil {
+		e.Image, e.Clip = media.Image, media.Clip
+		e.SubjectEn, e.MessageEn, e.MessageKey, e.Args = media.SubjectEn, media.MessageEn, media.MessageKey, media.Args
+	}
 	feed.Next++
 	feed.Events = append(feed.Events, e)
 	if len(feed.Events) > maxMobileEvents {
@@ -304,11 +317,9 @@ func (s *Server) pushMobile(targets []pushTarget, e mobileEvent) error {
 // Paired administrator phones make the channel configured, push or not.
 // media (picture/clip of a surveillance event) is carried by the push.
 func (s *Server) mobileNotify(level, subject, msg string, k notifKind, use func(store.NotifyChannel) bool, ch store.NotifyChannel, media *notifMedia) (sent bool, err error) {
-	image, clip := "", ""
-	if media != nil {
-		image, clip = media.Image, media.Clip
-	}
-	e := s.mobileFeedAddM(level, subject, msg, k, image, clip)
+	e := s.mobileFeedAddM(level, subject, msg, k, media)
+	// Phones show the texts in the NAS language: the originals stay in the feed.
+	e.SubjectEn, e.MessageEn, e.MessageKey, e.Args = "", "", "", nil
 	targets, devices := s.mobilePushTargets()
 	if devices == 0 || !use(ch) {
 		return false, nil

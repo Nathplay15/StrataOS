@@ -189,7 +189,7 @@ func Key(lang, key string, args ...string) string {
 		if i >= len(args) {
 			return ""
 		}
-		v, _ := tb.t(args[i], 1)
+		v, _ := tb.tt(args[i], 1, true)
 		return v
 	})
 }
@@ -201,7 +201,11 @@ func short(s string) bool {
 }
 
 // t returns the translation and whether text was recognised.
-func (tb *table) t(text string, depth int) (string, bool) {
+func (tb *table) t(text string, depth int) (string, bool) { return tb.tt(text, depth, false) }
+
+// tt is t; loose: text is known to be a server text (an argument of a key),
+// so a weak template ("Backup: {0}") applies to it whatever its variable part.
+func (tb *table) tt(text string, depth int, loose bool) (string, bool) {
 	if text == "" {
 		return text, false
 	}
@@ -223,7 +227,7 @@ func (tb *table) t(text string, depth int) (string, bool) {
 		ok := true
 		for i, c := range m[1:] {
 			v, known := tb.t(c, depth+1)
-			if r.weak && !known && !short(c) {
+			if r.weak && !known && !short(c) && !loose {
 				ok = false
 				break
 			}

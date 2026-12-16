@@ -58,9 +58,9 @@ func planSteps(req storagePlanReq) (*storage.CreateRaidReq, storage.CreateFSReq,
 	return nil, vol, nil
 }
 
-// usbDisks returns the devices of paths that are USB disks (kept for
+// usbDevices returns the devices of paths that are USB disks (kept for
 // backups: the guided storage never uses them).
-func usbDisks(disks []storage.BlockDevice, paths []string) []string {
+func usbDevices(disks []storage.BlockDevice, paths []string) []string {
 	var out []string
 	for _, p := range paths {
 		for _, d := range disks {
@@ -101,7 +101,7 @@ func (s *Server) storagePlanRoutes() {
 			return nil, badRequest("a volume with this name already exists")
 		}
 		if disks, err := storage.ListDisks(); err == nil {
-			if usb := usbDisks(disks, req.Devices); len(usb) > 0 {
+			if usb := usbDevices(disks, req.Devices); len(usb) > 0 {
 				return nil, badRequest(fmt.Sprintf("%s is a USB disk: it is kept for backups and not used for storage", strings.Join(usb, ", ")))
 			}
 		}

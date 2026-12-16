@@ -28,6 +28,8 @@ type volumeView struct {
 	Health  string        `json:"health"`
 	// Missing: a Btrfs volume on several disks with one of them gone.
 	Missing *volMissing `json:"missing,omitempty"`
+	// USB: on a USB disk (a backup disk), apart from the data volumes.
+	USB bool `json:"usb,omitempty"`
 }
 
 func (s *Server) storageRoutes() {
@@ -273,6 +275,7 @@ func (s *Server) storageRoutes() {
 			}
 		})
 		out := []volumeView{}
+		usb := usbBlockDevices()
 		var bl []storage.BtrfsFS
 		for _, v := range vols {
 			if v.FSType == "btrfs" && bl == nil {
@@ -281,7 +284,7 @@ func (s *Server) storageRoutes() {
 			if live := storage.DevicesByUUID(v.UUID); len(live) > 0 {
 				v.Devices = live
 			}
-			vv := volumeView{Volume: v, Mounted: storage.IsMountpoint(v.MountPoint), Shares: shareMap[v.ID], Health: "healthy"}
+			vv := volumeView{Volume: v, Mounted: storage.IsMountpoint(v.MountPoint), Shares: shareMap[v.ID], Health: "healthy", USB: usb.isUSB(v)}
 			if vv.Shares == nil {
 				vv.Shares = []string{}
 			}
@@ -716,6 +719,10 @@ func (s *Server) storageRoutes() {
 			Path  string `json:"path"`
 			Label string `json:"label"`
 			Free  int64  `json:"free"`
+			// Name: the volume's own name (Label adds its file system).
+			Name string `json:"name"`
+			// USB: a USB disk (kept for backups), never preselected.
+			USB bool `json:"usb,omitempty"`
 		}
 		out := []loc{}
 		var vols []store.Volume
@@ -724,18 +731,19 @@ func (s *Server) storageRoutes() {
 				vols = append(vols, *v)
 			}
 		})
+		usb := usbBlockDevices()
 		for _, v := range vols {
 			if !storage.IsMountpoint(v.MountPoint) {
 				continue
 			}
 			u, _ := storage.StatFS(v.MountPoint)
-			out = append(out, loc{Path: v.MountPoint, Label: v.Name + " (" + v.FSType + ")", Free: u.Free})
+			out = append(out, loc{Path: v.MountPoint, Label: v.Name + " (" + v.FSType + ")", Free: u.Free, Name: v.Name, USB: usb.isUSB(v)})
 		}
 		if storage.ZFSAvailable() {
 			ds, _ := storage.ListZDatasets("", "filesystem")
 			for _, d := range ds {
 				if strings.HasPrefix(d.Mountpoint, storage.MountRoot+"/") {
-					out = append(out, loc{Path: d.Mountpoint, Label: d.Name + " (zfs)", Free: d.Avail})
+					out = append(out, loc{Path: d.Mountpoint, Label: d.Name + " (zfs)", Free: d.Avail, Name: d.Name})
 				}
 			}
 		}
