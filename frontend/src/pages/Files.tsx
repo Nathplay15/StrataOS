@@ -1,7 +1,7 @@
 import { createPortal } from "react-dom";
 import { useContext, useEffect, useRef, useState, type DragEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArchiveRestore, ChevronRight, Download, Eye, EyeOff, File, FileArchive, FileAudio, FileImage, FileSpreadsheet, FileText, FilePlus, FileVideo, Folder, FolderOpen, FolderPlus, FolderUp, HardDrive, History, Info, Link2, Lock, PackageOpen, Pencil, Trash2, Upload } from "lucide-react";
+import { ArchiveRestore, ChevronRight, Download, Eye, EyeOff, File, FileArchive, FileAudio, FileImage, FileSpreadsheet, FileText, FilePlus, FileVideo, Folder, FolderOpen, FolderPlus, FolderUp, HardDrive, History, Info, Link2, Lock, Monitor, PackageOpen, Pencil, Share2, Trash2, Upload } from "lucide-react";
 import { api, q } from "../lib/api";
 import { useAction } from "../lib/hooks";
 import type { FileEntry, Me, Share, UserQuota } from "../lib/types";
@@ -21,6 +21,8 @@ import { InWindow } from "../desktop/context";
 import { tr, trn } from "../lib/i18n";
 import { modeWords } from "../lib/shares";
 import { useIntent } from "../lib/intent";
+import { simpleMode, useUILevel } from "../lib/uilevel";
+import { ConnectShare } from "../components/ConnectShare";
 
 const ROOT = "/srv/strata";
 
@@ -68,12 +70,28 @@ export default function Files() {
 
   const myQuotas = useQuery({ queryKey: ["my-quotas"], queryFn: () => api.get<UserQuota[]>("/api/me/quotas"), staleTime: 60000 });
   const shares = useQuery({ queryKey: ["shares"], queryFn: () => api.get<Share[]>("/api/shares"), staleTime: 60000 });
-  const bin = shares.data?.find((s) => s.path === path && s.recycleBin);
+  const ui = useUILevel(me.data);
+  // Simple mode and plain users: the root is the shared folders one can
+  // open, not the volumes they live on (advanced mode for administrators).
+  const sharesRoot = !admin || simpleMode(ui);
+  // The shared folder holding the current folder (its recycle bin, its
+  // address for a computer, the start of the path shown).
+  const here = (shares.data ?? []).filter((s) => path === s.path || path.startsWith(s.path + "/")).sort((a, b) => b.path.length - a.path.length)[0];
+  const bin = here?.recycleBin && !path.slice(here.path.length).startsWith("/.recycle") ? here : undefined;
   const [recycle, setRecycle] = useState(false);
-  const { data, isLoading, error } = useQuery({
+  const [connect, setConnect] = useState<string | null>(null);
+  const atShares = sharesRoot && path === ROOT;
+  const listing = useQuery({
     queryKey: ["files", path, hidden],
     queryFn: () => api.get<{ path: string; entries: FileEntry[]; writable: boolean; encrypted?: boolean }>(`/api/files${q({ path, hidden: hidden ? 1 : undefined })}`),
+    enabled: !atShares,
   });
+  const sharesList = (shares.data ?? []).filter((s) => !s.locked || admin);
+  const data = atShares
+    ? { path: ROOT, writable: false, encrypted: false, entries: sharesList.map((s): FileEntry => ({ name: s.name, path: s.path, dir: true, size: 0, mode: "", modTime: "", link: false })) }
+    : listing.data;
+  const isLoading = atShares ? shares.isLoading : listing.isLoading;
+  const error = atShares ? shares.error : listing.error;
   const office = useQuery({ queryKey: ["office-status"], queryFn: () => api.get<OfficeStatus>("/api/office/status"), staleTime: 60000 });
   const go = (p: string) => { setPath(p); setSel([]); setActive(null); };
 
@@ -121,7 +139,17 @@ export default function Files() {
     const kind = fileKind(name);
     openTab(tabFor({ name, path: p, dir: false, size: 0, mode: "", modTime: new Date().toISOString(), link: false }, kind === "markdown" ? "markdown" : "text", true));
   };
-  const del = useAction((paths: string[]) => api.post("/api/files/delete", { paths }), { success: tr("Deleted"), onDone: () => setSel([]) });
+  // Through the recycle bin of the share when it has one (deleted for good only from the bin).
+  const del = useAction((paths: string[]) => api.post<{ recycled: number; deleted: number }>("/api/files/trash", { paths }), {
+    success: (r: { recycled: number; deleted: number }) => (r.recycled ? trn(r.recycled, "{0} item moved to the recycle bin", "{0} items moved to the recycle bin") : tr("Deleted")),
+    onDone: () => setSel([]),
+  });
+  const askDelete = async (paths: string[]) => {
+    const ok = bin
+      ? await confirm({ title: tr("Move to the recycle bin?"), text: trn(paths.length, "{0} item goes to the recycle bin of {1}: you can get it back from there.", "{0} items go to the recycle bin of {1}: you can get them back from there.", bin.name), confirm: tr("Move to the recycle bin") })
+      : await confirm({ title: tr("Delete permanently?"), text: trn(paths.length, "{0} item will be deleted for good: this folder has no recycle bin.", "{0} items will be deleted for good: this folder has no recycle bin."), danger: true });
+    if (ok) del.mutate(paths);
+  };
   const mk = useAction((p: string) => api.post("/api/files/mkdir", { path: p }), { success: tr("Folder created"), onDone: () => setMkdir(null) });
   const mv = useAction((p: { from: string; to: string }) => api.post("/api/files/rename", p), { success: tr("Renamed"), onDone: () => setRename(null) });
   const compress = useAction((p: { paths: string[]; name: string }) => api.post("/api/files/compress", p), { onDone: () => setZip(null) });
@@ -180,7 +208,10 @@ export default function Files() {
     doUpload(out);
   };
 
-  const crumbs = path === ROOT ? [] : path.slice(ROOT.length + 1).split("/");
+  // The path shown: from the shared folder (simple mode, plain users), else from the volumes.
+  const crumbBase = sharesRoot && here ? here.path.slice(0, here.path.length - here.name.length - 1) : ROOT;
+  const crumbs = path === ROOT ? [] : sharesRoot && here ? [here.name, ...path.slice(here.path.length + 1).split("/").filter(Boolean)] : path.slice(ROOT.length + 1).split("/");
+  const crumbPath = (i: number) => (sharesRoot && here ? [here.path, ...crumbs.slice(1, i + 1)].join("/") : `${crumbBase}/${crumbs.slice(0, i + 1).join("/")}`);
   const entries = data?.entries ?? [];
   const allSel = entries.length > 0 && sel.length === entries.length;
   const download = (p: string) => { window.location.href = `/api/files/download${q({ path: p })}`; };
@@ -197,7 +228,8 @@ export default function Files() {
       </div>
     )}
     <div className={cx(editing && "hidden")} onDragOver={(e) => { e.preventDefault(); if (data?.writable) setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={onDrop}>
-      <PageHeader title={tr("Files")} subtitle={tr("Browse and manage the files on your volumes")} icon={<FolderOpen size={20} />} actions={<>
+      <PageHeader title={tr("Files")} subtitle={sharesRoot ? tr("Your shared folders and their files") : tr("Browse and manage the files on your volumes")} icon={<FolderOpen size={20} />} actions={<>
+        {here?.smb && <Button variant="ghost" icon={<Monitor size={15} />} onClick={() => setConnect(here.name)}>{tr("Open on my computer")}</Button>}
         {bin && <Button variant="ghost" icon={<ArchiveRestore size={15} />} onClick={() => setRecycle(true)}>{tr("Recycle bin")}</Button>}
         {path !== ROOT && <Button variant="ghost" icon={<History size={15} />} onClick={() => setSnapshots({ path, name: crumbs[crumbs.length - 1] ?? "" })}>{tr("Previous versions")}</Button>}
         <Button variant="ghost" icon={hidden ? <EyeOff size={15} /> : <Eye size={15} />} onClick={() => setHidden(!hidden)}>{hidden ? tr("Hide hidden") : tr("Hidden files")}</Button>
@@ -220,11 +252,11 @@ export default function Files() {
         </div>
       )}
       <div className="mb-4 flex flex-wrap items-center gap-1 text-[13px]">
-        <button onClick={() => go(ROOT)} className="flex items-center gap-1.5 rounded-lg px-2 py-1 hover:bg-panel-2"><HardDrive size={15} /> {" "}{tr("Storage")}</button>
+        <button onClick={() => go(ROOT)} className="flex items-center gap-1.5 rounded-lg px-2 py-1 hover:bg-panel-2">{sharesRoot ? <Share2 size={15} /> : <HardDrive size={15} />} {" "}{sharesRoot ? tr("Shared folders") : tr("Storage")}</button>
         {crumbs.map((c, i) => (
           <span key={i} className="flex items-center gap-1">
             <ChevronRight size={14} className="text-muted" />
-            <button onClick={() => go(`${ROOT}/${crumbs.slice(0, i + 1).join("/")}`)} className="rounded-lg px-2 py-1 hover:bg-panel-2">{c}</button>
+            <button onClick={() => go(crumbPath(i))} className="rounded-lg px-2 py-1 hover:bg-panel-2">{c}</button>
           </span>
         ))}
       </div>
@@ -246,15 +278,16 @@ export default function Files() {
           {sel.length === 1 && <Button size="sm" variant="ghost" icon={<Download size={14} />} onClick={() => download(sel[0])}>{tr("Download")}</Button>}
           {sel.length === 1 && <Button size="sm" variant="ghost" icon={<Info size={14} />} onClick={() => setProps(entries.find((e) => e.path === sel[0]) ?? null)}>{tr("Properties")}</Button>}
           {data?.writable && !data?.encrypted && <Button size="sm" variant="ghost" icon={<FileArchive size={14} />} onClick={() => setZip({ name: zipName(sel), paths: sel })}>{tr("Compress to ZIP")}</Button>}
-          {data?.writable && <Button size="sm" variant="danger" icon={<Trash2 size={14} />} onClick={async () => { if (await confirm({ title: tr("Delete permanently?"), text: tr("{0} item(s) will be deleted. This action is irreversible (the recycle bin only applies to SMB).", sel.length), danger: true })) del.mutate(sel); }}>{tr("Delete")}</Button>}
+          {data?.writable && <Button size="sm" variant="danger" icon={<Trash2 size={14} />} onClick={() => askDelete(sel)}>{tr("Delete")}</Button>}
         </div>
       )}
 
       {recycle && bin && <RecycleBinModal share={bin.path} onClose={() => setRecycle(false)} />}
+      {connect && <ConnectShare name={connect} onClose={() => setConnect(null)} />}
       <ErrorBox error={error} />
       <Card pad={false} className={cx(drag && "ring-2 ring-accent")}>
         {isLoading ? <Spinner /> : entries.length === 0 ? (
-          <Empty icon={<Folder />} title={path === ROOT ? tr("No volumes") : tr("Empty folder")} text={data?.writable ? tr("Drag and drop files here to upload them.") : undefined} />
+          <Empty icon={<Folder />} title={atShares ? tr("No shared folder for you yet") : path === ROOT ? tr("No volumes") : tr("Empty folder")} text={data?.writable ? tr("Drag and drop files here to upload them.") : undefined} />
         ) : (
           <div className="overflow-x-auto">
             <table className="table">
@@ -271,11 +304,12 @@ export default function Files() {
                     <td>
                       <button className="flex items-center gap-2.5 text-left" onClick={() => open(e)}>
                         {icon(e)}<span className={cx("hover:text-accent", data?.encrypted && "mono text-[12px] text-muted")}>{e.name}</span>
+                        {atShares && sharesList.find((x) => x.path === e.path)?.description && <span className="text-muted text-[12px]">{sharesList.find((x) => x.path === e.path)!.description}</span>}
                         {e.encrypted && <span className="rounded-full bg-ok/10 px-2 py-0.5 text-[11px] text-ok">{tr("End-to-end encrypted")}</span>}
                       </button>
                     </td>
                     <td className="text-muted">{e.dir ? "—" : bytes(e.size)}</td>
-                    <td className="text-muted text-[12.5px]">{dateTime(e.modTime)}</td>
+                    <td className="text-muted text-[12.5px]">{e.modTime ? dateTime(e.modTime) : ""}</td>
                     <td className="hidden text-muted md:table-cell" title={e.mode}>{modeWords(e.mode)}</td>
                     <td className="text-right whitespace-nowrap">
                       {!e.dir && !data?.encrypted && <OpenWith entry={e} office={office.data} onOpen={openTab} />}

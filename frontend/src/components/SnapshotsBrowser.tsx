@@ -51,7 +51,7 @@ export function SnapshotsBrowser({ path, name, onClose }: { path: string; name: 
   const below = cur.slice(path.length).split("/").filter(Boolean);
   const go = (p: string) => { setCur(p); setSel([]); setResult(null); };
   return (
-    <Modal open onClose={onClose} wide title={<span className="flex items-center gap-2"><History size={17} />{tr("Snapshots of {0}", name)}</span>}
+    <Modal open onClose={onClose} wide title={<span className="flex items-center gap-2"><History size={17} />{tr("Previous versions of {0}", name)}</span>}
       footer={<>
         <Button onClick={onClose}>{tr("Close")}</Button>
         <Button variant="primary" icon={<RotateCcw size={14} />} disabled={!sel.length || !writable || !exists} loading={restore.isPending} onClick={() => doRestore(sel, false)}>{sel.length ? tr("Restore {0} item(s)", sel.length) : tr("Restore")}</Button>
@@ -59,10 +59,10 @@ export function SnapshotsBrowser({ path, name, onClose }: { path: string; name: 
       <ErrorBox error={restore.error} />
       {result && result.skipped.length > 0 && <div className="mb-3"><Notice tone="warn">{tr("Skipped: {0}", result.skipped.join(", "))}</Notice></div>}
       {timeline.isLoading ? <Spinner /> : !points.length ? (
-        <Empty icon={<History />} title={tr("No snapshots")} text={tr("Versions come from volume snapshots (Btrfs or ZFS): schedule snapshots in Scheduled Tasks.")} />
+        <Empty icon={<History />} title={tr("No previous versions")} text={tr("Versions come from volume snapshots (Btrfs or ZFS): schedule snapshots in Scheduled Tasks.")} />
       ) : (
         <>
-          <Field label={tr("Snapshot")}>
+          <Field label={tr("Version of")}>
             <Select value={active} onChange={(e) => { setSnap(e.target.value); setResult(null); }}>
               {points.map((p) => <option key={p.snapshot} value={p.snapshot}>{dateTime(p.time)}</option>)}
             </Select>
