@@ -76,11 +76,11 @@ type Status struct {
 	// download); administrators see it, other users only get their own.
 	Owner           string `json:"owner,omitempty"`
 	Status          string `json:"status"` // active | waiting | paused | error | complete | removed
-	TotalLength     int64  `json:"totalLength"`
-	CompletedLength int64  `json:"completedLength"`
-	UploadLength    int64  `json:"uploadLength"`
-	DownloadSpeed   int64  `json:"downloadSpeed"`
-	UploadSpeed     int64  `json:"uploadSpeed"`
+	TotalLength     Num    `json:"totalLength"`
+	CompletedLength Num    `json:"completedLength"`
+	UploadLength    Num    `json:"uploadLength"`
+	DownloadSpeed   Num    `json:"downloadSpeed"`
+	UploadSpeed     Num    `json:"uploadSpeed"`
 	Dir             string `json:"dir"`
 	ErrorCode       string `json:"errorCode,omitempty"`
 	ErrorMessage    string `json:"errorMessage,omitempty"`
@@ -96,9 +96,29 @@ type Status struct {
 // File is one file of a download.
 type File struct {
 	Path            string `json:"path"`
-	Length          int64  `json:"length"`
-	CompletedLength int64  `json:"completedLength"`
+	Length          Num    `json:"length"`
+	CompletedLength Num    `json:"completedLength"`
 	Selected        string `json:"selected"`
+}
+
+// Num is a number of aria2's JSON-RPC answers: aria2 sends every number as
+// a string ("totalLength":"7"), which a plain int64 refuses, so every queue
+// listing failed. Accepts both forms; written as a JSON number for the
+// pages.
+type Num int64
+
+func (n *Num) UnmarshalJSON(b []byte) error {
+	str := strings.Trim(string(b), "\"")
+	if str == "" || str == "null" {
+		*n = 0
+		return nil
+	}
+	v, err := strconv.ParseInt(str, 10, 64)
+	if err != nil {
+		return fmt.Errorf("aria2 number %s: %w", b, err)
+	}
+	*n = Num(v)
+	return nil
 }
 
 // BT is the BitTorrent information of a download, when there is one.
@@ -226,7 +246,10 @@ func WriteConf(set store.DLSettings) error {
 	var b strings.Builder
 	b.WriteString("# Managed by StrataOS (download manager)\n")
 	fmt.Fprintf(&b, "dir=%s\n", StateDir)
-	fmt.Fprintf(&b, "rpc-secret=%s\nrpc-listen-port=6800\nrpc-listen-all=false\n", tok)
+	// enable-rpc: the unit starts aria2 with this file alone, no URI;
+	// without it aria2 exits ("Specify at least one URL") and the
+	// download manager never ran (0.18.0 to 0.18.6).
+	fmt.Fprintf(&b, "enable-rpc=true\nrpc-secret=%s\nrpc-listen-port=6800\nrpc-listen-all=false\n", tok)
 	// All HTTP(S) traffic (the addresses, the redirects, the trackers) goes
 	// through the validating proxy of this daemon: internal addresses are
 	// refused at connect time (SSRF). If the proxy is down, downloads fail:

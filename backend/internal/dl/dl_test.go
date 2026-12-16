@@ -154,7 +154,7 @@ func TestWriteConfKeepsTokenAndPerms(t *testing.T) {
 	// The global folder is aria2's own state folder: every download names
 	// its staging folder; nothing is overwritten, and seeding stops when the
 	// files are complete (they are then delivered).
-	for _, want := range []string{"dir=" + dir + "\n", "rpc-secret=", "rpc-listen-all=false", "max-concurrent-downloads=3", "max-overall-download-limit=512K", "max-overall-upload-limit=64K", "allow-overwrite=false\n", "seed-time=0\n"} {
+	for _, want := range []string{"dir=" + dir + "\n", "enable-rpc=true\n", "rpc-secret=", "rpc-listen-all=false", "max-concurrent-downloads=3", "max-overall-download-limit=512K", "max-overall-upload-limit=64K", "allow-overwrite=false\n", "seed-time=0\n"} {
 		if !strings.Contains(s, want) {
 			t.Fatalf("conf missing %q:\n%s", want, s)
 		}
@@ -232,5 +232,27 @@ func TestSanitizeMagnet(t *testing.T) {
 	}
 	if got := sanitizeMagnet("https://example.com/file.iso"); got != "https://example.com/file.iso" {
 		t.Errorf("plain address changed: %s", got)
+	}
+}
+
+// aria2 sends every number as a string: the queue must parse a real
+// tellStopped answer (it failed with a plain int64 since 0.18.0) and still
+// answer numbers to the pages.
+func TestStatusParsesAria2Numbers(t *testing.T) {
+	raw := `[{"completedLength":"7","dir":"/srv/strata/main/.strata-dl/x","downloadSpeed":"0","errorCode":"0","files":[{"completedLength":"7","index":"1","length":"7","path":"/srv/strata/main/.strata-dl/x/VERSION","selected":"true"}],"gid":"50658de6e4124586","status":"complete","totalLength":"7","uploadLength":"0","uploadSpeed":"0"}]`
+	var out []Status
+	if err := json.Unmarshal([]byte(raw), &out); err != nil {
+		t.Fatal(err)
+	}
+	if len(out) != 1 || out[0].TotalLength != 7 || out[0].Files[0].Length != 7 || out[0].Dir != "/srv/strata/main/.strata-dl/x" {
+		t.Fatalf("parsed %+v", out)
+	}
+	b, _ := json.Marshal(out[0])
+	if !strings.Contains(string(b), `"totalLength":7,`) {
+		t.Fatalf("numbers must stay numbers for the pages: %s", b)
+	}
+	var n Num
+	if err := json.Unmarshal([]byte(`12`), &n); err != nil || n != 12 {
+		t.Fatalf("plain number: %v %v", n, err)
 	}
 }
