@@ -34,9 +34,11 @@ else
   check "member outside her shares refused" "$(u POST /api/stt/subtitles -d '{"path":"/srv/strata/fast/e2e-none.mp4"}' -o /dev/null -w 'code %{http_code}')" "code 40"
   # An install from 0.16-0.18.6 (model in /var/lib/strata/stt) is moved to
   # the readable folder at start, its checksum checked again.
-  vm 'sudo mkdir -p /var/lib/strata/stt && sudo mv /usr/local/lib/strata/whisper-models/* /var/lib/strata/stt/ && sudo chmod 600 /var/lib/strata/stt/* && sudo systemctl restart strata'; sleep 3; wait_api
+  # (Globs under /var/lib/strata, 0700, are expanded by a root shell.)
+  vm 'sudo sh -c "mkdir -p /var/lib/strata/stt && mv /usr/local/lib/strata/whisper-models/* /var/lib/strata/stt/ && chmod 600 /var/lib/strata/stt/*" && sudo systemctl restart strata'; sleep 3; wait_api
   for _ in $(seq 1 30); do vm 'test -f /usr/local/lib/strata/whisper-models/ggml-base-q5_1.bin' && break; sleep 1; done
-  check "old model folder migrated" "$(vm 'stat -c %a /usr/local/lib/strata/whisper-models/ggml-base-q5_1.bin; test -e /var/lib/strata/stt || echo gone')" "644
+  sleep 2 # the checksum is checked again before the mode is set
+  check "old model folder migrated" "$(vm 'stat -c %a /usr/local/lib/strata/whisper-models/ggml-base-q5_1.bin; sudo test -e /var/lib/strata/stt || echo gone')" "644
 gone"
   check "still installed after the move" "$(c GET /api/stt | py 'print(d["installed"], d["model"])')" "True fast"
   check "transcription after the move" "$(c POST /api/files/transcribe -d '{"path":"/srv/strata/main/Photos/e2e-stt/voice-note.m4a"}' | py 'print(d["text"].lower())')" "lighthouse"
