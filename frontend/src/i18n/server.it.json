@@ -4434,5 +4434,7 @@
  "l'ordre des membres ne peut pas être modifié par un envoi": "l'ordine dei membri non può essere modificato con un invio",
  "cette modification de la liste des membres n'est pas autorisée pour l'expéditeur": "questa modifica all'elenco dei membri non è autorizzata per il mittente",
  "l'expéditeur du heartbeat ne correspond pas au membre qui l'a envoyé": "il mittente dell'heartbeat non corrisponde al membro che l'ha inviato",
- "l'expéditeur du réseau partagé ne correspond pas au membre qui l'a envoyé": "il mittente della rete condivisa non corrisponde al membro che l'ha inviata"
+ "l'expéditeur du réseau partagé ne correspond pas au membre qui l'a envoyé": "il mittente della rete condivisa non corrisponde al membro che l'ha inviata",
+ "choisissez un volume monté pour les dossiers partagés": "scegli un volume montato per le cartelle condivise",
+ "il n'y a pas encore de volume de stockage : créez-en un dans Stockage avant d'importer des dossiers partagés": "non c'è ancora nessun volume di archiviazione: creane uno in Archiviazione prima di importare cartelle condivise"
 }

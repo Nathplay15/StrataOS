@@ -4434,5 +4434,7 @@
  "l'ordre des membres ne peut pas être modifié par un envoi": "成员顺序不能通过推送更改",
  "cette modification de la liste des membres n'est pas autorisée pour l'expéditeur": "发送方无权进行此成员列表更改",
  "l'expéditeur du heartbeat ne correspond pas au membre qui l'a envoyé": "心跳的发送方与发送它的成员不匹配",
- "l'expéditeur du réseau partagé ne correspond pas au membre qui l'a envoyé": "共享网络的发送方与发送它的成员不匹配"
+ "l'expéditeur du réseau partagé ne correspond pas au membre qui l'a envoyé": "共享网络的发送方与发送它的成员不匹配",
+ "choisissez un volume monté pour les dossiers partagés": "请为共享文件夹选择一个已挂载的卷",
+ "il n'y a pas encore de volume de stockage : créez-en un dans Stockage avant d'importer des dossiers partagés": "还没有存储卷：请先在“存储”中创建一个，再导入共享文件夹"
 }

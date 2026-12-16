@@ -4523,4 +4523,7 @@ export const serverTexts: [string, string][] = [
   ["cette modification de la liste des membres n'est pas autorisée pour l'expéditeur", "this member list change is not authorized for the sender"],
   ["l'expéditeur du heartbeat ne correspond pas au membre qui l'a envoyé", "heartbeat sender does not match the member that sent it"],
   ["l'expéditeur du réseau partagé ne correspond pas au membre qui l'a envoyé", "shared network sender does not match the member that sent it"],
+  // NAS import into a volume (0.18.7)
+  ["il n'y a pas encore de volume de stockage : créez-en un dans Stockage avant d'importer des dossiers partagés", "there is no storage volume yet: create one in Storage before importing shared folders"],
+  ["choisissez un volume monté pour les dossiers partagés", "choose a mounted volume for the shared folders"],
 ];

@@ -6516,5 +6516,8 @@
  "kvm qemu lxc virtual machine virtualization station": "kvm qemu lxc máquinas virtuais virtualization station",
  "camera nvr cctv surveillance station qvr": "câmara nvr cctv surveillance station qvr",
  "guide documentation faq synology qnap ugreen": "guia documentação faq synology qnap ugreen",
- "tv hdmi television screen kiosk netflix youtube remote cec": "tv hdmi televisão ecrã quiosque netflix youtube comando cec"
+ "tv hdmi television screen kiosk netflix youtube remote cec": "tv hdmi televisão ecrã quiosque netflix youtube comando cec",
+ "A folder path of the old NAS (/volume1/…, /mnt/pool/…) does not exist here: the shared folder is created in this volume, under its name.": "Um caminho de pasta do NAS antigo (/volume1/…, /mnt/pool/…) não existe aqui: a pasta partilhada é criada neste volume, com o seu nome.",
+ "First volume": "Primeiro volume",
+ "Volume for the shared folders": "Volume para as pastas partilhadas"
 }

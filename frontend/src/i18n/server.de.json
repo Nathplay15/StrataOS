@@ -4434,5 +4434,7 @@
  "l'ordre des membres ne peut pas être modifié par un envoi": "die Reihenfolge der Mitglieder kann nicht durch einen Push geändert werden",
  "cette modification de la liste des membres n'est pas autorisée pour l'expéditeur": "diese Änderung der Mitgliederliste ist für den Absender nicht autorisiert",
  "l'expéditeur du heartbeat ne correspond pas au membre qui l'a envoyé": "der Absender des Heartbeats entspricht nicht dem Mitglied, das ihn gesendet hat",
- "l'expéditeur du réseau partagé ne correspond pas au membre qui l'a envoyé": "der Absender des gemeinsam genutzten Netzwerks entspricht nicht dem Mitglied, das es gesendet hat"
+ "l'expéditeur du réseau partagé ne correspond pas au membre qui l'a envoyé": "der Absender des gemeinsam genutzten Netzwerks entspricht nicht dem Mitglied, das es gesendet hat",
+ "choisissez un volume monté pour les dossiers partagés": "wählen Sie ein eingebundenes Volume für die freigegebenen Ordner",
+ "il n'y a pas encore de volume de stockage : créez-en un dans Stockage avant d'importer des dossiers partagés": "es gibt noch kein Speicher-Volume: Legen Sie eines unter Speicher an, bevor Sie freigegebene Ordner importieren"
 }

@@ -6516,5 +6516,8 @@
  "kvm qemu lxc virtual machine virtualization station": "kvm qemu lxc virtuele machine virtualization station",
  "camera nvr cctv surveillance station qvr": "camera nvr cctv surveillance station qvr",
  "guide documentation faq synology qnap ugreen": "gids documentatie faq synology qnap ugreen",
- "tv hdmi television screen kiosk netflix youtube remote cec": "tv hdmi televisie scherm kiosk netflix youtube afstandsbediening cec"
+ "tv hdmi television screen kiosk netflix youtube remote cec": "tv hdmi televisie scherm kiosk netflix youtube afstandsbediening cec",
+ "A folder path of the old NAS (/volume1/…, /mnt/pool/…) does not exist here: the shared folder is created in this volume, under its name.": "Een mappad van de oude NAS (/volume1/…, /mnt/pool/…) bestaat hier niet: de gedeelde map wordt onder haar naam in dit volume aangemaakt.",
+ "First volume": "Eerste volume",
+ "Volume for the shared folders": "Volume voor de gedeelde mappen"
 }

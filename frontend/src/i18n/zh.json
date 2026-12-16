@@ -6516,5 +6516,8 @@
  "kvm qemu lxc virtual machine virtualization station": "kvm qemu lxc 虚拟机 virtualization station",
  "camera nvr cctv surveillance station qvr": "摄像头 nvr cctv surveillance station qvr",
  "guide documentation faq synology qnap ugreen": "指南 文档 faq synology qnap ugreen",
- "tv hdmi television screen kiosk netflix youtube remote cec": "电视 hdmi 电视机 屏幕 kiosk netflix youtube 遥控器 cec"
+ "tv hdmi television screen kiosk netflix youtube remote cec": "电视 hdmi 电视机 屏幕 kiosk netflix youtube 遥控器 cec",
+ "A folder path of the old NAS (/volume1/…, /mnt/pool/…) does not exist here: the shared folder is created in this volume, under its name.": "旧 NAS 的文件夹路径（/volume1/…、/mnt/pool/…）在这里不存在：共享文件夹将以其名称创建在此卷中。",
+ "First volume": "第一个卷",
+ "Volume for the shared folders": "共享文件夹所在的卷"
 }

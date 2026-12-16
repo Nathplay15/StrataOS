@@ -4434,5 +4434,7 @@
  "l'ordre des membres ne peut pas être modifié par un envoi": "a ordem dos membros não pode ser alterada por um envio",
  "cette modification de la liste des membres n'est pas autorisée pour l'expéditeur": "esta alteração à lista de membros não está autorizada para o remetente",
  "l'expéditeur du heartbeat ne correspond pas au membre qui l'a envoyé": "o remetente do heartbeat não corresponde ao membro que o enviou",
- "l'expéditeur du réseau partagé ne correspond pas au membre qui l'a envoyé": "o remetente da rede partilhada não corresponde ao membro que a enviou"
+ "l'expéditeur du réseau partagé ne correspond pas au membre qui l'a envoyé": "o remetente da rede partilhada não corresponde ao membro que a enviou",
+ "choisissez un volume monté pour les dossiers partagés": "escolha um volume montado para as pastas partilhadas",
+ "il n'y a pas encore de volume de stockage : créez-en un dans Stockage avant d'importer des dossiers partagés": "ainda não existe nenhum volume de armazenamento: crie um em Armazenamento antes de importar pastas partilhadas"
 }

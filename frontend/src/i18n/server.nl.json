@@ -4434,5 +4434,7 @@
  "l'ordre des membres ne peut pas être modifié par un envoi": "de volgorde van de leden kan niet via een push worden gewijzigd",
  "cette modification de la liste des membres n'est pas autorisée pour l'expéditeur": "deze wijziging van de ledenlijst is niet toegestaan voor de afzender",
  "l'expéditeur du heartbeat ne correspond pas au membre qui l'a envoyé": "de afzender van de heartbeat komt niet overeen met het lid dat deze heeft gestuurd",
- "l'expéditeur du réseau partagé ne correspond pas au membre qui l'a envoyé": "de afzender van het gedeelde netwerk komt niet overeen met het lid dat het heeft gestuurd"
+ "l'expéditeur du réseau partagé ne correspond pas au membre qui l'a envoyé": "de afzender van het gedeelde netwerk komt niet overeen met het lid dat het heeft gestuurd",
+ "choisissez un volume monté pour les dossiers partagés": "kies een gekoppeld volume voor de gedeelde mappen",
+ "il n'y a pas encore de volume de stockage : créez-en un dans Stockage avant d'importer des dossiers partagés": "er is nog geen opslagvolume: maak er een aan in Opslag voordat u gedeelde mappen importeert"
 }
