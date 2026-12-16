@@ -287,6 +287,13 @@ From the comparison with Umbrel, TrueNAS, TerraMaster TOS, Synology DSM and Zima
 - **File locking / collaboration labels** (Synology Drive style): SMB locking is on; Drive-style shared locking needs its own client — later.
 - **Real local detection in surveillance**: the `strata-detect` hook is ready; the detection model install comes with 0.19.
 
+## 0.19
+
+### Quality first
+
+- [x] **A faster release gate.** The full end-to-end suite runs in 4 shards in parallel on CI (one runner and one test VM each, split by measured duration, sections that need each other kept together), summed by one job that the release waits for.
+- [ ] **Checks on real hardware** before the release: HDMI-CEC remote, Widevine, Kodi/RetroArch, Android apps, WiFi hotspot, iSCSI with CHAP from Windows/macOS/Linux, Raspberry Pi `/boot` cleanup, GPU transcoding, push notifications, Cloudflare Tunnel, downloads with real peers, speech to text after an upgrade, DSM/TrueNAS import — the list to fill is [docs/HARDWARE-CHECKS.md](docs/HARDWARE-CHECKS.md).
+
 ## Later
 
 - [ ] **Ceph across sites.** Erasure coding and replication between buildings.
