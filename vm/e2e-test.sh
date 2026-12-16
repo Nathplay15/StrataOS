@@ -185,10 +185,14 @@ check "ZFS scrub task" "$(job "$(c POST /api/schedules/$(c POST /api/schedules -
 check "share on ZFS dataset" "$(c POST /api/shares -d '{"name":"Media","path":"/srv/strata/tank/media","smb":true,"browseable":true}')" '"name":"Media"'
 
 section "Notifications"
-openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=Strata test CA" -keyout "$TMP/ca.key" -out "$TMP/ca.pem" 2>/dev/null
+# Valid from yesterday: certificates starting "now" on the host were "not
+# valid yet" for the NAS whenever its clock was a little behind (seen on
+# the 0.18.6 run). OpenSSL 3.4+ (-not_before/-not_after).
+NB=$(date -u -d '-1 day' +%Y%m%d%H%M%SZ); NA=$(date -u -d '+2 days' +%Y%m%d%H%M%SZ)
+openssl req -x509 -newkey rsa:2048 -nodes -not_before "$NB" -not_after "$NA" -subj "/CN=Strata test CA" -keyout "$TMP/ca.key" -out "$TMP/ca.pem" 2>/dev/null
 openssl req -newkey rsa:2048 -nodes -subj "/CN=10.0.2.2" -keyout "$TMP/srv.key" -out "$TMP/srv.csr" 2>/dev/null
 printf 'subjectAltName=IP:10.0.2.2\n' > "$TMP/san.ext"
-openssl x509 -req -in "$TMP/srv.csr" -CA "$TMP/ca.pem" -CAkey "$TMP/ca.key" -CAcreateserial -days 2 -extfile "$TMP/san.ext" -out "$TMP/srv.pem" 2>/dev/null
+openssl x509 -req -in "$TMP/srv.csr" -CA "$TMP/ca.pem" -CAkey "$TMP/ca.key" -CAcreateserial -not_before "$NB" -not_after "$NA" -extfile "$TMP/san.ext" -out "$TMP/srv.pem" 2>/dev/null
 vm "echo '$(cat "$TMP/ca.pem")' | sudo tee /usr/local/share/ca-certificates/strata-test.crt >/dev/null && sudo update-ca-certificates >/dev/null 2>&1"
 python3 -I vm/test-sinks.py "$TMP/sinks" --cert "$TMP/srv.pem" --key "$TMP/srv.key" > "$TMP/sinks.out" 2>&1 &
 SINKS_PID=$!
