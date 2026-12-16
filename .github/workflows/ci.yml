@@ -1,8 +1,10 @@
 # Checks the NAS (OS) on every change and pull request: Go format, vet and
 # unit tests, the TypeScript build, translations, and both Debian packages.
 # The end-to-end test on a virtual machine (the runners have /dev/kvm):
-# the smoke subset (about 25 minutes) on pull requests and, temporarily, on release tags; the full suite
-# (about an hour) every night (currently red) and on demand. The Android app (ci-android.yml) and the desktop app
+# the smoke subset (about 25 minutes) on pull requests; the full suite
+# (about 80 minutes) on release tags, every night and on demand. A release
+# is only published when the full suite of its tag passes (release.yml,
+# job gate). The Android app (ci-android.yml) and the desktop app
 # (ci-desktop.yml) have their own workflows, run only when their files
 # change; the weekly runs cover everything.
 name: CI
@@ -221,7 +223,9 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 180
     env:
-      MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.e2e || (github.event_name == 'pull_request' || startsWith(github.ref, 'refs/tags/v')) && 'smoke' || 'full' }}
+      # Pull requests: smoke. Tags (the release gate), the nightly run and
+      # manual runs without a choice: full.
+      MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.e2e || github.event_name == 'pull_request' && 'smoke' || 'full' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

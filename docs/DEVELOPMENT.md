@@ -634,6 +634,7 @@ The NAS is an OpenID Connect provider for its apps, and the reverse proxy of the
 
 1. Set the version in `VERSION` and write `packaging/release-notes/<version>.md`.
 2. Commit, push the `android-v<version>` and `desktop-v<version>` tags of the apps when they change, wait for their releases, then push the `v<version>` tag (it copies the apps for installed 0.12.0 apps, see below).
+3. **The full end-to-end suite is the release gate.** The tag's `ci.yml` run executes the checks, both packages and the **full** VM suite (`MODE` is `full` for tags; only pull requests run the smoke subset). `release.yml` starts with the job `gate`, which waits for that run (up to 14400 s, job timeout 250 minutes: the run takes about 90 minutes, the rest is room for the queue) and stops the release unless it concluded `success`: a release is never built, signed nor published with a failing end-to-end check. From 0.18.0 to 0.18.6 tags ran only the smoke subset; 0.18.7 restored the full gate. Run the full suite locally before tagging (`flock -o ../.vm.lock bash ./vm/ci-e2e.sh full dist/strataos_<version>_amd64.deb`), since a red gate means a new tag.
 
 The three components release independently, each from its own version file and tag namespace:
 

@@ -30,10 +30,13 @@ env:
   REPO_URL: https://nathplay15.github.io/StrataOS/apt
 
 jobs:
+  # The release waits for the ci.yml run of the tag: checks, packages and
+  # the FULL end-to-end suite (about 90 minutes in all, plus the queue).
+  # Nothing is built or published unless it succeeds.
   gate:
     name: Wait for CI
     runs-on: ubuntu-24.04
-    timeout-minutes: 160
+    timeout-minutes: 250
     permissions:
       contents: read
       actions: read
@@ -44,7 +47,7 @@ jobs:
           TAG: ${{ github.ref_name }}
           SHA: ${{ github.sha }}
         run: |
-          deadline=$(( $(date +%s) + 9000 ))
+          deadline=$(( $(date +%s) + 14400 ))
           while :; do
             run=$(gh api "repos/${{ github.repository }}/actions/workflows/ci.yml/runs?event=push&head_sha=$SHA&per_page=100" | jq -r --arg tag "$TAG" '[.workflow_runs[] | select(.head_branch == $tag)] | first // empty | "\(.status) \(.conclusion // "-") \(.html_url)"')
             if [ -n "$run" ]; then
@@ -59,7 +62,7 @@ jobs:
               echo "No ci.yml run for this commit yet."
             fi
             if [ "$(date +%s)" -ge "$deadline" ]; then
-              echo "::error::No successful ci.yml run for this commit after 9000s; not releasing."
+              echo "::error::No successful ci.yml run for this commit after 14400s; not releasing."
               exit 1
             fi
             sleep 30
