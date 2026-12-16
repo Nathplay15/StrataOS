@@ -32,12 +32,16 @@ if ! ./vm/vm.sh ssh 'sudo /usr/lib/strata/scripts/install-zfs.sh' >"${VM_STATE:-
   fi
 fi
 
-# The end-to-end test up to (not including) its Notifications section, then
-# the checks below, in one script so they share its helpers and session.
+# The setup of the end-to-end test (up to its "(time) setup" line), its
+# Docker and ZFS sections, then the checks below, in one script so they share
+# its helpers and session.
 T=$(mktemp --suffix=.sh vm/.debian14-e2e-XXXX) # in vm/: the test cds to its parent folder
 # Jobs may wait 30 min instead of 10: the ZFS module build is slower on 14.
-sed -n '1,/^section "Notifications"/p' vm/e2e-test.sh | sed '$d' | sed 's/for _ in $(seq 1 300); do/for _ in $(seq 1 900); do/' > "$T"
+sed -n '1,/^printf .  (time) setup/p' vm/e2e-test.sh | sed 's/for _ in $(seq 1 300); do/for _ in $(seq 1 900); do/' > "$T"
+grep -q '(time) setup' "$T" || { echo "vm/e2e-test.sh: end of the setup not found"; exit 1; }
 cat >> "$T" <<'EOF'
+. vm/e2e.d/001-docker-apps.sh
+. vm/e2e.d/002-zfs.sh
 
 section "Debian release"
 check "Windows discovery service" "$(vm "systemctl is-active -q wsdd2.service || systemctl is-active -q wsdd-server.service && echo running")" "running"

@@ -1,6 +1,20 @@
-Feature sections of the end-to-end test, sourced by `vm/e2e-test.sh` in name
-order (after the main sections, before restore points and the reboot). They
-use the helpers of e2e-test.sh (`section`, `check`, `c`, `u`, `py`, `vm`,
-`job`) and the state built before them: volumes `main` (ext4 on RAID 5),
-`fast` (Btrfs RAID 1) and pool `tank` (ZFS), user `alice` (group `famille`),
-shares `Photos` and `Media`. Clean up what you create.
+Sections of the end-to-end test, sourced by `vm/e2e-test.sh` in name order
+after its setup (setup wizard, storage, users and shares, file manager
+security, injection and limits). They use the helpers of e2e-test.sh
+(`section`, `check`, `c`, `u`, `py`, `vm`, `job`) and the state of the setup:
+volumes `main` (ext4 on RAID 5) and `fast` (Btrfs RAID 1), user `alice`
+(group `famille`), share `Photos`.
+
+- `001-` to `027-`: the main sections (full suite only). `001-docker-apps`
+  (Uptime Kuma) and `002-zfs` (pool `tank`, share `Media`) build state most
+  of the others use: every shard runs them.
+- `10-` to `99u-`: feature sections. Several are in the smoke subset
+  (`SMOKE_SECTIONS` in e2e-test.sh).
+- `z1-restore-points`, `z2-reboot`, `z3-missing-disks`: last, they restart
+  the NAS (full suite only).
+
+Clean up what you create. A section that needs the state of another one
+(besides the setup, `001-` and `002-`) says so in `vm/e2e-shards.txt`
+(`with:<file>`), so the sharded CI run keeps both in the same shard, in this
+order. Give a new section its duration there too (the `(time)` line the test
+prints after it); without one it counts as 60 s.
