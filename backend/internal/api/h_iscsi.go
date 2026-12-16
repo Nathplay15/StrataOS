@@ -128,6 +128,42 @@ func (s *Server) iscsiReplace(old, t *store.ISCSITarget) error {
 	return nil
 }
 
+// iscsiLegacyNoCHAP tells whether err is only the CHAP rule and the stored
+// target already broke it (stored before 0.18.4, disabled at boot since):
+// then a change that reduces its exposure (removing a LUN, making one
+// read-only) is still accepted, the target staying disabled until CHAP is
+// added or every LUN is read-only.
+func (s *Server) iscsiLegacyNoCHAP(old *store.ISCSITarget, others []*store.ISCSITarget, err error) bool {
+	return errors.Is(err, iscsi.ErrNeedsCHAP) && errors.Is(iscsi.Validate(cloneTarget(old), others), iscsi.ErrNeedsCHAP)
+}
+
+// iscsiStoreDisabled saves t without starting it (it still breaks the CHAP
+// rule): what runs of the old target is taken down.
+func (s *Server) iscsiStoreDisabled(r *http.Request, old, t *store.ISCSITarget, audit string) (any, error) {
+	if err := s.store.Update(func(st *store.State) error {
+		for i, y := range st.ISCSI.Targets {
+			if y.ID == t.ID {
+				st.ISCSI.Targets[i] = cloneTarget(t)
+			}
+		}
+		return nil
+	}); err != nil {
+		return nil, err
+	}
+	if enabled, _ := s.iscsiState(); enabled {
+		if _, err := os.Stat(filepath.Join(iscsi.ConfigFS, "iscsi", old.IQN)); err == nil {
+			iscsi.Teardown(*old)
+			if err := iscsi.Save(); err != nil {
+				slog.Warn("iscsi save", "err", err)
+			}
+		}
+	}
+	if audit != "" {
+		s.audit(r, "iscsi", audit)
+	}
+	return map[string]any{"ok": true, "disabled": true}, nil
+}
+
 // iscsiConnected refuses an operation on a target with logged-in initiators.
 func (s *Server) iscsiConnected(t *store.ISCSITarget, force bool) error {
 	if force {
@@ -888,9 +924,13 @@ func (s *Server) iscsiRoutes() {
 		if err != nil {
 			return nil, err
 		}
+		reduces := req.ReadOnly && !l.ReadOnly
 		l.WriteCache, l.ReadOnly = req.WriteCache, req.ReadOnly
 		_, others := s.iscsiState()
 		if err := iscsi.Validate(t, others); err != nil {
+			if reduces && s.iscsiLegacyNoCHAP(old, others, err) {
+				return s.iscsiStoreDisabled(r, old, t, fmt.Sprintf("Made LUN %d of iSCSI target %s read-only", l.LUN, t.Name))
+			}
 			return nil, badErr(err)
 		}
 		if err := s.iscsiReplace(old, t); err != nil {
@@ -912,10 +952,18 @@ func (s *Server) iscsiRoutes() {
 		}
 		t.LUNs = slices.DeleteFunc(t.LUNs, func(x *store.ISCSILUN) bool { return x.LUN == l.LUN })
 		_, others := s.iscsiState()
+		legacy := false
 		if err := iscsi.Validate(t, others); err != nil {
-			return nil, badErr(err)
+			if !s.iscsiLegacyNoCHAP(old, others, err) {
+				return nil, badErr(err)
+			}
+			legacy = true
 		}
-		if err := s.iscsiReplace(old, t); err != nil {
+		if legacy {
+			if _, err := s.iscsiStoreDisabled(r, old, t, ""); err != nil {
+				return nil, err
+			}
+		} else if err := s.iscsiReplace(old, t); err != nil {
 			return nil, err
 		}
 		s.audit(r, "iscsi", fmt.Sprintf("Removed LUN %d from iSCSI target %s", l.LUN, t.Name))

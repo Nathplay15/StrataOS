@@ -15,6 +15,7 @@ package iscsi
 
 import (
 	"crypto/rand"
+	"errors"
 	"fmt"
 	"net/netip"
 	"os"
@@ -279,9 +280,9 @@ func Validate(t *store.ISCSITarget, others []*store.ISCSITarget) error {
 	// all read-only may stay without CHAP (nothing can be overwritten).
 	if anyWritable && t.CHAP.User == "" {
 		if t.AllowAny {
-			return fmt.Errorf("a target open to every initiator needs CHAP credentials (no ACL, no authentication = writable by anyone on the network)")
+			return chapError{"a target open to every initiator needs CHAP credentials (no ACL, no authentication = writable by anyone on the network)"}
 		}
-		return fmt.Errorf("a target with writable LUNs needs CHAP credentials (an initiator name alone can be spoofed by any host on the network); add CHAP under Access, or make every LUN read-only")
+		return chapError{"a target with writable LUNs needs CHAP credentials (an initiator name alone can be spoofed by any host on the network); add CHAP under Access, or make every LUN read-only"}
 	}
 	// Without ACLs the kernel only knows one write protection for the whole target.
 	if t.AllowAny && anyRO && !allRO {
@@ -744,3 +745,13 @@ func Sessions(iqn string) []Session {
 	}
 	return out
 }
+
+// ErrNeedsCHAP: Validate refused a target only because it has writable LUNs
+// and no CHAP (errors.Is). A target stored before 0.18.4 may be in that
+// state; changes that reduce its exposure stay possible (h_iscsi.go).
+var ErrNeedsCHAP = errors.New("writable LUNs need CHAP")
+
+type chapError struct{ msg string }
+
+func (e chapError) Error() string        { return e.msg }
+func (e chapError) Is(target error) bool { return target == ErrNeedsCHAP }
