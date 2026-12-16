@@ -46,7 +46,11 @@ var runYTDLP = func(ctx context.Context, uri string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	out, err := sys.RunOpts(ctx, sys.Opts{Timeout: 90 * time.Second}, "yt-dlp", "--no-playlist", "--no-warnings", "--proxy", proxyURL, "--get-url", uri)
+	// yt-dlp parses untrusted pages with site-specific extractors: it runs
+	// in the sandbox like the other parsers of untrusted content (never as
+	// root), without reading any configuration file (which could add
+	// --exec or another proxy) and without a cache.
+	out, err := sys.RunOpts(ctx, sys.Opts{Timeout: 90 * time.Second, Sandbox: true}, "yt-dlp", YTDLPArgs(proxyURL, uri)...)
 	if err != nil {
 		return "", fmt.Errorf("yt-dlp could not resolve this page: %v", err)
 	}
@@ -66,4 +70,9 @@ func Resolve(ctx context.Context, uri string) (string, error) {
 		return uri, nil
 	}
 	return runYTDLP(ctx, uri)
+}
+
+// YTDLPArgs is the yt-dlp command line resolving uri through the proxy.
+func YTDLPArgs(proxyURL, uri string) []string {
+	return []string{"--ignore-config", "--no-cache-dir", "--no-playlist", "--no-warnings", "--proxy", proxyURL, "--get-url", "--", uri}
 }
