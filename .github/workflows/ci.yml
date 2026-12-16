@@ -127,6 +127,12 @@ jobs:
       - name: Shell scripts
         run: |
           for f in vm/*.sh vm/e2e.d/*.sh packaging/*.sh packaging/*/*.sh; do bash -n "$f" || exit 1; done
+          # Scripts run directly (Makefile, docs, maintainer scripts) keep their
+          # executable bit: every tracked file with a #! line under vm/ and
+          # packaging/ (the e2e.d sections are sourced and have none). The
+          # mode is read from git, so a lost bit fails here, not on a NAS.
+          bad=$(git ls-files -s vm packaging | awk '$1=="100644"{print $4}' | while read -r f; do head -c2 "$f" | grep -q '#!' && echo "$f"; done || true)
+          if [ -n "$bad" ]; then echo "::error::scripts without their executable bit (git update-index --chmod=+x):"; echo "$bad"; exit 1; fi
           if ! command -v shellcheck >/dev/null 2>&1; then
             sudo apt-get update
             sudo apt-get install -y shellcheck
