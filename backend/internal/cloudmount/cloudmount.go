@@ -106,6 +106,13 @@ func Validate(m *store.CloudMount, taken map[string]bool) error {
 	if taken[m.Name] {
 		return fmt.Errorf("a share or a cloud folder already uses the name %q", m.Name)
 	}
+	// Every value is written into the rclone INI file or the unit: a line
+	// break or another control character could add keys or sections.
+	for _, v := range []string{m.Endpoint, m.Path, m.AccessKey, m.SecretKey, m.Region, m.URL, m.User, m.Pass} {
+		if strings.ContainsFunc(v, func(r rune) bool { return r < 0x20 || r == 0x7f }) {
+			return fmt.Errorf("control characters (line breaks…) are not allowed in the fields")
+		}
+	}
 	switch m.Type {
 	case "s3":
 		if m.Endpoint == "" || m.Path == "" || m.AccessKey == "" || m.SecretKey == "" {

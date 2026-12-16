@@ -37,21 +37,35 @@ func (s *Server) cloudmountsView() map[string]any {
 
 // cloudmountTaken are the names already used by shares or other mounts.
 func (s *Server) cloudmountTaken(except string) map[string]bool {
-	taken := map[string]bool{}
-	s.store.Read(func(st *store.State) {
-		for _, sh := range st.Shares {
-			taken[sh.Name] = true
-			if sh.Path != "" {
-				taken[strings.TrimPrefix(sh.Path, cloudmount.MountRoot+"/")] = true
-			}
-		}
-		for _, m := range st.CloudMounts {
-			if m.Name != except {
-				taken[m.Name] = true
-			}
-		}
-	})
+	var taken map[string]bool
+	s.store.Read(func(st *store.State) { taken = cloudmountTakenIn(st, except) })
 	return taken
+}
+
+func cloudmountTakenIn(st *store.State, except string) map[string]bool {
+	taken := map[string]bool{}
+	for _, sh := range st.Shares {
+		taken[sh.Name] = true
+		if sh.Path != "" {
+			taken[strings.TrimPrefix(sh.Path, cloudmount.MountRoot+"/")] = true
+		}
+	}
+	for _, m := range st.CloudMounts {
+		if m.Name != except {
+			taken[m.Name] = true
+		}
+	}
+	return taken
+}
+
+// cloudmountRollback puts the stored mounts back as they were after a
+// failed configuration write or start, and rewrites the configuration.
+func (s *Server) cloudmountRollback(prev []store.CloudMount) {
+	_ = s.store.Update(func(st *store.State) error {
+		st.CloudMounts = slices.Clone(prev)
+		return nil
+	})
+	_ = cloudmount.WriteAll(prev)
 }
 
 func (s *Server) cloudmountRoutes() {
@@ -69,18 +83,27 @@ func (s *Server) cloudmountRoutes() {
 		if !cloudmount.HasRclone() {
 			return nil, &Error{Status: http.StatusConflict, Msg: "rclone is not installed: install the Cloud folders component first (Settings → Components)"}
 		}
+		// The name is checked again and added in one store update: two
+		// requests at once cannot both take it.
+		var prev, all []store.CloudMount
 		if err := s.store.Update(func(st *store.State) error {
+			if err := cloudmount.Validate(&m, cloudmountTakenIn(st, "")); err != nil {
+				return badRequest(err.Error())
+			}
+			prev = slices.Clone(st.CloudMounts)
 			st.CloudMounts = append(st.CloudMounts, m)
+			all = slices.Clone(st.CloudMounts)
 			return nil
 		}); err != nil {
 			return nil, err
 		}
-		var all []store.CloudMount
-		s.store.Read(func(st *store.State) { all = slices.Clone(st.CloudMounts) })
 		if err := cloudmount.WriteAll(all); err != nil {
+			s.cloudmountRollback(prev)
 			return nil, err
 		}
 		if err := cloudmount.ApplyOne(&m, true); err != nil {
+			_ = cloudmount.Stop(m.Name)
+			s.cloudmountRollback(prev)
 			return nil, err
 		}
 		s.audit(r, "system", fmt.Sprintf("Cloud folder added: %s", m.Name))
@@ -110,21 +133,32 @@ func (s *Server) cloudmountRoutes() {
 		if err := cloudmount.Validate(&req, s.cloudmountTaken(name)); err != nil {
 			return nil, badRequest(err.Error())
 		}
+		var prevAll []store.CloudMount
 		if err := s.store.Update(func(st *store.State) error {
+			prevAll = slices.Clone(st.CloudMounts)
+			found := false
 			for i := range st.CloudMounts {
 				if st.CloudMounts[i].Name == name {
 					st.CloudMounts[i] = req
+					found = true
 				}
 			}
+			if !found {
+				return notFound("no cloud folder named " + name)
+			}
+			all = slices.Clone(st.CloudMounts)
 			return nil
 		}); err != nil {
 			return nil, err
 		}
-		s.store.Read(func(st *store.State) { all = slices.Clone(st.CloudMounts) })
 		if err := cloudmount.WriteAll(all); err != nil {
+			s.cloudmountRollback(prevAll)
 			return nil, err
 		}
 		if err := cloudmount.ApplyOne(&req, true); err != nil {
+			// The previous settings come back (and their mount with them).
+			s.cloudmountRollback(prevAll)
+			_ = cloudmount.ApplyOne(prev, true)
 			return nil, err
 		}
 		s.audit(r, "system", fmt.Sprintf("Cloud folder changed: %s", name))

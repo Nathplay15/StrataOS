@@ -1,7 +1,9 @@
 package api
 
 import (
+	"errors"
 	"strings"
+	"sync"
 	"testing"
 
 	"strataos/internal/cloudmount"
@@ -122,5 +124,60 @@ func TestCloudmountStatus(t *testing.T) {
 	a, m := cloudmount.Status("whatever")
 	if !a || !m {
 		t.Errorf("status: %v %v", a, m)
+	}
+}
+
+// Two requests adding the same name at once: exactly one is stored (the
+// check and the append happen in one store update). A mount that cannot be
+// configured or started is not left stored. A line break cannot be slipped
+// into the rclone configuration.
+func TestCloudmountAddRaceAndRollback(t *testing.T) {
+	s := newTestServer(t)
+	s.systemRoutes()
+	addTestUsers(s)
+	stubCloudmount(t)
+	admin := albumClient(t, s, "admin", "admin")
+	body := map[string]any{"name": "dup", "type": "webdav", "url": "https://dav.example.com", "user": "u", "pass": "p"}
+	var wg sync.WaitGroup
+	codes := make([]int, 8)
+	for i := range codes {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			codes[i] = admin.req("POST", "/api/system/cloudmounts", body).Code
+		}()
+	}
+	wg.Wait()
+	ok := 0
+	for _, c := range codes {
+		if c == 200 {
+			ok++
+		}
+	}
+	n := 0
+	s.store.Read(func(st *store.State) {
+		for _, m := range st.CloudMounts {
+			if m.Name == "dup" {
+				n++
+			}
+		}
+	})
+	if ok != 1 || n != 1 {
+		t.Fatalf("%d accepted, %d stored (codes %v)", ok, n, codes)
+	}
+
+	cloudmount.ApplyOne = func(m *store.CloudMount, start bool) error { return errors.New("rclone failed") }
+	if w := admin.req("POST", "/api/system/cloudmounts", map[string]any{"name": "broken", "type": "webdav", "url": "https://dav.example.com", "user": "u", "pass": "p"}); w.Code == 200 {
+		t.Fatal("failed start reported as success")
+	}
+	s.store.Read(func(st *store.State) {
+		for _, m := range st.CloudMounts {
+			if m.Name == "broken" {
+				t.Error("a mount that failed to start was left stored")
+			}
+		}
+	})
+	if w := admin.req("POST", "/api/system/cloudmounts", map[string]any{"name": "inj", "type": "webdav", "url": "https://dav.example.com", "user": "u\n[evil]\ntype = local", "pass": "p"}); w.Code != 400 {
+		t.Fatalf("line break in the user accepted: %d %s", w.Code, w.Body.String())
 	}
 }
