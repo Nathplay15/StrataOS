@@ -1,34 +1,46 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { HardDrive, Loader2, Settings2, Sparkles } from "lucide-react";
+import { HardDrive, Loader2, Settings2, Sparkles, Usb } from "lucide-react";
 import { api } from "../../lib/api";
 import { bytes, cx } from "../../lib/format";
-import type { Disk, Job, Volume } from "../../lib/types";
-import { Button, Checkbox, ErrorBox, Field, Input, Modal, Notice, useUI } from "../../components/ui";
-import { tr } from "../../lib/i18n";
+import type { Disk, Job, RaidArray, Volume } from "../../lib/types";
+import { Button, Checkbox, Details, ErrorBox, Field, Input, Modal, Notice, useUI } from "../../components/ui";
+import { srv, tr } from "../../lib/i18n";
 
 // The guided storage of the setup wizard (Protection / Capacity, usable
 // size shown), also offered outside the wizard: Overview without storage,
 // Storage Manager → Volumes. The expert dialog stays as "Advanced options".
 
 export type Layout = "protect" | "capacity" | "later";
-export type StoragePlan = { kind: "btrfs-single" | "btrfs-raid1" | "raid5"; label: string; size: number; safe: boolean };
+export type StoragePlan = { kind: "btrfs-single" | "btrfs-raid1" | "raid5"; label: string; detail: string; size: number; safe: boolean };
 
-/** What StrataOS recommends for the free disks (like Synology SHR: redundancy first). */
+/** What StrataOS recommends for the free disks (like Synology SHR: redundancy
+ *  first): a plain label, the technical layout as detail. */
 export function plan(disks: Disk[], layout: Layout): StoragePlan | null {
   const n = disks.length;
   const smallest = Math.min(...disks.map((d) => d.size));
   if (layout === "later" || n === 0) return null;
   if (layout === "capacity" || n === 1) {
-    return { kind: "btrfs-single", label: n === 1 ? tr("Btrfs volume on one disk (no redundancy)") : tr("Btrfs volume on {0} disks, no redundancy", n), size: disks.reduce((s, d) => s + d.size, 0), safe: false };
+    return { kind: "btrfs-single", label: n === 1 ? tr("One disk: no protection if it fails") : tr("All the space of the {0} disks: no protection if one fails", n), detail: n === 1 ? tr("Btrfs volume on one disk (no redundancy)") : tr("Btrfs volume on {0} disks, no redundancy", n), size: disks.reduce((s, d) => s + d.size, 0), safe: false };
   }
-  if (n === 2) return { kind: "btrfs-raid1", label: tr("Btrfs RAID 1 mirror: every file is on both disks"), size: smallest, safe: true };
-  return { kind: "raid5", label: tr("RAID 5 on {0} disks + Btrfs: one disk can fail", n), size: (n - 1) * smallest, safe: true };
+  if (n === 2) return { kind: "btrfs-raid1", label: tr("Protected: every file is on both disks, one can fail without loss"), detail: tr("Btrfs RAID 1 mirror: every file is on both disks"), size: smallest, safe: true };
+  return { kind: "raid5", label: tr("Protected: one disk can fail without losing anything"), detail: tr("RAID 5 on {0} disks + Btrfs: one disk can fail", n), size: (n - 1) * smallest, safe: true };
 }
 
-/** The disks the assistant may erase: free, not the system's, not removable;
- *  in the order people read them (model, serial), not the kernel's sdX. */
-export const freeDisks = (d: Disk[]) => d.filter((x) => x.usage === "free" && !x.system && !x.removable).sort((a, b) => `${a.model || a.name} ${a.serial ?? ""} ${a.name}`.localeCompare(`${b.model || b.name} ${b.serial ?? ""} ${b.name}`, undefined, { numeric: true }));
+/** The disks the assistant may erase: free, not the system's, not removable,
+ *  not on USB (a USB disk is kept for backups); in the order people read
+ *  them (model, serial), not the kernel's sdX. */
+export const freeDisks = (d: Disk[]) => d.filter((x) => x.usage === "free" && !x.system && !x.removable && x.transport !== "usb").sort((a, b) => `${a.model || a.name} ${a.serial ?? ""} ${a.name}`.localeCompare(`${b.model || b.name} ${b.serial ?? ""} ${b.name}`, undefined, { numeric: true }));
+
+/** USB disks: shown apart, never used for storage (backups go to them). */
+export const usbDisks = (d: Disk[]) => d.filter((x) => (x.transport === "usb" || x.removable) && !x.system);
+
+/** An array the assistant created whose volume was never made (the
+ *  creation was interrupted before 0.19, or the NAS restarted meanwhile):
+ *  named volumeN and used by no volume. */
+export function unfinishedArrays(raids: RaidArray[], vols: Volume[]): RaidArray[] {
+  return raids.filter((r) => /^volume\d+$/.test(r.label || r.name) && !vols.some((v) => v.devices.some((d) => d === r.device || d.endsWith("/" + r.label) || d.endsWith("/" + r.name))));
+}
 
 /** Volume names the server accepts (storage.ValidName). */
 export const validVolumeName = (n: string) => /^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/.test(n);
@@ -37,25 +49,47 @@ export const validVolumeName = (n: string) => /^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/
 export async function waitJob(j: Job, onLog?: (l: string) => void): Promise<void> {
   for (;;) {
     const s = await api.get<Job & { log?: string }>(`/api/jobs/${j.id}`);
-    if (s.log && onLog) onLog(s.log.trim().split("\n").pop() ?? "");
+    if (s.log && onLog) onLog(srv(s.log.trim().split("\n").pop() ?? ""));
     if (s.status === "success") return;
     if (s.status !== "running") throw new Error(s.error || tr("failed"));
     await new Promise((r) => setTimeout(r, 1500));
   }
 }
 
+/** Starts the planned storage on devs as one job of the server (array then
+ *  volume: a closed tab no longer stops it halfway). setup: the wizard's
+ *  storage, whose state follows the job. */
+export const startPlanned = (p: StoragePlan, devs: string[], name: string, setup = false) => api.post<Job>("/api/storage/plan", { kind: p.kind, name, devices: devs, setup });
+
 /** Creates the planned storage on devs; returns the volume's mount point. */
-export async function createPlanned(p: StoragePlan, devs: string[], name: string, setProgress: (s: string) => void): Promise<string> {
-  let target = devs;
-  if (p.kind === "raid5") {
-    setProgress(tr("Creating RAID 5 array…"));
-    await waitJob(await api.post<Job>("/api/storage/raid", { name, level: "5", devices: devs }), setProgress);
-    target = [`/dev/md/${name}`];
-  }
-  setProgress(tr("Creating volume…"));
-  const profile = p.kind === "btrfs-raid1" ? "raid1" : "single";
-  await waitJob(await api.post<Job>("/api/storage/volumes", { name, fsType: "btrfs", devices: target, dataProfile: profile, compression: true }), setProgress);
+export async function createPlanned(p: StoragePlan, devs: string[], name: string, setProgress: (s: string) => void, setup = false): Promise<string> {
+  setProgress(p.kind === "raid5" ? tr("Creating RAID 5 array…") : tr("Creating volume…"));
+  await waitJob(await startPlanned(p, devs, name, setup), setProgress);
   return `/srv/strata/${name}`;
+}
+
+/** Finishes an interrupted creation: the volume on the array. */
+export async function finishArray(a: RaidArray, setProgress: (s: string) => void): Promise<string> {
+  const name = a.label || a.name;
+  setProgress(tr("Creating volume…"));
+  await waitJob(await api.post<Job>("/api/storage/volumes", { name, fsType: "btrfs", devices: [`/dev/md/${name}`], dataProfile: "single", compression: true }), setProgress);
+  return `/srv/strata/${name}`;
+}
+
+/** The USB disks, apart: kept for backups. */
+export function UsbDisks({ disks }: { disks: Disk[] }) {
+  if (!disks.length) return null;
+  return (
+    <div className="space-y-1.5">
+      {disks.map((d) => (
+        <div key={d.path} className="flex items-center gap-3 rounded-xl border border-dashed border-line px-3 py-2.5 opacity-70">
+          <Usb size={16} className="text-muted" />
+          <span className="flex-1 text-[13px]"><b>{tr("USB disk — for backups")}</b> <span className="text-muted">{tr("{0}: kept for backups, not used for storage", d.model || d.vendor || d.name)}</span></span>
+          <span className="text-[13px]">{bytes(d.size)}</span>
+        </div>
+      ))}
+    </div>
+  );
 }
 
 /** The disks to use and the choice between protection and capacity, with the usable size. */
@@ -86,10 +120,23 @@ export function StorageChoice({ disks, chosen, setChosen, layout, setLayout, all
       {p && (
         <Notice tone={p.safe ? "info" : "warn"}>
           <div className="flex items-center justify-between gap-3"><span>{p.label}</span><b className="whitespace-nowrap">{tr("≈ {0} usable", bytes(p.size))}</b></div>
+          <Details className="mt-1">{p.detail}</Details>
         </Notice>
       )}
       {layout === "protect" && selected.length === 1 && <Notice tone="warn">{tr("With a single disk, there is no protection against failure: remember to back up.")}</Notice>}
     </div>
+  );
+}
+
+/** An interrupted creation, with the button that finishes it. */
+export function Unfinished({ a, busy, onFinish }: { a: RaidArray; busy: boolean; onFinish: () => void }) {
+  return (
+    <Notice tone="warn">
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="min-w-0 flex-1">{tr("The creation of the storage was interrupted: its disks are ready, the volume is missing ({0}).", bytes(a.size))}</span>
+        <Button variant="primary" size="sm" loading={busy} onClick={onFinish}>{tr("Finish")}</Button>
+      </div>
+    </Notice>
   );
 }
 
@@ -104,7 +151,10 @@ export function StorageAssistant({ onClose, onAdvanced }: { onClose: () => void;
   const { confirm, toast } = useUI();
   const disksQ = useQuery({ queryKey: ["disks"], queryFn: () => api.get<Disk[]>("/api/storage/disks") });
   const vols = useQuery({ queryKey: ["volumes"], queryFn: () => api.get<Volume[]>("/api/storage/volumes") });
+  const raids = useQuery({ queryKey: ["raid"], queryFn: () => api.get<RaidArray[]>("/api/storage/raid") });
   const disks = freeDisks(disksQ.data ?? []);
+  const usb = usbDisks(disksQ.data ?? []);
+  const unfinished = unfinishedArrays(raids.data ?? [], vols.data ?? []);
   const [chosen, setChosen] = useState<string[] | null>(null);
   const [layout, setLayout] = useState<Layout>("protect");
   const [name, setName] = useState("");
@@ -144,6 +194,23 @@ export function StorageAssistant({ onClose, onAdvanced }: { onClose: () => void;
     }
   };
 
+  const finish = async (a: RaidArray) => {
+    setBusy(true);
+    setErr(null);
+    try {
+      await finishArray(a, setProgress);
+      toast(tr("Volume {0} created", a.label || a.name));
+      qc.invalidateQueries();
+      onClose();
+    } catch (e) {
+      setErr(e);
+      qc.invalidateQueries();
+    } finally {
+      setBusy(false);
+      setProgress("");
+    }
+  };
+
   return (
     <Modal open onClose={() => !busy && onClose()} title={tr("Create storage")} wide footer={<>
       {onAdvanced && <Button className="mr-auto" variant="ghost" icon={<Settings2 size={15} />} disabled={busy} onClick={onAdvanced}>{tr("Advanced options")}</Button>}
@@ -152,8 +219,9 @@ export function StorageAssistant({ onClose, onAdvanced }: { onClose: () => void;
     </>}>
       <div className="space-y-4">
         <p className="text-muted text-[13px]">{tr("Choose the disks: StrataOS recommends how to use them. The selected disks will be completely erased; the system disk is never offered.")}</p>
+        {unfinished.map((a) => <Unfinished key={a.name} a={a} busy={busy} onFinish={() => finish(a)} />)}
         {!disksQ.data ? <div className="text-muted flex items-center gap-2 text-[13px]"><Loader2 size={15} className="animate-spin" />{tr("Detecting disks…")}</div> : disks.length === 0 ? (
-          <Notice>{tr("No free disk: connect a disk, or wipe one on the Disks page. Disks already in a volume are not offered.")}</Notice>
+          !unfinished.length && <Notice>{tr("No free disk: connect a disk, or wipe one on the Disks page. Disks already in a volume are not offered.")}</Notice>
         ) : (
           <>
             <StorageChoice disks={disks} chosen={chosen ?? []} setChosen={setChosen} layout={layout} setLayout={setLayout} />
@@ -162,6 +230,7 @@ export function StorageAssistant({ onClose, onAdvanced }: { onClose: () => void;
             </Field>
           </>
         )}
+        <UsbDisks disks={usb} />
         {progress && <div className="text-muted flex items-center gap-2 text-[13px]"><Loader2 size={15} className="animate-spin" />{progress}</div>}
         <ErrorBox error={err} />
       </div>

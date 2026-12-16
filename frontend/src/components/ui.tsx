@@ -230,6 +230,16 @@ export function TechnicalDetails({ text }: { text: string }) {
   );
 }
 
+/** Technical detail kept out of the way in plain language: folded under "Details". */
+export function Details({ children, label, className }: { children: ReactNode; label?: string; className?: string }) {
+  return (
+    <details className={cx("text-[12px] text-muted", className)}>
+      <summary className="cursor-pointer select-none">{label ?? tr("Details")}</summary>
+      <div className="mt-1 break-words">{children}</div>
+    </details>
+  );
+}
+
 export function Notice({ tone = "info", children }: { tone?: "info" | "warn"; children: ReactNode }) {
   return (
     <div className={cx("flex items-start gap-2 rounded-xl border px-4 py-3 text-[13px]", tone === "warn" ? "border-warn/30 bg-warn/10 text-warn" : "border-accent/25 bg-accent-soft text-fg")}>

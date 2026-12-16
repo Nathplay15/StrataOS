@@ -16,7 +16,10 @@ type SetupState struct {
 	// offers to finish while there is no data volume.
 	Postponed bool `json:"postponed,omitempty"`
 	// VolumePath is the volume the wizard created, for its shared folders.
-	VolumePath string    `json:"volumePath,omitempty"`
+	VolumePath string `json:"volumePath,omitempty"`
+	// StorageJob is the job creating the wizard's storage (POST
+	// /api/storage/plan), followed again after a reload or a closed tab.
+	StorageJob string    `json:"storageJob,omitempty"`
 	Updated    time.Time `json:"updated,omitzero"`
 }
 

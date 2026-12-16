@@ -287,12 +287,17 @@ func (s *Server) authRoutes() {
 			VolumePath *string `json:"volumePath"`
 			Done       *bool   `json:"done"`
 			Postponed  *bool   `json:"postponed"`
+			// StorageJob: only "" (forget a failed storage job).
+			StorageJob *string `json:"storageJob"`
 		}
 		if err := decode(r, &req); err != nil {
 			return nil, err
 		}
 		if req.Step != nil && (*req.Step < store.SetupStepStorage || *req.Step > store.SetupStepSummary) {
 			return nil, badRequest("invalid setup step")
+		}
+		if req.StorageJob != nil && *req.StorageJob != "" {
+			return nil, badRequest("invalid storage job")
 		}
 		if req.VolumePath != nil && *req.VolumePath != "" {
 			p := filepath.Clean(*req.VolumePath)
@@ -315,6 +320,9 @@ func (s *Server) authRoutes() {
 			}
 			if req.Postponed != nil {
 				x.Postponed = *req.Postponed
+			}
+			if req.StorageJob != nil {
+				x.StorageJob = ""
 			}
 			if req.Done != nil {
 				x.Done = *req.Done

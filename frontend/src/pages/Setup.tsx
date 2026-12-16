@@ -3,8 +3,8 @@ import { ArrowLeft, ArrowRight, Bell, Check, CheckCircle2, FolderInput, FolderPl
 import logo from "../logo.svg";
 import { api } from "../lib/api";
 import { cx } from "../lib/format";
-import type { Disk, Me, Settings, SetupState } from "../lib/types";
-import { createPlanned, freeDisks, plan, StorageChoice, type Layout } from "./storage/StorageAssistant";
+import type { Disk, Job, Me, RaidArray, Settings, SetupState, Volume } from "../lib/types";
+import { createPlanned, finishArray, freeDisks, plan, StorageChoice, Unfinished, unfinishedArrays, UsbDisks, usbDisks, waitJob, type Layout } from "./storage/StorageAssistant";
 import { Button, Checkbox, ErrorBox, Field, Input, Notice, Select, Switch } from "../components/ui";
 import { useTheme } from "../components/Layout";
 import { lang, languages, setLang, tr } from "../lib/i18n";
@@ -63,6 +63,11 @@ export function Setup({ hostname, onDone, resume, account }: { hostname: string;
   const zones = useMemo(() => { try { return Intl.supportedValuesOf("timeZone"); } catch { return ["Europe/Paris"]; } }, []);
   const [f, setF] = useState({ username: "", fullName: "", email: "", password: "", confirm: "", hostname, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Paris" });
   const [disks, setDisks] = useState<Disk[] | null>(null);
+  const [usb, setUsb] = useState<Disk[]>([]);
+  // Arrays whose volume was never made (an interrupted creation).
+  const [unfinished, setUnfinished] = useState<RaidArray[]>([]);
+  // A data volume exists (made here or elsewhere): the last step says "ready" only then.
+  const [hasStorage, setHasStorage] = useState<boolean | null>(null);
   const [chosen, setChosen] = useState<string[]>([]);
   const [layout, setLayout] = useState<Layout>("protect");
   const [volumePath, setVolumePath] = useState<string | null>(resume?.volumePath || null);
@@ -84,14 +89,45 @@ export function Setup({ hostname, onDone, resume, account }: { hostname: string;
   useEffect(() => {
     if (step === 2 && me && !disks) {
       api.get<{ layout: { placement?: string; mirrored?: boolean } }>("/api/system/disk").then((r) => setSysNow(r.layout)).catch(() => setSysNow(null));
-      api.get<Disk[]>("/api/storage/disks").then((d) => {
+      Promise.all([api.get<Disk[]>("/api/storage/disks"), api.get<RaidArray[]>("/api/storage/raid").catch(() => []), api.get<Volume[]>("/api/storage/volumes").catch(() => [])]).then(([d, raids, vols]) => {
         const free = freeDisks(d);
         setDisks(free);
+        setUsb(usbDisks(d));
+        setUnfinished(unfinishedArrays(raids, vols));
         setChosen(free.map((x) => x.path));
         if (free.length === 0) setLayout("later");
       }).catch(setErr);
     }
   }, [step, me, disks]);
+
+  // The storage job of an earlier visit (tab closed, page reloaded): followed
+  // again; when it finished meanwhile the server already moved the wizard on.
+  useEffect(() => {
+    const id = resume?.storageJob;
+    if (!id || step !== 2) return;
+    run(async () => {
+      setProgress(tr("Creating the storage…"));
+      try {
+        await waitJob({ id } as Job, setProgress);
+      } catch (e) {
+        // Failed, or lost with a restart of the NAS: start again from the disks.
+        await saveProgress({ storageJob: "" }).catch(() => undefined);
+        setDisks(null);
+        throw e;
+      }
+      const m = await api.get<Me>("/api/me");
+      const mp = m.setup?.volumePath || "/srv/strata/volume1";
+      setVolumePath(mp);
+      await saveProgress({ step: 3, volumePath: mp });
+      setStep(3);
+    });
+  }, []);
+
+  useEffect(() => {
+    if (step !== 5) return;
+    if (volumePath) setHasStorage(true);
+    else api.get<Volume[]>("/api/storage/volumes").then((v) => setHasStorage(v.length > 0), () => setHasStorage(false));
+  }, [step, volumePath]);
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
@@ -133,9 +169,16 @@ export function Setup({ hostname, onDone, resume, account }: { hostname: string;
       setStep(3);
       return;
     }
-    const mp = await createPlanned(p, selected.map((d) => d.path), "volume1", setProgress);
+    const mp = await createPlanned(p, selected.map((d) => d.path), "volume1", setProgress, true);
     setVolumePath(mp);
     setDone((d) => [...d, p.label]);
+    await saveProgress({ step: 3, volumePath: mp });
+    setStep(3);
+  });
+
+  const finish = (a: RaidArray) => run(async () => {
+    const mp = await finishArray(a, setProgress);
+    setVolumePath(mp);
     await saveProgress({ step: 3, volumePath: mp });
     setStep(3);
   });
@@ -232,11 +275,13 @@ export function Setup({ hostname, onDone, resume, account }: { hostname: string;
           {step === 2 && (
             <>
               <Title icon={<HardDrive size={18} />} sub={tr("The selected disks will be completely erased. The system disk is never offered.")}>{tr("Storage")}</Title>
+              {unfinished.map((a) => <div key={a.name} className="mb-3"><Unfinished a={a} busy={busy} onFinish={() => finish(a)} /></div>)}
               {!disks ? <div className="text-muted flex items-center gap-2 text-[13px]"><Loader2 size={15} className="animate-spin" />{tr("Detecting disks…")}</div> : disks.length === 0 ? (
-                <Notice>{tr("No free disk detected. You can create your volumes later in Storage Manager.")}</Notice>
+                !unfinished.length && <Notice>{tr("No free disk detected. You can create your volumes later in Storage Manager.")}</Notice>
               ) : (
                 <StorageChoice disks={disks} chosen={chosen} setChosen={setChosen} layout={layout} setLayout={setLayout} allowLater />
               )}
+              {usb.length > 0 && <div className="mt-3"><UsbDisks disks={usb} /></div>}
               {sysNow && (
                 <div className="mt-5 border-t border-line pt-4">
                   <div className="mb-1 flex items-center gap-2 text-[13.5px] font-medium"><Server size={16} className="text-muted" />{tr("Where StrataOS lives")}</div>
@@ -308,7 +353,12 @@ export function Setup({ hostname, onDone, resume, account }: { hostname: string;
 
           {step === 5 && me && (
             <>
-              <Title icon={<CheckCircle2 size={18} />} sub={tr("Your NAS is ready.")}>{tr("All done!")}</Title>
+              {hasStorage === false ? (
+                <>
+                  <Title icon={<HardDrive size={18} />} sub={tr("No storage yet: your files have nowhere to go. Create it now.")}>{tr("Almost done")}</Title>
+                  <div className="mb-4"><Button variant="primary" icon={<HardDrive size={15} />} onClick={() => { setDisks(null); setStep(2); }}>{tr("Create the storage")}</Button></div>
+                </>
+              ) : <Title icon={<CheckCircle2 size={18} />} sub={tr("Your NAS is ready.")}>{tr("All done!")}</Title>}
               <ul className="space-y-2 text-[13px]">
                 <li className="flex items-center gap-2"><Check size={15} className="text-ok" />{tr("Administrator account {0}", me.username)}</li>
                 <li className="flex items-center gap-2"><Check size={15} className="text-ok" />{tr("Automatic updates and address blocking")}</li>

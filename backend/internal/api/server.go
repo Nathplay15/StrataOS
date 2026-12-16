@@ -469,6 +469,7 @@ func (s *Server) routes() {
 	s.systemRoutes()
 	s.wifiRoutes()
 	s.storageRoutes()
+	s.storagePlanRoutes()
 	s.userRoutes()
 	s.desktopRoutes()
 	s.uxRoutes()

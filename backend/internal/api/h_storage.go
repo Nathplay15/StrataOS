@@ -376,19 +376,7 @@ func (s *Server) storageRoutes() {
 				}
 				return err
 			}
-			profile := ""
-			if req.FSType == "btrfs" {
-				profile = req.DataProfile
-			}
-			if req.FSType == "btrfs" {
-				// The list of Btrfs filesystems is kept 10 s: a fresh one
-				// includes the new volume, to record its disks right away.
-				defer forgetBtrfsList()
-			}
-			return s.store.Update(func(st *store.State) error {
-				st.Volumes = append(st.Volumes, &store.Volume{ID: shortID(), Name: req.Name, Devices: req.Devices, FSType: req.FSType, UUID: uuid, MountPoint: mp, Profile: profile, ManagedVG: managed, CreatedAt: time.Now()})
-				return nil
-			})
+			return s.recordVolume(req, uuid, mp, managed)
 		}), nil
 	})
 	s.admin("POST /api/storage/volumes/import", func(r *http.Request) (any, error) {

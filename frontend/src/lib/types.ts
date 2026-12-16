@@ -30,6 +30,8 @@ export interface SetupState {
   done?: boolean;
   postponed?: boolean;
   volumePath?: string;
+  /** The job creating the wizard's storage, followed again after a reload. */
+  storageJob?: string;
 }
 
 /** Setup step of administrators without a second factor (api/h_access.go). */
