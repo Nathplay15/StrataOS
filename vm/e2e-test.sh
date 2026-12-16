@@ -186,10 +186,10 @@ for f in vm/e2e.d/*.sh; do
     for p in $SECTIONS; do case "$(basename "$f")" in "$p"*) want=1 ;; esac; done
     [ -n "$want" ] || continue
   fi
-  E2E_T0=$SECONDS
+  E2E_NAME=$(basename "$f") E2E_T0=$SECONDS # a section may set f
   # shellcheck source=/dev/null
   . "$f"
-  printf '  (time) %s %s s\n' "$(basename "$f")" $((SECONDS - E2E_T0))
+  printf '  (time) %s %s s\n' "$E2E_NAME" $((SECONDS - E2E_T0))
 done
 
 if [ -n "$SMOKE" ]; then

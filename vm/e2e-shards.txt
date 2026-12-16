@@ -20,15 +20,15 @@
 010-cloud-sync.sh                11
 011-file-services.sh             13
 012-antivirus.sh                 49
-013-ransomware.sh                22
+013-ransomware.sh                22  with:011-file-services.sh,015-photos.sh  # turns WebDAV, FTP and SFTP on together (refused without the FTP of 011); it blocks alice, signed in again by 015
 014-vpn-client.sh                20
 015-photos.sh                    66
-016-share-links.sh                3
+016-share-links.sh                3  with:015-photos.sh  # holidays/img*.jpg, tank/media/photos and the photo index of 015
 017-energy.sh                     4
 018-previous-versions.sh          2
 019-encrypted-shares.sh           3
 020-address-blocking.sh          41  with:011-file-services.sh  # failed FTP logins: the FTP server of 011
-021-backup-vault.sh              11
+021-backup-vault.sh              11  with:005-backups.sh  # backs up Photos/2026, written by 005
 022-metrics.sh                   41
 023-multi-nas.sh                  1
 024-share-quota.sh                2
@@ -44,8 +44,8 @@
 33-datastore.sh                  67
 34-selfservice-restore.sh         3
 40-iscsi.sh                      66
-50-vms.sh                       118  with:009-vms-kvm.sh  # same
-50b-vms-linked-rename.sh         17  with:009-vms-kvm.sh  # virtualisation component installed by 009
+50-vms.sh                       118  with:009-vms-kvm.sh  # virtualisation component installed by 009
+50b-vms-linked-rename.sh         17  with:009-vms-kvm.sh  # same
 50c-macos.sh                      0  with:009-vms-kvm.sh  # same (E2E_MACOS=1 only)
 50d-macos-images.sh               1  with:009-vms-kvm.sh  # same
 51-lxc.sh                        78
@@ -81,9 +81,9 @@
 93-rpi-kernel.sh                  0
 93-updates.sh                    36
 94-appliance.sh                  20
-95-uninstall.sh                 148  with:011-file-services.sh,015-photos.sh,86-media-limits.sh  # uninstalls FTP (011) and DLNA (86), needs the photo tools (015) and the recorder (86)
+95-uninstall.sh                 148  with:011-file-services.sh,015-photos.sh,86-media-limits.sh,81-files-viewers.sh  # uninstalls FTP (011) and DLNA (86), needs the photo tools (015) and the recorder (86), document previews (81)
 96-mobile-api.sh                 16
-96b-mobile-v2.sh                 31
+96b-mobile-v2.sh                 31  with:88-nvr.sh  # live video needs the recorder component (ffmpeg) of 88
 96c-smart-photos.sh             108
 97-ceph.sh                        1
 97-desktop-sync.sh               12
@@ -109,7 +109,7 @@
 99o-0162-os-cleanup.sh           47
 99p-0170-tv-apps.sh              23
 99q-0170-waydroid.sh              4
-99r-0171-stores.sh              159
+99r-0171-stores.sh              159  with:015-photos.sh  # makes test films with ffmpeg on the NAS (photo tools of 015)
 99s-0172-tv-volume.sh             1
 99t-0187-downloads.sh            12
 99u-0187-nas-import.sh            3

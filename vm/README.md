@@ -33,7 +33,7 @@ Variables: `VM_MEM` (4096 MiB), `VM_CPUS` (4), `VM_CPU` (QEMU CPU, `host`), `VM_
 
 ## Integration test
 
-`make vm-test` recreates a fresh VM, installs the package, then runs `./vm/e2e-test.sh` (about 40 minutes). The script runs about 360 checks covering:
+`make vm-test` recreates a fresh VM, installs the package, then runs `./vm/e2e-test.sh` (about 70 minutes, about 2625 checks; `vm/ci-e2e.sh full --shard i/4` runs one of the 4 shards CI runs in parallel, see `vm/e2e-shards.txt` and `vm/e2e.d/README.md`). It covers, among others:
 
 - setup wizard, authentication, CSRF protection;
 - RAID 5, ext4, Btrfs RAID 1, LVM, refusal to wipe the system disk;
