@@ -248,13 +248,15 @@ Done in 0.18.0 (ticked); the items left unticked come in a later 0.18.x.
 
 0.18.1 (PR #122–#126): Widevine on the TV kiosk (the real browser version is sent to Google's update service), live GPU usage per card and per app, fleet routines/backups, DSM/TrueNAS import wizards, PWA install banner and shortcuts.
 
+0.18.7: the full end-to-end suite is the release gate again (0 failures required), downloads run under their own account and are delivered into the shared folder when complete, the speech-to-text model is readable by the sandbox, DSM/TrueNAS imports map the old paths into a chosen volume, plain HTTP through a tunnel on the NAS works, the WiFi hotspot starts (hostapd keys), and the APT repository keeps the newest 4 releases and 4 pre-releases (GitHub Pages limit).
+
 From the comparison with Umbrel, TrueNAS, TerraMaster TOS, Synology DSM and ZimaOS, plus what 0.16/0.17 promised and did not finish:
 
 ### What the other NAS OSes have and StrataOS does not (yet)
 
 - [x] **Cloud folders mounted as local folders** (rclone): S3, WebDAV, any remote — `/srv/strata/<name>`, shareable (0.18, PR #102).
 - [ ] **Backup agent for client computers** (Windows/macOS/Linux push to the NAS, scheduled, file-level restore), like Synology Active Backup for Business / TOS Centralized Backup.
-- [x] **Integrated download manager** (HTTP/FTP/BitTorrent/magnet/.torrent, optional yt-dlp for video pages; queue with pause/resume/remove, global + night speed limits, watched RSS/Atom feeds with a title filter, scheduled pause/resume/limit actions), like Download Station. aria2 runs on the NAS as a component, its RPC API on the loopback interface only with a 0600 secret (0.18, PR #121).
+- [x] **Integrated download manager** (HTTP/FTP/BitTorrent/magnet/.torrent, optional yt-dlp for video pages; queue with pause/resume/remove, global + night speed limits, watched RSS/Atom feeds with a title filter, scheduled pause/resume/limit actions), like Download Station. aria2 runs on the NAS as a component, its RPC API on the loopback interface only with a 0600 secret (0.18, PR #121); since 0.18.7 under its own account, in a staging folder, files delivered into the chosen shared folder once complete.
 - [ ] **SaaS backup** (Microsoft 365, Google Workspace), like Active Backup for M365.
 - [ ] **Bare-metal restore of the NAS itself** (system image to a vault, restored from a USB stick).
 - [ ] **File locking and advanced collaboration** on shares (Synology Drive file locking, shared labels).
