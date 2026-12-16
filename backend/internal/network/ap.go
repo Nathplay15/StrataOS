@@ -142,16 +142,19 @@ func apHostapdConf(ap AP) string {
 		b.WriteString("channel=6\nhw_mode=g\n") // hostapd needs a channel; 6 is the usual default
 	}
 	if ap.Hidden {
-		b.WriteString("ignore_ssid=1\n")
+		b.WriteString("ignore_broadcast_ssid=1\n")
 	}
+	// hostapd's own keys (wpa_key_mgmt, ignore_broadcast_ssid): the
+	// wpa_supplicant spellings (key_mgmt, ignore_ssid) are unknown to it and
+	// make it refuse the whole file (the hotspot never started before 0.18.7).
 	b.WriteString("wmm_enabled=1\nwpa=2\nrsn_pairwise=CCMP\n")
 	switch ap.Security {
 	case "wpa2":
-		b.WriteString("key_mgmt=WPA-PSK\nieee80211w=0\n")
+		b.WriteString("wpa_key_mgmt=WPA-PSK\nieee80211w=0\n")
 	case "wpa3":
-		b.WriteString("key_mgmt=SAE\nieee80211w=2\n")
+		b.WriteString("wpa_key_mgmt=SAE\nieee80211w=2\n")
 	default: // "", "auto", "wpa2+wpa3": WPA2/WPA3 transition mode
-		b.WriteString("key_mgmt=WPA-PSK SAE\nieee80211w=1\n")
+		b.WriteString("wpa_key_mgmt=WPA-PSK SAE\nieee80211w=1\n")
 	}
 	if isRawKey(ap.PSK) {
 		fmt.Fprintf(&b, "wpa_psk=%s\n", strings.ToLower(ap.PSK))

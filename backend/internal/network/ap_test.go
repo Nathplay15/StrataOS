@@ -53,7 +53,7 @@ func TestAPConfRender(t *testing.T) {
 	apTestDirs(t)
 	ap := AP{Enabled: true, Iface: "wlan0", SSID: "Strata-Guest", PSK: "pass word1", Channel: 36, Hidden: true, Security: "wpa3", Guest: true, Portal: true}
 	c := apHostapdConf(ap)
-	for _, want := range []string{"interface=wlan0", "ssid=Strata-Guest", "channel=36", "hw_mode=a", "ignore_ssid=1", "key_mgmt=SAE", "ieee80211w=2", "wpa_passphrase=pass word1", "# guest=1", "# portal=1"} {
+	for _, want := range []string{"interface=wlan0", "ssid=Strata-Guest", "channel=36", "hw_mode=a", "ignore_broadcast_ssid=1", "wpa_key_mgmt=SAE", "ieee80211w=2", "wpa_passphrase=pass word1", "# guest=1", "# portal=1"} {
 		if !strings.Contains(c, want) {
 			t.Errorf("hostapd conf missing %q:\n%s", want, c)
 		}
@@ -297,5 +297,31 @@ func TestActivateAPNonGuestAndRemoval(t *testing.T) {
 	iDel := strings.Index(joined, "nft delete table inet strata_ap")
 	if iStop < 0 || iDel < iStop {
 		t.Errorf("removal order stop < delete table expected:\n%s", joined)
+	}
+}
+
+// Every line of the hostapd file is a hostapd key: hostapd refuses the whole
+// file on an unknown item, and the wpa_supplicant spellings (key_mgmt,
+// ignore_ssid) used before 0.18.7 kept the hotspot from ever starting
+// (checked with hostapd 2.11 of Debian 13: "unknown configuration item").
+func TestAPConfOnlyHostapdKeys(t *testing.T) {
+	apTestDirs(t)
+	known := map[string]bool{"interface": true, "driver": true, "ssid": true, "channel": true, "hw_mode": true,
+		"ignore_broadcast_ssid": true, "wmm_enabled": true, "wpa": true, "rsn_pairwise": true, "wpa_key_mgmt": true,
+		"ieee80211w": true, "wpa_psk": true, "wpa_passphrase": true, "country_code": true, "ieee80211d": true,
+		"ieee80211n": true, "ieee80211ac": true, "ctrl_interface": true, "sae_require_mfp": true, "auth_algs": true}
+	for _, sec := range []string{"wpa2", "wpa3", "auto"} {
+		for _, hidden := range []bool{false, true} {
+			c := apHostapdConf(AP{Enabled: true, Iface: "wlan0", SSID: "G", PSK: "password12", Channel: 6, Hidden: hidden, Security: sec})
+			for _, line := range strings.Split(c, "\n") {
+				if line == "" || strings.HasPrefix(line, "#") {
+					continue
+				}
+				k, _, _ := strings.Cut(line, "=")
+				if !known[k] {
+					t.Errorf("%s/hidden=%v: %q is not a hostapd key", sec, hidden, k)
+				}
+			}
+		}
 	}
 }
