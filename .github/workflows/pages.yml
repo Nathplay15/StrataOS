@@ -5,9 +5,10 @@
 # release.yml), when the documentation changes on main, and by hand.
 # signed APT repository (/apt) that installed systems update from, and the
 # public archive key (/strataos-archive.gpg) that verifies it and the
-# releases' SHA256SUMS. The repository has two suites built from every
-# release's packages: "stable" (final releases) and "testing" (pre-releases
-# too: the beta channel). It runs after each release (started by
+# releases' SHA256SUMS. The repository has two suites built from the
+# releases' packages: "stable" (final releases) and "testing" (pre-releases
+# too: the beta channel); only the newest 4 of each kind per architecture
+# are kept (Pages limit, see packaging/make-repo.sh). It runs after each release (started by
 # release.yml) and can be started by hand. It also publishes the catalog
 # of TV apps (/tv/catalog.json and its signature catalog.json.asc, made
 # with the same archive key), which every NAS checks daily: it runs when
@@ -118,6 +119,20 @@ jobs:
             echo "::warning title=No desktop updater manifest::desktop-v$v has no latest.json"
           done
           ls -l site/desktop
+
+      # GitHub Pages refuses a site above 1 GB (make-repo.sh keeps the newest
+      # 4 final releases and 4 pre-releases per architecture for that). Fail
+      # here, with the reason, rather than at the deployment.
+      - name: Site size
+        run: |
+          du -sh site site/apt
+          size=$(du -sb site | cut -f1)
+          limit=$((900 * 1000 * 1000))
+          echo "Site: $((size / 1000000)) MB (limit here $((limit / 1000000)) MB, GitHub Pages 1 GB)"
+          if [ "$size" -gt "$limit" ]; then
+            echo "::error title=Site too large for GitHub Pages::$((size / 1000000)) MB > 900 MB. Lower KEEP_STABLE/KEEP_TESTING in packaging/make-repo.sh or shrink the packages."
+            exit 1
+          fi
 
       # One artifact name per attempt: a re-run keeps the artifacts of the
       # earlier attempts, and deploy-pages refuses two of the same name.

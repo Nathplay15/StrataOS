@@ -10,6 +10,15 @@
 # pool/main. "stable" lists pool/main only, "testing" the whole pool; apt
 # then installs the newest version of the suites a NAS follows.
 #
+# Only the newest KEEP_STABLE final releases and KEEP_TESTING pre-releases
+# are published, per architecture: GitHub Pages refuses a site above 1 GB
+# and every release adds about 50 MB (both architectures; the whole
+# repository was 1.2 GB with every release). Older packages stay on the GitHub
+# releases; a NAS a few versions behind still updates (apt only needs the
+# newest one), and the previous final release stays in the pool for the
+# automatic rollback after a failed update (update-check). The pool is
+# rebuilt from scratch, so the indexes list exactly what it holds.
+#
 #   make-repo.sh            build the repository
 #   make-repo.sh key        only prepare the key (the package embeds its public part)
 #   make-repo.sh sign FILE  write FILE.asc, a detached armored signature (SHA256SUMS)
@@ -21,6 +30,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 REPO=dist/apt
 ARCHS="amd64 arm64"
+KEEP_STABLE=${KEEP_STABLE:-4}  # final releases kept per architecture ("stable")
+KEEP_TESTING=${KEEP_TESTING:-4} # pre-releases kept per architecture (only in "testing")
 
 if [ -n "${APT_SIGNING_KEY:-}" ]; then
   GNUPGHOME=$(mktemp -d)
@@ -55,15 +66,33 @@ case "${1:-}" in
     exit 0 ;;
 esac
 
+case "$KEEP_STABLE$KEEP_TESTING" in *[!0-9]*) echo "KEEP_STABLE and KEEP_TESTING are numbers"; exit 1 ;; esac
+[ "$KEEP_STABLE" -ge 2 ] || { echo "KEEP_STABLE must be at least 2 (the rollback needs the previous release)"; exit 1; }
+# A fresh pool and fresh indexes: nothing of an earlier run survives.
+rm -rf dist/apt/pool dist/apt/dists
 mkdir -p "$REPO/pool/main/s/strataos" "$REPO/pool/testing/s/strataos"
+# "<arch> <kind> <version> <file>" for every package, then the newest
+# KEEP_* versions of each architecture and kind.
+list=$(mktemp)
 for f in dist/strataos_*.deb; do
   [ -f "$f" ] || continue
-  case "$(dpkg-deb -f "$f" Version)" in
-    *~*) dest=$REPO/pool/testing/s/strataos ;;
-    *) dest=$REPO/pool/main/s/strataos ;;
-  esac
-  cp -n "$f" "$dest/"
+  v=$(dpkg-deb -f "$f" Version); a=$(dpkg-deb -f "$f" Architecture)
+  case "$v" in *~*) k=testing ;; *) k=main ;; esac
+  printf '%s %s %s %s\n' "$a" "$k" "$v" "$f" >> "$list"
 done
+for a in $(cut -d' ' -f1 "$list" | sort -u); do
+  for k in main testing; do
+    n=$KEEP_STABLE; [ "$k" = testing ] && n=$KEEP_TESTING
+    versions=$(awk -v a="$a" -v k="$k" '$1 == a && $2 == k {print $3}' "$list" | sort -u | sort -V | tail -n "$n")
+    for v in $versions; do
+      awk -v a="$a" -v k="$k" -v v="$v" '$1 == a && $2 == k && $3 == v {print $4}' "$list" | head -1 |
+        while read -r f; do cp "$f" "$REPO/pool/$k/s/strataos/"; done
+    done
+    dropped=$(awk -v a="$a" -v k="$k" '$1 == a && $2 == k {print $3}' "$list" | sort -u | sort -V | head -n "-$n" | tr '\n' ' ')
+    [ -z "$dropped" ] || echo ">> $a $k: not published (older than the newest $n): $dropped"
+  done
+done
+rm -f "$list"
 (
   cd "$REPO"
   for suite in stable testing; do
@@ -92,4 +121,4 @@ if [ -d packaging/release-notes ]; then
   done
 fi
 gpg --batch --yes --export "$KEYID" > "$REPO/strataos-archive.gpg"
-echo ">> Repository ready in $REPO: stable $(ls "$REPO/pool/main/s/strataos" | wc -l) package(s), testing $(find "$REPO/pool" -name '*.deb' | wc -l)"
+echo ">> Repository ready in $REPO: stable $(ls "$REPO/pool/main/s/strataos" | wc -l) package(s), testing $(find "$REPO/pool" -name '*.deb' | wc -l), $(du -sh "$REPO" | cut -f1)"
