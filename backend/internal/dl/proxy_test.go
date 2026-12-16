@@ -144,7 +144,7 @@ func TestWriteConfUsesProxy(t *testing.T) {
 	oldAddr := ProxyAddr
 	ProxyAddr = "127.0.0.1:6899"
 	t.Cleanup(func() { ProxyAddr = oldAddr })
-	if err := WriteConf(store.DLSettings{Dir: "/srv/strata/Documents/dl"}, "/srv/strata/Documents/dl"); err != nil {
+	if err := WriteConf(store.DLSettings{Dir: "/srv/strata/Documents/dl"}); err != nil {
 		t.Fatal(err)
 	}
 	b, err := os.ReadFile(ConfPath)

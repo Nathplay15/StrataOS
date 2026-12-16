@@ -146,7 +146,7 @@ var All = []Component{
 	{ID: "dl", Name: "Download manager (aria2)",
 		Packages: []string{"aria2"},
 		Units:    []string{"strata-dl.service"},
-		Data:     []string{"/var/lib/strata/dl"}},
+		Data:     []string{"/var/lib/strata-dl", "/var/lib/strata/dl"}},
 	{ID: "ytdlp", Name: "Video page resolution (yt-dlp)",
 		Packages: []string{"yt-dlp"}},
 	{ID: "kodi", Name: "Kodi",

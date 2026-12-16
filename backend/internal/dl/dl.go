@@ -32,9 +32,13 @@ const Unit = "strata-dl.service"
 
 var (
 	// RPCURL, ConfPath and StateDir are variables so tests can point them elsewhere.
-	RPCURL   = "http://127.0.0.1:6800/jsonrpc"
-	ConfPath = "/var/lib/strata/dl/aria2.conf"
-	StateDir = "/var/lib/strata/dl"
+	RPCURL = "http://127.0.0.1:6800/jsonrpc"
+	// aria2 runs as Account and reads its configuration, so it lives outside
+	// the daemon's 0700 /var/lib/strata (0.18.7; before, /var/lib/strata/dl).
+	ConfPath = "/var/lib/strata-dl/aria2.conf"
+	StateDir = "/var/lib/strata-dl"
+	// LegacyStateDir held the configuration while aria2 ran as root.
+	LegacyStateDir = "/var/lib/strata/dl"
 	// httpDo performs the RPC HTTP call (a variable for tests).
 	httpDo = func(ctx context.Context, body []byte) ([]byte, error) {
 		req, err := http.NewRequestWithContext(ctx, http.MethodPost, RPCURL, bytes.NewReader(body))
@@ -185,11 +189,23 @@ func newToken() (string, error) {
 	return hex.EncodeToString(b), nil
 }
 
-// WriteConf writes the aria2 configuration (0600, it holds the RPC secret):
-// the download folder and the limits. The token is created once and kept.
-func WriteConf(set store.DLSettings, absDir string) error {
+// WriteConf writes the aria2 configuration (0600, owned by Account, which
+// reads it; it holds the RPC secret) with the limits. The token is created
+// once and kept. Every download names its own staging folder (NewStage):
+// the global folder is only aria2's state folder.
+func WriteConf(set store.DLSettings) error {
+	uid, gid, err := AccountIDs()
+	if err != nil {
+		return err
+	}
 	if err := os.MkdirAll(StateDir, 0o700); err != nil {
 		return err
+	}
+	_ = os.Chmod(StateDir, 0o700)
+	if uid >= 0 {
+		if err := os.Lchown(StateDir, uid, gid); err != nil {
+			return err
+		}
 	}
 	tok, err := token()
 	if err != nil || tok == "" {
@@ -209,7 +225,7 @@ func WriteConf(set store.DLSettings, absDir string) error {
 	}
 	var b strings.Builder
 	b.WriteString("# Managed by StrataOS (download manager)\n")
-	fmt.Fprintf(&b, "dir=%s\n", absDir)
+	fmt.Fprintf(&b, "dir=%s\n", StateDir)
 	fmt.Fprintf(&b, "rpc-secret=%s\nrpc-listen-port=6800\nrpc-listen-all=false\n", tok)
 	// All HTTP(S) traffic (the addresses, the redirects, the trackers) goes
 	// through the validating proxy of this daemon: internal addresses are
@@ -228,6 +244,10 @@ func WriteConf(set store.DLSettings, absDir string) error {
 	fmt.Fprintf(&b, "max-overall-download-limit=%s\n", limit(set.DownloadLimit))
 	fmt.Fprintf(&b, "max-overall-upload-limit=%s\n", limit(set.UploadLimit))
 	b.WriteString("continue=true\nfile-allocation=none\ncheck-integrity=true\ndisk-cache=16M\nmax-tries=10\nretry-wait=5\nsummary-interval=0\nlog-level=warn\n")
+	// Each download has a fresh staging folder: nothing to overwrite or
+	// resume there but its own files. A torrent stops seeding once its files
+	// are complete, so they are delivered to the user's folder right away.
+	b.WriteString("allow-overwrite=false\nauto-file-renaming=true\nseed-time=0\n")
 	// BitTorrent peer discovery stays on the trackers named by the torrent
 	// or magnet (HTTP(S) trackers go through the validating proxy above):
 	// DHT and local peer discovery are off, so a magnet cannot make the
@@ -240,7 +260,18 @@ func WriteConf(set store.DLSettings, absDir string) error {
 	// tracker hands out LAN peer addresses; .torrent files keep the
 	// trackers embedded in their metadata.
 	b.WriteString("enable-dht=false\nenable-dht6=false\nbt-enable-lpd=false\nbt-tracker-connect-timeout=10\n")
-	return sys.WriteFileAtomic(ConfPath, []byte(b.String()), 0o600)
+	if err := sys.WriteFileAtomic(ConfPath, []byte(b.String()), 0o600); err != nil {
+		return err
+	}
+	if uid >= 0 {
+		if err := os.Lchown(ConfPath, uid, gid); err != nil {
+			return err
+		}
+	}
+	// The configuration of the root-run aria2 of 0.18.6 and before.
+	_ = os.Remove(filepath.Join(LegacyStateDir, "aria2.conf"))
+	_ = os.Remove(LegacyStateDir)
+	return nil
 }
 
 // Service starts, stops, enables or disables the aria2 unit (a variable so
@@ -256,9 +287,9 @@ var Service = func(ctx context.Context, action string) error {
 }
 
 // Apply starts or stops the service following the settings, after rewriting
-// the configuration. absDir resolves the share path of the settings.
-func Apply(ctx context.Context, set store.DLSettings, absDir string) error {
-	if err := WriteConf(set, absDir); err != nil {
+// the configuration.
+func Apply(ctx context.Context, set store.DLSettings) error {
+	if err := WriteConf(set); err != nil {
 		return err
 	}
 	if set.Enabled {

@@ -142,7 +142,8 @@ var fetchFeedFn = FetchFeed
 
 // PollFeeds fetches every enabled feed, downloads the new items matching the
 // filter into the given folder, and records them as seen in the store.
-// resolve maps a share path to its absolute path on disk.
+// resolve maps a share path to the absolute folder aria2 downloads one
+// item into (a new staging folder for that share path).
 func PollFeeds(ctx context.Context, st *store.Store, set store.DLSettings, resolve func(rel string) (string, error), logf func(string, ...any)) (added int, err error) {
 	for _, f := range set.Feeds {
 		if !f.Enabled || f.URL == "" {
@@ -171,14 +172,6 @@ func PollFeeds(ctx context.Context, st *store.Store, set store.DLSettings, resol
 		if f.Dir != "" {
 			dir = f.Dir
 		}
-		abs, ferr := resolve(dir)
-		if ferr != nil {
-			logf("feed %s: download folder %s: %v", f.URL, dir, ferr)
-			if err == nil {
-				err = ferr
-			}
-			continue
-		}
 		for _, it := range items {
 			if it.URL == "" || !strings.HasPrefix(it.URL, "http") {
 				continue
@@ -204,6 +197,16 @@ func PollFeeds(ctx context.Context, st *store.Store, set store.DLSettings, resol
 			})
 			if seen {
 				continue
+			}
+			// A staging folder per download (resolve creates it).
+			abs, ferr := resolve(dir)
+			if ferr != nil {
+				logf("feed %s: download folder %s: %v", f.URL, dir, ferr)
+				if err == nil {
+					err = ferr
+				}
+				_ = st.Update(func(s *store.State) error { delete(s.DLSeen, key); return nil }) // tried again next time
+				break
 			}
 			gid, aerr := AddURI(ctx, []string{it.URL}, abs, "")
 			if aerr != nil {

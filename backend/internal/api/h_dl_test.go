@@ -54,8 +54,10 @@ func (f *fakeAria2) handler(w http.ResponseWriter, r *http.Request) {
 		f.added = append(f.added, params[0].([]any))
 		opts, _ := params[1].(map[string]any)
 		if opts != nil {
-			if d, _ := opts["dir"].(string); !strings.HasPrefix(d, "/srv/strata/") {
-				fail("dir outside the NAS storage")
+			// Downloads go into a staging folder (delivered later), never
+			// straight into a share folder.
+			if d, _ := opts["dir"].(string); filepath.Base(filepath.Dir(d)) != dl.StageDirName {
+				fail("dir is not a staging folder")
 				return
 			}
 		}
@@ -120,6 +122,10 @@ func setupDL(t *testing.T, s *Server) *fakeAria2 {
 	if err := os.WriteFile(dl.ConfPath, []byte("dir=/srv/strata/Documents/dl\nrpc-secret=secret-abc\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	vol := t.TempDir()
+	oldVol := dlVolumeRoot
+	dlVolumeRoot = func(string) (string, error) { return vol, nil }
+	t.Cleanup(func() { dlVolumeRoot = oldVol })
 	// DNS of the test: every name "resolves" to a public address.
 	oldLookup := lookupIP
 	lookupIP = func(ctx context.Context, host string) ([]net.IP, error) {

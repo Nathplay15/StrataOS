@@ -6428,7 +6428,7 @@
  "about {0} h": "约 {0} 小时",
  "about {0} min": "约 {0} 分钟",
  "aria2 is a small component installed from the interface; it runs on the NAS itself and never exposes its control API outside the loopback interface.": "aria2 是一个从界面安装的小组件；它运行在 NAS 本机上，绝不会将其控制 API 暴露在环回接口之外。",
- "aria2 runs on this NAS and downloads into the chosen folder. Installed as a component if needed.": "aria2 在此 NAS 上运行，并下载到所选文件夹。如有需要会作为组件安装。",
+ "aria2 runs on this NAS under its own account. Each download appears in the chosen folder once complete (a torrent then stops sharing). Installed as a component if needed.": "aria2 以独立账户在此 NAS 上运行。每个下载完成后出现在所选文件夹中（种子随即停止分享）。如有需要会作为组件安装。",
  "{0} downloads added": "已添加 {0} 个下载",
  "{0} of {1}": "{0} / {1}",
  "{0} s": "{0} 秒",

@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"os"
 	"path"
 	"regexp"
 	"strings"
@@ -145,8 +146,13 @@ func (s *Server) dlRoutes() {
 			if err != nil || len(raw) == 0 || len(raw) > 10<<20 {
 				return nil, badRequest("invalid .torrent file (base64, 10 MB at most)")
 			}
-			gid, err := dl.AddTorrent(ctx, base64.StdEncoding.EncodeToString(raw), abs)
+			stage, err := s.dlStage(abs, userOf(r))
 			if err != nil {
+				return nil, err
+			}
+			gid, err := dl.AddTorrent(ctx, base64.StdEncoding.EncodeToString(raw), stage)
+			if err != nil {
+				s.dlDropStage(stage)
 				return nil, err
 			}
 			if err := s.dlSetOwner(gid, userOf(r)); err != nil {
@@ -170,8 +176,15 @@ func (s *Server) dlRoutes() {
 			if len(req.URIs) == 1 {
 				out = req.Out // the rename applies to a single download only
 			}
-			gid, err := dl.AddURI(ctx, []string{u}, abs, out)
+			// Each download gets its own staging folder (delivered into abs
+			// as the user once complete).
+			stage, err := s.dlStage(abs, userOf(r))
 			if err != nil {
+				return nil, err
+			}
+			gid, err := dl.AddURI(ctx, []string{u}, stage, out)
+			if err != nil {
+				s.dlDropStage(stage)
 				return nil, err
 			}
 			if err := s.dlSetOwner(gid, userOf(r)); err != nil {
@@ -259,8 +272,7 @@ func (s *Server) dlRoutes() {
 		if err := validateDLSettings(s, &set); err != nil {
 			return nil, err
 		}
-		abs, err := s.dlAbs(r, set.Dir)
-		if err != nil {
+		if _, err := s.dlAbs(r, set.Dir); err != nil {
 			return nil, err
 		}
 		if err := s.store.Update(func(st *store.State) error {
@@ -270,7 +282,7 @@ func (s *Server) dlRoutes() {
 			return nil, err
 		}
 		if dl.Installed() {
-			if err := dl.Apply(r.Context(), set, abs); err != nil {
+			if err := dl.Apply(r.Context(), set); err != nil {
 				return nil, &Error{Status: http.StatusBadGateway, Msg: "the download manager could not be (re)started: " + err.Error()}
 			}
 		}
@@ -509,6 +521,7 @@ func (s *Server) dlMine(r *http.Request, list []dl.Status) []dl.Status {
 	out := make([]dl.Status, 0, len(list))
 	s.store.Read(func(st *store.State) {
 		for _, x := range list {
+			dlShowDest(&x, st.DLStages)
 			owner, ok := st.DLOwners[x.GID]
 			if !ok && x.Following != "" {
 				owner, ok = st.DLOwners[x.Following]
@@ -530,14 +543,16 @@ func atoi(s string) int {
 	return n
 }
 
-// dlLoop applies the night window every minute and polls the feeds every 15
-// minutes, while the download manager is installed and enabled.
+// dlLoop delivers the complete downloads and applies the night window every
+// 15 seconds, and polls the feeds every 15 minutes, while the download
+// manager is installed and enabled.
 func (s *Server) dlLoop() {
 	lastLimit := -1
 	ticks := 0
+	s.dlUpgradeConf()
 	for {
 		select {
-		case <-time.After(60 * time.Second):
+		case <-time.After(15 * time.Second):
 		case <-s.loopStop:
 			return
 		}
@@ -565,13 +580,14 @@ func (s *Server) dlLoop() {
 				lastLimit = want
 			}
 		}
-		if ticks%15 == 0 {
+		s.dlDeliverAll(ctx)
+		if ticks%60 == 0 {
 			resolve := func(rel string) (string, error) {
 				t, err := s.locateFor("", true, rel) // admin view: any share path
 				if err != nil {
 					return "", err
 				}
-				return t.abs, nil
+				return s.dlStage(t.abs, "")
 			}
 			if _, err := dl.PollFeeds(ctx, s.store, set, resolve, func(f string, a ...any) {
 				s.store.Log("info", "downloads", "", fmt.Sprintf(f, a...))
@@ -580,5 +596,24 @@ func (s *Server) dlLoop() {
 			}
 		}
 		cancel()
+	}
+}
+
+// dlUpgradeConf moves an enabled download manager of 0.18.6 or before (aria2
+// as root, configuration under /var/lib/strata/dl) to the strata-dl account
+// and its own configuration folder, once at start.
+func (s *Server) dlUpgradeConf() {
+	var set store.DLSettings
+	s.store.Read(func(st *store.State) { set = st.Settings.Downloads })
+	if !set.Enabled || !dl.Installed() {
+		return
+	}
+	if _, err := os.Stat(dl.ConfPath); err == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	if err := dl.Apply(ctx, set); err != nil {
+		s.store.Log("warning", "downloads", "", "download manager not restarted with its new account: "+err.Error())
 	}
 }

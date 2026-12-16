@@ -47,10 +47,13 @@ func fakeRPC(t *testing.T, handler func(method string, params []any) (any, error
 func useTempConf(t *testing.T) {
 	t.Helper()
 	dir := t.TempDir()
-	oldConf, oldState := ConfPath, StateDir
+	oldConf, oldState, oldLegacy := ConfPath, StateDir, LegacyStateDir
 	ConfPath = filepath.Join(dir, "aria2.conf")
 	StateDir = dir
-	t.Cleanup(func() { ConfPath, StateDir = oldConf, oldState })
+	LegacyStateDir = filepath.Join(dir, "legacy")
+	t.Cleanup(func() { ConfPath, StateDir, LegacyStateDir = oldConf, oldState, oldLegacy })
+	os.MkdirAll(LegacyStateDir, 0o700)
+	os.WriteFile(filepath.Join(LegacyStateDir, "aria2.conf"), []byte("rpc-secret=old\n"), 0o600)
 	oldReady := proxyReady
 	proxyReady = func() error { return nil }
 	t.Cleanup(func() { proxyReady = oldReady })
@@ -124,16 +127,19 @@ func TestRPCError(t *testing.T) {
 
 func TestWriteConfKeepsTokenAndPerms(t *testing.T) {
 	dir := t.TempDir()
-	oldConf, oldState := ConfPath, StateDir
+	oldConf, oldState, oldLegacy := ConfPath, StateDir, LegacyStateDir
 	ConfPath = filepath.Join(dir, "aria2.conf")
 	StateDir = dir
-	t.Cleanup(func() { ConfPath, StateDir = oldConf, oldState })
+	LegacyStateDir = filepath.Join(dir, "legacy")
+	t.Cleanup(func() { ConfPath, StateDir, LegacyStateDir = oldConf, oldState, oldLegacy })
+	os.MkdirAll(LegacyStateDir, 0o700)
+	os.WriteFile(filepath.Join(LegacyStateDir, "aria2.conf"), []byte("rpc-secret=old\n"), 0o600)
 	oldReady := proxyReady
 	proxyReady = func() error { return nil }
 	t.Cleanup(func() { proxyReady = oldReady })
 
 	set := store.DLSettings{Enabled: true, Dir: "/Documents/dl", MaxConcurrent: 3, DownloadLimit: 512, UploadLimit: 64}
-	if err := WriteConf(set, "/srv/strata/Documents/dl"); err != nil {
+	if err := WriteConf(set); err != nil {
 		t.Fatal(err)
 	}
 	data, err := os.ReadFile(ConfPath)
@@ -145,14 +151,20 @@ func TestWriteConfKeepsTokenAndPerms(t *testing.T) {
 		t.Fatalf("conf must be 0600 (it holds the secret): %o", fi.Mode().Perm())
 	}
 	s := string(data)
-	for _, want := range []string{"dir=/srv/strata/Documents/dl", "rpc-secret=", "rpc-listen-all=false", "max-concurrent-downloads=3", "max-overall-download-limit=512K", "max-overall-upload-limit=64K"} {
+	// The global folder is aria2's own state folder: every download names
+	// its staging folder; nothing is overwritten, and seeding stops when the
+	// files are complete (they are then delivered).
+	for _, want := range []string{"dir=" + dir + "\n", "rpc-secret=", "rpc-listen-all=false", "max-concurrent-downloads=3", "max-overall-download-limit=512K", "max-overall-upload-limit=64K", "allow-overwrite=false\n", "seed-time=0\n"} {
 		if !strings.Contains(s, want) {
 			t.Fatalf("conf missing %q:\n%s", want, s)
 		}
 	}
+	if _, err := os.Stat(LegacyStateDir); !os.IsNotExist(err) {
+		t.Error("the configuration of the root-run aria2 was kept")
+	}
 	// The token is created once and kept across rewrites.
 	tok1, _ := token()
-	if err := WriteConf(set, "/srv/strata/Documents/dl"); err != nil {
+	if err := WriteConf(set); err != nil {
 		t.Fatal(err)
 	}
 	tok2, _ := token()
@@ -161,7 +173,7 @@ func TestWriteConfKeepsTokenAndPerms(t *testing.T) {
 	}
 	// Limits of 0 mean unlimited.
 	set.DownloadLimit = 0
-	if err := WriteConf(set, "/srv/strata/Documents/dl"); err != nil {
+	if err := WriteConf(set); err != nil {
 		t.Fatal(err)
 	}
 	data, _ = os.ReadFile(ConfPath)

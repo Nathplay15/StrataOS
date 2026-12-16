@@ -1,7 +1,8 @@
 # The download manager of StrataOS (aria2). The configuration is written by
-# StrataOS (/var/lib/strata/dl/aria2.conf, mode 0600: it holds the RPC secret);
-# the RPC API listens on the loopback interface only (127.0.0.1:6800).
-# Enabled and started by the Downloads settings, not at boot by default.
+# StrataOS (/var/lib/strata-dl/aria2.conf, mode 0600, owned by strata-dl: it
+# holds the RPC secret); the RPC API listens on the loopback interface only
+# (127.0.0.1:6800). Enabled and started by the Downloads settings, not at
+# boot by default.
 [Unit]
 Description=StrataOS download manager (aria2)
 Documentation=https://github.com/Nathplay15/StrataOS
@@ -10,20 +11,26 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-ExecStart=/usr/bin/aria2c --conf-path=/var/lib/strata/dl/aria2.conf
+ExecStart=/usr/bin/aria2c --conf-path=/var/lib/strata-dl/aria2.conf
 Restart=on-failure
 RestartSec=2
-# Sandboxed root: aria2 parses untrusted network content, so the whole
-# system is read-only and every capability is dropped. It still runs as
-# uid 0 because the download folder is a share folder whose ACLs name its
-# users (a dedicated account would be refused by private shares); the
-# mount namespace is what confines it: it can only write its state
-# directory and the data volumes (/srv/strata, where shares live).
-User=root
+# aria2 parses untrusted network content: it runs as the unprivileged
+# account strata-dl, the whole system read-only, every capability dropped.
+# It downloads into private staging folders (<volume>/.strata-dl/<id>,
+# owned by strata-dl); StrataOS then copies the complete files into the
+# chosen share folder as the user who added the download (never following a
+# symlink, never replacing a file). aria2 itself cannot write into a share:
+# a symlink a user plants there leads nowhere it may write (0.18.7; before,
+# it ran as root and wrote into the share folder directly).
+User=strata-dl
+Group=strata-dl
 UMask=0027
 CapabilityBoundingSet=
+AmbientCapabilities=
 ProtectSystem=strict
-ReadWritePaths=/var/lib/strata/dl -/srv/strata
+ReadWritePaths=-/srv/strata
+StateDirectory=strata-dl
+StateDirectoryMode=0700
 InaccessiblePaths=-/etc/shadow -/etc/gshadow -/root
 PrivateDevices=yes
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK

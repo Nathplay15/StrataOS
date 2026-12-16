@@ -6428,7 +6428,7 @@
  "about {0} h": "unas {0} h",
  "about {0} min": "unos {0} min",
  "aria2 is a small component installed from the interface; it runs on the NAS itself and never exposes its control API outside the loopback interface.": "aria2 es un componente pequeño instalado desde la interfaz; corre en el propio NAS y nunca expone su API de control fuera de la interfaz local.",
- "aria2 runs on this NAS and downloads into the chosen folder. Installed as a component if needed.": "aria2 corre en este NAS y descarga en la carpeta elegida. Se instala como componente si hace falta.",
+ "aria2 runs on this NAS under its own account. Each download appears in the chosen folder once complete (a torrent then stops sharing). Installed as a component if needed.": "aria2 corre en este NAS con su propia cuenta. Cada descarga aparece en la carpeta elegida una vez terminada (un torrent deja entonces de compartir). Se instala como componente si hace falta.",
  "{0} downloads added": "{0} descargas añadidas",
  "{0} of {1}": "{0} de {1}",
  "{0} s": "{0} s",

@@ -317,6 +317,21 @@ type DLSettings struct {
 	Feeds []DLFeed `json:"feeds,omitempty"`
 }
 
+// DLStage is the staging folder of one download (aria2 writes there as
+// strata-dl; the daemon copies the files into Dest as Owner once complete).
+type DLStage struct {
+	Dest    string    `json:"dest"`            // absolute destination folder
+	Owner   string    `json:"owner,omitempty"` // account ("" = a feed: administrators)
+	Dev     uint64    `json:"dev"`             // the folder created (never one swapped in)
+	Ino     uint64    `json:"ino"`
+	Created time.Time `json:"created"`
+	// Done: delivered (or dropped) and the folder removed; the record is
+	// kept a while so the queue still shows the destination.
+	Done      bool     `json:"done,omitempty"`
+	Delivered []string `json:"delivered,omitempty"`
+	Error     string   `json:"error,omitempty"`
+}
+
 // DLFeed is one watched RSS/Atom feed: new items whose title matches Filter
 // (a regular expression; empty = all) are downloaded into Dir ("" = the
 // default download folder).
@@ -982,6 +997,9 @@ type State struct {
 	// only its owner (or an administrator) may pause, resume or remove it, and
 	// only they see it in the queue. "" marks a feed download (admin-managed).
 	DLOwners map[string]string `json:"dlOwners,omitempty"`
+	// DLStages: the staging folders of the downloads (absolute path → where
+	// the files go and for whom), delivered when complete (h_dl.go).
+	DLStages map[string]*DLStage `json:"dlStages,omitempty"`
 
 	// Routines: automation rules "if → then" (h_routines.go).
 	Routines []*Routine `json:"routines,omitempty"`

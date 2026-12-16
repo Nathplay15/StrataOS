@@ -6,6 +6,9 @@ case "$1" in
     # The kiosk browser of the HDMI output runs as this unprivileged account.
     getent passwd strata-kiosk >/dev/null || useradd --system --home-dir /var/lib/strata-kiosk --create-home --shell /usr/sbin/nologin strata-kiosk
     chmod 700 /var/lib/strata-kiosk 2>/dev/null || true
+    # The download manager (aria2, strata-dl.service) runs as this account:
+    # it writes only its own staging folders, never into shares (0.18.7).
+    getent passwd strata-dl >/dev/null || useradd --system --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin --user-group strata-dl
     mkdir -p /var/lib/strata /srv/strata
     chmod 700 /var/lib/strata
     chmod 755 /srv/strata

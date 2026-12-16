@@ -96,7 +96,7 @@ function DlSettingsModal({ info, onClose }: { info: DlSettingsInfo; onClose: () 
       <Button variant="primary" loading={save.isPending} onClick={() => save.mutate()}>{tr("Save")}</Button>
     </>}>
       <div className="space-y-5">
-        <Switch checked={!!s.enabled} onChange={(v) => set("enabled", v)} label={tr("Enable the download manager")} hint={tr("aria2 runs on this NAS and downloads into the chosen folder. Installed as a component if needed.")} />
+        <Switch checked={!!s.enabled} onChange={(v) => set("enabled", v)} label={tr("Enable the download manager")} hint={tr("aria2 runs on this NAS under its own account. Each download appears in the chosen folder once complete (a torrent then stops sharing). Installed as a component if needed.")} />
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={tr("Download folder")} hint={tr("A folder of a shared folder; created if needed")} className="sm:col-span-2">
             <FolderPicker value={s.dir ?? ""} onChange={(v) => set("dir", v)} allowShare={false} />
