@@ -225,8 +225,13 @@ func New(c Config) *Server {
 // ("local") keeps the interface reachable over plain HTTP from the local
 // network — the historical http://<nas>:7070 — and refuses it from the
 // Internet; "any" is the explicit opt-in to HTTP from anywhere; "https"
-// redirects the interface to the HTTPS port. Loopback always passes, and
-// the machine endpoints the NAS's own containers call over
+// redirects the interface to the HTTPS port. A loopback TCP peer always
+// passes, whatever the forwarding headers say: it is a tunnel or reverse
+// proxy running on the NAS itself (cloudflared pointed at
+// http://localhost:7070, a user's proxy), which carried the request over
+// its own encrypted link, so the cleartext-on-the-Internet risk this gate
+// targets does not exist on that hop. The forwarded client address is only
+// used for peers that are not loopback. The machine endpoints the NAS's own containers call over
 // host.docker.internal:7070 (office file/callback, SSO token/userinfo,
 // metrics — all signed or token-authenticated) stay reachable from the
 // local network in every mode: choosing HTTPS for the interface must not
@@ -238,6 +243,9 @@ func (s *Server) plainHTTPAllowed(w http.ResponseWriter, r *http.Request) bool {
 	mode := ""
 	s.store.Read(func(st *store.State) { mode = st.Settings.WebHTTP })
 	if mode == "any" {
+		return true
+	}
+	if peer, err := netip.ParseAddrPort(r.RemoteAddr); err == nil && peer.Addr().Unmap().IsLoopback() {
 		return true
 	}
 	ip, _ := netip.ParseAddr(clientIP(r))

@@ -78,11 +78,12 @@ if python3 -c 'import cryptography' 2>/dev/null; then
   check "session works" "$(curl -s -b "$PKJ" -H 'X-Strata: 1' "$B/api/me")" "\"username\":\"$ADMIN_USER\""
   check "last use recorded" "$(c GET /api/me/passkeys | py "print([bool(k.get('lastUsed')) for k in d['passkeys'] if k['id']=='$PKID'])")" "[True]"
   # Wrong signatures, seen from 198.51.100.7 (loopback forwarder headers), counted by the address blocking.
-  # Plain HTTP from an Internet address is refused by default (webHttp=local):
-  # check that, then opt in to HTTP everywhere for the blocking checks below.
-  BAD=$(pk_login bad | base64 -w0)
-  check "plain HTTP from the Internet refused" "$(vm "echo $BAD | base64 -d | curl -s -X POST -H 'X-Strata: 1' -H 'Host: localhost:${ORIGIN##*:}' -H 'X-Forwarded-For: 198.51.100.7' --data-binary @- http://127.0.0.1:7070/api/login/passkey/finish")" "plain HTTP is not allowed"
-  c GET /api/settings | py "d['webHttp']='any'; print(json.dumps(d))" | c PUT /api/settings -d @- >/dev/null
+  # A tunnel on the NAS (cloudflared → http://localhost:7070) connects from
+  # loopback with the visitor's public address in the headers: plain HTTP
+  # passes in the default mode (webHttp=local), neither redirected to :7443
+  # nor refused (0.18.6 regression), and the forwarded address is still the
+  # one the blocking below counts.
+  check "tunnel on the NAS: plain HTTP GET not redirected" "$(vm "curl -s -o /dev/null -w '%{http_code}' -H 'Cf-Connecting-IP: 198.51.100.7' http://127.0.0.1:7070/")" "200"
   c PUT /api/guard -d '{"enabled":true,"maxFailures":2,"windowMin":10,"blockMin":5,"neverLan":true,"allow":["10.0.2.2/32"],"geo":{"enabled":false}}' >/dev/null
   for _ in 1 2; do
     BAD=$(pk_login bad | base64 -w0)
@@ -92,7 +93,6 @@ if python3 -c 'import cryptography' 2>/dev/null; then
   check "failed passkey sign-ins block the address" "$(c GET /api/guard | py 'print([(b["ip"], b["service"]) for b in d["blocks"]])')" "('198.51.100.7', 'web')"
   c POST /api/guard/unblock -d '{"ip":"198.51.100.7"}' >/dev/null
   c PUT /api/guard -d '{"enabled":false,"maxFailures":5,"windowMin":10,"blockMin":60,"neverLan":true,"geo":{"enabled":false}}' >/dev/null
-  c GET /api/settings | py "d['webHttp']='local'; print(json.dumps(d))" | c PUT /api/settings -d @- >/dev/null
   check "renamed" "$(c PUT "/api/me/passkeys/$PKID" -d '{"name":"e2e renamed"}')" '"ok":true'
   check "deleted" "$(c DELETE "/api/me/passkeys/$PKID")" '"ok":true'
   check "deleted passkey refused" "$(pk_login | curl -s -X POST -H 'X-Strata: 1' "$B/api/login/passkey/finish" -d @-)" "passkey not accepted"

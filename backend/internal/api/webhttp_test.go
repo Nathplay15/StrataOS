@@ -38,6 +38,32 @@ func TestPlainHTTPAllowed(t *testing.T) {
 		{"https", "203.0.113.9:5000", "POST", "/api/sso/token", false},
 		{"local", "203.0.113.9:5000", "POST", "/api/sso/token", false},
 	}
+	// A tunnel or reverse proxy on the NAS (cloudflared → http://localhost:7070)
+	// connects from loopback with the visitor's public address in the
+	// forwarding headers: it must pass in every mode. A LAN or Internet peer
+	// claiming a forwarded address gains nothing from it.
+	fwd := []struct {
+		mode, remote, header, value, method string
+		want                                bool
+	}{
+		{"", "127.0.0.1:41000", "Cf-Connecting-Ip", "203.0.113.9", "GET", true},
+		{"", "127.0.0.1:41000", "Cf-Connecting-Ip", "203.0.113.9", "POST", true},
+		{"local", "[::1]:41000", "X-Forwarded-For", "203.0.113.9", "POST", true},
+		{"https", "127.0.0.1:41000", "X-Forwarded-For", "198.51.100.9", "GET", true},
+		{"local", "203.0.113.9:5000", "X-Forwarded-For", "127.0.0.1", "GET", false},
+		{"local", "203.0.113.9:5000", "X-Forwarded-For", "192.168.1.20", "POST", false},
+		{"https", "192.168.1.20:5000", "X-Forwarded-For", "127.0.0.1", "GET", false},
+	}
+	for _, c := range fwd {
+		setMode(c.mode)
+		r := httptest.NewRequest(c.method, "http://nas.local:7070/api/settings", nil)
+		r.RemoteAddr = c.remote
+		r.Header.Set(c.header, c.value)
+		w := httptest.NewRecorder()
+		if got := s.plainHTTPAllowed(w, r); got != c.want {
+			t.Errorf("mode %q peer %s %s: %s %s: got %v, want %v", c.mode, c.remote, c.header, c.value, c.method, got, c.want)
+		}
+	}
 	for _, c := range cases {
 		setMode(c.mode)
 		path := c.path
