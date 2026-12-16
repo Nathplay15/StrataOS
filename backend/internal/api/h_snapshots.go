@@ -331,7 +331,7 @@ func (s *Server) snapshotRoutes() {
 			}
 		}
 		user, admin := userOf(r), isAdmin(r)
-		rs := &snapRestore{src: src, room: snapRestoreRoom(s, user, admin, t.abs), allow: s.aclAllowFor(user, admin)}
+		rs := &snapRestore{src: src, room: snapRestoreRoom(s, user, admin, t.abs), allow: s.aclAllowFor(user, admin), allowSnap: aclAllowSnapFor(user, admin, sc.root)}
 		if !admin {
 			rs.own = func(dst *os.Root, rel string) { s.chownTo(user, dst, rel) }
 		}
@@ -380,13 +380,17 @@ type snapItem struct {
 type snapRestore struct {
 	ctx      context.Context
 	src, dst *os.Root
-	allow    func(string) bool              // reader's ACL predicate on live paths
-	own      func(dst *os.Root, rel string) // nil: administrators keep root
-	room     int64                          // bytes left (-1: no limit)
-	job      *jobs.Job
-	total    int64 // bytes to copy (jobs: progress)
-	done     int64
-	skipped  []string
+	allow    func(string) bool // reader's ACL predicate on live paths
+	// allowSnap judges an item by its ACL in the snapshot (path relative to
+	// src) when its live path no longer exists: a deleted folder's content
+	// has no live ACL to read. nil: such items are skipped.
+	allowSnap func(string) bool
+	own       func(dst *os.Root, rel string) // nil: administrators keep root
+	room      int64                          // bytes left (-1: no limit)
+	job       *jobs.Job
+	total     int64 // bytes to copy (jobs: progress)
+	done      int64
+	skipped   []string
 }
 
 // restore puts items back into dir. A name taken in dir gets a free
@@ -465,7 +469,7 @@ func (rs *snapRestore) measure(it snapItem) (int64, error) {
 		if err != nil {
 			return err
 		}
-		if p != it.rel && rs.allow != nil && !rs.allow(filepath.Join(it.live, filepath.FromSlash(relTo(it.rel, p)))) {
+		if p != it.rel && !rs.allowed(filepath.Join(it.live, filepath.FromSlash(relTo(it.rel, p))), p) {
 			if d.IsDir() {
 				return fs.SkipDir
 			}
@@ -482,6 +486,36 @@ func (rs *snapRestore) measure(it snapItem) (int64, error) {
 		return nil
 	})
 	return n, err
+}
+
+// allowed tells whether the reader may restore the snapshot item srel
+// standing for the live path live. An existing live path is judged by its
+// live ACL. One gone from the live tree (the very thing restores bring
+// back) needs both its nearest existing live folder to be open to the
+// reader and its own ACL chain in the snapshot to be readable: before
+// 0.18.7 it was always refused, and a restored folder came back empty.
+func (rs *snapRestore) allowed(live, srel string) bool {
+	if rs.allow == nil || rs.allow(live) {
+		return true
+	}
+	if rs.allowSnap == nil {
+		return false
+	}
+	if _, err := os.Lstat(live); !errors.Is(err, fs.ErrNotExist) {
+		return false // there, and closed to the reader
+	}
+	anc := filepath.Dir(live)
+	for {
+		if _, err := os.Lstat(anc); err == nil {
+			break
+		}
+		next := filepath.Dir(anc)
+		if next == anc {
+			return false
+		}
+		anc = next
+	}
+	return rs.allow(anc) && rs.allowSnap(srel)
 }
 
 func (rs *snapRestore) chown(rel string) {
@@ -549,7 +583,7 @@ func (rs *snapRestore) dir(srel, drel string, fi os.FileInfo, live string) error
 		}
 		child, dchild := path.Join(srel, e.Name()), path.Join(drel, e.Name())
 		clive := filepath.Join(live, e.Name())
-		if rs.allow != nil && !rs.allow(clive) {
+		if !rs.allowed(clive, child) {
 			if !slices.Contains(rs.skipped, "a closed subfolder") {
 				rs.skipped = append(rs.skipped, "a closed subfolder")
 			}

@@ -24,7 +24,8 @@ check "file downloaded" "$(curl -s -b "$J2" "$B/api/files/snapshots/download?pat
 check "file restored" "$(u POST /api/files/snapshots/restore -d "{\"path\":\"$FA/docs\",\"snapshot\":\"$SS\",\"names\":[\"a.txt\"]}" | py 'print(d["restored"])')" "['a.txt']"
 check "restored file belongs to the user" "$(vm "sudo stat -c %U:%s $FA/docs/a.txt")" "$USER_NAME:5"
 check "folder restored by a job" "$(job "$(u POST /api/files/snapshots/restore -d "{\"path\":\"$FA/docs\",\"snapshot\":\"$SS\",\"names\":[\"deep\"]}")")" "success"
-check "every restored item belongs to the user" "$(vm "sudo stat -c %U $FA/docs/deep $FA/docs/deep/d.txt | sort -u")" "$USER_NAME"
+# Bracketed: a missing file (stat error) must not pass as a substring.
+check "every restored item belongs to the user" "[$(vm "sudo stat -c %U $FA/docs/deep $FA/docs/deep/d.txt 2>&1 | sort -u" | tr -d '\r' | paste -sd,)]" "[$USER_NAME]"
 job "$(u POST /api/files/snapshots/restore -d "{\"path\":\"$FA/docs\",\"snapshot\":\"$SS\",\"names\":[\"deep\"]}")" >/dev/null
 job "$(u POST /api/files/snapshots/restore -d "{\"path\":\"$FA/docs\",\"snapshot\":\"$SS\",\"names\":[\"deep\"]}")" >/dev/null
 check "folder restored again as complete copies" "$(vm "sudo find $FA/docs -name d.txt | wc -l; sudo ls $FA/docs | grep -c '^deep (version of .*) (2)\$'")" "3

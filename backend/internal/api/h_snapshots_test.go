@@ -303,3 +303,52 @@ func TestSnapBinsOfOthers(t *testing.T) {
 		t.Error("administrators see every bin")
 	}
 }
+
+// A folder deleted from the live tree comes back with its content: the
+// live ACL predicate refuses paths that do not exist (as acl.ReadAllowed
+// does), so the content is judged by the snapshot's ACLs (allowSnap), and
+// only under a live folder open to the reader. Before 0.18.7 every file of
+// a restored folder was skipped as "a closed subfolder" (e2e 34).
+func TestSnapRestoreDeletedFolderContent(t *testing.T) {
+	snap, live, _, liveRoot := snapFixture(t)
+	var owned []string
+	liveAllow := func(p string) bool {
+		_, err := os.Lstat(p)
+		return err == nil && filepath.Base(p) != "closed"
+	}
+	item := func(name string) []snapItem {
+		return []snapItem{{name: name, rel: "Docs/" + name, live: filepath.Join(liveRoot, "Docs", name), fi: mustStat(t, snap, "Docs/"+name)}}
+	}
+	rs := restorer(snap, live, -1, &owned)
+	rs.allow, rs.allowSnap = liveAllow, func(rel string) bool { return path.Base(rel) != "deeper" }
+	if got, err := rs.restore(item("sub"), "Docs", "x", false); err != nil || len(got) != 1 {
+		t.Fatalf("restore: %v %v", got, err)
+	}
+	if b, err := os.ReadFile(filepath.Join(liveRoot, "Docs/sub/nested.txt")); err != nil || string(b) != "nested" {
+		t.Fatalf("content of the deleted folder not restored: %q %v", b, err)
+	}
+	if _, err := os.Lstat(filepath.Join(liveRoot, "Docs/sub/deeper")); err == nil {
+		t.Fatal("a subfolder closed in the snapshot was restored")
+	}
+	// Without the snapshot predicate (older behaviour) nothing inside comes back.
+	snap2, live2, _, liveRoot2 := snapFixture(t)
+	rs2 := restorer(snap2, live2, -1, &owned)
+	rs2.allow = liveAllow
+	if _, err := rs2.restore([]snapItem{{name: "sub", rel: "Docs/sub", live: filepath.Join(liveRoot2, "Docs/sub"), fi: mustStat(t, snap2, "Docs/sub")}}, "Docs", "x", false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(filepath.Join(liveRoot2, "Docs/sub/nested.txt")); err == nil {
+		t.Fatal("restored without any predicate allowing it")
+	}
+	// A path that exists live and is closed stays refused, whatever the snapshot says.
+	if err := os.MkdirAll(filepath.Join(liveRoot, "Docs/closed"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if rs.allowed(filepath.Join(liveRoot, "Docs/closed"), "Docs/closed") {
+		t.Error("a live closed folder allowed through the snapshot")
+	}
+	// Gone live under a closed live folder: refused.
+	if rs.allowed(filepath.Join(liveRoot, "Docs/closed/gone.txt"), "Docs/closed/gone.txt") {
+		t.Error("a deleted file under a live closed folder allowed")
+	}
+}

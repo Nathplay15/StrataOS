@@ -105,6 +105,25 @@ func (s *Server) aclAllowFor(me string, admin bool) func(string) bool {
 	}
 }
 
+// aclAllowSnapFor judges paths (relative to root, a share folder inside a
+// read-only snapshot) by the ACLs kept in the snapshot, for items that no
+// longer exist live (snapRestore.allowed). Without ACL support there is
+// nothing more to check than the live share permission.
+func aclAllowSnapFor(me string, admin bool, root string) func(string) bool {
+	if admin || !acl.CanRead() {
+		return func(string) bool { return true }
+	}
+	uid, gid, err := accounts.LookupIDs(me)
+	if err != nil {
+		return func(string) bool { return false }
+	}
+	gnames := accounts.AllGroupNames(me)
+	cache := map[string][]acl.Entry{}
+	return func(rel string) bool {
+		return acl.ReadAllowedCache(root, rel, uid, gid, me, gnames, cache)
+	}
+}
+
 // aclWriteFor is the write counterpart of aclAllowFor at share level: the
 // most specific share containing the path must grant "rw", and another
 // account's recycle bin is never writable. It decides whether a recursive
