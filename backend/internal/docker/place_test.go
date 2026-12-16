@@ -35,3 +35,33 @@ func TestPlaceDefaults(t *testing.T) {
 		}
 	}
 }
+
+func TestMediaShareDefaults(t *testing.T) {
+	vars := []AppVar{
+		{Key: "CONFIG_DIR", Type: "path", Default: "/srv/strata/volume1/apps/jellyfin/config"},
+		{Key: "MEDIA_DIR", Type: "path", Default: "/srv/strata/volume1/media"},
+		{Key: "MUSIC_DIR", Type: "path", Default: "/srv/strata/media/music"},
+		{Key: "TV_DIR", Type: "path", Default: "/srv/strata/volume1/media/tv"},
+		{Key: "WEB_PORT", Type: "port", Default: "8096"},
+	}
+	shares := []MediaShare{{"Documents", "/srv/strata/volume1/Documents"}, {"Media", "/srv/strata/media/Media"}, {"Musique", "/srv/strata/volume1/Musique"}}
+	got := MediaShareDefaults(vars, shares)
+	want := []string{"/srv/strata/volume1/apps/jellyfin/config", "/srv/strata/media/Media", "/srv/strata/volume1/Musique", "/srv/strata/media/Media", "8096"}
+	for i, v := range got {
+		if v.Default != want[i] {
+			t.Errorf("%s = %s, want %s", v.Key, v.Default, want[i])
+		}
+	}
+	if vars[1].Default != "/srv/strata/volume1/media" {
+		t.Fatal("input modified")
+	}
+	// No share of that kind: the catalog default stays.
+	if g := MediaShareDefaults(vars, []MediaShare{{"Documents", "/x"}}); g[1].Default != "/srv/strata/volume1/media" {
+		t.Fatalf("no media share: %s", g[1].Default)
+	}
+	for in, k := range map[string]string{"/srv/strata/media": "media", "/srv/strata/v1/media/movies": "movies", "/srv/strata/v1/apps/x": "", "/srv/strata/v1/media/other": "", "/srv/strata/a/b/media": ""} {
+		if got := mediaKind(in); got != k {
+			t.Errorf("mediaKind(%s) = %q, want %q", in, got, k)
+		}
+	}
+}

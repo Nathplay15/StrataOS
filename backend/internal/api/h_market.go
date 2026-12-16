@@ -689,8 +689,9 @@ func (s *Server) marketRoutes() {
 				continue
 			}
 			root := s.appDataRoot()
+			media := s.mediaShares()
 			for _, a := range cat.Apps {
-				a.Vars = docker.PlaceDefaults(a.Vars, root)
+				a.Vars = docker.MediaShareDefaults(docker.PlaceDefaults(a.Vars, root), media)
 				apps = append(apps, appView{App: a, Source: src.ID, SourceName: src.Name})
 				latest[src.ID+"/"+a.ID] = a.Version
 			}

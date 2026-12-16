@@ -402,8 +402,9 @@ func (s *Server) dockerRoutes() {
 		// App data and media default to the first data volume, not to
 		// /srv/strata on the system disk.
 		root := s.appDataRoot()
+		media := s.mediaShares()
 		for i := range apps {
-			apps[i].Vars = docker.PlaceDefaults(apps[i].Vars, root)
+			apps[i].Vars = docker.MediaShareDefaults(docker.PlaceDefaults(apps[i].Vars, root), media)
 		}
 		// Defaults taken from other installed apps; passwords stay on the
 		// server (an empty value says "filled in at install").
@@ -637,4 +638,18 @@ func (s *Server) appDataRoot() string {
 		}
 	}
 	return ""
+}
+
+// mediaShares lists the shared folders, for the media folders of the apps
+// (docker.MediaShareDefaults).
+func (s *Server) mediaShares() []docker.MediaShare {
+	var out []docker.MediaShare
+	s.store.Read(func(st *store.State) {
+		for _, sh := range st.Shares {
+			if !sh.Encrypted {
+				out = append(out, docker.MediaShare{Name: sh.Name, Path: sh.Path})
+			}
+		}
+	})
+	return out
 }
