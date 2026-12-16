@@ -9,6 +9,7 @@
 #   vm.sh console           follow the serial console log
 #   vm.sh reset-disks       recreate the 6 data disks (blank)
 #   vm.sh replace-disk N    swap data disk N for a new blank one (VM stopped)
+#   vm.sh usb-plug          plug a blank USB disk into the running VM (usb-unplug: remove it)
 #   VM_DETACH="2 5" vm.sh start   boot with data disks 2 and 5 unplugged ("sys": the system disk)
 #   VM_BOOT_FROM=2 vm.sh start    the firmware starts data disk 2 first (SeaBIOS only
 #                                 tries the first hard disk of its boot order)
@@ -141,7 +142,8 @@ EOF
 qemu_start() {
   local extra_fwd=""
   for p in $VM_EXTRA_PORTS; do extra_fwd+=",hostfwd=tcp:127.0.0.1:$p-:$p"; done
-  local machine=(-machine q35,accel=kvm -cpu "$VM_CPU" -device ahci,id=ahci0)
+  # qemu-xhci: a USB bus with nothing on it, for "vm.sh usb-plug".
+  local machine=(-machine q35,accel=kvm -cpu "$VM_CPU" -device ahci,id=ahci0 -device qemu-xhci,id=xhci)
   if [ "$VM_ARCH" = arm64 ]; then
     [ -f "$STATE/efivars.fd" ] || { cp "$(dirname "$(aavmf)")/AAVMF_VARS.fd" "$STATE/efivars.fd"; chmod u+w "$STATE/efivars.fd"; }
     machine=(-machine virt -cpu max
@@ -276,6 +278,25 @@ cmd_replace_disk() {
   log "data disk $n replaced by a blank disk (same serial STRATA-HDD-$n)"
 }
 
+# A blank USB disk plugged into the running VM (and unplugged), through the
+# QEMU monitor: the setup and the storage assistant must leave it alone.
+monitor() { python3 -I -c 'import socket,sys,time
+s=socket.socket(socket.AF_UNIX); s.connect(sys.argv[1]); time.sleep(0.3); s.recv(65536)
+s.sendall((sys.argv[2]+"\n").encode()); time.sleep(1); print(s.recv(65536).decode(errors="replace"))' "$MONITOR" "$1"; }
+cmd_usb_plug() {
+  running || die "the VM is not running"
+  [ -f "$STATE/usb1.qcow2" ] || qemu-img create -q -f qcow2 "$STATE/usb1.qcow2" "${VM_USB_SIZE:-8G}"
+  monitor "drive_add 0 if=none,id=usb1,format=qcow2,file=$STATE/usb1.qcow2" >/dev/null
+  monitor "device_add usb-storage,bus=xhci.0,drive=usb1,id=usbdisk1,serial=STRATA-USB-1" | grep -i error && die "USB disk not plugged"
+  log "blank USB disk plugged (serial STRATA-USB-1)"
+}
+cmd_usb_unplug() {
+  running || die "the VM is not running"
+  monitor "device_del usbdisk1" >/dev/null
+  rm -f "$STATE/usb1.qcow2"
+  log "USB disk unplugged"
+}
+
 cmd_destroy() {
   running && cmd_stop
   rm -rf "$STATE"
@@ -292,6 +313,8 @@ case "${1:-}" in
   console) tail -f "$CONSOLE" ;;
   reset-disks) cmd_reset_disks ;;
   replace-disk) shift; cmd_replace_disk "$@" ;;
+  usb-plug) cmd_usb_plug ;;
+  usb-unplug) cmd_usb_unplug ;;
   destroy) cmd_destroy ;;
-  *) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  *) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac
