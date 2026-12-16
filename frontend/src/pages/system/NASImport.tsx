@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Eye, FileUp, Play, ShieldCheck } from "lucide-react";
 import { api } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
@@ -53,6 +53,10 @@ export function NASImport() {
   const [preview, setPreview] = useState<Preview | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
+  // Shared folders whose DSM/TrueNAS path means nothing here are created in
+  // this volume ("" = the first one).
+  const [volume, setVolume] = useState("");
+  const locations = useQuery({ queryKey: ["locations"], queryFn: () => api.get<{ path: string; label: string; free: number }[]>("/api/storage/locations"), enabled: kind === "shares" });
 
   const parse = useAction(() => api.post<Preview>("/api/migrate/nas/parse", { kind, csv }), {
     onDone: (r) => {
@@ -61,10 +65,10 @@ export function NASImport() {
       setPlan(null);
     },
   });
-  const dry = useAction(() => api.post<Plan>("/api/migrate/nas/apply", { kind, csv, dryRun: true }), {
+  const dry = useAction(() => api.post<Plan>("/api/migrate/nas/apply", { kind, csv, dryRun: true, volume: kind === "shares" && volume ? volume : undefined }), {
     onDone: (p) => { setPlan(p); setPreview(null); setWarnings(p.warnings ?? []); },
   });
-  const apply = useAction(() => api.post<{ plan: Plan; job?: unknown }>("/api/migrate/nas/apply", { kind, csv }), {
+  const apply = useAction(() => api.post<{ plan: Plan; job?: unknown }>("/api/migrate/nas/apply", { kind, csv, volume: kind === "shares" && volume ? volume : undefined }), {
     onDone: (r) => {
       setPlan(r.plan);
       setPreview(null);
@@ -103,6 +107,14 @@ export function NASImport() {
           </div>
         </Field>
       </div>
+      {kind === "shares" && (
+        <Field label={tr("Volume for the shared folders")} className="mt-3" hint={tr("A folder path of the old NAS (/volume1/…, /mnt/pool/…) does not exist here: the shared folder is created in this volume, under its name.")}>
+          <Select value={volume} onChange={(e) => { setVolume(e.target.value); setPlan(null); }}>
+            <option value="">{tr("First volume")}</option>
+            {(locations.data ?? []).map((l) => <option key={l.path} value={l.path}>{l.label} — {l.path}</option>)}
+          </Select>
+        </Field>
+      )}
       <Field label={tr("CSV content")} className="mt-3">
         <textarea className="mono w-full rounded-lg border border-line bg-panel-2 p-2 text-[12px]" rows={6}
           placeholder={tr("Paste the CSV here or load a file…")}

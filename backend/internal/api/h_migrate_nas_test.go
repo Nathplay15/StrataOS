@@ -45,7 +45,11 @@ func TestValidateNASUsersPlan(t *testing.T) {
 func TestValidateNASSharesPlan(t *testing.T) {
 	s := newTestServer(t)
 	old := pathOnVolumeFn
-	pathOnVolumeFn = func(s *Server, p string) bool { return true } // no real mount in a unit test
+	// As on a NAS: only what is inside a volume (/srv/strata/main) is on a
+	// volume; /srv/strata itself is the root the volumes are mounted in.
+	pathOnVolumeFn = func(s *Server, p string) bool {
+		return p == "/srv/strata/main" || strings.HasPrefix(p, "/srv/strata/main/")
+	}
 	t.Cleanup(func() { pathOnVolumeFn = old })
 	_ = s.store.Update(func(st *store.State) error {
 		st.Users = append(st.Users, &store.User{Username: "alice", Role: "user"})
@@ -55,23 +59,53 @@ func TestValidateNASSharesPlan(t *testing.T) {
 	plan := s.validateNASShares([]migrate.NASShare{
 		{Name: "photos", Path: "/volume1/photos"}, // exists already
 		{Name: "docs", Path: "/volume1/docs", ACL: map[string]string{"alice": "rw", "ghost": "ro"}},
-		{Name: "media"},     // default path
-		{Name: "homes"},     // reserved
-		{Name: "bad name!"}, // invalid
-	})
-	if plan.Created != 2 || plan.Skipped != 1 || plan.Errors != 2 {
+		{Name: "media"},                          // default path
+		{Name: "homes"},                          // reserved
+		{Name: "bad name!"},                      // invalid
+		{Name: "pool", Path: "/mnt/tank/pool"},   // TrueNAS path
+		{Name: "off", Path: "/srv/strata/off/x"}, // under /srv/strata, not on a volume
+	}, "/srv/strata/main")
+	if plan.Created != 3 || plan.Skipped != 1 || plan.Errors != 3 {
 		t.Fatalf("plan=%+v", plan)
 	}
+	// A DSM path is mapped into the chosen volume (0.18.6 mapped it to
+	// /srv/strata/docs, outside every volume: every row was an error).
 	docs := plan.Rows[1].Row.(migrate.NASShare)
-	if docs.Path != "/srv/strata/docs" {
+	if plan.Rows[1].Action != "create" || docs.Path != "/srv/strata/main/docs" {
 		t.Errorf("path not mapped: %q", docs.Path)
 	}
 	if len(docs.ACL) != 1 || docs.ACL["alice"] != "rw" {
 		t.Errorf("acl not filtered: %v (note %q)", docs.ACL, plan.Rows[1].Note)
 	}
 	media := plan.Rows[2].Row.(migrate.NASShare)
-	if media.Path != "/srv/strata/media" {
+	if media.Path != "/srv/strata/main/media" {
 		t.Errorf("default path: %q", media.Path)
+	}
+	if pool := plan.Rows[5].Row.(migrate.NASShare); plan.Rows[5].Action != "create" || pool.Path != "/srv/strata/main/pool" {
+		t.Errorf("TrueNAS path: %s %q", plan.Rows[5].Action, pool.Path)
+	}
+	if plan.Rows[6].Action != "error" {
+		t.Errorf("path off every volume accepted: %+v", plan.Rows[6])
+	}
+	// The volume of the request: a mounted volume only; none chosen = the
+	// first one; none at all = a clear refusal.
+	if v, err := s.nasVolume("/srv/strata/main"); err != nil || v != "/srv/strata/main" {
+		t.Errorf("chosen volume: %q %v", v, err)
+	}
+	for _, bad := range []string{"/etc", "/srv/strata", "/srv/strata/other", "/srv/strata/main/../../etc"} {
+		if _, err := s.nasVolume(bad); err == nil {
+			t.Errorf("volume %q accepted", bad)
+		}
+	}
+	oldDef := nasDefaultVolume
+	t.Cleanup(func() { nasDefaultVolume = oldDef })
+	nasDefaultVolume = func(*Server) string { return "/srv/strata/main" }
+	if v, _ := s.nasVolume(""); v != "/srv/strata/main" {
+		t.Errorf("default volume %q", v)
+	}
+	nasDefaultVolume = func(*Server) string { return "" }
+	if _, err := s.nasVolume(""); err == nil || !strings.Contains(err.Error(), "no storage volume") {
+		t.Errorf("no volume: %v", err)
 	}
 }
 
@@ -142,7 +176,7 @@ func TestValidateNASSharesACLFormat(t *testing.T) {
 	plan := s.validateNASShares([]migrate.NASShare{{
 		Name: "docs",
 		ACL:  map[string]string{"alice": "rw", `bad"name`: "ro", "new\nline": "rw", "@nosuchgroup": "ro"},
-	}})
+	}}, "/srv/strata/main")
 	if plan.Errors != 0 || plan.Created != 1 {
 		t.Fatalf("plan=%+v", plan)
 	}

@@ -17,6 +17,7 @@ import (
 	"strataos/internal/jobs"
 	"strataos/internal/migrate"
 	"strataos/internal/shares"
+	"strataos/internal/storage"
 	"strataos/internal/store"
 )
 
@@ -98,9 +99,48 @@ func (s *Server) storeUser(name string) bool {
 	return exists
 }
 
-// validateNASShares checks every row: name, path (mapped under /srv/strata),
-// conflicts and ACL (unknown users/groups are dropped with a note).
-func (s *Server) validateNASShares(rows []migrate.NASShare) *nasPlan {
+// nasDefaultVolume returns the first mounted volume (or ZFS pool), where
+// the imported shares go when the administrator did not choose one ("" when
+// the NAS has none yet). A variable for tests.
+var nasDefaultVolume = func(s *Server) string {
+	var vols []string
+	s.store.Read(func(st *store.State) {
+		for _, v := range st.Volumes {
+			vols = append(vols, v.MountPoint)
+		}
+	})
+	for _, v := range vols {
+		if storage.IsMountpoint(v) {
+			return v
+		}
+	}
+	if pools, _ := storage.ListZPools(false); len(pools) > 0 {
+		return storage.MountRoot + "/" + pools[0].Name
+	}
+	return ""
+}
+
+// nasVolume checks the volume chosen for the import (a mounted volume or
+// dataset under /srv/strata), or picks the default one.
+func (s *Server) nasVolume(v string) (string, error) {
+	if v == "" {
+		if v = nasDefaultVolume(s); v == "" {
+			return "", badRequest("there is no storage volume yet: create one in Storage before importing shared folders")
+		}
+		return v, nil
+	}
+	clean, err := shares.ValidatePath(v)
+	if err != nil || !strings.HasPrefix(clean, storage.MountRoot+"/") || !pathOnVolumeFn(s, clean) {
+		return "", badRequest("choose a mounted volume for the shared folders")
+	}
+	return clean, nil
+}
+
+// validateNASShares checks every row: name, path (a DSM/TrueNAS path is
+// mapped to <volume>/<name>), conflicts and ACL (unknown users/groups are
+// dropped with a note). volume is the folder (a mounted volume) the shares
+// whose path means nothing here are created in.
+func (s *Server) validateNASShares(rows []migrate.NASShare, volume string) *nasPlan {
 	p := &nasPlan{Kind: "shares", Rows: []nasPlanRow{}}
 	for _, sh := range rows {
 		row := nasPlanRow{Row: sh}
@@ -117,12 +157,14 @@ func (s *Server) validateNASShares(rows []migrate.NASShare) *nasPlan {
 			default:
 				v.Path = sh.Path
 				if v.Path == "" {
-					v.Path = "/srv/strata/" + sh.Name
+					v.Path = volume + "/" + sh.Name
 				} else if clean, err := shares.ValidatePath(v.Path); err != nil || !strings.HasPrefix(clean, "/srv/strata/") {
-					// A DSM/TrueNAS path (/volume1/...) means nothing here: the
-					// share is created under the default root with its name.
-					v.Path = "/srv/strata/" + sh.Name
-					row.Note = "path " + sh.Path + " is not under /srv/strata: mapped to " + v.Path
+					// A DSM/TrueNAS path (/volume1/..., /mnt/pool/...) means
+					// nothing here: the share is created in the chosen volume
+					// with its name (before 0.18.7: directly under
+					// /srv/strata, outside every volume, so always refused).
+					v.Path = volume + "/" + sh.Name
+					row.Note = "path " + sh.Path + " is not on this NAS: mapped to " + v.Path
 				} else {
 					v.Path = clean
 				}
@@ -338,6 +380,7 @@ func (s *Server) migrateNASRoutes() {
 			DryRun bool     `json:"dryRun"`
 			CSV    string   `json:"csv"`
 			Only   []string `json:"only,omitempty"`
+			Volume string   `json:"volume,omitempty"` // shares: where they are created
 		}
 		if err := decode(r, &req); err != nil {
 			return nil, err
@@ -407,7 +450,11 @@ func (s *Server) migrateNASRoutes() {
 			if len(rows) == 0 || len(rows) > 10000 {
 				return nil, badRequest("between 1 and 10000 rows")
 			}
-			plan := s.validateNASShares(rows)
+			volume, err := s.nasVolume(req.Volume)
+			if err != nil {
+				return nil, err
+			}
+			plan := s.validateNASShares(rows, volume)
 			plan.Warnings = append(plan.Warnings, warnings...)
 			if req.DryRun {
 				return plan, nil
