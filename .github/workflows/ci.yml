@@ -1,10 +1,11 @@
 # Checks the NAS (OS) on every change and pull request: Go format, vet and
 # unit tests, the TypeScript build, translations, and both Debian packages.
 # The end-to-end test on a virtual machine (the runners have /dev/kvm):
-# the smoke subset (about 25 minutes) on pull requests; the full suite
-# (about 80 minutes) on release tags, every night and on demand. A release
-# is only published when the full suite of its tag passes (release.yml,
-# job gate). The Android app (ci-android.yml) and the desktop app
+# the smoke subset (about 25 minutes) on pull requests; the full suite on
+# release tags, every night and on demand, split in 4 shards run in
+# parallel (one runner and one VM each, vm/e2e-shards.txt), summed by the
+# job e2e-result. A release is only published when the full suite of its
+# tag passes (release.yml, job gate, which also checks e2e-result). The Android app (ci-android.yml) and the desktop app
 # (ci-desktop.yml) have their own workflows, run only when their files
 # change; the weekly runs cover everything.
 name: CI
@@ -213,6 +214,9 @@ jobs:
 
   # The end-to-end test: a Debian 13 VM (nested KVM) with 13 disks, the
   # amd64 package of the checks job installed, vm/e2e-test.sh against it.
+  # Smoke: one job named e2e. Full: the matrix runs shards 1 to 4 of
+  # vm/ci-e2e.sh full --shard i/4 (each one sets the NAS up, then runs its
+  # sections; vm/e2e-shard.py splits them by duration and dependencies).
   e2e:
     if: >-
       github.event_name == 'pull_request' ||
@@ -220,12 +224,21 @@ jobs:
       startsWith(github.ref, 'refs/tags/v') ||
       (github.event_name == 'workflow_dispatch' && inputs.e2e != 'none')
     needs: checks
+    name: ${{ matrix.shard == 'smoke' && 'e2e' || format('e2e (full, shard {0}/4)', matrix.shard) }}
     runs-on: ubuntu-26.04
-    timeout-minutes: 180
+    timeout-minutes: 120
+    strategy:
+      # Every shard runs to the end: one failing shard does not hide the others.
+      fail-fast: false
+      matrix:
+        # Keep the 4 in step with SHARDS of e2e-result and the job name.
+        shard: ${{ fromJSON((github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.e2e == 'smoke')) && '["smoke"]' || '["1","2","3","4"]') }}
     env:
       # Pull requests: smoke. Tags (the release gate), the nightly run and
       # manual runs without a choice: full.
       MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.e2e || github.event_name == 'pull_request' && 'smoke' || 'full' }}
+      SHARD: ${{ matrix.shard != 'smoke' && format('{0}/4', matrix.shard) || '' }}
+      LOG_NAME: ${{ matrix.shard == 'smoke' && 'e2e-log-smoke' || format('e2e-log-full-{0}', matrix.shard) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -254,8 +267,8 @@ jobs:
           key: debian-13-cloud-${{ github.run_id }}
           restore-keys: debian-13-cloud-
 
-      - name: End-to-end test (${{ env.MODE }})
-        run: bash ./vm/ci-e2e.sh "$MODE" "dist/strataos_$(cat VERSION)_amd64.deb"
+      - name: End-to-end test (${{ env.MODE }} ${{ env.SHARD }})
+        run: bash ./vm/ci-e2e.sh "$MODE" ${SHARD:+--shard "$SHARD"} "dist/strataos_$(cat VERSION)_amd64.deb"
 
       # The failed checks as annotations, readable on the run page without
       # signing in (the log artifact needs a GitHub account).
@@ -276,8 +289,50 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-log-${{ env.MODE }}
+          name: ${{ env.LOG_NAME }}
           path: |
             vm/last-test.log
             vm/state/console.log
           retention-days: 14
+
+  # The full suite's result: the sum of the shards' "N passed, M failed"
+  # lines, one per shard (a shard without its line, cancelled or killed by
+  # the timeout, fails it), and the time of each shard. release.yml's gate
+  # requires this job to succeed, not only the run.
+  e2e-result:
+    needs: e2e
+    if: >-
+      always() && needs.e2e.result != 'skipped' && (
+      github.event_name == 'schedule' ||
+      startsWith(github.ref, 'refs/tags/v') ||
+      (github.event_name == 'workflow_dispatch' && inputs.e2e == 'full'))
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    env:
+      SHARDS: 4
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: e2e-log-full-*
+          path: logs
+      - name: Sum the shards
+        env:
+          SHARDS_RESULT: ${{ needs.e2e.result }}
+        run: |
+          pass=0 fail=0 bad=0
+          for i in $(seq 1 "$SHARDS"); do
+            log=logs/e2e-log-full-$i/last-test.log
+            line=$(sed 's/\x1b\[[0-9;]*m//g' "$log" 2>/dev/null | grep -E "^[0-9]+ passed, [0-9]+ failed \(shard $i/$SHARDS\)$" | tail -1)
+            if [ -z "$line" ]; then
+              echo "::error title=Shard $i/$SHARDS::no result line (the shard did not finish)"; bad=1; continue
+            fi
+            secs=$(sed 's/\x1b\[[0-9;]*m//g' "$log" | awk '$1=="(time)" {s+=$(NF-1)} END {print s+0}')
+            echo "Shard $i/$SHARDS: $line, tests $((secs / 60)) min"
+            read -r p _ f _ <<<"$line"
+            pass=$((pass + p)) fail=$((fail + f))
+          done
+          echo "Full suite: $pass passed, $fail failed (shards: $SHARDS_RESULT)" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$fail" -ne 0 ] || [ "$bad" -ne 0 ] || [ "$SHARDS_RESULT" != success ]; then
+            echo "::error title=Result::$pass passed, $fail failed (shards: $SHARDS_RESULT)"
+            exit 1
+          fi

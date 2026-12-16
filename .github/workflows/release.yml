@@ -31,12 +31,14 @@ env:
 
 jobs:
   # The release waits for the ci.yml run of the tag: checks, packages and
-  # the FULL end-to-end suite (about 90 minutes in all, plus the queue).
-  # Nothing is built or published unless it succeeds.
+  # the FULL end-to-end suite in 4 parallel shards (about an hour in all,
+  # plus the queue). Nothing is built or published unless the run succeeds
+  # and its job e2e-result (the sum of the shards) succeeded too: a run
+  # whose end-to-end jobs were skipped is not a release gate.
   gate:
     name: Wait for CI
     runs-on: ubuntu-24.04
-    timeout-minutes: 250
+    timeout-minutes: 130
     permissions:
       contents: read
       actions: read
@@ -47,14 +49,20 @@ jobs:
           TAG: ${{ github.ref_name }}
           SHA: ${{ github.sha }}
         run: |
-          deadline=$(( $(date +%s) + 14400 ))
+          deadline=$(( $(date +%s) + 7200 ))
           while :; do
-            run=$(gh api "repos/${{ github.repository }}/actions/workflows/ci.yml/runs?event=push&head_sha=$SHA&per_page=100" | jq -r --arg tag "$TAG" '[.workflow_runs[] | select(.head_branch == $tag)] | first // empty | "\(.status) \(.conclusion // "-") \(.html_url)"')
+            run=$(gh api "repos/${{ github.repository }}/actions/workflows/ci.yml/runs?event=push&head_sha=$SHA&per_page=100" | jq -r --arg tag "$TAG" '[.workflow_runs[] | select(.head_branch == $tag)] | first // empty | "\(.status) \(.conclusion // "-") \(.html_url) \(.id)"')
             if [ -n "$run" ]; then
               set -- $run
               echo "ci.yml run: status=$1 conclusion=$2 $3"
               if [ "$1" = completed ]; then
-                if [ "$2" = success ]; then exit 0; fi
+                if [ "$2" = success ]; then
+                  e2e=$(gh api "repos/${{ github.repository }}/actions/runs/$4/jobs?per_page=100" | jq -r '[.jobs[] | select(.name == "e2e-result")] | first // empty | .conclusion // "-"')
+                  echo "e2e-result (sum of the full suite's shards): ${e2e:-missing}"
+                  if [ "$e2e" = success ]; then exit 0; fi
+                  echo "::error::The full end-to-end suite did not pass in this run (e2e-result: ${e2e:-missing}); not releasing."
+                  exit 1
+                fi
                 echo "::error::CI for this commit concluded '$2'; not releasing."
                 exit 1
               fi
@@ -62,7 +70,7 @@ jobs:
               echo "No ci.yml run for this commit yet."
             fi
             if [ "$(date +%s)" -ge "$deadline" ]; then
-              echo "::error::No successful ci.yml run for this commit after 14400s; not releasing."
+              echo "::error::No successful ci.yml run for this commit after 7200s; not releasing."
               exit 1
             fi
             sleep 30
