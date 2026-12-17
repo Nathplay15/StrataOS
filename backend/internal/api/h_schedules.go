@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"slices"
 	"strataos/internal/antivirus"
+	"strataos/internal/i18n"
 	"strings"
 	"sync"
 	"time"
@@ -442,6 +443,6 @@ func (s *Server) purgeRecycleBins() {
 		freed += b
 	}
 	if files > 0 {
-		s.store.Log("info", "shares", "", fmt.Sprintf("Recycle bins: %d file(s) older than %d days removed (%d MiB freed)", files, days, freed>>20))
+		s.store.Log("info", "shares", "", fmt.Sprintf(i18n.Plural(files, "Recycle bins: %d file older than %d days removed (%d MiB freed)", "Recycle bins: %d files older than %d days removed (%d MiB freed)"), files, days, freed>>20))
 	}
 }

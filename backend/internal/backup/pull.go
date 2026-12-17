@@ -10,6 +10,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"strataos/internal/i18n"
 	"strconv"
 	"strings"
 	"time"
@@ -429,10 +430,10 @@ func runPull(ctx context.Context, t *store.BackupTask, p Progress) (string, erro
 		}
 		if snap != "" {
 			p.Log("%s", snap)
-			return fmt.Sprintf("Copy of %d folder(s) from %s finished in %s, snapshot taken", len(t.Sources), t.Host, took), nil
+			return fmt.Sprintf(i18n.Plural(len(t.Sources), "Copy of %d folder from %s finished in %s, snapshot taken", "Copy of %d folders from %s finished in %s, snapshot taken"), len(t.Sources), t.Host, took), nil
 		}
 	}
-	return fmt.Sprintf("Copy of %d folder(s) from %s finished in %s", len(t.Sources), t.Host, took), nil
+	return fmt.Sprintf(i18n.Plural(len(t.Sources), "Copy of %d folder from %s finished in %s", "Copy of %d folders from %s finished in %s"), len(t.Sources), t.Host, took), nil
 }
 
 // testPull lists the first source to check access and credentials.
@@ -474,7 +475,8 @@ func testPull(ctx context.Context, t *store.BackupTask) (string, error) {
 			return "", err
 		}
 		// The listing starts with the folder itself (".").
-		return fmt.Sprintf("Connection successful (%d item(s) in %s)", max(countLines(out)-1, 0), src), nil
+		n := max(countLines(out)-1, 0)
+		return fmt.Sprintf(i18n.Plural(n, "Connection successful (%d item in %s)", "Connection successful (%d items in %s)"), n, src), nil
 	case "smb":
 		share, rest, _ := strings.Cut(src, "/")
 		mp, umount, err := mountSMB(ctx, t, share)
@@ -486,7 +488,7 @@ func testPull(ctx context.Context, t *store.BackupTask) (string, error) {
 		if err != nil {
 			return "", fmt.Errorf("share mounted, but %s cannot be read", src)
 		}
-		return fmt.Sprintf("Connection successful (%d item(s) in %s)", len(ents), src), nil
+		return fmt.Sprintf(i18n.Plural(len(ents), "Connection successful (%d item in %s)", "Connection successful (%d items in %s)"), len(ents), src), nil
 	}
 	return "", fmt.Errorf("unknown source type")
 }

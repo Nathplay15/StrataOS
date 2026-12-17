@@ -17,6 +17,7 @@ import (
 	"net/http"
 	"os"
 	"slices"
+	"strataos/internal/i18n"
 	"strings"
 	"time"
 
@@ -372,9 +373,9 @@ func (s *Server) finishAutoRun(c store.AutoUpdates, run store.AutoUpdateRun, err
 	case err != nil:
 		evs = append(evs, event{"error", "Automatic updates", fmt.Sprintf("Automatic updates failed: %v", err)})
 	case run.DryRun:
-		evs = append(evs, event{"info", "Automatic updates", fmt.Sprintf("Automatic updates simulated: %d package(s) would be updated", n)})
+		evs = append(evs, event{"info", "Automatic updates", fmt.Sprintf(i18n.Plural(n, "Automatic updates simulated: %d package would be updated", "Automatic updates simulated: %d packages would be updated"), n)})
 	case n > 0:
-		evs = append(evs, event{"info", "Automatic updates", fmt.Sprintf("Automatic updates finished: %d package(s) updated", n)})
+		evs = append(evs, event{"info", "Automatic updates", fmt.Sprintf(i18n.Plural(n, "Automatic updates finished: %d package updated", "Automatic updates finished: %d packages updated"), n)})
 		if run.StrataTo != "" {
 			evs = append(evs, event{"info", "Automatic updates", fmt.Sprintf("StrataOS updated automatically to %s", run.StrataTo)})
 		}
@@ -391,7 +392,7 @@ func (s *Server) finishAutoRun(c store.AutoUpdates, run store.AutoUpdateRun, err
 			evs = append(evs, event{"info", "Updates available", fmt.Sprintf("StrataOS %s is available: install it from Updates", run.Offered)})
 		}
 		if run.Available > 0 {
-			evs = append(evs, event{"info", "Updates available", fmt.Sprintf("%d system update(s) available: install them from Updates", run.Available)})
+			evs = append(evs, event{"info", "Updates available", fmt.Sprintf(i18n.Plural(run.Available, "%d system update available: install it from Updates", "%d system updates available: install them from Updates"), run.Available)})
 		}
 	}
 	switch run.Restart {

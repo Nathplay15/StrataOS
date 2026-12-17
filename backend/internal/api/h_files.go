@@ -14,6 +14,7 @@ import (
 	"path"
 	"path/filepath"
 	"sort"
+	"strataos/internal/i18n"
 	"strings"
 	"syscall"
 	"time"
@@ -573,7 +574,7 @@ func (s *Server) fileRoutes() {
 				return nil, err
 			}
 		}
-		s.audit(r, "files", fmt.Sprintf("Deleted %d item(s)", len(req.Paths)))
+		s.audit(r, "files", fmt.Sprintf(i18n.Plural(len(req.Paths), "Deleted %d item", "Deleted %d items"), len(req.Paths)))
 		return nil, nil
 	})
 

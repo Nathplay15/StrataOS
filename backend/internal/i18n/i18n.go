@@ -297,3 +297,13 @@ var (
 	keysOnce sync.Once
 	keys     map[string]bool
 )
+
+// Plural picks the English singular or plural form of a text for a count
+// (the interface and the notifications then show it in the reader's
+// language, which has both forms too): Plural(n, "%d file", "%d files").
+func Plural(n int, one, other string) string {
+	if n == 1 {
+		return one
+	}
+	return other
+}

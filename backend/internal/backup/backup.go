@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strataos/internal/i18n"
 	"strconv"
 	"strings"
 	"time"
@@ -429,7 +430,7 @@ func runRsync(ctx context.Context, t *store.BackupTask, p Progress) (string, err
 			}
 		}
 	}
-	return fmt.Sprintf("Copy of %d folder(s) finished in %s", len(t.Sources), time.Since(start).Round(time.Second)), nil
+	return fmt.Sprintf(i18n.Plural(len(t.Sources), "Copy of %d folder finished in %s", "Copy of %d folders finished in %s"), len(t.Sources), time.Since(start).Round(time.Second)), nil
 }
 
 // destFSType is the file system type of a local destination ("" unknown).

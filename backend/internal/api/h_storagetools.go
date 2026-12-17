@@ -422,7 +422,7 @@ func (s *Server) storageToolsRoutes() {
 		}
 		storagetools.Forget(rep, deleted)
 		_ = writeJSONFile(s.dupFile(), rep)
-		s.audit(r, "storage", fmt.Sprintf("Duplicates: %d file(s) moved to the recycle bin, %d deleted", recycled, removed))
+		s.audit(r, "storage", fmt.Sprintf("Duplicates: moved to the recycle bin %d, deleted %d", recycled, removed))
 		return map[string]any{"recycled": recycled, "deleted": removed, "freed": freed, "skipped": skipped}, nil
 	})
 

@@ -275,7 +275,7 @@ func Verify(ctx context.Context, ds *store.Datastore, subset string, p Progress)
 		run.Status = "success"
 		run.Message = "No errors found"
 	case done:
-		run.Message = fmt.Sprintf("%d error(s) found, %d damaged pack file(s)", max(num, len(errs)), len(run.Broken))
+		run.Message = fmt.Sprintf("Errors found: %d, damaged pack files: %d", max(num, len(errs)), len(run.Broken))
 	case err != nil:
 		run.Message = "Check failed: " + err.Error()
 		if len(run.Message) > 600 {

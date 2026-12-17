@@ -59,7 +59,7 @@ check "repository listed, secrets masked, never checked" "$(c GET /api/datastore
 check "task needs an existing repository" "$(c POST /api/backups -d '{"name":"x","kind":"restic","sources":[],"vms":["pbs-a"],"destType":"datastore","datastore":"nope","cron":"","enabled":true}')" "choose a backup repository"
 DT=$(c POST /api/backups -d '{"name":"e2e images","kind":"restic","sources":["'$DSFILES'"],"vms":["pbs-a","pbs-b"],"destType":"datastore","datastore":"'$DS'","keepLast":3,"keepYearly":2,"cron":"","enabled":true}' | py 'print(d["id"])')
 check "image backup of two VMs and a folder" "$(job "$(c POST /api/backups/$DT/run)")" "success"
-check "history tells what was stored" "$(c GET /api/backups | py "print([b['history'][0]['message'] for b in d if b['id']=='$DT'][0])")" "2 VM(s) and container(s) backed up"
+check "history tells what was stored" "$(c GET /api/backups | py "print([b['history'][0]['message'] for b in d if b['id']=='$DT'][0])")" "Machines backed up: 2"
 STATS=$(c GET /api/datastores | py "x=[s for s in d if s['id']=='$DS'][0]['stats']; print(x['snapshots'], x['logical'] > 500e6, round(x['dedup'], 2), x['ratio'] > 1.5)")
 check "sizes measured: 5 snapshots, 512 MB backed up, ratio > 1.5" "$STATS" "5 True"
 check "deduplication ratio above 1" "$(echo "$STATS" | awk '{print ($3 > 1.2) ? "dedup>1" : "dedup=" $3}')" "dedup>1"

@@ -15,6 +15,7 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
+	"strataos/internal/i18n"
 	"strings"
 	"time"
 
@@ -481,11 +482,11 @@ func (s *Server) runRestoreTests(user, only string) (jobs.Snapshot, error) {
 		go s.runAdvisor(false)
 		if len(failed) > 0 {
 			msg := strings.Join(append(failed, passed...), "\n")
-			s.store.Log("error", "backup", "", fmt.Sprintf("Restore test failed for %d backup(s)", len(failed)))
+			s.store.Log("error", "backup", "", fmt.Sprintf(i18n.Plural(len(failed), "Restore test failed for %d backup", "Restore test failed for %d backups"), len(failed)))
 			s.notify("error", "Restore test failed", msg)
-			return fmt.Errorf("restore test failed for %d backup(s)", len(failed))
+			return fmt.Errorf(i18n.Plural(len(failed), "restore test failed for %d backup", "restore test failed for %d backups"), len(failed))
 		}
-		s.store.Log("info", "backup", "", fmt.Sprintf("Restore test passed for %d backup(s)", len(passed)))
+		s.store.Log("info", "backup", "", fmt.Sprintf(i18n.Plural(len(passed), "Restore test passed for %d backup", "Restore test passed for %d backups"), len(passed)))
 		s.notify("info", "Restore test passed", strings.Join(passed, "\n"))
 		return nil
 	}), nil
@@ -684,7 +685,7 @@ func (s *Server) dataProtectRoutes() {
 			j.Logf("%s", msg)
 			s.store.Log("info", "backup", userOf(r), "Restore from "+info.Name+": "+msg)
 			if res.Errors > 0 {
-				return fmt.Errorf("%d file(s) could not be restored", res.Errors)
+				return fmt.Errorf(i18n.Plural(res.Errors, "%d file could not be restored", "%d files could not be restored"), res.Errors)
 			}
 			return nil
 		}), nil

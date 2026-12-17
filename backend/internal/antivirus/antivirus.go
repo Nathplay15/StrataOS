@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strataos/internal/i18n"
 	"strings"
 	"time"
 
@@ -123,11 +124,11 @@ func Scan(ctx context.Context, target string, quarantine bool, logf func(string,
 			}
 		}
 	}
-	what := "left in place"
+	f := i18n.Plural(len(hits), "%d infected file left in place: %s", "%d infected files left in place: %s")
 	if quarantine {
-		what = "quarantined"
+		f = i18n.Plural(len(hits), "%d infected file quarantined: %s", "%d infected files quarantined: %s")
 	}
-	return "", &InfectedError{fmt.Sprintf("%d infected file(s) %s: %s", len(hits), what, strings.Join(names, ", "))}
+	return "", &InfectedError{fmt.Sprintf(f, len(hits), strings.Join(names, ", "))}
 }
 
 func newID() string {

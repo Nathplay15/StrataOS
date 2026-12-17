@@ -12,6 +12,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"strataos/internal/i18n"
 	"strconv"
 	"strings"
 	"time"
@@ -239,7 +240,8 @@ func testSync(ctx context.Context, t *store.BackupTask) (string, error) {
 		}
 		return "", sshFailed(t, err, "SFTP connection failed (is the StrataOS public key in ~/.ssh/authorized_keys of %s?)")
 	}
-	return fmt.Sprintf("Connection successful (%d item(s) in the remote folder)", countLines(out)), nil
+	n := countLines(out)
+	return fmt.Sprintf(i18n.Plural(n, "Connection successful (%d item in the remote folder)", "Connection successful (%d items in the remote folder)"), n), nil
 }
 
 // RemoveSync deletes the files StrataOS keeps for a two-way sync.

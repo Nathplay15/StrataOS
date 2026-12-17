@@ -9,6 +9,7 @@ import (
 	"path"
 	"path/filepath"
 	"sort"
+	"strataos/internal/i18n"
 	"strconv"
 	"strings"
 	"syscall"
@@ -193,7 +194,7 @@ func (s *Server) recycleRoutes() {
 				return nil, err
 			}
 		}
-		s.audit(r, "files", fmt.Sprintf("Restored %d item(s) from the recycle bin", len(back)))
+		s.audit(r, "files", fmt.Sprintf(i18n.Plural(len(back), "Restored %d item from the recycle bin", "Restored %d items from the recycle bin"), len(back)))
 		return map[string]any{"restored": back}, nil
 	})
 
@@ -242,7 +243,7 @@ func (s *Server) recycleRoutes() {
 				removed++
 			}
 		}
-		s.audit(r, "files", fmt.Sprintf("Deleted %d item(s) from the recycle bin", removed))
+		s.audit(r, "files", fmt.Sprintf(i18n.Plural(removed, "Deleted %d item from the recycle bin", "Deleted %d items from the recycle bin"), removed))
 		return map[string]int{"deleted": removed}, nil
 	})
 }

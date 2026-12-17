@@ -162,7 +162,7 @@ func runDatastore(ctx context.Context, t *store.BackupTask, p Progress) (string,
 	}
 	msg := ""
 	if steps > len(t.Sources) && len(failed) < len(t.VMs)+len(t.Containers) {
-		msg = fmt.Sprintf("%d VM(s) and container(s) backed up: %s read, %s new data stored", len(t.VMs)+len(t.Containers)-len(failed), humanBytes(logical), humanBytes(added))
+		msg = fmt.Sprintf("Machines backed up: %d (%s read, %s new data stored)", len(t.VMs)+len(t.Containers)-len(failed), humanBytes(logical), humanBytes(added))
 		if incremental {
 			msg += fmt.Sprintf(" (incremental: %s read from the VM disks)", humanBytes(read))
 		}

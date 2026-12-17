@@ -3,6 +3,7 @@ package health
 import (
 	"fmt"
 	"slices"
+	"strataos/internal/i18n"
 	"strings"
 	"time"
 
@@ -190,7 +191,7 @@ func Advise(f Facts, ignored []string) []store.AdvisorItem {
 			"New versions fix bugs and security problems. Read the release notes and update from Updates.", "", "/system/updates")
 	}
 	if f.UpdatesKnown && f.SystemUpdates > 0 {
-		add("system-updates", "low", sub("{0} system update(s) waiting", f.SystemUpdates),
+		add("system-updates", "low", sub(i18n.Plural(f.SystemUpdates, "{0} system update waiting", "{0} system updates waiting"), f.SystemUpdates),
 			"Install them from Updates, or let the maintenance window do it.", "", "/system/updates")
 	}
 	if !f.GuardOn {

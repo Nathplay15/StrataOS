@@ -401,7 +401,7 @@ func (s *Server) linkReceived(l *store.ShareLink, folder string, g gate.Guest, l
 			x.UploadLog = x.UploadLog[n-store.MaxLinkUploads:]
 		}
 	})
-	msg := fmt.Sprintf("Drop by link: %d file(s) received in %s", len(log), folder)
+	msg := fmt.Sprintf(i18n.Plural(len(log), "Drop by link: %d file received in %s", "Drop by link: %d files received in %s"), len(log), folder)
 	s.store.Log("info", "links", l.Owner, msg)
 	if !l.Notify {
 		return
@@ -411,9 +411,9 @@ func (s *Server) linkReceived(l *store.ShareLink, folder string, g gate.Guest, l
 		from = strings.TrimSpace(from + " <" + g.Email + ">")
 	}
 	if from == "" {
-		s.notifyLinkOwner(l.Owner, "Files received by link", fmt.Sprintf("%d file(s) received in %s", len(log), folder))
+		s.notifyLinkOwner(l.Owner, "Files received by link", fmt.Sprintf(i18n.Plural(len(log), "%d file received in %s", "%d files received in %s"), len(log), folder))
 	} else {
-		s.notifyLinkOwner(l.Owner, "Files received by link", fmt.Sprintf("%d file(s) received in %s from %s", len(log), folder, from))
+		s.notifyLinkOwner(l.Owner, "Files received by link", fmt.Sprintf(i18n.Plural(len(log), "%d file received in %s from %s", "%d files received in %s from %s"), len(log), folder, from))
 	}
 }
 

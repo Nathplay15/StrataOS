@@ -15,6 +15,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"strataos/internal/i18n"
 	"strings"
 	"syscall"
 
@@ -234,9 +235,9 @@ func (s *Server) fileMoreRoutes() {
 			srcs = append(srcs, t)
 		}
 		user, admin := userOf(r), isAdmin(r)
-		title := fmt.Sprintf("Copy %d item(s)", len(srcs))
+		title := fmt.Sprintf(i18n.Plural(len(srcs), "Copy %d item", "Copy %d items"), len(srcs))
 		if req.Move {
-			title = fmt.Sprintf("Move %d item(s)", len(srcs))
+			title = fmt.Sprintf(i18n.Plural(len(srcs), "Move %d item", "Move %d items"), len(srcs))
 		}
 		s.audit(r, "files", fmt.Sprintf("%s to %s", title, dst.abs))
 		return s.jobs.Start("files", title, user, func(ctx context.Context, j *jobs.Job) error {
@@ -369,7 +370,7 @@ func (s *Server) fileMoreRoutes() {
 			}
 			deleted++
 		}
-		s.audit(r, "files", fmt.Sprintf("Deleted %d item(s), %d to the recycle bin", deleted+recycled, recycled))
+		s.audit(r, "files", fmt.Sprintf(i18n.Plural(deleted+recycled, "Deleted %d item, %d to the recycle bin", "Deleted %d items, %d to the recycle bin"), deleted+recycled, recycled))
 		return map[string]int{"recycled": recycled, "deleted": deleted}, nil
 	})
 }

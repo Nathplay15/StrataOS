@@ -9,6 +9,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"strataos/internal/i18n"
 	"time"
 
 	"strataos/internal/protect"
@@ -94,7 +95,7 @@ func RunTest(ctx context.Context, src Source, p Progress) store.RestoreTest {
 		return fail("Restore failed: %v", err)
 	}
 	if r.Errors > 0 {
-		return fail("Restore failed for %d file(s): %s", r.Errors, r.First[0])
+		return fail(i18n.Plural(r.Errors, "Restore failed for %d file: %s", "Restore failed for %d files: %s"), r.Errors, r.First[0])
 	}
 	var bad []string
 	for _, f := range sample {
@@ -119,10 +120,10 @@ func RunTest(ctx context.Context, src Source, p Progress) store.RestoreTest {
 		}
 	}
 	if len(bad) > 0 {
-		return fail("%d of %d file(s) did not come back intact: %s", len(bad), len(sample), bad[0])
+		return fail(i18n.Plural(len(sample), "%d of %d file did not come back intact: %s", "%d of %d files did not come back intact: %s"), len(bad), len(sample), bad[0])
 	}
 	res.Status = "success"
-	res.Message = fmt.Sprintf("%d file(s) restored from the version of %s, %d compared with the original", res.Files, stamp(pt.Time), res.Verified)
+	res.Message = fmt.Sprintf(i18n.Plural(res.Files, "%d file restored from the version of %s, %d compared with the original", "%d files restored from the version of %s, %d compared with the original"), res.Files, stamp(pt.Time), res.Verified)
 	p.Log("%s", res.Message)
 	return res
 }

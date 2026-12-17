@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"strataos/internal/i18n"
 	"strings"
 
 	"strataos/internal/sys"
@@ -193,23 +194,41 @@ func rawCount(raw string) int {
 	return n
 }
 
+// smartCounters: the SMART attributes counted in the warnings, singular and
+// plural, and the form written before 0.19 (it keys the notifications).
+var smartCounters = map[int][3]string{
+	5:   {"%d reallocated sector", "%d reallocated sectors", "%d reallocated sector(s)"},
+	197: {"%d sector pending reallocation", "%d sectors pending reallocation", "%d sector(s) pending reallocation"},
+	198: {"%d unreadable sector", "%d unreadable sectors", "%d unreadable sector(s)"},
+	187: {"%d uncorrected error", "%d uncorrected errors", "%d uncorrected error(s)"},
+	10:  {"%d spin-up failure", "%d spin-up failures", "%d spin-up failure(s)"},
+	184: {"%d internal transfer error", "%d internal transfer errors", "%d internal transfer error(s)"},
+	-1:  {"%d media error", "%d media errors", "%d media error(s)"},
+}
+
+// WarningKind is the kind of a warning whose numbers became "#" ("# reallocated
+// sectors"), in the form written before 0.19 ("# reallocated sector(s)"), so
+// a known warning stays known whatever its count.
+func WarningKind(k string) string {
+	for _, f := range smartCounters {
+		for _, x := range f[:2] {
+			if k == strings.Replace(x, "%d", "#", 1) {
+				return strings.Replace(f[2], "%d", "#", 1)
+			}
+		}
+	}
+	return k
+}
+
 // SmartWarnings returns the early signs that a disk is getting weak, before
 // its overall SMART test fails. Counts are part of the text for the
 // dashboard; notifications are keyed by the kind of warning (api.weakDiskKey).
 func SmartWarnings(info *SmartInfo) []string {
 	var w []string
-	counters := map[int]string{
-		5:   "%d reallocated sector(s)",
-		197: "%d sector(s) pending reallocation",
-		198: "%d unreadable sector(s)",
-		187: "%d uncorrected error(s)",
-		10:  "%d spin-up failure(s)",
-		184: "%d internal transfer error(s)",
-	}
 	for _, a := range info.Attributes {
-		if f, ok := counters[a.ID]; ok {
+		if f, ok := smartCounters[a.ID]; ok {
 			if n := rawCount(a.Raw); n > 0 {
-				w = append(w, fmt.Sprintf(f, n))
+				w = append(w, fmt.Sprintf(i18n.Plural(n, f[0], f[1]), n))
 			}
 			continue
 		}
@@ -225,7 +244,7 @@ func SmartWarnings(info *SmartInfo) []string {
 			w = append(w, fmt.Sprintf("NVMe critical warning (code %d)", n.CriticalWarning))
 		}
 		if n.MediaErrors > 0 {
-			w = append(w, fmt.Sprintf("%d media error(s)", n.MediaErrors))
+			w = append(w, fmt.Sprintf(i18n.Plural(int(n.MediaErrors), "%d media error", "%d media errors"), n.MediaErrors))
 		}
 		if n.PercentageUsed >= 90 {
 			w = append(w, fmt.Sprintf("SSD wear at %d%%", n.PercentageUsed))

@@ -3,6 +3,7 @@ package storage
 import (
 	"fmt"
 	"sort"
+	"strataos/internal/i18n"
 	"strings"
 	"time"
 )
@@ -303,7 +304,7 @@ func PlanReplace(f ReplaceFacts, sel ReplaceSel) ReplacePlan {
 	case !mode.OK:
 		p.Refusal = mode.Reason
 	case (g.Kind == "raid" || g.Kind == "system") && p.Mode == "add-first" && missing > 0:
-		p.Refusal = fmt.Sprintf("%s is already degraded (%d disk(s) missing): rebuild the missing disk first, then replace this one.", g.Name, missing)
+		p.Refusal = fmt.Sprintf(i18n.Plural(missing, "%s is already degraded (%d disk missing): rebuild the missing disk first, then replace this one.", "%s is already degraded (%d disks missing): rebuild the missing disks first, then replace this one."), g.Name, missing)
 	case g.Kind == "lvm" && missing > 0:
 		p.Refusal = fmt.Sprintf("The volume group %s has a missing disk: its volumes are incomplete and cannot be moved.", g.Name)
 	case len(others) > 0:

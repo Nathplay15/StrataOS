@@ -19,6 +19,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strataos/internal/i18n"
 	"strings"
 	"sync"
 	"time"
@@ -288,7 +289,7 @@ func (s *Server) autoUpdateContainers(ctx context.Context, j *jobs.Job, run *sto
 	if len(failed) > 0 {
 		return fmt.Errorf("container update failed for %s", strings.Join(failed, ", "))
 	}
-	s.store.Log("info", "docker", "", fmt.Sprintf("Automatic update of %d container(s)", run.Containers))
+	s.store.Log("info", "docker", "", fmt.Sprintf(i18n.Plural(run.Containers, "Automatic update of %d container", "Automatic update of %d containers"), run.Containers))
 	return nil
 }
 
@@ -310,7 +311,7 @@ func (s *Server) notifyDockerUpdates(list []containerUpdate) {
 	if len(fresh) == 0 {
 		return
 	}
-	msg := fmt.Sprintf("Updates are available for %d container(s): %s", len(fresh), strings.Join(fresh, ", "))
+	msg := fmt.Sprintf(i18n.Plural(len(fresh), "An update is available for %d container: %s", "Updates are available for %d containers: %s"), len(fresh), strings.Join(fresh, ", "))
 	s.store.Log("info", "docker", "", msg)
 	s.notify("info", "Container updates available", msg)
 }

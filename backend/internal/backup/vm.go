@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strataos/internal/i18n"
 	"strings"
 	"time"
 
@@ -139,9 +140,9 @@ func runWithVMs(ctx context.Context, t *store.BackupTask, p Progress) (string, e
 	default:
 		return "", fmt.Errorf("virtual machines cannot be backed up with this backup type")
 	}
-	out := fmt.Sprintf("%d VM(s) backed up in %s", len(t.VMs), time.Since(start).Round(time.Second))
+	out := fmt.Sprintf(i18n.Plural(len(t.VMs), "%d VM backed up in %s", "%d VMs backed up in %s"), len(t.VMs), time.Since(start).Round(time.Second))
 	if len(t.Containers) > 0 {
-		out = fmt.Sprintf("%d VM(s) and %d container(s) backed up in %s", len(t.VMs), len(t.Containers), time.Since(start).Round(time.Second))
+		out = fmt.Sprintf("Backed up in %s: virtual machines %d, containers %d", time.Since(start).Round(time.Second), len(t.VMs), len(t.Containers))
 	}
 	if msg != "" {
 		out += "; " + msg

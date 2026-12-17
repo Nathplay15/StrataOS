@@ -275,3 +275,13 @@ func TestResourceAlerts(t *testing.T) {
 		t.Errorf("empty history: cpu=%v mem=%v", cpu, mem)
 	}
 }
+
+// A known warning stays known when its text gets real plurals (0.19).
+func TestWeakDiskKeyPlurals(t *testing.T) {
+	old := weakDiskKey("/dev/sda", "S1", []string{"5 reallocated sector(s)"})
+	for _, w := range []string{"1 reallocated sector", "12 reallocated sectors"} {
+		if k := weakDiskKey("/dev/sda", "S1", []string{w}); k != old {
+			t.Errorf("%q: key %q, want %q", w, k, old)
+		}
+	}
+}

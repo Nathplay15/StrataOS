@@ -8,6 +8,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"strataos/internal/i18n"
 	"strings"
 	"syscall"
 	"time"
@@ -51,7 +52,7 @@ func (r *Result) fail(format string, a ...any) {
 
 // Summary is a line for the job log and the history.
 func (r Result) Summary() string {
-	s := fmt.Sprintf("%d file(s) restored (%s)", r.Files, human(r.Bytes))
+	s := fmt.Sprintf(i18n.Plural(r.Files, "%d file restored (%s)", "%d files restored (%s)"), r.Files, human(r.Bytes))
 	if r.Same > 0 {
 		s += fmt.Sprintf(", %d already identical", r.Same)
 	}
@@ -62,7 +63,7 @@ func (r Result) Summary() string {
 		s += fmt.Sprintf(", %d restored under another name", r.Renamed)
 	}
 	if r.Errors > 0 {
-		s += fmt.Sprintf(", %d error(s)", r.Errors)
+		s += fmt.Sprintf(", errors: %d", r.Errors)
 	}
 	return s
 }

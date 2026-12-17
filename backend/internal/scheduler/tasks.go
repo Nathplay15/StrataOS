@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"sort"
+	"strataos/internal/i18n"
 	"strconv"
 	"strings"
 	"time"
@@ -325,7 +326,7 @@ func snapshotZFS(dataset, tag string, recursive bool, r Retention, lockDays int,
 		}
 		removed++
 	}
-	return fmt.Sprintf("Snapshot %s@%s created, %d old one(s) deleted, %d kept", dataset, name, removed, len(mine)-removed), nil
+	return fmt.Sprintf("Snapshot %s@%s created (old ones deleted: %d, kept: %d)", dataset, name, removed, len(mine)-removed), nil
 }
 
 // SnapshotBtrfs snapshots the sub-volume sub of the Btrfs volume mp (the whole
@@ -393,7 +394,7 @@ func snapshotBtrfs(mp, sub, tag string, r Retention, lockDays int, logf func(str
 		}
 		removed++
 	}
-	return fmt.Sprintf("Snapshot .snapshots/%s created, %d old one(s) deleted, %d kept", name, removed, len(mine)-removed), nil
+	return fmt.Sprintf("Snapshot .snapshots/%s created (old ones deleted: %d, kept: %d)", name, removed, len(mine)-removed), nil
 }
 
 // lvmSnapshot makes a thin snapshot of an LVM thin volume (vg/lv) named
@@ -419,7 +420,7 @@ func lvmSnapshot(s *store.Schedule, logf func(string, ...any)) (string, error) {
 		}
 		removed++
 	}
-	return fmt.Sprintf("Snapshot %s/%s created, %d old one(s) deleted, %d kept", vg, name, removed, len(mine)-removed), nil
+	return fmt.Sprintf("Snapshot %s/%s created (old ones deleted: %d, kept: %d)", vg, name, removed, len(mine)-removed), nil
 }
 
 func lvmTagged(vg, lv, prefix string) ([]Snap, error) {
@@ -553,7 +554,7 @@ func smart(s *store.Schedule, logf func(string, ...any)) (string, error) {
 	if ok == 0 && len(failed) > 0 {
 		return "", fmt.Errorf("no disk accepted the SMART test (%s)", strings.Join(failed, ", "))
 	}
-	msg := fmt.Sprintf("SMART %s test started on %d disk(s)", s.SmartTest, ok)
+	msg := fmt.Sprintf(i18n.Plural(ok, "SMART %s test started on %d disk", "SMART %s test started on %d disks"), s.SmartTest, ok)
 	if len(failed) > 0 {
 		msg += fmt.Sprintf("; not supported: %s", strings.Join(failed, ", "))
 	}
@@ -594,9 +595,9 @@ func appUpdate(ctx context.Context, s *store.Schedule, logf func(string, ...any)
 	if len(updated) > 0 {
 		docker.PruneDanglingImages(ctx)
 	}
-	msg := fmt.Sprintf("%d app(s) checked, %d updated", checked, len(updated))
+	msg := fmt.Sprintf("Apps checked: %d, updated: %d", checked, len(updated))
 	if len(updated) > 0 {
-		msg += " : " + strings.Join(updated, ", ")
+		msg += ": " + strings.Join(updated, ", ")
 	}
 	if len(failed) > 0 {
 		return msg, fmt.Errorf("update failed for %s", strings.Join(failed, ", "))

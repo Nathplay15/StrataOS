@@ -113,7 +113,7 @@ func (s *Server) healthReport(period string) (string, string) {
 				}
 			}
 			if !last.IsZero() && now.Sub(last) > 30*24*time.Hour {
-				staleSnaps = append(staleSnaps, fmt.Sprintf("• snapshots of %s: last one %d day(s) ago, check the schedule", sc.Name, int(now.Sub(last).Hours()/24)))
+				staleSnaps = append(staleSnaps, fmt.Sprintf(i18n.Plural(int(now.Sub(last).Hours()/24), "• snapshots of %s: last one %d day ago, check the schedule", "• snapshots of %s: last one %d days ago, check the schedule"), sc.Name, int(now.Sub(last).Hours()/24)))
 			}
 		}
 	})
@@ -132,7 +132,7 @@ func (s *Server) healthReport(period string) (string, string) {
 		fmt.Fprintf(&b, "• %s\n", a.Message)
 	}
 	disks, _ := storage.ListDisks()
-	fmt.Fprintf(&b, "• %d disk(s) monitored\n", len(disks))
+	fmt.Fprintf(&b, i18n.Plural(len(disks), "• %d disk monitored\n", "• %d disks monitored\n"), len(disks))
 	for _, d := range disks {
 		h := s.hist.Disk(d.Model, d.Serial, d.Path)
 		if h == nil {
@@ -158,7 +158,7 @@ func (s *Server) healthReport(period string) (string, string) {
 			}
 		}
 		if last.SmartSample.Reallocated != nil && *last.SmartSample.Reallocated > 0 {
-			fmt.Fprintf(&b, "• %s: %d reallocated sector(s): watch this disk and plan its replacement\n", name, *last.SmartSample.Reallocated)
+			fmt.Fprintf(&b, i18n.Plural(int(*last.SmartSample.Reallocated), "• %s: %d reallocated sector: watch this disk and plan its replacement\n", "• %s: %d reallocated sectors: watch this disk and plan its replacement\n"), name, *last.SmartSample.Reallocated)
 		}
 	}
 
@@ -238,7 +238,7 @@ func (s *Server) healthReport(period string) (string, string) {
 		fmt.Fprintf(&b, "• cloud sync: %d succeeded, %d failed\n", cloudOK, cloudKO)
 	}
 	if avScans > 0 {
-		fmt.Fprintf(&b, "• antivirus: %d scan(s), %d with infected files\n", avScans, avInfected)
+		fmt.Fprintf(&b, i18n.Plural(avScans, "• antivirus: %d scan, %d with infected files\n", "• antivirus: %d scans, %d with infected files\n"), avScans, avInfected)
 	}
 	if len(quotaLines) > 0 {
 		b.WriteString("\nShared folder quotas\n" + strings.Join(quotaLines, "\n") + "\n")
@@ -264,9 +264,9 @@ func (s *Server) healthReport(period string) (string, string) {
 	case newPhotos == 0 && newAlbums == 0:
 		b.WriteString("• no new photo\n")
 	case newAlbums == 0:
-		fmt.Fprintf(&b, "• %d new photo(s) and video(s)\n", newPhotos)
+		fmt.Fprintf(&b, i18n.Plural(newPhotos, "• %d new photo or video\n", "• %d new photos and videos\n"), newPhotos)
 	default:
-		fmt.Fprintf(&b, "• %d new photo(s) and video(s), %d new album(s)\n", newPhotos, newAlbums)
+		fmt.Fprintf(&b, "• new photos and videos: %d, new albums: %d\n", newPhotos, newAlbums)
 	}
 
 	b.WriteString("\n📱 Applications\n")
@@ -287,7 +287,7 @@ func (s *Server) healthReport(period string) (string, string) {
 		}
 	}
 	if ctr["total"] > 0 {
-		fmt.Fprintf(&b, "• %d container(s), %d running\n", ctr["total"], ctr["running"])
+		fmt.Fprintf(&b, "• containers: %d, running: %d\n", ctr["total"], ctr["running"])
 	}
 	var events []store.Event
 	s.store.Read(func(st *store.State) { events = slices.Clone(st.Events) })
@@ -300,7 +300,7 @@ func (s *Server) healthReport(period string) (string, string) {
 		if len(names) > 5 {
 			names, more = names[:5], "…"
 		}
-		fmt.Fprintf(&b, "• %d app(s) updated: %s%s\n", len(updated), strings.Join(names, ", "), more)
+		fmt.Fprintf(&b, "• apps updated: %s%s\n", strings.Join(names, ", "), more)
 	}
 	// Insight: an app not recreated for months runs images that miss
 	// security fixes. Its last update is when its newest container was
@@ -338,14 +338,14 @@ func (s *Server) healthReport(period string) (string, string) {
 
 	b.WriteString("\n🔄 Updates\n")
 	if n := aptInstalledSince(since); n > 0 {
-		fmt.Fprintf(&b, "• %d package(s) installed\n", n)
+		fmt.Fprintf(&b, i18n.Plural(n, "• %d package installed\n", "• %d packages installed\n"), n)
 	}
 	info := s.updateInfo(false)
 	if info.Candidate != "" {
 		fmt.Fprintf(&b, "• StrataOS %s is available\n", info.Candidate)
 	}
 	if info.System > 0 {
-		fmt.Fprintf(&b, "• %d update(s) available\n", info.System)
+		fmt.Fprintf(&b, i18n.Plural(info.System, "• %d update available\n", "• %d updates available\n"), info.System)
 	} else {
 		b.WriteString("• the system is up to date\n")
 	}
@@ -365,18 +365,18 @@ func (s *Server) healthReport(period string) (string, string) {
 		b.WriteString("• nothing notable\n")
 	}
 	if failedLogins > 0 {
-		fmt.Fprintf(&b, "• %d failed sign-in(s)\n", failedLogins)
+		fmt.Fprintf(&b, i18n.Plural(failedLogins, "• %d failed sign-in\n", "• %d failed sign-ins\n"), failedLogins)
 	}
 	if blocked > 0 {
-		fmt.Fprintf(&b, "• %d address(es) blocked\n", blocked)
+		fmt.Fprintf(&b, i18n.Plural(blocked, "• %d address blocked\n", "• %d addresses blocked\n"), blocked)
 	}
 	if ransom > 0 {
-		fmt.Fprintf(&b, "• %d ransomware alert(s)\n", ransom)
+		fmt.Fprintf(&b, i18n.Plural(ransom, "• %d ransomware alert\n", "• %d ransomware alerts\n"), ransom)
 	}
 	if ups > 0 {
-		fmt.Fprintf(&b, "• %d power event(s) (UPS)\n", ups)
+		fmt.Fprintf(&b, i18n.Plural(ups, "• %d power event (UPS)\n", "• %d power events (UPS)\n"), ups)
 	}
-	fmt.Fprintf(&b, "\n🖥 System\n• StrataOS %s, running for %d day(s)\n", s.version, uptimeDays())
+	fmt.Fprintf(&b, i18n.Plural(uptimeDays(), "\n🖥 System\n• StrataOS %s, running for %d day\n", "\n🖥 System\n• StrataOS %s, running for %d days\n"), s.version, uptimeDays())
 	if mem := system.MemInfo(); mem["MemTotal"] > 0 {
 		fmt.Fprintf(&b, "• Memory: %s used of %s\n", gb(mem["MemTotal"]-mem["MemAvailable"]), gb(mem["MemTotal"]))
 	}

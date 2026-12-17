@@ -312,7 +312,7 @@ func diskAlertName(model, path string) string {
 func weakDiskKey(path, serial string, warnings []string) string {
 	kinds := make([]string, len(warnings))
 	for i, w := range warnings {
-		kinds[i] = digitsRe.ReplaceAllString(w, "#")
+		kinds[i] = storage.WarningKind(digitsRe.ReplaceAllString(w, "#"))
 	}
 	if serial != "" {
 		path = ""

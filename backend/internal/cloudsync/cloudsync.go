@@ -16,6 +16,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"strataos/internal/i18n"
 	"strconv"
 	"strings"
 	"time"
@@ -803,7 +804,7 @@ func Test(ctx context.Context, t store.CloudSync) (string, error) {
 			n++
 		}
 	}
-	return fmt.Sprintf("Connection successful (%d folder(s) at this location)", n), nil
+	return fmt.Sprintf(i18n.Plural(n, "Connection successful (%d folder at this location)", "Connection successful (%d folders at this location)"), n), nil
 }
 
 // Browse lists the folders of the cloud below path (for the folder picker).
