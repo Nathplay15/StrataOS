@@ -9,6 +9,7 @@ import { Badge, Button, Checkbox, ErrorBox, Field, Input, Modal, Notice, Progres
 import { srv, tr, trn } from "../../lib/i18n";
 import { AppLink } from "../../components/AppLink";
 import { postIntent } from "../../lib/intent";
+import { simpleMode, useUILevel } from "../../lib/uilevel";
 
 // Guided disk replacement: the plan comes from GET /api/storage/replace/plan
 // (the server refuses the dangerous cases), the job from POST /api/storage/replace.
@@ -179,6 +180,7 @@ function RunView({ item, ledctl }: { item: ReplaceItem; ledctl: boolean }) {
 
 /** Asks which disk to replace when the wizard opens without one (security advisor with several disks). */
 function ChooseDisk({ onPick }: { onPick: (path: string) => void }) {
+  const simple = simpleMode(useUILevel());
   const { data, isLoading } = useQuery({ queryKey: ["disks"], queryFn: () => api.get<Disk[]>("/api/storage/disks") });
   if (isLoading) return <Spinner />;
   const list = (data ?? []).filter((d) => ["raid", "zfs", "lvm"].includes(d.usage ?? "")).sort((a, b) => Number(b.healthy === false || !!b.warnings?.length) - Number(a.healthy === false || !!a.warnings?.length));
@@ -189,7 +191,7 @@ function ChooseDisk({ onPick }: { onPick: (path: string) => void }) {
         <button key={d.path} onClick={() => onPick(d.path)} className="flex items-center gap-3 rounded-xl border border-line bg-panel-2 px-3 py-2.5 text-left hover:border-accent/40">
           <HardDrive size={18} className={d.healthy === false ? "text-danger" : d.warnings?.length ? "text-warn" : "text-muted"} />
           <div className="min-w-0 flex-1">
-            <div className="truncate font-medium text-[13px]">{d.model || d.name} · {d.path}</div>
+            <div className="truncate font-medium text-[13px]">{d.model || d.name}{simple ? "" : ` · ${d.path}`}</div>
             <div className="truncate text-muted text-[11.5px]">{d.serial} · {d.usage} {d.usedBy}{d.warnings?.length ? ` · ${d.warnings.map((w) => srv(w)).join(", ")}` : ""}</div>
           </div>
           <ArrowRight size={15} className="text-muted" />
@@ -201,6 +203,7 @@ function ChooseDisk({ onPick }: { onPick: (path: string) => void }) {
 
 export function ReplaceWizard({ sel, replacement, onClose }: { sel: ReplaceSel | null; replacement?: string | null; onClose: () => void }) {
   const open = !!sel || !!replacement;
+  const simple = simpleMode(useUILevel());
   const [picked, setPicked] = useState<string>("");
   const s: ReplaceSel = sel && !sel.disk && !sel.group && picked ? { disk: picked } : sel ?? {};
   const choosing = !!sel && !s.disk && !s.group;
@@ -290,7 +293,7 @@ export function ReplaceWizard({ sel, replacement, onClose }: { sel: ReplaceSel |
               <button key={c.path} disabled={!c.ok} onClick={() => { setDev(c.path); setTyped(""); }} className={cx("flex items-center gap-3 rounded-xl border px-3 py-2.5 text-left", !c.ok ? "cursor-not-allowed border-line opacity-60" : dev === c.path ? "border-accent bg-accent-soft" : "border-line bg-panel-2 hover:border-accent/40")}>
                 <HardDrive size={18} className={dev === c.path ? "text-accent" : "text-muted"} />
                 <div className="min-w-0 flex-1">
-                  <div className="truncate font-medium">{c.model || c.name} · {c.path}</div>
+                  <div className="truncate font-medium">{c.model || c.name}{simple ? "" : ` · ${c.path}`}</div>
                   <div className="truncate text-muted text-[11.5px]">{c.serial || tr("no serial number")}{c.ok ? (c.erase ? ` · ${tr("holds {0}: it will be erased", c.erase)}` : "") : ` · ${srv(c.reason)}`}{c.weak?.length ? ` · ${c.weak.map((w) => srv(w)).join(", ")}` : ""}</div>
                 </div>
                 <div className="text-[12.5px] font-medium">{bytes(c.size)}</div>

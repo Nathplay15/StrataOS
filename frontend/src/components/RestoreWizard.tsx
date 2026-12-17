@@ -9,6 +9,7 @@ import { Badge, Button, Checkbox, Empty, ErrorBox, Field, Modal, Notice, Spinner
 import { tr, trn } from "../lib/i18n";
 import { ImportModal, JobLog, type Doc } from "../pages/system/ConfigBackup";
 import { FolderPicker } from "./FolderPicker";
+import { simpleMode, useUILevel } from "../lib/uilevel";
 
 type Info = { id: string; kind: "snapshot" | "backup" | "cloud" | "image"; name: string; detail: string; downloadDirs: boolean };
 type DiskState = { state: "closed" | "opening" | "open" | "failed"; open?: number; max?: number; idleMinutes?: number; session?: { error?: string; size: number; roots: { path: string; fsType: string; label?: string }[]; skipped?: string[] } };
@@ -41,7 +42,7 @@ function Timeline({ points, value, onPick, labels }: { points: Point[]; value: s
           <div className="mb-1 text-[12.5px] font-medium">{day}</div>
           <div className="flex flex-wrap gap-1.5">
             {list.map((p) => (
-              <button key={p.id} type="button" onClick={() => onPick(p)} title={p.label} className={cx("rounded-lg px-2.5 py-1 text-[12px]", value === p.id ? "bg-accent text-white" : "bg-panel-2 hover:bg-accent-soft")}>
+              <button key={p.id} type="button" onClick={() => onPick(p)} title={labels ? p.label : undefined} className={cx("rounded-lg px-2.5 py-1 text-[12px]", value === p.id ? "bg-accent text-white" : "bg-panel-2 hover:bg-accent-soft")}>
                 {new Date(p.time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                 {p.files ? <span className="ml-1 opacity-70">· {p.files}</span> : null}
                 {labels && p.label ? <span className="mono ml-1 opacity-70">· {p.label}</span> : null}
@@ -102,6 +103,8 @@ function DiskPanel({ source, point }: { source: string; point: Point }) {
  * preview → job. Opened from Backup, Scheduled tasks or the Files app.
  */
 export function RestoreWizard({ onClose, initialPath, initialSource }: { onClose: () => void; initialPath?: string; initialSource?: string }) {
+  // Simple mode: "versions", without snapshot, Btrfs or mount point words.
+  const simple = simpleMode(useUILevel());
   const [step, setStep] = useState(initialSource ? 1 : 0);
   const [scope, setScope] = useState<Scope>("files");
   const [source, setSource] = useState(initialSource ?? "");
@@ -173,7 +176,7 @@ export function RestoreWizard({ onClose, initialPath, initialSource }: { onClose
   const toggle = (e: Entry, v: boolean) => setSel((s) => (v ? [...s.filter((x) => !x.path.startsWith(e.path + "/") && !e.path.startsWith(x.path + "/")), e] : s.filter((x) => x.path !== e.path)));
   const single = sel.length === 1 ? sel[0] : null;
   const canDownload = !!single && (!single.dir || !!info?.downloadDirs);
-  const steps = [tr("Source"), tr("Point in time"), tr("Content"), tr("Restore"), tr("Progress")];
+  const steps = [tr("Source"), tr("Version"), tr("Content"), tr("Restore"), tr("Progress")];
   const footer = (
     <>
       {step > 0 && step < 4 && <Button className="mr-auto" onClick={() => setStep(scope === "nas" && step === 3 ? 1 : step - 1)}>{tr("Back")}</Button>}
@@ -217,14 +220,14 @@ export function RestoreWizard({ onClose, initialPath, initialSource }: { onClose
           {scope === "nas" && <Notice>{tr("On a new or reinstalled NAS, import the configuration first (Settings → Configuration backup): it brings back the volumes, shared folders, users and backup tasks. Then restore the data here. A configuration export found in the backup is offered at the end.")}</Notice>}
           <ErrorBox error={sources.error} />
           {sources.isLoading ? <Spinner /> : !sources.data?.length ? (
-            <Empty icon={<ArchiveRestore />} title={tr("Nothing to restore from")} text={tr("Restores read snapshots (Btrfs, ZFS, LVM thin), versioned backups, file copies to a local folder and cloud uploads.")} />
+            <Empty icon={<ArchiveRestore />} title={tr("Nothing to restore from")} text={simple ? tr("No version of your files is kept yet: set up a backup, or the daily versions of a volume.") : tr("Restores read snapshots (Btrfs, ZFS, LVM thin), versioned backups, file copies to a local folder and cloud uploads.")} />
           ) : (
             <div className="space-y-1.5">
               {sources.data.filter((s) => (scope !== "nas" || s.kind !== "snapshot") && (scope === "files" || s.kind !== "image")).map((s) => (
                 <button key={s.id} type="button" onClick={() => { setSource(s.id); setPoint(null); }} className={cx("flex w-full items-center gap-3 rounded-xl border px-3 py-2 text-left", source === s.id ? "border-accent bg-accent-soft" : "border-line hover:bg-panel-2")}>
                   <span className="text-accent">{kindIcon[s.kind]}</span>
-                  <span className="min-w-0 flex-1"><span className="block text-[13px] font-medium">{s.name}</span><span className="mono block truncate text-muted text-[11.5px]">{s.detail}</span></span>
-                  <Badge>{{ snapshot: tr("Snapshots"), backup: tr("Backup"), cloud: tr("Cloud copy"), image: tr("VM disks") }[s.kind]}</Badge>
+                  <span className="min-w-0 flex-1"><span className="block text-[13px] font-medium">{s.name}</span>{!(simple && s.kind === "snapshot") && <span className="mono block truncate text-muted text-[11.5px]">{s.detail}</span>}</span>
+                  <Badge>{{ snapshot: simple ? tr("Previous versions") : tr("Snapshots"), backup: tr("Backup"), cloud: tr("Cloud copy"), image: tr("VM disks") }[s.kind]}</Badge>
                 </button>
               ))}
             </div>
@@ -236,7 +239,7 @@ export function RestoreWizard({ onClose, initialPath, initialSource }: { onClose
         <div className="space-y-3">
           <div className="text-[13px]"><span className="text-muted">{tr("Source:")}</span> <b>{info?.name}</b></div>
           <ErrorBox error={points.error} />
-          {points.isLoading ? <Spinner label={tr("Reading the versions…")} /> : !points.data?.length ? <Empty icon={<ArchiveRestore />} title={tr("No versions")} text={tr("Run the backup or the snapshot task once first.")} /> : (
+          {points.isLoading ? <Spinner label={tr("Reading the versions…")} /> : !points.data?.length ? <Empty icon={<ArchiveRestore />} title={tr("No versions")} text={simple ? tr("No version yet: the backup or the daily versions have not run yet.") : tr("Run the backup or the snapshot task once first.")} /> : (
             <>
               <Timeline points={points.data} value={point?.id ?? ""} onPick={pickPoint} labels={isImage} />
               {point && <div className="text-[12.5px] text-muted">{tr("Version of {0} ({1})", dateTime(point.time), ago(point.time))}{point.bytes ? ` · ${bytes(point.bytes)}` : ""}</div>}
@@ -297,7 +300,7 @@ export function RestoreWizard({ onClose, initialPath, initialSource }: { onClose
               </div>
             </Field>
           )}
-          {mode === "inplace" && policy === "overwrite" && <Notice tone="warn">{tr("On Btrfs and ZFS, a snapshot is taken first: the files replaced stay available in it.")}</Notice>}
+          {mode === "inplace" && policy === "overwrite" && <Notice tone="warn">{simple ? tr("A version of the files replaced is kept first: you can still go back.") : tr("On Btrfs and ZFS, a snapshot is taken first: the files replaced stay available in it.")}</Notice>}
           {mode === "download" && <Notice>{info?.kind === "cloud" ? tr("Folders of a cloud copy cannot be downloaded: restore them to a folder.") : tr("Select a single file or folder to download it.")}</Notice>}
           <ErrorBox error={doPreview.error || run.error} />
           {preview && (

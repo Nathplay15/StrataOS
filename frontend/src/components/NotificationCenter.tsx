@@ -7,7 +7,7 @@ import { ago, cx } from "../lib/format";
 import { srv, srvKey, tr } from "../lib/i18n";
 import { useDismiss } from "../lib/a11y";
 import { AlertKnownButton, KnownBadge } from "./AlertKnown";
-import { itemText, summary, SummaryIcon, toneText } from "./StatusBanner";
+import { DetailedText, itemFullText, summary, SummaryIcon, toneText } from "./StatusBanner";
 
 // The bell: what is wrong now (the alerts of the overview) and the history
 // of the NAS notifications (GET /api/notifications, administrators), grouped
@@ -139,7 +139,7 @@ export function NotificationCenter({ me, ov, openPage, tray }: {
                     <div key={`${it.key}-${i}`} className={cx("flex items-start gap-2 rounded-lg px-2 py-2 text-[13px]", it.known && "opacity-75")}>
                       <LevelIcon level={it.level} />
                       <div className="min-w-0 flex-1">
-                        {itemText(it)}
+                        <DetailedText text={itemFullText(it)} />
                         <div className="mt-1 flex flex-wrap items-center gap-2">
                           {a && <KnownBadge alert={a} />}
                           {a && admin && a.id && <AlertKnownButton alert={a} className="text-muted" />}
@@ -163,7 +163,7 @@ export function NotificationCenter({ me, ov, openPage, tray }: {
                           <span className="min-w-0 flex-1 truncate font-medium">{noteTexts(n).subject}</span>
                           <time className="shrink-0 text-[11px] text-muted" dateTime={n.time}>{ago(n.time)}</time>
                         </div>
-                        <div className="line-clamp-3 whitespace-pre-line text-[12.5px] text-muted">{noteTexts(n).message}</div>
+                        <div className="line-clamp-3 whitespace-pre-line text-[12.5px] text-muted"><DetailedText text={noteTexts(n).message} /></div>
                         {n.action && n.link && (
                           <button type="button" onClick={() => go(n.link!)} className="mt-1 rounded-md bg-panel-2 px-2 py-0.5 text-[12px] font-medium text-accent hover:bg-accent-soft">
                             {ACTIONS[n.action] ?? ACTIONS.open}

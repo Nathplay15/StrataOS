@@ -11,6 +11,7 @@ import { deviceLabels, useDisks } from "../../lib/diskLabels";
 import { Badge, Button, Card, Checkbox, Empty, ErrorBox, Field, Health, Input, Modal, Notice, PageHeader, Progress, Select, Spinner, Switch, useUI } from "../../components/ui";
 import { DiskPicker } from "../../components/DiskPicker";
 import { tr } from "../../lib/i18n";
+import { simpleMode, useUILevel } from "../../lib/uilevel";
 
 const btrfsProfiles = [
   { id: "single", label: tr("Single (no redundancy)"), min: 1 },
@@ -223,6 +224,8 @@ function BtrfsPanel({ v }: { v: Volume }) {
 
 export default function Volumes() {
   const disks = useDisks();
+  // Simple mode: volumes by their disks, without mount points or /dev names.
+  const simple = simpleMode(useUILevel());
   const { confirm } = useUI();
   const [create, setCreate] = useState(false);
   const [guided, setGuided] = useState(false);
@@ -253,7 +256,7 @@ export default function Volumes() {
 
   return (
     <div>
-      <PageHeader title={tr("Volumes")} subtitle={tr("File systems mounted in /srv/strata")} icon={<Database size={20} />} actions={<>
+      <PageHeader title={tr("Volumes")} subtitle={simple ? tr("Where your files are stored, and on which disks") : tr("File systems mounted in /srv/strata")} icon={<Database size={20} />} actions={<>
         <Button icon={<Import size={15} />} onClick={() => setImp(true)}>{tr("Import")}</Button>
         <Button variant="primary" icon={<Plus size={15} />} onClick={() => setGuided(true)}>{tr("Create storage")}</Button>
       </>} />
@@ -269,7 +272,9 @@ export default function Volumes() {
                 <div className="min-w-[240px] flex-1">
                   {/* Badges wrap instead of running under the usage bar. */}
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold">{v.name} <Badge>{v.fsType}</Badge>{v.profile && <Badge tone="accent">{v.profile}</Badge>}{v.managedVg && <Badge tone="ok">{tr("SSD cache")}</Badge>} <Health value={v.health} /></div>
-                  <div className="text-muted text-[12px]" title={v.devices.join(", ")}>{v.mountPoint} · {[...new Set(v.devices.flatMap((d) => deviceLabels(d, disks)))].join(", ")}</div>
+                  {simple
+                    ? <div className="text-muted text-[12px]">{[...new Set(v.devices.flatMap((d) => deviceLabels(d, disks)))].join(", ")}</div>
+                    : <div className="text-muted text-[12px]" title={v.devices.join(", ")}>{v.mountPoint} · {[...new Set(v.devices.flatMap((d) => deviceLabels(d, disks)))].join(", ")}</div>}
                 </div>
                 <div className="w-full max-w-sm sm:w-72">
                   <Progress value={pct(v.usage.used, v.usage.total)} />

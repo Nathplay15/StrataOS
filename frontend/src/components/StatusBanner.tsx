@@ -1,7 +1,9 @@
+import { useState } from "react";
 import { AlertTriangle, CheckCircle2, Rocket, XCircle } from "lucide-react";
 import type { HomeStatus, Overview, StatusItem } from "../lib/types";
 import { cx } from "../lib/format";
 import { srv, srvKey, tr, trn } from "../lib/i18n";
+import { splitSerials } from "../lib/serials";
 
 // "Is everything OK?" (api/status.go): one answer, the same words on the
 // Overview, in the desktop widget and in the bell — green "Everything is
@@ -9,8 +11,25 @@ import { srv, srvKey, tr, trn } from "../lib/i18n";
 // red when data is at risk now (a disk missing, a volume unavailable,
 // almost no space left).
 
-/** A status item in the reader's language. */
-export const itemText = (it: StatusItem) => (it.args?.length ? srvKey(it.key, it.args) : srv(it.key));
+/** A status item in the reader's language, with its serial numbers. */
+export const itemFullText = (it: StatusItem) => (it.args?.length ? srvKey(it.key, it.args) : srv(it.key));
+
+/** A status item in the reader's language, without disk serial numbers. */
+export const itemText = (it: StatusItem) => splitSerials(itemFullText(it)).text;
+
+/** A sentence whose disk serial numbers wait under "Details". */
+export function DetailedText({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  const { text: t, detail } = splitSerials(text);
+  if (!detail) return <>{text}</>;
+  return (
+    <>
+      {t}{" "}
+      <button type="button" className="text-[11.5px] text-muted underline underline-offset-2 hover:text-accent" aria-expanded={open} onClick={(e) => { e.stopPropagation(); setOpen(!open); }}>{tr("Details")}</button>
+      {open && <span className="mono mt-0.5 block text-[11.5px] text-muted">{detail}</span>}
+    </>
+  );
+}
 
 export type Summary = { tone: "ok" | "warn" | "danger" | "setup"; title: string; cause: string };
 
@@ -55,7 +74,7 @@ export function StatusBanner({ ov, onOpen, extra }: { ov: Overview; onOpen: (pat
           {st.items.map((it, i) => (
             <li key={`${it.key}-${i}`} className={cx("flex flex-wrap items-center gap-2 text-[13px]", it.known && "opacity-75")}>
               {it.level === "error" ? <XCircle size={15} className="shrink-0 text-danger" /> : <AlertTriangle size={15} className="shrink-0 text-warn" />}
-              <span className="min-w-0 flex-1">{itemText(it)}</span>
+              <span className="min-w-0 flex-1"><DetailedText text={itemFullText(it)} /></span>
               {extra?.(it)}
               {it.action && <button type="button" onClick={() => onOpen(it.action!)} className="shrink-0 rounded-lg border border-current/40 px-2.5 py-0.5 text-[12.5px] font-medium text-accent hover:bg-panel-2">{tr("See")}</button>}
             </li>

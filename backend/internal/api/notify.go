@@ -298,6 +298,13 @@ func storageAlerts(raids []storage.RaidArray, pools []storage.ZPool, vols []volu
 
 var digitsRe = regexp.MustCompile(`[0-9]+`)
 
+// diskAlertName names a disk in an alert by its model (what is printed on
+// it); its serial number follows as "(S/N …)", which the interface shows
+// under Details. The /dev path only when the disk has no model.
+func diskAlertName(model, path string) string {
+	return firstNonEmpty(strings.TrimSpace(model), path)
+}
+
 // weakDiskKey identifies the warnings of a disk by their kind, not their
 // counts: a growing sector count or a temperature that moves is not new.
 // The disk is named by its serial number when it has one: its /dev path may
@@ -358,9 +365,9 @@ func (s *Server) healthWatcher() {
 			s.recordSmart(d, info) // h_health.go: history and trend alerts
 			var mine []alert
 			if info.Passed != nil && !*info.Passed {
-				mine = append(mine, alert{Level: "error", Message: fmt.Sprintf("Disk %s (%s %s) fails its SMART health check: replace it", d.Path, d.Model, d.Serial), Key: failingDiskKey(d.Path, d.Serial), Subject: "Failing disk", Replace: &storage.ReplaceSel{Disk: d.Path}})
+				mine = append(mine, alert{Level: "error", Message: fmt.Sprintf("Disk %s (S/N %s) fails its SMART health check: replace it", diskAlertName(d.Model, d.Path), firstNonEmpty(d.Serial, "?")), Key: failingDiskKey(d.Path, d.Serial), Subject: "Failing disk", Replace: &storage.ReplaceSel{Disk: d.Path}})
 			} else if len(info.Warnings) > 0 {
-				msg := fmt.Sprintf("Disk %s (%s %s) is getting weak: %s. Check your backups and plan its replacement", d.Path, d.Model, d.Serial, strings.Join(info.Warnings, ", "))
+				msg := fmt.Sprintf("Disk %s (S/N %s) is getting weak: %s. Check your backups and plan its replacement", diskAlertName(d.Model, d.Path), firstNonEmpty(d.Serial, "?"), strings.Join(info.Warnings, ", "))
 				mine = append(mine, alert{Level: "warning", Message: msg, Key: weakDiskKey(d.Path, d.Serial, info.Warnings), Subject: "Disk weakening", Replace: &storage.ReplaceSel{Disk: d.Path}})
 			}
 			lastWeak[id] = mine

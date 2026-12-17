@@ -14,6 +14,7 @@ import { missingDiskNames } from "./Volumes";
 import { useIntent } from "../../lib/intent";
 import { SystemDiskCard, useSysDisk } from "./SystemDisk";
 import { SystemSpaceCard } from "../system/SystemSpace";
+import { simpleMode, useUILevel } from "../../lib/uilevel";
 
 // Disks that belong to a redundancy group: the replacement wizard applies
 // (to a system disk only when the system is mirrored).
@@ -124,11 +125,13 @@ export default function Disks() {
   const [replace, setReplace] = useState<ReplaceSel | null>(null);
   const [replaceId, setReplaceId] = useState<string | null>(null);
   const mirrored = !!useSysDisk().data?.layout.mirrored;
+  // Simple mode: disks by model and serial number; /dev names and partitions under "Details".
+  const simple = simpleMode(useUILevel());
   useIntent("disks", (i) => setReplace(i.replace));
 
   const doWipe = async (d: Disk) => {
     const ok = await confirm({
-      title: tr("Wipe {0}?", d.path),
+      title: tr("Wipe {0}?", simple ? d.model || d.name : d.path),
       text: <>{tr("All data, partitions and signatures (RAID, LVM, ZFS…) on the disk")}{" "}<b>{d.model}</b> ({bytes(d.size)}{tr(") will be")}{" "}<b>{tr("permanently")}</b> {" "}{tr("destroyed.")}</>,
       danger: true, confirm: tr("Wipe"), typeToConfirm: d.name,
     });
@@ -159,7 +162,7 @@ export default function Disks() {
                     <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent"><HardDrive size={20} /></div>
                     <div className="min-w-0 flex-1">
                       <div className="truncate font-semibold">{d.model || d.name}</div>
-                      <div className="truncate text-muted text-[12px]">{d.path} · {d.serial || tr("no serial number")}</div>
+                      <div className="truncate text-muted text-[12px]">{simple ? tr("Serial number: {0}", d.serial || "—") : `${d.path} · ${d.serial || tr("no serial number")}`}</div>
                     </div>
                     <div className="text-right text-[15px] font-semibold">{bytes(d.size)}</div>
                   </div>
@@ -196,16 +199,25 @@ export default function Disks() {
                     return w && <WearLine w={w} />;
                   })()}
                   {inUse && <div className="mt-3 text-[12px] text-muted">{tr("In use — wipe and burn-in test unavailable. {0}", inUse)}</div>}
-                  {d.children && d.children.length > 0 && (
-                    <div className="mt-3 space-y-1 border-t border-line pt-3">
-                      {d.children.map((c) => (
-                        <div key={c.path} className="flex justify-between gap-2 text-[12px]">
-                          <span className="mono truncate">{c.name}</span>
-                          <span className="truncate text-muted">{[c.fsType, c.label, c.mountpoints.join(", ")].filter(Boolean).join(" · ")} · {bytes(c.size)}</span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                  {(() => {
+                    const parts = d.children && d.children.length > 0 && (
+                      <div className="space-y-1">
+                        {d.children.map((c) => (
+                          <div key={c.path} className="flex justify-between gap-2 text-[12px]">
+                            <span className="mono truncate">{c.name}</span>
+                            <span className="truncate text-muted">{[c.fsType, c.label, c.mountpoints.join(", ")].filter(Boolean).join(" · ")} · {bytes(c.size)}</span>
+                          </div>
+                        ))}
+                      </div>
+                    );
+                    if (!simple) return parts && <div className="mt-3 border-t border-line pt-3">{parts}</div>;
+                    return (
+                      <details className="mt-3 border-t border-line pt-2 text-[12px]" data-disk-details>
+                        <summary className="cursor-pointer select-none text-muted">{tr("Details")}</summary>
+                        <div className="mt-1.5 space-y-1"><div className="mono text-muted">{d.path}</div>{parts}</div>
+                      </details>
+                    );
+                  })()}
                 </div>
                 <div className="flex justify-end gap-2 border-t border-line bg-panel-2/50 px-4 py-2.5">
                   {!d.dataOf && <Button size="sm" variant="ghost" icon={<Activity size={14} />} onClick={() => setSmart(d)}>SMART</Button>}
