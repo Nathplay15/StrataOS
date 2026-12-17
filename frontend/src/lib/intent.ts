@@ -9,6 +9,8 @@ export type Intent =
   | { page: "vms"; kind: "vm" | "lxc"; name: string }
   | { page: "docker"; name: string }
   | { page: "users"; name: string }
+  // A place of Help: "autre-nas" (names of other NAS systems) or "section-N" (a chapter of the guide).
+  | { page: "help"; anchor: string }
   // Opens the disk replacement wizard (Storage → Disks) on a disk or a degraded array.
   | { page: "disks"; replace: { disk?: string; group?: string; member?: string } };
 

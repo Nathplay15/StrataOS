@@ -9,7 +9,8 @@ import { cx } from "../lib/format";
 import { english, tr } from "../lib/i18n";
 import { rank, type Searchable } from "../lib/searchRank";
 import { openAccountDialog, postIntent, revealElement, type AccountDialog } from "../lib/intent";
-import { AppIcon, appsFor } from "../desktop/apps";
+import { AppIcon, appForPath, appsFor, hiddenBySimpleMode } from "../desktop/apps";
+import { otherNames } from "../lib/otherNas";
 import { useUILevel } from "../lib/uilevel";
 
 // Global search (top bar, Ctrl+K / ⌘K, "/"): pages and settings are matched
@@ -30,6 +31,8 @@ interface ContentHit {
 
 interface Hit extends Searchable {
   key: string;
+  /** Shown instead of the first name (the names still find it). */
+  title?: string;
   icon: ReactNode;
   sub?: string;
   run: () => void;
@@ -46,12 +49,13 @@ const GROUPS: { id: Group; label: string; max: number }[] = [
   { id: "users", label: tr("Users"), max: 5 },
 ];
 
-/** Extra words finding an app or a Control Panel section (English, and translated). */
+/** Extra words finding an app or a Control Panel section (English, and translated).
+ *  The names of other NAS systems are in lib/otherNas.ts. */
 const KEYWORDS: Record<string, string> = {
   overview: tr("dashboard home status"),
-  files: tr("explorer documents upload download folder file station"),
-  photos: tr("pictures images albums gallery synology photos photo station moments"),
-  media: tr("video music movies streaming video station audio station dlna tv hdmi jellyfin plex"),
+  files: tr("explorer documents upload download folder"),
+  photos: tr("pictures images albums gallery"),
+  media: tr("video music movies streaming dlna tv hdmi jellyfin plex"),
   links: tr("share link public"),
   myvpn: tr("wireguard phone"),
   storage: tr("disk volume pool raid"),
@@ -66,7 +70,7 @@ const KEYWORDS: Record<string, string> = {
   antivirus: tr("clamav virus scan"),
   guard: tr("firewall ban block ip"),
   network: tr("ip dhcp dns bridge bond vlan hostname interface"),
-  remote: tr("internet tunnel vpn ddns quickconnect myqnapcloud ugreenlink"),
+  remote: tr("internet tunnel vpn ddns"),
   ha: tr("failover replication cluster"),
   ups: tr("battery power outage nut"),
   energy: tr("sleep schedule wake power"),
@@ -74,24 +78,21 @@ const KEYWORDS: Record<string, string> = {
   services: tr("daemon systemd ssh"),
   updates: tr("upgrade apt version"),
   settings: tr("smtp email notifications time certificate"),
-  backup: tr("rsync restic snapshot restore hyper backup hybrid backup"),
-  migration: tr("synology qnap ugreen truenas dsm qts ugos import copy transfer old nas"),
+  backup: tr("rsync restic snapshot restore"),
+  migration: tr("truenas import copy transfer old nas"),
   cloudsync: tr("s3 google drive dropbox rclone"),
-  appcenter: tr("install apps store package center"),
-  docker: tr("compose container image container manager"),
-  containers: tr("docker compose container manager"),
-  vms: tr("kvm qemu lxc virtual machine virtualization station"),
-  surveillance: tr("camera nvr cctv surveillance station qvr"),
+  appcenter: tr("install apps store"),
+  docker: tr("compose container image"),
+  containers: tr("docker compose"),
+  vms: tr("kvm qemu lxc virtual machine"),
+  surveillance: tr("camera nvr cctv"),
+  downloads: tr("torrent magnet aria2"),
   monitor: tr("cpu memory processes performance"),
   logs: tr("events journal audit"),
   terminal: tr("shell console ssh command"),
   fleet: tr("multiple nas"),
-  help: tr("guide documentation faq synology qnap ugreen"),
+  help: tr("guide documentation faq"),
 };
-
-/** Other names an app is known by: the old NAS a beginner is coming from
- *  finds Migration first, before the apps that merely mention it. */
-const ALIASES: Record<string, string[]> = { migration: ["Synology", "QNAP", "UGREEN"] };
 
 const words = (id: string) => (KEYWORDS[id] ? [...KEYWORDS[id].split(" "), ...english(KEYWORDS[id]).split(" ")] : []);
 const both = (label: string) => [label, english(label)];
@@ -176,11 +177,28 @@ function SearchPalette({ me, openPage, onClose, desktop }: { me: Me; openPage: (
     const out: (Hit & { group: Group })[] = [];
     for (const a of appsFor(ui, admin)) {
       const path = a.path ?? a.sections?.[0]?.path ?? "/";
-      out.push({ group: "apps", key: "app-" + a.id, labels: [...both(a.title), ...(ALIASES[a.id] ?? [])], keywords: words(a.id), icon: <AppIcon app={a} size={26} />, run: done(() => openPage(path)) });
+      out.push({ group: "apps", key: "app-" + a.id, labels: both(a.title), keywords: words(a.id), icon: <AppIcon app={a} size={26} />, run: done(() => openPage(path)) });
       for (const s of a.sections ?? []) {
         out.push({ group: "apps", key: "sec-" + s.id, labels: both(s.label), keywords: words(s.id), sub: a.title, icon: <AppIcon app={a} size={26} />, run: done(() => openPage(s.path)) });
       }
     }
+    // The names of other NAS systems ("Hyper Backup") and plain questions
+    // ("free space"): the page here, with the name it has here. A page hidden
+    // by simple mode is still offered, marked, and opens with its banner.
+    const en = otherNames();
+    otherNames(tr).forEach((n, i) => {
+      const [path, anchor] = n.target.split("#");
+      const hit = appForPath(path);
+      if (!hit || (hit.app.admin && !admin)) return;
+      const hidden = hiddenBySimpleMode(ui, hit.app, hit.section);
+      const what = !n.brand ? n.label : n.name === n.brand ? "" : tr("{0} on {1} is {2} here", n.name, n.brand, n.label);
+      out.push({
+        group: "apps", key: "other-" + i, title: n.brand ? n.label : n.name,
+        labels: [...new Set([n.name, en[i].name, ...(n.aka ?? []), ...(en[i].aka ?? [])])], keywords: n.brand ? [n.brand] : [],
+        sub: [what, n.note, hidden && tr("advanced feature")].filter(Boolean).join(" · "), icon: <AppIcon app={hit.app} size={26} />,
+        run: done(() => { openPage(path); if (anchor) postIntent({ page: "help", anchor }); }),
+      });
+    });
     const setting = (id: string, label: string, kw: string, icon: ReactNode = <Settings size={18} />) => {
       if (admin) out.push({ group: "settings", key: id, labels: both(label), keywords: [...kw.split(" "), ...english(kw).split(" ")], sub: tr("Control Panel → Settings"), icon, run: done(() => { openPage("/system/settings"); revealElement(id); }) });
     };
@@ -345,8 +363,8 @@ function SearchPalette({ me, openPage, onClose, desktop }: { me: Me; openPage: (
                   >
                     <span className="flex w-[26px] shrink-0 justify-center text-muted">{h.icon}</span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13.5px]">{h.labels[0]}</span>
-                      {h.sub && <span className="block truncate text-muted text-[11.5px]">{h.sub}</span>}
+                      <span className="block truncate text-[13.5px]">{h.title ?? h.labels[0]}</span>
+                      {h.sub && <span className={cx("block text-muted text-[11.5px]", !h.key.startsWith("other-") && "truncate")}>{h.sub}</span>}
                     </span>
                   </button>
                 );

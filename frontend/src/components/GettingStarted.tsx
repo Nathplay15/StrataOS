@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { api, errorDetail } from "../lib/api";
 import { cx } from "../lib/format";
 import { tr } from "../lib/i18n";
-import { openAccountDialog, revealElement } from "../lib/intent";
+import { openAccountDialog, postIntent, revealElement } from "../lib/intent";
 import type { Me } from "../lib/types";
 import { AppLink } from "./AppLink";
 import { Button, Progress, useUI } from "./ui";
@@ -94,10 +94,13 @@ export function GettingStartedCard({ onStorage }: { onStorage?: () => void }) {
       <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-line px-4 py-3">
         <FolderInput size={17} className="shrink-0 text-accent" />
         <div className="min-w-[12rem] flex-1">
-          <div className="text-[13.5px] font-medium">{tr("Coming from Synology, QNAP or UGREEN?")}</div>
+          <div className="text-[13.5px] font-medium">{tr("Coming from Synology, QNAP, UGREEN or TerraMaster?")}</div>
           <div className="mt-0.5 text-muted text-[12.5px]">{tr("Copy the files of your old NAS (SMB, NFS or rsync) into a shared folder here, at your pace. Nothing is deleted on the old NAS unless you ask for it.")}</div>
         </div>
-        <div className="ml-auto"><AppLink to="/migration" className="btn inline-flex items-center rounded-[9px] border border-line bg-panel px-3 py-1.5 text-[12.5px] font-medium hover:border-accent/50">{tr("Open Migration")}</AppLink></div>
+        <div className="ml-auto flex flex-wrap gap-2">
+          <span onClick={() => postIntent({ page: "help", anchor: "autre-nas" })}><AppLink to="/help#autre-nas" className="btn inline-flex items-center rounded-[9px] border border-line bg-panel px-3 py-1.5 text-[12.5px] font-medium hover:border-accent/50">{tr("Where are my apps?")}</AppLink></span>
+          <AppLink to="/migration" className="btn inline-flex items-center rounded-[9px] border border-line bg-panel px-3 py-1.5 text-[12.5px] font-medium hover:border-accent/50">{tr("Open Migration")}</AppLink>
+        </div>
       </div>
     </section>
   );

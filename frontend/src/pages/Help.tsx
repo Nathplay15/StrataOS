@@ -1,9 +1,12 @@
-import { Fragment, useMemo, type ReactNode } from "react";
-import { LifeBuoy } from "lucide-react";
+import { Fragment, useEffect, useMemo, type ReactNode } from "react";
+import { ArrowRight, LifeBuoy } from "lucide-react";
 import guideEn from "../../../docs/GUIDE.md?raw";
 import guideFr from "../../../docs/GUIDE.fr.md?raw";
 import { Card, PageHeader } from "../components/ui";
 import { lang, tr } from "../lib/i18n";
+import { BRANDS, namesOf } from "../lib/otherNas";
+import { useIntent } from "../lib/intent";
+import { AppLink } from "../components/AppLink";
 
 // The guide exists in English and French.
 const guide = lang === "fr" ? guideFr : guideEn;
@@ -56,11 +59,48 @@ function Markdown({ src }: { src: string }) {
     if (line.startsWith("![")) continue; // screenshots: shown on GitHub and the website only
     if (line.startsWith("#### ")) blocks.push(<h4 key={blocks.length} className="mt-3 text-[13.5px] font-semibold">{inline(line.slice(5))}</h4>);
     else if (line.startsWith("### ")) blocks.push(<h3 key={blocks.length} id={slug(line.slice(4))} className="mt-4 scroll-mt-4 text-[14.5px] font-semibold">{inline(line.slice(4))}</h3>);
-    else if (line.startsWith("## ")) blocks.push(<h2 key={blocks.length} id={slug(line.slice(3))} className="mt-6 scroll-mt-4 text-[16px] font-semibold">{inline(line.slice(3))}</h2>);
+    else if (line.startsWith("## ")) blocks.push(<h2 key={blocks.length} id={slug(line.slice(3))} data-chapter={/^(\d+)\./.exec(line.slice(3))?.[1]} className="mt-6 scroll-mt-4 text-[16px] font-semibold">{inline(line.slice(3))}</h2>);
     else blocks.push(<p key={blocks.length}>{inline(line)}</p>);
   }
   flush();
   return <div className="space-y-3 text-[13.5px] leading-relaxed">{blocks.map((b, i) => <Fragment key={i}>{b}</Fragment>)}</div>;
+}
+
+/** "Coming from Synology, QNAP, UGREEN or TerraMaster": the names over
+ *  there and the page here, from the table of the global search. */
+function OtherNas() {
+  return (
+    <Card id="autre-nas" className="mb-5 scroll-mt-4" title={tr("Coming from Synology, QNAP, UGREEN or TerraMaster")}>
+      <p className="mb-3 text-muted text-[12.5px]">{tr("The names you know and where the same thing is here. The search (Ctrl K) knows them too.")}</p>
+      <div className="grid gap-5 lg:grid-cols-2">
+        {BRANDS.map((b) => (
+          <div key={b}>
+            <h3 className="mb-1.5 text-[13.5px] font-semibold">{b}</h3>
+            <table className="w-full text-[12.5px]">
+              <thead><tr className="text-left text-muted"><th className="py-1 pr-2 font-medium">{tr("Name on {0}", b)}</th><th className="py-1 pr-2 font-medium">{tr("Here")}</th><th className="py-1 font-medium">{tr("Good to know")}</th></tr></thead>
+              <tbody>
+                {namesOf(b, tr).map((n) => (
+                  <tr key={n.name} className="border-t border-line align-top">
+                    <td className="py-1.5 pr-2 font-medium">{n.name}</td>
+                    <td className="py-1.5 pr-2"><AppLink to={n.target.split("#")[0]} className="inline-flex items-center gap-1 text-accent hover:underline"><ArrowRight size={12} />{n.label}</AppLink></td>
+                    <td className="py-1.5 text-muted">{n.note ?? ""}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
+/** Scrolls to an anchor of Help: "autre-nas", or "section-N" (chapter N of the guide). */
+function jumpTo(anchor: string) {
+  const id = anchor.startsWith("section-") ? document.querySelector<HTMLElement>(`[data-chapter="${anchor.slice(8)}"]`)?.id : anchor;
+  const el = id ? document.getElementById(id) : null;
+  el?.scrollIntoView({ behavior: "smooth", block: "start" });
+  return !!el;
 }
 
 export default function Help() {
@@ -70,16 +110,22 @@ export default function Help() {
     .filter((l) => l.startsWith("## "))
     .map((l) => l.slice(3).trim()), []);
   const jump = (title: string) => document.getElementById(slug(title))?.scrollIntoView({ behavior: "smooth", block: "start" });
+  // Opened on a place: /help#autre-nas, or from the search.
+  const go = (anchor: string) => { let n = 0; const t = setInterval(() => { if (jumpTo(anchor) || ++n > 20) clearInterval(t); }, 100); };
+  useEffect(() => { if (location.hash.length > 1) go(location.hash.slice(1)); }, []);
+  useIntent("help", (i) => go(i.anchor));
   return (
     <div>
       <PageHeader title={tr("Help")} subtitle={tr("StrataOS user guide")} icon={<LifeBuoy size={20} />} />
       <Card title={tr("Contents of the guide")} className="mb-5">
         <ol className="grid gap-x-6 gap-y-1.5 sm:grid-cols-2">
+          <li><button type="button" onClick={() => jumpTo("autre-nas")} className="text-left text-[13px] text-accent hover:underline">{tr("Coming from Synology, QNAP, UGREEN or TerraMaster")}</button></li>
           {toc.map((title) => (
             <li key={title}><button type="button" onClick={() => jump(title)} className="text-left text-[13px] text-accent hover:underline">{title}</button></li>
           ))}
         </ol>
       </Card>
+      <OtherNas />
       <Card><div className="mx-auto max-w-3xl"><Markdown src={guide} /></div></Card>
     </div>
   );
