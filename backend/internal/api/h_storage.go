@@ -401,8 +401,10 @@ func (s *Server) storageRoutes() {
 		if fstype == "btrfs" {
 			defer forgetBtrfsList()
 		}
+		onUSB := usbOf(blockOrNil()).isUSB(store.Volume{Devices: []string{req.Device}})
 		return nil, s.store.Update(func(st *store.State) error {
-			st.Volumes = append(st.Volumes, &store.Volume{ID: shortID(), Name: req.Name, Devices: []string{req.Device}, FSType: fstype, UUID: uuid, MountPoint: mp, CreatedAt: time.Now()})
+			v := &store.Volume{ID: shortID(), Name: req.Name, Devices: []string{req.Device}, FSType: fstype, UUID: uuid, MountPoint: mp, CreatedAt: time.Now(), USB: onUSB}
+			st.Volumes = append(st.Volumes, v)
 			return nil
 		})
 	})

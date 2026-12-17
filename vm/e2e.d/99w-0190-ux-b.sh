@@ -38,6 +38,7 @@ C0=$(c GET /api/system/overview | py "print(d['status']['protection']['copies'])
 for _ in $(seq 1 20); do vm "mountpoint -q /srv/strata/e2eusbb" || break; sleep 2; done
 check "volume of the unplugged disk not mounted" "$(vm "mountpoint -q /srv/strata/e2eusbb && echo mounted || echo gone")" "gone"
 check "unplugged: not counted, with the reason" "$(c GET /api/system/overview | py "p=d['status']['protection']; print(p['copies'] == $C0 - 1, [(x['name'], x['why']) for x in p.get('notCounting') or [] if x['name']=='e2e-ux-usb'])")" "True [('e2e-ux-usb', 'disk not connected')]"
+check "an unplugged backup disk is not a volume gone" "$(c GET /api/system/overview | py "print([i['key'] for i in d['status']['items'] if 'e2eusbb' in i['key']], [v.get('usb') for v in d['volumes'] if v['name']=='e2eusbb'])")" "[] [True]"
 check "the 3-2-1 rule is not met with it" "$(c GET /api/system/overview | py "print(d['status']['protection'].get('ruleMet'))")" "False"
 check "status says its disk is not connected" "$(c GET /api/system/overview | py "print([i['key'] for i in d['status']['items'] if i.get('args')==['e2e-ux-usb']])")" "['The disk of the backup “{0}” is not connected']"
 c DELETE "/api/backups/$UB" >/dev/null

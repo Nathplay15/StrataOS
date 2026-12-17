@@ -151,7 +151,11 @@ type Volume struct {
 	// then (data written meanwhile has one copy); cleared once the second
 	// copy is restored (api/btrfs_resync.go).
 	DegradedSince time.Time `json:"degradedSince,omitzero"`
-	CreatedAt     time.Time `json:"createdAt"`
+	// USB: seen on a USB disk (a backup disk). Remembered, so that once the
+	// disk is unplugged its volume stays a backup disk that is away, not a
+	// data volume gone (api/usb_volumes.go).
+	USB       bool      `json:"usb,omitempty"`
+	CreatedAt time.Time `json:"createdAt"`
 }
 
 // VolumeMember is a device of a Btrfs volume as last seen.

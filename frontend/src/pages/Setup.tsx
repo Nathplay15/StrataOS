@@ -249,7 +249,7 @@ export function Setup({ hostname, onDone, resume, account }: { hostname: string;
                     {languages.map((l) => <Button key={l.id} type="button" size="sm" variant={l.id === lang ? "primary" : "secondary"} onClick={() => l.id !== lang && setLang(l.id)}>{l.name}</Button>)}
                   </div>
                 </Field>
-                <div className="flex items-start gap-2 rounded-xl bg-panel-2 px-4 py-3 text-[12.5px]"><FolderInput size={16} className="mt-0.5 shrink-0 text-accent" /><span><b>{tr("Coming from Synology, QNAP or UGREEN?")}</b> {tr("Copy the files of your old NAS (SMB, NFS or rsync) into a shared folder here, at your pace. Nothing is deleted on the old NAS unless you ask for it.")}</span></div>
+                <div className="flex items-start gap-2 rounded-xl bg-panel-2 px-4 py-3 text-[12.5px]"><FolderInput size={16} className="mt-0.5 shrink-0 text-accent" /><span><b>{tr("Coming from Synology, QNAP, UGREEN or TerraMaster?")}</b> {tr("Copy the files of your old NAS (SMB, NFS or rsync) into a shared folder here, at your pace. Nothing is deleted on the old NAS unless you ask for it.")}</span></div>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field label={tr("NAS name")} hint={tr("Visible on the network (SMB, mDNS)")}><Input value={f.hostname} onChange={set("hostname")} /></Field>
                   <Field label={tr("Time zone")}>
@@ -373,7 +373,7 @@ export function Setup({ hostname, onDone, resume, account }: { hostname: string;
                 <p className="mb-3 text-muted text-[12.5px]">{tr("Both show the same things. You can change it later in Appearance (your account menu); it follows your account on every browser.")}</p>
                 <StyleChoice value={style} onChange={setStyle} />
               </div>
-              <div className="mt-4"><Notice>{tr("Coming from Synology, QNAP or UGREEN?")} {tr("Copy the files of your old NAS (SMB, NFS or rsync) into a shared folder here, at your pace. Nothing is deleted on the old NAS unless you ask for it.")}</Notice></div>
+              <div className="mt-4"><Notice>{tr("Coming from Synology, QNAP, UGREEN or TerraMaster?")} {tr("Copy the files of your old NAS (SMB, NFS or rsync) into a shared folder here, at your pace. Nothing is deleted on the old NAS unless you ask for it.")}</Notice></div>
               <div className="mt-4"><Notice>{tr("From a Windows PC, open \\\\{0} in File Explorer; on a Mac, Finder → Go → smb://{0}.", f.hostname)}</Notice></div>
               {httpsUrl && <div className="mt-4"><Notice>{tr("Recommended: open StrataOS over HTTPS, so your password and session stay encrypted on the network:")} <a className="mono font-medium text-accent underline" href={httpsUrl}>{httpsUrl}</a><span className="mt-1 block">{tr("The browser may warn about the self-signed certificate the first time: that is expected on your own network. Plain HTTP stays available on your local network — the choice is yours, in Settings → Security.")}</span></Notice></div>}
               {sysPlace !== "own" && <div className="mt-3"><Notice>{sysPlace === "mirror" ? tr("Next: mirror the system onto a second disk. The System disk page opens with the disks it can use.") : tr("Next: move the system onto the data disks. The System disk page opens with the disks it can use.")}</Notice></div>}

@@ -302,7 +302,7 @@ function DesktopIcon({ id, label, hint, cell, onOpen, onDragEnd, tabbable, onFoc
       }}
     >
       <div className="flex h-14 w-14 shrink-0 items-center justify-center transition group-hover:scale-105 group-active:scale-95">{children}</div>
-      <span className="mt-1.5 line-clamp-2 w-full break-words text-[12px] leading-[15px] text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.8)]">{label}</span>
+      <span className="mt-1.5 line-clamp-2 w-full break-words hyphens-auto text-[12px] leading-[15px] text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.8)]">{label}</span>
     </button>
   );
 }

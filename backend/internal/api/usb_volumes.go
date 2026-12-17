@@ -62,8 +62,33 @@ func usbOf(block []storage.BlockDevice) usbBlock {
 
 // isUSB says whether a volume lives on a USB disk.
 func (b usbBlock) isUSB(v store.Volume) bool {
+	if v.USB {
+		return true
+	}
 	if v.UUID != "" && b.uuids[v.UUID] {
 		return true
 	}
 	return len(v.Devices) > 0 && !slices.ContainsFunc(v.Devices, func(d string) bool { return !b.paths[d] })
+}
+
+// rememberUSB marks the volumes seen on a USB disk (store.Volume.USB): an
+// unplugged backup disk is then not taken for a data volume gone.
+func (s *Server) rememberUSB(ids []string) {
+	if len(ids) == 0 {
+		return
+	}
+	_ = s.store.Update(func(st *store.State) error {
+		for _, v := range st.Volumes {
+			if slices.Contains(ids, v.ID) {
+				v.USB = true
+			}
+		}
+		return nil
+	})
+}
+
+// blockOrNil: the block devices now (lsblk, not cached: a disk just plugged).
+func blockOrNil() []storage.BlockDevice {
+	b, _ := storage.ListBlock()
+	return b
 }

@@ -112,8 +112,13 @@ func (s *Server) volumeSummaries(raids []storage.RaidArray, pools []storage.ZPoo
 		}
 	})
 	usb := usbBlockDevices()
+	var seenUSB []string
+	defer func() { s.rememberUSB(seenUSB) }()
 	for _, v := range vols {
 		vs := volumeSummary{Name: v.Name, Kind: v.FSType, MountPoint: v.MountPoint, Health: "healthy", USB: usb.isUSB(v)}
+		if vs.USB && !v.USB {
+			seenUSB = append(seenUSB, v.ID)
+		}
 		if storage.IsMountpoint(v.MountPoint) {
 			vs.Usage, _ = storage.StatFS(v.MountPoint)
 		} else {
@@ -280,7 +285,7 @@ func storageAlerts(raids []storage.RaidArray, pools []storage.ZPool, vols []volu
 		}
 	}
 	for _, v := range vols {
-		if v.Health == "unmounted" {
+		if v.Health == "unmounted" && !v.USB { // a backup disk unplugged: see backupItems
 			out = append(out, alert{Level: "warning", Message: fmt.Sprintf("Volume %s is not mounted", v.Name)})
 		}
 		if v.Total > 0 && float64(v.Used)/float64(v.Total)*100 > float64(fullPct) {

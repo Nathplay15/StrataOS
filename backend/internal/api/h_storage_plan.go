@@ -81,8 +81,10 @@ func (s *Server) recordVolume(req storage.CreateFSReq, uuid, mp, managed string)
 		// includes the new volume, to record its disks right away.
 		defer forgetBtrfsList()
 	}
+	onUSB := usbOf(blockOrNil()).isUSB(store.Volume{Devices: req.Devices})
 	return s.store.Update(func(st *store.State) error {
-		st.Volumes = append(st.Volumes, &store.Volume{ID: shortID(), Name: req.Name, Devices: req.Devices, FSType: req.FSType, UUID: uuid, MountPoint: mp, Profile: profile, ManagedVG: managed, CreatedAt: time.Now()})
+		v := &store.Volume{ID: shortID(), Name: req.Name, Devices: req.Devices, FSType: req.FSType, UUID: uuid, MountPoint: mp, Profile: profile, ManagedVG: managed, CreatedAt: time.Now(), USB: onUSB}
+		st.Volumes = append(st.Volumes, v)
 		return nil
 	})
 }

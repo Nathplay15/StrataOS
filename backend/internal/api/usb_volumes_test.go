@@ -37,3 +37,14 @@ func TestBlankUSBDisk(t *testing.T) {
 		}
 	}
 }
+
+// A volume once seen on a USB disk stays a USB volume when the disk is gone.
+func TestIsUSBRemembered(t *testing.T) {
+	none := usbOf(nil)
+	if none.isUSB(store.Volume{Devices: []string{"/dev/sde1"}}) {
+		t.Fatal("unknown volume taken for USB")
+	}
+	if !none.isUSB(store.Volume{Devices: []string{"/dev/sde1"}, USB: true}) {
+		t.Fatal("remembered USB volume not USB")
+	}
+}
