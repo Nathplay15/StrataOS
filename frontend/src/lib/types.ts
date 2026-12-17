@@ -344,7 +344,7 @@ export interface HomeStatus {
   level: "ok" | "warning" | "error";
   items: StatusItem[];
   space: { free: number; total: number };
-  protection?: { copies: number; tasks: number; lastSuccess?: string };
+  protection?: { copies: number; tasks: number; lastSuccess?: string; ruleMet?: boolean; notCounting?: { name: string; why: string }[] };
   updates?: "uptodate" | "auto" | "available" | "restart" | "failed";
   remote?: string[];
 }

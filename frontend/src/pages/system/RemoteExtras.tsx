@@ -34,7 +34,7 @@ export function Tailscale() {
       <Card>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="text-[13px] text-muted">{tr("Tailscale connects your devices in a private network, without opening any port on the router. It is not installed.")}</div>
-          <Button variant="primary" icon={<Plug size={15} />} loading={install.isPending} onClick={() => install.mutate()}>{tr("Install")}</Button>
+          <Button variant="primary" icon={<Plug size={15} />} loading={install.isPending} onClick={() => install.mutate()}>{tr("Install Tailscale")}</Button>
         </div>
       </Card>
     );

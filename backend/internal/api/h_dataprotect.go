@@ -321,6 +321,17 @@ func lastOK(h []store.ScheduleRun) (time.Time, bool) {
 	return time.Time{}, failed
 }
 
+// localCopyPlace says whether a backup written on this NAS lives on a USB
+// disk, and whether that disk is there: a destination on a volume that is not
+// mounted (a USB backup disk unplugged) is a USB disk not present, so its copy
+// does not count until the disk is back.
+func localCopyPlace(dest string, mounted, onUSB func(string) bool) (usb, present bool) {
+	if vol := storage.VolumeMountpoint(storage.MountRoot, dest); vol != "" && !mounted(vol) {
+		return true, false
+	}
+	return onUSB(dest), true
+}
+
 // protectionCopies lists the backup tasks that copy this NAS's data.
 func (s *Server) protectionCopies(now time.Time) []protect.Copy {
 	var bks []store.BackupTask
@@ -359,11 +370,18 @@ func (s *Server) protectionCopies(now time.Time) []protect.Copy {
 			continue // pulls copy another NAS; a two-way sync copies deletions too
 		}
 		dest := b.DestType
-		usb := dest == "local" && b.Kind != "zfs" && storage.OnUSB(b.DestPath)
+		usb, present := false, true
+		if dest == "local" && b.Kind != "zfs" {
+			usb, present = localCopyPlace(b.DestPath, storage.IsMountpoint, storage.OnUSB)
+		}
 		c := protect.Copy{ID: "backup:" + b.ID, Name: b.Name, Kind: "backup"}
 		c.Media, c.Offsite = protect.MediaOf(dest, usb)
 		c.Offsite = c.Offsite || b.Offsite || dsOffsite[b.ID]
 		health(&c, b.Enabled, b.Cron, b.History)
+		if !present && b.Enabled {
+			// Its disk is unplugged: the copy is not here now.
+			c.Healthy, c.Why = false, "disk not connected"
+		}
 		out = append(out, c)
 	}
 	for _, t := range clouds {

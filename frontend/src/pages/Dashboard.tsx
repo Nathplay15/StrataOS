@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AppWindow, Box, Container, Cpu, Database, DatabaseBackup, FolderOpen, Globe, HardDrive, Images, Monitor, Package, RefreshCw, Share2, ShieldCheck, Sparkles, Thermometer } from "lucide-react";
 import { AppLink, useOpenPage } from "../components/AppLink";
@@ -17,6 +17,15 @@ import { shown, simpleMode, useUILevel } from "../lib/uilevel";
 import { StatusBanner } from "../components/StatusBanner";
 import { ConnectShare } from "../components/ConnectShare";
 import { GettingStartedCard, useStartList } from "../components/GettingStarted";
+
+const RemoteAssistant = lazy(() => import("./system/RemoteAssistant").then((m) => ({ default: m.RemoteAssistant })));
+
+/** Why a backup is left out of the copies, in plain words. */
+const notCountingWhy = (why: string) => ({
+  "last run failed": tr("its last run failed"),
+  "no recent success": tr("it has not worked for a while"),
+  "disk not connected": tr("its disk is not connected"),
+})[why] ?? srv(why);
 
 /** Opens the first-run wizard again where it stopped. */
 const resumeWizard = (onError: (e: Error) => void) => api.put<SetupState>("/api/setup/progress", { postponed: false })
@@ -306,14 +315,15 @@ function AppsCard({ me }: { me: Me }) {
 }
 
 /** One of the four cards: a title, the answer in words, a link. */
-function HomeCard({ icon, title, value, sub, tone = "ok", to, action, children }: { icon: React.ReactNode; title: string; value: React.ReactNode; sub?: React.ReactNode; tone?: "ok" | "warn" | "danger" | "muted"; to?: string; action?: string; children?: React.ReactNode }) {
+function HomeCard({ icon, title, value, sub, tone = "ok", to, action, onAction, children }: { icon: React.ReactNode; title: string; value: React.ReactNode; sub?: React.ReactNode; tone?: "ok" | "warn" | "danger" | "muted"; to?: string; action?: string; onAction?: () => void; children?: React.ReactNode }) {
   return (
     <div className="card flex flex-col gap-1.5 p-4">
       <div className="flex items-center gap-2 text-[12.5px] font-medium text-muted"><span className="text-accent">{icon}</span>{title}</div>
       <div className={cx("text-[15px] font-semibold", tone === "warn" ? "text-warn" : tone === "danger" ? "text-danger" : tone === "muted" ? "text-muted" : "")}>{value}</div>
       {sub && <div className="text-muted text-[12.5px]">{sub}</div>}
       {children}
-      {to && action && <AppLink to={to} className="mt-auto pt-1 text-[12.5px] text-accent">{action}</AppLink>}
+      {onAction && action ? <button type="button" onClick={onAction} className="mt-auto self-start pt-1 text-left text-[12.5px] text-accent hover:underline">{action}</button>
+        : to && action && <AppLink to={to} className="mt-auto pt-1 text-[12.5px] text-accent">{action}</AppLink>}
     </div>
   );
 }
@@ -325,6 +335,8 @@ function HomeCards({ ov }: { ov: Overview }) {
   const used = sp.total ? pct(sp.total - sp.free, sp.total) : 0;
   const p = st.protection;
   const remote = st.remote ?? [];
+  const [assistant, setAssistant] = useState(false);
+  const left = p?.notCounting ?? [];
   const updates: Record<string, [string, "ok" | "warn" | "danger" | "muted"]> = {
     uptodate: [tr("Up to date"), "ok"],
     auto: [tr("Installed automatically at night"), "ok"],
@@ -338,15 +350,21 @@ function HomeCards({ ov }: { ov: Overview }) {
       <HomeCard icon={<HardDrive size={16} />} title={tr("Space")} value={sp.total ? tr("{0} free of {1}", bytes(sp.free), bytes(sp.total)) : tr("No storage yet")} tone={!sp.total ? "muted" : used >= 95 ? "danger" : used >= 85 ? "warn" : "ok"} to="/storage/analyzer" action={tr("See what takes space")}>
         {sp.total > 0 && <Progress value={used} tone={used >= 95 ? "danger" : used >= 85 ? "warn" : "ok"} />}
       </HomeCard>
+      {/* A backup that failed or whose disk is unplugged is not a copy: the
+          card counts only the good ones and says which one does not count. */}
       <HomeCard icon={<DatabaseBackup size={16} />} title={tr("Protection")}
-        value={!p?.tasks ? tr("No backup yet") : tr("{0} of 3 copies", p.copies)}
+        value={!p?.tasks ? tr("No backup yet") : left.length ? trn(p.copies, "{0} good copy", "{0} good copies") : tr("{0} of 3 copies", p.copies)}
         sub={p?.lastSuccess ? tr("Last backup {0}", ago(p.lastSuccess)) : p?.tasks ? tr("No backup has worked yet") : tr("A copy on a USB disk, another NAS or the cloud")}
-        tone={!p?.tasks || !p.lastSuccess ? "warn" : p.copies >= 3 ? "ok" : "warn"} to="/backup" action={p?.tasks ? tr("Open Backup") : tr("Set up a backup")} />
+        tone={!p?.tasks || !p.lastSuccess || left.length ? "warn" : p.copies >= 3 ? "ok" : "warn"} to="/backup" action={p?.tasks ? tr("Open Backup") : tr("Set up a backup")}>
+        {left.map((c) => <div key={c.name} className="text-warn text-[12.5px]" data-not-counting>{tr("“{0}” does not count: {1}", c.name, notCountingWhy(c.why))}</div>)}
+      </HomeCard>
       <HomeCard icon={<RefreshCw size={16} />} title={tr("Updates")} value={uText} tone={uTone} to="/system/updates" action={tr("Open Updates")} />
       <HomeCard icon={<Globe size={16} />} title={tr("Access")} value={tr("On your local network")}
         sub={remote.length ? tr("From outside: {0}", remote.map((r) => (r === "domain" ? tr("your domain name") : r)).join(", ")) : tr("Not reachable from outside")}
-        to="/system/remote" action={remote.length ? tr("Open Remote access") : tr("Access my NAS from outside")} />
-    </div></div>
+        to="/system/remote" action={remote.length ? tr("Open Remote access") : tr("Access my NAS from outside")} onAction={remote.length ? undefined : () => setAssistant(true)} />
+    </div>
+    {assistant && <Suspense fallback={null}><RemoteAssistant open onClose={() => setAssistant(false)} /></Suspense>}
+    </div>
   );
 }
 

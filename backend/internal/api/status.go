@@ -61,6 +61,27 @@ type statusProtection struct {
 	Copies      int        `json:"copies"`
 	Tasks       int        `json:"tasks"`
 	LastSuccess *time.Time `json:"lastSuccess,omitempty"`
+	// RuleMet: 3 copies, on 2 kinds of media, 1 away from home.
+	RuleMet bool `json:"ruleMet"`
+	// NotCounting: the enabled backups left out of the count, and why
+	// ("last run failed", "no recent success", "disk not connected").
+	NotCounting []statusCopy `json:"notCounting,omitempty"`
+}
+
+type statusCopy struct {
+	Name string `json:"name"`
+	Why  string `json:"why"`
+}
+
+// protectionOf sums up the 3-2-1 assessment for the home card: the copies
+// that count, and the backups that do not, each with its reason.
+func protectionOf(r protect.Rule321) (copies int, met bool, out []statusCopy) {
+	for _, c := range r.List {
+		if !c.Healthy && c.Why != "" && c.Why != "disabled" {
+			out = append(out, statusCopy{Name: c.Name, Why: c.Why})
+		}
+	}
+	return r.Copies, r.OK, out
 }
 
 // backupItems: the enabled backups whose last run failed, and those whose
@@ -225,7 +246,7 @@ func (s *Server) homeStatus(alerts []alert, vols []volumeSummary, admin bool) ho
 		h.Protection.Tasks = tasks
 		h.Protection.Copies = 1
 		if tasks > 0 {
-			h.Protection.Copies = protect.Assess(s.protectionCopies(time.Now())).Copies
+			h.Protection.Copies, h.Protection.RuleMet, h.Protection.NotCounting = protectionOf(protect.Assess(s.protectionCopies(time.Now())))
 		}
 		state, item := updatesState(u, system.RebootRequired())
 		h.Updates = state

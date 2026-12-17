@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"strataos/internal/protect"
 	"strataos/internal/store"
 )
 
@@ -54,5 +55,35 @@ func TestHomeStatusParts(t *testing.T) {
 	}
 	if l := statusLevel(nil, []volumeSummary{{Name: "data", Health: "unmounted"}}); l != "error" {
 		t.Fatalf("unmounted: %s", l)
+	}
+}
+
+func TestProtectionOf(t *testing.T) {
+	r := protect.Assess([]protect.Copy{
+		{Name: "Documents → media", Media: protect.MediaNAS, Healthy: true},
+		{Name: "Photos → office NAS", Media: protect.MediaRemote, Offsite: true, Why: "last run failed"},
+		{Name: "USB", Media: protect.MediaUSB, Why: "disk not connected"},
+		{Name: "Old", Media: protect.MediaCloud, Why: "disabled"},
+	})
+	copies, met, out := protectionOf(r)
+	if copies != 2 || met {
+		t.Errorf("copies %d, met %v: a failed backup and an unplugged disk are not copies", copies, met)
+	}
+	if len(out) != 2 || out[0].Name != "Photos → office NAS" || out[0].Why != "last run failed" || out[1].Why != "disk not connected" {
+		t.Errorf("not counting: %+v", out)
+	}
+}
+
+func TestLocalCopyPlace(t *testing.T) {
+	mounted := func(m bool) func(string) bool { return func(string) bool { return m } }
+	usb := func(u bool) func(string) bool { return func(string) bool { return u } }
+	if u, p := localCopyPlace("/srv/strata/usb-sandisk/Backup", mounted(false), usb(false)); !u || p {
+		t.Errorf("unplugged disk: usb %v present %v", u, p)
+	}
+	if u, p := localCopyPlace("/srv/strata/usb-sandisk/Backup", mounted(true), usb(true)); !u || !p {
+		t.Errorf("plugged USB disk: usb %v present %v", u, p)
+	}
+	if u, p := localCopyPlace("/srv/strata/media/Backups", mounted(true), usb(false)); u || !p {
+		t.Errorf("NAS volume: usb %v present %v", u, p)
 	}
 }

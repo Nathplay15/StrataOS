@@ -1,13 +1,15 @@
 // Remote access assistant: what to reach from outside, the method that fits
 // (ranked by the NAS: api/h_remote_check.go, gate.Recommend), its setup with
 // the existing sections, then "Is it reachable from outside?".
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import QRCode from "qrcode";
 import { useQuery } from "@tanstack/react-query";
-import { Check, CircleAlert, CircleCheck, CircleX, Compass, Info, Play, RefreshCw, X } from "lucide-react";
+import { Check, CircleAlert, CircleCheck, CircleX, Compass, ExternalLink, Info, Play, RefreshCw, Smartphone, X } from "lucide-react";
 import { api } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
 import { cx } from "../../lib/format";
 import { revealElement } from "../../lib/intent";
+import { useOpenPage } from "../../components/AppLink";
 import { srv, tr } from "../../lib/i18n";
 import { Badge, Button, Card, ErrorBox, Field, Input, Modal, Notice, Spinner, Switch } from "../../components/ui";
 import { AppDomains, CloudflareTunnel, Tailscale } from "./RemoteExtras";
@@ -35,6 +37,45 @@ const methodText = (m: Method) => ({
   wireguard: tr("The NAS's own VPN server: no outside service, but a UDP port forwarded on the router and the WireGuard app on each device."),
   domain: tr("Your domain name points to your router, which forwards ports 80 and 443 to the NAS; certificates come from Let's Encrypt. No outside service in the way, but the NAS is directly exposed."),
 })[m];
+
+/** What a method means for a beginner, without network words (those are under "Why this method?"). */
+const methodPlain = (m: Method) => ({
+  tunnel: tr("Opens the NAS on the web through Cloudflare, for free. Needs a domain name of your own."),
+  tailscale: tr("Your phones and computers reach the NAS privately, from anywhere. Free, and nothing to change on your Internet box."),
+  wireguard: tr("The NAS's own private connection for your devices. One setting to change on your Internet box."),
+  domain: tr("Your own address on the Internet. Settings to change on your Internet box: for experienced users."),
+})[m];
+
+/** The apps to install on phones and computers for a method. */
+const appLinks = (m: Method): { label: string; href: string }[] => ({
+  tailscale: [{ label: tr("Tailscale app (phone, computer)"), href: "https://tailscale.com/download" }],
+  wireguard: [{ label: tr("WireGuard app (phone, computer)"), href: "https://www.wireguard.com/install/" }],
+  tunnel: [],
+  domain: [],
+})[m];
+
+/** The address to open from outside, as a QR code for the phone, and the apps to install. */
+function OnYourPhone({ method, facts }: { method: Method; facts: Facts }) {
+  const url = method === "tailscale"
+    ? (facts.tailscale.dnsName ? `http://${facts.tailscale.dnsName.replace(/\.$/, "")}:7070` : "")
+    : method === "wireguard" ? "" : facts.domains?.[0] ? `https://${facts.domains[0]}` : "";
+  const [qr, setQr] = useState("");
+  useEffect(() => { if (url) QRCode.toDataURL(url, { margin: 1, width: 200 }).then(setQr, () => setQr("")); }, [url]);
+  const apps = appLinks(method);
+  if (!url && !apps.length) return null;
+  return (
+    <div className="mt-4 flex flex-wrap items-start gap-4 rounded-xl border border-line p-3" id="remote-phone">
+      {qr && <img src={qr} alt="" className="h-[150px] w-[150px] rounded-lg bg-white p-1" />}
+      <div className="min-w-0 flex-1 space-y-2 text-[13px]">
+        <div className="flex items-center gap-2 font-medium"><Smartphone size={15} className="text-accent" />{tr("On your phone")}</div>
+        {url && <p>{tr("Scan this code with the phone's camera to open the NAS from outside:")} <span className="mono break-all">{url}</span></p>}
+        {method === "wireguard" && <p>{tr("In the WireGuard section, add a device: it shows a QR code to scan with the WireGuard app.")}</p>}
+        {apps.length > 0 && <p>{tr("Install first:")}</p>}
+        {apps.map((a) => <a key={a.href} href={a.href} target="_blank" rel="noreferrer noopener" className="flex items-center gap-1 text-accent hover:underline"><ExternalLink size={13} />{a.label}</a>)}
+      </div>
+    </div>
+  );
+}
 
 const noteText = (n: string) => ({
   "no-port": tr("No port to open on the router"),
@@ -127,6 +168,7 @@ export function ReachTest({ method, facts }: { method: Method; facts?: Facts }) 
 }
 
 function Setup({ method, facts, onClose }: { method: Method; facts: Facts; onClose: () => void }) {
+  const openPage = useOpenPage();
   if (method === "tailscale") return <Tailscale />;
   if (method === "tunnel") return <CloudflareTunnel />;
   if (method === "domain") return <AppDomains />;
@@ -139,7 +181,7 @@ function Setup({ method, facts, onClose }: { method: Method; facts: Facts; onClo
         <li>{tr("Add a device: scan its QR code with the WireGuard app on the phone.")}</li>
       </ol>
       {facts.nat === "cgnat" && <div className="mt-3"><Notice tone="warn">{natText("cgnat")}</Notice></div>}
-      <Button className="mt-3" onClick={() => { onClose(); revealElement("remote-wireguard"); }}>{tr("Go to the WireGuard section")}</Button>
+      <Button className="mt-3" onClick={() => { onClose(); openPage("/system/remote"); revealElement("remote-wireguard"); }}>{tr("Go to the WireGuard section")}</Button>
     </Card>
   );
 }
@@ -167,7 +209,8 @@ function Verify({ method, facts }: { method: Method; facts: Facts }) {
 /** The assistant, opened from the Remote access page. */
 export function RemoteAssistant({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [step, setStep] = useState(0);
-  const [picked, setPicked] = useState<Goal[]>([]);
+  // The most common wish is preselected: the assistant can go straight on.
+  const [picked, setPicked] = useState<Goal[]>(["files", "photos"]);
   const [method, setMethod] = useState<Method | null>(null);
   const [refresh, setRefresh] = useState(0);
   const advice = useQuery({
@@ -175,6 +218,12 @@ export function RemoteAssistant({ open, onClose }: { open: boolean; onClose: () 
     queryFn: () => api.get<Advice>(`/api/remote/assistant?goals=${picked.join(",")}${refresh ? "&refresh=1" : ""}`),
     enabled: open && step >= 1,
   });
+  // The recommended method is chosen in advance ("Set it up" works at once).
+  useEffect(() => {
+    if (step !== 1 || !advice.data) return;
+    const opts = advice.data.options;
+    if (!method || !opts.some((o) => o.method === method && o.suitable)) setMethod((opts.find((o) => o.recommended && o.suitable) ?? opts.find((o) => o.suitable))?.method ?? null);
+  }, [step, advice.data]);
   const close = () => { setStep(0); setMethod(null); onClose(); };
   const toggle = (g: Goal) => setPicked((p) => (p.includes(g) ? p.filter((x) => x !== g) : [...p, g]));
   const steps = [tr("Your needs"), tr("Recommendation"), tr("Setup"), tr("Test")];
@@ -206,31 +255,40 @@ export function RemoteAssistant({ open, onClose }: { open: boolean; onClose: () 
       )}
       {step === 1 && (advice.isLoading || !advice.data ? <><ErrorBox error={advice.error} /><Spinner label={tr("Looking at your network…")} /></> : (
         <div className="space-y-3">
-          <Notice tone={facts?.nat === "cgnat" ? "warn" : "info"}>
-            <div className="flex items-start justify-between gap-2">
-              <span>{natText(facts!.nat)}{facts?.publicIp ? ` ${tr("Public address")}: ${facts.publicIp}.` : ""}</span>
-              <button className="shrink-0 text-muted hover:text-accent" title={tr("Check again")} onClick={() => setRefresh((n) => n + 1)}><RefreshCw size={14} /></button>
-            </div>
-          </Notice>
           {advice.data.options.map((o) => (
-            <button key={o.method} disabled={!o.suitable} onClick={() => setMethod(o.method)}
+            <button key={o.method} disabled={!o.suitable} onClick={() => setMethod(o.method)} data-method={o.method}
               className={cx("w-full rounded-xl border p-3 text-left transition", method === o.method ? "border-accent bg-accent-soft" : "border-line", o.suitable ? "hover:border-accent" : "opacity-60")}>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-medium">{methodName(o.method)}</span>
                 {o.recommended && <Badge tone="accent">{tr("Recommended")}</Badge>}
                 {o.configured && <Badge tone="ok">{tr("Already set up")}</Badge>}
-                {!o.suitable && <Badge tone="danger">{tr("Not suitable")}</Badge>}
+                {!o.suitable && <Badge tone="danger">{tr("Not possible here")}</Badge>}
               </div>
-              <p className="mt-1 text-muted text-[12.5px]">{methodText(o.method)}</p>
+              <p className="mt-1 text-muted text-[12.5px]">{methodPlain(o.method)}</p>
               {o.missing.length > 0 && <p className="mt-1 flex items-center gap-1 text-warn text-[12.5px]"><X size={13} />{tr("Does not cover: {0}", o.missing.map((g) => goals().find((x) => x.id === g)?.label).join(", "))}</p>}
-              <div className="mt-2 flex flex-wrap gap-1">{o.notes.map((n) => <Badge key={n} tone={n.startsWith("cgnat") ? "warn" : "neutral"}>{noteText(n)}</Badge>)}</div>
             </button>
           ))}
+          <details className="rounded-xl border border-line px-3 py-2 text-[12.5px]">
+            <summary className="cursor-pointer select-none font-medium">{tr("Why this method?")}</summary>
+            <div className="mt-2 space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <span>{natText(facts!.nat)}{facts?.publicIp ? ` ${tr("Public address")}: ${facts.publicIp}.` : ""}</span>
+                <button className="shrink-0 text-muted hover:text-accent" title={tr("Check again")} onClick={() => setRefresh((n) => n + 1)}><RefreshCw size={14} /></button>
+              </div>
+              {advice.data.options.map((o) => (
+                <div key={o.method}>
+                  <div className="font-medium">{methodName(o.method)}</div>
+                  <p className="text-muted">{methodText(o.method)}</p>
+                  <div className="mt-1 flex flex-wrap gap-1">{o.notes.map((n) => <Badge key={n} tone={n.startsWith("cgnat") ? "warn" : "neutral"}>{noteText(n)}</Badge>)}</div>
+                </div>
+              ))}
+            </div>
+          </details>
           <p className="text-[12px] text-muted">{tr("Several methods can be combined, for example Tailscale for your own devices and Cloudflare Tunnel for share links.")}</p>
         </div>
       ))}
       {step === 2 && method && facts && <Setup method={method} facts={facts} onClose={close} />}
-      {step === 3 && method && (advice.isLoading || !facts ? <Spinner /> : <Verify method={method} facts={facts} />)}
+      {step === 3 && method && (advice.isLoading || !facts ? <Spinner /> : <><Verify method={method} facts={facts} /><OnYourPhone method={method} facts={facts} /></>)}
       {advice.error && step > 1 ? <div className="mt-3 text-danger text-[12.5px]">{srv(String(advice.error))}</div> : null}
     </Modal>
   );
