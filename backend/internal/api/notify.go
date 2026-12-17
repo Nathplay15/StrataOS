@@ -526,6 +526,14 @@ func (s *Server) sendNotificationEx(level, subject, msg string, media *notifMedi
 		return !quiet && channelAccepts(c, level)
 	}
 	var errs, sent []string
+	// The feed of the notification center (and the phones) first: a slow
+	// or unreachable webhook or mail server must not delay it.
+	if ok, err := s.mobileNotify(level, subject, msg, kind, use, ch.Mobile, media); ok { // mobile_push.go
+		sent = append(sent, "mobile")
+		if err != nil {
+			errs = append(errs, "mobile: "+err.Error())
+		}
+	}
 	if set.WebhookURL != "" && use(ch.Webhook) {
 		sent = append(sent, "webhook")
 		body, _ := json.Marshal(map[string]string{"title": subject, "message": msg, "host": host, "text": subject + ": " + msg, "content": subject + ": " + msg})
@@ -550,12 +558,6 @@ func (s *Server) sendNotificationEx(level, subject, msg string, media *notifMedi
 		sent = append(sent, "ntfy")
 		if err := sendNtfy(set.NtfyURL, set.NtfyToken, set.NtfyTLS, "["+host+"] "+subject, msg); err != nil {
 			errs = append(errs, "ntfy: "+tlsHint(set.NtfyURL, set.NtfyTLS, err).Error())
-		}
-	}
-	if ok, err := s.mobileNotify(level, subject, msg, kind, use, ch.Mobile, media); ok { // mobile_push.go
-		sent = append(sent, "mobile")
-		if err != nil {
-			errs = append(errs, "mobile: "+err.Error())
 		}
 	}
 	if set.SMTPHost != "" && set.NotifyEmail != "" && use(ch.Email) {

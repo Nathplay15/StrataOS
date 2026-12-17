@@ -279,7 +279,7 @@ export function RemoteAssistant({ open, onClose }: { open: boolean; onClose: () 
                 <div key={o.method}>
                   <div className="font-medium">{methodName(o.method)}</div>
                   <p className="text-muted">{methodText(o.method)}</p>
-                  <div className="mt-1 flex flex-wrap gap-1">{o.notes.map((n) => <Badge key={n} tone={n.startsWith("cgnat") ? "warn" : "neutral"}>{noteText(n)}</Badge>)}</div>
+                  <div className="mt-1 flex flex-wrap gap-1 *:max-w-full *:whitespace-normal!">{o.notes.map((n) => <Badge key={n} tone={n.startsWith("cgnat") ? "warn" : "neutral"}>{noteText(n)}</Badge>)}</div>
                 </div>
               ))}
             </div>

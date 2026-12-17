@@ -22,6 +22,12 @@ FB=$(c POST /api/backups -d '{"name":"e2e-ux-fail","kind":"rsync","sources":["/s
 check "unreachable backup fails" "$(job "$(c POST /api/backups/$FB/run)")" "failed"
 check "failure kept as one plain sentence" "$(c GET /api/backups | py "h=[b for b in d if b['id']=='$FB'][0]['history'][0]; print(h['message'], '|', 'rsync' in h['message'], '|', bool(h.get('detail')))")" "refused the connection: nothing answers on that port. Check the port and that the service runs there. | False | True"
 check "status counts the failed backup" "$(c GET /api/system/overview | py "s=d['status']; print(s['level'] != 'ok', [(i['key'], i.get('args'), i.get('action')) for i in s['items'] if i['area']=='backup' and i.get('args')==['e2e-ux-fail']])")" "True [('The backup “{0}” failed', ['e2e-ux-fail'], '/backup')]"
+# The notification is written by the NAS in the background after the job:
+# wait for it (a slow notification channel left by another section, on a
+# shard, delays it) rather than read the feed once.
+for _ in $(seq 1 30); do
+  [ "$(c GET /api/notifications | py "print(any(n.get('args') and n['args'][0]=='e2e-ux-fail' for n in d['items']))")" = True ] && break; sleep 1
+done
 check "notification keeps its key and arguments" "$(c GET /api/notifications | py "print([(n['messageKey'], n['args'][0]) for n in d['items'] if n.get('args') and n['args'][0]=='e2e-ux-fail'][:1])")" "[('The backup “{0}” failed: {1}', 'e2e-ux-fail')]"
 check "its English original kept too" "$(c GET /api/notifications | py "print([n['subjectEn'] for n in d['items'] if n.get('args') and n['args'][0]=='e2e-ux-fail'][:1])")" "['Backup failed']"
 c DELETE "/api/backups/$FB" >/dev/null
