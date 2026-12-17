@@ -55,6 +55,10 @@ type User struct {
 	Wallpaper string `json:"wallpaper,omitempty"`
 	// Accent colour of the interface, "#rrggbb"; "" = the default blue.
 	Accent string `json:"accent,omitempty"`
+	// UIMode: the style chosen at setup or in Appearance, "desktop" (windows,
+	// like DSM or QTS) or "classic" (simple pages, like an app); "" = by
+	// screen size. Kept per account so it follows the user between browsers.
+	UIMode string `json:"uiMode,omitempty"`
 	// Lang: language of the interface last used by the user (reported by the
 	// browser); the first administrator's sets the language of the messages
 	// sent by the NAS while Settings.NotifyLang is "" (lang.go).

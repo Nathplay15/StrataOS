@@ -10,6 +10,8 @@ import { useTheme } from "../components/Layout";
 import { lang, languages, setLang, tr } from "../lib/i18n";
 import { shareNameOK } from "../lib/shares";
 import { recommendedHttpsUrl } from "../lib/webAccess";
+import { StyleChoice, type Style } from "../components/StyleChoice";
+import { currentUIMode, defaultUIMode, setUIMode } from "../desktop/mode";
 
 // The default shared folders of a new NAS, named in the interface's
 // language ("Vidéos" in French). A translation the share name rule refuses
@@ -79,6 +81,8 @@ export function Setup({ hostname, onDone, resume, account }: { hostname: string;
   // restart, so they are offered once the NAS is set up (System disk card).
   const [sysPlace, setSysPlace] = useState<"own" | "mirror" | "datadisks">("own");
   const [sysNow, setSysNow] = useState<{ placement?: string; mirrored?: boolean } | null>(null);
+  // The style of the interface: desktop on a large screen, simple on a phone.
+  const [style, setStyle] = useState<Style>(() => { const m = currentUIMode(); return m === "auto" ? defaultUIMode() : m; });
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   const labels = [tr("Welcome"), tr("Administrator"), tr("Storage"), tr("Folders"), tr("Services"), tr("Completed")];
   // Opened over plain HTTP, the last step recommends the HTTPS address.
@@ -364,11 +368,17 @@ export function Setup({ hostname, onDone, resume, account }: { hostname: string;
                 <li className="flex items-center gap-2"><Check size={15} className="text-ok" />{tr("Automatic updates and address blocking")}</li>
                 {done.map((d) => <li key={d} className="flex items-center gap-2"><Check size={15} className="text-ok" />{d}</li>)}
               </ul>
+              <div className="mt-5 border-t border-line pt-4">
+                <div className="mb-1 text-[14px] font-semibold">{tr("Choose your style")}</div>
+                <p className="mb-3 text-muted text-[12.5px]">{tr("Both show the same things. You can change it later in Appearance (your account menu); it follows your account on every browser.")}</p>
+                <StyleChoice value={style} onChange={setStyle} />
+              </div>
               <div className="mt-4"><Notice>{tr("Coming from Synology, QNAP or UGREEN?")} {tr("Copy the files of your old NAS (SMB, NFS or rsync) into a shared folder here, at your pace. Nothing is deleted on the old NAS unless you ask for it.")}</Notice></div>
               <div className="mt-4"><Notice>{tr("From a Windows PC, open \\\\{0} in File Explorer; on a Mac, Finder → Go → smb://{0}.", f.hostname)}</Notice></div>
               {httpsUrl && <div className="mt-4"><Notice>{tr("Recommended: open StrataOS over HTTPS, so your password and session stay encrypted on the network:")} <a className="mono font-medium text-accent underline" href={httpsUrl}>{httpsUrl}</a><span className="mt-1 block">{tr("The browser may warn about the self-signed certificate the first time: that is expected on your own network. Plain HTTP stays available on your local network — the choice is yours, in Settings → Security.")}</span></Notice></div>}
               {sysPlace !== "own" && <div className="mt-3"><Notice>{sysPlace === "mirror" ? tr("Next: mirror the system onto a second disk. The System disk page opens with the disks it can use.") : tr("Next: move the system onto the data disks. The System disk page opens with the disks it can use.")}</Notice></div>}
               {nav(false, <Button variant="primary" icon={<ArrowRight size={15} />} onClick={() => {
+                setUIMode(style);
                 if (sysPlace !== "own") {
                   try { sessionStorage.setItem("strata-sysdisk-wizard", sysPlace); } catch { /* private mode */ }
                   window.history.replaceState(null, "", "/storage/disks");

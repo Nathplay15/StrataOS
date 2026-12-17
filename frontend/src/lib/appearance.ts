@@ -13,6 +13,8 @@ export interface DesktopPrefs {
   widgets: string[] | null;
   wallpaper: string;
   accent: string;
+  /** Style of the interface: "desktop", "classic" or "" (by screen size). */
+  uiMode?: string;
   /** Version of the uploaded wallpaper, absent when there is none. */
   customWallpaper?: number;
 }
@@ -20,8 +22,8 @@ export interface DesktopPrefs {
 const KEY = ["desktop-prefs"];
 const ACCENT_KEY = "strata-accent";
 
-export function usePrefs() {
-  return useQuery({ queryKey: KEY, queryFn: () => api.get<DesktopPrefs>("/api/me/desktop"), staleTime: Infinity });
+export function usePrefs(enabled = true) {
+  return useQuery({ queryKey: KEY, queryFn: () => api.get<DesktopPrefs>("/api/me/desktop"), staleTime: Infinity, enabled });
 }
 
 /** Saves some preferences (the others are left as they are on the NAS). */

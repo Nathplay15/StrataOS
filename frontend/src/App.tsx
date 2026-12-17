@@ -11,7 +11,7 @@ import { Login } from "./pages/Auth";
 import { Setup } from "./pages/Setup";
 import { Desktop } from "./desktop/Desktop";
 import { Splash } from "./components/Splash";
-import { useDesktopMode } from "./desktop/mode";
+import { useAccountUIMode, useDesktopMode } from "./desktop/mode";
 import { useUIStyleRoot } from "./lib/uistyle";
 import { lang, tr } from "./lib/i18n";
 
@@ -90,6 +90,8 @@ function Root() {
   const meQ = useQuery({ queryKey: ["me"], queryFn: () => api.get<Me>("/api/me"), retry: false, enabled: setup.data?.needed === false });
   const [me, setMe] = useState<Me | null>(null);
   const desktop = useDesktopMode();
+  // The style chosen for the account (setup, Appearance) follows it between browsers.
+  useAccountUIMode(!!me && !(me.role === "admin" && me.setup && !me.setup.done && !me.setup.postponed));
   // Glass or modern look everywhere but in the desktop mode.
   useUIStyleRoot(!desktop);
 

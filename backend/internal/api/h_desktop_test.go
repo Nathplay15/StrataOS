@@ -69,3 +69,16 @@ func TestValidAppearance(t *testing.T) {
 		}
 	}
 }
+
+func TestValidUIMode(t *testing.T) {
+	for _, m := range []string{"", "desktop", "classic"} {
+		if err := validUIMode(m); err != nil {
+			t.Errorf("%q: %v", m, err)
+		}
+	}
+	for _, m := range []string{"auto", "Desktop", "simple", "x"} {
+		if validUIMode(m) == nil {
+			t.Errorf("%q accepted", m)
+		}
+	}
+}

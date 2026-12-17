@@ -9,6 +9,8 @@ import { usePrefs, useSavePrefs } from "../lib/appearance";
 import { setReduceTransparency, setUIStyle, useUIStyle, type UIStyle } from "../lib/uistyle";
 import { WALLPAPERS, DEFAULT_WALLPAPER, legacyWallpaper, wallpaperCSS } from "../desktop/wallpapers";
 import { errorDetail } from "../lib/api";
+import { StyleChoice, type Style } from "./StyleChoice";
+import { currentUIMode, defaultUIMode, setUIMode } from "../desktop/mode";
 
 const MAX_UPLOAD = 5 << 20;
 
@@ -46,6 +48,18 @@ const STYLE_PREVIEW: Record<UIStyle, { bg: string; panel: string; edge: string; 
   modern: { bg: "#f2f4f8", panel: "#ffffff", edge: "#e3e7ef", bar: "#ffffff", blur: false },
 };
 
+/** Desktop or simple: the style chosen at setup, for the account. */
+function ChangeStyle() {
+  const [style, setStyle] = useState<Style>(() => { const m = currentUIMode(); return m === "auto" ? defaultUIMode() : m; });
+  return (
+    <section id="appearance-style">
+      <h3 className="mb-1 font-medium">{tr("Change style")}</h3>
+      <p className="mb-3 text-muted text-[12.5px]">{tr("Desktop or simple, kept for your account on every browser. Phones always use the simple style.")}</p>
+      <StyleChoice value={style} onChange={(s) => { setStyle(s); setUIMode(s); }} />
+    </section>
+  );
+}
+
 function StylePicker() {
   const { style, solid } = useUIStyle();
   const opts: { id: UIStyle; label: string; text: string }[] = [
@@ -54,7 +68,7 @@ function StylePicker() {
   ];
   return (
     <section>
-      <h3 className="mb-1 font-medium">{tr("Style")}</h3>
+      <h3 className="mb-1 font-medium">{tr("Look of the pages")}</h3>
       <p className="mb-3 text-muted text-[12.5px]">{tr("The look of the phone layout, kept by this browser. The desktop mode keeps its own look.")}</p>
       <div className="grid grid-cols-2 gap-3">
         {opts.map((o) => {
@@ -136,6 +150,7 @@ export function AppearanceModal({ open, onClose }: { open: boolean; onClose: () 
   return (
     <Modal open={open} onClose={onClose} title={tr("Appearance")} wide footer={<Button variant="primary" onClick={onClose}>{tr("Close")}</Button>}>
       <div className="space-y-6">
+        <ChangeStyle />
         <StylePicker />
         <section>
           <h3 className="mb-1 font-medium">{tr("Wallpaper")}</h3>

@@ -29,6 +29,8 @@ type desktopPrefs struct {
 	Widgets   json.RawMessage `json:"widgets,omitempty"`
 	Wallpaper *string         `json:"wallpaper,omitempty"`
 	Accent    *string         `json:"accent,omitempty"`
+	// UIMode: "desktop", "classic" or "" (by screen size).
+	UIMode *string `json:"uiMode,omitempty"`
 	// Read only: an uploaded wallpaper exists, and its version (for caches).
 	CustomWallpaper int64 `json:"customWallpaper,omitempty"`
 }
@@ -43,6 +45,14 @@ var desktopWidgets = map[string]bool{
 var builtinWallpapers = map[string]bool{"aurora": true, "dusk": true, "ocean": true, "forest": true, "graphite": true, "strata": true}
 
 var accentRe = regexp.MustCompile(`^#[0-9a-f]{6}$`)
+
+// validUIMode checks the style of the interface ("" = by screen size).
+func validUIMode(m string) error {
+	if m != "" && m != "desktop" && m != "classic" {
+		return fmt.Errorf("unknown interface style %q", m)
+	}
+	return nil
+}
 
 // validDesktopWidgets checks a widget list: known ids, each at most once.
 func validDesktopWidgets(w []string) error {
@@ -96,7 +106,7 @@ func (s *Server) desktopRoutes() {
 	s.user("GET /api/me/desktop", func(r *http.Request) (any, error) {
 		icons := map[string][2]int{}
 		p := desktopPrefs{Icons: &icons}
-		wall, accent := "", ""
+		wall, accent, mode := "", "", ""
 		s.store.Read(func(st *store.State) {
 			if u := st.User(userOf(r)); u != nil {
 				for k, v := range u.Desktop {
@@ -106,10 +116,10 @@ func (s *Server) desktopRoutes() {
 				if u.DesktopWidgets != nil {
 					p.Widgets, _ = json.Marshal(append([]string{}, (*u.DesktopWidgets)...))
 				}
-				wall, accent = u.Wallpaper, u.Accent
+				wall, accent, mode = u.Wallpaper, u.Accent, u.UIMode
 			}
 		})
-		p.Wallpaper, p.Accent = &wall, &accent
+		p.Wallpaper, p.Accent, p.UIMode = &wall, &accent, &mode
 		if fi, err := os.Stat(s.wallpaperPath(userOf(r))); err == nil {
 			p.CustomWallpaper = fi.ModTime().Unix()
 		}
@@ -141,6 +151,9 @@ func (s *Server) desktopRoutes() {
 		if err := validAppearance(deref(req.Wallpaper), deref(req.Accent), err == nil); err != nil {
 			return nil, badErr(err)
 		}
+		if err := validUIMode(deref(req.UIMode)); err != nil {
+			return nil, badErr(err)
+		}
 		return nil, s.store.Update(func(st *store.State) error {
 			u := st.User(userOf(r))
 			if u == nil {
@@ -163,6 +176,9 @@ func (s *Server) desktopRoutes() {
 			}
 			if req.Accent != nil {
 				u.Accent = *req.Accent
+			}
+			if req.UIMode != nil {
+				u.UIMode = *req.UIMode
 			}
 			return nil
 		})
