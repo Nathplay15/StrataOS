@@ -80,6 +80,10 @@ Rien n'est perdu : la création tourne sur le NAS. Reconnectez-vous : l'assistan
 
 Gardez **3** copies de vos données, sur **2** types de supports différents, dont **1** hors site. Avec StrataOS, par exemple : les fichiers sur le NAS, des snapshots sur le NAS pour annuler rapidement, une sauvegarde versionnée sur un disque USB, et une autre dans le cloud ou sur un second NAS chez un proche.
 
+### La Vue d'ensemble dit « 2 bonnes copies » alors que j'ai 3 sauvegardes.
+
+Une copie ne compte que si elle marche : une sauvegarde dont la dernière exécution a échoué, qui ne tourne plus depuis longtemps ou dont le disque USB est débranché est écartée, et la carte Protection dit pourquoi en une ligne. Rebranchez le disque ou relancez la sauvegarde : elle compte de nouveau dès qu'elle a marché.
+
 ### Quel type de sauvegarde choisir ?
 
 - **Sauvegarde versionnée** (restic) : chiffrée, dédupliquée, avec historique. Le meilleur choix par défaut, vers un dossier, un disque USB, un serveur SFTP, un stockage S3 ou un coffre sur un autre StrataOS.
@@ -118,6 +122,14 @@ Les applications et les conteneurs se mettent à jour séparément de StrataOS. 
 
 Gardez les deux NAS allumés et ouvrez **Migration** ici (dans le menu, dans la liste Premiers pas, et la recherche la retrouve avec « Synology », « QNAP » ou « UGREEN »). **Nouvel import** copie un dossier partagé de l'ancien NAS dans un dossier partagé ici, en SMB, NFS ou rsync, comme une tâche que vous pouvez suivre, annuler et répéter selon un planning. Rien n'est supprimé sur l'ancien NAS sauf si vous le demandez. La même page importe les listes d'utilisateurs et de dossiers partagés exportées en CSV (les mots de passe ne sont pas importés). Le [guide](GUIDE.fr.md) donne le parcours complet, avec où sont passés File Station, Synology Photos, Hyper Backup, Package Center et QuickConnect.
 
+### Je préfère les fenêtres (ou une page à la fois). Comment changer ?
+
+Menu du compte → **Apparence** → **Changer de style** : **Bureau** (des fenêtres côte à côte, comme Synology DSM) ou **Simple** (une page à la fois). Le choix est gardé pour votre compte, sur tous vos navigateurs ; les téléphones restent en style simple.
+
+### Où sont passés Hyper Backup, QuickConnect, Hybrid Backup Sync… ?
+
+Aide → **Vous venez de Synology, QNAP, UGREEN ou TerraMaster** donne, pour chaque marque, le nom que vous connaissez et où est la même chose ici, avec un lien. Vous pouvez aussi taper le nom dans la recherche (Ctrl+K) : « Hyper Backup » ouvre Sauvegarde, « QuickConnect » l'Accès à distance, « TNAS.online » aussi.
+
 ### Puis-je mettre les disques de mon ancien NAS dans celui-ci ?
 
 Pas pour les lire tels quels : chaque marque organise ses disques à sa façon. Copiez par le réseau (Migration, ci-dessus) ou via un disque USB, puis réutilisez les anciens disques ici une fois la copie vérifiée — ils seront effacés quand vous créerez un stockage dessus.
@@ -126,7 +138,7 @@ Pas pour les lire tels quels : chaque marque organise ses disques à sa façon. 
 
 ### Comment joindre mon NAS depuis l'extérieur ?
 
-Du plus sûr au plus exposé :
+Le plus simple : la carte **Accès** de la Vue d'ensemble ouvre un assistant qui choisit la méthode pour vous, la configure, la teste et affiche à la fin un QR code à scanner avec votre téléphone. Les méthodes, du plus sûr au plus exposé :
 
 1. **VPN WireGuard** (Accès à distance) : un port UDP redirigé sur votre box, puis chaque appareil se connecte comme s'il était à la maison. Activez le DNS dynamique si votre adresse publique change.
 2. **Tailscale** : aucun port à ouvrir ; connectez-vous avec le même compte sur le NAS et sur vos appareils.

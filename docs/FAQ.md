@@ -80,6 +80,10 @@ Nothing is lost: the creation runs on the NAS. Sign in again: the wizard follows
 
 Keep **3** copies of your data, on **2** different kinds of media, with **1** copy off site. With StrataOS, for example: the files on the NAS, snapshots on the NAS for quick undo, a versioned backup to a USB disk, and another one to the cloud or to a second NAS at a friend's place.
 
+### The Overview says "2 good copies" though I have 3 backups.
+
+A copy only counts if it works: a backup whose last run failed, that has not run for a long time or whose USB disk is unplugged is left out, and the Protection card says why in one line. Plug the disk back in or run the backup again: it counts again as soon as it has worked.
+
 ### Which backup type should I pick?
 
 - **Versioned backup** (restic): encrypted, deduplicated, with history. The best default, to a folder, a USB disk, an SFTP server, S3 storage or a vault on another StrataOS.
@@ -118,6 +122,14 @@ Apps and containers are updated separately from StrataOS. Every 12 hours StrataO
 
 Keep both NAS switched on and open **Migration** here (it is in the menu, in the getting-started list, and the search finds it with "Synology", "QNAP" or "UGREEN"). **New import** copies a shared folder of the old NAS into a shared folder here over SMB, NFS or rsync, as a task you can follow, cancel and repeat on a schedule. Nothing is deleted on the old NAS unless you ask for it. The same page imports the user and shared-folder lists exported as CSV (passwords are not imported). The [guide](GUIDE.md) has the full walk-through, with where File Station, Synology Photos, Hyper Backup, Package Center and QuickConnect went.
 
+### I prefer windows (or one page at a time). How do I change?
+
+Account menu → **Appearance** → **Change style**: **Desktop** (windows side by side, like Synology DSM) or **Simple** (one page at a time). The choice is kept for your account, on every browser; phones stay in the simple style.
+
+### Where did Hyper Backup, QuickConnect, Hybrid Backup Sync… go?
+
+Help → **Coming from Synology, QNAP, UGREEN or TerraMaster** gives, for each brand, the name you know and where the same thing is here, with a link. You can also type the name in the search (Ctrl+K): "Hyper Backup" opens Backup, "QuickConnect" Remote access, and so does "TNAS.online".
+
 ### Can I put the disks of my old NAS into this one?
 
 Not to read them as they are: each brand lays its disks out its own way. Copy over the network (Migration, above) or through a USB disk, then reuse the old disks here once the copy is checked — they will be erased when you create storage on them.
@@ -126,7 +138,7 @@ Not to read them as they are: each brand lays its disks out its own way. Copy ov
 
 ### How do I reach my NAS from outside?
 
-From the safest to the most exposed:
+The simplest: the **Access** card of the Overview opens an assistant that picks the method for you, sets it up, tests it and shows at the end a QR code to scan with your phone. The methods, from the safest to the most exposed:
 
 1. **WireGuard VPN** (Remote access): one UDP port forwarded on your router, then each device connects as if it were at home. Turn on Dynamic DNS if your public address changes.
 2. **Tailscale**: no port to open; sign in with the same account on the NAS and on your devices.
