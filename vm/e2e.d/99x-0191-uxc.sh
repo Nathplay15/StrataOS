@@ -50,7 +50,10 @@ if command -v docker >/dev/null && { docker image inspect "$PW_IMAGE" >/dev/null
     mkdir -p "$TMP/pw" && docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$TMP/pw:/pw" -w /pw "$PW_IMAGE" npm i --no-save --no-audit --no-fund playwright@1.65.1 >/dev/null 2>&1
     PWM=$TMP/pw/node_modules
   fi
-  UR=$(docker run --rm --network host --ipc=host -u "$(id -u):$(id -g)" -e HOME=/tmp -e STRATA_URL="$B" -e UXC_LOGIN=e2euxc:Uxc-Pass-2026 \
+  # UXC_SHOTS (optional): a folder of the host for screenshots.
+  SHOTARGS=()
+  [ -n "${UXC_SHOTS:-}" ] && mkdir -p "$UXC_SHOTS" && SHOTARGS=(-e UXC_SHOTS=/shots -v "$UXC_SHOTS:/shots")
+  UR=$(docker run --rm --network host --ipc=host -u "$(id -u):$(id -g)" -e HOME=/tmp -e STRATA_URL="$B" -e UXC_LOGIN=e2euxc:Uxc-Pass-2026 "${SHOTARGS[@]}" \
     -v "$PWM:/pw/node_modules:ro" -v "$PWD/vm/browser/uxc-menu.cjs:/pw/uxc-menu.cjs:ro" -w /pw "$PW_IMAGE" node uxc-menu.cjs 2>&1)
   val() { echo "$UR" | grep "^$1=" | head -1 | cut -d= -f2-; }
   check "menu in six places" "$(val menu)" "Accueil|Fichiers et photos|Partage et utilisateurs|Sauvegarde|Applications|Réglages"
