@@ -59,6 +59,7 @@ const MyVpnPage = lazy(() => import("./pages/system/MyVpn"));
 const PhotosPage = lazy(() => import("./pages/Photos"));
 const SurveillancePage = lazy(() => import("./pages/Surveillance"));
 const LinksPage = lazy(() => import("./pages/Links"));
+const PapersPage = lazy(() => import("./pages/Papers"));
 const DownloadsPage = lazy(() => import("./pages/Downloads"));
 const TvRemotePage = lazy(() => import("./pages/TvRemote"));
 const ActivityPage = lazy(() => import("./pages/Activity"));
@@ -161,6 +162,7 @@ function Root() {
             <Route path="storage/ceph" element={A(<Ceph />)} />
             <Route path="files" element={<Files />} />
             <Route path="photos" element={<PhotosPage me={me} />} />
+            <Route path="papers" element={<PapersPage me={me} />} />
             <Route path="links" element={<LinksPage me={me} />} />
             <Route path="downloads" element={<DownloadsPage me={me} />} />
             <Route path="activity" element={<ActivityPage />} />
