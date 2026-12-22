@@ -218,6 +218,19 @@ An administrator chooses the photo folders (Photos → Folders). The timeline sh
   - **Limits**: the analysis runs in the background at the lowest priority, with a quarter of the processor cores by default. You can set the number of threads, allow it only between two hours (for example at night) and let it pause while the NAS is busy (the default); it also pauses 15 minutes before a scheduled shutdown. On an average PC count about a third of a second per photo; on a Raspberry Pi several seconds. With an Intel graphics chip or NPU, the installer adds the OpenVINO runtime and the analysis uses it ("Runs on" shows where).
   - **Models**: YuNet (face detection, MIT licence) and SFace (face recognition, Apache 2.0) from OpenCV, and OpenAI's CLIP ViT-B/32 (MIT) in an 8-bit version, downloaded from Hugging Face and checked against pinned checksums. They recognise faces less well in profile, in the dark or when small; two people who look alike can end up together (split them with Faces). "Start over" analyses everything again.
 
+### Notes
+
+**Notes** (in the menu, under Sharing) is a notebook for the family: shopping lists, recipes, ideas, the Wi-Fi code for the guests… Each person has their own notes; nobody else sees them unless they are shared, not even an administrator in the interface.
+
+- **Write**: **New note**, then type. The buttons above the text make **bold**, *italic*, headings, lists and **checkboxes**; the note is saved by itself a moment after you stop typing. **Done** shows the note formatted: tick the checkboxes right there (handy with the shopping list in one hand). The text is Markdown, so `**bold**` or `- [ ] milk` typed by hand work too.
+- **Images and files**: the picture button adds a photo into the text (pasting a screenshot works too); the paper clip attaches any file (PDF, document…). They are kept on the NAS with the note; images are shown, other files are downloaded.
+- **Find**: the search box looks in titles, text, folders and tags (accents and capitals do not matter). Put a note in a **folder** and give it **tags** (when editing) to sort them; the buttons above the list filter by folder or tag, pinned notes and notes shared with you. **Pin** keeps a note at the top of your list (each person has their own pins).
+- **Share**: the share button (owner only) chooses people and groups, who can **read only** or **read and change the text**. They find it in **Shared with me**. Only the owner deletes it, files it and chooses who has it. If two people change a note at the same time, the second one is told and chooses to load the other version or keep theirs: nothing is overwritten silently.
+- **Earlier versions**: the clock button lists the last versions of the text (one is kept when someone else changes the note, or after a pause of 10 minutes; 20 per note by default) and puts one back.
+- **Export**: download a note as a Markdown file, or print it (the print window can save it as PDF).
+- **Administrators** (gear button of the Notes page): turn the app off (it leaves everyone's menus, the notes are kept), the space for each account's notes (1 GB by default, attachments and versions included), the largest attachment (25 MB) and the number of versions kept.
+- **Backup**: notes are kept on the system disk of the NAS (in its data folder). The **configuration backup** includes them when it is made with the secrets (encrypted with its passphrase: notes are private, but whoever has the file and its passphrase can read them), without attachments or earlier versions; importing it adds the notes that are missing and never overwrites one. Deleting an account deletes its notes.
+
 ## 8. Media: TVs and speakers
 
 The **Media** page brings your videos, music and photos to the screens and speakers of your home.

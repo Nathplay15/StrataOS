@@ -102,6 +102,10 @@ La sauvegarde ne peut pas être restaurée : personne, StrataOS compris, ne peut
 
 Pas par défaut. Paramètres → **Sauvegarde de la configuration** exporte les réglages, comptes, dossiers partagés, tâches et applications (pas vos fichiers), et peut en faire une copie chaque jour. Choisissez un dossier partagé qui est lui-même sauvegardé.
 
+### Mes notes sont-elles sauvegardées ?
+
+Les notes de l'application Notes sont dans la **sauvegarde de la configuration** quand elle inclut les secrets (elles sont chiffrées avec sa phrase de passe), sans leurs pièces jointes ni leurs anciennes versions. Activez la sauvegarde quotidienne de la configuration avec les secrets, dans un dossier partagé lui-même sauvegardé. Vous pouvez aussi télécharger chaque note en fichier Markdown.
+
 ## Mises à jour et retour en arrière
 
 ### Comment mettre à jour StrataOS ?
