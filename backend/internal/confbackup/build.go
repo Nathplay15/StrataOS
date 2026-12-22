@@ -13,6 +13,7 @@ import (
 
 	"strataos/internal/firewall"
 	"strataos/internal/guard"
+	"strataos/internal/kitty"
 	"strataos/internal/network"
 	"strataos/internal/store"
 	"strataos/internal/ups"
@@ -41,6 +42,9 @@ type Secrets struct {
 	// Network: wireless passphrases of the exported network configuration
 	// ("wifi:<iface>", "ap", "vnet:<id>:<peer>").
 	Network map[string]string `json:"network,omitempty"`
+	// Kitty: the groups of the Kitty app (participants, expenses, rates
+	// and sharing). Private family data: only ever in the encrypted part.
+	Kitty []kitty.Group `json:"kitty,omitempty"`
 }
 
 // secretNameRe matches the Go field names that hold a secret in an exported
