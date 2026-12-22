@@ -287,12 +287,32 @@ From the comparison with Umbrel, TrueNAS, TerraMaster TOS, Synology DSM and Zima
 - **File locking / collaboration labels** (Synology Drive style): SMB locking is on; Drive-style shared locking needs its own client — later.
 - **Real local detection in surveillance**: the `strata-detect` hook is ready; the detection model install comes with 0.19.
 
-## 0.19
+## 0.19 — simpler for beginners
+
+### Simpler (0.19.0)
+
+- [x] **One answer to “is everything OK?”** on the Overview, the desktop widget and the bell, with a **See** button per line.
+- [x] **Overview in four cards** (Space, Protection, Updates, Access); a home page for users without administrator rights.
+- [x] **Setup never uses a USB disk**; storage creation runs on the NAS and resumes.
+- [x] **Plain words in simple mode**, notifications in the reader's language, real plurals, honest 3-2-1.
+- [x] **Names from Synology, QNAP, UGREEN and TerraMaster** in the search and in Help.
+- [x] **Desktop or Simple style** chosen at setup, kept per account; outside access assistant from the Access card.
 
 ### Quality first
 
 - [x] **A faster release gate.** The full end-to-end suite runs in 4 shards in parallel on CI (one runner and one test VM each, split by measured duration, sections that need each other kept together), summed by one job that the release waits for.
 - [ ] **Checks on real hardware** before the release: HDMI-CEC remote, Widevine, Kodi/RetroArch, Android apps, WiFi hotspot, iSCSI with CHAP from Windows/macOS/Linux, Raspberry Pi `/boot` cleanup, GPU transcoding, push notifications, Cloudflare Tunnel, downloads with real peers, speech to text after an upgrade, DSM/TrueNAS import — the list to fill is [docs/HARDWARE-CHECKS.md](docs/HARDWARE-CHECKS.md).
+
+## 0.19.1 — health, protection, TV, Docker and StrataOS apps
+
+- [ ] **Disk health assistant**: what a SMART warning means, what to do, replacement guided step by step.
+- [ ] **Protection**: 3-2-1 assistant, backup of the family computers, rescue USB key.
+- [ ] **TV**: profiles per person and automatic detection of the screen and remote.
+- [ ] **Energy and staged updates (canary)**: consumption, sleep schedules; some NAS get an update first.
+- [ ] **UX batch C** and the App Center: a badge for the kind of app (container, package, StrataOS app), a “StrataOS apps” row, proprietary apps marked.
+- [ ] **Docker and Compose in depth**: stacks, editing the compose file, logs, updates, networks and volumes, all in advanced mode.
+- [ ] **Jellyfin and Plex integrated**: libraries, accounts, hardware transcoding and backups set up at install; native install option from their official signed Debian repositories.
+- [ ] **StrataOS apps** (made in-house, off by default, enabled from the App Center): Agenda and contacts, Notes, Lists, Password vault, Family albums, My papers, Warranties, Recipes, Journal, Budget, TV dashboard, Flathub store on the TV, Emergency vault, Family health record, Home and car upkeep, Family chat, Meal planning, Loans, Family tree, Homework and school, Network parental control, Family music, Shared expenses, Parcel tracking, Plants and garden, Pets, Home library, Babysitter and guests, News reader, Subscriptions.
 
 ## Later
 
