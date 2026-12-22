@@ -184,9 +184,22 @@ Pour **partager avec quelqu'un sans compte**, utilisez « Partager un lien » su
 - Un téléchargement est compté quand il commence ; les aperçus d'images ne comptent pas, ni la reprise d'un téléchargement. Une fois la limite atteinte, un téléchargement interrompu ne peut plus reprendre.
 - Les visiteurs sont limités par adresse (pages et téléchargements, envois) pour freiner les robots ; un lien agit toujours avec les droits de son propriétaire, vérifiés à chaque requête.
 
+### Agenda et contacts
+
+**Agenda** (dans le menu, et sur le bureau) est l'agenda et le carnet d'adresses de la famille, gardés sur le NAS :
+
+- **Agendas** : chaque compte a le sien (*Personnel*), tout le monde partage l'agenda **Famille**, et chacun peut en créer d'autres (vacances, sport…) pour lui seul ou partagés avec des personnes choisies ou un groupe. Tous ceux qui voient un agenda peuvent y ajouter et modifier des événements ; son propriétaire le renomme, le partage ou le supprime (un administrateur pour l'agenda Famille, qui ne peut pas être supprimé). Personne, administrateurs compris, ne voit un agenda qui ne lui est pas partagé.
+- **Événements** : vue mois, semaine, jour ou liste ; un événement peut durer toute la journée, **se répéter** (chaque jour, semaine — certains jours —, mois ou année, jusqu'à une date ou un nombre de fois) et avoir jusqu'à trois **rappels**. Supprimer une seule fois d'un événement répété garde les autres.
+- Les **rappels** arrivent sur les téléphones avec l'application StrataOS et dans les navigateurs où les notifications sont activées (Moi → Notifications), et sonnent aussi dans l'agenda du téléphone une fois synchronisé. Chacun peut couper pour lui les rappels d'un agenda partagé (crayon à côté de l'agenda).
+- **Contacts** : nom, numéros, adresses e-mail, anniversaire (avec ou sans l'année), adresse et notes. Les anniversaires apparaissent dans l'agenda chaque année, avec l'âge quand l'année est connue.
+- **Import et export** : un agenda en fichier `.ics` (boutons flèches à côté), les contacts en fichier `.vcf`. Réimporter le même fichier met à jour les événements au lieu de les doubler.
+- **Synchroniser avec mon téléphone** vous guide : sur iPhone, téléchargez le profil (il remplit tout sauf votre mot de passe) ; sur Android, l'application DAVx⁵ avec l'adresse affichée ; sur ordinateur, Thunderbird ou Calendrier de macOS. Sur un ordinateur, un QR code ouvre le guide sur le téléphone. Un administrateur y active la synchronisation si elle est désactivée.
+
+Tout est enregistré en fichiers d'agenda et de contacts standard (ceux de CalDAV/CardDAV ci-dessous) : une modification faite sur un téléphone apparaît dans l'application web, et inversement ; quand deux appareils modifient le même événement en même temps, le second doit recharger au lieu d'écraser. Un administrateur peut désactiver l'application (Agenda → Réglages). Les agendas sont dans le dossier de données du NAS (`/var/lib/strata/dav` et `/var/lib/strata/agenda`), sauvegardé par la sauvegarde du système ; un agenda supprimé est gardé 30 jours.
+
 ### Agendas et contacts (CalDAV, CardDAV)
 
-Activez **CalDAV / CardDAV** dans Services de fichiers : chaque compte a un agenda (événements et tâches) et un carnet d'adresses, stockés sur le NAS. Ajoutez le compte sur l'appareil avec l'adresse du NAS, votre nom d'utilisateur StrataOS et votre mot de passe :
+Activez **CalDAV / CardDAV** dans Services de fichiers (ou depuis Agenda → Synchroniser avec mon téléphone) : chaque compte a son agenda (événements et tâches), l'agenda Famille et ceux qui lui sont partagés, et un carnet d'adresses, stockés sur le NAS. Ajoutez le compte sur l'appareil avec l'adresse du NAS, votre nom d'utilisateur StrataOS et votre mot de passe :
 
 - **iPhone / iPad** : Réglages → Calendrier → Comptes → Ajouter un compte → Autre → *Ajouter un compte CalDAV* (serveur `<adresse>:7443`), puis de même avec *Ajouter un compte CardDAV* pour les contacts.
 - **Android** : installez **DAVx⁵** et connectez-vous avec *URL et nom d'utilisateur* : `https://<adresse>:7443/caldav/` pour l'agenda, `https://<adresse>:7443/carddav/` pour les contacts.

@@ -184,9 +184,22 @@ To **share with someone who has no account**, use "Share a link" on a file or fo
 - A download is counted when it starts; previews of images do not count, nor do resumed parts of a download. Once the limit is reached, an interrupted download cannot be resumed.
 - Visitors are limited per address (pages and downloads, uploads) to slow down robots; links keep working with the rights of their owner, checked at each request.
 
+### Agenda and contacts
+
+**Agenda** (in the menu, and on the desktop) is the family's calendar and address book, kept on the NAS:
+
+- **Calendars**: each account has its own (*Personal*), everyone shares the **Family** calendar, and anyone can create more (holidays, sports…) for themselves or shared with chosen people or a group. Everyone who sees a calendar can add and change its events; its owner renames, shares or deletes it (an administrator for the family calendar, which cannot be deleted). Nobody, administrators included, sees a calendar that is not shared with them.
+- **Events**: month, week, day or list view; an event can last all day, **repeat** (every day, week — on chosen days —, month or year, until a date or a number of times) and have up to three **reminders**. Deleting one time of a repeated event keeps the others.
+- **Reminders** reach the phones with the StrataOS app and the browsers where notifications are on (Me → Notifications), and also ring in the phone's own calendar once it syncs. Each person can turn the reminders of a shared calendar off for themselves (pencil next to the calendar).
+- **Contacts**: name, phone numbers, e-mail addresses, birthday (with or without the year), address and notes. Birthdays show in the agenda every year, with the age when the year is known.
+- **Import and export**: a calendar as an `.ics` file (arrow buttons next to it), the contacts as a `.vcf` file. Importing the same file again updates the events instead of doubling them.
+- **Sync with my phone** walks you through it: on an iPhone, download the profile (it fills in everything but your password); on Android, the DAVx⁵ app with the address shown; on a computer, Thunderbird or macOS Calendar. On a computer, a QR code opens the guide on the phone. An administrator turns phone sync on from there if it is off.
+
+Everything is stored as standard calendar and contact files (the CalDAV/CardDAV ones below), so a change made on a phone shows in the web app and the other way round; when two devices change the same event at once, the second is asked to reload instead of overwriting it. An administrator can turn the app off (Agenda → Settings). The calendars are in the NAS's data folder (`/var/lib/strata/dav` and `/var/lib/strata/agenda`), saved by the system backup; a deleted calendar is kept 30 days.
+
 ### Calendars and contacts (CalDAV, CardDAV)
 
-Turn on **CalDAV / CardDAV** in File services: each account gets one calendar (events and tasks) and one address book, stored on the NAS. Add the account on the device with the NAS address, your StrataOS user name and password:
+Turn on **CalDAV / CardDAV** in File services (or from Agenda → Sync with my phone): each account gets its calendar (events and tasks), the family calendar and those shared with it, and one address book, stored on the NAS. Add the account on the device with the NAS address, your StrataOS user name and password:
 
 - **iPhone / iPad**: Settings → Calendar → Accounts → Add Account → Other → *Add CalDAV Account* (server `<address>:7443`), then the same with *Add CardDAV Account* for contacts.
 - **Android**: install **DAVx⁵** and log in with *URL and user name*: `https://<address>:7443/caldav/` for the calendar, `https://<address>:7443/carddav/` for the contacts.
