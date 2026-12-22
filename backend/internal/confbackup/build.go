@@ -13,6 +13,7 @@ import (
 
 	"strataos/internal/firewall"
 	"strataos/internal/guard"
+	"strataos/internal/guests"
 	"strataos/internal/network"
 	"strataos/internal/store"
 	"strataos/internal/ups"
@@ -41,6 +42,10 @@ type Secrets struct {
 	// Network: wireless passphrases of the exported network configuration
 	// ("wifi:<iface>", "ap", "vnet:<id>:<peer>").
 	Network map[string]string `json:"network,omitempty"`
+	// Guests: the house books of the guest passes app (Wi-Fi passwords,
+	// instructions, emergency contacts; not the passes). Private family
+	// data: only ever in the encrypted part.
+	Guests []guests.Home `json:"guests,omitempty"`
 }
 
 // secretNameRe matches the Go field names that hold a secret in an exported
