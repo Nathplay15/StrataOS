@@ -31,7 +31,7 @@ type AccountInput struct {
 }
 
 func (in AccountInput) apply(a *Account) error {
-	n, err := checkName("account", in.Name)
+	n, err := checkName("the account needs a name", in.Name)
 	if err != nil {
 		return err
 	}
@@ -96,7 +96,7 @@ type CategoryInput struct {
 }
 
 func (in CategoryInput) apply(c *Category) error {
-	n, err := checkName("category", in.Name)
+	n, err := checkName("the category needs a name", in.Name)
 	if err != nil {
 		return err
 	}

@@ -323,10 +323,11 @@ func cleanLine(s string, max int) string {
 	return s
 }
 
-func checkName(what, s string) (string, error) {
+// checkName cleans a name; empty is the error to give when there is none.
+func checkName(empty, s string) (string, error) {
 	n := cleanLine(s, 1000)
 	if n == "" {
-		return "", invalid("the %s needs a name", what)
+		return "", invalid("%s", empty)
 	}
 	if utf8.RuneCountInString(n) > MaxName {
 		return "", invalid("the name is too long (%d characters at most)", MaxName)
@@ -340,7 +341,7 @@ var currencyRe = regexp.MustCompile(`^[A-Z]{3}$`)
 // and their rules (names: their translations, by key; English otherwise)
 // and one current account.
 func (s *Store) Create(w Who, name, currency string, defaults bool, names map[string]string) (Book, error) {
-	n, err := checkName("budget", name)
+	n, err := checkName("the budget needs a name", name)
 	if err != nil {
 		return Book{}, err
 	}
@@ -451,7 +452,7 @@ func (s *Store) Change(w Who, id string, owner bool, fn func(b *Book) error) (Bo
 
 // Rename changes the name and currency of a budget (owner only).
 func (s *Store) Rename(w Who, id, name, currency string) (Book, error) {
-	n, err := checkName("budget", name)
+	n, err := checkName("the budget needs a name", name)
 	if err != nil {
 		return Book{}, err
 	}
