@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArchiveRestore, CheckCircle2, Cloud, FlaskConical, HardDrive, Server, ShieldCheck, XCircle } from "lucide-react";
+import { ArchiveRestore, CheckCircle2, Cloud, FlaskConical, HardDrive, Server, ShieldCheck, Sparkles, XCircle } from "lucide-react";
 import { api } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
 import { ago, cx } from "../../lib/format";
 import type { BackupTask } from "../../lib/types";
 import { Badge, Button, Card, Modal, Notice, Switch } from "../../components/ui";
 import { tr, srv, trn } from "../../lib/i18n";
+import { ProtectAssistant, type Suggestion } from "./ProtectAssistant";
 
 type Copy = { id: string; name: string; kind: string; media: "nas" | "usb" | "remote" | "cloud"; offsite: boolean; healthy: boolean; lastOk?: string; why?: string };
 type RestoreTest = { time: string; status: "success" | "failed"; files: number; verified: number; bytes: number; message: string };
@@ -17,6 +18,7 @@ export type ProtectionState = {
   testable: string[];
   tests: { id: string; name: string; result: RestoreTest }[];
   usbVolumes: { name: string; path: string }[];
+  suggest?: Suggestion;
 };
 
 const mediaLabel = { nas: tr("This NAS"), usb: tr("USB disk"), remote: tr("Another NAS or server"), cloud: tr("Cloud") };
@@ -73,6 +75,7 @@ function OffsiteModal({ data, sources, onPreset, onClose }: { data: ProtectionSt
 export function ProtectionCard({ sources, onPreset }: { sources: string[]; onPreset: (b: Partial<BackupTask>) => void }) {
   const { data } = useQuery({ queryKey: ["protection"], queryFn: () => api.get<ProtectionState>("/api/protection"), refetchInterval: 30000 });
   const [offsite, setOffsite] = useState(false);
+  const [assistant, setAssistant] = useState(false);
   const [explain, setExplain] = useState(false);
   const test = useAction(() => api.post("/api/protection/restore-test", {}));
   const toggle = useAction((off: boolean) => api.put("/api/protection", { restoreTestOff: off }));
@@ -80,7 +83,7 @@ export function ProtectionCard({ sources, onPreset }: { sources: string[]; onPre
   const r = data.rule;
   return (
     <Card className="mb-6" title={<span className="flex items-center gap-2"><ShieldCheck size={16} />{tr("3-2-1 rule")}{r.ok ? <Badge tone="ok">{tr("Met")}</Badge> : <Badge tone="warn">{tr("Not met")}</Badge>}</span>}
-      actions={<><Button size="sm" variant="ghost" onClick={() => setExplain(true)}>{tr("What is it?")}</Button>{!r.ok && <Button size="sm" variant="primary" onClick={() => setOffsite(true)}>{tr("Add an off-site copy")}</Button>}</>}>
+      actions={<><Button size="sm" variant="ghost" onClick={() => setExplain(true)}>{tr("What is it?")}</Button>{!r.ok && <Button size="sm" variant="primary" icon={<Sparkles size={14} />} onClick={() => setAssistant(true)}>{tr("Reach 3-2-1")}</Button>}</>}>
       <div className="grid gap-3 sm:grid-cols-3">
         <Gauge n={r.copies} want={3} label={tr("copies of the data (the original counts)")} />
         <Gauge n={r.media} want={2} label={tr("different media")} />
@@ -108,6 +111,13 @@ export function ProtectionCard({ sources, onPreset }: { sources: string[]; onPre
           <Notice>{tr("Only tasks that succeeded recently count. A copy on a USB disk counts as off-site when you tick “kept off-site” in the task.")}</Notice>
         </div>
       </Modal>
+      {!r.ok && data.suggest?.need && (
+        <button type="button" onClick={() => setAssistant(true)} className="mt-3 flex w-full items-center gap-2 rounded-xl bg-accent-soft px-3 py-2 text-left text-[12.5px] hover:bg-accent/15">
+          <Sparkles size={14} className="shrink-0 text-accent" />
+          <span>{data.suggest.need === "offsite" ? tr("Missing: a copy away from the NAS. The assistant sets it up in a few steps.") : tr("Missing: one more copy. The assistant sets it up in a few steps.")}</span>
+        </button>
+      )}
+      {assistant && <ProtectAssistant suggest={data.suggest ?? { need: "offsite", targets: [], left: 1 }} onClose={() => setAssistant(false)} onAdvanced={() => { setAssistant(false); setOffsite(true); }} />}
       {offsite && <OffsiteModal data={data} sources={sources} onClose={() => setOffsite(false)} onPreset={(b) => { setOffsite(false); onPreset(b); }} />}
     </Card>
   );

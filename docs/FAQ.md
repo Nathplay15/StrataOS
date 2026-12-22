@@ -102,6 +102,18 @@ The backup can't be restored: nobody, StrataOS included, can decrypt it. Keep th
 
 Not by default. Settings → **Configuration backup** exports the settings, accounts, shared folders, tasks and apps (not your files), and can make a copy every day. Point it at a shared folder that is itself backed up.
 
+### I'm a beginner: how do I reach 3-2-1 without reading everything?
+
+In Backup, click **Reach 3-2-1** on the 3-2-1 card. The assistant tells you which copy is missing, asks only where it goes (a USB disk, the vault of a friend's StrataOS NAS, or a cloud bucket) and creates an encrypted backup that runs every night. Write down the password it shows you: it is the only way to read the backup if the NAS is lost.
+
+### Can I see from the NAS whether the family computers are backed up?
+
+Yes: Backup → **Computers** lists every computer that backs up here (StrataOS app or Time Machine) with its last backup and its health, and you are notified when one has not backed up for 7 days. From there you can also send a file back to a computer, or download it.
+
+### What if the system disk of the NAS dies?
+
+Your files on the data disks are safe. Prepare now the **Rescue of the NAS** card in Backup: a weekly system backup on a data disk (and off site), and a rescue USB stick made from the interface. On the day, replace the disk, start from the stick and choose "Restore a StrataOS system backup": the NAS comes back as it was.
+
 ## Updates and rollback
 
 ### How do I update StrataOS?
