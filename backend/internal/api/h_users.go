@@ -270,6 +270,8 @@ func (s *Server) userRoutes() {
 			}
 			source = u.Source
 			st.Users = slices.DeleteFunc(st.Users, func(x *store.User) bool { return x.Username == name })
+			// Out of the family albums: a new account with this name gets nothing of it.
+			st.ForgetAlbumUser(name)
 			if source == "" {
 				for _, sh := range st.Shares {
 					delete(sh.Permissions, name)

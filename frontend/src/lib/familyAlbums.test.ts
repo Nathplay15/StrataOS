@@ -21,5 +21,6 @@ describe("family albums on the TV", () => {
   it("says what happened in plain words", () => {
     expect(eventText(ev(1, "vacances", "add", 12))).toBe("Alice added 12 photos to VACANCES");
     expect(eventText(ev(1, "vacances", "add", 1))).toBe("Alice added a photo to VACANCES");
+    expect(eventText({ ...ev(1, "vacances", "like"), user: "~deleted", userName: "~deleted" })).toBe("Deleted account liked a photo of VACANCES");
   });
 });

@@ -8,12 +8,18 @@ export type Member = { name: string; group?: boolean; role: "view" | "add" };
 export type Album = { id: string; name: string; count: number; cover?: string; created: string; shared: boolean; from?: string; with?: string[]; role?: Role; members?: Member[]; comments?: number; likes?: number };
 export type AlbumEvent = { id: number; time: string; album: string; albumName: string; user: string; userName: string; kind: "create" | "share" | "add" | "comment" | "like"; count?: number; photo?: string; cover?: string };
 
+/** A deleted account in comments, likes and the feed (store.DeletedUser). */
+export const DELETED_USER = "~deleted";
+
+/** The name to show for a person (a deleted account says so). */
+export const personName = (name: string) => (name === DELETED_USER ? tr("Deleted account") : name);
+
 /** The role of the caller in an album (older servers: owner unless received). */
 export const roleOf = (a: Album): Role => a.role ?? (a.from ? "view" : "owner");
 
 /** One line of the feed, in plain words. */
 export function eventText(e: AlbumEvent): string {
-  const who = e.userName || e.user;
+  const who = personName(e.userName || e.user);
   switch (e.kind) {
     case "add": return trn(e.count ?? 1, "{1} added a photo to {2}", "{1} added {0} photos to {2}", who, e.albumName);
     case "comment": return tr("{0} commented in {1}", who, e.albumName);

@@ -380,3 +380,76 @@ func httptestReq(u string) *http.Request {
 	r := httptest.NewRequest("GET", "/", nil)
 	return r.WithContext(context.WithValue(r.Context(), ctxKey{}, &session{User: u, Role: "user"}))
 }
+
+// A deleted account leaves the albums: a new account with the same name gets
+// nothing of it (no membership, no album of its own, no photo, no comment of
+// "its" own to delete), while what it wrote stays as a deleted account's.
+func TestAlbumDeletedAccountNameReuse(t *testing.T) {
+	s, c := familyServer(t)
+	_, out := c["alice"].do("POST", "/api/photos/albums", map[string]any{"name": "Noël", "items": []string{alicePhoto}})
+	id := out["id"].(string)
+	share := map[string]any{"members": []map[string]any{{"name": "marie", "role": "add"}, {"name": "bob", "role": "view"}}}
+	if code, _ := c["alice"].do("PUT", "/api/photos/albums/"+id+"/share", share); code != http.StatusOK {
+		t.Fatal("share")
+	}
+	if code, _ := c["marie"].do("PUT", "/api/photos/albums/"+id, map[string]any{"add": []string{mariePhoto}}); code != http.StatusOK {
+		t.Fatal("marie adds")
+	}
+	_, cm := c["marie"].do("POST", "/api/photos/albums/"+id+"/comments", map[string]any{"text": "Joyeux Noël"})
+	c["marie"].do("PUT", "/api/photos/albums/"+id+"/like", map[string]any{"photo": alicePhoto, "on": true})
+	_, own := c["marie"].do("POST", "/api/photos/albums", map[string]any{"name": "Mine", "items": []string{mariePhoto}})
+	ownID := own["id"].(string)
+	if code, _ := c["marie"].do("PUT", "/api/photos/albums/"+ownID+"/share", map[string]any{"members": []map[string]any{{"name": "bob", "role": "view"}}}); code != http.StatusOK {
+		t.Fatal("marie shares hers")
+	}
+
+	// marie is deleted (as DELETE /api/users/{name} does), then a new
+	// "marie" is created.
+	_ = s.store.Update(func(st *store.State) error {
+		st.Users = slices.DeleteFunc(st.Users, func(u *store.User) bool { return u.Username == "marie" })
+		st.ForgetAlbumUser("marie")
+		st.Users = append(st.Users, &store.User{Username: "marie", Role: "user"})
+		return nil
+	})
+	if len(listAlbums(t, c["marie"])) != 0 {
+		t.Fatalf("the new marie lists albums: %v", listAlbums(t, c["marie"]))
+	}
+	if _, code := albumPaths(t, c["marie"], id); code != http.StatusNotFound {
+		t.Fatalf("the new marie reaches the album: %d", code)
+	}
+	if _, code := albumPaths(t, c["bob"], ownID); code != http.StatusNotFound {
+		t.Fatalf("the old marie's album survived: %d", code)
+	}
+	if got, _ := albumPaths(t, c["bob"], id); slices.Contains(got, mariePhoto) || !slices.Contains(got, alicePhoto) {
+		t.Fatalf("photos after marie left: %v", got)
+	}
+	// Taken back into the album, the new marie does not get the old photos back.
+	if code, _ := c["alice"].do("PUT", "/api/photos/albums/"+id+"/share", share); code != http.StatusOK {
+		t.Fatal("reshare")
+	}
+	if got, _ := albumPaths(t, c["bob"], id); slices.Contains(got, mariePhoto) {
+		t.Fatalf("the old marie's photo came back: %v", got)
+	}
+	_, out = c["marie"].do("GET", "/api/photos/albums/"+id+"/comments", nil)
+	list, _ := out["comments"].([]any)
+	if len(list) != 1 || list[0].(map[string]any)["user"] != store.DeletedUser || list[0].(map[string]any)["mine"] == true {
+		t.Fatalf("comment of the deleted account: %v", out)
+	}
+	if code, _ := c["marie"].do("DELETE", "/api/photos/albums/"+id+"/comments/"+cm["id"].(string), nil); code != http.StatusForbidden {
+		t.Fatalf("the new marie deletes the old one's comment: %d", code)
+	}
+	_, out = c["marie"].do("GET", "/api/photos/albums/"+id+"/comments?photo="+alicePhoto, nil)
+	if out["likes"] != float64(1) || out["liked"] != false {
+		t.Fatalf("like of the deleted account: %v", out)
+	}
+	_, out = c["alice"].do("GET", "/api/photos/activity", nil)
+	for _, it := range out["items"].([]any) {
+		e := it.(map[string]any)
+		if e["user"] == "marie" && e["kind"] != "share" {
+			t.Fatalf("feed still names marie: %v", e)
+		}
+		if e["album"] == ownID {
+			t.Fatalf("feed of the deleted album: %v", e)
+		}
+	}
+}

@@ -5,7 +5,7 @@ import { api, q } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
 import { ago } from "../../lib/format";
 import { tr, trn } from "../../lib/i18n";
-import { eventText, roleOf, type Album, type AlbumEvent as Event, type Member } from "../../lib/familyAlbums";
+import { eventText, personName, roleOf, type Album, type AlbumEvent as Event, type Member } from "../../lib/familyAlbums";
 
 export { roleOf, type Album };
 import { Button, Card, ErrorBox, Field, Modal, Notice, Select, Spinner, Switch } from "../../components/ui";
@@ -166,7 +166,7 @@ export function SocialPanel({ album, photo, dark, onClose }: { album: string; ph
         <button onClick={() => s && like.mutate(!s.liked)} disabled={!s || like.isPending} className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 ${dark ? "bg-white/10 hover:bg-white/20" : "bg-panel-2 hover:bg-line"}`} title={s?.liked ? tr("I don't like it anymore") : tr("I like it")} aria-pressed={!!s?.liked}>
           <Heart size={15} className={s?.liked ? "fill-danger text-danger" : ""} />{s?.likes ?? 0}
         </button>
-        {!!s?.likedBy.length && <span className={`min-w-0 flex-1 truncate text-[12px] ${muted}`} title={s.likedBy.join(", ")}>{tr("Liked by {0}", s.likedBy.join(", "))}</span>}
+        {!!s?.likedBy.length && <span className={`min-w-0 flex-1 truncate text-[12px] ${muted}`} title={s.likedBy.map(personName).join(", ")}>{tr("Liked by {0}", s.likedBy.map(personName).join(", "))}</span>}
         <div className="flex-1" />
         {onClose && <button onClick={onClose} className={muted} title={tr("Close")}><X size={16} /></button>}
       </div>
@@ -175,7 +175,7 @@ export function SocialPanel({ album, photo, dark, onClose }: { album: string; ph
         {s && !s.comments.length && <div className={muted}>{photo ? tr("No comment on this photo yet.") : tr("No comment yet: say something to the family!")}</div>}
         {s?.comments.map((c) => (
           <div key={c.id} className="group">
-            <div className="flex items-baseline gap-2"><span className="font-medium">{c.userName}</span><span className={`text-[11px] ${muted}`}>{ago(c.time)}</span>
+            <div className="flex items-baseline gap-2"><span className="font-medium">{personName(c.userName)}</span><span className={`text-[11px] ${muted}`}>{ago(c.time)}</span>
               {c.mine && <button className={`ml-auto opacity-0 transition group-hover:opacity-100 focus:opacity-100 ${muted} hover:text-danger`} title={tr("Delete")} onClick={() => del.mutate(c.id)}><Trash2 size={12} /></button>}
             </div>
             {/* Plain text, never HTML. */}
