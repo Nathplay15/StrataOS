@@ -177,6 +177,10 @@ Dossiers partagés → **Ouvrir sur mon ordinateur** (aussi dans Fichiers et sur
 
 Dans la corbeille de son dossier partagé : **Corbeille** dans Fichiers, depuis n'importe quel dossier de ce partage. Il y reste jusqu'à ce qu'il soit restauré ou supprimé depuis la corbeille. Seul un dossier sans corbeille supprime pour de bon, et il demande d'abord.
 
+### Mon journal est-il privé ? Qui voit les photos d'un souvenir ?
+
+Un souvenir du Journal est privé tant que vous ne le partagez pas avec des personnes ou des groupes du NAS ; ils peuvent le lire, pas le modifier. Ses photos restent dans Photos et ne s'affichent que tant que vous pouvez vous-même les ouvrir : personne n'entre dans vos dossiers par un souvenir. Voir le [guide](GUIDE.fr.md), chapitre Photos.
+
 ## Applications Docker
 
 ### Faut-il connaître Docker ?

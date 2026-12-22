@@ -177,6 +177,10 @@ Shared folders → **Open on my computer** (also in Files and on the home page):
 
 In the recycle bin of its shared folder: **Recycle bin** in Files, from any folder of that share. It stays there until it is restored or deleted from the bin. Only a folder without a recycle bin deletes for good, and it asks first.
 
+### Is my journal private? Who sees the photos of a memory?
+
+A memory of the Journal is private until you share it with people or groups of the NAS; they can read it but not change it. Its photos stay in Photos and are only shown while you can still open them yourself, so nobody gets into your folders through a memory. See the [guide](GUIDE.md), chapter Photos.
+
 ## Docker apps
 
 ### Do I need to know Docker?
