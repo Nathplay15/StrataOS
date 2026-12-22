@@ -307,64 +307,63 @@ type Input struct {
 	Notes       *string `json:"notes"`
 }
 
-func validDate(v, what string) (string, error) {
+func validDate(v, msg string) (string, error) {
 	v = strings.TrimSpace(v)
 	if v == "" {
 		return "", nil
 	}
 	t, err := time.Parse(time.DateOnly, v)
 	if err != nil || t.Year() < 1900 || t.Year() > 2200 {
-		return "", invalid("invalid date for %s (YYYY-MM-DD)", what)
+		return "", invalid("%s", msg)
 	}
 	return t.Format(time.DateOnly), nil
 }
 
 func (in Input) apply(it *Item) error {
-	line := func(p *string, dst *string, max int, what string) error {
+	line := func(p *string, dst *string, max int) error {
 		if p == nil {
 			return nil
 		}
 		v := cleanLine(*p)
 		if utf8.RuneCountInString(v) > max {
-			return invalid("%s too long (%d characters at most)", what, max)
+			return invalid("text too long (%d characters at most)", max)
 		}
 		*dst = v
 		return nil
 	}
 	for _, f := range []struct {
-		p    *string
-		dst  *string
-		max  int
-		what string
+		p   *string
+		dst *string
+		max int
 	}{
-		{in.Name, &it.Name, MaxName, "name"},
-		{in.Brand, &it.Brand, MaxField, "brand"},
-		{in.Model, &it.Model, MaxField, "model"},
-		{in.Serial, &it.Serial, MaxField, "serial number"},
-		{in.Room, &it.Room, MaxField, "room"},
-		{in.Shop, &it.Shop, MaxField, "shop"},
-		{in.Paper, &it.Paper, 64, "document"},
+		{in.Name, &it.Name, MaxName},
+		{in.Brand, &it.Brand, MaxField},
+		{in.Model, &it.Model, MaxField},
+		{in.Serial, &it.Serial, MaxField},
+		{in.Room, &it.Room, MaxField},
+		{in.Shop, &it.Shop, MaxField},
+		{in.Paper, &it.Paper, 64},
 	} {
-		if err := line(f.p, f.dst, f.max, f.what); err != nil {
+		if err := line(f.p, f.dst, f.max); err != nil {
 			return err
 		}
 	}
 	if in.Notes != nil {
 		v := cleanText(*in.Notes)
 		if utf8.RuneCountInString(v) > MaxNotes {
-			return invalid("notes too long (%d characters at most)", MaxNotes)
+			return invalid("text too long (%d characters at most)", MaxNotes)
 		}
 		it.Notes = v
 	}
 	if in.Purchased != nil {
-		v, err := validDate(*in.Purchased, "the purchase")
+		v, err := validDate(*in.Purchased, "invalid purchase date")
 		if err != nil {
 			return err
 		}
 		it.Purchased = v
 	}
 	if in.WarrantyEnd != nil {
-		v, err := validDate(*in.WarrantyEnd, "the end of the warranty")
+		v, err := validDate(*in.WarrantyEnd, "invalid end of the warranty")
 		if err != nil {
 			return err
 		}
