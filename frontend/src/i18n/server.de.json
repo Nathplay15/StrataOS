@@ -4577,5 +4577,6 @@
  "style d'interface inconnu {0}": "unbekannter Oberflächenstil {0}",
  "disque non branché": "Festplatte nicht angeschlossen",
  "Le disque {0} (S/N {1}) échoue au test de santé SMART : remplacez-le": "Die Festplatte {0} (S/N {1}) besteht die SMART-Zustandsprüfung nicht: Ersetzen Sie sie",
- "Le disque {0} (S/N {1}) s'affaiblit : {2}. Vérifiez vos sauvegardes et prévoyez son remplacement": "Die Festplatte {0} (S/N {1}) wird schwächer: {2}. Prüfen Sie Ihre Sicherungen und planen Sie ihren Austausch"
+ "Le disque {0} (S/N {1}) s'affaiblit : {2}. Vérifiez vos sauvegardes et prévoyez son remplacement": "Die Festplatte {0} (S/N {1}) wird schwächer: {2}. Prüfen Sie Ihre Sicherungen und planen Sie ihren Austausch",
+ "Étape inconnue": "Unbekannter Schritt"
 }

@@ -4577,5 +4577,6 @@
  "style d'interface inconnu {0}": "estilo de interfaz desconocido {0}",
  "disque non branché": "disco no conectado",
  "Le disque {0} (S/N {1}) échoue au test de santé SMART : remplacez-le": "El disco {0} (S/N {1}) no supera la comprobación de salud SMART: reemplázalo",
- "Le disque {0} (S/N {1}) s'affaiblit : {2}. Vérifiez vos sauvegardes et prévoyez son remplacement": "El disco {0} (S/N {1}) se está debilitando: {2}. Revisa tus copias de seguridad y planifica su sustitución"
+ "Le disque {0} (S/N {1}) s'affaiblit : {2}. Vérifiez vos sauvegardes et prévoyez son remplacement": "El disco {0} (S/N {1}) se está debilitando: {2}. Revisa tus copias de seguridad y planifica su sustitución",
+ "Étape inconnue": "Paso desconocido"
 }

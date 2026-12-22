@@ -4577,5 +4577,6 @@
  "style d'interface inconnu {0}": "onbekende interfacestijl {0}",
  "disque non branché": "schijf niet aangesloten",
  "Le disque {0} (S/N {1}) échoue au test de santé SMART : remplacez-le": "Schijf {0} (S/N {1}) faalt de SMART-gezondheidscontrole: vervang hem",
- "Le disque {0} (S/N {1}) s'affaiblit : {2}. Vérifiez vos sauvegardes et prévoyez son remplacement": "Schijf {0} (S/N {1}) wordt zwakker: {2}. Controleer je back-ups en plan de vervanging"
+ "Le disque {0} (S/N {1}) s'affaiblit : {2}. Vérifiez vos sauvegardes et prévoyez son remplacement": "Schijf {0} (S/N {1}) wordt zwakker: {2}. Controleer je back-ups en plan de vervanging",
+ "Étape inconnue": "Onbekende stap"
 }

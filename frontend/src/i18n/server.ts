@@ -4669,4 +4669,5 @@ export const serverTexts: [string, string][] = [
   ["disque non branché", "disk not connected"],
   ["Le disque {0} (S/N {1}) échoue au test de santé SMART : remplacez-le", "Disk {0} (S/N {1}) fails its SMART health check: replace it"],
   ["Le disque {0} (S/N {1}) s'affaiblit : {2}. Vérifiez vos sauvegardes et prévoyez son remplacement", "Disk {0} (S/N {1}) is getting weak: {2}. Check your backups and plan its replacement"],
+  ["Étape inconnue", "unknown step"],
 ];

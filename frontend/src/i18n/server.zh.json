@@ -4577,5 +4577,6 @@
  "style d'interface inconnu {0}": "未知的界面样式 {0}",
  "disque non branché": "磁盘未连接",
  "Le disque {0} (S/N {1}) échoue au test de santé SMART : remplacez-le": "磁盘 {0} (S/N {1}) 未通过 SMART 健康检查：请更换",
- "Le disque {0} (S/N {1}) s'affaiblit : {2}. Vérifiez vos sauvegardes et prévoyez son remplacement": "磁盘 {0} (S/N {1}) 正在老化：{2}。请检查备份并计划更换"
+ "Le disque {0} (S/N {1}) s'affaiblit : {2}. Vérifiez vos sauvegardes et prévoyez son remplacement": "磁盘 {0} (S/N {1}) 正在老化：{2}。请检查备份并计划更换",
+ "Étape inconnue": "未知步骤"
 }
