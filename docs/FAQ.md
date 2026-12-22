@@ -187,6 +187,14 @@ No. The App Center installs ready-made apps (Jellyfin, Nextcloud, Immich, Home A
 
 Yes: **Add a custom app** from your own compose file, or add an existing Compose stack to My apps. Only use compose files you trust: containers run with the rights you give them.
 
+### Can I import a stack from Git, convert a docker run command or take over stacks made with Portainer?
+
+Yes, in advanced mode: Docker → Stacks → **New stack** imports a compose file from an address or a public Git repository (optionally fetched again on a schedule or by a webhook), converts a `docker run` command, adopts compose projects started with the command line or Portainer, or restores a stack backup. Each stack has a page with its services, logs, the history of its compose file (with rollback), deploy options and automatic updates. Details in the [guide](GUIDE.md#docker-stacks-and-containers-advanced).
+
+### How do I back up a Docker stack with its data?
+
+Add it to a backup task (Backup page → "Docker stacks"): the compose file, the `.env`, its named volumes and app folders are copied, and New stack → **Restore a backup** brings it back. Your shared folders are backed up as shares, not with the stack.
+
 ### The App Center has a MinIO app, and File services has an S3 service. Which one should I use?
 
 The built-in **S3 service** (File services → S3) exposes your existing shared folders as buckets: what you upload over S3 is an ordinary file you also see in Files and over SMB, and the access follows the NAS accounts and shared folder permissions (each user creates access keys from the account menu). Use it for backup software, rclone or scripts that should write into your shared folders. **MinIO** is a separate object store with its own storage folder, users, buckets and console: take it when an application needs a full S3 server of its own (versioning, object lock), which the built-in service doesn't offer.

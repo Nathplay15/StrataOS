@@ -187,6 +187,14 @@ Non. L'App Center installe des applications prêtes à l'emploi (Jellyfin, Nextc
 
 Oui : **Ajouter une app personnalisée** à partir de votre propre fichier compose, ou ajoutez une pile Compose existante à Mes apps. N'utilisez que des fichiers compose de confiance : les conteneurs ont les droits que vous leur donnez.
 
+### Puis-je importer une stack depuis Git, convertir une commande docker run ou reprendre des stacks faites avec Portainer ?
+
+Oui, en mode avancé : Docker → Stacks → **Nouvelle stack** importe un fichier compose depuis une adresse ou un dépôt Git public (éventuellement récupéré à nouveau selon un planning ou par un webhook), convertit une commande `docker run`, adopte les projets compose lancés en ligne de commande ou avec Portainer, ou restaure une sauvegarde de stack. Chaque stack a une page avec ses services, ses journaux, l'historique de son fichier compose (avec retour arrière), des options de déploiement et des mises à jour automatiques. Détails dans le [guide](GUIDE.fr.md#stacks-et-conteneurs-docker-mode-avancé).
+
+### Comment sauvegarder une stack Docker avec ses données ?
+
+Ajoutez-la à une tâche de sauvegarde (page Sauvegarde → « Stacks Docker ») : le fichier compose, le `.env`, ses volumes nommés et ses dossiers d'appli sont copiés, et Nouvelle stack → **Restaurer une sauvegarde** la remet. Vos dossiers partagés sont sauvegardés en tant que partages, pas avec la stack.
+
 ### L'App Center propose MinIO, et les Services de fichiers ont un service S3. Lequel choisir ?
 
 Le **service S3 intégré** (Services de fichiers → S3) présente vos dossiers partagés existants comme des buckets : ce que vous envoyez en S3 est un fichier ordinaire, que vous voyez aussi dans Fichiers et en SMB, et l'accès suit les comptes du NAS et les droits des dossiers partagés (chaque utilisateur crée ses clés d'accès depuis le menu du compte). Prenez-le pour un logiciel de sauvegarde, rclone ou des scripts qui doivent écrire dans vos dossiers partagés. **MinIO** est un stockage objet à part, avec son propre dossier de stockage, ses utilisateurs, ses buckets et sa console : prenez-le quand une application a besoin d'un vrai serveur S3 à elle (versions, verrouillage d'objets), ce que le service intégré n'offre pas.
