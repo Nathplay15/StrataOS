@@ -102,6 +102,10 @@ La sauvegarde ne peut pas être restaurée : personne, StrataOS compris, ne peut
 
 Pas par défaut. Paramètres → **Sauvegarde de la configuration** exporte les réglages, comptes, dossiers partagés, tâches et applications (pas vos fichiers), et peut en faire une copie chaque jour. Choisissez un dossier partagé qui est lui-même sauvegardé.
 
+### StrataOS peut-il me prévenir de la fin d'une garantie et m'aider avec l'assurance ?
+
+Oui : **Garanties et factures** garde vos objets avec leur facture, leur numéro de série et leur fin de garantie, vous prévient un mois avant la fin d'une garantie, et exporte un PDF avec photos et valeurs pour l'assurance. Voir le guide, section 14.
+
 ## Mises à jour et retour en arrière
 
 ### Comment mettre à jour StrataOS ?

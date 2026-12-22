@@ -441,6 +441,16 @@ The first time someone signs in to an app, the NAS asks "Allow?" and shows what 
 
 **Limits**: one NAS address for everybody (an app sends every browser to the same address); no front- or back-channel logout to the apps (signing out of the NAS does not sign you out of an app that keeps its own session, like Grafana, until it asks the NAS again); the pages of the sign-in shown outside the interface (errors before the NAS page opens) are in English.
 
+### Warranties and invoices (home inventory)
+
+**Warranties and invoices** (in the menu, next to Photos) keeps the list of the things of the house: the washing machine, the laptop, the TV, the bikes. For each one: what it is, the room, the purchase date and price, and the warranty (1, 2, 3 or 5 years from the purchase, or until a date). **More details** adds the brand, the model, the serial number (often on a sticker at the back or under the device), the shop and notes. Once the item is added, add its **photos**, the **invoice** (a PDF or a photo of the receipt), the **manuals** and other files.
+
+- **Reminder**: one month before the end of a warranty (or two weeks, three months, or never), StrataOS reminds you, so you can check that the item works well while it is still covered. Administrators get it in the notifications of the NAS; other users by email when they have an address and the NAS can send mail. The page also lists the warranties ending in the next two months.
+- **Sharing**: each item is private. **Share** gives it to people or a group of the NAS, to see only or to change it and add files. Only its owner deletes it or changes who sees it; nobody else, not even an administrator, sees a private item.
+- **For the insurance**: **Export for the insurance** downloads a PDF with each item, its photo, brand, serial number, purchase date and price, room by room, with the total value; or a spreadsheet (CSV). Keep a copy outside the house too (by email or on a USB stick): you need it most when the house is damaged. The PDF uses standard fonts: in Chinese its labels stay in English.
+- **Space**: the photos and files count in a space per account (2 GB by default, files up to 50 MB). An administrator changes these limits, or turns the app off, with the settings button of the page (nothing is deleted).
+- **Backups**: the items are kept in the data folder of the NAS; the configuration backup with secrets carries the list (not the photos and files) and an import adds the items missing.
+
 ## 15. Virtual machines
 
 **Virtual machines** (KVM) are a one-click install. "Create a VM" offers four ways:

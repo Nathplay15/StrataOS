@@ -102,6 +102,10 @@ The backup can't be restored: nobody, StrataOS included, can decrypt it. Keep th
 
 Not by default. Settings → **Configuration backup** exports the settings, accounts, shared folders, tasks and apps (not your files), and can make a copy every day. Point it at a shared folder that is itself backed up.
 
+### Can StrataOS remind me when a warranty ends, and help with the insurance?
+
+Yes: **Warranties and invoices** keeps your things with their invoice, serial number and end of warranty, reminds you a month before a warranty ends, and exports a PDF with photos and values for the insurance. See the guide, section 14.
+
 ## Updates and rollback
 
 ### How do I update StrataOS?
