@@ -85,7 +85,8 @@ func longLivedPath(method, p string) bool {
 		"/api/files/snapshots/download", "/api/sync/file",
 		"/api/restore/download", "/api/office/file",
 		"/api/system/support/report", "/api/system/terminal",
-		"/api/hdmi/remote", "/api/me/wallpaper", "/api/mcp":
+		"/api/hdmi/remote", "/api/me/wallpaper", "/api/mcp",
+		"/api/lists/events":
 		return true
 	}
 	for _, prefix := range []string{

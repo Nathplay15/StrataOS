@@ -229,6 +229,7 @@ func New(c Config) *Server {
 	go s.replaceResume()
 	go s.sysDiskResume()
 	go s.fwLoop()
+	go s.listsLoop()
 	go s.updateSelfCheck(s.selfBase(), 20*time.Second)
 	return s
 }
@@ -539,6 +540,7 @@ func (s *Server) routes() {
 	s.trendsRoutes()
 	s.linkRoutes()
 	s.albumRoutes()
+	s.listsRoutes()
 	s.smartRoutes()
 	s.energyRoutes()
 	s.versionRoutes()
