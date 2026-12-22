@@ -52,8 +52,11 @@ type mobileUpload struct {
 	SHA256  string `json:"sha256,omitempty"`
 	// Sync clients (sync.go): dotfiles allowed, and with Replace the file
 	// takes the place of the version IfMatch ("" = none, "*" = any).
-	Sync    bool      `json:"sync,omitempty"`
-	Replace bool      `json:"replace,omitempty"`
+	Sync    bool `json:"sync,omitempty"`
+	Replace bool `json:"replace,omitempty"`
+	// Device: the paired app that sends the file (its photo backup, for
+	// the getting-started list); "" from a browser.
+	Device  string    `json:"device,omitempty"`
 	IfMatch string    `json:"ifMatch,omitempty"`
 	Created time.Time `json:"created"`
 	Updated time.Time `json:"updated"`
@@ -366,6 +369,9 @@ func (s *Server) mobileUploadRoutes() {
 		}
 		u := &mobileUpload{ID: token()[:24], User: userOf(r), Admin: isAdmin(r), Folder: t.abs, Name: req.Name, Size: req.Size,
 			ModTime: req.ModTime, SHA256: req.SHA256, Sync: req.Sync, Replace: req.Replace, IfMatch: req.IfMatch, Created: time.Now(), Updated: time.Now()}
+		if dev := deviceFrom(r.Context()); dev != nil {
+			u.Device = dev.id
+		}
 		uploads.mu.Lock()
 		s.uploadsLoadLocked()
 		n := 0
@@ -708,6 +714,9 @@ func (s *Server) completeUpload(u *mobileUpload, t target, rt *os.Root) (any, er
 		return nil, err
 	}
 	s.dropUpload(u.ID)
+	if !u.Sync && u.Device != "" {
+		s.notePhoneUpload(u.User, u.Device)
+	}
 	return map[string]any{"id": u.ID, "offset": u.Size, "size": u.Size, "done": true, "duplicate": dup, "name": name, "path": filepath.Join(t.abs, name)}, nil
 }
 

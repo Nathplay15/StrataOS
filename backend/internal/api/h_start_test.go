@@ -73,7 +73,7 @@ func TestGettingStarted(t *testing.T) {
 		t.Errorf("two-factor step not shown once the storage exists: %v", me["twoFactorPrompt"])
 	}
 	_, m = call(adm, "GET", "/api/ui/start", "")
-	if m["storage"] != true || m["share"] != true || m["backup"] != true || m["notifications"] != true || m["done"] != true {
+	if m["storage"] != true || m["share"] != true || m["backup"] != true || m["notifications"] != true || m["done"] != false {
 		t.Fatalf("steps not ticked: %v", m)
 	}
 	if code, _ := call(usr, "PUT", "/api/ui/start", `{"hidden":true}`); code != http.StatusForbidden {
@@ -82,8 +82,72 @@ func TestGettingStarted(t *testing.T) {
 	if _, m := call(adm, "PUT", "/api/ui/start", `{"hidden":true}`); m["show"] != false {
 		t.Errorf("not hidden: %v", m)
 	}
-	if _, m := call(adm, "PUT", "/api/ui/start", `{"hidden":false}`); m["show"] != true {
+	// Five steps done, the four new ones open: shown again on request.
+	if _, m := call(adm, "PUT", "/api/ui/start", `{"hidden":false}`); m["show"] != true || m["done"] != false {
 		t.Errorf("not shown again: %v", m)
+	}
+	if code, _ := call(adm, "PUT", "/api/ui/start", `{"skip":"storage"}`); code != http.StatusBadRequest {
+		t.Errorf("a core step skipped: %d", code)
+	}
+	// Skipping the phone app skips its photo backup too; the list hides
+	// itself once every step is ticked or skipped.
+	for _, id := range []string{"phoneApp", "usbCopy"} {
+		if _, m := call(adm, "PUT", "/api/ui/start", `{"skip":"`+id+`"}`); m["show"] != true {
+			t.Fatalf("hidden before the end (%s): %v", id, m)
+		}
+	}
+	_, m = call(adm, "PUT", "/api/ui/start", `{"skip":"remoteAccess"}`)
+	if m["show"] != false || m["done"] != true || len(m["skipped"].([]any)) != 3 {
+		t.Fatalf("done list still shown: %v", m)
+	}
+	if _, m := call(adm, "PUT", "/api/ui/start", `{"unskip":"phoneApp"}`); m["show"] != true || m["done"] != false || m["phoneApp"] != false {
+		t.Fatalf("unskipped step: %v", m)
+	}
+}
+
+// The four steps of 0.19.1, ticked from the NAS: a paired phone (not a
+// computer or a browser), a file its app sent, a backup that worked on a
+// USB disk (plugged in or not).
+func TestGettingStartedPhoneAndUSB(t *testing.T) {
+	s := newTestServer(t)
+	s.startRoutes()
+	old := onUSBDisk
+	onUSBDisk = func(dest string) bool { return strings.HasPrefix(dest, "/srv/strata/sdx/") }
+	t.Cleanup(func() { onUSBDisk = old })
+	_ = s.store.Update(func(st *store.State) error {
+		st.UI.Start = "show"
+		st.Users = append(st.Users, &store.User{Username: "admin", Role: "admin", MobileDevices: []store.MobileDevice{{ID: "pc", Kind: "desktop"}, {ID: "web", Browser: true}}})
+		st.Volumes = append(st.Volumes, &store.Volume{ID: "u", Name: "usb", MountPoint: "/srv/strata/usb", USB: true})
+		st.Backups = append(st.Backups, &store.BackupTask{ID: "b", Enabled: true, DestType: "local", DestPath: "/srv/strata/data/copy", History: []store.ScheduleRun{{Status: "success"}}})
+		return nil
+	})
+	l := s.startList()
+	if l.PhoneApp || l.PhoneBackup || l.USBCopy || !l.Backup {
+		t.Fatalf("computer, browser or internal copy counted: %+v", l)
+	}
+	_ = s.store.Update(func(st *store.State) error {
+		st.Users[0].MobileDevices = append(st.Users[0].MobileDevices, store.MobileDevice{ID: "phone", Kind: "android"})
+		st.Backups[0].DestPath = "/srv/strata/usb/NAS"
+		return nil
+	})
+	if l = s.startList(); !l.PhoneApp || l.PhoneBackup || !l.USBCopy {
+		t.Fatalf("phone or USB copy not ticked: %+v", l)
+	}
+	s.notePhoneUpload("admin", "pc")
+	if l = s.startList(); l.PhoneBackup {
+		t.Fatal("a computer's upload ticked the photo backup")
+	}
+	s.notePhoneUpload("admin", "phone")
+	if l = s.startList(); !l.PhoneBackup {
+		t.Fatal("photo backup not ticked")
+	}
+	// A USB disk found at run time (not yet known as such).
+	_ = s.store.Update(func(st *store.State) error { st.Backups[0].DestPath = "/srv/strata/sdx/NAS"; return nil })
+	if l = s.startList(); !l.USBCopy {
+		t.Fatal("USB disk at run time not seen")
+	}
+	if usbVolumeHolds([]*store.Volume{{MountPoint: "/srv/strata/usb", USB: true}}, "/srv/strata/usb2/x") {
+		t.Error("a neighbour folder taken for the USB disk")
 	}
 }
 
