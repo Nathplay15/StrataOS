@@ -21,14 +21,21 @@ type AppVar struct {
 }
 
 type App struct {
-	ID          string   `json:"id"`
-	Name        string   `json:"name"`
-	Category    string   `json:"category"`
-	Description string   `json:"description"`
-	Icon        string   `json:"icon"`
-	WebPort     string   `json:"webPort"` // var key holding the web UI port
-	Vars        []AppVar `json:"vars"`
-	Compose     string   `json:"compose"`
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Category    string `json:"category"`
+	Description string `json:"description"`
+	// Before: what to know before installing (a first password, a device
+	// to plug in, HTTPS needed…), shown as a step of the install, not in
+	// the description.
+	Before string `json:"before,omitempty"`
+	// License: SPDX identifier, or "proprietary" for closed-source apps
+	// (Plex, Emby): the App Center marks those.
+	License string   `json:"license,omitempty"`
+	Icon    string   `json:"icon"`
+	WebPort string   `json:"webPort"` // var key holding the web UI port
+	Vars    []AppVar `json:"vars"`
+	Compose string   `json:"compose"`
 }
 
 func port(key, def string) AppVar {
@@ -48,7 +55,7 @@ func icon(slug string) string {
 
 // Catalog is the built-in application store.
 var Catalog = []App{
-	{ID: "jellyfin", Name: "Jellyfin", Category: "Media", Description: "Free media server for movies, series and music.", Icon: icon("jellyfin"), WebPort: "WEB_PORT",
+	{ID: "jellyfin", Name: "Jellyfin", Category: "Media", Description: "Free media server for movies, series and music.", License: "GPL-2.0-only", Icon: icon("jellyfin"), WebPort: "WEB_PORT",
 		Vars: []AppVar{port("WEB_PORT", "8096"), path("CONFIG_DIR", "Config folder", "/srv/strata/apps/jellyfin/config"), path("MEDIA_DIR", "Media folder", "/srv/strata/media")},
 		Compose: `services:
   jellyfin:
@@ -61,7 +68,7 @@ var Catalog = []App{
       - ${MEDIA_DIR}:/media:ro
     environment:
 ` + tz},
-	{ID: "plex", Name: "Plex", Category: "Media", Description: "Stream your media library to all your devices.", Icon: icon("plex"), WebPort: "WEB_PORT",
+	{ID: "plex", Name: "Plex", Category: "Media", Description: "Stream your media library to all your devices.", License: "proprietary", Icon: icon("plex"), WebPort: "WEB_PORT",
 		Vars: []AppVar{port("WEB_PORT", "32400"), path("CONFIG_DIR", "Config folder", "/srv/strata/apps/plex/config"), path("MEDIA_DIR", "Media folder", "/srv/strata/media"), {Key: "PLEX_CLAIM", Label: "Claim token (plex.tv/claim)", Type: "text"}},
 		Compose: `services:
   plex:
@@ -76,7 +83,7 @@ var Catalog = []App{
       - VERSION=docker
       - PLEX_CLAIM=${PLEX_CLAIM}
 ` + ids + tz},
-	{ID: "nextcloud", Name: "Nextcloud", Category: "Cloud", Description: "Your own cloud: files, calendar, contacts, collaboration.", Icon: icon("nextcloud"), WebPort: "WEB_PORT",
+	{ID: "nextcloud", Name: "Nextcloud", Category: "Cloud", Description: "Your own cloud: files, calendar, contacts, collaboration.", License: "AGPL-3.0-or-later", Icon: icon("nextcloud"), WebPort: "WEB_PORT",
 		Vars: []AppVar{port("WEB_PORT", "8080"), path("DATA_DIR", "Data folder", "/srv/strata/apps/nextcloud"), secret("DB_PASSWORD", "Database password")},
 		Compose: `services:
   db:
@@ -108,7 +115,7 @@ var Catalog = []App{
       - MYSQL_HOST=db
       - REDIS_HOST=redis
 `},
-	{ID: "immich", Name: "Immich", Category: "Photos", Description: "High performance self-hosted photo and video backup.", Icon: icon("immich"), WebPort: "WEB_PORT",
+	{ID: "immich", Name: "Immich", Category: "Photos", Description: "High performance self-hosted photo and video backup.", License: "AGPL-3.0-only", Icon: icon("immich"), WebPort: "WEB_PORT",
 		Vars: []AppVar{port("WEB_PORT", "2283"), path("UPLOAD_DIR", "Photos folder", "/srv/strata/apps/immich/library"), path("DB_DIR", "Database folder", "/srv/strata/apps/immich/postgres"), secret("DB_PASSWORD", "Database password")},
 		Compose: `services:
   immich-server:
@@ -146,7 +153,7 @@ var Catalog = []App{
 volumes:
   model-cache:
 `},
-	{ID: "homeassistant", Name: "Home Assistant", Category: "Home automation", Description: "Open source home automation.", Icon: icon("home-assistant"), WebPort: "",
+	{ID: "homeassistant", Name: "Home Assistant", Category: "Home automation", Description: "Open source home automation.", License: "Apache-2.0", Icon: icon("home-assistant"), WebPort: "",
 		Vars: []AppVar{path("CONFIG_DIR", "Config folder", "/srv/strata/apps/homeassistant")},
 		Compose: `services:
   homeassistant:
@@ -159,7 +166,7 @@ volumes:
       - /etc/localtime:/etc/localtime:ro
       - /run/dbus:/run/dbus:ro
 `},
-	{ID: "vaultwarden", Name: "Vaultwarden", Category: "Security", Description: "Lightweight Bitwarden-compatible password manager.", Icon: icon("vaultwarden"), WebPort: "WEB_PORT",
+	{ID: "vaultwarden", Name: "Vaultwarden", Category: "Security", Description: "Lightweight Bitwarden-compatible password manager.", License: "AGPL-3.0-only", Icon: icon("vaultwarden"), WebPort: "WEB_PORT",
 		Vars: []AppVar{port("WEB_PORT", "8222"), path("DATA_DIR", "Data folder", "/srv/strata/apps/vaultwarden"), secret("ADMIN_TOKEN", "Admin token")},
 		Compose: `services:
   vaultwarden:
@@ -203,7 +210,7 @@ volumes:
       - ${DOWNLOADS_DIR}:/downloads
     environment:
 ` + ids + tz},
-	{ID: "syncthing", Name: "Syncthing", Category: "Sync", Description: "Continuous peer-to-peer file synchronisation.", Icon: icon("syncthing"), WebPort: "WEB_PORT",
+	{ID: "syncthing", Name: "Syncthing", Category: "Sync", Description: "Continuous peer-to-peer file synchronisation.", License: "MPL-2.0", Icon: icon("syncthing"), WebPort: "WEB_PORT",
 		Vars: []AppVar{port("WEB_PORT", "8384"), path("DATA_DIR", "Data folder", "/srv/strata/apps/syncthing")},
 		Compose: `services:
   syncthing:
@@ -219,7 +226,7 @@ volumes:
       - ${DATA_DIR}/data:/data1
     environment:
 ` + ids + tz},
-	{ID: "adguard", Name: "AdGuard Home", Category: "Network", Description: "Network-wide ad and tracker blocking DNS server.", Icon: icon("adguard-home"), WebPort: "WEB_PORT",
+	{ID: "adguard", Name: "AdGuard Home", Category: "Network", Description: "Network-wide ad and tracker blocking DNS server.", License: "GPL-3.0-only", Icon: icon("adguard-home"), WebPort: "WEB_PORT",
 		Vars: []AppVar{port("WEB_PORT", "3000"), path("DATA_DIR", "Data folder", "/srv/strata/apps/adguard")},
 		Compose: `services:
   adguard:
@@ -233,7 +240,7 @@ volumes:
       - ${DATA_DIR}/work:/opt/adguardhome/work
       - ${DATA_DIR}/conf:/opt/adguardhome/conf
 `},
-	{ID: "pihole", Name: "Pi-hole", Category: "Network", Description: "DNS sinkhole that blocks ads on your whole network.", Icon: icon("pi-hole"), WebPort: "WEB_PORT",
+	{ID: "pihole", Name: "Pi-hole", Category: "Network", Description: "DNS sinkhole that blocks ads on your whole network.", License: "EUPL-1.2", Icon: icon("pi-hole"), WebPort: "WEB_PORT",
 		Vars: []AppVar{port("WEB_PORT", "8053"), path("DATA_DIR", "Data folder", "/srv/strata/apps/pihole"), secret("WEB_PASSWORD", "Admin password")},
 		Compose: `services:
   pihole:
@@ -262,7 +269,7 @@ volumes:
       - ${DATA_DIR}/data:/data
       - ${DATA_DIR}/letsencrypt:/etc/letsencrypt
 `},
-	{ID: "uptimekuma", Name: "Uptime Kuma", Category: "Monitoring", Description: "Self-hosted monitoring tool for your services.", Icon: icon("uptime-kuma"), WebPort: "WEB_PORT",
+	{ID: "uptimekuma", Name: "Uptime Kuma", Category: "Monitoring", Description: "Self-hosted monitoring tool for your services.", License: "MIT", Icon: icon("uptime-kuma"), WebPort: "WEB_PORT",
 		Vars: []AppVar{port("WEB_PORT", "3001"), path("DATA_DIR", "Data folder", "/srv/strata/apps/uptime-kuma")},
 		Compose: `services:
   uptime-kuma:
@@ -288,7 +295,7 @@ volumes:
       - USER_UID=1000
       - USER_GID=1000
 `},
-	{ID: "navidrome", Name: "Navidrome", Category: "Media", Description: "Modern music server compatible with Subsonic apps.", Icon: icon("navidrome"), WebPort: "WEB_PORT",
+	{ID: "navidrome", Name: "Navidrome", Category: "Media", Description: "Modern music server compatible with Subsonic apps.", License: "GPL-3.0-only", Icon: icon("navidrome"), WebPort: "WEB_PORT",
 		Vars: []AppVar{port("WEB_PORT", "4533"), path("DATA_DIR", "Data folder", "/srv/strata/apps/navidrome"), path("MUSIC_DIR", "Music folder", "/srv/strata/media/music")},
 		Compose: `services:
   navidrome:
@@ -312,7 +319,7 @@ volumes:
       - ${ROOT_DIR}:/srv
       - ${DATA_DIR}:/database
 `},
-	{ID: "paperless", Name: "Paperless-ngx", Category: "Productivity", Description: "Scan, index and archive all your documents.", Icon: icon("paperless-ngx"), WebPort: "WEB_PORT",
+	{ID: "paperless", Name: "Paperless-ngx", Category: "Productivity", Description: "Scan, index and archive all your documents.", License: "GPL-3.0-only", Icon: icon("paperless-ngx"), WebPort: "WEB_PORT",
 		Vars: []AppVar{port("WEB_PORT", "8010"), path("DATA_DIR", "Data folder", "/srv/strata/apps/paperless"), secret("SECRET_KEY", "Secret key")},
 		Compose: `services:
   broker:

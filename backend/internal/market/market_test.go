@@ -629,3 +629,24 @@ func TestAnalyzeNestedBindMountsRefused(t *testing.T) {
 		t.Errorf("read-only ancestor refused: %v", err)
 	}
 }
+
+// The license of an app: an SPDX identifier or "proprietary", one line.
+func TestLicense(t *testing.T) {
+	for lic, ok := range map[string]bool{"": true, "MIT": true, "AGPL-3.0-or-later": true, "Apache-2.0 OR MIT": true, "proprietary": true,
+		"<b>x</b>": false, "GPL\n3": false, "-MIT": false, strings.Repeat("A", 70): false} {
+		c := sampleCatalog()
+		c.Apps = c.Apps[:1]
+		c.Apps[0].License = lic
+		b, _ := json.Marshal(c)
+		got, invalid, err := Parse(b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if ok != (len(invalid) == 0) {
+			t.Errorf("license %q: invalid %+v", lic, invalid)
+		}
+		if ok && got.Apps[0].DockerApp().License != lic {
+			t.Errorf("license %q lost", lic)
+		}
+	}
+}

@@ -1,0 +1,46 @@
+import { Bot, Cctv, Clapperboard, Download, FileText, Gamepad2, Images, Mic, Monitor, ScanText, ShieldCheck, Smartphone, Tv, type LucideIcon } from "lucide-react";
+import { tr } from "./i18n";
+import type { Leveled } from "./uilevel";
+
+// The registry of StrataOS's own apps, listed in the App Center under
+// "StrataOS apps" (like a NAS maker's own apps in its store). To add one
+// (a new page of the interface, or a component installed from it), append
+// an entry: a name and a one-line description through tr(), "builtin" (a
+// part of StrataOS) or "package" (a Debian package of another project),
+// an icon and its two colours, the page that opens it, and the component
+// id when the App Center itself installs it (POST
+// /api/system/components/{id}/install, state from GET /api/system/components).
+// An entry with level "advanced" shows only when its feature is in use or
+// every feature is shown.
+
+/** A StrataOS app: a page of the interface, or a component installed from it. */
+export interface StrataApp extends Leveled {
+  id: string;
+  name: string;
+  description: string;
+  kind: "builtin" | "package";
+  icon: LucideIcon;
+  colors: [string, string];
+  /** The page that opens it (and a card of that page). */
+  open?: string;
+  hash?: string;
+  /** Component installed by POST /api/system/components/{id}/install, when the page does not install it itself. */
+  component?: string;
+}
+
+export const STRATA_APPS: StrataApp[] = [
+  { id: "photos", name: tr("Photos"), description: tr("Your photos and videos by date, album, place and person, with sharing."), kind: "builtin", icon: Images, colors: ["#f472b6", "#db2777"], open: "/photos" },
+  { id: "media", name: tr("Media"), description: tr("Films, series and music from your shared folders, played in the browser, on the TV or on a phone."), kind: "builtin", icon: Clapperboard, colors: ["#fb7185", "#9333ea"], open: "/media" },
+  { id: "downloads", name: tr("Downloads"), description: tr("Downloads files, torrents and videos straight to the NAS."), kind: "builtin", icon: Download, colors: ["#60a5fa", "#2563eb"], open: "/downloads" },
+  { id: "assistant", name: tr("Assistant"), description: tr("Answers questions about this NAS in plain words and helps with the settings."), kind: "builtin", icon: Bot, colors: ["#818cf8", "#4f46e5"], open: "/assistant" },
+  { id: "stt", name: tr("Speech to text"), description: tr("Subtitles and transcripts of your videos and voice notes, made on the NAS."), kind: "builtin", icon: Mic, colors: ["#34d399", "#059669"], component: "stt", open: "/system/settings", hash: "settings-stt" },
+  { id: "ocr", name: tr("Text recognition (OCR)"), description: tr("Finds the text of scanned documents and photos, for the search."), kind: "builtin", icon: ScanText, colors: ["#fbbf24", "#d97706"], component: "ocr" },
+  { id: "docpreview", name: tr("Document previews"), description: tr("Previews of Word, Excel and PowerPoint files in Files."), kind: "builtin", icon: FileText, colors: ["#38bdf8", "#0284c7"], component: "docpreview" },
+  { id: "surveillance", name: tr("Surveillance"), description: tr("Records your IP cameras, with motion detection and alerts."), kind: "builtin", icon: Cctv, colors: ["#f87171", "#b91c1c"], open: "/surveillance", level: "advanced", feature: "surveillance" },
+  { id: "antivirus", name: tr("Antivirus"), description: tr("Scans your shared folders for viruses (ClamAV)."), kind: "builtin", icon: ShieldCheck, colors: ["#22c55e", "#15803d"], open: "/system/antivirus", level: "advanced", feature: "antivirus" },
+  { id: "vms", name: tr("Virtual machines"), description: tr("Runs Windows, Linux or another system on the NAS."), kind: "builtin", icon: Monitor, colors: ["#8b5cf6", "#6d28d9"], open: "/vms", level: "advanced", feature: "vms" },
+  { id: "kodi", name: "Kodi", description: tr("The media center for the TV plugged into the NAS (HDMI)."), kind: "package", icon: Tv, colors: ["#38bdf8", "#1e3a8a"], component: "kodi", open: "/system/settings", hash: "settings-tv-apps" },
+  { id: "retroarch", name: tr("RetroArch (retro games)"), description: tr("Retro games on the TV plugged into the NAS, with a gamepad."), kind: "package", icon: Gamepad2, colors: ["#a3a3a3", "#404040"], component: "retroarch", open: "/system/settings", hash: "settings-tv-apps" },
+  { id: "android", name: tr("Android apps (experimental)"), description: tr("Android apps (Waydroid) on the TV plugged into the NAS. Needs a recent processor and enough memory."), kind: "package", icon: Smartphone, colors: ["#4ade80", "#15803d"], component: "android", open: "/system/settings", hash: "settings-tv-apps" },
+];
+

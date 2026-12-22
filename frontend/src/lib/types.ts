@@ -464,6 +464,10 @@ export interface App {
   name: string;
   category: string;
   description: string;
+  /** What to know before installing (a first password, a device to plug in…). */
+  before?: string;
+  /** SPDX identifier, or "proprietary" (closed source). */
+  license?: string;
   icon: string;
   webPort: string;
   vars: AppVar[];

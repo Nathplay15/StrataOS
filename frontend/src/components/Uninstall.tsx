@@ -4,6 +4,7 @@ import { api } from "../lib/api";
 import { useAction } from "../lib/hooks";
 import type { Job } from "../lib/types";
 import { srv, tr, jobLog } from "../lib/i18n";
+import { simpleMode, useUILevel } from "../lib/uilevel";
 import { Badge, Button, Checkbox, ErrorBox, Modal, Notice, Spinner } from "./ui";
 
 /** Components that can be uninstalled (components.All in the backend). */
@@ -106,7 +107,9 @@ export function AppUninstallModal({ stack, name, onClose }: { stack: string; nam
   const [job, setJob] = useState("");
   const run = useAction(() => api.post<Job>(`/api/apps/${stack}/uninstall`, { deleteData, removeImages }), { onDone: (j) => setJob(j.id) });
   const p = plan.data;
-  const data = [...(p?.folders ?? []), ...(p?.volumes ?? []).map((v) => tr("Docker volume {0}", v))];
+  // Simple mode: the app, not its containers, stack and images.
+  const simple = simpleMode(useUILevel());
+  const data = [...(p?.folders ?? []), ...(p?.volumes ?? []).map((v) => (simple ? tr("App data {0}", v) : tr("Docker volume {0}", v)))];
   return (
     <Modal open onClose={onClose} wide title={tr("Uninstall {0}", name)} footer={job ? <Button onClick={onClose}>{tr("Close")}</Button> : <>
       <Button onClick={onClose}>{tr("Cancel")}</Button>
@@ -114,10 +117,10 @@ export function AppUninstallModal({ stack, name, onClose }: { stack: string; nam
     </>}>
       {job ? <JobLog id={job} /> : plan.isLoading ? <Spinner /> : !p ? <ErrorBox error={plan.error} /> : (
         <div className="space-y-4">
-          <p className="text-[13px]">{tr("The containers and networks of stack {0} are stopped and removed.", p.stack)}</p>
+          <p className="text-[13px]">{simple ? tr("The app {0} is stopped and removed.", name) : tr("The containers and networks of stack {0} are stopped and removed.", p.stack)}</p>
           <Section title={tr("Settings changed")} items={p.integrations.map(srv)} mono={false} />
           <div className="rounded-xl border border-line p-3">
-            <Checkbox checked={removeImages} onChange={setRemoveImages} label={tr("Remove its images (unless another container uses them)")} />
+            <Checkbox checked={removeImages} onChange={setRemoveImages} label={simple ? tr("Also remove its program files (downloaded again on a reinstall)") : tr("Remove its images (unless another container uses them)")} />
             {p.images.length > 0 && <ul className="mono mt-1 list-disc pl-5 text-[12px] text-muted">{p.images.map((i) => <li key={i}>{i}</li>)}</ul>}
           </div>
           <div className="rounded-xl border border-line p-3">

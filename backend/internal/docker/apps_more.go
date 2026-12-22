@@ -70,7 +70,7 @@ func init() {
       - ${CONFIG_DIR}:/config
     environment:
 ` + ids + tz},
-		App{ID: "photoprism", Name: "PhotoPrism", Category: "Photos", Description: "AI-powered photo library: faces, places, search.", Icon: icon("photoprism"), WebPort: "WEB_PORT",
+		App{ID: "photoprism", Name: "PhotoPrism", Category: "Photos", Description: "AI-powered photo library: faces, places, search.", License: "AGPL-3.0-only", Icon: icon("photoprism"), WebPort: "WEB_PORT",
 			Vars: []AppVar{port("WEB_PORT", "2342"), path("PHOTOS_DIR", "Photos folder", "/srv/strata/media/photos"), path("DATA_DIR", "Data folder", "/srv/strata/apps/photoprism"), secret("ADMIN_PASSWORD", "Password of the admin account")},
 			Compose: `services:
   photoprism:

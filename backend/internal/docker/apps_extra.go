@@ -5,7 +5,7 @@ package docker
 // project publishes one.
 func init() {
 	Catalog = append(Catalog,
-		App{ID: "nodered", Name: "Node-RED", Category: "Home automation", Description: "Low-code flows for automation, IoT and APIs. Mosquitto is reachable at host.docker.internal:1883. No login until you set adminAuth in settings.js.", Icon: icon("node-red"), WebPort: "WEB_PORT",
+		App{ID: "nodered", Name: "Node-RED", Category: "Home automation", Description: "Low-code flows for automation, IoT and APIs.", Before: "No login until you set adminAuth in settings.js: keep it on your home network. The Mosquitto app, if installed, is reachable at the address of the NAS, port 1883.", Icon: icon("node-red"), WebPort: "WEB_PORT",
 			Vars: []AppVar{port("WEB_PORT", "1880"), path("DATA_DIR", "Data folder", "/srv/strata/apps/node-red")},
 			Compose: `services:
   node-red:
@@ -19,7 +19,7 @@ func init() {
       - host.docker.internal:host-gateway
     environment:
 ` + tz},
-		App{ID: "mosquitto", Name: "Mosquitto", Category: "Home automation", Description: "MQTT broker for your sensors, Zigbee2MQTT and Home Assistant. Login required: user and password chosen here.", Icon: icon("mosquitto"), WebPort: "",
+		App{ID: "mosquitto", Name: "Mosquitto", Category: "Home automation", Description: "MQTT broker for your sensors, Zigbee2MQTT and Home Assistant.", Before: "Login required: the user and password chosen here.", Icon: icon("mosquitto"), WebPort: "",
 			Vars: []AppVar{port("MQTT_PORT", "1883"), path("DATA_DIR", "Data folder", "/srv/strata/apps/mosquitto"), {Key: "MQTT_USER", Label: "MQTT user", Default: "strata", Type: "text"}, secret("MQTT_PASSWORD", "MQTT password")},
 			// Authentication is on: the password file is rewritten at each start
 			// from MQTT_USER and MQTT_PASSWORD (.env of the stack); the
@@ -50,7 +50,7 @@ func init() {
         chmod 0700 $$c/passwd
         exec mosquitto -c $$c/mosquitto.conf
 `},
-		App{ID: "zigbee2mqtt", Name: "Zigbee2MQTT", Category: "Home automation", Description: "Use your Zigbee devices without their hubs, through MQTT. Needs a USB Zigbee coordinator; install Mosquitto first and its address and login are filled in.", Icon: icon("zigbee2mqtt"), WebPort: "WEB_PORT",
+		App{ID: "zigbee2mqtt", Name: "Zigbee2MQTT", Category: "Home automation", Description: "Use your Zigbee devices without their hubs, through MQTT.", Before: "Needs a USB Zigbee coordinator plugged into the NAS. Install the Mosquitto app first: its address and login are then filled in.", Icon: icon("zigbee2mqtt"), WebPort: "WEB_PORT",
 			Vars: []AppVar{port("WEB_PORT", "8098"), path("DATA_DIR", "Data folder", "/srv/strata/apps/zigbee2mqtt"),
 				{Key: "ZIGBEE_DEVICE", Label: "Zigbee coordinator (/dev/serial/by-id/…)", Default: "/dev/ttyUSB0", Type: "device"},
 				{Key: "MQTT_SERVER", Label: "MQTT server", Default: "mqtt://host.docker.internal:1883", Type: "text", From: "mqtt://host.docker.internal:{mosquitto.MQTT_PORT}"},
@@ -143,7 +143,7 @@ func init() {
       - ${LIBRARY_DIR}:/library
     environment:
 ` + tz},
-		App{ID: "actual", Name: "Actual Budget", Category: "Productivity", Description: "Personal finance and envelope budgeting. Browsers require HTTPS (an app domain in Remote access) except on localhost.", Icon: icon("actual-budget"), WebPort: "WEB_PORT",
+		App{ID: "actual", Name: "Actual Budget", Category: "Productivity", Description: "Personal finance and envelope budgeting.", Before: "Browsers open it only over HTTPS: give it an app domain in Remote access first.", Icon: icon("actual-budget"), WebPort: "WEB_PORT",
 			Vars: []AppVar{port("WEB_PORT", "5006"), path("DATA_DIR", "Data folder", "/srv/strata/apps/actual")},
 			Compose: `services:
   actual:
@@ -209,7 +209,7 @@ func init() {
       - VIKUNJA_DATABASE_PATH=/db/vikunja.db
       - VIKUNJA_SERVICE_TIMEZONE=${TZ:-Europe/Paris}
 ` + tz},
-		App{ID: "ollama", Name: "Ollama", Category: "AI", Description: "Runs large language models (Llama, Mistral, Gemma…) locally, on the CPU. For an NVIDIA GPU, add a GPU reservation to the stack. The API has no login: keep it on your network.", Icon: icon("ollama"), WebPort: "API_PORT",
+		App{ID: "ollama", Name: "Ollama", Category: "AI", Description: "Runs large language models (Llama, Mistral, Gemma…) locally, on the CPU.", Before: "For an NVIDIA GPU, add a GPU reservation to the stack. The API has no login: keep it on your network.", Icon: icon("ollama"), WebPort: "API_PORT",
 			Vars: []AppVar{port("API_PORT", "11434"), path("DATA_DIR", "Models folder", "/srv/strata/apps/ollama")},
 			Compose: `services:
   ollama:
@@ -239,7 +239,7 @@ func init() {
       - OLLAMA_BASE_URL=${OLLAMA_URL}
       - WEBUI_SECRET_KEY=${SECRET_KEY}
 ` + tz},
-		App{ID: "dozzle", Name: "Dozzle", Category: "Monitoring", Description: "Live logs of all your containers in the browser. Full access to the system: it reads the Docker socket, and has no login by default.", Icon: icon("dozzle"), WebPort: "WEB_PORT",
+		App{ID: "dozzle", Name: "Dozzle", Category: "Monitoring", Description: "Live logs of all your containers in the browser.", Before: "Full access to the system: it reads the Docker socket, and has no login by default.", Icon: icon("dozzle"), WebPort: "WEB_PORT",
 			Vars: []AppVar{port("WEB_PORT", "8888")},
 			Compose: `services:
   dozzle:
@@ -252,7 +252,7 @@ func init() {
     environment:
       - DOZZLE_NO_ANALYTICS=true
 `},
-		App{ID: "speedtest", Name: "Speedtest Tracker", Category: "Monitoring", Description: "Tests your Internet connection on a schedule and graphs the results. First login: admin@example.com / password (change it).", Icon: icon("speedtest-tracker"), WebPort: "WEB_PORT",
+		App{ID: "speedtest", Name: "Speedtest Tracker", Category: "Monitoring", Description: "Tests your Internet connection on a schedule and graphs the results.", Before: "First login: admin@example.com / password. Change it right after.", Icon: icon("speedtest-tracker"), WebPort: "WEB_PORT",
 			Vars: []AppVar{port("WEB_PORT", "8765"), path("CONFIG_DIR", "Config folder", "/srv/strata/apps/speedtest-tracker"), {Key: "SCHEDULE", Label: "Test schedule (cron)", Default: "0 */6 * * *", Type: "text"}, {Key: "APP_KEY", Label: "Encryption key", Type: "password", Length: 32}},
 			Compose: `services:
   speedtest-tracker:
@@ -269,7 +269,7 @@ func init() {
       - APP_TIMEZONE=${TZ:-Europe/Paris}
       - DISPLAY_TIMEZONE=${TZ:-Europe/Paris}
 ` + ids + tz},
-		App{ID: "netdata", Name: "Netdata", Category: "Monitoring", Description: "Real-time metrics of the whole NAS, per second. Full access to the system: host network, processes, files (read-only) and Docker socket.", Icon: icon("netdata"), WebPort: "WEB_PORT",
+		App{ID: "netdata", Name: "Netdata", Category: "Monitoring", Description: "Real-time metrics of the whole NAS, per second.", Before: "Full access to the system: host network, processes, files (read-only) and Docker socket.", Icon: icon("netdata"), WebPort: "WEB_PORT",
 			Vars: []AppVar{port("WEB_PORT", "19999"), path("DATA_DIR", "Data folder", "/srv/strata/apps/netdata")},
 			// Host network and PID namespace, as Netdata documents it, so it sees
 			// the real interfaces and processes; the port is its listener port.

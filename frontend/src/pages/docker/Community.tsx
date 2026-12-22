@@ -9,6 +9,7 @@ import { Badge, Button, Card, Checkbox, ErrorBox, Field, Health, Input, Modal, N
 import { AppPathField, confirmSystemDisk, NoVolumeNotice, useAppPlaces } from "./appPaths";
 import { srv, tr } from "../../lib/i18n";
 import { cx } from "../../lib/format";
+import { KindBadge, LicenseBadge } from "./appKinds";
 
 // Community catalogs ("sources") of the App Center: apps maintained by
 // others, never verified by StrataOS. Before an install or an update the NAS
@@ -77,6 +78,8 @@ export interface CommunityApp {
   category?: string;
   icon?: string;
   homepage?: string;
+  /** SPDX identifier, or "proprietary" (closed source). */
+  license?: string;
   webPort?: string;
   vars?: AppVar[];
   compose: string;
@@ -376,7 +379,7 @@ export function CommunityCards({ data, filter, mineOnly, onInstall, onUpdate, on
           <Icon name={a.name} icon={a.icon} />
           <div className="min-w-0">
             <div className="font-semibold">{a.name} <span className="text-[12px] font-normal text-muted">{a.version}</span></div>
-            <CommunityBadge />
+            <span className="flex flex-wrap items-center gap-1.5"><CommunityBadge /><KindBadge kind="container" /><LicenseBadge license={a.license} /></span>
             <p className="mt-2 text-[12.5px] text-muted">{a.description}</p>
             <p className="mt-1 text-[11.5px] text-muted">{tr("{0} · by {1}", a.sourceName, a.maintainer)}</p>
           </div>

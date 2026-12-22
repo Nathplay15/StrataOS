@@ -50,7 +50,7 @@ func FrigateCompose(devices []string, shmMB int) string {
 
 func init() {
 	Catalog = append(Catalog,
-		App{ID: "frigate", Name: "Frigate", Category: "Surveillance", Description: "NVR with AI object detection (people, cars, animals). Its cameras are set up in the Surveillance app.", Icon: icon("frigate"), WebPort: "WEB_PORT",
+		App{ID: "frigate", Name: "Frigate", Category: "Surveillance", Description: "NVR with AI object detection (people, cars, animals). Its cameras are set up in the Surveillance app.", License: "MIT", Icon: icon("frigate"), WebPort: "WEB_PORT",
 			Vars: []AppVar{port("WEB_PORT", "8971"), {Key: "API_PORT", Label: "Internal API port (local only)", Default: "5005", Type: "port"},
 				path("CONFIG_DIR", "Config folder", "/srv/strata/apps/frigate/config"), path("MEDIA_DIR", "Recordings folder", "/srv/strata/apps/frigate/media")},
 			Compose: FrigateCompose(nil, 256)},
