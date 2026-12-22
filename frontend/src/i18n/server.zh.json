@@ -4577,5 +4577,22 @@
  "style d'interface inconnu {0}": "未知的界面样式 {0}",
  "disque non branché": "磁盘未连接",
  "Le disque {0} (S/N {1}) échoue au test de santé SMART : remplacez-le": "磁盘 {0} (S/N {1}) 未通过 SMART 健康检查：请更换",
- "Le disque {0} (S/N {1}) s'affaiblit : {2}. Vérifiez vos sauvegardes et prévoyez son remplacement": "磁盘 {0} (S/N {1}) 正在老化：{2}。请检查备份并计划更换"
+ "Le disque {0} (S/N {1}) s'affaiblit : {2}. Vérifiez vos sauvegardes et prévoyez son remplacement": "磁盘 {0} (S/N {1}) 正在老化：{2}。请检查备份并计划更换",
+ "groupe inconnu : {0}": "未知的组：{0}",
+ "Application Journal désactivée": "日记应用已关闭",
+ "Application Journal activée": "日记应用已开启",
+ "L'application Journal est désactivée par l'administrateur.": "管理员已关闭日记应用。",
+ "Trop de souvenirs sur ce compte.": "此账户的回忆过多。",
+ "souvenir introuvable": "未找到回忆",
+ "seul l'auteur peut modifier ce souvenir": "只有作者可以修改这条回忆",
+ "Le titre est trop long ({0} caractères au maximum).": "标题过长（最多 {0} 个字符）。",
+ "Le texte est trop long.": "文字过长。",
+ "Choisissez le jour de ce souvenir.": "请选择这条回忆的日期。",
+ "Le nom du lieu est trop long ({0} caractères au maximum).": "地点名称过长（最多 {0} 个字符）。",
+ "Position non valide.": "位置无效。",
+ "Trop de photos ({0} au maximum par souvenir).": "照片过多（每条回忆最多 {0} 张）。",
+ "Photo non valide.": "照片无效。",
+ "Écrivez quelques mots ou ajoutez une photo.": "请写几句话或添加一张照片。",
+ "Partagé avec trop de personnes ou de groupes.": "共享的人或组过多。",
+ "Souvenir non valide.": "回忆无效。"
 }

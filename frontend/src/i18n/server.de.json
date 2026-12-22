@@ -4577,5 +4577,22 @@
  "style d'interface inconnu {0}": "unbekannter Oberflächenstil {0}",
  "disque non branché": "Festplatte nicht angeschlossen",
  "Le disque {0} (S/N {1}) échoue au test de santé SMART : remplacez-le": "Die Festplatte {0} (S/N {1}) besteht die SMART-Zustandsprüfung nicht: Ersetzen Sie sie",
- "Le disque {0} (S/N {1}) s'affaiblit : {2}. Vérifiez vos sauvegardes et prévoyez son remplacement": "Die Festplatte {0} (S/N {1}) wird schwächer: {2}. Prüfen Sie Ihre Sicherungen und planen Sie ihren Austausch"
+ "Le disque {0} (S/N {1}) s'affaiblit : {2}. Vérifiez vos sauvegardes et prévoyez son remplacement": "Die Festplatte {0} (S/N {1}) wird schwächer: {2}. Prüfen Sie Ihre Sicherungen und planen Sie ihren Austausch",
+ "groupe inconnu : {0}": "unbekannte Gruppe: {0}",
+ "Application Journal désactivée": "Tagebuch-App ausgeschaltet",
+ "Application Journal activée": "Tagebuch-App eingeschaltet",
+ "L'application Journal est désactivée par l'administrateur.": "Die Tagebuch-App wurde vom Administrator ausgeschaltet.",
+ "Trop de souvenirs sur ce compte.": "Zu viele Erinnerungen auf diesem Konto.",
+ "souvenir introuvable": "Erinnerung nicht gefunden",
+ "seul l'auteur peut modifier ce souvenir": "nur der Verfasser kann diese Erinnerung ändern",
+ "Le titre est trop long ({0} caractères au maximum).": "Der Titel ist zu lang (höchstens {0} Zeichen).",
+ "Le texte est trop long.": "Der Text ist zu lang.",
+ "Choisissez le jour de ce souvenir.": "Wählen Sie den Tag dieser Erinnerung.",
+ "Le nom du lieu est trop long ({0} caractères au maximum).": "Der Ortsname ist zu lang (höchstens {0} Zeichen).",
+ "Position non valide.": "Ungültige Position.",
+ "Trop de photos ({0} au maximum par souvenir).": "Zu viele Fotos (höchstens {0} pro Erinnerung).",
+ "Photo non valide.": "Ungültiges Foto.",
+ "Écrivez quelques mots ou ajoutez une photo.": "Schreiben Sie ein paar Worte oder fügen Sie ein Foto hinzu.",
+ "Partagé avec trop de personnes ou de groupes.": "Mit zu vielen Personen oder Gruppen geteilt.",
+ "Souvenir non valide.": "Ungültige Erinnerung."
 }

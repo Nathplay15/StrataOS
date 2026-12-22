@@ -4577,5 +4577,22 @@
  "style d'interface inconnu {0}": "onbekende interfacestijl {0}",
  "disque non branché": "schijf niet aangesloten",
  "Le disque {0} (S/N {1}) échoue au test de santé SMART : remplacez-le": "Schijf {0} (S/N {1}) faalt de SMART-gezondheidscontrole: vervang hem",
- "Le disque {0} (S/N {1}) s'affaiblit : {2}. Vérifiez vos sauvegardes et prévoyez son remplacement": "Schijf {0} (S/N {1}) wordt zwakker: {2}. Controleer je back-ups en plan de vervanging"
+ "Le disque {0} (S/N {1}) s'affaiblit : {2}. Vérifiez vos sauvegardes et prévoyez son remplacement": "Schijf {0} (S/N {1}) wordt zwakker: {2}. Controleer je back-ups en plan de vervanging",
+ "groupe inconnu : {0}": "onbekende groep: {0}",
+ "Application Journal désactivée": "Dagboek-app uitgeschakeld",
+ "Application Journal activée": "Dagboek-app ingeschakeld",
+ "L'application Journal est désactivée par l'administrateur.": "De Dagboek-app is door de beheerder uitgeschakeld.",
+ "Trop de souvenirs sur ce compte.": "Te veel herinneringen op dit account.",
+ "souvenir introuvable": "herinnering niet gevonden",
+ "seul l'auteur peut modifier ce souvenir": "alleen de schrijver kan deze herinnering wijzigen",
+ "Le titre est trop long ({0} caractères au maximum).": "De titel is te lang (hoogstens {0} tekens).",
+ "Le texte est trop long.": "De tekst is te lang.",
+ "Choisissez le jour de ce souvenir.": "Kies de dag van deze herinnering.",
+ "Le nom du lieu est trop long ({0} caractères au maximum).": "De plaatsnaam is te lang (hoogstens {0} tekens).",
+ "Position non valide.": "Ongeldige positie.",
+ "Trop de photos ({0} au maximum par souvenir).": "Te veel foto's (hoogstens {0} per herinnering).",
+ "Photo non valide.": "Ongeldige foto.",
+ "Écrivez quelques mots ou ajoutez une photo.": "Schrijf een paar woorden of voeg een foto toe.",
+ "Partagé avec trop de personnes ou de groupes.": "Met te veel personen of groepen gedeeld.",
+ "Souvenir non valide.": "Ongeldige herinnering."
 }

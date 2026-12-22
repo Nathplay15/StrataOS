@@ -4577,5 +4577,22 @@
  "style d'interface inconnu {0}": "estilo de interfaz desconocido {0}",
  "disque non branché": "disco no conectado",
  "Le disque {0} (S/N {1}) échoue au test de santé SMART : remplacez-le": "El disco {0} (S/N {1}) no supera la comprobación de salud SMART: reemplázalo",
- "Le disque {0} (S/N {1}) s'affaiblit : {2}. Vérifiez vos sauvegardes et prévoyez son remplacement": "El disco {0} (S/N {1}) se está debilitando: {2}. Revisa tus copias de seguridad y planifica su sustitución"
+ "Le disque {0} (S/N {1}) s'affaiblit : {2}. Vérifiez vos sauvegardes et prévoyez son remplacement": "El disco {0} (S/N {1}) se está debilitando: {2}. Revisa tus copias de seguridad y planifica su sustitución",
+ "groupe inconnu : {0}": "grupo desconocido: {0}",
+ "Application Journal désactivée": "App Diario desactivada",
+ "Application Journal activée": "App Diario activada",
+ "L'application Journal est désactivée par l'administrateur.": "El administrador desactivó la app Diario.",
+ "Trop de souvenirs sur ce compte.": "Demasiados recuerdos en esta cuenta.",
+ "souvenir introuvable": "recuerdo no encontrado",
+ "seul l'auteur peut modifier ce souvenir": "solo el autor puede cambiar este recuerdo",
+ "Le titre est trop long ({0} caractères au maximum).": "El título es demasiado largo ({0} caracteres como máximo).",
+ "Le texte est trop long.": "El texto es demasiado largo.",
+ "Choisissez le jour de ce souvenir.": "Elija el día de este recuerdo.",
+ "Le nom du lieu est trop long ({0} caractères au maximum).": "El nombre del lugar es demasiado largo ({0} caracteres como máximo).",
+ "Position non valide.": "Posición no válida.",
+ "Trop de photos ({0} au maximum par souvenir).": "Demasiadas fotos ({0} como máximo por recuerdo).",
+ "Photo non valide.": "Foto no válida.",
+ "Écrivez quelques mots ou ajoutez une photo.": "Escriba unas palabras o añada una foto.",
+ "Partagé avec trop de personnes ou de groupes.": "Compartido con demasiadas personas o grupos.",
+ "Souvenir non valide.": "Recuerdo no válido."
 }
