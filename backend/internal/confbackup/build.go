@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"strataos/internal/budget"
 	"strataos/internal/firewall"
 	"strataos/internal/guard"
 	"strataos/internal/network"
@@ -41,6 +42,10 @@ type Secrets struct {
 	// Network: wireless passphrases of the exported network configuration
 	// ("wifi:<iface>", "ap", "vnet:<id>:<peer>").
 	Network map[string]string `json:"network,omitempty"`
+	// Budget: the household budgets of the Budget app (accounts,
+	// categories, rules, transactions, sharing). Private family data: only
+	// ever in the encrypted part.
+	Budget []budget.Book `json:"budget,omitempty"`
 }
 
 // secretNameRe matches the Go field names that hold a secret in an exported

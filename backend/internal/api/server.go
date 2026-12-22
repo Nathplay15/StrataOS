@@ -539,6 +539,7 @@ func (s *Server) routes() {
 	s.trendsRoutes()
 	s.linkRoutes()
 	s.albumRoutes()
+	s.budgetRoutes()
 	s.smartRoutes()
 	s.energyRoutes()
 	s.versionRoutes()
