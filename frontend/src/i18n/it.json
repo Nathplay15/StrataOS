@@ -6860,5 +6860,12 @@
  "{0} min used today": "{0} min usati oggi",
  "{0} minute left": "{0} minuto rimanente",
  "{0} minutes a day": "{0} minuti al giorno",
- "{0} minutes left": "{0} minuti rimanenti"
+ "{0} minutes left": "{0} minuti rimanenti",
+ "Looking…": "Analisi…",
+ "Nothing seen (only the background)": "Niente di rilevato (solo lo sfondo)",
+ "Seen: {0}": "Visto: {0}",
+ "Try with a picture": "Prova con un'immagine",
+ "person": "persona",
+ "would not notify": "non avviserebbe",
+ "would notify": "avviserebbe"
 }

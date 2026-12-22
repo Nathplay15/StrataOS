@@ -4601,5 +4601,9 @@
  "seul le menu de la télé choisit son profil": "只有电视菜单选择其档案",
  "trop de codes faux : réessayez dans quelques minutes": "PIN 错误次数过多：请几分钟后再试",
  "code faux": "PIN 错误",
- "plus de temps d'écran aujourd'hui pour ce profil": "此档案今天的屏幕时间已用完"
+ "plus de temps d'écran aujourd'hui pour ce profil": "此档案今天的屏幕时间已用完",
+ "la détection des personnes et des véhicules n'est pas installée": "人员和车辆检测尚未安装",
+ "l'image est trop grande (16 Mo au plus)": "图片太大（最多 16 MB）",
+ "envoyez une image JPEG": "请发送 JPEG 图片",
+ "la détection a échoué : {0}": "检测失败：{0}"
 }

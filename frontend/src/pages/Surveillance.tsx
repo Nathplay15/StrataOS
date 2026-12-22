@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Cctv, Download, ExternalLink, FileCode, Pencil, Play, Plug, Plus, ScanEye, Scissors, Trash2, Tv, Video } from "lucide-react";
-import { api, ApiError, q } from "../lib/api";
+import { api, ApiError, q, streamOK } from "../lib/api";
 import { useAction } from "../lib/hooks";
 import { bytes, cx, dateTime } from "../lib/format";
 import { Badge, Button, Card, Checkbox, Empty, ErrorBox, Field, IconButton, Input, Modal, Notice, PageHeader, Select, Spinner, Switch, Tabs, useUI } from "../components/ui";
@@ -20,6 +20,11 @@ type Frigate = {
 type Vol = { path: string; label: string; free: number };
 type Detection = { installed: boolean; builtin: boolean; hook: boolean; modelSize: number; tvAlerts: boolean };
 type Data = { installed: boolean; classifierInstalled: boolean; detection: Detection; folder: string; folderError: string; alertMinutes: number; segmentSeconds: number; clipPre: number; clipPost: number; clipKeepDays: number; cameras: Camera[]; volumes: Vol[] | null; frigate: Frigate };
+/** The objects the local detection names, in the interface's language. */
+const objectLabel = (l: string) => ({
+  person: tr("person"), bicycle: tr("bicycle"), car: tr("car"), motorcycle: tr("motorcycle"), bus: tr("bus"), truck: tr("truck"),
+  bird: tr("bird"), cat: tr("cat"), dog: tr("dog"), horse: tr("horse"),
+} as Record<string, string>)[l] ?? l;
 type Clip = { name: string; at: string; size: number; label?: string; filtered?: boolean };
 type Segment = { name: string; start: string; end: string; size: number; open?: boolean };
 type Recs = { days: string[]; day: string; segments: Segment[] };
@@ -454,7 +459,7 @@ function EventClips({ camId, keepDays, classifyOn }: { camId: string; keepDays: 
               {list.map((c) => (
                 <tr key={c.name} className={cx(play === c.name && "bg-panel-2", c.filtered && "opacity-60")}>
                   <td className="whitespace-nowrap">{dateTime(c.at)}</td>
-                  <td>{c.label ? <Badge tone={c.filtered ? "neutral" : "warn"}>{c.label}{c.filtered ? ` · ${tr("filtered out")}` : ""}</Badge> : null}</td>
+                  <td>{c.label ? <Badge tone={c.filtered ? "neutral" : "warn"}>{objectLabel(c.label)}{c.filtered ? ` · ${tr("filtered out")}` : ""}</Badge> : null}</td>
                   <td>{bytes(c.size)}</td>
                   <td className="text-right whitespace-nowrap">
                     <IconButton title={tr("Play")} onClick={() => setPlay(c.name)}><Play size={14} /></IconButton>
@@ -680,6 +685,12 @@ function DetectionCard({ d }: { d: Detection }) {
   const install = useAction(() => api.post("/api/system/components/detect/install"));
   const tv = useAction((on: boolean) => api.put("/api/nvr/detection", { tvAlerts: on }), { success: tr("Settings saved") });
   const test = useAction(() => api.post("/api/nvr/detection/test"), { success: tr("Sent to the TV") });
+  // Try it on a picture of your own: what the model sees.
+  const [seen, setSeen] = useState<{ labels: string[]; label: string; notify: boolean } | null>(null);
+  const check = useAction(async (f: File) => {
+    const res = await streamOK(await fetch("/api/nvr/detection/check", { method: "POST", credentials: "same-origin", headers: { "X-Strata": "1" }, body: f }));
+    return (await res.json()) as { labels: string[]; label: string; notify: boolean };
+  }, { onDone: setSeen });
   return (
     <Card title={<span className="flex items-center gap-2"><ScanEye size={16} /> {tr("People and vehicles (local detection)")} {d.installed ? <Badge tone="ok" dot>{tr("on")}</Badge> : <Badge>{tr("not installed")}</Badge>}</span>}>
       <div className="space-y-4">
@@ -692,6 +703,20 @@ function DetectionCard({ d }: { d: Detection }) {
         )}
         {d.hook && <Notice>{tr("A detection program of your own (strata-detect) is used.")}</Notice>}
         {d.builtin && <p className="text-[12px] text-muted">{tr("Model: YOLOX-S (Apache 2.0), {0}. It runs for the cameras recorded by the built-in recorder with movement detection on.", bytes(d.modelSize))}</p>}
+        {d.installed && (
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="btn inline-flex cursor-pointer items-center gap-1.5 rounded-[9px] border border-line bg-panel px-3 py-1.5 text-[12.5px] font-medium hover:border-accent/50">
+              <ScanEye size={14} />{check.isPending ? tr("Looking…") : tr("Try with a picture")}
+              <input type="file" accept="image/jpeg" className="hidden" disabled={check.isPending} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) { setSeen(null); check.mutate(f); } }} />
+            </label>
+            {seen && (
+              <span className="text-[12.5px]">
+                {seen.labels.length ? tr("Seen: {0}", seen.labels.map(objectLabel).join(", ")) : tr("Nothing seen (only the background)")}
+                {" · "}{seen.notify ? <Badge tone="warn">{tr("would notify")}</Badge> : <Badge>{tr("would not notify")}</Badge>}
+              </span>
+            )}
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-3">
           <div className="min-w-0 flex-1">
             <Switch checked={d.tvAlerts} disabled={!d.installed || tv.isPending} onChange={(v) => tv.mutate(v)} label={tr("Show the alerts on the TV")}
@@ -699,7 +724,7 @@ function DetectionCard({ d }: { d: Detection }) {
           </div>
           {d.tvAlerts && <Button size="sm" variant="ghost" icon={<Tv size={14} />} loading={test.isPending} onClick={() => test.mutate()}>{tr("Test on the TV")}</Button>}
         </div>
-        <ErrorBox error={install.error ?? tv.error ?? test.error} />
+        <ErrorBox error={install.error ?? tv.error ?? test.error ?? check.error} />
       </div>
     </Card>
   );

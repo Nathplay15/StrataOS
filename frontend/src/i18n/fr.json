@@ -6817,7 +6817,7 @@
  "Give the time back": "Redonner le temps",
  "Install the detection": "Installer la détection",
  "Install the people and vehicles detection (Settings tab) to label each event and filter out shadows and foliage.": "Installez la détection des personnes et des véhicules (onglet Réglages) pour étiqueter chaque événement et écarter les ombres et le feuillage.",
- "Its \"Continue watching\" is forgotten. The films and the apps stay.": "Son « Reprendre la lecture » est oublié. Les films et les applications restent.",
+ "Its \"Continue watching\" is forgotten. The films and the apps stay.": "Son « Continuer à regarder » est oublié. Les films et les applications restent.",
  "Kids": "Enfants",
  "Kids profile": "Profil enfant",
  "Model: YOLOX-S (Apache 2.0), {0}. It runs for the cameras recorded by the built-in recorder with movement detection on.": "Modèle : YOLOX-S (Apache 2.0), {0}. Il tourne pour les caméras enregistrées par l'enregistreur intégré avec la détection de mouvement activée.",
@@ -6827,7 +6827,7 @@
  "No time left today": "Plus de temps aujourd'hui",
  "Off: this profile has its own apps row (it can also change it from the TV).": "Désactivé : ce profil a sa propre rangée d'applications (il peut aussi la changer depuis la télé).",
  "On the TV now": "Sur la télé en ce moment",
- "One profile per person: the TV asks \"Who is watching?\" and each one finds their own apps and their own \"Continue watching\". A kids profile only shows the films and series for its age and the apps you chose. Without any profile, the TV works as before.": "Un profil par personne : la télé demande « Qui regarde ? » et chacun retrouve ses applications et son « Reprendre la lecture ». Un profil enfant ne montre que les films et séries de son âge et les applications que vous avez choisies. Sans profil, la télé fonctionne comme avant.",
+ "One profile per person: the TV asks \"Who is watching?\" and each one finds their own apps and their own \"Continue watching\". A kids profile only shows the films and series for its age and the apps you chose. Without any profile, the TV works as before.": "Un profil par personne : la télé demande « Qui regarde ? » et chacun retrouve ses applications et son « Continuer à regarder ». Un profil enfant ne montre que les films et séries de son âge et les applications que vous avez choisies. Sans profil, la télé fonctionne comme avant.",
  "Only the films and series certified for this age (the ones without a certification are hidden), only the apps ticked below, no app store.": "Seulement les films et séries classés pour cet âge (ceux sans classification sont cachés), seulement les applications cochées ci-dessous, pas de boutique d'applications.",
  "PIN": "Code",
  "PIN (optional)": "Code (facultatif)",
@@ -6860,5 +6860,12 @@
  "{0} min used today": "{0} min utilisées aujourd'hui",
  "{0} minute left": "{0} minute restante",
  "{0} minutes a day": "{0} minutes par jour",
- "{0} minutes left": "{0} minutes restantes"
+ "{0} minutes left": "{0} minutes restantes",
+ "Looking…": "Analyse…",
+ "Nothing seen (only the background)": "Rien vu (seulement le décor)",
+ "Seen: {0}": "Vu : {0}",
+ "Try with a picture": "Essayer avec une photo",
+ "person": "personne",
+ "would not notify": "ne préviendrait pas",
+ "would notify": "préviendrait"
 }

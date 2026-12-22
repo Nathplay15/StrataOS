@@ -6860,5 +6860,12 @@
  "{0} min used today": "vandaag {0} min gebruikt",
  "{0} minute left": "nog {0} minuut",
  "{0} minutes a day": "{0} minuten per dag",
- "{0} minutes left": "nog {0} minuten"
+ "{0} minutes left": "nog {0} minuten",
+ "Looking…": "Bezig met kijken…",
+ "Nothing seen (only the background)": "Niets gezien (alleen de achtergrond)",
+ "Seen: {0}": "Gezien: {0}",
+ "Try with a picture": "Proberen met een foto",
+ "person": "persoon",
+ "would not notify": "zou geen melding geven",
+ "would notify": "zou een melding geven"
 }

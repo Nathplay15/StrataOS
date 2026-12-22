@@ -4601,5 +4601,9 @@
  "seul le menu de la télé choisit son profil": "solo el menú de la tele elige su perfil",
  "trop de codes faux : réessayez dans quelques minutes": "demasiados PIN incorrectos: vuelva a intentarlo en unos minutos",
  "code faux": "PIN incorrecto",
- "plus de temps d'écran aujourd'hui pour ce profil": "no queda tiempo de pantalla hoy para este perfil"
+ "plus de temps d'écran aujourd'hui pour ce profil": "no queda tiempo de pantalla hoy para este perfil",
+ "la détection des personnes et des véhicules n'est pas installée": "la detección de personas y vehículos no está instalada",
+ "l'image est trop grande (16 Mo au plus)": "la imagen es demasiado grande (16 MB como máximo)",
+ "envoyez une image JPEG": "envíe una imagen JPEG",
+ "la détection a échoué : {0}": "la detección falló: {0}"
 }

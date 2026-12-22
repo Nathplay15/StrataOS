@@ -6860,5 +6860,12 @@
  "{0} min used today": "今天已用 {0} 分钟",
  "{0} minute left": "剩余 {0} 分钟",
  "{0} minutes a day": "每天 {0} 分钟",
- "{0} minutes left": "剩余 {0} 分钟"
+ "{0} minutes left": "剩余 {0} 分钟",
+ "Looking…": "正在识别…",
+ "Nothing seen (only the background)": "未发现任何对象（只有背景）",
+ "Seen: {0}": "识别到：{0}",
+ "Try with a picture": "用一张图片试试",
+ "person": "人",
+ "would not notify": "不会通知",
+ "would notify": "会通知"
 }

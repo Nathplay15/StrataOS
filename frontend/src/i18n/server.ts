@@ -4694,4 +4694,8 @@ export const serverTexts: [string, string][] = [
   ["trop de codes faux : réessayez dans quelques minutes", "too many wrong PINs: try again in a few minutes"],
   ["code faux", "wrong PIN"],
   ["plus de temps d'écran aujourd'hui pour ce profil", "no screen time left today for this profile"],
+  ["la détection des personnes et des véhicules n'est pas installée", "the person and vehicle detection is not installed"],
+  ["l'image est trop grande (16 Mo au plus)", "the picture is too big (16 MB at most)"],
+  ["envoyez une image JPEG", "send a JPEG picture"],
+  ["la détection a échoué : {0}", "the detection failed: {0}"],
 ];

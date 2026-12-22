@@ -39,6 +39,14 @@ func ClassifyMotion(ctx context.Context, jpeg []byte) (string, bool) {
 	if err != nil || len(labels) == 0 {
 		return "", false
 	}
+	return Verdict(labels)
+}
+
+// Verdict reads the labels of a picture: (best label, falsePositive).
+func Verdict(labels []string) (string, bool) {
+	if len(labels) == 0 {
+		return "", true
+	}
 	// A person matters most, even when the model is surer of the car.
 	if slices.Contains(labels, "person") {
 		return "person", false

@@ -4601,5 +4601,9 @@
  "seul le menu de la télé choisit son profil": "alleen het tv-menu kiest zijn profiel",
  "trop de codes faux : réessayez dans quelques minutes": "te veel verkeerde pincodes: probeer het over een paar minuten opnieuw",
  "code faux": "verkeerde pincode",
- "plus de temps d'écran aujourd'hui pour ce profil": "geen schermtijd meer vandaag voor dit profiel"
+ "plus de temps d'écran aujourd'hui pour ce profil": "geen schermtijd meer vandaag voor dit profiel",
+ "la détection des personnes et des véhicules n'est pas installée": "de detectie van personen en voertuigen is niet geïnstalleerd",
+ "l'image est trop grande (16 Mo au plus)": "de afbeelding is te groot (hoogstens 16 MB)",
+ "envoyez une image JPEG": "stuur een JPEG-afbeelding",
+ "la détection a échoué : {0}": "de detectie is mislukt: {0}"
 }
