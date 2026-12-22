@@ -211,6 +211,12 @@ func (s *Server) healthRoutes() {
 			if days, field, ok := health.FailIn(pts, time.Now()); ok {
 				out["forecast"] = map[string]any{"days": math.Round(days*10) / 10, "field": field}
 			}
+			var info *storage.SmartInfo
+			if e, ok := smartCache.Load(d.Path); ok {
+				i := e.(smartEntry).info
+				info = &i
+			}
+			out["verdict"] = s.diskVerdict(d, info)
 			return out, nil
 		}
 		return nil, notFound("disk not found")

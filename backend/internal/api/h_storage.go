@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"strataos/internal/health"
 	"strataos/internal/jobs"
 	"strataos/internal/storage"
 	"strataos/internal/store"
@@ -47,10 +48,15 @@ func (s *Server) storageRoutes() {
 			Warnings     []string `json:"warnings,omitempty"`
 			PowerOnHours int      `json:"powerOnHours"`
 			Standby      bool     `json:"standby,omitempty"`
+			// Health: the verdict of the disk health assistant (disk_health.go).
+			Health *health.Verdict `json:"health,omitempty"`
+			// Port: where it is plugged in (sata:N, sas:N, nvme:N, usb).
+			Port string `json:"port,omitempty"`
 		}
 		out := make([]diskView, 0, len(disks))
+		ports := storage.DiskPorts()
 		for _, d := range disks {
-			v := diskView{BlockDevice: d}
+			v := diskView{BlockDevice: d, Port: ports[d.Path]}
 			if info, err := storage.SmartIfAwake(d.Path); err == nil {
 				v.Temperature, v.Healthy, v.PowerOnHours, v.Standby = info.Temperature, info.Passed, info.PowerOnHours, info.Standby
 				v.Warnings = info.Warnings
@@ -60,6 +66,8 @@ func (s *Server) storageRoutes() {
 					last := e.(smartEntry).info
 					v.Healthy, v.Warnings = last.Passed, last.Warnings
 				}
+				h := s.diskVerdict(d, info)
+				v.Health = &h
 			}
 			out = append(out, v)
 		}

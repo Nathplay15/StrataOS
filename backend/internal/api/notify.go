@@ -367,14 +367,8 @@ func (s *Server) healthWatcher() {
 				continue
 			}
 			smartCache.Store(d.Path, smartEntry{info: *info, model: d.Model, serial: d.Serial})
-			s.recordSmart(d, info) // h_health.go: history and trend alerts
-			var mine []alert
-			if info.Passed != nil && !*info.Passed {
-				mine = append(mine, alert{Level: "error", Message: fmt.Sprintf("Disk %s (S/N %s) fails its SMART health check: replace it", diskAlertName(d.Model, d.Path), firstNonEmpty(d.Serial, "?")), Key: failingDiskKey(d.Path, d.Serial), Subject: "Failing disk", Replace: &storage.ReplaceSel{Disk: d.Path}})
-			} else if len(info.Warnings) > 0 {
-				msg := fmt.Sprintf("Disk %s (S/N %s) is getting weak: %s. Check your backups and plan its replacement", diskAlertName(d.Model, d.Path), firstNonEmpty(d.Serial, "?"), strings.Join(info.Warnings, ", "))
-				mine = append(mine, alert{Level: "warning", Message: msg, Key: weakDiskKey(d.Path, d.Serial, info.Warnings), Subject: "Disk weakening", Replace: &storage.ReplaceSel{Disk: d.Path}})
-			}
+			s.recordSmart(d, info)                                // h_health.go: history and trend alerts
+			mine := diskAlertsOf(d, info, s.diskVerdict(d, info)) // disk_health.go
 			lastWeak[id] = mine
 			weak = append(weak, mine...)
 		}
