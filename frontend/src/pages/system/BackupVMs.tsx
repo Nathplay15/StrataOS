@@ -3,6 +3,7 @@ import { api } from "../../lib/api";
 import type { BackupTask } from "../../lib/types";
 import { Checkbox, Field, Select } from "../../components/ui";
 import { tr } from "../../lib/i18n";
+import { simpleMode, useUILevel } from "../../lib/uilevel";
 
 type VMList = { installed: boolean; vms: { name: string; template: boolean; state: string }[] };
 type CTList = { installed: boolean; containers: { name: string }[] };
@@ -11,7 +12,7 @@ type CTList = { installed: boolean; containers: { name: string }[] };
 export function BackupVMPicker({ b, set }: { b: BackupTask; set: (k: Partial<BackupTask>) => void }) {
   const { data } = useQuery({ queryKey: ["vms"], queryFn: () => api.get<VMList>("/api/vms") });
   const cts = useQuery({ queryKey: ["lxc-list"], queryFn: () => api.get<CTList>("/api/lxc") });
-  const ctPicker = <BackupContainerPicker b={b} set={set} list={cts.data?.installed ? cts.data.containers : []} />;
+  const ctPicker = <><BackupContainerPicker b={b} set={set} list={cts.data?.installed ? cts.data.containers : []} /><BackupStackPicker b={b} set={set} /></>;
   if (!data?.installed || data.vms.length === 0) return ctPicker;
   const chosen = b.vms ?? [];
   return (
@@ -52,6 +53,33 @@ function BackupContainerPicker({ b, set, list }: { b: BackupTask; set: (k: Parti
         ))}
       </div>
       {chosen.length > 0 && <div className="text-muted mt-2 text-[12px]">{b.destType === "datastore" ? tr("Each container is stored as an archive cut into blocks (from a snapshot when it runs on Btrfs, ZFS or a disk image).") : tr("Each container is written as lxc/<name>.tar.zst at the destination (from a snapshot when it runs on Btrfs, ZFS or a disk image).")}</div>}
+    </div>
+  );
+}
+
+// Docker compose stacks of a backup task: compose file, .env, volumes and app
+// folders (not the shared folders), in a "stacks" folder at the destination.
+function BackupStackPicker({ b, set }: { b: BackupTask; set: (k: Partial<BackupTask>) => void }) {
+  const { data } = useQuery({ queryKey: ["stacks"], queryFn: () => api.get<{ name: string }[]>("/api/docker/stacks") });
+  const ui = useUILevel();
+  if (!data?.length || b.destType === "datastore" || (simpleMode(ui) && !b.stacks?.length)) return null;
+  const chosen = b.stacks ?? [];
+  return (
+    <div>
+      <div className="mb-2 text-[12.5px] font-medium text-muted">{tr("Docker stacks")}</div>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {data.map((s) => (
+          <Checkbox key={s.name} checked={chosen.includes(s.name)} onChange={(v) => set({ stacks: v ? [...chosen, s.name] : chosen.filter((x) => x !== s.name) })} label={<span className="text-[13px]">{s.name}</span>} />
+        ))}
+      </div>
+      {chosen.length > 0 && (
+        <Field label={tr("Running stacks")} className="mt-3" hint={tr("The compose file, the .env, the named volumes and the app folders are copied into a \"stacks\" folder at the destination. Shared folders (your files, media) are backed up as shares, not with the stack.")}>
+          <Select value={b.stackMode ?? ""} onChange={(e) => set({ stackMode: e.target.value as BackupTask["stackMode"] })}>
+            <option value="">{tr("Stop the stack during the copy (safest for databases)")}</option>
+            <option value="live">{tr("Copy it running")}</option>
+          </Select>
+        </Field>
+      )}
     </div>
   );
 }

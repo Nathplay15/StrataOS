@@ -33,6 +33,7 @@ const Files = lazy(() => import("./pages/Files"));
 const AppStore = lazy(() => import("./pages/docker/AppStore"));
 const Containers = lazy(() => import("./pages/docker/Containers"));
 const Stacks = lazy(() => import("./pages/docker/Stacks"));
+const StackPage = lazy(() => import("./pages/docker/StackPage"));
 const Images = lazy(() => import("./pages/docker/Images"));
 const Monitor = lazy(() => import("./pages/system/Monitor"));
 const Services = lazy(() => import("./pages/system/Services"));
@@ -181,6 +182,7 @@ function Root() {
             <Route path="apps" element={A(<AppStore />)} />
             <Route path="docker/containers" element={A(<Containers />)} />
             <Route path="docker/stacks" element={A(<Stacks />)} />
+            <Route path="docker/stacks/:name" element={A(<StackPage />)} />
             <Route path="docker/images" element={A(<Images />)} />
             <Route path="system/monitor" element={A(<Monitor />)} />
             <Route path="system/services" element={A(<Services />)} />

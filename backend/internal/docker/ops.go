@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/url"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 )
@@ -39,35 +41,126 @@ type CreateReq struct {
 	Labels     map[string]string `json:"labels"`
 	Devices    []string          `json:"devices"`
 	Start      bool              `json:"start"`
+	// More settings (advanced mode).
+	CapAdd      []string     `json:"capAdd"`
+	CapDrop     []string     `json:"capDrop"`
+	User        string       `json:"user"` // uid[:gid] or name the processes run as
+	Hostname    string       `json:"hostname"`
+	DNS         []string     `json:"dns"`
+	Timezone    string       `json:"timezone"`    // TZ of the container ("" = image default)
+	LogMaxSize  string       `json:"logMaxSize"`  // log rotation: size of a file (10m)
+	LogMaxFiles int          `json:"logMaxFiles"` // and files kept
+	Healthcheck *HealthCheck `json:"healthcheck,omitempty"`
 }
 
-var containerNameRe = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$`)
+// HealthCheck is a container health check (a shell command).
+type HealthCheck struct {
+	Test     string `json:"test"`
+	Interval int    `json:"interval"` // seconds
+	Timeout  int    `json:"timeout"`  // seconds
+	Retries  int    `json:"retries"`
+}
 
-// Create builds and creates a container from a simplified request.
-func (c *Client) Create(ctx context.Context, r CreateReq) (string, error) {
+var (
+	containerNameRe = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$`)
+	capRe           = regexp.MustCompile(`^(CAP_)?[A-Z_]{2,40}$|^ALL$`)
+	userRe          = regexp.MustCompile(`^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,31}(:[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,31})?$`)
+	hostnameRe      = regexp.MustCompile(`^[a-zA-Z0-9]([a-zA-Z0-9-]{0,62})(\.[a-zA-Z0-9]([a-zA-Z0-9-]{0,62}))*$`)
+	logSizeRe       = regexp.MustCompile(`^[1-9][0-9]{0,5}[kmg]$`)
+	tzRe            = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_+\-]*(/[A-Za-z0-9_+\-]+){0,2}$`)
+	devicePathRe    = regexp.MustCompile(`^/dev/[a-zA-Z0-9_./-]+(:/dev/[a-zA-Z0-9_./-]+)?(:[rwm]{1,3})?$`)
+)
+
+// Check validates the settings of a request.
+func (r *CreateReq) Check() error {
 	if r.Image == "" {
-		return "", fmt.Errorf("image is required")
+		return fmt.Errorf("image is required")
 	}
 	if r.Name != "" && !containerNameRe.MatchString(r.Name) {
-		return "", fmt.Errorf("invalid container name")
+		return fmt.Errorf("invalid container name")
 	}
-	exposed := map[string]struct{}{}
-	bindings := map[string][]map[string]string{}
+	for _, c := range append(append([]string{}, r.CapAdd...), r.CapDrop...) {
+		if !capRe.MatchString(c) {
+			return fmt.Errorf("invalid capability %q", c)
+		}
+	}
+	if r.User != "" && !userRe.MatchString(r.User) {
+		return fmt.Errorf("invalid user %q (name or uid, optionally :group)", r.User)
+	}
+	if r.Hostname != "" && (len(r.Hostname) > 253 || !hostnameRe.MatchString(r.Hostname)) {
+		return fmt.Errorf("invalid host name %q", r.Hostname)
+	}
+	for _, d := range r.DNS {
+		if net.ParseIP(d) == nil {
+			return fmt.Errorf("invalid DNS server %q (an IP address)", d)
+		}
+	}
+	if r.Timezone != "" && (!tzRe.MatchString(r.Timezone) || strings.Contains(r.Timezone, "..")) {
+		return fmt.Errorf("invalid time zone %q", r.Timezone)
+	}
+	if r.LogMaxSize != "" && !logSizeRe.MatchString(r.LogMaxSize) {
+		return fmt.Errorf("invalid log size %q (e.g. 10m)", r.LogMaxSize)
+	}
+	if r.LogMaxFiles < 0 || r.LogMaxFiles > 100 {
+		return fmt.Errorf("the number of log files must be between 1 and 100")
+	}
+	for _, d := range r.Devices {
+		if !devicePathRe.MatchString(d) || strings.Contains(d, "..") {
+			return fmt.Errorf("invalid device %q (a path under /dev)", d)
+		}
+	}
+	if h := r.Healthcheck; h != nil && strings.TrimSpace(h.Test) != "" {
+		if h.Interval < 0 || h.Timeout < 0 || h.Retries < 0 || h.Interval > 86400 || h.Timeout > 3600 || h.Retries > 100 {
+			return fmt.Errorf("invalid health check timings")
+		}
+	}
+	for _, p := range r.Ports {
+		if p.Container <= 0 || p.Container > 65535 || p.Host < 0 || p.Host > 65535 {
+			return fmt.Errorf("invalid port mapping")
+		}
+	}
+	return nil
+}
+
+// Body is the /containers/create body of a request.
+func (r CreateReq) Body() (map[string]any, error) {
+	if err := r.Check(); err != nil {
+		return nil, err
+	}
+	body := map[string]any{"Image": r.Image, "HostConfig": map[string]any{}}
+	r.apply(body)
+	labels := map[string]string{"io.strataos.managed": "true"}
+	for k, v := range r.Labels {
+		labels[k] = v
+	}
+	body["Labels"] = labels
+	return body, nil
+}
+
+// apply writes the settings of the request into a create body (one built
+// from an existing container when editing it: what the form does not show
+// is kept).
+func (r CreateReq) apply(body map[string]any) {
+	exposed := map[string]any{}
+	if old, ok := body["ExposedPorts"].(map[string]any); ok {
+		for k, v := range old {
+			exposed[k] = v
+		}
+	}
+	bindings := map[string]any{}
 	for _, p := range r.Ports {
 		proto := p.Protocol
 		if proto == "" {
 			proto = "tcp"
 		}
-		if p.Container <= 0 || p.Container > 65535 || p.Host < 0 || p.Host > 65535 {
-			return "", fmt.Errorf("invalid port mapping")
-		}
 		key := fmt.Sprintf("%d/%s", p.Container, proto)
-		exposed[key] = struct{}{}
+		exposed[key] = map[string]any{}
 		if p.Host > 0 {
-			bindings[key] = append(bindings[key], map[string]string{"HostIp": p.HostIP, "HostPort": strconv.Itoa(p.Host)})
+			l, _ := bindings[key].([]any)
+			bindings[key] = append(l, map[string]any{"HostIp": p.HostIP, "HostPort": strconv.Itoa(p.Host)})
 		}
 	}
-	var binds []string
+	binds := []any{}
 	for _, v := range r.Volumes {
 		if v.Source == "" || v.Target == "" {
 			continue
@@ -78,47 +171,118 @@ func (c *Client) Create(ctx context.Context, r CreateReq) (string, error) {
 		}
 		binds = append(binds, b)
 	}
-	var env []string
-	for k, v := range r.Env {
-		env = append(env, k+"="+v)
+	env := []any{}
+	keys := make([]string, 0, len(r.Env))
+	for k := range r.Env {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		if k == "TZ" && r.Timezone != "" {
+			continue
+		}
+		env = append(env, k+"="+r.Env[k])
+	}
+	if r.Timezone != "" {
+		env = append(env, "TZ="+r.Timezone)
 	}
 	restart := r.Restart
 	if restart == "" {
 		restart = "unless-stopped"
 	}
-	var devices []map[string]string
+	devices := []any{}
 	for _, d := range r.Devices {
-		devices = append(devices, map[string]string{"PathOnHost": d, "PathInContainer": d, "CgroupPermissions": "rwm"})
+		parts := strings.Split(d, ":")
+		host, ctr, perm := parts[0], parts[0], "rwm"
+		if len(parts) > 1 && strings.HasPrefix(parts[1], "/") {
+			ctr = parts[1]
+			parts = parts[1:]
+		}
+		if len(parts) > 1 {
+			perm = parts[1]
+		}
+		devices = append(devices, map[string]any{"PathOnHost": host, "PathInContainer": ctr, "CgroupPermissions": perm})
 	}
-	host := map[string]any{
-		"PortBindings":  bindings,
-		"Binds":         binds,
-		"RestartPolicy": map[string]any{"Name": restart},
-		"Privileged":    r.Privileged,
-		"Devices":       devices,
+	strs := func(l []string) []any {
+		out := []any{}
+		for _, s := range l {
+			out = append(out, s)
+		}
+		return out
 	}
+	host, _ := body["HostConfig"].(map[string]any)
+	if host == nil {
+		host = map[string]any{}
+	}
+	host["PortBindings"] = bindings
+	host["Binds"] = binds
+	delete(host, "Mounts") // every mount is in Binds
+	host["RestartPolicy"] = map[string]any{"Name": restart}
+	host["Privileged"] = r.Privileged
+	host["Devices"] = devices
+	host["CapAdd"] = strs(r.CapAdd)
+	host["CapDrop"] = strs(r.CapDrop)
+	host["Dns"] = strs(r.DNS)
 	if r.Network != "" {
 		host["NetworkMode"] = r.Network
+	} else {
+		host["NetworkMode"] = "bridge"
 	}
-	if r.MemoryMB > 0 {
-		host["Memory"] = r.MemoryMB * 1024 * 1024
+	host["Memory"] = r.MemoryMB * 1024 * 1024
+	host["NanoCpus"] = int64(r.CPUs * 1e9)
+	if r.LogMaxSize != "" || r.LogMaxFiles > 0 {
+		cfg := map[string]any{}
+		if r.LogMaxSize != "" {
+			cfg["max-size"] = r.LogMaxSize
+		}
+		if r.LogMaxFiles > 0 {
+			cfg["max-file"] = strconv.Itoa(r.LogMaxFiles)
+		}
+		host["LogConfig"] = map[string]any{"Type": "json-file", "Config": cfg}
+	} else if lc, ok := host["LogConfig"].(map[string]any); ok && lc["Type"] == "json-file" {
+		delete(host, "LogConfig")
 	}
-	if r.CPUs > 0 {
-		host["NanoCpus"] = int64(r.CPUs * 1e9)
-	}
-	labels := map[string]string{"io.strataos.managed": "true"}
-	for k, v := range r.Labels {
-		labels[k] = v
-	}
-	body := map[string]any{
-		"Image":        r.Image,
-		"Env":          env,
-		"ExposedPorts": exposed,
-		"HostConfig":   host,
-		"Labels":       labels,
-	}
+	body["HostConfig"] = host
+	body["Image"] = r.Image
+	body["Env"] = env
+	body["ExposedPorts"] = exposed
 	if len(r.Command) > 0 {
-		body["Cmd"] = r.Command
+		body["Cmd"] = strs(r.Command)
+	} else {
+		delete(body, "Cmd")
+	}
+	if r.User != "" {
+		body["User"] = r.User
+	} else {
+		delete(body, "User")
+	}
+	if r.Hostname != "" {
+		body["Hostname"] = r.Hostname
+	} else {
+		delete(body, "Hostname")
+	}
+	if h := r.Healthcheck; h != nil && strings.TrimSpace(h.Test) != "" {
+		hc := map[string]any{"Test": []any{"CMD-SHELL", strings.TrimSpace(h.Test)}}
+		if h.Interval > 0 {
+			hc["Interval"] = int64(h.Interval) * 1e9
+		}
+		if h.Timeout > 0 {
+			hc["Timeout"] = int64(h.Timeout) * 1e9
+		}
+		if h.Retries > 0 {
+			hc["Retries"] = h.Retries
+		}
+		body["Healthcheck"] = hc
+	} else {
+		delete(body, "Healthcheck")
+	}
+}
+
+// Create builds and creates a container from a simplified request.
+func (c *Client) Create(ctx context.Context, r CreateReq) (string, error) {
+	body, err := r.Body()
+	if err != nil {
+		return "", err
 	}
 	q := url.Values{}
 	if r.Name != "" {
@@ -127,7 +291,7 @@ func (c *Client) Create(ctx context.Context, r CreateReq) (string, error) {
 	var res struct {
 		ID string `json:"Id"`
 	}
-	err := c.Call(ctx, "POST", "/containers/create", q, body, &res)
+	err = c.Call(ctx, "POST", "/containers/create", q, body, &res)
 	if apiErr, ok := err.(*APIError); ok && apiErr.Status == 404 {
 		// Image missing locally: pull then retry.
 		if err := c.Pull(ctx, r.Image, func(string, float64) {}); err != nil {
@@ -159,7 +323,11 @@ func (c *Client) Pull(ctx context.Context, image string, progress func(line stri
 	if tag != "" {
 		q.Set("tag", tag)
 	}
-	body, err := c.Stream(ctx, "POST", "/images/create", q, nil)
+	var hdr []string
+	if a := AuthHeader(image); a != "" {
+		hdr = []string{"X-Registry-Auth", a}
+	}
+	body, err := c.Stream(ctx, "POST", "/images/create", q, nil, hdr...)
 	if err != nil {
 		return err
 	}

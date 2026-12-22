@@ -505,6 +505,12 @@ type BackupTask struct {
 	// Containers: LXC containers backed up with the folders (tar.zst archives
 	// in a "lxc" folder at the destination, see backup/lxc.go).
 	Containers []string `json:"containers,omitempty"`
+	// Stacks: Docker compose stacks backed up with the folders (compose file,
+	// .env, volumes and app folders, in a "stacks" folder at the
+	// destination, see backup/stacks.go). StackMode: "" stops a running
+	// stack while its data is copied, "live" copies it running.
+	Stacks    []string `json:"stacks,omitempty"`
+	StackMode string   `json:"stackMode,omitempty"`
 
 	// Offsite: the destination is kept away from the NAS (a USB disk taken
 	// home, say); remote and cloud destinations are off-site anyway.
@@ -1030,6 +1036,8 @@ type State struct {
 	Space SystemSpace `json:"space,omitzero"`
 	// CatalogSources: community app catalogs of the App Center (store/catalog.go).
 	CatalogSources []*CatalogSource `json:"catalogSources,omitempty"`
+	// DockerRegistries: private container registry logins (store/docker.go).
+	DockerRegistries []DockerRegistry `json:"dockerRegistries,omitempty"`
 	// Protection: 3-2-1 assistant and restore tests.
 	Protection Protection `json:"protection,omitzero"`
 

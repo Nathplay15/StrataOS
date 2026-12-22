@@ -2,7 +2,7 @@
 // language pack is a separate chunk loaded when a file needs it.
 import { useEffect, useRef } from "react";
 import { basicSetup } from "codemirror";
-import { EditorView, keymap } from "@codemirror/view";
+import { Decoration, EditorView, keymap } from "@codemirror/view";
 import { Compartment, EditorState, type Extension } from "@codemirror/state";
 import { indentWithTab } from "@codemirror/commands";
 import { StreamLanguage } from "@codemirror/language";
@@ -54,15 +54,20 @@ export interface CodeEditorProps {
   onSave: () => void;
   /** Opens at the end (tail of a log). */
   scrollToEnd?: boolean;
+  /** A line to mark as wrong (1-based; 0 or undefined: none), scrolled into view. */
+  errorLine?: number;
 }
 
-export default function CodeEditor({ value, lang, readOnly, onChange, onSave, scrollToEnd }: CodeEditorProps) {
+const errorMark = Decoration.line({ attributes: { class: "cm-error-line", style: "background-color: color-mix(in srgb, var(--danger, #e5484d) 22%, transparent)" } });
+
+export default function CodeEditor({ value, lang, readOnly, onChange, onSave, scrollToEnd, errorLine }: CodeEditorProps) {
   const host = useRef<HTMLDivElement>(null);
   const cb = useRef({ onChange, onSave });
   cb.current = { onChange, onSave };
   const view = useRef<EditorView | null>(null);
   const langSlot = useRef(new Compartment());
   const roSlot = useRef(new Compartment());
+  const errSlot = useRef(new Compartment());
 
   // The document is set once: the parent remounts the editor (key) to reload.
   useEffect(() => {
@@ -77,6 +82,7 @@ export default function CodeEditor({ value, lang, readOnly, onChange, onSave, sc
           base,
           dark ? oneDark : light,
           langSlot.current.of([]),
+          errSlot.current.of([]),
           roSlot.current.of([EditorState.readOnly.of(readOnly), EditorView.editable.of(!readOnly)]),
           EditorView.updateListener.of((u) => { if (u.docChanged) cb.current.onChange(u.state.doc.toString()); }),
         ],
@@ -93,6 +99,19 @@ export default function CodeEditor({ value, lang, readOnly, onChange, onSave, sc
     language(lang).then((ext) => { if (live) view.current?.dispatch({ effects: langSlot.current.reconfigure(ext) }); }).catch(() => {});
     return () => { live = false; };
   }, [lang]);
+
+  useEffect(() => {
+    const v = view.current;
+    if (!v) return;
+    if (!errorLine || errorLine > v.state.doc.lines) {
+      v.dispatch({ effects: errSlot.current.reconfigure([]) });
+      return;
+    }
+    const line = v.state.doc.line(errorLine);
+    v.dispatch({
+      effects: [errSlot.current.reconfigure(EditorView.decorations.of(Decoration.set([errorMark.range(line.from)]))), EditorView.scrollIntoView(line.from, { y: "center" })],
+    });
+  }, [errorLine]);
 
   useEffect(() => {
     view.current?.dispatch({ effects: roSlot.current.reconfigure([EditorState.readOnly.of(readOnly), EditorView.editable.of(!readOnly)]) });

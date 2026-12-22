@@ -61,6 +61,9 @@ func stagingRoot(t *store.BackupTask) (string, error) {
 	if vol := containerVolume(t); vol != "" {
 		return filepath.Join(vol, ".strata-vmbackup", t.ID, "vms"), nil
 	}
+	if vol := stackVolume(t); vol != "" {
+		return filepath.Join(vol, ".strata-vmbackup", t.ID, "vms"), nil
+	}
 	return "", fmt.Errorf("none of the VMs of this backup has its disks in a volume")
 }
 
@@ -100,7 +103,10 @@ func runWithVMs(ctx context.Context, t *store.BackupTask, p Progress) (string, e
 			_ = os.RemoveAll(old)
 			p.Log("VM %s: %s copied (%s)", n, humanBytes(man.Size), man.Consistency)
 		}
-		return exportContainers(ctx, t, filepath.Dir(root), p)
+		if err := exportContainers(ctx, t, filepath.Dir(root), p); err != nil {
+			return err
+		}
+		return exportStacks(ctx, t, filepath.Dir(root), p)
 	}
 	sub := func() Progress {
 		return Progress{Log: p.Log, Set: func(v float64) { p.Set(share + (100-share)*v/100) }}
@@ -143,6 +149,9 @@ func runWithVMs(ctx context.Context, t *store.BackupTask, p Progress) (string, e
 	out := fmt.Sprintf(i18n.Plural(len(t.VMs), "%d VM backed up in %s", "%d VMs backed up in %s"), len(t.VMs), time.Since(start).Round(time.Second))
 	if len(t.Containers) > 0 {
 		out = fmt.Sprintf("Backed up in %s: virtual machines %d, containers %d", time.Since(start).Round(time.Second), len(t.VMs), len(t.Containers))
+	}
+	if len(t.Stacks) > 0 {
+		out = fmt.Sprintf("Backed up in %s: virtual machines %d, containers %d, Docker stacks %d", time.Since(start).Round(time.Second), len(t.VMs), len(t.Containers), len(t.Stacks))
 	}
 	if msg != "" {
 		out += "; " + msg

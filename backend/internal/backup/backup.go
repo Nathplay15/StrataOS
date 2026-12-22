@@ -125,7 +125,7 @@ func Validate(t *store.BackupTask) error {
 	if strings.TrimSpace(t.Name) == "" {
 		return fmt.Errorf("name is required")
 	}
-	if len(t.Sources) == 0 && len(t.VMs) == 0 && len(t.Containers) == 0 {
+	if len(t.Sources) == 0 && len(t.VMs) == 0 && len(t.Containers) == 0 && len(t.Stacks) == 0 {
 		return fmt.Errorf("choose at least one source")
 	}
 	if t.Kind != "restic" || t.DestType == "datastore" {
@@ -135,6 +135,9 @@ func Validate(t *store.BackupTask) error {
 		return err
 	}
 	if err := validateContainers(t); err != nil {
+		return err
+	}
+	if err := validateStacks(t); err != nil {
 		return err
 	}
 	if t.Kind == "sync" {
@@ -317,7 +320,7 @@ func Run(ctx context.Context, t store.BackupTask, p Progress) (string, error) {
 	if t.Datastore != "" {
 		return runDatastore(ctx, &t, p)
 	}
-	if len(t.VMs) > 0 || len(t.Containers) > 0 {
+	if len(t.VMs) > 0 || len(t.Containers) > 0 || len(t.Stacks) > 0 {
 		return runWithVMs(ctx, &t, p)
 	}
 	switch t.Kind {
