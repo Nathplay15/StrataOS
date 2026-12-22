@@ -32,6 +32,9 @@ type uiInfo struct {
 	// Assistant: an assistant provider is ready (the Assistant is hidden
 	// from the users while none is).
 	Assistant bool `json:"assistant"`
+	// AppsOff lists the built-in apps an administrator turned off
+	// (emergency…): they leave the menus, the desktop and the search.
+	AppsOff []string `json:"appsOff"`
 }
 
 // featuresCache keeps the features in use for a short while: some come from
@@ -52,6 +55,7 @@ func (s *Server) uiInfo(admin bool) uiInfo {
 			out.Level = store.UILevelSimple
 		}
 		out.Assistant = assistantReady(&st.Settings)
+		out.AppsOff = appsOff(st)
 	})
 	out.InUse = []string{}
 	if admin && out.Level == store.UILevelSimple {

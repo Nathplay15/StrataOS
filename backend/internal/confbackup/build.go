@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"strataos/internal/emergency"
 	"strataos/internal/firewall"
 	"strataos/internal/guard"
 	"strataos/internal/network"
@@ -41,6 +42,10 @@ type Secrets struct {
 	// Network: wireless passphrases of the exported network configuration
 	// ("wifi:<iface>", "ap", "vnet:<id>:<peer>").
 	Network map[string]string `json:"network,omitempty"`
+	// Emergency: the emergency vaults (internal/emergency), decrypted from
+	// the NAS key and sealed here with the export passphrase. Private family
+	// data: only ever in the encrypted part.
+	Emergency []emergency.Vault `json:"emergency,omitempty"`
 }
 
 // secretNameRe matches the Go field names that hold a secret in an exported
