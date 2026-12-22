@@ -102,6 +102,10 @@ The backup can't be restored: nobody, StrataOS included, can decrypt it. Keep th
 
 Not by default. Settings → **Configuration backup** exports the settings, accounts, shared folders, tasks and apps (not your files), and can make a copy every day. Point it at a shared folder that is itself backed up.
 
+### Are the papers of "My papers" backed up?
+
+Only if their folder is in a backup. An administrator opens My papers → the gear button → **Backup** and adds the papers to a backup of folders in one click. The configuration backup does not hold them (they are files, often large).
+
 ## Updates and rollback
 
 ### How do I update StrataOS?

@@ -102,6 +102,10 @@ La sauvegarde ne peut pas être restaurée : personne, StrataOS compris, ne peut
 
 Pas par défaut. Paramètres → **Sauvegarde de la configuration** exporte les réglages, comptes, dossiers partagés, tâches et applications (pas vos fichiers), et peut en faire une copie chaque jour. Choisissez un dossier partagé qui est lui-même sauvegardé.
 
+### Les papiers de « Mes papiers » sont-ils sauvegardés ?
+
+Seulement si leur dossier est dans une sauvegarde. Un administrateur ouvre Mes papiers → bouton engrenage → **Sauvegarde** et ajoute les papiers à une sauvegarde de dossiers en un clic. La sauvegarde de la configuration ne les contient pas (ce sont des fichiers, souvent gros).
+
 ## Mises à jour et retour en arrière
 
 ### Comment mettre à jour StrataOS ?
