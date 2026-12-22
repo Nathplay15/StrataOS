@@ -13,6 +13,8 @@ import { tr, trn, srv } from "../../lib/i18n";
 import { simpleMode, useUILevel } from "../../lib/uilevel";
 import { certChanged, TLSTrustField, trustOf } from "../../components/TLSTrust";
 import { TimeMachineCard } from "./TimeMachine";
+import { ComputersSummary } from "./Computers";
+import { RescueCard } from "./Rescue";
 import { BackupVMPicker } from "./BackupVMs";
 import { ProtectionCard, RestoreTestBadge } from "./Protection";
 import { RestoreWizard } from "../../components/RestoreWizard";
@@ -22,8 +24,8 @@ import { FolderPicker } from "../../components/FolderPicker";
 import { AdvancedOptions } from "../../components/AdvancedOptions";
 import { sourceLabel, type SourceFolder } from "../../lib/shares";
 
-type UsbDisk = { path?: string; device?: string; name: string; model: string; size: number; fsType?: string; free?: number; blank?: boolean };
-type Sources = { folders: SourceFolder[]; datasets: { path: string; label: string }[]; usb?: UsbDisk[] };
+export type UsbDisk = { path?: string; device?: string; name: string; model: string; size: number; fsType?: string; free?: number; blank?: boolean };
+export type Sources = { folders: SourceFolder[]; datasets: { path: string; label: string }[]; usb?: UsbDisk[] };
 
 // The shared folders among the sources (the guided backups offer these).
 const shareFolders = (s: Sources) => s.folders.filter((f) => f.label.startsWith("Share"));
@@ -44,7 +46,7 @@ function usbVolumeName(d: UsbDisk, s: Sources) {
 
 // "To a USB disk": the disks plugged into the NAS, already in use or found
 // with their own file system (used as they are, without formatting).
-function UsbPicker({ sources, value, onPick }: { sources: Sources; value: string; onPick: (mount: string) => void }) {
+export function UsbPicker({ sources, value, onPick }: { sources: Sources; value: string; onPick: (mount: string) => void }) {
   const qc = useQueryClient();
   const [pending, setPending] = useState("");
   const refresh = () => qc.invalidateQueries({ queryKey: ["backup-sources"] });
@@ -636,6 +638,7 @@ export default function Backups() {
     <div>
       <PageHeader title={tr("Backup")} subtitle={simple ? tr("Copies of your folders on a USB disk, another NAS or the cloud") : tr("Copies, versioned backups, replication and sync, to or from a disk, another NAS or the cloud")} icon={<DatabaseBackup size={20} />} actions={<><Button icon={<ArchiveRestore size={15} />} onClick={() => setRestore({})}>{tr("Restore…")}</Button><Button variant="primary" icon={<Plus size={15} />} disabled={!sources.data} onClick={() => { setPreset(undefined); setEdit(null); }}>{tr("New backup")}</Button></>} />
       <ProtectionCard sources={sources.data?.folders.filter((f) => f.label.startsWith("Share")).map((f) => f.path) ?? []} onPreset={(b) => { setPreset(b); setEdit(null); }} />
+      <ComputersSummary />
       <ErrorBox error={error || sources.error} />
       {isLoading ? <Spinner /> : !data?.length ? (
         <Card><Empty icon={<DatabaseBackup />} title={tr("No backups")} text={tr("RAID protects against a disk failure, not against deletion, ransomware or fire. Keep at least one copy elsewhere: USB disk, another NAS or the cloud.")} action={<Button variant="primary" disabled={!sources.data} onClick={() => setEdit(null)}>{tr("Create a backup")}</Button>} /></Card>
@@ -684,6 +687,7 @@ export default function Backups() {
       )}
       {(!simple || !!stores.data?.length) && <DatastoresCard volumes={sources.data?.folders.filter((f) => f.label.startsWith("Volume") || f.label.startsWith("ZFS")) ?? []} />}
       <TimeMachineCard volumes={sources.data?.folders.filter((f) => f.label.startsWith("Volume") || f.label.startsWith("ZFS")) ?? []} />
+      <RescueCard volumes={sources.data?.folders.filter((f) => f.label.startsWith("Volume") || f.label.startsWith("ZFS")) ?? []} />
       {(!simple || !!vaults.data?.length) && <VaultsCard sources={sources.data} />}
       {edit !== undefined && sources.data && <Editor initial={edit} preset={edit ? undefined : preset} sources={sources.data} onClose={() => setEdit(undefined)} />}
       {restore && <RestoreWizard initialSource={restore.source} onClose={() => setRestore(null)} />}

@@ -106,6 +106,18 @@ La sauvegarde ne peut pas être restaurée : personne, StrataOS compris, ne peut
 
 Pas par défaut. Paramètres → **Sauvegarde de la configuration** exporte les réglages, comptes, dossiers partagés, tâches et applications (pas vos fichiers), et peut en faire une copie chaque jour. Choisissez un dossier partagé qui est lui-même sauvegardé.
 
+### Je débute : comment atteindre le 3-2-1 sans tout lire ?
+
+Dans Sauvegarde, cliquez sur **Atteindre le 3-2-1** sur la carte 3-2-1. L'assistant indique la copie qui manque, demande seulement où elle va (un disque USB, le coffre du NAS StrataOS d'un proche ou un bucket dans le cloud) et crée une sauvegarde chiffrée qui tourne chaque nuit. Notez le mot de passe qu'il affiche : c'est le seul moyen de lire la sauvegarde si le NAS est perdu.
+
+### Puis-je voir depuis le NAS si les ordinateurs de la famille sont sauvegardés ?
+
+Oui : Sauvegarde → **Ordinateurs** liste tous les ordinateurs qui se sauvegardent ici (application StrataOS ou Time Machine) avec leur dernière sauvegarde et leur état, et vous êtes prévenu quand l'un d'eux n'a pas été sauvegardé depuis 7 jours. De là, vous pouvez aussi renvoyer un fichier vers un ordinateur, ou le télécharger.
+
+### Et si le disque système du NAS lâche ?
+
+Vos fichiers sur les disques de données sont saufs. Préparez dès maintenant la carte **Secours du NAS** dans Sauvegarde : une sauvegarde du système chaque semaine sur un disque de données (et hors site), et une clé USB de secours créée depuis l'interface. Le jour venu, remplacez le disque, démarrez sur la clé et choisissez « Restore a StrataOS system backup » : le NAS revient comme avant.
+
 ## Mises à jour et retour en arrière
 
 ### Comment mettre à jour StrataOS ?

@@ -40,7 +40,8 @@ type Transfer struct {
 	Started time.Time `json:"started"`
 	Ended   time.Time `json:"ended,omitzero"`
 
-	cancel context.CancelFunc
+	cancel   context.CancelFunc
+	finished chan struct{} // closed when it ends
 }
 
 type transfers struct {
@@ -53,7 +54,7 @@ func (t *transfers) init(a *Agent) { t.a, t.list = a, map[string]*Transfer{} }
 
 func (t *transfers) start(x *account, kind, name, local, remote string, size int64, run func(ctx context.Context, tr *Transfer) error) *Transfer {
 	ctx, cancel := context.WithCancel(t.a.ctx)
-	tr := &Transfer{ID: newKey(6), Account: x.id, Kind: kind, Name: name, Local: local, Remote: remote, Size: size, State: "running", Started: time.Now(), cancel: cancel}
+	tr := &Transfer{ID: newKey(6), Account: x.id, Kind: kind, Name: name, Local: local, Remote: remote, Size: size, State: "running", Started: time.Now(), cancel: cancel, finished: make(chan struct{})}
 	t.mu.Lock()
 	t.list[tr.ID] = tr
 	t.mu.Unlock()
@@ -71,6 +72,7 @@ func (t *transfers) start(x *account, kind, name, local, remote string, size int
 			tr.State, tr.Error = "error", t.a.message(err)
 		}
 		t.mu.Unlock()
+		close(tr.finished)
 		t.a.events.add(Event{Kind: "transfer", Account: x.id, Title: tr.State, Body: tr.Name})
 	}()
 	return tr
