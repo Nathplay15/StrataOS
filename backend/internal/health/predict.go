@@ -153,6 +153,14 @@ func Predict(f DiskFacts, now time.Time) Verdict {
 	if sp := last.Spare; sp != nil && *sp < spareNow {
 		consider(Verdict{Level: VerdictNow, Reason: "The SSD has almost no spare cells left ({0}%)", Args: []string{itoa(*sp)}, Field: "sp"})
 	}
+	// A count says more than a projection: first.
+	if n := unreadable(last); n >= unreadableSoon {
+		level := VerdictSoon
+		if n >= unreadableNow {
+			level = VerdictNow
+		}
+		consider(Verdict{Level: level, Reason: "{0} sectors can no longer be read", Args: []string{itoa(n)}, Field: "sectors"})
+	}
 	if days, field, ok := FailIn(f.Points, now); ok && days <= failSoonDays {
 		level := VerdictSoon
 		if days <= failNowDays {
@@ -170,14 +178,6 @@ func Predict(f DiskFacts, now time.Time) Verdict {
 	if gained, _ := growth(f.Points, now.Add(-7*24*time.Hour).Unix(), sectors); gained >= burstNow {
 		consider(Verdict{Level: VerdictNow, Reason: "{0} new damaged sectors in the last 7 days", Args: []string{itoa(gained)}, Field: "sectors"})
 	}
-	if n := unreadable(last); n >= unreadableSoon {
-		level := VerdictSoon
-		if n >= unreadableNow {
-			level = VerdictNow
-		}
-		consider(Verdict{Level: level, Reason: "{0} sectors can no longer be read", Args: []string{itoa(n)}, Field: "sectors"})
-	}
-
 	// Damaged sectors and media errors: new ones, or old ones that stay.
 	for _, c := range []struct {
 		field                   string
