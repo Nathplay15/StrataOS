@@ -411,57 +411,16 @@ func (s *Server) updateContainer(ctx context.Context, id string, j *jobs.Job) er
 		return nil
 	}
 	body, extra := docker.RecreateSpec(ctr, oldImg)
-	wasRunning, _ := ctr["State"].(map[string]any)["Running"].(bool)
-	backup := name + "-strata-old"
-	j.Logf(">> Replacing %s (the old container is kept as %s until the new one runs)", name, backup)
-	if wasRunning {
-		if err := s.docker.Call(ctx, "POST", "/containers/"+id+"/stop", url.Values{"t": {"30"}}, nil, nil); err != nil {
-			return err
-		}
-	}
-	if err := s.docker.Call(ctx, "POST", "/containers/"+id+"/rename", url.Values{"name": {backup}}, nil, nil); err != nil {
-		s.restartOld(id, wasRunning)
-		return err
-	}
-	rollback := func(newID string, cause error) error {
-		j.Logf(">> %v: rolling back to the previous container", cause)
-		bg := context.Background()
-		if newID != "" {
-			s.logTail(bg, newID, j)
-			_ = s.docker.Call(bg, "DELETE", "/containers/"+newID, url.Values{"force": {"1"}}, nil, nil)
-		}
-		_ = s.docker.Call(bg, "POST", "/containers/"+id+"/rename", url.Values{"name": {name}}, nil, nil)
-		s.restartOld(id, wasRunning)
-		s.store.Log("error", "docker", j.User, fmt.Sprintf("Update of container %s failed, previous version restored: %v", name, cause))
-		return fmt.Errorf("update failed, previous version restored: %w", cause)
-	}
-	var created struct {
-		ID string `json:"Id"`
-	}
-	if err := s.docker.Call(ctx, "POST", "/containers/create", url.Values{"name": {name}}, body, &created); err != nil {
-		return rollback("", err)
-	}
-	for net, ep := range extra {
-		if err := s.docker.Call(ctx, "POST", "/networks/"+url.PathEscape(net)+"/connect", nil, map[string]any{"Container": created.ID, "EndpointConfig": ep}, nil); err != nil {
-			return rollback(created.ID, err)
-		}
-	}
-	j.SetProgress(75)
-	if wasRunning {
-		if err := s.docker.Call(ctx, "POST", "/containers/"+created.ID+"/start", nil, nil, nil); err != nil {
-			return rollback(created.ID, err)
-		}
-		if err := s.waitRunning(ctx, created.ID, j.Logf); err != nil {
-			return rollback(created.ID, err)
-		}
+	newID, err := s.replaceContainer(ctx, j, ctr, body, extra, "Update of container %s failed, previous version restored: %v")
+	if err != nil {
+		return fmt.Errorf("update failed, previous version restored: %w", err)
 	}
 	bg := context.Background()
-	_ = s.docker.Call(bg, "DELETE", "/containers/"+id, nil, nil, nil) // volumes stay
 	// Only when nothing else uses it and no tag points to it any more.
 	if err := s.docker.Call(bg, "DELETE", "/images/"+url.PathEscape(oldImage), nil, nil, nil); err == nil {
 		j.Logf("Old image %s removed", shortName(strings.TrimPrefix(oldImage, "sha256:")))
 	}
-	s.markUpdated(id, created.ID)
+	s.markUpdated(id, newID)
 	s.store.Log("info", "docker", j.User, fmt.Sprintf("Container %s updated (%s)", name, image))
 	j.Logf(">> %s updated", name)
 	return nil
@@ -695,4 +654,58 @@ func (s *Server) dockerUpdateRoutes() {
 			return nil
 		}), nil
 	})
+}
+
+// replaceContainer recreates container ctr from a create body: the old one
+// is stopped and kept (renamed) until the new one runs (and is healthy when
+// it has a health check), and put back when it does not. failMsg is the
+// event logged on a rollback (name, cause).
+func (s *Server) replaceContainer(ctx context.Context, j *jobs.Job, ctr, body, extra map[string]any, failMsg string) (string, error) {
+	id, name := str(ctr, "Id"), strings.TrimPrefix(str(ctr, "Name"), "/")
+	wasRunning, _ := asMap(ctr["State"])["Running"].(bool)
+	backup := name + "-strata-old"
+	j.Logf(">> Replacing %s (the old container is kept as %s until the new one runs)", name, backup)
+	if wasRunning {
+		if err := s.docker.Call(ctx, "POST", "/containers/"+id+"/stop", url.Values{"t": {"30"}}, nil, nil); err != nil {
+			return "", err
+		}
+	}
+	if err := s.docker.Call(ctx, "POST", "/containers/"+id+"/rename", url.Values{"name": {backup}}, nil, nil); err != nil {
+		s.restartOld(id, wasRunning)
+		return "", err
+	}
+	rollback := func(newID string, cause error) (string, error) {
+		j.Logf(">> %v: rolling back to the previous container", cause)
+		bg := context.Background()
+		if newID != "" {
+			s.logTail(bg, newID, j)
+			_ = s.docker.Call(bg, "DELETE", "/containers/"+newID, url.Values{"force": {"1"}}, nil, nil)
+		}
+		_ = s.docker.Call(bg, "POST", "/containers/"+id+"/rename", url.Values{"name": {name}}, nil, nil)
+		s.restartOld(id, wasRunning)
+		s.store.Log("error", "docker", j.User, fmt.Sprintf(failMsg, name, cause))
+		return "", cause
+	}
+	var created struct {
+		ID string `json:"Id"`
+	}
+	if err := s.docker.Call(ctx, "POST", "/containers/create", url.Values{"name": {name}}, body, &created); err != nil {
+		return rollback("", err)
+	}
+	for net, ep := range extra {
+		if err := s.docker.Call(ctx, "POST", "/networks/"+url.PathEscape(net)+"/connect", nil, map[string]any{"Container": created.ID, "EndpointConfig": ep}, nil); err != nil {
+			return rollback(created.ID, err)
+		}
+	}
+	j.SetProgress(75)
+	if wasRunning {
+		if err := s.docker.Call(ctx, "POST", "/containers/"+created.ID+"/start", nil, nil, nil); err != nil {
+			return rollback(created.ID, err)
+		}
+		if err := s.waitRunning(ctx, created.ID, j.Logf); err != nil {
+			return rollback(created.ID, err)
+		}
+	}
+	_ = s.docker.Call(context.Background(), "DELETE", "/containers/"+id, nil, nil, nil) // volumes stay
+	return created.ID, nil
 }

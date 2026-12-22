@@ -43,14 +43,33 @@ func compose(ctx context.Context, name string, out io.Writer, args ...string) (s
 		return "", err
 	}
 	dir := filepath.Join(StacksDir, name)
-	full := append(append([]string{}, pre...), "-p", name, "--project-directory", dir, "-f", filepath.Join(dir, "compose.yaml"))
+	full := append(append([]string{}, pre...), composeArgs(name, filepath.Join(dir, "compose.yaml"), ReadMeta(name))...)
+	full = append(full, args...)
+	return sys.RunOpts(ctx, sys.Opts{Dir: dir, Timeout: 30 * time.Minute, Output: out, Env: composeEnv()}, cmd, full...)
+}
+
+// composeArgs are the arguments naming the project of a stack: its name,
+// project directory, compose file (file) with the StrataOS overrides, the
+// .env of the stack when the project directory is elsewhere, and the
+// profiles turned on.
+func composeArgs(name, file string, m StackMeta) []string {
+	dir := filepath.Join(StacksDir, name)
+	pdir := projectDir(name, m)
+	full := []string{"-p", name, "--project-directory", pdir, "-f", file}
 	for _, o := range []string{OverrideFile, GPUOverrideFile} {
 		if _, err := os.Stat(filepath.Join(dir, o)); err == nil {
 			full = append(full, "-f", filepath.Join(dir, o))
 		}
 	}
-	full = append(full, args...)
-	return sys.RunOpts(ctx, sys.Opts{Dir: dir, Timeout: 30 * time.Minute, Output: out}, cmd, full...)
+	if pdir != dir {
+		if _, err := os.Stat(filepath.Join(dir, ".env")); err == nil {
+			full = append(full, "--env-file", filepath.Join(dir, ".env"))
+		}
+	}
+	for _, p := range m.Profiles {
+		full = append(full, "--profile", p)
+	}
+	return full
 }
 
 // OverrideFile is a compose file StrataOS adds on top of a stack's own
@@ -106,7 +125,14 @@ type StackDetail struct {
 	Stack
 	Compose    string           `json:"compose"`
 	Env        string           `json:"env"`
+	Dockerfile string           `json:"dockerfile"` // Dockerfile of the stack folder ("" when none)
 	Containers []map[string]any `json:"containers"`
+	// Advanced settings (StackMeta, without the webhook secret).
+	Source     *StackSource     `json:"source,omitempty"`
+	ProjectDir string           `json:"projectDir,omitempty"`
+	Profiles   []string         `json:"profiles"`
+	AutoUpdate *StackAutoUpdate `json:"autoUpdate,omitempty"`
+	Webhook    bool             `json:"webhook"` // a deploy webhook is set
 }
 
 func ListStacks(ctx context.Context, c *Client) ([]Stack, error) {
@@ -166,7 +192,17 @@ func GetStack(ctx context.Context, c *Client, name string) (*StackDetail, error)
 		return nil, fmt.Errorf("stack %s not found", name)
 	}
 	env, _ := os.ReadFile(filepath.Join(dir, ".env"))
-	d := &StackDetail{Compose: string(yml), Env: string(env), Containers: []map[string]any{}}
+	df, _ := os.ReadFile(filepath.Join(dir, "Dockerfile"))
+	d := &StackDetail{Compose: string(yml), Env: string(env), Dockerfile: string(df), Containers: []map[string]any{}, Profiles: []string{}}
+	m := ReadMeta(name)
+	if m.Source != nil {
+		src := *m.Source
+		d.Webhook = src.Webhook != ""
+		src.Webhook = ""
+		d.Source = &src
+	}
+	d.ProjectDir, d.AutoUpdate = m.ProjectDir, m.AutoUpdate
+	d.Profiles = append(d.Profiles, m.Profiles...)
 	stacks, _ := ListStacks(ctx, c)
 	for _, s := range stacks {
 		if s.Name == name {
@@ -185,6 +221,9 @@ func GetStack(ctx context.Context, c *Client, name string) (*StackDetail, error)
 func SaveStack(ctx context.Context, name, yml, env, app string) error {
 	if err := ValidStack(name); err != nil {
 		return err
+	}
+	if is := CheckSyntax(yml, env); is != nil {
+		return is
 	}
 	dir := filepath.Join(StacksDir, name)
 	if err := os.MkdirAll(dir, 0o750); err != nil {
@@ -209,6 +248,9 @@ func SaveStack(ctx context.Context, name, yml, env, app string) error {
 			_ = os.RemoveAll(dir)
 		}
 		return fmt.Errorf("invalid compose file: %w", err)
+	}
+	if string(prevYml) != yml || string(prevEnv) != env {
+		recordHistory(name, prevYml, prevEnv)
 	}
 	return nil
 }
@@ -244,14 +286,47 @@ func StackAction(ctx context.Context, name, action string, out io.Writer) error 
 	return err
 }
 
-func StackLogs(ctx context.Context, name string, tail int) (string, error) {
+// StackLogs returns the last lines of the logs of a stack, or of one of its
+// services.
+func StackLogs(ctx context.Context, name string, tail int, service string) (string, error) {
 	if err := ValidStack(name); err != nil {
 		return "", err
 	}
 	if tail <= 0 || tail > 5000 {
 		tail = 300
 	}
-	return compose(ctx, name, nil, "logs", "--no-color", "--timestamps", "--tail", fmt.Sprint(tail))
+	args := []string{"logs", "--no-color", "--timestamps", "--tail", fmt.Sprint(tail)}
+	if service != "" {
+		if err := ValidService(service); err != nil {
+			return "", err
+		}
+		args = append(args, service)
+	}
+	return compose(ctx, name, nil, args...)
+}
+
+// SaveDockerfile writes (content "" removes) the Dockerfile of a stack
+// folder, built by a service with "build: .".
+func SaveDockerfile(name, content string) error {
+	if err := ValidStack(name); err != nil {
+		return err
+	}
+	p := filepath.Join(StacksDir, name, "Dockerfile")
+	if strings.TrimSpace(content) == "" {
+		if err := os.Remove(p); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+		return nil
+	}
+	if len(content) > 256*1024 {
+		return fmt.Errorf("the Dockerfile is too large")
+	}
+	return os.WriteFile(p, []byte(content), 0o640)
+}
+
+// runIn runs a compose command in a stack folder.
+func runIn(ctx context.Context, dir, cmd string, args ...string) (string, error) {
+	return sys.RunOpts(ctx, sys.Opts{Dir: dir, Timeout: 2 * time.Minute, Env: composeEnv()}, cmd, args...)
 }
 
 func DeleteStack(ctx context.Context, name string, volumes bool) error {

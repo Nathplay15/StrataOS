@@ -49,6 +49,7 @@ func (s *Server) dockerGet(r *http.Request, path string, q url.Values) (any, err
 
 func (s *Server) dockerRoutes() {
 	s.dockerHealthRoutes()
+	s.dockerStackRoutes()
 	s.admin("GET /api/docker/info", func(r *http.Request) (any, error) {
 		if s.dockerDormant() {
 			// Installed, stopped until an app, a stack or a container needs it.
@@ -377,7 +378,7 @@ func (s *Server) dockerRoutes() {
 		}), nil
 	})
 	s.admin("GET /api/docker/stacks/{name}/logs", func(r *http.Request) (any, error) {
-		out, err := docker.StackLogs(r.Context(), r.PathValue("name"), qInt(r, "tail", 300))
+		out, err := docker.StackLogs(r.Context(), r.PathValue("name"), qInt(r, "tail", 300), r.URL.Query().Get("service"))
 		return map[string]string{"logs": out}, err
 	})
 	s.admin("DELETE /api/docker/stacks/{name}", func(r *http.Request) (any, error) {

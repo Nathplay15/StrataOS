@@ -226,6 +226,7 @@ func New(c Config) *Server {
 	go s.cephLoop()
 	go s.vmcLoop()
 	go s.dockerUpdatesLoop() // Android app v2 (part A): container updates
+	go s.dockerStacksLoop()  // auto-update and auto-pull schedules of the stacks
 	go s.replaceResume()
 	go s.sysDiskResume()
 	go s.fwLoop()

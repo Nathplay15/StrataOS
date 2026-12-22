@@ -48,7 +48,7 @@ type APIError struct {
 
 func (e *APIError) Error() string { return fmt.Sprintf("docker: %s", e.Message) }
 
-func (c *Client) do(ctx context.Context, cl *http.Client, method, path string, query url.Values, body any) (*http.Response, error) {
+func (c *Client) do(ctx context.Context, cl *http.Client, method, path string, query url.Values, body any, hdr ...string) (*http.Response, error) {
 	var rd io.Reader
 	if body != nil {
 		b, err := json.Marshal(body)
@@ -67,6 +67,9 @@ func (c *Client) do(ctx context.Context, cl *http.Client, method, path string, q
 	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
+	}
+	for i := 0; i+1 < len(hdr); i += 2 {
+		req.Header.Set(hdr[i], hdr[i+1])
 	}
 	resp, err := cl.Do(req)
 	if err != nil {
@@ -102,8 +105,9 @@ func (c *Client) Call(ctx context.Context, method, path string, query url.Values
 }
 
 // Stream performs a request whose body is consumed by the caller.
-func (c *Client) Stream(ctx context.Context, method, path string, query url.Values, body any) (io.ReadCloser, error) {
-	resp, err := c.do(ctx, c.stream, method, path, query, body)
+// hdr are extra header names and values.
+func (c *Client) Stream(ctx context.Context, method, path string, query url.Values, body any, hdr ...string) (io.ReadCloser, error) {
+	resp, err := c.do(ctx, c.stream, method, path, query, body, hdr...)
 	if err != nil {
 		return nil, err
 	}

@@ -183,6 +183,10 @@ func token(ctx context.Context, c Challenge, ref ImageRef, local bool) (string, 
 	if err != nil {
 		return "", err
 	}
+	// A private registry saved on the NAS: its login gets the token.
+	if user, pass, ok := credentials(ref.Registry); ok {
+		req.SetBasicAuth(user, pass)
+	}
 	resp, err := RegistryClient.Do(req)
 	if err != nil {
 		return "", err
