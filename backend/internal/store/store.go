@@ -955,6 +955,8 @@ type State struct {
 	SSO SSO `json:"sso,omitzero"`
 	// Transcoding: store/mediapower.go.
 	Transcoding Transcoding `json:"transcoding,omitzero"`
+	// WarrantyApp: settings of the Warranties and invoices app (store/warrantyapp.go).
+	WarrantyApp WarrantyApp `json:"warrantyApp,omitzero"`
 
 	// DiskReplacements: guided disk replacements, newest last (store/diskreplace.go).
 	DiskReplacements []*DiskReplacement `json:"diskReplacements,omitempty"`

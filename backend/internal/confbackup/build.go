@@ -16,6 +16,7 @@ import (
 	"strataos/internal/network"
 	"strataos/internal/store"
 	"strataos/internal/ups"
+	"strataos/internal/warranty"
 )
 
 // Secrets is the content of the encrypted section.
@@ -41,6 +42,10 @@ type Secrets struct {
 	// Network: wireless passphrases of the exported network configuration
 	// ("wifi:<iface>", "ap", "vnet:<id>:<peer>").
 	Network map[string]string `json:"network,omitempty"`
+	// Warranty: the home inventory of the Warranties and invoices app
+	// (items and sharing; not their photos and files, which stay in the
+	// data backups). Private family data: only ever in the encrypted part.
+	Warranty []warranty.Item `json:"warranty,omitempty"`
 }
 
 // secretNameRe matches the Go field names that hold a secret in an exported
