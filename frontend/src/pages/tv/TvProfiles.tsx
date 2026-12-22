@@ -84,6 +84,7 @@ export function WhoIsWatching({ data, note, onChosen, onBack }: { data: TvProfil
 
 /** "1 h 20 min left" */
 export function minutesText(m: number) {
+  if (m >= 60 && m % 60 === 0) return tr("{0} h left", m / 60);
   if (m >= 60) return tr("{0} h {1} min left", Math.floor(m / 60), m % 60);
   return trn(m, "{0} minute left", "{0} minutes left", m);
 }
@@ -114,7 +115,7 @@ function PinPad({ profile, onPin, onCancel }: { profile: TvProfile; onPin: (pin:
     return true;
   });
   return (
-    <div className="fixed inset-0 z-[8750] flex flex-col items-center justify-center gap-10 bg-neutral-950/95">
+    <div className="fixed inset-0 z-[8750] flex flex-col items-center justify-center gap-10 bg-neutral-950">
       <TvAvatar avatar={profile.avatar} color={profile.color} size={120} />
       <p className="text-[32px]">{tr("PIN of {0}", profile.name)}</p>
       <div className="flex gap-6">
