@@ -863,3 +863,54 @@ func (s *Store) Count() int {
 	defer s.mu.RUnlock()
 	return len(s.m)
 }
+
+// All returns every note, oldest first, without attachments (the
+// configuration backup keeps the text, its filing and its sharing).
+func (s *Store) All() []Note {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	out := make([]Note, 0, len(s.m))
+	for _, n := range s.m {
+		c := n.clone()
+		c.Files = nil
+		out = append(out, c)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Created.Before(out[j].Created) })
+	return out
+}
+
+// Has reports whether a note with this ID exists.
+func (s *Store) Has(id string) bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.m[id] != nil
+}
+
+// Import adds a note from a backup as it was (an existing ID is left alone).
+func (s *Store) Import(n Note) error {
+	if !idRe.MatchString(n.ID) || n.Owner == "" {
+		return invalid("invalid note")
+	}
+	in := Input{Title: &n.Title, Body: &n.Body, Folder: &n.Folder, Tags: &n.Tags}
+	c := Note{ID: n.ID, Owner: n.Owner, PinnedBy: dedupe(n.PinnedBy), Created: n.Created, Updated: n.Updated, UpdatedBy: n.UpdatedBy, Rev: max(n.Rev, 1)}
+	if err := in.apply(&c); err != nil {
+		return err
+	}
+	if len(n.Share.Users)+len(n.Share.Groups) > MaxShare {
+		return invalid("shared with too many accounts")
+	}
+	c.Share = Share{Users: dedupe(n.Share.Users), Groups: dedupe(n.Share.Groups), Edit: n.Share.Edit}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.m[c.ID] != nil {
+		return nil
+	}
+	if len(s.m) >= MaxNotes {
+		return ErrTooMany
+	}
+	if err := s.save(&c); err != nil {
+		return err
+	}
+	s.m[c.ID] = &c
+	return nil
+}

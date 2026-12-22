@@ -267,3 +267,31 @@ func TestSearch(t *testing.T) {
 		t.Fatalf("bob sees alice's tags: %v", tg)
 	}
 }
+
+func TestBackupImport(t *testing.T) {
+	s, _ := open(t)
+	n, _ := s.Create(alice, Input{Title: ptr("Codes"), Body: ptr("wifi")}, nil)
+	_, _ = s.SetShare(alice, n.ID, Share{Users: []string{"bob"}, Edit: true})
+	_, _ = s.AddFile(alice, n.ID, "a.png", "image/png", strings.NewReader("x"), 10, nil)
+	all := s.All()
+	if len(all) != 1 || len(all[0].Files) != 0 {
+		t.Fatalf("all: %+v", all)
+	}
+	d, _ := open(t)
+	if err := d.Import(all[0]); err != nil {
+		t.Fatal(err)
+	}
+	got, err := d.Get(bob, n.ID)
+	if err != nil || got.Body != "wifi" || !got.CanEdit(bob) {
+		t.Fatalf("imported: %v %+v", err, got)
+	}
+	// An existing note is never overwritten.
+	all[0].Body = "changed"
+	_ = d.Import(all[0])
+	if got, _ := d.Get(alice, n.ID); got.Body != "wifi" {
+		t.Fatalf("overwritten: %q", got.Body)
+	}
+	if err := d.Import(Note{ID: "../x", Owner: "alice"}); err == nil {
+		t.Fatal("bad id imported")
+	}
+}

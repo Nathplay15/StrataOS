@@ -188,3 +188,29 @@ func TestNotesAppSettings(t *testing.T) {
 		t.Fatalf("invalid versions: %d", code)
 	}
 }
+
+func TestNotesConfigBackup(t *testing.T) {
+	s, c := notesServer(t)
+	_, n := c["alice"].do("POST", "/api/notes", map[string]any{"title": "Wifi", "body": "code"})
+	id := n["id"].(string)
+	// Only in the encrypted part.
+	plain, err := s.exportConfig(false, "")
+	if err != nil || plain.Secrets != nil {
+		t.Fatalf("plain export: %v", err)
+	}
+	list := s.notesBackup()
+	if len(list) != 1 || list[0].ID != id {
+		t.Fatalf("backup: %+v", list)
+	}
+	sec := s.notesPlan(list, nil)
+	if len(sec.Items) != 1 || sec.Items[0].Action != "same" {
+		t.Fatalf("plan, note here: %+v", sec)
+	}
+	list[0].ID = "0123456789abcdef"
+	list = append(list, list[0])
+	list[1].ID, list[1].Owner = "fedcba9876543210", "ghost"
+	sec = s.notesPlan(list, nil)
+	if sec.Items[0].Action != "create" || sec.Items[1].Action != "skip" {
+		t.Fatalf("plan: %+v", sec.Items)
+	}
+}
