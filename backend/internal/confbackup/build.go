@@ -15,6 +15,7 @@ import (
 	"strataos/internal/guard"
 	"strataos/internal/network"
 	"strataos/internal/store"
+	"strataos/internal/upkeep"
 	"strataos/internal/ups"
 )
 
@@ -41,6 +42,10 @@ type Secrets struct {
 	// Network: wireless passphrases of the exported network configuration
 	// ("wifi:<iface>", "ap", "vnet:<id>:<peer>").
 	Network map[string]string `json:"network,omitempty"`
+	// Upkeep: the house and car logbook of the Upkeep app (assets, their
+	// history, tasks and mileage; not the invoice files). Private family
+	// data: only ever in the encrypted part.
+	Upkeep []upkeep.Asset `json:"upkeep,omitempty"`
 }
 
 // secretNameRe matches the Go field names that hold a secret in an exported
