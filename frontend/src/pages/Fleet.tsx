@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, CheckCircle2, Copy, Download, ExternalLink, Eye, KeyRound, Network, Play, Plus, RefreshCw, Server, Trash2, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Copy, Download, ExternalLink, Eye, KeyRound, Network, Play, Plus, Power, RefreshCw, Server, Trash2, XCircle } from "lucide-react";
 import { api } from "../lib/api";
 import { useAction } from "../lib/hooks";
 import { ago, bytes, dateTime, pct } from "../lib/format";
 import { Badge, Button, Card, Checkbox, Empty, ErrorBox, Field, IconButton, Input, Modal, Notice, PageHeader, Progress, Select, Spinner, Switch, Tabs, useUI } from "../components/ui";
 import { FleetHealthBoard, type Dashboard } from "./fleet/FleetHealth";
 import { FleetTransfers } from "./fleet/FleetTransfers";
+import { WakeNASDialog } from "./fleet/WakeNAS";
 import { srv, tr, trn } from "../lib/i18n";
 
 type Vol = { name: string; total: number; used: number; health: string };
@@ -232,6 +233,7 @@ export default function Fleet() {
   const perms = useAction((m: Manager) => api.put(`/api/fleet/managers/${m.id}`, { allowUpdates: !!m.allowUpdates, allowReboot: !!m.allowReboot, allowVms: !!m.allowVms, allowNetworks: !!m.allowNetworks, allowActions: !!m.allowActions }), { success: tr("Permissions saved") });
   const [tab, setTab] = useState<"health" | "nas" | "transfers" | "actions">("health");
   const health = useQuery({ queryKey: ["fleet-health"], queryFn: () => api.get<Dashboard>("/api/fleet/health"), refetchInterval: 30000 });
+  const [wake, setWake] = useState(false);
   const actions = useQuery({ queryKey: ["fleet-actions"], queryFn: () => api.get<ActionRow[]>("/api/fleet/actions"), refetchInterval: 30000 });
   const runAction = useAction((p: { targets: { member: string; kind: string; id: string }[] }) => api.post<{ started: number; failed: number }>("/api/fleet/actions/run", p), {
     onDone: (r) => { toast(tr("Started on {0} NAS, {1} failed", r.started, r.failed), r.failed ? "error" : "ok"); qc.invalidateQueries({ queryKey: ["fleet-actions"] }); qc.invalidateQueries({ queryKey: ["jobs"] }); },
@@ -251,8 +253,10 @@ export default function Fleet() {
       <PageHeader title={tr("Multi-NAS Console")} subtitle={tr("The status of all your StrataOS NAS in one place")} icon={<Network size={20} />} actions={<>
         {manageable.length > 0 && <Button icon={<RefreshCw size={15} />} loading={check.isPending} onClick={() => check.mutate()}>{selected.length ? tr("Check for updates ({0})", selected.length) : tr("Check for updates")}</Button>}
         {manageable.length > 0 && <Button icon={<Download size={15} />} disabled={!selected.length || running} onClick={() => setUpd({ kind: "strata", strategy: "rolling", reboot: false, dryRun: false })}>{tr("Update selected ({0})", selected.length)}</Button>}
+        <Button icon={<Power size={15} />} onClick={() => setWake(true)}>{tr("Wake another NAS")}</Button>
         <Button variant="primary" icon={<Plus size={15} />} onClick={() => setAdd({ host: "", code: "" })}>{tr("Add a NAS")}</Button>
       </>} />
+      <WakeNASDialog open={wake} onClose={() => setWake(false)} nas={(health.data?.rows ?? []).filter((r) => r.id !== "local")} />
       <Tabs value={tab} onChange={setTab} tabs={[{ id: "health", label: tr("Health") }, { id: "nas", label: tr("NAS") }, { id: "actions", label: tr("Routines and backups") }, { id: "transfers", label: tr("VM transfers") }]} />
       {tab === "health" && <FleetHealthBoard onUpdate={(id) => { setSel([id]); setUpd({ kind: "strata", strategy: "rolling", reboot: false, dryRun: false }); }} />}
       {tab === "actions" && <FleetActionsTab rows={actions.data ?? []} loading={actions.isLoading} onRun={(targets) => runAction.mutate({ targets })} busy={runAction.isPending} />}

@@ -50,9 +50,14 @@ class AppPrefs(context: Context) {
         get() = p.getString("pushEndpoint", "") ?: ""
         set(v) = p.edit { putString("pushEndpoint", v) }
 
+    /** How to wake the NAS (its cards with Wake-on-LAN on), kept from the last time it answered. */
+    var wakeInfo: io.github.nathplay15.strataos.net.WakeInfo?
+        get() = p.getString("wakeInfo", null)?.let { runCatching { json.decodeFromString<io.github.nathplay15.strataos.net.WakeInfo>(it) }.getOrNull() }
+        set(v) = p.edit { if (v == null) remove("wakeInfo") else putString("wakeInfo", json.encodeToString(io.github.nathplay15.strataos.net.WakeInfo.serializer(), v)) }
+
     fun signOut() {
         vault.save(null)
         server = null
-        p.edit { remove("lastEventId"); remove("pushEndpoint") }
+        p.edit { remove("lastEventId"); remove("pushEndpoint"); remove("wakeInfo") }
     }
 }

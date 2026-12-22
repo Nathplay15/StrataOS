@@ -57,6 +57,17 @@ fi
 mkdir -p "$ROOT/DEBIAN"
 SIZE=$(du -sk "$ROOT" | cut -f1)
 sed -e "s/@VERSION@/$VERSION/" -e "s/@ARCH@/$ARCH/" -e "s/@SIZE@/$SIZE/" packaging/debian/control.in > "$ROOT/DEBIAN/control"
+# Staged rollout (backend/internal/release/staged.go): the release time, and
+# the security flag of a release whose notes hold the line
+# "<!-- strata: security -->" (or SECURITY_RELEASE=1). A NAS outside the
+# early group installs a release automatically some days after this time,
+# a security fix at once.
+RELEASED=$(date -u ${SOURCE_DATE_EPOCH:+-d "@$SOURCE_DATE_EPOCH"} +%Y-%m-%dT%H:%M:%SZ)
+echo "Strata-Released: $RELEASED" >> "$ROOT/DEBIAN/control"
+NOTES="packaging/release-notes/${VERSION//\~/-}.md"
+if [ "${SECURITY_RELEASE:-}" = 1 ] || { [ -f "$NOTES" ] && grep -qx '<!-- strata: security -->' "$NOTES"; }; then
+  echo "Strata-Security: yes" >> "$ROOT/DEBIAN/control"
+fi
 install -m755 packaging/debian/postinst packaging/debian/prerm packaging/debian/postrm "$ROOT/DEBIAN/"
 printf '%s\n' /etc/avahi/services/strata.service /etc/apt/apt.conf.d/99strataos-esp-sync > "$ROOT/DEBIAN/conffiles"
 [ -f "$ROOT/etc/apt/sources.list.d/strataos.sources" ] && echo "/etc/apt/sources.list.d/strataos.sources" >> "$ROOT/DEBIAN/conffiles"

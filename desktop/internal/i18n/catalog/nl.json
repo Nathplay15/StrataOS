@@ -155,5 +155,6 @@
   "tray.resume": "Hervatten",
   "tray.settings": "Instellingen…",
   "tray.syncnow": "Nu synchroniseren",
-  "web.reopen": "Open de webinterface opnieuw vanuit de StrataOS-app."
+  "web.reopen": "Open de webinterface opnieuw vanuit de StrataOS-app.",
+  "wake.unknown": "De NAS heeft zijn netwerkkaart nog niet doorgegeven: open de app één keer terwijl de NAS aan staat, met Wake-on-LAN ingeschakeld op zijn pagina Voeding"
 }

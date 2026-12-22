@@ -119,6 +119,7 @@
 99x-0191-disk.sh                200  # restarts StrataOS three times
 99x-0191-prot.sh                 90
 99x-0191-albums.sh               20  with:015-photos.sh  # photos of 015 (holidays/img*.jpg, tank/media secret.png) and its user
+99x-0191-energy.sh               60
 z1-restore-points.sh            119
 z2-reboot.sh                     40  with:019-encrypted-shares.sh  # encrypted share Coffre of 019
 z3-missing-disks.sh             189

@@ -307,5 +307,9 @@
   "{0} succeeded, {1} failed": "{0} correcta(s), {1} con error",
   "{0} used of {1}, {2} free": "{0} usados de {1}, {2} libres",
   "{0}: valid 30 days. Manage it in Share links.": "{0}: válido 30 días. Gestiónelo en Enlaces para compartir.",
-  "…": "…"
+  "…": "…",
+  "Wake-up packet sent: the NAS should answer within a minute": "Paquete de activación enviado: el NAS debería responder en un minuto",
+  "The NAS may be asleep or off": "Puede que el NAS esté en suspensión o apagado",
+  "Waking it works when this computer is on the same network as the NAS.": "Despertarlo funciona cuando este ordenador está en la misma red que el NAS.",
+  "Wake the NAS": "Despertar el NAS"
 }

@@ -7,24 +7,38 @@ import { bytes, dateTime } from "../../lib/format";
 import { AreaChart } from "../../components/charts";
 import { Badge, Button, Card, ErrorBox, Field, Input, Notice, PageHeader, Select, Spinner, Switch } from "../../components/ui";
 import { locale, tr, trn } from "../../lib/i18n";
+import { simpleMode, useUILevel } from "../../lib/uilevel";
+import EnergyReport from "./EnergyReport";
 
 type Schedule = { enabled: boolean; days: number[]; shutdown: string; wake: string };
 type Device = { name: string; mac: string };
-type Rule = { id: string; enabled: boolean; action: "shutdown" | "restart" | "wake"; days: number[]; time: string };
+type Rule = { id: string; enabled: boolean; action: "shutdown" | "restart" | "wake" | "sleep"; days: number[]; time: string };
 type Guard = { users?: boolean; retryMin?: number; maxMin?: number; warnMin?: number };
 type Night = { enabled: boolean; from: string; to: string; spindownMin: number };
-type Config = { spindownMin: number; governor?: string; schedule: Schedule; night?: Night | null; wol?: string[]; devices: Device[]; rules: Rule[]; guard?: Guard };
+type Config = {
+  spindownMin: number; governor?: string; schedule: Schedule; night?: Night | null; wol?: string[]; devices: Device[]; rules: Rule[]; guard?: Guard;
+  volumes?: Record<string, number>; price?: number; currency?: string; typicalWatts?: number; reportOff?: boolean;
+};
+type SpinVolume = { key: string; name: string; kind: string; disks: string[]; min?: number; warnings: string[] };
 type NIC = { name: string; mac: string; supported: boolean; enabled: boolean };
 type Data = {
   config: Config; hdparm: boolean; disks: { path: string; model: string; size: number; state: string }[];
   governor: string; governors: string[]; rtcWake: boolean; nics: NIC[] | null; nightActive?: boolean;
   nextShutdown?: string; nextWake?: string; watts?: number; upsLoad?: number;
   nextAction?: { time: string; action: Rule["action"]; rule: string }; nextPowerOn?: string; rtcAlarm?: string;
-  wolPersisted?: string[]; timezone?: string;
+  wolPersisted?: string[]; timezone?: string; sleep?: boolean; volumes?: SpinVolume[];
 };
 type PowerData = { now: number; history: { t: number; watts: number }[] };
 
-const actionLabel = (a: Rule["action"]) => ({ shutdown: tr("Shut down"), restart: tr("Restart"), wake: tr("Power on") }[a]);
+const actionLabel = (a: Rule["action"]) => ({ shutdown: tr("Shut down"), restart: tr("Restart"), wake: tr("Power on"), sleep: tr("Sleep") }[a]);
+
+const delayLabel = (m: number) => (m === 0 ? tr("Never") : m < 60 ? tr("{0} minutes", m) : trn(m / 60, "{0} hour", "{0} hours"));
+
+const warningText = (w: string) => ({
+  zfs: tr("ZFS writes to its disks regularly: they may seldom sleep, and all the disks of the pool wake up together."),
+  array: tr("All the disks of this volume wake up together: the first access after a sleep can take up to 30 seconds."),
+  shortWear: tr("A delay under 20 minutes makes disks start often, which wears them: prefer 30 minutes or more."),
+}[w] ?? w);
 
 const govLabel = (g: string) => ({
   powersave: tr("Power saving"), schedutil: tr("Balanced (depending on load)"), ondemand: tr("On demand"),
@@ -40,6 +54,7 @@ export default function Energy() {
   const save = useAction(() => api.put<{ warning?: string } | null>("/api/energy", c), { success: (r) => r?.warning ?? tr("Power settings applied") });
   const standby = useAction(() => api.post<{ warning?: string } | null>("/api/energy/standby"), { success: (r) => r?.warning ?? tr("Disks spun down") });
   const wake = useAction((mac: string) => api.post("/api/energy/wake", { mac }), { success: tr("Wake packet sent") });
+  const ui = useUILevel();
 
   const header = <PageHeader title={tr("Power")} subtitle={tr("Disk standby, CPU, scheduled shutdown and wake over the network")} icon={<Leaf size={20} />} actions={c && <Button variant="primary" loading={save.isPending} onClick={() => save.mutate()}>{tr("Save")}</Button>} />;
   if (isLoading || !data || !c) return <div>{header}<ErrorBox error={error} /><Spinner /></div>;
@@ -88,6 +103,33 @@ export default function Energy() {
                 ))}
               </div>
             )}
+            {(data.volumes ?? []).length > 0 && (!simpleMode(ui) || Object.keys(c.volumes ?? {}).length > 0) && (
+              <div className="space-y-3 border-t border-line pt-4">
+                <div className="text-muted text-[12.5px]">{tr("Per volume (the other disks follow the setting above):")}</div>
+                {(data.volumes ?? []).map((v) => {
+                  const own = c.volumes?.[v.key];
+                  const min = own ?? c.spindownMin;
+                  const warns = [...new Set([...(v.kind === "zfs" ? ["zfs"] : v.disks.length > 1 ? ["array"] : []), ...(min > 0 && min < 20 ? ["shortWear"] : [])])];
+                  return (
+                    <div key={v.key} className="space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-2 text-[13px]">
+                        <span className="flex-1 truncate font-medium">{v.name} <span className="text-muted font-normal">· {v.kind === "zfs" ? tr("ZFS pool") : v.kind === "raid" ? tr("RAID") : v.kind} · {trn(v.disks.length, "{0} disk", "{0} disks")}</span></span>
+                        <Select className="!w-auto" aria-label={tr("Spin-down of {0}", v.name)} value={own === undefined ? "default" : String(own)} onChange={(e) => {
+                          const vols = { ...(c.volumes ?? {}) };
+                          if (e.target.value === "default") delete vols[v.key]; else vols[v.key] = +e.target.value;
+                          setC({ ...c, volumes: vols });
+                        }}>
+                          <option value="default">{tr("Like above ({0})", delayLabel(c.spindownMin))}</option>
+                          <option value={0}>{tr("Never")}</option>
+                          {[10, 20, 30, 60, 120, 240].map((m) => <option key={m} value={m}>{delayLabel(m)}</option>)}
+                        </Select>
+                      </div>
+                      {min > 0 && warns.map((w) => <Notice key={w} tone="warn">{warningText(w)}</Notice>)}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
             <p className="text-muted text-[12px]">{tr("Periodic SMART checks do not wake disks in standby.")}</p>
           </div>
         </Card>
@@ -134,7 +176,7 @@ export default function Energy() {
                 <div className="flex flex-wrap items-center gap-2">
                   <Switch checked={r.enabled} onChange={(v) => setRule(i, { enabled: v })} />
                   <Select className="!w-auto" value={r.action} onChange={(e) => setRule(i, { action: e.target.value as Rule["action"] })}>
-                    {(["shutdown", "restart", "wake"] as const).map((a) => <option key={a} value={a} disabled={a === "wake" && !data.rtcWake}>{actionLabel(a)}</option>)}
+                    {(["shutdown", "sleep", "restart", "wake"] as const).map((a) => <option key={a} value={a} disabled={(a === "wake" && !data.rtcWake) || (a === "sleep" && !data.sleep)}>{actionLabel(a)}</option>)}
                   </Select>
                   <Input className="!w-auto" type="time" value={r.time} onChange={(e) => setRule(i, { time: e.target.value })} />
                   <Button size="sm" variant="ghost" className="ml-auto" icon={<Trash2 size={14} />} title={tr("Delete")} onClick={() => setC({ ...c, rules: c.rules.filter((_, j) => j !== i) })} />
@@ -149,9 +191,11 @@ export default function Energy() {
             ))}
             <div className="flex flex-wrap gap-2">
               <Button size="sm" icon={<Plus size={14} />} onClick={() => addRule("shutdown")}>{tr("Shutdown")}</Button>
+              {data.sleep && <Button size="sm" icon={<Plus size={14} />} onClick={() => addRule("sleep")}>{tr("Sleep")}</Button>}
               <Button size="sm" icon={<Plus size={14} />} onClick={() => addRule("restart")}>{tr("Restart")}</Button>
               <Button size="sm" icon={<Plus size={14} />} disabled={!data.rtcWake} onClick={() => addRule("wake")}>{tr("Power-on")}</Button>
             </div>
+            {c.rules.some((r) => r.action === "sleep") && <p className="text-muted text-[12px]">{tr("In sleep, the NAS uses a few watts and keeps its memory: it wakes up at the next power-on time, with its power button or over the network (Wake-on-LAN), in a few seconds.")}</p>}
             {!data.rtcWake && <Notice tone="warn">{tr("This machine's clock does not support automatic wake-up: schedule startup in the BIOS or wake the NAS over the network.")}</Notice>}
             {data.rtcWake && data.rtcAlarm && <p className="text-muted text-[12px]">{tr("The clock of the motherboard will power the NAS on {0}, even after a shutdown by hand.", dateTime(data.rtcAlarm))}</p>}
             {data.timezone && <p className="text-muted text-[12px]">{tr("Times are in the time zone of the NAS ({0}); changes to and from daylight saving time are taken into account.", data.timezone)}</p>}
@@ -194,6 +238,7 @@ export default function Energy() {
             </div>
           </div>
         </Card>
+        <EnergyReport settings={{ price: c.price, currency: c.currency, typicalWatts: c.typicalWatts, reportOff: c.reportOff }} onChange={(r) => setC({ ...c, ...r })} />
       </div></div>
     </div>
   );

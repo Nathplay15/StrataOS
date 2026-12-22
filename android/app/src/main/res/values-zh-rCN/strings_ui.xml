@@ -37,4 +37,7 @@
     <string name="ui_mock_music">音乐</string>
     <string name="ui_healthy">正常</string>
     <string name="ui_mock_volume">卷 %1$d</string>
+    <string name="ui_wake_nas">唤醒 NAS</string>
+    <string name="ui_wake_nas_hint">发送唤醒数据包（Wake-on-LAN）：当这部手机与 NAS 在同一网络（例如家里的 Wi-Fi）时有效。</string>
+    <string name="ui_wake_sent">唤醒数据包已发送：NAS 应在一分钟内响应</string>
 </resources>

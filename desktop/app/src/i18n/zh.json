@@ -307,5 +307,9 @@
   "{0} succeeded, {1} failed": "{0} 成功，{1} 失败",
   "{0} used of {1}, {2} free": "已用 {0}，共 {1}，可用 {2}",
   "{0}: valid 30 days. Manage it in Share links.": "{0}：有效期 30 天。请在“共享链接”中管理。",
-  "…": "…"
+  "…": "…",
+  "Wake-up packet sent: the NAS should answer within a minute": "唤醒数据包已发送：NAS 应在一分钟内响应",
+  "The NAS may be asleep or off": "NAS 可能处于睡眠或关机状态",
+  "Waking it works when this computer is on the same network as the NAS.": "当这台电脑与 NAS 在同一网络时才能唤醒。",
+  "Wake the NAS": "唤醒 NAS"
 }

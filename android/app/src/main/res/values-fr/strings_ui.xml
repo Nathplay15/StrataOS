@@ -41,4 +41,7 @@
     <string name="ui_mock_music">Musique</string>
     <string name="ui_healthy">Sain</string>
     <string name="ui_mock_volume">Volume %1$d</string>
+    <string name="ui_wake_nas">Réveiller le NAS</string>
+    <string name="ui_wake_nas_hint">Envoie un signal de réveil (Wake-on-LAN) : fonctionne quand ce téléphone est sur le même réseau que le NAS, par exemple sur le Wi-Fi de la maison.</string>
+    <string name="ui_wake_sent">Signal de réveil envoyé : le NAS devrait répondre d\'ici une minute</string>
 </resources>

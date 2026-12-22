@@ -2,7 +2,7 @@ package io.github.nathplay15.strataos.ui
 
 import android.content.Context
 import android.content.Intent
-import androidx.core.net.toUri
+import android.widget.Toast
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -68,11 +68,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -90,6 +91,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.edit
+import androidx.core.net.toUri
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkQuery
@@ -103,6 +105,7 @@ import io.github.nathplay15.strataos.net.PhotoPage
 import io.github.nathplay15.strataos.net.Stack
 import io.github.nathplay15.strataos.net.StatsHistory
 import io.github.nathplay15.strataos.net.SystemInfo
+import io.github.nathplay15.strataos.net.WakeOnLan
 import io.github.nathplay15.strataos.net.manage.PublishedLink
 import io.github.nathplay15.strataos.net.manage.publishedApps
 import io.github.nathplay15.strataos.net.manage.remoteState
@@ -110,7 +113,11 @@ import io.github.nathplay15.strataos.net.photoThumbUrl
 import io.github.nathplay15.strataos.net.photos
 import io.github.nathplay15.strataos.net.stacks
 import io.github.nathplay15.strataos.ui.web.AppWebView
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private data class HomeData(
     val info: SystemInfo, val overview: Overview, val stats: StatsHistory?, val events: Events?,
@@ -134,8 +141,11 @@ private fun uiPrefs(ctx: Context) = ctx.getSharedPreferences("home_ui", Context.
 fun HomeScreen(go: HomeNav) {
     val ctx = LocalContext.current
     val admin = Graph.prefs.server?.isAdmin == true
+    val scope = rememberCoroutineScope()
     val loader = rememberLoad(Unit) {
         val a = api()
+        // Kept for when the NAS sleeps or is off: the app can then wake it.
+        runCatching { a.wakeInfo() }.onSuccess { Graph.prefs.wakeInfo = it }
         HomeData(
             a.systemInfo(), a.overview(),
             runCatching { a.stats() }.getOrNull(),
@@ -190,6 +200,18 @@ fun HomeScreen(go: HomeNav) {
                             }
                             Text(errorText(ctx, st.error), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             OutlinedButton(onClick = loader.reload) { Text(stringResource(R.string.retry)) }
+                            val wake = remember { Graph.prefs.wakeInfo }
+                            if (wake != null && wake.cards.isNotEmpty()) {
+                                Button(onClick = {
+                                    scope.launch {
+                                        val n = withContext(Dispatchers.IO) { runCatching { WakeOnLan.send(wake) }.getOrDefault(0) }
+                                        if (n > 0) Toast.makeText(ctx, ctx.getString(R.string.ui_wake_sent), Toast.LENGTH_LONG).show()
+                                        delay(45_000)
+                                        loader.reload()
+                                    }
+                                }) { Text(stringResource(R.string.ui_wake_nas)) }
+                                Text(stringResource(R.string.ui_wake_nas_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
                     }
                 }

@@ -5,6 +5,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"strataos/internal/sys"
@@ -145,3 +146,49 @@ func WakeTargets() []net.IP {
 }
 
 func runEthtool(args ...string) (string, error) { return sys.Run("ethtool", args...) }
+
+// WakeCard is what a phone or a computer needs to wake this NAS: the
+// address of a card with Wake-on-LAN on and the broadcast addresses of its
+// networks.
+type WakeCard struct {
+	Iface      string   `json:"iface"`
+	MAC        string   `json:"mac"`
+	Broadcasts []string `json:"broadcasts"`
+}
+
+// IfaceBroadcasts lists the IPv4 broadcast addresses of a card.
+func IfaceBroadcasts(name string) []string {
+	out := []string{}
+	i, err := net.InterfaceByName(name)
+	if err != nil {
+		return out
+	}
+	addrs, _ := i.Addrs()
+	var nets []*net.IPNet
+	for _, a := range addrs {
+		if n, ok := a.(*net.IPNet); ok {
+			nets = append(nets, n)
+		}
+	}
+	for _, b := range Broadcasts(nets) {
+		out = append(out, b.String())
+	}
+	return out
+}
+
+// WakeCards lists the cards of on that support Wake-on-LAN, with their
+// permanent address.
+func WakeCards(on []string) []WakeCard {
+	out := []WakeCard{}
+	for _, n := range NICs() {
+		if !n.Supported || !slices.Contains(on, n.Name) {
+			continue
+		}
+		mac := PermanentMAC(n.Name)
+		if mac == "" {
+			continue
+		}
+		out = append(out, WakeCard{Iface: n.Name, MAC: mac, Broadcasts: IfaceBroadcasts(n.Name)})
+	}
+	return out
+}

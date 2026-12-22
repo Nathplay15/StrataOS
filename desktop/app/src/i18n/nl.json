@@ -307,5 +307,9 @@
   "{0} succeeded, {1} failed": "{0} geslaagd, {1} mislukt",
   "{0} used of {1}, {2} free": "{0} gebruikt van {1}, {2} vrij",
   "{0}: valid 30 days. Manage it in Share links.": "{0}: 30 dagen geldig. Beheer het in Deellinks.",
-  "…": "…"
+  "…": "…",
+  "Wake-up packet sent: the NAS should answer within a minute": "Wekpakket verstuurd: de NAS zou binnen een minuut moeten antwoorden",
+  "The NAS may be asleep or off": "De NAS slaapt misschien of staat uit",
+  "Waking it works when this computer is on the same network as the NAS.": "Wekken werkt als deze computer op hetzelfde netwerk zit als de NAS.",
+  "Wake the NAS": "NAS wekken"
 }

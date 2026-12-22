@@ -1,11 +1,13 @@
 // The NAS at a glance: its system, volumes, alerts, and the sync state of
 // this computer with it.
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, Box, Cpu, FolderSync, HardDrive, Server, Users } from "lucide-react";
+import { AlertTriangle, Box, Cpu, FolderSync, HardDrive, Power, Server, Users } from "lucide-react";
 import { Badge, Button, Card, ErrorBox, Spinner, Stat, Health } from "@nas/components/ui";
 import { bytes, duration } from "@nas/lib/format";
 import type { Overview, SystemInfo } from "@nas/lib/types";
 import { api } from "../lib/nasapi";
+import { agent } from "../lib/agent";
 import { problemText, useApp } from "../lib/state";
 import { useNav } from "../lib/nav";
 import { srv, t, tk } from "../lib/i18n";
@@ -28,6 +30,7 @@ export function OverviewPage() {
     <>
       <PageHeader title={account?.config.nasName || t("Overview")} subtitle={`${account?.config.server ?? ""} · ${info?.user?.fullName || account?.config.user || ""}`} actions={<WebButton path="/" />} />
       <ErrorBox error={sys.error || ov.error} />
+      {sys.error && account?.wake && <WakeCard onSent={() => setTimeout(() => sys.refetch(), 45_000)} />}
       <Problems />
       <Places />
       <BackupStrip />
@@ -81,6 +84,38 @@ export function OverviewPage() {
       )}
       {!pairs.length && <div className="mt-6"><Card><div className="flex items-center gap-3"><FolderSync className="text-accent" /><div className="flex-1 text-[13px]">{tk("status.nofolder")}</div><Button variant="primary" onClick={() => go("sync")}>{tk("folders.add")}</Button></div></Card></div>}
     </>
+  );
+}
+
+/** The NAS does not answer: wake it up (Wake-on-LAN) when it sleeps or is off. */
+function WakeCard({ onSent }: { onSent: () => void }) {
+  const { accountId } = useApp();
+  const [state, setState] = useState<"" | "sending" | "sent">("");
+  const [error, setError] = useState<unknown>(null);
+  const wake = async () => {
+    setState("sending");
+    setError(null);
+    try {
+      await agent.post(`/v1/accounts/${encodeURIComponent(accountId ?? "")}/wake`);
+      setState("sent");
+      onSent();
+    } catch (e) {
+      setError(e);
+      setState("");
+    }
+  };
+  return (
+    <Card className="mb-4">
+      <div className="flex items-center gap-3">
+        <span className="nav-tile bg-accent/15 text-accent"><Power size={16} /></span>
+        <div className="min-w-0 flex-1 text-[13px]">
+          <div className="font-medium">{state === "sent" ? t("Wake-up packet sent: the NAS should answer within a minute") : t("The NAS may be asleep or off")}</div>
+          <div className="text-[12px] text-muted">{t("Waking it works when this computer is on the same network as the NAS.")}</div>
+        </div>
+        <Button size="sm" variant="primary" loading={state === "sending"} onClick={wake}>{t("Wake the NAS")}</Button>
+      </div>
+      <ErrorBox error={error} />
+    </Card>
   );
 }
 

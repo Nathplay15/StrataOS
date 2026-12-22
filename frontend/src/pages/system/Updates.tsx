@@ -122,7 +122,7 @@ function SimpleAutoCard({ onAdvanced }: { onAdvanced: () => void }) {
       : { strata: "notify", security: "", system: "notify" };
     // A first window at 3 AM; an existing window and the other choices stay.
     const hour = on && !d.strata && !d.security && !d.system && !d.containers && d.hour === 0 && d.days.length === 0 ? 3 : d.hour;
-    return api.put("/api/system/updates/auto", { ...policy, containers: d.containers, days: d.days, hour, reboot: d.reboot }).then(() => on);
+    return api.put("/api/system/updates/auto", { ...policy, containers: d.containers, days: d.days, hour, reboot: d.reboot, early: d.early, waitDays: d.waitDays }).then(() => on);
   }, { success: (on: boolean) => (on ? tr("Updates will be installed automatically") : tr("Automatic updates turned off: you will be told when updates are available")) });
   if (!data) return null;
   const on = data.strata === "install" && data.security === "install" && data.system === "install";
@@ -133,6 +133,7 @@ function SimpleAutoCard({ onAdvanced }: { onAdvanced: () => void }) {
         hint={tr("StrataOS, the security fixes and the other system updates are installed at night, after a restore point. You are told when a restart is needed.")} />
       {custom && <div className="mt-3"><Notice>{tr("Your own choices are in use for each kind of update.")}{" "}<button type="button" className="text-accent underline" onClick={onAdvanced}>{tr("See them under Advanced")}</button></Notice></div>}
       {(on || custom) && data.nextWindow && <div className="mt-3 text-muted text-[12.5px]">{tr("Next window: {0}", dateTime(data.nextWindow))}</div>}
+      {data.strata === "install" && <div className="mt-1 text-muted text-[12.5px]"><RolloutText data={data} /></div>}
     </Card>
   );
 }
@@ -176,12 +177,27 @@ type Mode = "" | "notify" | "install";
 type AutoRun = {
   window: string; started: string; finished?: string; status: "running" | "success" | "failed" | "skipped"; dryRun?: boolean; message?: string;
   security?: number; others?: number; strataTo?: string; available?: number; offered?: string; restart?: "" | "required" | "done";
+  held?: string; heldUntil?: string;
 };
+type Rollout = { offers: { version: string; released: string; security?: boolean }[]; next: string; held?: string; heldUntil?: string };
 type AutoData = {
   strata: Mode; security: "" | "install"; system: Mode; containers: "" | "install"; days: number[]; hour: number; reboot: boolean;
   channel: "stable" | "beta"; repository: boolean; installed: string; beta: boolean;
   nextWindow?: string; last?: AutoRun; latestStable?: string; downgrade?: string;
+  early: boolean; waitDays: number; rollout?: Rollout;
 };
+
+/** When new StrataOS versions go in (staged rollout, api/staged.go). */
+function RolloutText({ data }: { data: AutoData }) {
+  const early = data.early || data.channel === "beta";
+  const r = data.rollout;
+  return <>
+    {early ? tr("New StrataOS versions are installed as soon as they are published (early group).")
+      : trn(data.waitDays, "New StrataOS versions are installed {0} day after their release; security fixes at once.", "New StrataOS versions are installed {0} days after their release; security fixes at once.")}
+    {r?.held && r.heldUntil && <span className="block">{tr("StrataOS {0} will be installed automatically from {1}.", r.held, dateTime(r.heldUntil))}</span>}
+    {r?.next && <span className="block">{tr("StrataOS {0} will be installed at the next window.", r.next)}</span>}
+  </>;
+}
 
 function useAutoUpdates() {
   return useQuery({ queryKey: ["updates-auto"], queryFn: () => api.get<AutoData>("/api/system/updates/auto") });
@@ -240,7 +256,7 @@ function AutoUpdatesCard() {
   const { data } = useAutoUpdates();
   const [c, setC] = useState<AutoData | null>(null);
   useEffect(() => { if (data && !c) setC(data); }, [data, c]);
-  const save = useAction(() => api.put("/api/system/updates/auto", { strata: c!.strata, security: c!.security, system: c!.system, containers: c!.containers, days: c!.days, hour: c!.hour, reboot: c!.reboot }), { success: tr("Automatic update settings saved"), onDone: () => setC(null) });
+  const save = useAction(() => api.put("/api/system/updates/auto", { strata: c!.strata, security: c!.security, system: c!.system, containers: c!.containers, days: c!.days, hour: c!.hour, reboot: c!.reboot, early: c!.early, waitDays: c!.waitDays }), { success: tr("Automatic update settings saved"), onDone: () => setC(null) });
   if (!data || !c) return null;
   const set = (p: Partial<AutoData>) => setC({ ...c, ...p });
   const days = Array.from({ length: 7 }, (_, i) => (i + 1) % 7); // Monday first
@@ -290,6 +306,18 @@ function AutoUpdatesCard() {
             </div>
             <div className="mt-1 text-muted text-[11.5px]">{tr("A restore point is taken first. A backup, scrub or other task in progress postpones the updates by 10 minutes, until the end of the window.")}</div>
           </div>
+          {c.strata === "install" && <div className="space-y-2 rounded-xl border border-line p-3">
+            <div className="text-[12.5px] font-medium text-muted">{tr("New versions of StrataOS")}</div>
+            {c.channel === "beta" ? <div className="text-muted text-[12.5px]">{tr("On the beta channel, new versions are installed as soon as they are published.")}</div> : <>
+              <Switch checked={c.early} onChange={(v) => set({ early: v })} label={tr("Install them as soon as they are published (early group)")}
+                hint={tr("This NAS gets them first. Otherwise it waits a few days after a release, so that a problem found by the early group is fixed first. Security fixes are always installed at once. Nothing is sent to anyone.")} />
+              {!c.early && <Field label={tr("Wait after a release")}>
+                <Select className="!w-auto" value={c.waitDays} onChange={(e) => set({ waitDays: +e.target.value })}>
+                  {[...new Set([1, 3, 7, 14, 30, c.waitDays])].sort((a, b) => a - b).map((d) => <option key={d} value={d}>{trn(d, "{0} day", "{0} days", d)}</option>)}
+                </Select>
+              </Field>}
+            </>}
+          </div>}
           {installs && <Switch checked={c.reboot} onChange={(v) => set({ reboot: v })} label={tr("Restart the NAS when an update requires it")} hint={tr("Otherwise you are notified that a restart is required.")} />}
         </>}
         <div className="divide-y divide-line rounded-xl border border-line text-[13px]">
@@ -301,6 +329,7 @@ function AutoUpdatesCard() {
                 <Badge tone={last.status === "success" ? "ok" : last.status === "failed" ? "danger" : last.status === "skipped" ? "warn" : "accent"}>{dateTime(last.finished ?? last.started)}</Badge>
                 <span className="block text-[12.5px]">{lastText(last)}</span>
                 {last.offered && <span className="block text-[12px] text-muted">{tr("StrataOS {0} is available", last.offered)}</span>}
+                {last.held && last.heldUntil && <span className="block text-[12px] text-muted">{tr("StrataOS {0} will be installed automatically from {1}.", last.held, dateTime(last.heldUntil))}</span>}
                 {!!last.available && <span className="block text-[12px] text-muted">{trn(last.available, "{0} system update available", "{0} system updates available")}</span>}
                 {last.restart === "required" && <span className="block text-[12px] text-warn">{tr("A restart is required")}</span>}
               </span>

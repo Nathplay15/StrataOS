@@ -155,5 +155,6 @@
   "tray.resume": "Fortsetzen",
   "tray.settings": "Einstellungen …",
   "tray.syncnow": "Jetzt synchronisieren",
-  "web.reopen": "Öffnen Sie die Weboberfläche erneut über die StrataOS-App."
+  "web.reopen": "Öffnen Sie die Weboberfläche erneut über die StrataOS-App.",
+  "wake.unknown": "Das NAS hat seine Netzwerkkarte noch nicht mitgeteilt: Öffnen Sie die App einmal, während das NAS eingeschaltet ist, mit aktiviertem Wake-on-LAN auf seiner Seite Stromversorgung"
 }

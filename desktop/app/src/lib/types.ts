@@ -54,6 +54,8 @@ export interface Account {
   status: EngineStatus;
   /** Problems of the NAS (GET /api/me/badge), read every minute. */
   badge?: BadgeState;
+  /** The agent knows how to wake the NAS (Wake-on-LAN, NAS 0.19.1). */
+  wake?: boolean;
 }
 
 export interface BadgeState {

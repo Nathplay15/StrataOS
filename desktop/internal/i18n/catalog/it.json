@@ -155,5 +155,6 @@
   "tray.resume": "Riprendi",
   "tray.settings": "Impostazioni…",
   "tray.syncnow": "Sincronizza ora",
-  "web.reopen": "Riapri l'interfaccia web dall'app StrataOS."
+  "web.reopen": "Riapri l'interfaccia web dall'app StrataOS.",
+  "wake.unknown": "Il NAS non ha ancora indicato la sua scheda di rete: apri l'app una volta mentre il NAS è acceso, con Wake-on-LAN attivo nella sua pagina Alimentazione"
 }

@@ -41,4 +41,7 @@
     <string name="ui_mock_music">Música</string>
     <string name="ui_healthy">Correcto</string>
     <string name="ui_mock_volume">Volumen %1$d</string>
+    <string name="ui_wake_nas">Despertar el NAS</string>
+    <string name="ui_wake_nas_hint">Envía un paquete de activación (Wake-on-LAN): funciona cuando este teléfono está en la misma red que el NAS, por ejemplo en el Wi-Fi de casa.</string>
+    <string name="ui_wake_sent">Paquete de activación enviado: el NAS debería responder en un minuto</string>
 </resources>

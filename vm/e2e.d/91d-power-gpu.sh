@@ -17,7 +17,7 @@ else
   check "power-on refused without an RTC alarm" "$(c PUT /api/energy -d "$R")" "cannot power it on"
 fi
 check "guard kept" "$(c GET /api/energy | py 'g=d["config"].get("guard",{}); print(g.get("users"), g.get("maxMin"))')" "True 60"
-check "unknown action refused" "$(c PUT /api/energy -d '{"spindownMin":0,"schedule":{"enabled":false,"days":[]},"rules":[{"id":"x","enabled":true,"action":"sleep","days":[1],"time":"01:00"}]}')" "unknown power action"
+check "unknown action refused" "$(c PUT /api/energy -d '{"spindownMin":0,"schedule":{"enabled":false,"days":[]},"rules":[{"id":"x","enabled":true,"action":"hibernate","days":[1],"time":"01:00"}]}')" "unknown power action"
 check "rule without day refused" "$(c PUT /api/energy -d '{"spindownMin":0,"schedule":{"enabled":false,"days":[]},"rules":[{"id":"x","enabled":true,"action":"shutdown","days":[],"time":"01:00"}]}')" "at least one day"
 check "longest delay shorter than the retry refused" "$(c PUT /api/energy -d '{"spindownMin":0,"schedule":{"enabled":false,"days":[]},"rules":[],"guard":{"retryMin":30,"maxMin":10}}')" "must not be shorter"
 # A file of 0.11 (configuration import) only has the schedule: turned into rules.

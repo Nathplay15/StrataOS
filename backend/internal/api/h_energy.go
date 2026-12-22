@@ -53,10 +53,13 @@ func (s *Server) applyEnergy() []string {
 	c := s.energyConfig()
 	var problems []string
 	if disks := rotatingDisks(); len(disks) > 0 && sys.Has("hdparm") {
-		if err := energy.SetSpindown(diskPaths(disks), c.SpindownMin); err != nil {
-			problems = append(problems, err.Error())
-		} else {
-			spindown.set(diskPaths(disks), c.SpindownMin)
+		want := energy.DiskDelays(diskPaths(disks), c.SpindownMin, s.spinPolicies(c, true))
+		for v, devs := range byDelay(want) {
+			if err := energy.SetSpindown(devs, v); err != nil {
+				problems = append(problems, err.Error())
+			} else {
+				spindown.set(devs, v)
+			}
 		}
 	}
 	if c.Governor != "" {
@@ -104,39 +107,62 @@ func (st *spindownState) set(devs []string, v int) {
 	}
 }
 
-// pending returns the disks whose delay differs from want.
-func (st *spindownState) pending(devs []string, want int) []string {
+// reset forgets what was applied (after a sleep, disks may have lost it).
+func (st *spindownState) reset() {
 	st.mu.Lock()
 	defer st.mu.Unlock()
-	var out []string
-	for _, d := range devs {
-		if v, ok := st.applied[d]; !ok || v != want {
-			out = append(out, d)
+	st.applied = map[string]int{}
+}
+
+// pending returns the disks whose delay differs from the one wanted.
+func (st *spindownState) pending(want map[string]int) map[string]int {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	out := map[string]int{}
+	for d, w := range want {
+		if v, ok := st.applied[d]; !ok || v != w {
+			out[d] = w
 		}
 	}
 	return out
 }
 
+// byDelay groups disks by delay (one hdparm call per delay).
+func byDelay(want map[string]int) map[int][]string {
+	out := map[int][]string{}
+	for d, v := range want {
+		out[v] = append(out[v], d)
+	}
+	for _, l := range out {
+		slices.Sort(l)
+	}
+	return out
+}
+
 // applyNightSpindown applies the night plan's spin-down during its window,
-// the global spindownMin outside (roadmap 0.15, "Night energy plan"). Only
-// awake disks are touched (hdparm -S would wake a sleeping one); a sleeping
-// disk gets the new delay on the first check after it woke up.
+// the global spindownMin outside (roadmap 0.15, "Night energy plan"), to
+// the disks without a delay of their own (per volume, 0.19.1). Only awake
+// disks are touched (hdparm -S would wake a sleeping one); a sleeping disk
+// gets the new delay on the first check after it woke up.
 func (s *Server) applyNightSpindown(c store.Energy, now time.Time) {
-	want := c.SpindownMin
+	def := c.SpindownMin
 	if c.Night != nil && c.Night.Active(now) && c.Night.SpindownMin > 0 {
-		want = c.Night.SpindownMin
+		def = c.Night.SpindownMin
 	}
 	if !sys.Has("hdparm") {
 		return
 	}
-	var awake []string
-	for _, d := range spindown.pending(diskPaths(rotatingDisks()), want) {
+	want := energy.DiskDelays(diskPaths(rotatingDisks()), def, s.spinPolicies(c, false))
+	awake := map[string]int{}
+	for d, v := range spindown.pending(want) {
 		if energy.DiskState(d) != "standby" {
-			awake = append(awake, d)
+			awake[d] = v
 		}
 	}
-	if len(awake) > 0 && energy.SetSpindown(awake, want) == nil {
-		spindown.set(awake, want)
+	for v, devs := range byDelay(awake) {
+		if energy.SetSpindown(devs, v) == nil {
+			spindown.set(devs, v)
+		}
 	}
 }
 
@@ -210,6 +236,12 @@ type powerTexts struct {
 }
 
 func powerTextsOf(action string) powerTexts {
+	if action == energy.ActSleep {
+		return powerTexts{"Scheduled sleep", "Scheduled sleep of the NAS at %s",
+			"Scheduled sleep postponed", "Scheduled sleep postponed: %s",
+			"Scheduled sleep skipped", "Scheduled sleep skipped: %s",
+			"Scheduled sleep failed", "Scheduled sleep failed: %s"}
+	}
 	if action == energy.ActRestart {
 		return powerTexts{"Scheduled restart", "Scheduled restart of the NAS at %s",
 			"Scheduled restart postponed", "Scheduled restart postponed: %s",
@@ -239,6 +271,7 @@ func (s *Server) energyLoop() {
 		s.armWake(c)
 		now := time.Now()
 		s.applyNightSpindown(c, now)
+		s.energyMonthly(now)
 		due, rule := energy.NextAction(c.Rules, last)
 		if !pending.IsZero() {
 			due, rule = pending, pendingRule
@@ -283,6 +316,24 @@ func (s *Server) energyLoop() {
 		}
 		pending, retryAt, last = time.Time{}, time.Time{}, now
 		var err error
+		if rule.Action == energy.ActSleep {
+			msg := "Scheduled sleep of the NAS"
+			if w := energy.NextWake(c.Rules, now); !w.IsZero() && energy.RTCWakeSupported() {
+				msg = fmt.Sprintf("Scheduled sleep of the NAS, wake-up planned on %s", w.Format("2006-01-02 15:04"))
+			}
+			s.store.Log("info", "energy", "", msg)
+			if err = energy.Sleep(); err != nil {
+				msg := fmt.Sprintf(t.failed, err.Error())
+				s.store.Log("error", "energy", "", msg)
+				s.notify("error", t.failedTitle, msg)
+			}
+			// Back from sleep: the actions planned while asleep are not
+			// run late, and disks get their delay again.
+			time.Sleep(2 * time.Minute)
+			last = time.Now()
+			spindown.reset()
+			continue
+		}
 		if rule.Action == energy.ActRestart {
 			s.store.Log("info", "energy", "", "Scheduled restart of the NAS")
 			err = energy.Restart()
@@ -307,17 +358,7 @@ func (s *Server) energyLoop() {
 func (s *Server) energyRoutes() {
 	// Consumption history (hwmon), when the hardware reports it (roadmap 0.15).
 	s.admin("GET /api/energy/power", func(r *http.Request) (any, error) {
-		now := energy.PowerNow()
-		if now <= 0 { // fallback: the UPS
-			if uc := s.upsConfig(); uc.Mode != "off" && ups.Installed() {
-				if v, err := ups.Status(uc); err == nil {
-					if f, err := strconv.ParseFloat(v["ups.realpower"], 64); err == nil && f > 0 {
-						now = f
-					}
-				}
-			}
-		}
-		return map[string]any{"now": now, "history": nonNil(s.hist.Power())}, nil
+		return map[string]any{"now": s.powerNow(), "history": nonNil(s.hist.Power())}, nil
 	})
 
 	s.admin("GET /api/energy", func(r *http.Request) (any, error) {
@@ -355,7 +396,7 @@ func (s *Server) energyRoutes() {
 		out := map[string]any{
 			"config": view, "disks": disks, "hdparm": sys.Has("hdparm"),
 			"governor": gov, "governors": govs, "rtcWake": energy.RTCWakeSupported(),
-			"nics": nics,
+			"nics": nics, "sleep": energy.SleepSupported(), "volumes": s.spinVolumesView(c),
 		}
 		now := time.Now()
 		if n, r := energy.NextAction(c.Rules, now); !n.IsZero() {
@@ -442,6 +483,19 @@ func (s *Server) energyRoutes() {
 			slices.Sort(req.Rules[i].Days)
 			req.Rules[i].Days = slices.Compact(req.Rules[i].Days)
 		}
+		if !energy.SleepSupported() && slices.ContainsFunc(req.Rules, func(r energy.PowerRule) bool { return r.Enabled && r.Action == energy.ActSleep }) {
+			return nil, badRequest("this machine cannot sleep: schedule a shutdown instead")
+		}
+		if err := energy.ValidateVolumes(req.Volumes); err != nil {
+			return nil, badErr(err)
+		}
+		if req.Price < 0 || req.Price > 100 || req.TypicalWatts < 0 || req.TypicalWatts > 5000 {
+			return nil, badRequest("invalid price or power")
+		}
+		req.Currency = strings.TrimSpace(req.Currency)
+		if !energy.ValidCurrency(req.Currency) {
+			return nil, badRequest("invalid currency")
+		}
 		if !energy.RTCWakeSupported() && slices.ContainsFunc(req.Rules, func(r energy.PowerRule) bool { return r.Enabled && r.Action == energy.ActWake }) {
 			return nil, badRequest("this machine's clock cannot power it on: schedule the power-on in its firmware (BIOS/UEFI) or wake it over the network")
 		}
@@ -465,7 +519,11 @@ func (s *Server) energyRoutes() {
 			}
 			req.Devices[i] = store.WakeDevice{Name: name, MAC: hw.String()}
 		}
-		if err := s.store.Update(func(st *store.State) error { st.Energy = req; return nil }); err != nil {
+		if err := s.store.Update(func(st *store.State) error {
+			req.ReportSent = st.Energy.ReportSent
+			st.Energy = req
+			return nil
+		}); err != nil {
 			return nil, err
 		}
 		s.audit(r, "energy", fmt.Sprintf("Energy settings: spin-down %d min, CPU %q, %d power rules", req.SpindownMin, req.Governor, len(req.Rules)))
@@ -491,6 +549,16 @@ func (s *Server) energyRoutes() {
 		}
 		return nil, nil
 	})
+
+	// What the phone and desktop apps need to wake this NAS when it sleeps
+	// or is off: the cards with Wake-on-LAN on and their networks.
+	s.user("GET /api/energy/wakeinfo", func(r *http.Request) (any, error) {
+		cards := energy.WakeCards(s.energyConfig().WoL)
+		host, _ := hostname()
+		return map[string]any{"cards": cards, "port": 9, "hostname": host}, nil
+	})
+
+	s.energyReportRoutes()
 
 	s.admin("POST /api/energy/wake", func(r *http.Request) (any, error) {
 		var req struct {

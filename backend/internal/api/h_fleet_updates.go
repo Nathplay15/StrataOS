@@ -166,29 +166,15 @@ func (s *Server) runUpdate(ctx context.Context, j *jobs.Job, kind string, dryRun
 		// A nearly full system disk is cleaned up first (the update needs room).
 		s.spaceBeforeUpdate(ctx, j)
 	}
+	version := ""
+	if v, ok := strings.CutPrefix(kind, "strata="); ok && debVersionRe.MatchString(v) {
+		kind, version = "strata", v
+	}
 	switch kind {
 	case "check":
 		return aptRun(ctx, j, "apt-get", "update")
 	case "strata":
-		if !dryRun {
-			if err := aptRun(ctx, j, "apt-get", "update"); err != nil {
-				return err
-			}
-		}
-		var from string
-		if !dryRun {
-			installed, candidate := strataPolicy()
-			from = installed
-			s.armUpdateCheck(j, installed, candidate)
-		}
-		err := aptRun(ctx, j, append(do, "install", "--only-upgrade", "strataos")...)
-		if !dryRun {
-			// Still here with the same version: nothing to check.
-			if now, _ := strataPolicy(); now == from {
-				disarmUpdateCheck()
-			}
-		}
-		return err
+		return s.installStrata(ctx, j, do, dryRun, version)
 	case "system":
 		return s.cleanAfter(ctx, j, dryRun, aptRun(ctx, j, append(do, "full-upgrade")...))
 	case "security":
@@ -220,6 +206,37 @@ func (s *Server) runUpdate(ctx context.Context, j *jobs.Job, kind string, dryRun
 		return s.cleanAfter(ctx, j, dryRun, aptRun(ctx, j, append(append(do, "install", "--only-upgrade"), pkgs...)...))
 	}
 	return fmt.Errorf("invalid update kind")
+}
+
+// installStrata installs the candidate StrataOS, or the given version (an
+// automatic update held back by the staged rollout installs an older one).
+func (s *Server) installStrata(ctx context.Context, j *jobs.Job, do []string, dryRun bool, version string) error {
+	if !dryRun {
+		if err := aptRun(ctx, j, "apt-get", "update"); err != nil {
+			return err
+		}
+	}
+	pkg := "strataos"
+	if version != "" {
+		pkg = "strataos=" + version
+	}
+	var from string
+	if !dryRun {
+		installed, candidate := strataPolicy()
+		if version != "" {
+			candidate = version
+		}
+		from = installed
+		s.armUpdateCheck(j, installed, candidate)
+	}
+	err := aptRun(ctx, j, append(do, "install", "--only-upgrade", pkg)...)
+	if !dryRun {
+		// Still here with the same version: nothing to check.
+		if now, _ := strataPolicy(); now == from {
+			disarmUpdateCheck()
+		}
+	}
+	return err
 }
 
 // cleanAfter cleans up the system disk after a successful system update
