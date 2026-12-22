@@ -102,6 +102,10 @@ The backup can't be restored: nobody, StrataOS included, can decrypt it. Keep th
 
 Not by default. Settings → **Configuration backup** exports the settings, accounts, shared folders, tasks and apps (not your files), and can make a copy every day. Point it at a shared folder that is itself backed up.
 
+### Are my loans (Loans app) backed up?
+
+The loans are in the **configuration backup** when it includes the secrets (they are encrypted with its passphrase), without their photos. Turn on the daily configuration backup with secrets, into a shared folder that is itself backed up.
+
 ## Updates and rollback
 
 ### How do I update StrataOS?

@@ -102,6 +102,10 @@ La sauvegarde ne peut pas être restaurée : personne, StrataOS compris, ne peut
 
 Pas par défaut. Paramètres → **Sauvegarde de la configuration** exporte les réglages, comptes, dossiers partagés, tâches et applications (pas vos fichiers), et peut en faire une copie chaque jour. Choisissez un dossier partagé qui est lui-même sauvegardé.
 
+### Mes prêts (application Prêts) sont-ils sauvegardés ?
+
+Les prêts sont dans la **sauvegarde de la configuration** quand elle inclut les secrets (ils sont chiffrés avec sa phrase de passe), sans leurs photos. Activez la sauvegarde quotidienne de la configuration avec les secrets, dans un dossier partagé qui est lui-même sauvegardé.
+
 ## Mises à jour et retour en arrière
 
 ### Comment mettre à jour StrataOS ?
