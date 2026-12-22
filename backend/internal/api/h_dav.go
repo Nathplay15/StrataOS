@@ -21,7 +21,6 @@ import (
 
 	"strataos/internal/accounts"
 	"strataos/internal/crypt"
-	"strataos/internal/davcal"
 	"strataos/internal/store"
 )
 
@@ -189,10 +188,10 @@ func (s *Server) davRoutes() {
 
 	// CalDAV / CardDAV: the accounts' calendars and address books
 	// (roadmap 0.15), same Basic auth and same ports as WebDAV.
-	cal := &davcal.Handler{Dir: filepath.Join(s.dataDir, "dav"), Auth: func(w http.ResponseWriter, r *http.Request) (string, bool) {
+	auth := func(w http.ResponseWriter, r *http.Request) (string, bool) {
 		u, ok := s.davAuth(w, r, cache)
 		return u.Username, ok
-	}}
+	}
 	for _, p := range []string{"/caldav/", "/carddav/", "/principals/", "/.well-known/caldav", "/.well-known/carddav"} {
 		s.mux.Handle(p, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			var on bool
@@ -201,6 +200,9 @@ func (s *Server) davRoutes() {
 				http.NotFound(w, r)
 				return
 			}
+			// The agenda app's calendars come with each account's own.
+			cal := s.davHandler()
+			cal.Auth = auth
 			cal.ServeHTTP(w, r)
 		}))
 	}

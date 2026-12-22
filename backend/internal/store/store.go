@@ -944,6 +944,8 @@ type State struct {
 	NVR         NVR             `json:"nvr,omitzero"`
 	Console     Console         `json:"console,omitzero"` // appliance screen on the local display
 	HDMI        HDMIConsole     `json:"hdmi,omitzero"`    // cinema menu on a TV plugged to the HDMI output
+	// Agenda: the Agenda & Contacts app (store/agenda.go).
+	Agenda Agenda `json:"agenda,omitzero"`
 	// TwoFactor: two-factor authentication required for administrators (store/access.go).
 	TwoFactor TwoFactorPolicy `json:"twoFactor,omitzero"`
 	Mobile    Mobile          `json:"mobile,omitzero"`

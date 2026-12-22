@@ -6,7 +6,9 @@
 // under a per-account lock, with a content ETag.
 //
 // Paths: principal /caldav/<account>/ (and /carddav/<account>/), home set
-// …/<account>/calendars/ (…/addressbooks/), one collection "default".
+// …/<account>/calendars/ (…/addressbooks/), the account's own collection
+// "default", and for calendars the ones Handler.Calendars adds (shared
+// calendars of the agenda app, stored in their own folders).
 package davcal
 
 import (
@@ -24,6 +26,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/emersion/go-ical"
@@ -50,8 +53,11 @@ const (
 type Handler struct {
 	Dir  string // <dataDir>/dav
 	Auth func(w http.ResponseWriter, r *http.Request) (user string, ok bool)
-
-	locks sync.Map // account -> *sync.Mutex
+	// Calendars lists the calendars an account reaches besides its own
+	// (the agenda app: shared calendars and more of its own); nil: none.
+	Calendars func(user string) []Calendar
+	// PersonalName is the display name of the account's own calendar.
+	PersonalName string
 }
 
 type ctxUser struct{}
@@ -113,90 +119,114 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (h *Handler) lock(user string) func() {
-	m, _ := h.locks.LoadOrStore(user, &sync.Mutex{})
+// locks serialises the writes of one collection folder, across handlers
+// (CalDAV, CardDAV and the web app write the same files).
+var locks sync.Map // folder -> *sync.Mutex
+
+func lockDir(dir string) func() {
+	m, _ := locks.LoadOrStore(filepath.Clean(dir), &sync.Mutex{})
 	mu := m.(*sync.Mutex)
 	mu.Lock()
 	return mu.Unlock
 }
 
-// store is one kind of collection of one account.
-type store struct {
-	h      *Handler
-	kind   string // caldav | carddav
-	folder string // calendar | contacts
-	home   string // calendars | addressbooks
-	ext    string // .ics | .vcf
+// Coll is one collection: a folder of objects (one file each) and, over
+// CalDAV/CardDAV, its URL path.
+type Coll struct {
+	Path string // /caldav/<account>/calendars/<id>/ ("" outside DAV)
+	Dir  string
+	Ext  string // .ics | .vcf
 }
 
-var (
-	calStore  = store{kind: "caldav", folder: "calendar", home: "calendars", ext: ".ics"}
-	cardStore = store{kind: "carddav", folder: "contacts", home: "addressbooks", ext: ".vcf"}
-)
-
-func (s store) dir(user string) string { return filepath.Join(s.h.Dir, user, s.folder) }
-func (s store) principal(user string) string {
-	return "/" + s.kind + "/" + user + "/"
+// Calendar is a calendar an account reaches besides its own: shared with
+// it, or one more of its own (the agenda app keeps them under its folder).
+type Calendar struct {
+	ID          string // [a-z0-9-], never "default"
+	Name        string
+	Description string
+	Color       string // #rrggbb
+	Dir         string
+	ReadOnly    bool
 }
-func (s store) homePath(user string) string { return s.principal(user) + s.home + "/" }
-func (s store) collPath(user string) string { return s.homePath(user) + "default/" }
+
+var collIDRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,39}$`)
+
+// ValidCalendarID tells whether id can name a calendar collection.
+func ValidCalendarID(id string) bool { return collIDRe.MatchString(id) && id != "default" }
+
+// UserCalendar / UserContacts are the account's own collections.
+func (h *Handler) UserCalendar(user string) Coll {
+	return Coll{Path: "/caldav/" + user + "/calendars/default/", Dir: filepath.Join(h.Dir, user, "calendar"), Ext: ".ics"}
+}
+func (h *Handler) UserContacts(user string) Coll {
+	return Coll{Path: "/carddav/" + user + "/addressbooks/default/", Dir: filepath.Join(h.Dir, user, "contacts"), Ext: ".vcf"}
+}
+
+// ExtraCalendar is the collection of a calendar listed by Handler.Calendars.
+func ExtraCalendar(user string, c Calendar) Coll {
+	return Coll{Path: "/caldav/" + user + "/calendars/" + c.ID + "/", Dir: c.Dir, Ext: ".ics"}
+}
 
 var nameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._@+=~-]{0,199}$`)
 
-// file maps an object URL path of the account to its file, or errors.
-func (s store) file(user, p string) (string, error) {
-	dir, name := path.Split(p)
-	if dir != s.collPath(user) || !nameRe.MatchString(name) || !strings.HasSuffix(strings.ToLower(name), s.ext) {
+// ValidName tells whether name can name an object of a collection with ext.
+func ValidName(name, ext string) bool {
+	return nameRe.MatchString(name) && strings.HasSuffix(strings.ToLower(name), ext)
+}
+
+func (c Coll) fileOf(name string) (string, error) {
+	if !ValidName(name, c.Ext) {
 		return "", webdav.NewHTTPError(http.StatusNotFound, errors.New("no such object"))
 	}
-	return filepath.Join(s.dir(user), name), nil
+	return filepath.Join(c.Dir, name), nil
 }
 
-func (s store) checkColl(user, p string) error {
-	if strings.TrimSuffix(p, "/")+"/" != s.collPath(user) {
-		return webdav.NewHTTPError(http.StatusNotFound, errors.New("no such collection"))
-	}
-	return nil
-}
-
-func etagOf(b []byte) string {
+// ETag is the version tag of an object's content.
+func ETag(b []byte) string {
 	sum := sha256.Sum256(b)
 	return hex.EncodeToString(sum[:16])
 }
 
-type raw struct {
-	path string
-	mod  time.Time
-	data []byte
+func etagOf(b []byte) string { return ETag(b) }
+
+// Object is one stored object.
+type Object struct {
+	Name string
+	Mod  time.Time
+	Data []byte
 }
 
-func (s store) read(user, p string) (raw, error) {
-	f, err := s.file(user, p)
+func (o Object) ETag() string { return ETag(o.Data) }
+
+// Read returns one object.
+func (c Coll) Read(name string) (Object, error) {
+	f, err := c.fileOf(name)
 	if err != nil {
-		return raw{}, err
+		return Object{}, err
 	}
 	st, err := os.Lstat(f)
 	if err != nil || !st.Mode().IsRegular() || st.Size() > MaxObjectSize {
-		return raw{}, webdav.NewHTTPError(http.StatusNotFound, errors.New("no such object"))
+		return Object{}, webdav.NewHTTPError(http.StatusNotFound, errors.New("no such object"))
 	}
 	b, err := os.ReadFile(f)
 	if err != nil {
-		return raw{}, err
+		return Object{}, err
 	}
-	return raw{path: p, mod: st.ModTime(), data: b}, nil
+	return Object{Name: name, Mod: st.ModTime(), Data: b}, nil
 }
 
-func (s store) list(user string) ([]raw, error) {
-	ents, err := os.ReadDir(s.dir(user))
+// List returns every object, by name, within MaxTotalSize.
+func (c Coll) List() ([]Object, error) {
+	ents, err := os.ReadDir(c.Dir)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil
 	} else if err != nil {
 		return nil, err
 	}
-	var out []raw
+	var out []Object
 	var total int64
 	for _, e := range ents {
-		if !e.Type().IsRegular() || !nameRe.MatchString(e.Name()) || !strings.HasSuffix(strings.ToLower(e.Name()), s.ext) {
+		if !e.Type().IsRegular() || !ValidName(e.Name(), c.Ext) {
 			continue
 		}
 		if fi, err := e.Info(); err == nil {
@@ -205,59 +235,107 @@ func (s store) list(user string) ([]raw, error) {
 				return nil, webdav.NewHTTPError(http.StatusInsufficientStorage, errors.New("collection too large to list"))
 			}
 		}
-		r, err := s.read(user, s.collPath(user)+e.Name())
-		if err == nil {
-			out = append(out, r)
+		if o, err := c.Read(e.Name()); err == nil {
+			out = append(out, o)
 		}
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].path < out[j].path })
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out, nil
 }
 
-// put writes data at p after checking the conditions, under the account's
-// lock, through a temporary file renamed in place.
-func (s store) put(user, p string, data []byte, ifMatch, ifNoneMatch webdav.ConditionalMatch) (raw, error) {
-	if len(data) > MaxObjectSize {
-		return raw{}, webdav.NewHTTPError(http.StatusRequestEntityTooLarge, errors.New("object too large"))
-	}
-	f, err := s.file(user, p)
+// Stamp is a cheap version of the collection's content: it changes when an
+// object is added, replaced (written through a rename) or removed.
+func (c Coll) Stamp() string {
+	st, err := os.Stat(c.Dir)
 	if err != nil {
-		return raw{}, webdav.NewHTTPError(http.StatusForbidden, errors.New("objects go in the default collection, named <name>"+s.ext))
+		return ""
 	}
-	defer s.h.lock(user)()
+	// The folder's time alone is too coarse (a few ms): each file's
+	// identity (a write replaces the inode), size and time too.
+	ents, err := os.ReadDir(c.Dir)
+	if err != nil {
+		return ""
+	}
+	h := sha256.New()
+	fmt.Fprint(h, st.ModTime().UnixNano())
+	for _, e := range ents {
+		fi, err := e.Info()
+		if err != nil {
+			continue
+		}
+		var ino uint64
+		if sys, ok := fi.Sys().(*syscall.Stat_t); ok {
+			ino = sys.Ino
+		}
+		fmt.Fprint(h, "\x00", e.Name(), ino, fi.Size(), fi.ModTime().UnixNano())
+	}
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+// Errors of the conditional writes.
+var (
+	ErrExists    = webdav.NewHTTPError(http.StatusPreconditionFailed, errors.New("the object exists"))
+	ErrMissing   = webdav.NewHTTPError(http.StatusPreconditionFailed, errors.New("the object does not exist"))
+	ErrChanged   = webdav.NewHTTPError(http.StatusPreconditionFailed, errors.New("the object changed"))
+	ErrTooMany   = webdav.NewHTTPError(http.StatusInsufficientStorage, errors.New("too many objects"))
+	ErrTooLarge  = webdav.NewHTTPError(http.StatusRequestEntityTooLarge, errors.New("object too large"))
+	ErrForbidden = webdav.NewHTTPError(http.StatusForbidden, errors.New("read-only calendar"))
+)
+
+// Put writes data as name after checking the conditions, under the
+// folder's lock, through a temporary file renamed in place.
+func (c Coll) Put(name string, data []byte, ifMatch, ifNoneMatch webdav.ConditionalMatch) (Object, error) {
+	if len(data) > MaxObjectSize {
+		return Object{}, ErrTooLarge
+	}
+	f, err := c.fileOf(name)
+	if err != nil {
+		return Object{}, webdav.NewHTTPError(http.StatusForbidden, errors.New("objects go in the collection, named <name>"+c.Ext))
+	}
+	defer lockDir(c.Dir)()
 	cur, err := os.ReadFile(f)
 	exists := err == nil
 	if ifNoneMatch.IsSet() && exists {
 		if ok, _ := ifNoneMatch.MatchETag(etagOf(cur)); ok || ifNoneMatch.IsWildcard() {
-			return raw{}, webdav.NewHTTPError(http.StatusPreconditionFailed, errors.New("the object exists"))
+			return Object{}, ErrExists
 		}
 	}
 	if ifMatch.IsSet() {
 		if !exists {
-			return raw{}, webdav.NewHTTPError(http.StatusPreconditionFailed, errors.New("the object does not exist"))
+			return Object{}, ErrMissing
 		}
 		if ok, _ := ifMatch.MatchETag(etagOf(cur)); !ok && !ifMatch.IsWildcard() {
-			return raw{}, webdav.NewHTTPError(http.StatusPreconditionFailed, errors.New("the object changed"))
+			return Object{}, ErrChanged
 		}
 	}
 	if !exists {
-		if ents, _ := os.ReadDir(s.dir(user)); len(ents) >= MaxObjects {
-			return raw{}, webdav.NewHTTPError(http.StatusInsufficientStorage, errors.New("too many objects"))
+		if ents, _ := os.ReadDir(c.Dir); len(ents) >= MaxObjects {
+			return Object{}, ErrTooMany
 		}
 	}
 	if err := writeAtomic(f, data); err != nil {
-		return raw{}, err
+		return Object{}, err
 	}
 	st, _ := os.Stat(f)
-	return raw{path: p, mod: st.ModTime(), data: data}, nil
+	return Object{Name: name, Mod: st.ModTime(), Data: data}, nil
 }
 
-func (s store) del(user, p string) error {
-	f, err := s.file(user, p)
+// Delete removes an object (ifMatch: only at that version).
+func (c Coll) Delete(name string, ifMatch webdav.ConditionalMatch) error {
+	f, err := c.fileOf(name)
 	if err != nil {
 		return err
 	}
-	defer s.h.lock(user)()
+	defer lockDir(c.Dir)()
+	if ifMatch.IsSet() && !ifMatch.IsWildcard() {
+		cur, err := os.ReadFile(f)
+		if err != nil {
+			return ErrMissing
+		}
+		if ok, _ := ifMatch.MatchETag(etagOf(cur)); !ok {
+			return ErrChanged
+		}
+	}
 	if err := os.Remove(f); errors.Is(err, os.ErrNotExist) {
 		return webdav.NewHTTPError(http.StatusNotFound, err)
 	} else if err != nil {
@@ -265,6 +343,17 @@ func (s store) del(user, p string) error {
 	}
 	return nil
 }
+
+// Match is a condition on an object's ETag ("" = none).
+func Match(etag string) webdav.ConditionalMatch {
+	if etag == "" {
+		return ""
+	}
+	return webdav.ConditionalMatch(`"` + strings.Trim(etag, `"`) + `"`)
+}
+
+// Any is the If-None-Match: * condition (create only).
+const Any = webdav.ConditionalMatch("*")
 
 func writeAtomic(f string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(f), 0o700); err != nil {
@@ -290,65 +379,122 @@ func writeAtomic(f string, data []byte) error {
 	return werr
 }
 
+// splitPath cuts an object URL path into its collection path and name.
+func splitPath(p string) (coll, name string) {
+	coll, name = path.Split(p)
+	return coll, name
+}
+
 // ---- CalDAV ----
 
 type calBackend struct{ h *Handler }
 
-func (b *calBackend) st() store { s := calStore; s.h = b.h; return s }
+func (b *calBackend) principal(u string) string { return "/caldav/" + u + "/" }
 
 func (b *calBackend) CurrentUserPrincipal(ctx context.Context) (string, error) {
-	return b.st().principal(userFrom(ctx)), nil
+	return b.principal(userFrom(ctx)), nil
 }
 func (b *calBackend) CalendarHomeSetPath(ctx context.Context) (string, error) {
-	return b.st().homePath(userFrom(ctx)), nil
-}
-func (b *calBackend) calendar(user string) caldav.Calendar {
-	return caldav.Calendar{Path: b.st().collPath(user), Name: "StrataOS", Description: "Calendar of " + user,
-		MaxResourceSize: MaxObjectSize, SupportedComponentSet: []string{ical.CompEvent, ical.CompToDo}}
-}
-func (b *calBackend) CreateCalendar(ctx context.Context, c *caldav.Calendar) error {
-	return webdav.NewHTTPError(http.StatusForbidden, errors.New("one calendar per account"))
-}
-func (b *calBackend) ListCalendars(ctx context.Context) ([]caldav.Calendar, error) {
-	return []caldav.Calendar{b.calendar(userFrom(ctx))}, nil
-}
-func (b *calBackend) GetCalendar(ctx context.Context, p string) (*caldav.Calendar, error) {
-	u := userFrom(ctx)
-	if err := b.st().checkColl(u, p); err != nil {
-		return nil, err
-	}
-	c := b.calendar(u)
-	return &c, nil
+	return b.principal(userFrom(ctx)) + "calendars/", nil
 }
 
-func toCal(r raw) (caldav.CalendarObject, error) {
-	cal, err := ical.NewDecoder(bytes.NewReader(r.data)).Decode()
+type calColl struct {
+	Coll
+	cal caldav.Calendar
+}
+
+// colls are the calendars of the account: its own, then the others.
+func (b *calBackend) colls(user string) []calColl {
+	own := b.h.UserCalendar(user)
+	name := b.h.PersonalName
+	if name == "" {
+		name = "StrataOS"
+	}
+	out := []calColl{{own, caldav.Calendar{Path: own.Path, Name: name, Description: "Calendar of " + user,
+		MaxResourceSize: MaxObjectSize, SupportedComponentSet: []string{ical.CompEvent, ical.CompToDo}}}}
+	if b.h.Calendars != nil {
+		for _, c := range b.h.Calendars(user) {
+			if !ValidCalendarID(c.ID) || c.Dir == "" {
+				continue
+			}
+			cc := ExtraCalendar(user, c)
+			out = append(out, calColl{cc, caldav.Calendar{Path: cc.Path, Name: c.Name, Description: c.Description, Color: c.Color,
+				ReadOnly: c.ReadOnly, MaxResourceSize: MaxObjectSize, SupportedComponentSet: []string{ical.CompEvent, ical.CompToDo}}})
+		}
+	}
+	return out
+}
+
+func (b *calBackend) coll(user, p string) (calColl, error) {
+	p = strings.TrimSuffix(p, "/") + "/"
+	for _, c := range b.colls(user) {
+		if c.Path == p {
+			return c, nil
+		}
+	}
+	return calColl{}, webdav.NewHTTPError(http.StatusNotFound, errors.New("no such collection"))
+}
+
+// object resolves an object path to its collection and name.
+func (b *calBackend) object(user, p string) (calColl, string, error) {
+	dir, name := splitPath(p)
+	c, err := b.coll(user, dir)
+	if err != nil {
+		return c, "", webdav.NewHTTPError(http.StatusNotFound, errors.New("no such object"))
+	}
+	return c, name, nil
+}
+
+func (b *calBackend) CreateCalendar(ctx context.Context, c *caldav.Calendar) error {
+	return webdav.NewHTTPError(http.StatusForbidden, errors.New("calendars are created in the agenda of the web interface"))
+}
+func (b *calBackend) ListCalendars(ctx context.Context) ([]caldav.Calendar, error) {
+	var out []caldav.Calendar
+	for _, c := range b.colls(userFrom(ctx)) {
+		out = append(out, c.cal)
+	}
+	return out, nil
+}
+func (b *calBackend) GetCalendar(ctx context.Context, p string) (*caldav.Calendar, error) {
+	c, err := b.coll(userFrom(ctx), p)
+	if err != nil {
+		return nil, err
+	}
+	return &c.cal, nil
+}
+
+func toCal(p string, o Object) (caldav.CalendarObject, error) {
+	cal, err := ical.NewDecoder(bytes.NewReader(o.Data)).Decode()
 	if err != nil {
 		return caldav.CalendarObject{}, err
 	}
-	return caldav.CalendarObject{Path: r.path, ModTime: r.mod, ContentLength: int64(len(r.data)), ETag: etagOf(r.data), Data: cal}, nil
+	return caldav.CalendarObject{Path: p, ModTime: o.Mod, ContentLength: int64(len(o.Data)), ETag: etagOf(o.Data), Data: cal}, nil
 }
 
 func (b *calBackend) GetCalendarObject(ctx context.Context, p string, req *caldav.CalendarCompRequest) (*caldav.CalendarObject, error) {
-	r, err := b.st().read(userFrom(ctx), p)
+	c, name, err := b.object(userFrom(ctx), p)
 	if err != nil {
 		return nil, err
 	}
-	co, err := toCal(r)
+	o, err := c.Read(name)
+	if err != nil {
+		return nil, err
+	}
+	co, err := toCal(p, o)
 	return &co, err
 }
 func (b *calBackend) ListCalendarObjects(ctx context.Context, p string, req *caldav.CalendarCompRequest) ([]caldav.CalendarObject, error) {
-	u := userFrom(ctx)
-	if err := b.st().checkColl(u, p); err != nil {
-		return nil, err
-	}
-	rs, err := b.st().list(u)
+	c, err := b.coll(userFrom(ctx), p)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]caldav.CalendarObject, 0, len(rs))
-	for _, r := range rs {
-		if co, err := toCal(r); err == nil {
+	objs, err := c.List()
+	if err != nil {
+		return nil, err
+	}
+	out := make([]caldav.CalendarObject, 0, len(objs))
+	for _, o := range objs {
+		if co, err := toCal(c.Path+o.Name, o); err == nil {
 			out = append(out, co)
 		}
 	}
@@ -386,43 +532,72 @@ func (b *calBackend) QueryCalendarObjects(ctx context.Context, p string, q *cald
 	return caldav.Filter(q, all)
 }
 func (b *calBackend) PutCalendarObject(ctx context.Context, p string, cal *ical.Calendar, opts *caldav.PutCalendarObjectOptions) (*caldav.CalendarObject, error) {
+	c, name, err := b.object(userFrom(ctx), p)
+	if err != nil {
+		return nil, webdav.NewHTTPError(http.StatusForbidden, errors.New("objects go in a calendar, named <name>.ics"))
+	}
+	if c.cal.ReadOnly {
+		return nil, ErrForbidden
+	}
 	var buf bytes.Buffer
 	if err := ical.NewEncoder(&buf).Encode(cal); err != nil {
 		return nil, webdav.NewHTTPError(http.StatusBadRequest, err)
 	}
-	r, err := b.st().put(userFrom(ctx), p, buf.Bytes(), opts.IfMatch, opts.IfNoneMatch)
+	o, err := c.Put(name, buf.Bytes(), opts.IfMatch, opts.IfNoneMatch)
 	if err != nil {
 		return nil, err
 	}
-	co, err := toCal(r)
+	co, err := toCal(p, o)
 	return &co, err
 }
 func (b *calBackend) DeleteCalendarObject(ctx context.Context, p string) error {
-	return b.st().del(userFrom(ctx), p)
+	c, name, err := b.object(userFrom(ctx), p)
+	if err != nil {
+		return err
+	}
+	if c.cal.ReadOnly {
+		return ErrForbidden
+	}
+	return c.Delete(name, "")
 }
 
 // ---- CardDAV ----
 
 type cardBackend struct{ h *Handler }
 
-func (b *cardBackend) st() store { s := cardStore; s.h = b.h; return s }
+func (b *cardBackend) principal(u string) string { return "/carddav/" + u + "/" }
 
 func (b *cardBackend) CurrentUserPrincipal(ctx context.Context) (string, error) {
-	return b.st().principal(userFrom(ctx)), nil
+	return b.principal(userFrom(ctx)), nil
 }
 func (b *cardBackend) AddressBookHomeSetPath(ctx context.Context) (string, error) {
-	return b.st().homePath(userFrom(ctx)), nil
+	return b.principal(userFrom(ctx)) + "addressbooks/", nil
 }
 func (b *cardBackend) book(user string) carddav.AddressBook {
-	return carddav.AddressBook{Path: b.st().collPath(user), Name: "StrataOS", Description: "Contacts of " + user, MaxResourceSize: MaxObjectSize,
+	return carddav.AddressBook{Path: b.h.UserContacts(user).Path, Name: "StrataOS", Description: "Contacts of " + user, MaxResourceSize: MaxObjectSize,
 		SupportedAddressData: []carddav.AddressDataType{{ContentType: vcard.MIMEType, Version: "3.0"}, {ContentType: vcard.MIMEType, Version: "4.0"}}}
+}
+func (b *cardBackend) coll(user, p string) (Coll, error) {
+	c := b.h.UserContacts(user)
+	if strings.TrimSuffix(p, "/")+"/" != c.Path {
+		return Coll{}, webdav.NewHTTPError(http.StatusNotFound, errors.New("no such collection"))
+	}
+	return c, nil
+}
+func (b *cardBackend) object(user, p string) (Coll, string, error) {
+	dir, name := splitPath(p)
+	c, err := b.coll(user, dir)
+	if err != nil {
+		return c, "", webdav.NewHTTPError(http.StatusNotFound, errors.New("no such object"))
+	}
+	return c, name, nil
 }
 func (b *cardBackend) ListAddressBooks(ctx context.Context) ([]carddav.AddressBook, error) {
 	return []carddav.AddressBook{b.book(userFrom(ctx))}, nil
 }
 func (b *cardBackend) GetAddressBook(ctx context.Context, p string) (*carddav.AddressBook, error) {
 	u := userFrom(ctx)
-	if err := b.st().checkColl(u, p); err != nil {
+	if _, err := b.coll(u, p); err != nil {
 		return nil, err
 	}
 	a := b.book(u)
@@ -435,34 +610,38 @@ func (b *cardBackend) DeleteAddressBook(ctx context.Context, p string) error {
 	return webdav.NewHTTPError(http.StatusForbidden, errors.New("the address book cannot be deleted"))
 }
 
-func toCard(r raw) (carddav.AddressObject, error) {
-	c, err := vcard.NewDecoder(bytes.NewReader(r.data)).Decode()
+func toCard(p string, o Object) (carddav.AddressObject, error) {
+	c, err := vcard.NewDecoder(bytes.NewReader(o.Data)).Decode()
 	if err != nil {
 		return carddav.AddressObject{}, err
 	}
-	return carddav.AddressObject{Path: r.path, ModTime: r.mod, ContentLength: int64(len(r.data)), ETag: etagOf(r.data), Card: c}, nil
+	return carddav.AddressObject{Path: p, ModTime: o.Mod, ContentLength: int64(len(o.Data)), ETag: etagOf(o.Data), Card: c}, nil
 }
 
 func (b *cardBackend) GetAddressObject(ctx context.Context, p string, req *carddav.AddressDataRequest) (*carddav.AddressObject, error) {
-	r, err := b.st().read(userFrom(ctx), p)
+	c, name, err := b.object(userFrom(ctx), p)
 	if err != nil {
 		return nil, err
 	}
-	ao, err := toCard(r)
+	o, err := c.Read(name)
+	if err != nil {
+		return nil, err
+	}
+	ao, err := toCard(p, o)
 	return &ao, err
 }
 func (b *cardBackend) ListAddressObjects(ctx context.Context, p string, req *carddav.AddressDataRequest) ([]carddav.AddressObject, error) {
-	u := userFrom(ctx)
-	if err := b.st().checkColl(u, p); err != nil {
-		return nil, err
-	}
-	rs, err := b.st().list(u)
+	c, err := b.coll(userFrom(ctx), p)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]carddav.AddressObject, 0, len(rs))
-	for _, r := range rs {
-		if ao, err := toCard(r); err == nil {
+	objs, err := c.List()
+	if err != nil {
+		return nil, err
+	}
+	out := make([]carddav.AddressObject, 0, len(objs))
+	for _, o := range objs {
+		if ao, err := toCard(c.Path+o.Name, o); err == nil {
 			out = append(out, ao)
 		}
 	}
@@ -482,19 +661,27 @@ func (b *cardBackend) QueryAddressObjects(ctx context.Context, p string, q *card
 	return carddav.Filter(q, all)
 }
 func (b *cardBackend) PutAddressObject(ctx context.Context, p string, card vcard.Card, opts *carddav.PutAddressObjectOptions) (*carddav.AddressObject, error) {
+	c, name, err := b.object(userFrom(ctx), p)
+	if err != nil {
+		return nil, webdav.NewHTTPError(http.StatusForbidden, errors.New("objects go in the default collection, named <name>.vcf"))
+	}
 	var buf bytes.Buffer
 	if err := vcard.NewEncoder(&buf).Encode(card); err != nil {
 		return nil, webdav.NewHTTPError(http.StatusBadRequest, err)
 	}
-	r, err := b.st().put(userFrom(ctx), p, buf.Bytes(), opts.IfMatch, opts.IfNoneMatch)
+	o, err := c.Put(name, buf.Bytes(), opts.IfMatch, opts.IfNoneMatch)
 	if err != nil {
 		return nil, err
 	}
-	ao, err := toCard(r)
+	ao, err := toCard(p, o)
 	return &ao, err
 }
 func (b *cardBackend) DeleteAddressObject(ctx context.Context, p string) error {
-	return b.st().del(userFrom(ctx), p)
+	c, name, err := b.object(userFrom(ctx), p)
+	if err != nil {
+		return err
+	}
+	return c.Delete(name, "")
 }
 
 // ---- Migration of the 0.15.0-0.15.1 single files ----
@@ -502,47 +689,49 @@ func (b *cardBackend) DeleteAddressObject(ctx context.Context, p string) error {
 // migrate splits the old calendar.ics / addressbook.vcf of an account (one
 // file of bare objects) into one object per file, once.
 func (h *Handler) migrate(user string) error {
-	defer h.lock(user)()
 	for _, m := range []struct {
 		old, obj string
-		s        store
-	}{{"calendar.ics", "VEVENT", calStore}, {"addressbook.vcf", "VCARD", cardStore}} {
-		oldPath := filepath.Join(h.Dir, user, m.old)
-		if fi, err := os.Lstat(oldPath); err != nil || !fi.Mode().IsRegular() || fi.Size() > MaxTotalSize {
-			continue
-		}
-		data, err := os.ReadFile(oldPath)
-		if err != nil {
-			continue
-		}
-		m.s.h = h
-		objs := blocks(string(data), m.obj)
-		if m.obj == "VEVENT" {
-			objs = append(objs, blocks(string(data), "VTODO")...)
-		}
-		for i, b := range objs {
-			name := sanitize(uidOf(b))
-			if name == "" {
-				name = fmt.Sprintf("migrated-%d", i)
-			}
-			body := strings.ReplaceAll(strings.TrimRight(b, "\n"), "\r", "")
-			body = strings.ReplaceAll(body, "\n", "\r\n") + "\r\n"
-			if m.obj != "VCARD" {
-				body = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//StrataOS//CalDAV//EN\r\n" + body + "END:VCALENDAR\r\n"
-			}
-			f := filepath.Join(m.s.dir(user), name+m.s.ext)
-			if _, err := os.Stat(f); err == nil {
-				continue
-			}
-			if err := writeAtomic(f, []byte(body)); err != nil {
-				return err
-			}
-		}
-		if err := os.Rename(oldPath, oldPath+".migrated"); err != nil {
+		c        Coll
+	}{{"calendar.ics", "VEVENT", h.UserCalendar(user)}, {"addressbook.vcf", "VCARD", h.UserContacts(user)}} {
+		if err := migrateOne(filepath.Join(h.Dir, user, m.old), m.obj, m.c); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+func migrateOne(oldPath, obj string, c Coll) error {
+	if fi, err := os.Lstat(oldPath); err != nil || !fi.Mode().IsRegular() || fi.Size() > MaxTotalSize {
+		return nil
+	}
+	defer lockDir(c.Dir)()
+	data, err := os.ReadFile(oldPath)
+	if err != nil {
+		return nil // another request migrated it meanwhile
+	}
+	objs := blocks(string(data), obj)
+	if obj == "VEVENT" {
+		objs = append(objs, blocks(string(data), "VTODO")...)
+	}
+	for i, b := range objs {
+		name := sanitize(uidOf(b))
+		if name == "" {
+			name = fmt.Sprintf("migrated-%d", i)
+		}
+		body := strings.ReplaceAll(strings.TrimRight(b, "\n"), "\r", "")
+		body = strings.ReplaceAll(body, "\n", "\r\n") + "\r\n"
+		if obj != "VCARD" {
+			body = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//StrataOS//CalDAV//EN\r\n" + body + "END:VCALENDAR\r\n"
+		}
+		f := filepath.Join(c.Dir, name+c.Ext)
+		if _, err := os.Stat(f); err == nil {
+			continue
+		}
+		if err := writeAtomic(f, []byte(body)); err != nil {
+			return err
+		}
+	}
+	return os.Rename(oldPath, oldPath+".migrated")
 }
 
 var unsafeName = regexp.MustCompile(`[^A-Za-z0-9._@+=~-]`)
@@ -584,4 +773,17 @@ func uidOf(block string) string {
 		return strings.TrimSpace(m[1])
 	}
 	return ""
+}
+
+// Status is the HTTP status of an error of this package or of go-webdav
+// (whose error type is internal: its text starts with the code), or 0.
+func Status(err error) int {
+	if err == nil {
+		return 0
+	}
+	var code int
+	if _, e := fmt.Sscanf(err.Error(), "%d ", &code); e != nil || code < 400 || code > 599 {
+		return 0
+	}
+	return code
 }

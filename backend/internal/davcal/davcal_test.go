@@ -224,8 +224,7 @@ func TestQueryRangeBounded(t *testing.T) {
 func TestListTotalSizeBounded(t *testing.T) {
 	dir := t.TempDir()
 	h := &Handler{Dir: dir}
-	st := calStore
-	st.h = h
+	st := h.UserCalendar("alice")
 	coll := filepath.Join(dir, "alice", "calendar")
 	if err := os.MkdirAll(coll, 0o700); err != nil {
 		t.Fatal(err)
@@ -241,11 +240,11 @@ func TestListTotalSizeBounded(t *testing.T) {
 		}
 		f.Close()
 	}
-	if _, err := st.list("alice"); err == nil {
+	if _, err := st.List(); err == nil {
 		t.Error("oversize collection listed without bound")
 	}
 	// An oversize single object is not served either.
-	if _, err := st.read("alice", "/caldav/alice/calendars/default/a.ics"); err == nil {
+	if _, err := st.Read("a.ics"); err == nil {
 		t.Error("oversize object read without bound")
 	}
 }

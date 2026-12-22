@@ -228,6 +228,7 @@ func New(c Config) *Server {
 	go s.dockerUpdatesLoop() // Android app v2 (part A): container updates
 	go s.replaceResume()
 	go s.sysDiskResume()
+	go s.agendaLoop()
 	go s.fwLoop()
 	go s.updateSelfCheck(s.selfBase(), 20*time.Second)
 	return s
@@ -521,6 +522,7 @@ func (s *Server) routes() {
 	s.lxcRoutes()
 	s.cloudRoutes()
 	s.davRoutes()
+	s.agendaRoutes()
 	s.fileServiceRoutes()
 	s.directoryRoutes()
 	s.antivirusRoutes()
