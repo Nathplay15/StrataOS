@@ -535,6 +535,7 @@ func (s *Server) routes() {
 	s.dataProtectRoutes()
 	s.protectAssistantRoutes()
 	s.computerRoutes()
+	s.rescueRoutes()
 	s.updateRoutes()
 	s.reportRoutes()
 	s.healthRoutes()
