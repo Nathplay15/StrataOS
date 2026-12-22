@@ -42,6 +42,7 @@ describe("due wording", () => {
     expect(dueText({ task: "t", title: "x", status: "soon", days: 0 })).toBe("Today");
     expect(dueText({ task: "t", title: "x", status: "ok", days: 200 })).toBe("In 7 months");
     expect(dueText({ task: "t", title: "x", status: "unknown" })).toBe("Say when it was last done");
+    expect(dueText({ task: "t", title: "x", status: "unknown", km: 65000 })).toMatch(/^At 65,000 km$/);
   });
   it("prefers the mileage when it comes first", () => {
     expect(dueText({ task: "t", title: "x", status: "soon", date: "2027-01-01", days: 200, km: 65000, kmLeft: 800 })).toMatch(/^In 800 km$/);

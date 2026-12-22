@@ -173,7 +173,7 @@ export function every(t: { months?: number; km?: number }): string {
 
 /** When a task is due, in words ("in 12 days", "3 days late", "in 800 km"). */
 export function dueText(d: Due): string {
-  if (d.status === "unknown") return tr("Say when it was last done");
+  if (d.status === "unknown") return d.km ? tr("At {0}", km(d.km)) : tr("Say when it was last done");
   const byKm = d.kmLeft !== undefined && (d.date === undefined || d.kmLeft <= 1000 || (d.kmDate !== undefined && d.kmDate < d.date));
   if (byKm && d.kmLeft! <= 0) return tr("Late: {0} passed", km(-d.kmLeft!));
   if (byKm && d.kmLeft! <= 1000) return tr("In {0}", km(d.kmLeft!));
