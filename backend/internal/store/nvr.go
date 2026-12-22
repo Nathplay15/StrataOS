@@ -21,6 +21,9 @@ type NVR struct {
 	ClipKeepDays int          `json:"clipKeepDays,omitempty"`
 	Cameras      []*Camera    `json:"cameras,omitempty"`
 	Frigate      FrigateState `json:"frigate,omitzero"`
+	// TVAlerts: a person or a vehicle seen by the local detection is shown
+	// on the TV menu (a small notification with the picture).
+	TVAlerts bool `json:"tvAlerts,omitempty"`
 }
 
 // Camera is a network camera. The credentials are kept apart from the URLs

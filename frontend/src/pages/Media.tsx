@@ -384,6 +384,7 @@ function TVTab() {
         <div className="flex flex-wrap gap-2">
           <span onClick={() => revealElement("settings-hdmi")}><AppLink to="/system/settings" className="btn inline-flex items-center rounded-[9px] border border-line bg-panel px-3 py-1.5 text-[12.5px] font-medium hover:border-accent/50">{tr("Open the TV settings")}</AppLink></span>
           <span onClick={() => revealElement("settings-tv-apps")}><AppLink to="/system/settings" className="btn inline-flex items-center rounded-[9px] border border-line bg-panel px-3 py-1.5 text-[12.5px] font-medium hover:border-accent/50">{tr("Apps on the TV")}</AppLink></span>
+          <span onClick={() => revealElement("settings-tv-profiles")}><AppLink to="/system/settings" className="btn inline-flex items-center rounded-[9px] border border-line bg-panel px-3 py-1.5 text-[12.5px] font-medium hover:border-accent/50">{tr("Family profiles on the TV")}</AppLink></span>
           <span onClick={() => revealElement("settings-tv-cec")}><AppLink to="/system/settings" className="btn inline-flex items-center rounded-[9px] border border-line bg-panel px-3 py-1.5 text-[12.5px] font-medium hover:border-accent/50">{tr("TV remote (HDMI-CEC)")}</AppLink></span>
         </div>
       </div>

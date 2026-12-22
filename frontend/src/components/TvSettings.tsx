@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, Bluetooth, CheckCircle2, CloudSun, Gamepad2, Keyboard, LayoutGrid, Mouse, Plus, Power, Radio, Search, ShieldCheck, Trash2, TvMinimal, XCircle } from "lucide-react";
+import { ArrowDown, ArrowUp, Bluetooth, CheckCircle2, CloudSun, Gamepad2, Hourglass, Keyboard, LayoutGrid, Lock, Mouse, Plus, Power, Radio, Search, ShieldCheck, Trash2, TvMinimal, Users, XCircle } from "lucide-react";
 import { api, q } from "../lib/api";
 import { useAction } from "../lib/hooks";
 import { srv, tr, trn } from "../lib/i18n";
 import { simpleMode, useUILevel } from "../lib/uilevel";
-import { Badge, Button, Card, ErrorBox, Field, IconButton, Input, Notice, Select, Switch, useUI } from "./ui";
+import { Badge, Button, Card, Checkbox, ErrorBox, Field, IconButton, Input, Modal, Notice, Select, Switch, useUI } from "./ui";
 import { AppTile, appNotes, groupLabel, tvGroups, type TvApp } from "../pages/tv/TvApps";
-import { dateTime } from "../lib/format";
+import { cx, dateTime } from "../lib/format";
+import { avatarColors, TvAvatar } from "../pages/tv/TvProfiles";
 
 /** GET /api/system/hdmi: the HDMI menu and the TV around it. */
 export interface HdmiInfo {
@@ -423,6 +424,147 @@ export function TvAppsCard() {
         </div>
         <ErrorBox error={info.error ?? save.error ?? android.error ?? widevine.error ?? unWidevine.error ?? queue.error ?? auto.error ?? check.error ?? wvCheck.error} />
       </div>
+    </Card>
+  );
+}
+
+/** GET /api/system/hdmi/profiles: the family profiles of the TV. */
+interface TvProfileAdmin {
+  id: string; name: string; avatar: string; color: string; kids: boolean; pin: boolean; minutesLeft: number; timeUp: boolean;
+  maxAge: number; allApps: boolean; apps: string[]; dailyMinutes: number; usedMinutes: number;
+}
+interface TvProfilesAdmin { profiles: TvProfileAdmin[]; active: string; avatars: string[]; colors: string[] }
+type ProfileDraft = { id?: string; name: string; avatar: string; color: string; kids: boolean; maxAge: number; pin: string; hadPin: boolean; removePin: boolean; allApps: boolean; apps: string[]; dailyMinutes: number };
+
+const kidsAges = [0, 6, 10, 12, 14, 16];
+const ageLabel = (a: number) => (a === 0 ? tr("All audiences only") : tr("Up to {0} years", a));
+const limitLabel = (m: number) => (m === 0 ? tr("No limit") : m % 60 === 0 ? trn(m / 60, "{0} hour a day", "{0} hours a day", m / 60) : m > 60 ? tr("{0} h {1} min a day", Math.floor(m / 60), m % 60) : tr("{0} minutes a day", m));
+
+/** Settings → Family profiles on the TV: who watches, with their own apps,
+ * "continue watching", age limits, PIN and screen time. */
+export function TvProfilesCard() {
+  const { confirm } = useUI();
+  const qc = useQueryClient();
+  const info = useQuery({ queryKey: ["hdmi-profiles"], queryFn: () => api.get<TvProfilesAdmin>("/api/system/hdmi/profiles") });
+  const apps = useQuery({ queryKey: ["hdmi-apps"], queryFn: () => api.get<TvAppsAdmin>("/api/system/hdmi/apps") });
+  const [draft, setDraft] = useState<ProfileDraft | null>(null);
+  const [more, setMore] = useState("");
+  const done = () => qc.invalidateQueries({ queryKey: ["hdmi-profiles"] });
+  const save = useAction(() => {
+    const d = draft!;
+    const body = { name: d.name, avatar: d.avatar, color: d.color, kids: d.kids, maxAge: d.maxAge, allApps: d.allApps, apps: d.apps, dailyMinutes: d.dailyMinutes,
+      pin: d.kids || d.removePin ? "" : d.pin ? d.pin : d.hadPin ? undefined : "" };
+    return d.id ? api.put(`/api/system/hdmi/profiles/${d.id}`, body) : api.post("/api/system/hdmi/profiles", body);
+  }, { success: tr("Profile saved"), onDone: () => { setDraft(null); done(); } });
+  const del = useAction((id: string) => api.del(`/api/system/hdmi/profiles/${id}`), { success: tr("Profile deleted"), onDone: done });
+  const reset = useAction((id: string) => api.post(`/api/system/hdmi/profiles/${id}/reset-time`), { success: tr("Screen time given back for today"), onDone: done });
+  const d = info.data;
+  const row = apps.data?.row ?? [];
+  const catalog = apps.data?.catalog ?? [];
+  const appName = (id: string) => catalog.find((a) => a.id === id)?.name ?? row.find((a) => a.id === id)?.name ?? id;
+  const open = (p?: TvProfileAdmin) => setDraft(p
+    ? { id: p.id, name: p.name, avatar: p.avatar, color: p.color, kids: p.kids, maxAge: p.maxAge, pin: "", hadPin: p.pin, removePin: false, allApps: p.allApps, apps: p.apps, dailyMinutes: p.dailyMinutes }
+    : { name: "", avatar: d?.avatars[(d.profiles.length * 3) % d.avatars.length] ?? "cat", color: d?.colors[d.profiles.length % d.colors.length] ?? "blue", kids: false, maxAge: 10, pin: "", hadPin: false, removePin: false, allApps: true, apps: [], dailyMinutes: 0 });
+  const set = (x: Partial<ProfileDraft>) => setDraft(draft && { ...draft, ...x });
+  const pinBad = !!draft && !draft.kids && draft.pin !== "" && !/^[0-9]{4}$/.test(draft.pin);
+  // The apps offered: those of the TV row, then those already chosen, then YouTube Kids.
+  const offered = draft ? [...new Set([...row.map((a) => a.id), ...draft.apps, ...(draft.kids ? ["youtubekids"] : [])])].filter((id) => catalog.some((a) => a.id === id) || row.some((a) => a.id === id)) : [];
+  return (
+    <Card id="settings-tv-profiles" title={<span className="flex items-center gap-2"><Users size={16} /> {tr("Family profiles on the TV")}</span>} actions={
+      <Button size="sm" icon={<Plus size={14} />} disabled={!d} onClick={() => open()}>{tr("Add a profile")}</Button>
+    }>
+      <div className="space-y-3">
+        <p className="text-[12.5px] text-muted">{tr("One profile per person: the TV asks \"Who is watching?\" and each one finds their own apps and their own \"Continue watching\". A kids profile only shows the films and series for its age and the apps you chose. Without any profile, the TV works as before.")}</p>
+        {(d?.profiles ?? []).map((p) => (
+          <div key={p.id} className="flex flex-wrap items-center gap-3 rounded-lg bg-panel-2 px-3 py-2.5">
+            <TvAvatar avatar={p.avatar} color={p.color} size={40} />
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2 text-[13px] font-medium">{p.name}{p.id === d?.active && <Badge tone="ok" dot>{tr("On the TV now")}</Badge>}</div>
+              <div className="mt-0.5 flex flex-wrap gap-1.5 text-[11.5px] text-muted">
+                {p.kids ? <Badge tone="accent">{tr("Kids")} · {ageLabel(p.maxAge)}</Badge> : <Badge>{tr("Adult")}</Badge>}
+                {p.pin && <Badge><Lock size={11} className="mr-1 inline" />{tr("PIN")}</Badge>}
+                <span>{p.allApps ? tr("All the apps of the TV") : p.apps.length ? p.apps.map(appName).join(", ") : tr("No app")}</span>
+                {p.dailyMinutes > 0 && <span>· {limitLabel(p.dailyMinutes)} · {p.timeUp ? tr("used up today") : tr("{0} min used today", p.usedMinutes)}</span>}
+              </div>
+            </div>
+            {p.dailyMinutes > 0 && p.usedMinutes > 0 && <Button size="sm" variant="ghost" icon={<Hourglass size={14} />} loading={reset.isPending} onClick={() => reset.mutate(p.id)}>{tr("Give the time back")}</Button>}
+            <Button size="sm" variant="ghost" onClick={() => open(p)}>{tr("Edit")}</Button>
+            <IconButton title={tr("Delete")} onClick={async () => (await confirm({ title: tr("Delete the profile {0}?", p.name), text: tr("Its \"Continue watching\" is forgotten. The films and the apps stay."), danger: true, confirm: tr("Delete") })) && del.mutate(p.id)}><Trash2 size={15} /></IconButton>
+          </div>
+        ))}
+        {d && !d.profiles.length && <p className="text-[12.5px] text-muted">{tr("No profile yet: the TV shows the library of its account to everyone.")}</p>}
+        <ErrorBox error={info.error ?? del.error ?? reset.error} />
+      </div>
+      <Modal open={!!draft} onClose={() => setDraft(null)} title={draft?.id ? tr("Edit the profile") : tr("New profile")} footer={<>
+        <Button variant="ghost" onClick={() => setDraft(null)}>{tr("Cancel")}</Button>
+        <Button variant="primary" loading={save.isPending} disabled={!draft?.name.trim() || pinBad} onClick={() => save.mutate()}>{tr("Save")}</Button>
+      </>}>
+        {draft && d && (
+          <div className="space-y-4">
+            <div className="flex items-center gap-4">
+              <TvAvatar avatar={draft.avatar} color={draft.color} size={64} />
+              <Field label={tr("Name")} className="flex-1"><Input value={draft.name} maxLength={32} onChange={(e) => set({ name: e.target.value })} placeholder={tr("e.g. Léa")} /></Field>
+            </div>
+            <Field label={tr("Picture")}>
+              <div className="flex flex-wrap gap-1.5">
+                {d.avatars.map((a) => (
+                  <button key={a} type="button" aria-label={a} onClick={() => set({ avatar: a })} className={cx("rounded-full p-0.5", draft.avatar === a && "ring-2 ring-accent")}>
+                    <TvAvatar avatar={a} color={draft.color} size={34} />
+                  </button>
+                ))}
+              </div>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {d.colors.map((c) => (
+                  <button key={c} type="button" aria-label={c} onClick={() => set({ color: c })} style={{ background: avatarColors[c] }}
+                    className={cx("h-7 w-7 rounded-full", draft.color === c && "ring-2 ring-accent ring-offset-2 ring-offset-[var(--panel)]")} />
+                ))}
+              </div>
+            </Field>
+            <Switch checked={draft.kids} onChange={(v) => set({ kids: v, allApps: v ? false : draft.allApps, apps: v && !draft.apps.length ? ["youtubekids"] : draft.apps })} label={tr("Kids profile")}
+              hint={tr("Only the films and series certified for this age (the ones without a certification are hidden), only the apps ticked below, no app store.")} />
+            {draft.kids && (
+              <Field label={tr("Films and series")}>
+                <Select className="w-64" value={String(draft.maxAge)} onChange={(e) => set({ maxAge: parseInt(e.target.value) || 0 })}>
+                  {kidsAges.map((a) => <option key={a} value={a}>{ageLabel(a)}</option>)}
+                </Select>
+              </Field>
+            )}
+            {!draft.kids && (
+              <Field label={tr("PIN (optional)")} hint={draft.hadPin && !draft.removePin ? tr("A PIN is set. Type a new one to change it.") : tr("4 digits asked on the TV before this profile opens, so children cannot open it.")}>
+                <div className="flex flex-wrap items-center gap-3">
+                  <Input className="mono w-32" inputMode="numeric" autoComplete="off" maxLength={4} value={draft.pin} disabled={draft.removePin} onChange={(e) => set({ pin: e.target.value.replace(/\D/g, "") })} placeholder="••••" />
+                  {draft.hadPin && <Checkbox checked={draft.removePin} onChange={(v) => set({ removePin: v, pin: "" })} label={tr("Remove the PIN")} />}
+                </div>
+                {pinBad && <p className="mt-1 text-[12px] text-danger">{tr("The PIN must have 4 digits.")}</p>}
+              </Field>
+            )}
+            <Field label={tr("Apps")}>
+              {!draft.kids && <Switch checked={draft.allApps} onChange={(v) => set({ allApps: v, apps: v ? [] : row.map((a) => a.id) })} label={tr("All the apps of the TV")} hint={tr("Off: this profile has its own apps row (it can also change it from the TV).")} />}
+              {!draft.allApps && (
+                <div className="mt-2 space-y-2">
+                  <div className="flex flex-wrap gap-x-4 gap-y-2">
+                    {offered.map((id) => <Checkbox key={id} checked={draft.apps.includes(id)} onChange={(v) => set({ apps: v ? [...draft.apps, id] : draft.apps.filter((x) => x !== id) })} label={appName(id)} />)}
+                  </div>
+                  <div className="flex flex-wrap items-end gap-2">
+                    <Select className="w-64" value={more} onChange={(e) => setMore(e.target.value)} aria-label={tr("Another app")}>
+                      <option value="">{tr("Another app…")}</option>
+                      {catalog.filter((a) => !offered.includes(a.id) && a.kind !== "android").map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+                    </Select>
+                    <Button size="sm" icon={<Plus size={14} />} disabled={!more} onClick={() => { set({ apps: [...draft.apps, more] }); setMore(""); }}>{tr("Add")}</Button>
+                  </div>
+                  {draft.kids && <p className="text-[12px] text-muted">{tr("Films, photos and music of the NAS are always there (films filtered by age). Choose services made for children, such as YouTube Kids.")}</p>}
+                </div>
+              )}
+            </Field>
+            <Field label={tr("Screen time")} hint={tr("Counted while the TV shows something for this profile (not the screen saver). When it is used up, the TV says so kindly and closes the profile until tomorrow; you can give the time back here.")}>
+              <Select className="w-64" value={String(draft.dailyMinutes)} onChange={(e) => set({ dailyMinutes: parseInt(e.target.value) || 0 })}>
+                {[...new Set([0, 30, 60, 90, 120, 180, 240, draft.dailyMinutes])].sort((a, b) => a - b).map((m) => <option key={m} value={m}>{limitLabel(m)}</option>)}
+              </Select>
+            </Field>
+            <ErrorBox error={save.error} />
+          </div>
+        )}
+      </Modal>
     </Card>
   );
 }

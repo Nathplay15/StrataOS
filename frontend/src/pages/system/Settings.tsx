@@ -13,7 +13,7 @@ import { OfficeSettingsCard } from "../../components/OfficeSettings";
 import { TLSTrustField } from "../../components/TLSTrust";
 import { ComponentUninstallModal, uninstallable } from "../../components/Uninstall";
 import { ApplianceConsoleCard, HDMIOutputCard } from "../../components/ApplianceConsole";
-import { TvAccessoriesCard, TvAppsCard, TvCecCard, TvScreensaverCard } from "../../components/TvSettings";
+import { TvAccessoriesCard, TvAppsCard, TvCecCard, TvProfilesCard, TvScreensaverCard } from "../../components/TvSettings";
 import { AdminTwoFactorPolicy } from "../../components/AdminTwoFactorPolicy";
 import { SignInProviders } from "../../components/SignInProviders";
 import { AssistantProvidersCard } from "../../components/AssistantProviders";
@@ -170,7 +170,7 @@ function MetricsCard({ enabled }: { enabled: boolean }) {
 }
 
 // Components whose key is not self-explanatory.
-const componentLabel: Record<string, string> = { lxc: tr("Containers (LXC)"), docpreview: tr("Document previews (≈ 400 MB)"), stt: tr("Speech to text"), photos: tr("Media tools (ffmpeg, libvips)"), ocr: tr("Text recognition (OCR)"), tv: tr("TV remote and accessories (HDMI-CEC, Bluetooth)"), kiosk: tr("HDMI kiosk (browser and Xorg)"), wifiap: tr("WiFi access point (hostapd, dnsmasq)"), kodi: "Kodi", retroarch: tr("RetroArch (retro games)"), android: tr("Android apps (experimental)") };
+const componentLabel: Record<string, string> = { lxc: tr("Containers (LXC)"), docpreview: tr("Document previews (≈ 400 MB)"), stt: tr("Speech to text"), photos: tr("Media tools (ffmpeg, libvips)"), detect: tr("Person and vehicle detection (local)"), ocr: tr("Text recognition (OCR)"), tv: tr("TV remote and accessories (HDMI-CEC, Bluetooth)"), kiosk: tr("HDMI kiosk (browser and Xorg)"), wifiap: tr("WiFi access point (hostapd, dnsmasq)"), kodi: "Kodi", retroarch: tr("RetroArch (retro games)"), android: tr("Android apps (experimental)") };
 
 // Period of the health report; before 0.9.1 only the monthly switch existed.
 const reportPeriod = (s: Settings) => (s.report === "weekly" || s.report === "monthly" ? s.report : s.report === "off" ? "" : s.monthlyReport ? "monthly" : "");
@@ -180,7 +180,7 @@ type SettingsTab = "general" | "notifications" | "security" | "advanced";
 /** The tab of each card (search results, links with #id). */
 const TAB_OF: Record<string, SettingsTab> = {
   "settings-advanced-features": "general", "settings-time": "general", "settings-console": "general", "settings-configbackup": "general", "settings-stt": "general",
-  "settings-hdmi": "general", "settings-tv-cec": "general", "settings-tv-accessories": "general", "settings-tv-saver": "general", "settings-tv-apps": "general",
+  "settings-hdmi": "general", "settings-tv-cec": "general", "settings-tv-accessories": "general", "settings-tv-saver": "general", "settings-tv-apps": "general", "settings-tv-profiles": "general",
   "settings-email": "notifications", "settings-notifications": "notifications",
   "settings-security": "security", "settings-2fa": "security",
   "settings-smb": "advanced", "settings-performance": "advanced", "settings-https": "advanced", "settings-sso": "advanced", "settings-monitoring": "advanced",
@@ -251,6 +251,7 @@ export default function SettingsPage({ me }: { me?: Me }) {
           <ApplianceConsoleCard />
           <HDMIOutputCard />
           <TvAppsCard />
+          <TvProfilesCard />
           <TvCecCard />
           <TvAccessoriesCard />
           <TvScreensaverCard />

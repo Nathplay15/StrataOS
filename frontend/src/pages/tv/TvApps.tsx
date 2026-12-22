@@ -10,7 +10,7 @@ export interface TvApp {
   inRow: boolean; hidden: string[]; server: string; local: boolean; missing: string; package: string;
   group: string; notes: string[]; gamepad: boolean; other: boolean; removed: boolean; component: string;
 }
-export interface TvAppsInfo { row: TvApp[]; catalog: TvApp[]; widevine: boolean; android: boolean; app: string }
+export interface TvAppsInfo { row: TvApp[]; catalog: TvApp[]; widevine: boolean; android: boolean; app: string; store?: boolean }
 /** The answer to "Check for new apps". */
 export interface TvCheckResult { version: number; updated: boolean; added: number; error: string; apps: number }
 

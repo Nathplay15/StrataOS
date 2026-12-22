@@ -216,6 +216,7 @@ function SearchPalette({ me, openPage, onClose, desktop }: { me: Me; openPage: (
     setting("settings-https", tr("HTTPS certificate"), tr("tls ssl let's encrypt certificate"));
     setting("settings-components", tr("Components"), tr("install uninstall packages"));
     setting("settings-hdmi", tr("HDMI output (TV)"), tr("tv hdmi television screen kiosk netflix youtube remote cec"));
+    setting("settings-tv-profiles", tr("Family profiles on the TV"), tr("tv profiles kids children parental control pin screen time age"));
     const personal = (d: AccountDialog, label: string, kw: string, icon: ReactNode) =>
       out.push({ group: "settings", key: "me-" + d, labels: both(label), keywords: [...kw.split(" "), ...english(kw).split(" ")], sub: tr("My account"), icon, run: done(() => openAccountDialog(d)) });
     personal("appearance", tr("Appearance"), tr("wallpaper background accent colour color theme personalize"), <Palette size={18} />);

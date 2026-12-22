@@ -211,17 +211,19 @@ func (s *Server) tvView(id string, e store.HDMIApp, inRow bool, installed map[st
 // tvApps is the row (visible to acct, or all of it when acct is "") and
 // the catalog with what is in the row.
 func (s *Server) tvApps(acct string) ([]tvAppView, []tvAppView) {
+	return s.tvAppsFor(acct, nil)
+}
+
+// tvAppsFor is tvApps for a profile of the TV (nil: none): its own row
+// when it has one (h_tv_profiles.go).
+func (s *Server) tvAppsFor(acct string, p *store.TVProfile) ([]tvAppView, []tvAppView) {
 	installed := storeApps()
 	android := androidApps()
-	row := s.tvRow(installed)
+	row := s.tvRowFor(installed, acct, p)
 	preferred := s.tvPreferred()
-	visible := func(e store.HDMIApp) bool { return acct == "" || !slices.Contains(e.Hidden, acct) }
 	rowOut, cat := []tvAppView{}, []tvAppView{}
 	inRow := map[string]store.HDMIApp{}
 	for _, e := range row {
-		if !visible(e) {
-			continue
-		}
 		if v, ok := s.tvView(e.ID, e, true, installed, android, preferred); ok {
 			if v.Kind == tvapps.KindAndroid && v.Missing == "android" && acct != "" {
 				continue // Android turned off: its apps leave the TV
@@ -304,10 +306,15 @@ func (s *Server) widevineUpdateURL() string {
 
 // tvLaunch builds what the runner starts for an app of acct's row.
 func (s *Server) tvLaunch(id, acct string) (*tvapps.Launch, error) {
+	return s.tvLaunchFor(id, acct, nil)
+}
+
+// tvLaunchFor is tvLaunch for a profile of the TV (nil: none).
+func (s *Server) tvLaunchFor(id, acct string, p *store.TVProfile) (*tvapps.Launch, error) {
 	installed := storeApps()
 	var entry *store.HDMIApp
-	for _, e := range s.tvRow(installed) {
-		if e.ID == id && (acct == "" || !slices.Contains(e.Hidden, acct)) {
+	for _, e := range s.tvRowFor(installed, acct, p) {
+		if e.ID == id {
 			entry = &e
 			break
 		}
@@ -349,7 +356,12 @@ func (s *Server) tvLaunch(id, acct string) (*tvapps.Launch, error) {
 
 // tvStart starts an app on the TV.
 func (s *Server) tvStart(id, acct string) (hdmi.Reply, error) {
-	l, err := s.tvLaunch(id, acct)
+	return s.tvStartFor(id, acct, nil)
+}
+
+// tvStartFor is tvStart for a profile of the TV (nil: none).
+func (s *Server) tvStartFor(id, acct string, p *store.TVProfile) (hdmi.Reply, error) {
+	l, err := s.tvLaunchFor(id, acct, p)
 	if err != nil {
 		return hdmi.Reply{}, err
 	}
@@ -482,7 +494,8 @@ func (s *Server) hdmiAppsRoutes() {
 	// The row of the TV account (the kiosk), or of the signed-in account.
 	s.user("GET /api/tv/apps", func(r *http.Request) (any, error) {
 		acct := userOf(r)
-		row, cat := s.tvApps(acct)
+		p := s.kioskProfile(r)
+		row, cat := s.tvAppsFor(acct, p)
 		// ?q=: the catalog filtered as the TV's store searches.
 		if q := r.URL.Query().Get("q"); q != "" {
 			cat = slices.DeleteFunc(cat, func(v tvAppView) bool { return !tvapps.Matches(v.Name, q) })
@@ -492,7 +505,11 @@ func (s *Server) hdmiAppsRoutes() {
 			app = rep.App
 		}
 		wv := widevineStatus()
-		return map[string]any{"row": row, "catalog": cat, "widevine": wv.Installed, "android": s.hdmiSettings().Apps.Android, "app": app}, nil
+		// A kids profile has no store on the TV.
+		if p != nil && p.Kids {
+			cat = []tvAppView{}
+		}
+		return map[string]any{"row": row, "catalog": cat, "widevine": wv.Installed, "android": s.hdmiSettings().Apps.Android, "app": app, "store": p == nil || !p.Kids}, nil
 	})
 	s.admin("GET /api/system/hdmi/apps", func(r *http.Request) (any, error) {
 		row, cat := s.tvApps("")
@@ -752,10 +769,19 @@ func (s *Server) kioskAppMsg(ctx context.Context, c *websocket.Conn, m kioskMsg)
 		cancel()
 		return
 	}
+	p := s.tvActiveProfile()
 	if m.Launch != "" {
-		_, err = s.tvStart(m.Launch, acct)
+		_, err = s.tvStartFor(m.Launch, acct, p)
 	} else if m.Row != nil {
-		if err = s.tvRowEdit(m.Row.Op, m.Row.ID, acct); err == nil {
+		switch {
+		case p != nil && p.Kids:
+			err = forbidden("a kids profile cannot change its apps")
+		case p != nil && !p.AllApps:
+			err = s.tvProfileRowEdit(p, m.Row.Op, m.Row.ID)
+		default:
+			err = s.tvRowEdit(m.Row.Op, m.Row.ID, acct)
+		}
+		if err == nil {
 			tvAppsChanged()
 		}
 	}

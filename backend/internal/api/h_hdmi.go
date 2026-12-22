@@ -174,6 +174,7 @@ func (s *Server) hdmiRoutes() {
 	s.tvMediaRoutes()
 	s.hdmiAppsRoutes()
 	s.hdmiComponentsRoutes()
+	s.tvProfilesRoutes()
 	s.record("GET /api/hdmi/remote", "public")
 	s.mux.Handle("GET /api/hdmi/remote", http.HandlerFunc(s.hdmiRemoteWS))
 	// A signed-in user (e.g. the PWA) sends one key to the TV menu.
@@ -293,6 +294,14 @@ var hdmiKioskPaths = []string{"/api/cinema", "/api/cinema/lists", "/api/cinema/p
 	"/api/files/probe", "/api/files/play", "/api/files/subtitle",
 	"/api/photos", "/api/photos/albums", "/api/photos/thumb", "/api/tv/", "/api/hdmi/screensaver"}
 
+// hdmiKioskWrites are the only changes the kiosk may make: choose the
+// profile of the TV, and record where that profile stopped a video.
+var hdmiKioskWrites = []string{"POST /api/tv/profile", "PUT /api/cinema/position"}
+
+func hdmiKioskWriteAllowed(method, p string) bool {
+	return slices.Contains(hdmiKioskWrites, method+" "+p)
+}
+
 func hdmiKioskPathAllowed(p string) bool {
 	for _, a := range hdmiKioskPaths {
 		if p == a || (strings.HasSuffix(a, "/") && strings.HasPrefix(p, a)) {
@@ -315,7 +324,8 @@ func (s *Server) hdmiKioskAuth(w http.ResponseWriter, r *http.Request, next http
 		writeErr(w, errUnauthorized)
 		return
 	}
-	if adminOnly || (r.Method != http.MethodGet && r.Method != http.MethodHead) || !hdmiKioskPathAllowed(r.URL.Path) {
+	write := r.Method != http.MethodGet && r.Method != http.MethodHead
+	if adminOnly || (write && !hdmiKioskWriteAllowed(r.Method, r.URL.Path)) || (!write && !hdmiKioskPathAllowed(r.URL.Path)) {
 		writeErr(w, errForbidden)
 		return
 	}

@@ -137,9 +137,11 @@ func (s *Server) cinemaItems(r *http.Request) []cinema.Item {
 	statePath, _, _ := s.cinemaPaths()
 	allow := s.aclAllow(r)
 	maxAge := s.cinemaMaxAge(userOf(r))
+	// The TV menu also follows the profile in use (a kids profile).
+	prof := s.kioskProfile(r)
 	out := []cinema.Item{}
 	for _, it := range cinema.LoadState(statePath).Items {
-		if allow(it.Path) && cinemaAllowed(it, maxAge) {
+		if allow(it.Path) && cinemaAllowed(it, maxAge) && tvKidsAllowed(it, prof) {
 			out = append(out, it)
 		}
 	}
@@ -161,13 +163,23 @@ func (s *Server) cinemaRoutes() {
 			visible[it.Path] = true
 		}
 		pos := map[string]store.PlayPos{}
+		prof := s.kioskProfile(r)
+		maxAge := s.cinemaMaxAge(userOf(r))
 		s.store.Read(func(st *store.State) {
-			for p, v := range st.Media.Positions[userOf(r)] {
+			// The TV menu: the positions of the profile in use, if any.
+			from := st.Media.Positions[userOf(r)]
+			if prof != nil {
+				from = st.TVProfiles.Positions[prof.ID]
+			}
+			for p, v := range from {
 				if visible[p] {
 					pos[p] = v
 				}
 			}
 		})
+		if prof != nil && prof.Kids && (maxAge == 0 || prof.MaxAge < maxAge) {
+			maxAge = prof.MaxAge
+		}
 		return struct {
 			KeySet    bool                     `json:"keySet"`
 			Running   bool                     `json:"running"`
@@ -178,7 +190,7 @@ func (s *Server) cinemaRoutes() {
 			Remote    bool                     `json:"remote"` // may drive the TV menu
 			MaxAge    int                      `json:"maxAge,omitempty"`
 		}{cinema.LoadKey(keyPath) != "", cinemaRunning.Load(), st.Checked, st.Scanned, items, pos,
-			hdmiInstalled() && !s.hdmiSettings().Off && s.hdmiRemoteAllowed(r), s.cinemaMaxAge(userOf(r))}, nil
+			hdmiInstalled() && !s.hdmiSettings().Off && s.hdmiRemoteAllowed(r), maxAge}, nil
 	})
 
 	// PUT /api/cinema/position records where the signed-in account stopped
@@ -206,14 +218,26 @@ func (s *Server) cinemaRoutes() {
 			return nil, notFound("video not in the library")
 		}
 		u := userOf(r)
-		return nil, s.store.Update(func(st *store.State) error {
-			if st.Media.Positions == nil {
-				st.Media.Positions = map[string]map[string]store.PlayPos{}
+		// The TV menu records the positions of the profile in use (none:
+		// nothing is recorded, the TV account's own positions stay as they are).
+		var prof *store.TVProfile
+		if isKiosk(r) {
+			if prof = s.tvActiveProfile(); prof == nil {
+				return nil, forbidden("choose a profile on the TV first")
 			}
-			m := st.Media.Positions[u]
+		}
+		return nil, s.store.Update(func(st *store.State) error {
+			all := &st.Media.Positions
+			if prof != nil {
+				all, u = &st.TVProfiles.Positions, prof.ID
+			}
+			if *all == nil {
+				*all = map[string]map[string]store.PlayPos{}
+			}
+			m := (*all)[u]
 			if m == nil {
 				m = map[string]store.PlayPos{}
-				st.Media.Positions[u] = m
+				(*all)[u] = m
 			}
 			if req.At >= req.Duration*0.95 {
 				delete(m, req.Path) // finished
@@ -231,7 +255,7 @@ func (s *Server) cinemaRoutes() {
 				}
 			}
 			if len(m) == 0 {
-				delete(st.Media.Positions, u)
+				delete(*all, u)
 			}
 			return nil
 		})

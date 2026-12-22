@@ -249,6 +249,14 @@ Netflix, Prime Video, Disney+ et les autres services payants protègent leurs vi
 
 Seulement pour les services de streaming payants ci-dessus. Activez-le dans Paramètres → Général → Sortie HDMI (TV) → **Activer la vidéo protégée** : il est téléchargé chez Google sur le NAS (vérifié par la taille et le SHA-256 qu'annonce Google) et vérifié chaque semaine pour une version plus récente.
 
+### Mes enfants peuvent-ils utiliser la TV du NAS seuls ?
+
+Oui : ajoutez des **profils de la famille** (Paramètres → Général → Profils de la famille sur la télé). Un profil enfant ne montre que les films et séries classés pour son âge et les applications que vous avez choisies, n'a pas de boutique d'applications et peut avoir un temps d'écran par jour. Protégez les profils adultes par un code à 4 chiffres pour qu'un enfant ne puisse pas les ouvrir.
+
+### La détection des personnes et des véhicules envoie-t-elle les images de mes caméras quelque part ?
+
+Non. Le modèle tourne sur le NAS lui-même, dans un processus isolé ; il dit seulement « personne », « voiture », « chien »… et ne reconnaît pas les visages. Les photos ne vont que là où vont vos notifications (e-mail, téléphone…), comme avant.
+
 ## Sécurité
 
 ### Comment protéger le NAS ?

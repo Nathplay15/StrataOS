@@ -1,46 +1,34 @@
 package nvr
 
 import (
-	"bytes"
 	"context"
-	"os/exec"
-	"strings"
+	"slices"
 
+	"strataos/internal/detect"
 	"strataos/internal/sys"
 )
 
-// Optional local object classifier for the built-in motion engine (a "light
-// local model"): when the strata-detect binary is installed, each motion
-// event's snapshot is sent to it and the labels come back (person, vehicle,
-// shadow…). Events whose labels are not a person or a vehicle (trees,
-// shadows…) are marked falsePositive and do not trigger a notification. The
-// binary reads the JPEG on stdin and prints one label per line on stdout.
+// Local object classifier for the built-in motion engine: when the person
+// and vehicle detection is installed (component "detect", internal/detect)
+// or an administrator put a strata-detect program on the PATH, each motion
+// event's snapshot is labeled (person, car, dog…). Events whose labels are
+// not a person, a vehicle or an animal (trees, shadows…) are marked
+// falsePositive and do not trigger a notification. The program reads the
+// JPEG on stdin and prints one label per line on stdout; it runs sandboxed.
 //
-// The functions are variables so tests can stub the binary.
+// The functions are variables so tests can stub the model.
 var (
-	// ClassifierInstalled reports whether the classifier binary is present.
-	ClassifierInstalled = func() bool { return sys.Has("strata-detect") }
+	// ClassifierInstalled reports whether a model is present.
+	ClassifierInstalled = func() bool { return detect.Installed() || sys.Has("strata-detect") }
 	// Classify runs the classifier on a JPEG picture and returns its labels.
-	Classify = func(ctx context.Context, jpeg []byte) ([]string, error) {
-		cmd := exec.CommandContext(ctx, "strata-detect")
-		cmd.Stdin = bytes.NewReader(jpeg)
-		out, err := cmd.Output()
-		if err != nil {
-			return nil, err
-		}
-		var labels []string
-		for _, l := range strings.Fields(string(out)) {
-			labels = append(labels, strings.ToLower(l))
-		}
-		return labels, nil
-	}
+	Classify = detect.Labels
 )
 
 // interestingLabels are worth a notification; anything else (shadow, tree,
 // light change…) is a false positive.
 var interestingLabels = map[string]bool{
 	"person": true, "vehicle": true, "car": true, "truck": true, "bus": true,
-	"motorcycle": true, "bicycle": true, "dog": true, "cat": true,
+	"motorcycle": true, "bicycle": true, "dog": true, "cat": true, "horse": true,
 }
 
 // ClassifyMotion labels one motion snapshot: (best label, falsePositive).
@@ -50,6 +38,18 @@ func ClassifyMotion(ctx context.Context, jpeg []byte) (string, bool) {
 	labels, err := Classify(ctx, jpeg)
 	if err != nil || len(labels) == 0 {
 		return "", false
+	}
+	return Verdict(labels)
+}
+
+// Verdict reads the labels of a picture: (best label, falsePositive).
+func Verdict(labels []string) (string, bool) {
+	if len(labels) == 0 {
+		return "", true
+	}
+	// A person matters most, even when the model is surer of the car.
+	if slices.Contains(labels, "person") {
+		return "person", false
 	}
 	fp := true
 	for _, l := range labels {
