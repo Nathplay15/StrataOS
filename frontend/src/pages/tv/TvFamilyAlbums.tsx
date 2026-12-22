@@ -30,6 +30,9 @@ export function TvFamilyAlbums({ active, onLeave }: { active: boolean; onLeave?:
     queryFn: () => api.get<{ items: Item[] }>(`/api/photos${q({ album: playing!.id, limit: 600 })}`),
   });
   useEffect(() => { refs.current.get(sel)?.scrollIntoView({ block: "nearest", inline: "nearest" }); }, [sel]);
+  // The row went away (nothing new any more, family albums turned off) while it had the focus: give it back.
+  const shown = !!feed.data?.family && row.length > 0;
+  useEffect(() => { if (active && !shown && feed.isSuccess && albums.isSuccess) onLeave?.("up"); }, [active, shown, feed.isSuccess, albums.isSuccess]);
   useTvKeys((k: TvKey) => {
     if (k === "left") { if (sel > 0) setSel(sel - 1); else onLeave?.(k); return true; }
     if (k === "right") { setSel(Math.min(row.length - 1, sel + 1)); return true; }

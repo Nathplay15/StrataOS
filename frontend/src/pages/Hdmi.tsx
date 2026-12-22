@@ -9,6 +9,7 @@ import { CinemaTab, type CinemaItem } from "./media/Cinema";
 import { dialogOpen, remoteKeyEvent, tvKey, useGamepadKeys, useTvKeys } from "./tv/keys";
 import { MusicPlayerProvider, NowPlaying, NowPlayingCard, TvMusic, useMusicPlayer } from "./tv/TvMusic";
 import { TvPhotos } from "./tv/TvPhotos";
+import { TvFamilyAlbums } from "./tv/TvFamilyAlbums";
 import { TvScreensaver, type SaverInfo } from "./tv/TvScreensaver";
 import { AppTile, appNotes, drmNote, TvStore, type TvApp, type TvAppsInfo, type TvCheckResult } from "./tv/TvApps";
 import { minutesText, TimeUp, TvAlertCard, TvAvatar, WhoIsWatching, type TvAlert, type TvProfiles } from "./tv/TvProfiles";
@@ -50,6 +51,8 @@ const IDLE_MS = 5 * 60 * 1000;
 function TvMenu({ token }: { token: string }) {
   const [section, setSection] = useState<Section>("home");
   const [homeSel, setHomeSel] = useState({ row: 0, col: 0 });
+  // Down from the last row: the family albums row (its own keys while it has the focus).
+  const [famFocus, setFamFocus] = useState(false);
   const [opening, setOpening] = useState<TvApp | null>(null);
   const [checkResult, setCheckResult] = useState<TvCheckResult | null>(null);
   const [appError, setAppError] = useState("");
@@ -293,14 +296,18 @@ function TvMenu({ token }: { token: string }) {
   rows.push({ key: "apps", n: rowApps.length + (storeOpen ? 1 : 0), ok: (i) => { if (i < rowApps.length) launch(rowApps[i]); else if (storeOpen) setSection("store"); } });
   const hs = { row: Math.min(homeSel.row, rows.length - 1), col: 0 };
   hs.col = Math.max(0, Math.min(homeSel.col, rows[hs.row].n - 1));
-  const isSel = (key: string, col: number) => rows[hs.row]?.key === key && hs.col === col;
+  const isSel = (key: string, col: number) => !famFocus && rows[hs.row]?.key === key && hs.col === col;
   useTvKeys((k) => {
     if (k === "left") { setHomeSel({ ...hs, col: Math.max(0, hs.col - 1) }); return true; }
     if (k === "right") { setHomeSel({ ...hs, col: Math.min(rows[hs.row].n - 1, hs.col + 1) }); return true; }
     if (k === "up") { setHomeSel({ row: Math.max(0, hs.row - 1), col: hs.col }); return true; }
-    if (k === "down") { setHomeSel({ row: Math.min(rows.length - 1, hs.row + 1), col: hs.col }); return true; }
+    if (k === "down") {
+      if (hs.row === rows.length - 1 && document.querySelector('[data-testid="tv-family-albums"]')) setFamFocus(true);
+      else setHomeSel({ row: Math.min(rows.length - 1, hs.row + 1), col: hs.col });
+      return true;
+    }
     if (k === "ok") { rows[hs.row].ok(hs.col); return true; }
-  }, section === "home" && !nowOpen && !cast && !idle && !askProfile && !timeUp);
+  }, section === "home" && !famFocus && !nowOpen && !cast && !idle && !askProfile && !timeUp);
   const sel = rowApps[hs.col];
   const selApp = rows[hs.row]?.key === "apps" && sel ? sel : null;
 
@@ -365,6 +372,7 @@ function TvMenu({ token }: { token: string }) {
                   )}
                 </div>
               </section>
+              <TvFamilyAlbums active={section === "home" && famFocus && !nowOpen && !cast && !idle && !askProfile && !timeUp} onLeave={(k) => { if (k === "up" || k === "back") setFamFocus(false); }} />
               <p className="min-h-[34px] text-[22px] text-white/45">
                 {selApp?.removed ? appNotes(selApp)[0] : selApp?.drm ? drmNote(!!apps.data?.widevine) : tr("Arrows to choose, OK to open, Back to come back here. In an app, hold Back (or press Home) to come back.")}
               </p>
