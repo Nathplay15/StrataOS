@@ -135,11 +135,16 @@ func TestListsSharingAndAuthorization(t *testing.T) {
 	if items := l["items"].([]any); len(items) != 2 {
 		t.Fatalf("items: %v", items)
 	}
-	if rec, _ := l["recent"].([]any); len(rec) != 1 || rec[0] != "Pain" {
-		t.Fatalf("recent: %v", l["recent"])
+	if rec, _ := l["recent"].([]any); len(rec) != 0 {
+		t.Fatalf("recent while still in the basket: %v", l["recent"])
 	}
 	if code, out := alice.do("POST", "/api/lists/"+id+"/clear", nil); code != http.StatusOK || out["removed"] != float64(1) {
 		t.Fatalf("clear: %d %v", code, out)
+	}
+	// Bought and cleared: offered again.
+	_, full = alice.do("GET", "/api/lists/"+id, nil)
+	if rec, _ := full["list"].(map[string]any)["recent"].([]any); len(rec) != 1 || rec[0] != "Pain" {
+		t.Fatalf("recent: %v", full["list"])
 	}
 
 	// Shared with people: an unknown account is refused, bob gets it.

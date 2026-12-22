@@ -40,8 +40,8 @@ sleep 1.5
 check "member checks it off" "$(m PUT "/api/lists/$LS/items/$IT" -d '{"done":true}' | py 'print(d["done"], d["doneBy"])')" "True e2elistm"
 wait "$EVP" 2>/dev/null
 check "the change reached alice live" "$(grep '^data:' "$EV" | head -1)" "\"list\":\"$LS\""
-check "bought before, offered again" "$(u GET "/api/lists/$LS" | py 'print(d["list"]["recent"])')" "Lait"
 check "checked items removed" "$(u POST "/api/lists/$LS/clear" | py 'print(d["removed"])')" "1"
+check "bought before, offered again" "$(u GET "/api/lists/$LS" | py 'print(d["list"]["recent"])')" "Lait"
 
 # Tasks: every Tuesday, assigned, with a reminder; done, it moves on.
 LT=$(u POST /api/lists -d '{"name":"Maison e2e","kind":"tasks","share":{"mode":"people","users":["e2elistm"]}}' | py 'print(d["id"])')

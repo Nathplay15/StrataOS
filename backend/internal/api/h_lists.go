@@ -125,17 +125,15 @@ func listViewOf(l *lists.List, me string, full bool, today string) listView {
 	return v
 }
 
-// recentOf: the products of a shopping list checked off before (still in
-// the list or cleared), newest first, without those already to buy.
+// recentOf: the products of a shopping list checked off before, newest
+// first, without those still on the list.
 func recentOf(l *lists.List) []string {
 	if l.Kind != lists.KindShopping {
 		return nil
 	}
-	open := map[string]bool{}
+	open := map[string]bool{} // already on the list (to buy, or in the basket)
 	for _, it := range l.Items {
-		if !it.Done {
-			open[strings.ToLower(it.Text)] = true
-		}
+		open[strings.ToLower(it.Text)] = true
 	}
 	out := []string{}
 	for _, t := range listRecent(l) {

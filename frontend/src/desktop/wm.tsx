@@ -152,8 +152,15 @@ export function WindowManager({ children, allowed }: { children: ReactNode; allo
   // it again; the bare desktop is "/".
   const focusedWin = windows.find((w) => w.app === focused);
   const here = focusedWin ? pathOfApp(focusedWin.app, focusedWin.section) : "/";
+  // The query of the address the page opened with (a notification opening
+  // one list, /lists?list=…) stays once its window is in front.
+  const startQuery = useRef({ path: location.pathname.replace(/\/+$/, ""), search: location.search });
   useEffect(() => {
-    if (here && location.pathname !== here) navigate(here, { replace: true });
+    if (!here || location.pathname === here) return;
+    const q = startQuery.current;
+    const search = q.search && here === q.path ? q.search : "";
+    if (search) q.search = "";
+    navigate(here + search, { replace: true });
   }, [here, navigate]);
 
   const value = useMemo<WM>(() => ({ windows, focused, open, openPath, close, focus, minimize, toggleMaximize, setGeometry, setSection, area }), [windows, focused, open, openPath, close, focus, minimize, toggleMaximize, setGeometry, setSection, area]);

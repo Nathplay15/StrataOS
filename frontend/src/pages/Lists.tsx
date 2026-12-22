@@ -349,7 +349,7 @@ function AddBar({ list, onDetails }: { list: ListSummary; onDetails: () => void 
   const typed = text.trim().toLowerCase();
   const chips = shopping ? (list.recent ?? []).filter((r) => !typed || r.toLowerCase().includes(typed)).slice(0, 12) : [];
   return (
-    <div className="lists-addbar sticky bottom-0 z-10 -mx-1 mt-3 rounded-t-xl bg-bg/95 px-1 pb-2 pt-2 backdrop-blur">
+    <div className="lists-addbar sticky z-10 -mx-1 mt-3 rounded-t-xl bg-bg/95 px-1 pb-2 pt-2 backdrop-blur">
       {chips.length > 0 && (
         <div className="mb-2 flex gap-1.5 overflow-x-auto pb-1" aria-label={tr("Bought before")}>
           {chips.map((c) => (

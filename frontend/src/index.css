@@ -408,6 +408,19 @@ body {
 :root[data-style="modern"] .shell-tab[aria-current="page"] .shell-tab-icon {
   background: var(--accent-soft);
 }
+/* Lists: the add bar stays just above the phone's tab bar (in reach of the thumb). */
+.lists-addbar {
+  bottom: calc(64px + env(safe-area-inset-bottom));
+}
+:root[data-style="glass"] .lists-addbar {
+  bottom: calc(86px + env(safe-area-inset-bottom));
+}
+@media (min-width: 1024px) {
+  .lists-addbar,
+  :root[data-style="glass"] .lists-addbar {
+    bottom: 0;
+  }
+}
 /* Room for the tab bar under the page. */
 .shell-tab-space {
   height: 64px;
