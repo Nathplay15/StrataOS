@@ -4713,4 +4713,12 @@ export const serverTexts: [string, string][] = [
   ["les sommes de contrôle de la publication ne sont pas signées par la clé StrataOS : l'image n'est pas utilisée", "the checksums of the release are not signed by the StrataOS key: the image is not used"],
   ["l'image téléchargée ne correspond pas à la somme de contrôle signée", "the downloaded image does not match the signed checksum"],
   ["la clé ne se relit pas comme l'image : elle est peut-être défectueuse, essayez-en une autre", "the stick does not read back like the image: it may be faulty, try another one"],
+  ["Vérification de l'image déjà téléchargée ({0})", "Checking the image already downloaded ({0})"],
+  ["Sommes de contrôle de la publication : {0}SHA256SUMS", "Checksums of the release: {0}SHA256SUMS"],
+  ["Image vérifiée : SHA-256 {0}", "Image checked: SHA-256 {0}"],
+  ["Ancienne sauvegarde système supprimée : {0}", "Older system backup removed: {0}"],
+  ["Relecture de la clé pour la vérifier", "Reading the stick back to check it"],
+  ["Clé de secours prête et vérifiée", "Rescue stick ready and checked"],
+  ["L'image en cache est abîmée : nouveau téléchargement", "The image in the cache is damaged: downloaded again"],
+  ["Écriture de {0} sur {1}", "Writing {0} to {1}"],
 ];
