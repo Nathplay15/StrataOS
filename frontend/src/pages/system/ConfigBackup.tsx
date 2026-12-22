@@ -50,6 +50,7 @@ const sectionNames: Record<string, string> = {
   s3: tr("S3 service and access keys"),
   photoSmart: tr("Smart photos"),
   desktop: tr("Desktop preferences of the users"),
+  loans: tr("Loans (added when missing)"),
   ha: tr("High availability (reported only)"),
   directory: tr("Directory (reported only)"),
 };
