@@ -218,6 +218,17 @@ An administrator chooses the photo folders (Photos → Folders). The timeline sh
   - **Limits**: the analysis runs in the background at the lowest priority, with a quarter of the processor cores by default. You can set the number of threads, allow it only between two hours (for example at night) and let it pause while the NAS is busy (the default); it also pauses 15 minutes before a scheduled shutdown. On an average PC count about a third of a second per photo; on a Raspberry Pi several seconds. With an Intel graphics chip or NPU, the installer adds the OpenVINO runtime and the analysis uses it ("Runs on" shows where).
   - **Models**: YuNet (face detection, MIT licence) and SFace (face recognition, Apache 2.0) from OpenCV, and OpenAI's CLIP ViT-B/32 (MIT) in an 8-bit version, downloaded from Hugging Face and checked against pinned checksums. They recognise faces less well in profile, in the dark or when small; two people who look alike can end up together (split them with Faces). "Start over" analyses everything again.
 
+### Lists and household tasks
+
+**Lists** (in the menu, and as an app on the desktop) keeps the family's shopping lists and household tasks. Every account can make lists; nothing to install.
+
+- **Shopping list**: type a product and, if you like, a quantity ("2", "500 g"), then *Add*. In the shop, tap a line to check it off: everyone who has the list sees it at once, on their phone or computer. Products bought before come back as buttons above the add bar, to add them again with one tap. *Remove checked items* clears the basket. On a phone the add bar stays at the bottom of the screen, within reach of the thumb; install the web app (see above) to open it like an app.
+- **Household tasks**: give a task a day, a time if you want, someone who does it and a repetition, for example "take the bins out" every Tuesday. When it is done it moves to its next day by itself ("last done by…" says who did it). **To do today** shows your tasks of the day and the late ones.
+- **Reminders**: a task with *Send a reminder* sends a notification on its day, at its time (or at 8:00 without a time), to the person who does it, or to everyone who has the list. It reaches the browsers and phones where notifications are on (the bell of a task list has the button to turn them on in this browser).
+- **Sharing**: a list is private at first: nobody else sees it, administrators included. Its owner shares it with some people, with a group they are a member of, or with every account of the NAS; those people add, change and check off items. Only the owner renames, shares or deletes a list.
+- **On the TV**: the owner can show a list, read-only, on the TV plugged into the NAS (*Rename* → *Show on the TV*): anyone in front of the TV sees what is left to buy or to do.
+- An administrator can turn the app off (Lists → Settings): it disappears from the users' menus and nothing is deleted. The lists are kept on the system disk of the NAS (`/var/lib/strata/lists`, readable by root only) and are part of the system backup; there are at most 200 lists per account and 1,000 lines per list.
+
 ## 8. Media: TVs and speakers
 
 The **Media** page brings your videos, music and photos to the screens and speakers of your home.

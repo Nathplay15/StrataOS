@@ -177,6 +177,10 @@ Shared folders → **Open on my computer** (also in Files and on the home page):
 
 In the recycle bin of its shared folder: **Recycle bin** in Files, from any folder of that share. It stays there until it is restored or deleted from the bin. Only a folder without a recycle bin deletes for good, and it asks first.
 
+### Can the family share a shopping list that updates live?
+
+Yes: open **Lists**, make a shopping list and share it with people or a group. When someone checks an item off in the shop, the others see it at once. Household tasks ("take the bins out every Tuesday") can have someone who does them and a reminder on their phone or browser. See the guide, "Lists and household tasks".
+
 ## Docker apps
 
 ### Do I need to know Docker?

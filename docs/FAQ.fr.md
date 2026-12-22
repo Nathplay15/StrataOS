@@ -177,6 +177,10 @@ Dossiers partagés → **Ouvrir sur mon ordinateur** (aussi dans Fichiers et sur
 
 Dans la corbeille de son dossier partagé : **Corbeille** dans Fichiers, depuis n'importe quel dossier de ce partage. Il y reste jusqu'à ce qu'il soit restauré ou supprimé depuis la corbeille. Seul un dossier sans corbeille supprime pour de bon, et il demande d'abord.
 
+### La famille peut-elle partager une liste de courses qui se met à jour en direct ?
+
+Oui : ouvrez **Listes**, créez une liste de courses et partagez-la avec des personnes ou un groupe. Quand quelqu'un coche un article au magasin, les autres le voient aussitôt. Les tâches de la maison (« sortir les poubelles chaque mardi ») peuvent avoir une personne qui s'en charge et un rappel sur son téléphone ou son navigateur. Voir le guide, « Listes et tâches de la maison ».
+
 ## Applications Docker
 
 ### Faut-il connaître Docker ?
