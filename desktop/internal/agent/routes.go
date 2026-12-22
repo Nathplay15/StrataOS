@@ -27,10 +27,13 @@ type AccountView struct {
 	Status engine.Status `json:"status"`
 	// Badge: problems of the NAS (nil until the first poll).
 	Badge *BadgeState `json:"badge,omitempty"`
+	// Wake: the app knows how to wake the NAS (Wake-on-LAN, NAS 0.19.1).
+	Wake bool `json:"wake,omitempty"`
 }
 
 func (a *Agent) view(x *account) AccountView {
-	return AccountView{ID: x.id, Paired: x.app.Paired(), Config: app.RedactKeys(x.app.Config()), Status: x.app.Status(), Badge: a.badges.get(x.id)}
+	w := loadWake(x.app.Store.Dir)
+	return AccountView{ID: x.id, Paired: x.app.Paired(), Config: app.RedactKeys(x.app.Config()), Status: x.app.Status(), Badge: a.badges.get(x.id), Wake: w != nil && len(w.Cards) > 0}
 }
 
 func (a *Agent) routes(handle func(string, func(*http.Request) (any, error))) {
@@ -107,6 +110,7 @@ func (a *Agent) routes(handle func(string, func(*http.Request) (any, error))) {
 	a.onDemandRoutes(acc)
 	a.backupRoutes(acc, handle)
 	a.volumeRoutes(handle)
+	a.wakeRoutes(handle)
 
 	acc("GET /v1/accounts/{id}/remote/shares", func(r *http.Request, x *account) (any, error) {
 		c := x.app.Client()

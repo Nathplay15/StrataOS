@@ -194,6 +194,7 @@ func (a *Agent) badgeOnce(ctx context.Context, x *account, tracker *badgeTracker
 	if err != nil {
 		return badgeEvery // unreachable: keep the last state
 	}
+	refreshWake(ctx, c, x.app.Store.Dir) // the NAS answers: keep how to wake it
 	if !st.Enabled {
 		st.Problems = []BadgeProblem{}
 	}

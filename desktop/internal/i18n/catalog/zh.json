@@ -154,5 +154,6 @@
   "tray.resume": "继续",
   "tray.settings": "设置…",
   "tray.syncnow": "立即同步",
-  "web.reopen": "请从 StrataOS 应用重新打开网页界面。"
+  "web.reopen": "请从 StrataOS 应用重新打开网页界面。",
+  "wake.unknown": "NAS 尚未告知其网卡：请在 NAS 开机时打开一次本应用，并在其“电源”页面中开启 Wake-on-LAN"
 }
