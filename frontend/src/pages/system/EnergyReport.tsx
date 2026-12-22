@@ -25,6 +25,8 @@ const monthName = (m: string, long = false) => {
   return new Intl.DateTimeFormat(locale, { month: long ? "long" : "short", ...(long ? { year: "numeric" } : {}) }).format(new Date(y, mo - 1, 15));
 };
 
+const cap = (s: string) => s.charAt(0).toLocaleUpperCase(locale) + s.slice(1);
+
 export const sourceText = (m: Month) => ({
   measured: tr("Measured by the NAS"),
   typical: tr("From the typical power you entered"),
@@ -44,7 +46,7 @@ export default function EnergyReport({ settings, onChange }: { settings: ReportS
         <div className="space-y-4">
           <div className="flex flex-wrap items-end gap-x-6 gap-y-2">
             <div>
-              <div className="text-muted text-[12px] capitalize">{tr("{0} so far", monthName(r.month, true))}</div>
+              <div className="text-muted text-[12px]">{tr("{0} so far", cap(monthName(r.month, true)))}</div>
               <div className="text-[20px] font-semibold">{tr("{0} kWh", num(r.kwh, 1))}</div>
             </div>
             {(settings.price ?? 0) > 0 && <div>
