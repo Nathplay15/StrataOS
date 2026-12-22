@@ -102,6 +102,10 @@ The backup can't be restored: nobody, StrataOS included, can decrypt it. Keep th
 
 Not by default. Settings → **Configuration backup** exports the settings, accounts, shared folders, tasks and apps (not your files), and can make a copy every day. Point it at a shared folder that is itself backed up.
 
+### Can the Kitty app pay people back?
+
+No. The Kitty app only keeps the accounts of shared expenses and says who owes whom, with the fewest payments. You pay each other as usual (cash, bank transfer…), then press **Mark as paid** so the balances are up to date. No bank details are asked for or kept.
+
 ## Updates and rollback
 
 ### How do I update StrataOS?

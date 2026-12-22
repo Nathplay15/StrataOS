@@ -102,6 +102,10 @@ La sauvegarde ne peut pas être restaurée : personne, StrataOS compris, ne peut
 
 Pas par défaut. Paramètres → **Sauvegarde de la configuration** exporte les réglages, comptes, dossiers partagés, tâches et applications (pas vos fichiers), et peut en faire une copie chaque jour. Choisissez un dossier partagé qui est lui-même sauvegardé.
 
+### L'application Cagnotte peut-elle rembourser les gens ?
+
+Non. La Cagnotte tient seulement les comptes des dépenses partagées et dit qui doit combien à qui, avec le moins de remboursements possible. Vous vous remboursez comme d'habitude (espèces, virement…), puis appuyez sur **Marquer comme payé** pour que les soldes soient à jour. Aucune coordonnée bancaire n'est demandée ni gardée.
+
 ## Mises à jour et retour en arrière
 
 ### Comment mettre à jour StrataOS ?
