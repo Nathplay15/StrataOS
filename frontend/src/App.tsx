@@ -56,6 +56,7 @@ const HAPage = lazy(() => import("./pages/system/HighAvailability"));
 const RemotePage = lazy(() => import("./pages/system/RemoteAccess"));
 const MediaPage = lazy(() => import("./pages/Media"));
 const MyVpnPage = lazy(() => import("./pages/system/MyVpn"));
+const PasswordsPage = lazy(() => import("./pages/Passwords"));
 const PhotosPage = lazy(() => import("./pages/Photos"));
 const SurveillancePage = lazy(() => import("./pages/Surveillance"));
 const LinksPage = lazy(() => import("./pages/Links"));
@@ -167,6 +168,7 @@ function Root() {
             <Route path="me" element={<MePage me={me} />} />
             <Route path="media" element={<MediaPage me={me} />} />
             <Route path="vpn" element={<MyVpnPage />} />
+            <Route path="passwords" element={<PasswordsPage me={me} />} />
             <Route path="shares" element={A(<Shares />)} />
             <Route path="users" element={A(<Users me={me} />)} />
             <Route path="apps" element={A(<AppStore />)} />

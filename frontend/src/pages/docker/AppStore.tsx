@@ -10,6 +10,10 @@ import { Badge, Button, Card, ErrorBox, Field, Health, Input, Modal, Notice, Pag
 import { AppPathField, confirmSystemDisk, NoVolumeNotice, useAppPlaces } from "./appPaths";
 import { DockerGuard } from "./Containers";
 import { tr } from "../../lib/i18n";
+import { BUILTIN_APPS } from "../../lib/builtinApps";
+
+/** The in-house app that replaces a catalog app (its card opens the app's page). */
+const builtinFor = (id: string) => BUILTIN_APPS.find((b) => b.catalog === id);
 import { simpleMode, useUILevel } from "../../lib/uilevel";
 import { AppUninstallModal } from "../../components/Uninstall";
 import { AppSSOButton } from "../../components/AppSSO";
@@ -238,7 +242,8 @@ export default function AppStore() {
                     </div>
                   </div>
                   <div className="flex items-center justify-end gap-2 border-t border-line bg-panel-2/50 px-4 py-2.5">
-                    {inst ? actions(inst, a.name, a.webPort ? port : undefined, <><AppSSOButton stack={inst} /><AppGPUButton stack={inst} /><AppLink to="/docker/stacks"><Button size="sm" variant="ghost">{tr("Manage")}</Button></AppLink></>)
+                    {builtinFor(a.id) ? <AppLink to={builtinFor(a.id)!.path}><Button size="sm" variant="primary">{inst ? tr("Open") : tr("Set up")}</Button></AppLink>
+                      : inst ? actions(inst, a.name, a.webPort ? port : undefined, <><AppSSOButton stack={inst} /><AppGPUButton stack={inst} /><AppLink to="/docker/stacks"><Button size="sm" variant="ghost">{tr("Manage")}</Button></AppLink></>)
                       : <Button size="sm" variant="primary" onClick={() => setInstall(a)}>{tr("Install")}</Button>}
                   </div>
                 </Card>

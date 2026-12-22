@@ -65,6 +65,7 @@ const nav: { title: string; items: NavItem[] }[] = [
       { to: "/links", label: tr("Shared links"), icon: <Link2 size={17} /> },
       { to: "/downloads", label: tr("Downloads"), icon: <Download size={17} /> },
       { to: "/vpn", label: tr("My VPN devices"), icon: <Smartphone size={17} /> },
+      { to: "/passwords", label: tr("Passwords"), icon: <KeyRound size={17} /> },
       { to: "/activity", label: tr("My activity"), icon: <ScrollText size={17} /> },
       { to: "/shares", label: tr("Shared folders"), icon: <Share2 size={17} />, admin: true },
       { to: "/users", label: tr("Users"), icon: <Users size={17} />, admin: true },
