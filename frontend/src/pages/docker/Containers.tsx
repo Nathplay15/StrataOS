@@ -68,7 +68,7 @@ export function LogsModal({ id, title, onClose }: { id: string; title: string; o
   );
 }
 
-function ShellModal({ id, title, onClose }: { id: string; title: string; onClose: () => void }) {
+export function ShellModal({ id, title, onClose }: { id: string; title: string; onClose: () => void }) {
   const [shell, setShell] = useState("/bin/sh");
   return (
     <Modal open onClose={onClose} title={tr("Console — {0}", title)} wide="xl" footer={

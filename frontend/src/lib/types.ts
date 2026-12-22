@@ -752,6 +752,9 @@ export interface BackupTask {
   // LXC containers backed up with the folders (lxc/<name>.tar.zst at the destination).
   containers?: string[];
   vmMode?: "" | "snapshot" | "suspend" | "shutdown";
+  /** Docker compose stacks backed up with the folders; stackMode "live" copies them running. */
+  stacks?: string[];
+  stackMode?: "" | "live";
   // The destination is kept away from the NAS (USB disk taken home).
   offsite?: boolean;
   restoreTest?: { time: string; status: "success" | "failed"; files: number; verified: number; bytes: number; message: string };
