@@ -281,7 +281,7 @@ func CleanTags(in []string) ([]string, error) {
 
 // cleanLines cleans a list of one-line (or multi-line) texts, dropping the
 // empty ones.
-func cleanLines(in []string, max, each int, multiline bool, what string) ([]string, error) {
+func cleanLines(in []string, max, each int, multiline bool, tooLong, tooMany string) ([]string, error) {
 	out := []string{}
 	for _, l := range in {
 		l = CleanText(l, multiline)
@@ -289,12 +289,12 @@ func cleanLines(in []string, max, each int, multiline bool, what string) ([]stri
 			continue
 		}
 		if utf8.RuneCountInString(l) > each {
-			return nil, invalid("%s is too long (%d characters at most)", what, each)
+			return nil, invalid(tooLong, each)
 		}
 		out = append(out, l)
 	}
 	if len(out) > max {
-		return nil, invalid("too many lines in %s (%d at most)", what, max)
+		return nil, invalid(tooMany, max)
 	}
 	return out, nil
 }
@@ -366,14 +366,14 @@ func (in Input) apply(r *Recipe) error {
 		*n.dst = *n.p
 	}
 	if in.Ingredients != nil {
-		l, err := cleanLines(*in.Ingredients, MaxIngredients, MaxIngredient, false, "the ingredients")
+		l, err := cleanLines(*in.Ingredients, MaxIngredients, MaxIngredient, false, "an ingredient is too long (%d characters at most)", "too many ingredients (%d at most)")
 		if err != nil {
 			return err
 		}
 		r.Ingredients = l
 	}
 	if in.Steps != nil {
-		l, err := cleanLines(*in.Steps, MaxSteps, MaxStep, true, "the steps")
+		l, err := cleanLines(*in.Steps, MaxSteps, MaxStep, true, "a step is too long (%d characters at most)", "too many steps (%d at most)")
 		if err != nil {
 			return err
 		}
