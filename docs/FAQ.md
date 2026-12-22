@@ -201,6 +201,10 @@ Shared folders → **Open on my computer** (also in Files and on the home page):
 
 In the recycle bin of its shared folder: **Recycle bin** in Files, from any folder of that share. It stays there until it is restored or deleted from the bin. Only a folder without a recycle bin deletes for good, and it asks first.
 
+### Can my family see all my photos if I share an album with them?
+
+No. They see only the photos of that album, and only while the person who added each one can still open it. Your other photos and folders stay closed to them. Take someone out of the album (**Share with the family**) and it disappears from their Photos.
+
 ## Docker apps
 
 ### Do I need to know Docker?

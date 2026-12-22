@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Check, Sparkles, ChevronLeft, ChevronRight, Copy, Download, FolderPlus, Images, Link2, Pencil, Play, Plug, Plus, RefreshCcw, Search, Settings2, Trash2, Upload, Users, X } from "lucide-react";
+import { ArrowLeft, Check, MessageCircle, Sparkles, ChevronLeft, ChevronRight, Copy, Download, FolderPlus, Images, Link2, Pencil, Play, Plug, Plus, RefreshCcw, Search, Settings2, Trash2, Upload, Users, X } from "lucide-react";
 import { createPortal } from "react-dom";
 import { api, q } from "../lib/api";
 import { useAction } from "../lib/hooks";
@@ -14,9 +14,9 @@ import { locale, tr, trn } from "../lib/i18n";
 import { tagLabel, tagOf } from "../lib/photoTags";
 import { Memories, PeopleView, PersonTools, PlacesView, Recaps, SmartProgress, SmartSettings, ThingsView, placeLabel, useSmart, type Filter, type Memory, type Person, type Recap } from "./photos/Smart";
 import { TakeoutModal } from "./system/CloudImport";
+import { AlbumSlideshow, FamilyFeed, FamilySwitch, ShareAlbumModal, SlideshowButton, SocialPanel, ViewerSocial, roleOf, useFamily, useFeed, type Album } from "./photos/Family";
 
 type Item = { path: string; date: number; mtime: number; size: number; video?: boolean };
-type Album = { id: string; name: string; count: number; cover?: string; created: string; shared: boolean; from?: string; with?: string[] };
 type ImportFolder = { path: string; name: string };
 type Page = { installed: boolean; total: number; items: Item[]; running: boolean; updated: string; folders?: string[]; preparing?: boolean; importTo?: ImportFolder[] };
 
@@ -26,7 +26,7 @@ const playable = (p: string) => /\.(mp4|webm|m4v)$/i.test(p);
 const thumb = (p: string, size = "s") => `/api/photos/thumb${q({ path: p, size })}`;
 const original = (p: string, inline = true) => `/api/files/download${q({ path: p, inline: inline ? 1 : undefined })}`;
 
-function Viewer({ items, index, onIndex, onClose }: { items: Item[]; index: number; onIndex: (i: number) => void; onClose: () => void }) {
+function Viewer({ items, index, onIndex, onClose, album }: { items: Item[]; index: number; onIndex: (i: number) => void; onClose: () => void; album?: string }) {
   const it = items[index];
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
@@ -43,6 +43,7 @@ function Viewer({ items, index, onIndex, onClose }: { items: Item[]; index: numb
     <div className="fixed inset-0 z-[9600] flex flex-col bg-black/95 text-white">
       <div className="flex items-center gap-3 px-4 py-3 text-[13px]">
         <div className="min-w-0 flex-1"><div className="truncate font-medium">{name}</div><div className="text-white/60">{dateTime(it.date * 1000)} · {bytes(it.size)}</div></div>
+        {album && <ViewerSocial album={album} photo={it.path} />}
         <CastButton path={it.path} name={name ?? ""} dark />
         <a href={original(it.path, false)} className="rounded-lg p-2 hover:bg-white/10" title={tr("Download")}><Download size={18} /></a>
         <button className="rounded-lg p-2 hover:bg-white/10" onClick={onClose} title={tr("Close")}><X size={20} /></button>
@@ -149,10 +150,10 @@ function AddToAlbum({ items, onClose }: { items: string[]; onClose: () => void }
   return (
     <Modal open onClose={onClose} title={tr("Add to album")} footer={<><Button onClick={onClose}>{tr("Cancel")}</Button><Button variant="primary" loading={save.isPending} disabled={target === "new" && !name.trim()} onClick={() => save.mutate()}>{tr("Add")}</Button></>}>
       <div className="space-y-2">
-        {albums.data?.map((a) => (
+        {albums.data?.filter((a) => roleOf(a) !== "view").map((a) => (
           <label key={a.id} className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 hover:bg-panel-2">
             <input type="radio" checked={target === a.id} onChange={() => setTarget(a.id)} />
-            <span className="flex-1">{a.name}</span><span className="text-muted text-[12px]">{a.count}</span>
+            <span className="flex-1">{a.name}{a.from && <span className="ml-1.5 text-muted text-[12px]">· {tr("Shared by {0}", a.from)}</span>}</span><span className="text-muted text-[12px]">{a.count}</span>
           </label>
         ))}
         <label className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 hover:bg-panel-2">
@@ -227,14 +228,17 @@ function DuplicatesView() {
   );
 }
 
-function AlbumsView({ onOpen }: { onOpen: (a: Album) => void }) {
+function AlbumsView({ onOpen, admin }: { onOpen: (a: Album) => void; admin: boolean }) {
   const { data, isLoading } = useQuery({ queryKey: ["albums"], queryFn: () => api.get<Album[]>("/api/photos/albums") });
+  const family = useFamily();
+  const familyOn = family.data?.family ?? true;
   const [name, setName] = useState<string | null>(null);
   const [sharing, setSharing] = useState<Album | null>(null);
   const create = useAction(() => api.post("/api/photos/albums", { name, items: [] }), { onDone: () => setName(null) });
   if (isLoading) return <Spinner />;
   return (
     <div>
+      <FamilyFeed albums={data ?? []} onOpen={onOpen} />
       <div className="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-4">
         {data?.map((a) => (
           <button key={a.id} onClick={() => onOpen(a)} className="group text-left">
@@ -242,11 +246,11 @@ function AlbumsView({ onOpen }: { onOpen: (a: Album) => void }) {
               {a.cover ? <img src={thumb(a.cover)} alt="" loading="lazy" className="h-full w-full object-cover transition group-hover:scale-105" /> : <div className="flex h-full items-center justify-center text-muted"><Images size={36} /></div>}
               {a.shared && <span className="absolute top-2 right-2 rounded-full bg-black/60 p-1.5 text-white" title={tr("Shared by link")}><Link2 size={13} /></span>}
               {a.from && <span className="absolute top-2 left-2 rounded-full bg-black/60 px-2 py-1 text-[11px] text-white" title={tr("Shared by {0}", a.from)}><Users size={11} className="mr-1 inline" />{a.from}</span>}
-              {!a.from && !!a.with?.length && <span className="absolute top-2 left-2 rounded-full bg-black/60 p-1.5 text-white" title={tr("Shared with {0}", a.with.length)}><Users size={13} /></span>}
-              {!a.from && <span role="button" tabIndex={0} className="absolute right-2 bottom-2 rounded-full bg-black/60 p-1.5 text-white opacity-0 transition group-hover:opacity-100 focus:opacity-100" title={tr("Share album")} onClick={(e) => { e.stopPropagation(); setSharing(a); }} onKeyDown={(e) => { if (e.key === "Enter") { e.stopPropagation(); setSharing(a); } }}><Users size={13} /></span>}
+              {!a.from && !!(a.members?.length || a.with?.length) && <span className="absolute top-2 left-2 rounded-full bg-black/60 p-1.5 text-white" title={tr("Shared with {0}", a.members?.length || a.with?.length || 0)}><Users size={13} /></span>}
+              {!a.from && familyOn && <span role="button" tabIndex={0} className="absolute right-2 bottom-2 rounded-full bg-black/60 p-1.5 text-white opacity-0 transition group-hover:opacity-100 focus:opacity-100" title={tr("Share album")} onClick={(e) => { e.stopPropagation(); setSharing(a); }} onKeyDown={(e) => { if (e.key === "Enter") { e.stopPropagation(); setSharing(a); } }}><Users size={13} /></span>}
             </div>
             <div className="mt-2 truncate font-medium text-[13.5px]">{a.name}</div>
-            <div className="text-muted text-[12px]">{trn(a.count, "{0} item", "{0} items")}</div>
+            <div className="text-muted text-[12px]">{trn(a.count, "{0} item", "{0} items")}{roleOf(a) === "add" && <> · {tr("you can add photos")}</>}{!!a.likes && <> · ♥ {a.likes}</>}{!!a.comments && <> · {trn(a.comments, "{0} comment", "{0} comments")}</>}</div>
           </button>
         ))}
         <button onClick={() => setName("")} className="flex aspect-square flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-line text-muted hover:border-accent hover:text-accent">
@@ -255,40 +259,23 @@ function AlbumsView({ onOpen }: { onOpen: (a: Album) => void }) {
       </div>
       <Modal open={name !== null} onClose={() => setName(null)} title={tr("New album")} footer={<><Button onClick={() => setName(null)}>{tr("Cancel")}</Button><Button variant="primary" disabled={!name?.trim()} loading={create.isPending} onClick={() => create.mutate()}>{tr("Create")}</Button></>}>
         <Field label={tr("Album name")}><Input autoFocus value={name ?? ""} onChange={(e) => setName(e.target.value)} /></Field>
-        <p className="mt-3 text-muted text-[12.5px]">{tr("Then add photos from the timeline with \"Select\".")}</p>
+        <p className="mt-3 text-muted text-[12.5px]">{tr("Then add photos from the timeline with \"Select\".")}{familyOn && <> {tr("Share it with the family to let them add theirs, comment and like.")}</>}</p>
         <ErrorBox error={create.error} />
       </Modal>
       {sharing && <ShareAlbumModal album={sharing} onClose={() => setSharing(null)} />}
+      {admin && <FamilySwitch />}
     </div>
   );
 }
 
-// Sharing an album with other accounts: they see its photos in their Photos
-// page, read-only, without the rest of the library.
-function ShareAlbumModal({ album, onClose }: { album: Album; onClose: () => void }) {
-  const [names, setNames] = useState<string[]>(album.with ?? []);
-  const [text, setText] = useState("");
-  const save = useAction(() => api.put(`/api/photos/albums/${album.id}/share`, { with: names }), { success: tr("Saved"), onDone: onClose });
-  const add = () => {
-    const n = text.trim();
-    if (!n || names.includes(n)) return setText("");
-    setNames([...names, n]);
-    setText("");
-  };
-  return (
-    <Modal open onClose={onClose} title={tr("Share album")} footer={<><Button onClick={onClose}>{tr("Cancel")}</Button><Button variant="primary" loading={save.isPending} onClick={() => save.mutate()}>{tr("Save")}</Button></>}>
-      <p className="mb-3 text-muted text-[12.5px]">{tr("Accounts you share it with see this album in their Photos, read-only.")}</p>
-      {names.length > 0 && <div className="mb-3 flex flex-wrap gap-2">{names.map((n) => <span key={n} className="flex items-center gap-1.5 rounded-full bg-panel-2 px-2.5 py-1 text-[12.5px]">{n}<button onClick={() => setNames(names.filter((x) => x !== n))} title={tr("Remove access")} className="text-muted hover:text-danger"><X size={13} /></button></span>)}</div>}
-      <Field label={tr("Add account")}><div className="flex gap-2"><Input value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } }} placeholder="marie" /><Button onClick={add}>{tr("Add")}</Button></div></Field>
-      <ErrorBox error={save.error} />
-    </Modal>
-  );
-}
-
-export default function Photos({ me }: { me: Me }) {
+export default function Photos({ me, initialTab }: { me: Me; initialTab?: "albums" }) {
   const admin = me.role === "admin";
   const { confirm } = useUI();
-  const [tab, setTab] = useState<"all" | "albums" | "dupes" | "people" | "places" | "things">("all");
+  const [tab, setTab] = useState<"all" | "albums" | "dupes" | "people" | "places" | "things">(initialTab ?? "all");
+  const unread = useFeed().data?.unread ?? 0;
+  const [slides, setSlides] = useState(false);
+  const [albumSharing, setAlbumSharing] = useState(false);
+  const [talk, setTalk] = useState(false);
   const [album, setAlbum] = useState<Album | null>(null);
   // A person, a thing or a place chosen in the smart views; a memory.
   const [filter, setFilter] = useState<Filter | null>(null);
@@ -351,6 +338,11 @@ export default function Photos({ me }: { me: Me }) {
   const sentinel = useRef<HTMLDivElement>(null);
   const items = useMemo(() => data?.items ?? [], [data]);
   const more = data && items.length < data.total;
+  const familyOn = useFamily().data?.family ?? true;
+  const albumRole = album ? roleOf(album) : undefined;
+  const albumOwner = albumRole === "owner";
+  // Comments and likes: in an album seen by more than its owner.
+  const albumSocial = !!album && familyOn && (!albumOwner || !!album.members?.length || !!album.with?.length);
 
   useEffect(() => { setSelected(null); setLimit(PAGE); }, [tab, album?.id, qText, filter?.id, memory?.year, recap ? `${recap.year}-${recap.month}` : ""]);
   const back = () => { setFilter(null); setPerson(null); setMemory(null); setRecap(null); };
@@ -380,9 +372,14 @@ export default function Photos({ me }: { me: Me }) {
   const header = <PageHeader title={title} subtitle={data && showGrid ? trn(data.total, "{0} photo or video", "{0} photos and videos") : undefined} icon={<Images size={20} />} actions={<>
     {album && <>
       <Button size="sm" icon={<ArrowLeft size={14} />} onClick={() => setAlbum(null)}>{tr("Albums")}</Button>
-      <Button size="sm" icon={<Link2 size={14} />} onClick={() => setSharing(true)}>{tr("Share")}</Button>
-      <Button size="sm" icon={<Pencil size={14} />} onClick={() => setRenaming(album.name)} title={tr("Rename")} />
-      <Button size="sm" icon={<Trash2 size={14} />} title={tr("Delete album")} onClick={async () => { if (await confirm({ title: tr("Delete album?"), text: tr("Photos stay in their folders; only the album and its share links are deleted."), danger: true })) delAlbum.mutate(); }} />
+      <SlideshowButton onClick={() => setSlides(true)} disabled={!items.length} />
+      {albumSocial && <Button size="sm" icon={<MessageCircle size={14} />} onClick={() => setTalk((t) => !t)}>{tr("Comments")}</Button>}
+      {albumOwner && <>
+        {familyOn && <Button size="sm" icon={<Users size={14} />} onClick={() => setAlbumSharing(true)}>{tr("Share with the family")}</Button>}
+        <Button size="sm" icon={<Link2 size={14} />} onClick={() => setSharing(true)}>{tr("Public link")}</Button>
+        <Button size="sm" icon={<Pencil size={14} />} onClick={() => setRenaming(album.name)} title={tr("Rename")} />
+        <Button size="sm" icon={<Trash2 size={14} />} title={tr("Delete album")} onClick={async () => { if (await confirm({ title: tr("Delete album?"), text: tr("Photos stay in their folders; only the album, its comments and its share links are deleted."), danger: true })) delAlbum.mutate(); }} />
+      </>}
     </>}
     {(filter || memory) && <>
       <Button size="sm" icon={<ArrowLeft size={14} />} onClick={back}>{tr("Back")}</Button>
@@ -401,13 +398,13 @@ export default function Photos({ me }: { me: Me }) {
   const tabs = !album && !filter && !memory && (
     <div className="mb-4 flex flex-wrap items-center gap-2">
       <div className="flex flex-wrap rounded-lg border border-line p-0.5 text-[13px]">
-        {tabList.map((t) => <button key={t} onClick={() => setTab(t)} className={`rounded-md px-3 py-1 ${tab === t ? "bg-panel-2 font-medium" : "text-muted"}`}>{tabLabel[t]}</button>)}
+        {tabList.map((t) => <button key={t} onClick={() => setTab(t)} className={`rounded-md px-3 py-1 ${tab === t ? "bg-panel-2 font-medium" : "text-muted"}`}>{tabLabel[t]}{t === "albums" && unread > 0 && <span className="ml-1.5 rounded-full bg-accent px-1.5 text-[10.5px] text-white" title={trn(unread, "{0} new", "{0} new")}>{unread}</span>}</button>)}
       </div>
       {tab === "all" && <div className="relative min-w-[180px] max-w-xs flex-1"><Search size={14} className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-muted" /><Input className="!pl-8" placeholder={smartSearch ? tr("Search: dog, beach, car, a folder…") : tr("Search for a folder or file")} value={search} onChange={(e) => setSearch(e.target.value)} /></div>}
     </div>
   );
 
-  const selectBar = showGrid && data && data.total > 0 && (
+  const selectBar = showGrid && data && data.total > 0 && albumRole !== "view" && (
     <div className="mb-3 flex flex-wrap items-center gap-2 text-[13px]">
       {selected ? <>
         <span>{tr("{0} selected", selected.length)}</span>
@@ -435,7 +432,9 @@ export default function Photos({ me }: { me: Me }) {
       {tabs}
       {tab === "all" && !album && !filter && !memory && !recap && !qText && <PwaPhotoUpload />}
       <ErrorBox error={error} />
-      {tab === "albums" && !album && !filter && <AlbumsView onOpen={(a) => setAlbum(a)} />}
+      {tab === "albums" && !album && !filter && <AlbumsView admin={admin} onOpen={(a) => { setAlbum(a); setTab("albums"); }} />}
+      {album && album.from && <p className="-mt-2 mb-3 text-muted text-[12.5px]">{tr("Shared by {0}", album.from)}{albumRole === "add" && <> · {tr("Add your photos from the timeline with \"Select\" then \"Add to album\".")}</>}</p>}
+      {album && albumSocial && talk && <Card className="mb-4 h-[340px]"><SocialPanel album={album.id} onClose={() => setTalk(false)} /></Card>}
       {tab === "all" && !album && !filter && !memory && !recap && !qText && <>{smart.data && <SmartProgress s={smart.data} />}<Memories onOpen={setMemory} /><Recaps onOpen={setRecap} /></>}
       {tab === "dupes" && !album && !filter && <DuplicatesView />}
       {showGrid && data && <>
@@ -446,7 +445,9 @@ export default function Photos({ me }: { me: Me }) {
         {more && <div ref={sentinel} className="py-6"><Spinner /></div>}
         {!admin && !album && data.total > 0 && <div className="mt-6"><Notice>{tr("To back up phone photos automatically, use a sync app (PhotoSync, FolderSync…) to WebDAV or SFTP, into a photo folder.")}</Notice></div>}
       </>}
-      {open !== null && <Viewer items={items} index={open} onIndex={onIndex} onClose={() => setOpen(null)} />}
+      {open !== null && <Viewer items={items} index={open} onIndex={onIndex} onClose={() => setOpen(null)} album={albumSocial ? album?.id : undefined} />}
+      {slides && <AlbumSlideshow items={items} onClose={() => setSlides(false)} />}
+      {albumSharing && album && <ShareAlbumModal album={album} onClose={() => setAlbumSharing(false)} />}
       {smartSettings && <SmartSettings onClose={() => setSmartSettings(false)} />}
       {folders && <FoldersModal current={data?.folders ?? []} onClose={() => setFolders(false)} />}
       {importing && tl?.importTo && <ImportPhotos folders={tl.importTo} onClose={() => setImporting(false)} onTakeout={admin ? (d) => { setImporting(false); setTakeout(d); } : undefined} />}

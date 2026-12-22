@@ -40,7 +40,7 @@ type Section struct {
 }
 
 // Sections lists the section IDs in the order they are applied.
-var Sections = []string{"system", "settings", "groups", "users", "quotas", "volumes", "shares", "schedules", "datastores", "backups", "cloudSyncs", "stacks", "network", "firewall", "fileServices", "ransomware", "vpn", "ddns", "energy", "guard", "ups", "photos", "vaults", "fleet", "configBackup", "oidc", "sso", "twoFactor", "s3", "photoSmart", "desktop", "ha", "directory"}
+var Sections = []string{"system", "settings", "groups", "users", "quotas", "volumes", "shares", "schedules", "datastores", "backups", "cloudSyncs", "stacks", "network", "firewall", "fileServices", "ransomware", "vpn", "ddns", "energy", "guard", "ups", "photos", "vaults", "fleet", "configBackup", "oidc", "sso", "twoFactor", "s3", "photoSmart", "albums", "desktop", "ha", "directory"}
 
 // Env is what the plan needs to know about this NAS.
 type Env struct {
@@ -729,6 +729,27 @@ func Plan(file, cur *Config, env Env) []Section {
 		}
 		add("photoSmart", []Item{diff("photoSmart", "photoSmart", p, c, true)})
 	}
+	// Photo albums: created when missing (by ID), never changed here; the
+	// owner must be an account, photos on a volume missing here are left out.
+	items = nil
+	for _, a := range file.Albums {
+		known := slices.ContainsFunc(file.Users, func(u User) bool { return u.Username == a.Owner }) || slices.ContainsFunc(cur.Users, func(u User) bool { return u.Username == a.Owner })
+		name := a.Owner + " · " + a.Name
+		switch {
+		case !known:
+			items = append(items, skip(a.ID, name, "Account "+a.Owner+" not found"))
+		case slices.ContainsFunc(cur.Albums, func(x store.Album) bool { return x.ID == a.ID }):
+			items = append(items, Item{Key: a.ID, Name: name, Action: Same})
+		default:
+			it := Item{Key: a.ID, Name: name, Action: Create}
+			if p := missingPath(true, a.Items, env); p != "" {
+				it.Detail = "Photos on a volume missing here are left out"
+			}
+			items = append(items, it)
+		}
+	}
+	add("albums", items)
+
 	// Desktop preferences of the accounts that exist (or are in the file).
 	items = nil
 	for _, p := range file.Desktop {

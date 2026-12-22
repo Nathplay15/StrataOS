@@ -526,6 +526,13 @@ func Build(src Source) (Config, Secrets) {
 		}
 		c.SSO = &o
 	}
+	for _, a := range st.Photos.Albums {
+		// A deep copy: the document outlives the store lock.
+		var x store.Album
+		if b, err := json.Marshal(a); err == nil && json.Unmarshal(b, &x) == nil {
+			c.Albums = append(c.Albums, x)
+		}
+	}
 	for _, u := range st.Users {
 		p := DesktopPrefs{User: u.Username, Accent: u.Accent, Lang: u.Lang, Wallpaper: u.Wallpaper}
 		if p.Wallpaper == "custom" {

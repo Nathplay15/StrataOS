@@ -165,29 +165,29 @@ func (s *Server) linkTarget(l *store.ShareLink, admin bool, sub string) (target,
 	return t, nil
 }
 
-// albumItems returns the photos of an album the owner can still read.
+// albumItems returns the photos of an album that the accounts who added
+// them (its owner, its contributors still in the album) can still read.
 func (s *Server) albumItems(l *store.ShareLink, admin bool) (store.Album, []photos.Item, error) {
 	var a store.Album
-	found := false
+	found, off := false, false
 	s.store.Read(func(st *store.State) {
-		for _, x := range st.Photos.Albums {
-			if x.ID == l.Album && x.Owner == l.Owner {
-				a, found = *x, true
-				a.Items = slices.Clone(x.Items)
-			}
+		if x := st.AlbumRef(l.Album); x != nil && x.Owner == l.Owner {
+			a, found = cloneAlbum(x), true
 		}
+		off = st.Photos.FamilyOff
 	})
 	if !found {
 		return a, nil, errLinkGone
 	}
-	allow := s.aclAllowFor(l.Owner, admin)
+	gc := groupCache{}
+	allow := s.albumAllow(a, gc)
 	var out []photos.Item
 	for _, p := range a.Items {
 		it, ok := photos.Default.Get(p)
 		if !ok || !allow(p) {
 			continue
 		}
-		if t, err := s.locateFor(l.Owner, admin, p); err != nil || !t.acc.read || t.acc.ancestor {
+		if _, ok := s.albumPhotoTarget(&a, p, gc, off); !ok {
 			continue
 		}
 		out = append(out, it)
@@ -562,13 +562,15 @@ func (s *Server) linkRoutes() {
 		}
 		var t target
 		if l.Album != "" {
-			_, items, err := s.albumItems(&l, admin)
+			a, items, err := s.albumItems(&l, admin)
 			p := r.URL.Query().Get("path")
 			if err != nil || !slices.ContainsFunc(items, func(it photos.Item) bool { return it.Path == p }) {
 				writeErr(w, notFound("photo not found"))
 				return
 			}
-			if t, err = s.locateFor(l.Owner, admin, p); err != nil {
+			// As the account that added the photo reaches it (a contributor's).
+			var ok bool
+			if t, ok = s.albumPhotoTarget(&a, p, groupCache{}, s.familyOff()); !ok {
 				writeErr(w, errLinkGone)
 				return
 			}

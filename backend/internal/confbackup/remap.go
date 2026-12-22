@@ -75,6 +75,19 @@ func Remap(c *Config, m map[string]string) {
 	for i := range c.Vaults {
 		mp(&c.Vaults[i].Path)
 	}
+	for i := range c.Albums {
+		a := &c.Albums[i]
+		for j := range a.Items {
+			mp(&a.Items[j])
+		}
+		a.AddedBy = remapKeys(a.AddedBy, mp)
+		a.Likes = remapKeys(a.Likes, mp)
+		for j := range a.Comments {
+			if a.Comments[j].Photo != "" {
+				mp(&a.Comments[j].Photo)
+			}
+		}
+	}
 	for i := range c.Quotas {
 		mp(&c.Quotas[i].MountPoint)
 	}
@@ -145,4 +158,19 @@ func (d *Document) Prepare(passphrase string, m map[string]string, volumeID func
 		ResolveTargets(c, volumeID)
 	}
 	return plain, full, sec, nil
+}
+
+// remapKeys remaps the photo paths used as keys of a map ("" stays).
+func remapKeys[V any](m map[string]V, mp func(*string)) map[string]V {
+	if m == nil {
+		return nil
+	}
+	out := make(map[string]V, len(m))
+	for k, v := range m {
+		if k != "" {
+			mp(&k)
+		}
+		out[k] = v
+	}
+	return out
 }

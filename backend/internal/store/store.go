@@ -709,6 +709,12 @@ type Photos struct {
 	Albums  []*Album `json:"albums,omitempty"`
 	// Smart: people, things, search and places computed on the NAS (photoml).
 	Smart PhotoSmart `json:"smart,omitzero"`
+	// Family albums (0.19.1): what happened in shared albums, and how far
+	// each account has read it.
+	FamilyOff bool             `json:"familyOff,omitempty"` // an administrator turned the family albums off
+	Activity  []AlbumEvent     `json:"activity,omitempty"`
+	Seen      map[string]int64 `json:"activitySeen,omitempty"` // account → last event ID read
+	NextEvent int64            `json:"nextEvent,omitempty"`
 }
 
 // PhotoSmart are the settings of the smart photos analysis.
@@ -735,8 +741,15 @@ type Album struct {
 	Items   []string  `json:"items"` // file paths
 	Created time.Time `json:"created"`
 	// With are the other accounts the album is shared with (view only);
-	// sharing by link is a ShareLink with an album.
+	// sharing by link is a ShareLink with an album. Since 0.19.1 the
+	// sharing is kept in Members (With is read as view-only members).
 	With []string `json:"with,omitempty"`
+	// Family albums (0.19.1, store/albums.go): people and groups with a
+	// role, who added each photo, comments and likes.
+	Members  []AlbumMember       `json:"members,omitempty"`
+	AddedBy  map[string]string   `json:"addedBy,omitempty"` // photo path → account (absent: the owner)
+	Comments []AlbumComment      `json:"comments,omitempty"`
+	Likes    map[string][]string `json:"likes,omitempty"` // photo path → accounts
 }
 
 // ShareLink gives access to a file, a folder or an album without an account.

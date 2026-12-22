@@ -201,6 +201,10 @@ Dossiers partagés → **Ouvrir sur mon ordinateur** (aussi dans Fichiers et sur
 
 Dans la corbeille de son dossier partagé : **Corbeille** dans Fichiers, depuis n'importe quel dossier de ce partage. Il y reste jusqu'à ce qu'il soit restauré ou supprimé depuis la corbeille. Seul un dossier sans corbeille supprime pour de bon, et il demande d'abord.
 
+### Si je partage un album avec ma famille, voit-elle toutes mes photos ?
+
+Non. Elle ne voit que les photos de cet album, et seulement tant que la personne qui a ajouté chacune peut encore l'ouvrir. Vos autres photos et dossiers lui restent fermés. Retirez quelqu'un de l'album (**Partager avec la famille**) et il disparaît de ses Photos.
+
 ## Applications Docker
 
 ### Faut-il connaître Docker ?
