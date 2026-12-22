@@ -286,6 +286,7 @@ func (s *Server) userRoutes() {
 		if db, err := s.smartDB(); err == nil {
 			_ = db.ForgetOwner(name) // their people and names
 		}
+		s.petsForgetUser(name) // their pets; out of the others' shares
 		if source != "" {
 			// Only the StrataOS profile goes away; the directory account stays.
 			s.audit(r, "users", "Removed directory user "+name)

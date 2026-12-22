@@ -32,6 +32,9 @@ type uiInfo struct {
 	// Assistant: an assistant provider is ready (the Assistant is hidden
 	// from the users while none is).
 	Assistant bool `json:"assistant"`
+	// PetsOff: an administrator turned the Pets app off: hidden from the
+	// menus of the users (administrators keep it, to turn it on again).
+	PetsOff bool `json:"petsOff,omitempty"`
 }
 
 // featuresCache keeps the features in use for a short while: some come from
@@ -53,6 +56,7 @@ func (s *Server) uiInfo(admin bool) uiInfo {
 		}
 		out.Assistant = assistantReady(&st.Settings)
 	})
+	out.PetsOff = !admin && s.petsOff()
 	out.InUse = []string{}
 	if admin && out.Level == store.UILevelSimple {
 		out.InUse = s.featuresInUse()
