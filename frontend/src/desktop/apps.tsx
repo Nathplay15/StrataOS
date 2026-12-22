@@ -1,6 +1,6 @@
 import { lazy, type ComponentType, type ReactNode } from "react";
 import {
-  Bot, Activity, Download, AppWindow, BookUser, ServerCog, ShieldCheck, CloudCog, FolderInput, FolderTree, BatteryCharging, DatabaseBackup, Boxes, CalendarClock, Container, Cpu, Database, FileText, FolderOpen, HardDrive, Layers, LayoutDashboard, Monitor as MonitorIcon, Network, Workflow, Package, RefreshCcw, Server, Settings, Share2, SlidersHorizontal, SquareTerminal, Users, Waypoints, Images as PhotosIcon, HardDriveUpload, Link2, Leaf, ShieldBan, LifeBuoy, PieChart, TrendingUp, Copy, Fan, Clapperboard, Cctv, Smartphone, KeySquare,
+  Bot, Activity, Download, AppWindow, BookUser, ServerCog, ShieldCheck, CloudCog, FolderInput, FolderTree, BatteryCharging, DatabaseBackup, Boxes, CalendarClock, Container, Cpu, Database, FileText, FolderOpen, HardDrive, Layers, LayoutDashboard, Monitor as MonitorIcon, Network, Workflow, Package, RefreshCcw, Server, Settings, Share2, SlidersHorizontal, SquareTerminal, Users, Waypoints, Images as PhotosIcon, ListChecks, HardDriveUpload, Link2, Leaf, ShieldBan, LifeBuoy, PieChart, TrendingUp, Copy, Fan, Clapperboard, Cctv, Smartphone, KeySquare,
 } from "lucide-react";
 import type { Me, UIInfo } from "../lib/types";
 import { tr } from "../lib/i18n";
@@ -21,6 +21,7 @@ const Shares = lazy(() => import("../pages/Shares"));
 const UsersPage = lazy(() => import("../pages/Users"));
 const Files = lazy(() => import("../pages/Files"));
 const PhotosPage = lazy(() => import("../pages/Photos"));
+const ListsPage = lazy(() => import("../pages/Lists"));
 const SurveillancePage = lazy(() => import("../pages/Surveillance"));
 const LinksPage = lazy(() => import("../pages/Links"));
 const MyVpnPage = lazy(() => import("../pages/system/MyVpn"));
@@ -90,6 +91,7 @@ export const APPS: AppDef[] = [
   { id: "overview", title: tr("Overview"), icon: LayoutDashboard, colors: ["#6366f1", "#8b5cf6"], admin: false, size: [1080, 760], component: Dashboard as PageComponent, path: "/" },
   { id: "files", title: tr("Files"), icon: FolderOpen, colors: ["#f59e0b", "#f97316"], admin: false, size: [1000, 660], component: page(Files), path: "/files" },
   { id: "photos", title: tr("Photos"), icon: PhotosIcon, colors: ["#f472b6", "#db2777"], admin: false, size: [1120, 760], component: PhotosPage as PageComponent, path: "/photos" },
+  { id: "lists", title: tr("Lists"), icon: ListChecks, colors: ["#34d399", "#0d9488"], admin: false, size: [1000, 720], component: ListsPage as PageComponent, path: "/lists" },
   { id: "media", title: tr("Media"), icon: Clapperboard, colors: ["#fb7185", "#9333ea"], admin: false, size: [1120, 780], component: MediaPage as PageComponent, path: "/media" },
   { id: "links", title: tr("Shared links"), icon: Link2, colors: ["#22d3ee", "#0891b2"], admin: false, size: [1000, 640], component: LinksPage as PageComponent, path: "/links" },
   { id: "downloads", title: tr("Downloads"), icon: Download, colors: ["#60a5fa", "#2563eb"], admin: false, size: [1000, 660], component: DownloadsPage as PageComponent, path: "/downloads" },

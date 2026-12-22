@@ -62,6 +62,7 @@ const nav: { title: string; items: NavItem[] }[] = [
       { to: "/files", label: tr("Files"), icon: <FolderOpen size={17} /> },
       { to: "/photos", label: tr("Photos"), icon: <Images size={17} /> },
       { to: "/media", label: tr("Media"), icon: <Clapperboard size={17} /> },
+      { to: "/lists", label: tr("Lists"), icon: <ListChecks size={17} />, feature: "lists" },
       { to: "/links", label: tr("Shared links"), icon: <Link2 size={17} /> },
       { to: "/downloads", label: tr("Downloads"), icon: <Download size={17} /> },
       { to: "/vpn", label: tr("My VPN devices"), icon: <Smartphone size={17} /> },
