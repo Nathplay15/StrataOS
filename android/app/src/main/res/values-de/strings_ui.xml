@@ -39,4 +39,7 @@
     <string name="ui_mock_music">Musik</string>
     <string name="ui_healthy">Fehlerfrei</string>
     <string name="ui_mock_volume">Volume %1$d</string>
+    <string name="ui_wake_nas">NAS aufwecken</string>
+    <string name="ui_wake_nas_hint">Sendet ein Weckpaket (Wake-on-LAN): funktioniert, wenn dieses Telefon im selben Netzwerk wie das NAS ist, zum Beispiel im WLAN zu Hause.</string>
+    <string name="ui_wake_sent">Weckpaket gesendet: Das NAS sollte innerhalb einer Minute antworten</string>
 </resources>

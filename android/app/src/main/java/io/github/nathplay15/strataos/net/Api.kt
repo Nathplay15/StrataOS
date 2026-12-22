@@ -129,6 +129,7 @@ class Api(baseUrl: String, val http: OkHttpClient, private val token: String?) {
     /** "I know, stop reminding me" on an alert (known), or reminders back on. */
     fun setAlertKnown(id: String, known: Boolean) { call(request(url("/api/alerts/known")).post(body(AlertKnown(id, known))).build(), JsonObject.serializer()) }
     fun stats(): StatsHistory = call(get("/api/system/stats"), StatsHistory.serializer())
+    fun wakeInfo(): WakeInfo = call(get("/api/energy/wakeinfo"), WakeInfo.serializer())
     fun quotas(): List<Quota> = call(get("/api/me/quotas"), kotlinx.serialization.builtins.ListSerializer(Quota.serializer()))
     fun events(since: Long): Events = call(get("/api/mobile/events", "since" to since.toString()), Events.serializer())
     /** Marks the notifications up to an event as read (the bell of the web interface). */

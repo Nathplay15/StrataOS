@@ -42,4 +42,7 @@
     <string name="ui_mock_music">Music</string>
     <string name="ui_healthy">Healthy</string>
     <string name="ui_mock_volume">Volume %1$d</string>
+    <string name="ui_wake_nas">Wake the NAS</string>
+    <string name="ui_wake_nas_hint">Sends a wake-up packet (Wake-on-LAN): works when this phone is on the same network as the NAS, for example on the Wi-Fi at home.</string>
+    <string name="ui_wake_sent">Wake-up packet sent: the NAS should answer within a minute</string>
 </resources>

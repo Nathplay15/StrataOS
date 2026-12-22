@@ -39,4 +39,7 @@
     <string name="ui_mock_music">Muziek</string>
     <string name="ui_healthy">Gezond</string>
     <string name="ui_mock_volume">Volume %1$d</string>
+    <string name="ui_wake_nas">NAS wekken</string>
+    <string name="ui_wake_nas_hint">Verstuurt een wekpakket (Wake-on-LAN): werkt als deze telefoon op hetzelfde netwerk zit als de NAS, bijvoorbeeld op de wifi thuis.</string>
+    <string name="ui_wake_sent">Wekpakket verstuurd: de NAS zou binnen een minuut moeten antwoorden</string>
 </resources>
