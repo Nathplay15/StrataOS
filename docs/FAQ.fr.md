@@ -203,6 +203,12 @@ Centre d'applications → **Catalogues communautaires** → ajouter, et collez l
 
 StrataOS vérifie chaque app d'un magasin avant qu'elle puisse être installée, et écarte celles qui demandent quelque chose qu'il n'autorise pas ou ne peut pas vérifier. La fenêtre les regroupe par raison, par exemple : piles Docker Swarm (elles demandent plusieurs serveurs), apps construites à partir du code source sur le NAS (seules les images prêtes à l'emploi sont autorisées), apps qui demandent une carte graphique NVIDIA (pas encore prises en charge pour les apps des magasins), apps qui lisent des fichiers à côté de leur fichier compose, ou réglages que le magasin ne décrit pas. Les autres apps du magasin fonctionnent normalement. Les apps qui demandent beaucoup de droits (mode privilégié, socket Docker, dossiers hors de `/srv/strata`) ne sont pas refusées : vous approuvez chacun de ces droits à l'installation.
 
+## Applications de la famille
+
+### Une recette importée d'un site peut-elle être partagée ?
+
+Oui : une recette importée est à vous et privée, comme celle que vous écrivez. Partagez-la depuis la recette (le bouton de partage) avec des personnes ou un groupe du NAS. Elle reste sur votre NAS : le site n'est lu qu'une fois, au moment de l'import.
+
 ## Box TV
 
 ### Pourquoi Netflix ne passe-t-il pas en 4K (ni en HD) sur la TV du NAS ?

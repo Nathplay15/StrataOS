@@ -441,6 +441,19 @@ La première fois que quelqu'un se connecte à une application, le NAS demande �
 
 **Limites** : une seule adresse du NAS pour tout le monde (une application envoie tous les navigateurs à la même adresse) ; pas de déconnexion des applications par le NAS (se déconnecter du NAS ne déconnecte pas d'une application qui garde sa propre session, comme Grafana, tant qu'elle ne redemande pas au NAS) ; les pages de connexion affichées hors de l'interface (erreurs avant l'ouverture de la page du NAS) sont en anglais.
 
+### Recettes de famille
+
+**Recettes** (dans le menu, sous Fichiers et photos, et sur le bureau) garde les recettes de la famille sur le NAS. **Nouvelle recette** demande un nom, le nombre de portions, les temps de préparation et de cuisson, les **ingrédients** (un par ligne, la quantité d'abord : « 200 g de farine », « 1 1/2 tasse de lait », « 2-3 œufs ») et les **étapes** (une par ligne). Une ligne qui commence par `#` est un intertitre (« # Pour la sauce »). Les étiquettes (dessert, rapide, végétarien…) regroupent les recettes ; la recherche trouve une recette par son nom, une étiquette ou un ingrédient, et l'étoile marque vos favoris.
+
+- **Importer du web** : collez l'adresse d'une recette d'un site de cuisine ; son nom, ses ingrédients, ses étapes, ses temps et sa photo sont copiés (la plupart des sites décrivent leurs recettes de façon standard pour les moteurs de recherche ; sinon, écrivez la recette à la main). Le NAS lit cette page lui-même, et n'atteint que des sites publics. Un administrateur peut désactiver l'import dans les réglages de l'application.
+- **Photos** : « Ajouter une photo » sur la recette (JPEG, PNG, WebP ou GIF, 12 au maximum) ; la première sert de couverture, « Couverture » en choisit une autre.
+- **Portions** : les boutons − et + à côté des ingrédients recalculent toutes les quantités (« 200 g » devient « 300 g » de 4 à 6 portions). On peut cocher les ingrédients au fur et à mesure.
+- **Mode cuisine** : une étape à la fois en grands caractères, pour une tablette dans la cuisine ou le navigateur de la TV, avec les ingrédients à côté, « Précédent » et « Suivant » (ou les flèches du clavier), et un minuteur quand une étape indique une durée (« Cuire 30 minutes »). L'écran reste allumé tant qu'il est ouvert.
+- **Ajouter à la liste de courses** : met les ingrédients (avec les quantités des portions choisies) dans une liste de courses de l'application **Listes** ; décochez ce que vous avez déjà.
+- **Partage** : une recette est privée tant que vous ne la partagez pas avec des personnes ou un groupe, en lecture seule ou avec modification. Seul son propriétaire la supprime ou change qui l'a.
+
+Les recettes et les photos sont gardées dans le dossier de données du NAS, avec un espace limité par compte (1 Go par défaut). Elles sont enregistrées dans la sauvegarde de la configuration quand elle inclut les secrets (chiffrés), sans leurs photos. Un administrateur peut désactiver l'application (Recettes → réglages) : elle disparaît alors des menus de tous et les recettes sont conservées.
+
 ## 15. Machines virtuelles
 
 Les **machines virtuelles** (KVM) s'installent en un clic. « Créer une VM » propose quatre façons :
