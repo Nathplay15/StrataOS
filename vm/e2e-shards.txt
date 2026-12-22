@@ -122,6 +122,7 @@
 99x-0191-energy.sh               60
 99x-0191-tv.sh                   90
 99x-0191-pass.sh                150  # pulls the Vaultwarden image; Docker installed by 001
+99x-0191-agenda.sh               25
 z1-restore-points.sh            119
 z2-reboot.sh                     40  with:019-encrypted-shares.sh  # encrypted share Coffre of 019
 z3-missing-disks.sh             189

@@ -1,4 +1,4 @@
-import { Bot, Cctv, Clapperboard, Download, FileText, Gamepad2, Heart, Images, KeyRound, Mic, Monitor, ScanText, ShieldCheck, Smartphone, Tv, type LucideIcon } from "lucide-react";
+import { Bot, CalendarDays, Cctv, Clapperboard, Download, FileText, Gamepad2, Heart, Images, KeyRound, Mic, Monitor, ScanText, ShieldCheck, Smartphone, Tv, type LucideIcon } from "lucide-react";
 import { tr } from "./i18n";
 import type { Leveled } from "./uilevel";
 
@@ -40,6 +40,7 @@ export const STRATA_APPS: StrataApp[] = [
   { id: "albums", name: tr("Family albums"), description: tr("Albums shared with the family: everyone adds their photos, comments and likes; a slideshow on the TV."), kind: "builtin", icon: Heart, colors: ["#fb923c", "#e11d48"], open: "/albums", toggle: { url: "/api/photos/albums/settings", field: "family" } },
   { id: "media", name: tr("Media"), description: tr("Films, series and music from your shared folders, played in the browser, on the TV or on a phone."), kind: "builtin", icon: Clapperboard, colors: ["#fb7185", "#9333ea"], open: "/media" },
   { id: "downloads", name: tr("Downloads"), description: tr("Downloads files, torrents and videos straight to the NAS."), kind: "builtin", icon: Download, colors: ["#60a5fa", "#2563eb"], open: "/downloads" },
+  { id: "agenda", name: tr("Agenda"), description: tr("Your calendars and contacts, kept on the NAS and on your phones."), kind: "builtin", icon: CalendarDays, colors: ["#f97316", "#ea580c"], open: "/agenda" },
   { id: "passwords", name: tr("Passwords"), description: tr("The family's password vault, with the Bitwarden apps"), kind: "builtin", icon: KeyRound, colors: ["#38bdf8", "#1d4ed8"], open: "/passwords", catalog: "vaultwarden" },
   { id: "assistant", name: tr("Assistant"), description: tr("Answers questions about this NAS in plain words and helps with the settings."), kind: "builtin", icon: Bot, colors: ["#818cf8", "#4f46e5"], open: "/assistant" },
   { id: "stt", name: tr("Speech to text"), description: tr("Subtitles and transcripts of your videos and voice notes, made on the NAS."), kind: "builtin", icon: Mic, colors: ["#34d399", "#059669"], component: "stt", open: "/system/settings", hash: "settings-stt" },

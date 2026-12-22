@@ -15,10 +15,9 @@ func FuzzMigrateNames(f *testing.F) {
 	f.Fuzz(func(t *testing.T, data, user string) {
 		h := &Handler{Dir: "/var/lib/strata/dav"}
 		for _, m := range []struct {
-			obj string
-			s   store
-		}{{"VEVENT", calStore}, {"VTODO", calStore}, {"VCARD", cardStore}} {
-			m.s.h = h
+			obj  string
+			card bool
+		}{{"VEVENT", false}, {"VTODO", false}, {"VCARD", true}} {
 			for _, b := range blocks(data, m.obj) {
 				lines := strings.Split(b, "\n")
 				if strings.ToUpper(strings.TrimRight(lines[0], "\r")) != "BEGIN:"+m.obj || strings.ToUpper(strings.TrimRight(lines[len(lines)-1], "\r")) != "END:"+m.obj {
@@ -28,15 +27,23 @@ func FuzzMigrateNames(f *testing.F) {
 				if name == "" {
 					continue
 				}
-				if !nameRe.MatchString(name + m.s.ext) {
+				ext := ".ics"
+				if m.card {
+					ext = ".vcf"
+				}
+				if !nameRe.MatchString(name + ext) {
 					t.Fatalf("sanitize(%q) = %q, refused by the store", uidOf(b), name)
 				}
 				if strings.Contains(name, "/") || name == "." || name == ".." {
 					t.Fatalf("sanitize(%q) = %q", uidOf(b), name)
 				}
 				if accountOK(user) {
-					got, err := m.s.file(user, m.s.collPath(user)+name+m.s.ext)
-					if err != nil || filepath.Dir(got) != m.s.dir(user) {
+					c := h.UserCalendar(user)
+					if m.card {
+						c = h.UserContacts(user)
+					}
+					got, err := c.fileOf(name + ext)
+					if err != nil || filepath.Dir(got) != c.Dir {
 						t.Fatalf("object %q of %q maps to %q, %v", name, user, got, err)
 					}
 				}

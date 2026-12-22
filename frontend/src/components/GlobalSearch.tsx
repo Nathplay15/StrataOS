@@ -88,6 +88,7 @@ const KEYWORDS: Record<string, string> = {
   vms: tr("kvm qemu lxc virtual machine"),
   surveillance: tr("camera nvr cctv"),
   downloads: tr("torrent magnet aria2"),
+  agenda: tr("calendar contacts birthday caldav carddav appointment"),
   monitor: tr("cpu memory processes performance"),
   logs: tr("events journal audit"),
   terminal: tr("shell console ssh command"),
