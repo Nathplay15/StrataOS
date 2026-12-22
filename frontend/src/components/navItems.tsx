@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import {
-  Activity, AppWindow, BatteryCharging, Bot, CalendarClock, DatabaseBackup, Boxes, Container, Cpu, Database, FileText, FolderOpen, HardDrive, HardDriveUpload, Layers, LayoutDashboard, Network, Package, RefreshCcw, ScrollText, Server, Settings, Share2, ShieldCheck, SquareTerminal, Users, Monitor, CloudCog, FolderInput, FolderTree, BookUser, ServerCog, Waypoints, Images, Link2, Leaf, ShieldBan, LifeBuoy, PieChart, Copy, Fan, Clapperboard, Cctv, Smartphone, Film, Workflow, TrendingUp, KeySquare, Download, Heart, KeyRound, CalendarDays, NotebookPen,
+  Activity, AppWindow, BatteryCharging, Bot, CalendarClock, DatabaseBackup, Boxes, Container, Cpu, Database, FileText, FolderOpen, HardDrive, HardDriveUpload, Layers, LayoutDashboard, Network, Package, RefreshCcw, ScrollText, Server, Settings, Share2, ShieldCheck, SquareTerminal, Users, Monitor, CloudCog, FolderInput, FolderTree, BookUser, ServerCog, Waypoints, Images, Link2, Leaf, ShieldBan, LifeBuoy, PieChart, Copy, Fan, Clapperboard, Cctv, Smartphone, Film, Workflow, TrendingUp, KeySquare, Download, Heart, KeyRound, CalendarDays, NotebookPen, ListChecks,
 } from "lucide-react";
 import { tr } from "../lib/i18n";
 import type { Leveled } from "../lib/uilevel";
@@ -40,6 +40,7 @@ export const nav: { title: string; items: NavItem[] }[] = [
       { to: "/media", label: tr("Media"), icon: <Clapperboard size={17} /> },
       { to: "/agenda", label: tr("Agenda"), icon: <CalendarDays size={17} /> },
       { to: "/notes", label: tr("Notes"), icon: <NotebookPen size={17} />, app: "notes" },
+      { to: "/lists", label: tr("Lists"), icon: <ListChecks size={17} />, app: "lists" },
       { to: "/links", label: tr("Shared links"), icon: <Link2 size={17} /> },
       { to: "/downloads", label: tr("Downloads"), icon: <Download size={17} /> },
       { to: "/vpn", label: tr("My VPN devices"), icon: <Smartphone size={17} /> },

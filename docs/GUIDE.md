@@ -250,6 +250,17 @@ An administrator chooses the photo folders (Photos → Folders). The timeline sh
 - **Administrators** (gear button of the Notes page): turn the app off (it leaves everyone's menus, the notes are kept), the space for each account's notes (1 GB by default, attachments and versions included), the largest attachment (25 MB) and the number of versions kept.
 - **Backup**: notes are kept on the system disk of the NAS (in its data folder). The **configuration backup** includes them when it is made with the secrets (encrypted with its passphrase: notes are private, but whoever has the file and its passphrase can read them), without attachments or earlier versions; importing it adds the notes that are missing and never overwrites one. Deleting an account deletes its notes.
 
+### Lists and household tasks
+
+**Lists** (in the menu, and as an app on the desktop) keeps the family's shopping lists and household tasks. Every account can make lists; nothing to install.
+
+- **Shopping list**: type a product and, if you like, a quantity ("2", "500 g"), then *Add*. In the shop, tap a line to check it off: everyone who has the list sees it at once, on their phone or computer. Products bought before come back as buttons above the add bar, to add them again with one tap. *Remove checked items* clears the basket. On a phone the add bar stays at the bottom of the screen, within reach of the thumb; install the web app (see above) to open it like an app.
+- **Household tasks**: give a task a day, a time if you want, someone who does it and a repetition, for example "take the bins out" every Tuesday. When it is done it moves to its next day by itself ("last done by…" says who did it). **To do today** shows your tasks of the day and the late ones.
+- **Reminders**: a task with *Send a reminder* sends a notification on its day, at its time (or at 8:00 without a time), to the person who does it, or to everyone who has the list. It reaches the browsers and phones where notifications are on (the bell of a task list has the button to turn them on in this browser).
+- **Sharing**: a list is private at first: nobody else sees it, administrators included. Its owner shares it with some people, with a group they are a member of, or with every account of the NAS; those people add, change and check off items. Only the owner renames, shares or deletes a list.
+- **On the TV**: the owner can show a list, read-only, on the TV plugged into the NAS (*Rename* → *Show on the TV*): anyone in front of the TV sees what is left to buy or to do.
+- An administrator can turn the app off (Lists → Settings): it disappears from the users' menus and nothing is deleted. The lists are kept on the system disk of the NAS (`/var/lib/strata/lists`, readable by root only) and are part of the system backup; there are at most 200 lists per account and 1,000 lines per list.
+
 ## 8. Media: TVs and speakers
 
 The **Media** page brings your videos, music and photos to the screens and speakers of your home.

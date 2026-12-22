@@ -69,7 +69,6 @@ Stockage → Disques → **Remplacer** sur la carte du disque (le même assistan
 
 Pour les sauvegardes, oui. Pour une grappe RAID, évitez-les si possible : certains boîtiers USB cachent les données SMART ou se déconnectent sous la charge. Sur un Raspberry Pi, préférez des disques avec leur propre alimentation ou un hub alimenté.
 
-
 ### Pourquoi l'assistant ne propose-t-il pas mon disque USB pour le stockage ?
 
 Exprès : un disque USB sert aux sauvegardes, et le mettre dans le stockage l'effacerait et limiterait la place au plus petit disque. Les disques USB sont listés à part, « gardés pour les sauvegardes » ; Sauvegarde → Disque USB les utilise.
@@ -220,6 +219,10 @@ Non. Elle ne voit que les photos de cet album, et seulement tant que la personne
 ### J'ai oublié mon mot de passe principal Bitwarden. Le NAS peut-il me le redonner ?
 
 Non. Le coffre de mots de passe familial (Mots de passe, [guide section 14](GUIDE.fr.md#14-applications)) est chiffré par les applications Bitwarden avec votre mot de passe principal, qui n'arrive jamais sur le NAS : ni le NAS ni un administrateur ne peuvent le retrouver ni lire vos mots de passe. Un administrateur peut seulement supprimer votre compte dans la page d'administration de Vaultwarden pour que vous repartiez d'un coffre neuf, vide. Notez le mot de passe principal sur papier et gardez-le à la maison.
+
+### La famille peut-elle partager une liste de courses qui se met à jour en direct ?
+
+Oui : ouvrez **Listes**, créez une liste de courses et partagez-la avec des personnes ou un groupe. Quand quelqu'un coche un article au magasin, les autres le voient aussitôt. Les tâches de la maison (« sortir les poubelles chaque mardi ») peuvent avoir une personne qui s'en charge et un rappel sur son téléphone ou son navigateur. Voir le guide, « Listes et tâches de la maison ».
 
 ## Applications Docker
 

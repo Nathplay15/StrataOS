@@ -57,6 +57,9 @@ func (s *Server) uiInfo(admin bool) uiInfo {
 		out.Assistant = assistantReady(&st.Settings)
 		out.AppsOff = appsOff(st)
 	})
+	if s.listsOff() {
+		out.AppsOff = append(out.AppsOff, "lists")
+	}
 	out.InUse = []string{}
 	if admin && out.Level == store.UILevelSimple {
 		out.InUse = s.featuresInUse()

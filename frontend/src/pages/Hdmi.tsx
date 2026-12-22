@@ -10,6 +10,7 @@ import { dialogOpen, remoteKeyEvent, tvKey, useGamepadKeys, useTvKeys } from "./
 import { MusicPlayerProvider, NowPlaying, NowPlayingCard, TvMusic, useMusicPlayer } from "./tv/TvMusic";
 import { TvPhotos } from "./tv/TvPhotos";
 import { TvFamilyAlbums } from "./tv/TvFamilyAlbums";
+import { TvLists } from "./tv/TvLists";
 import { TvScreensaver, type SaverInfo } from "./tv/TvScreensaver";
 import { AppTile, appNotes, drmNote, TvStore, type TvApp, type TvAppsInfo, type TvCheckResult } from "./tv/TvApps";
 import { minutesText, TimeUp, TvAlertCard, TvAvatar, WhoIsWatching, type TvAlert, type TvProfiles } from "./tv/TvProfiles";
@@ -372,6 +373,7 @@ function TvMenu({ token }: { token: string }) {
                   )}
                 </div>
               </section>
+              <TvLists />
               <TvFamilyAlbums active={section === "home" && famFocus && !nowOpen && !cast && !idle && !askProfile && !timeUp} onLeave={(k) => { if (k === "up" || k === "back") setFamFocus(false); }} />
               <p className="min-h-[34px] text-[22px] text-white/45">
                 {selApp?.removed ? appNotes(selApp)[0] : selApp?.drm ? drmNote(!!apps.data?.widevine) : tr("Arrows to choose, OK to open, Back to come back here. In an app, hold Back (or press Home) to come back.")}

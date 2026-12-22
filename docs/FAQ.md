@@ -69,7 +69,6 @@ Storage → Disks → **Replace** on the disk's card (the same wizard opens from
 
 For backups, yes. For a RAID array, avoid them if you can: some USB enclosures hide SMART data or disconnect under load. On a Raspberry Pi, prefer disks with their own power supply or a powered hub.
 
-
 ### Why doesn't the wizard offer my USB disk for storage?
 
 On purpose: a USB disk is meant for backups, and putting it in the storage would erase it and limit the space to the smallest disk. USB disks are listed apart, “kept for backups”; Backup → USB disk uses them.
@@ -220,6 +219,10 @@ No. They see only the photos of that album, and only while the person who added 
 ### I forgot my Bitwarden master password. Can the NAS give it back?
 
 No. The family password vault (Passwords, [guide section 14](GUIDE.md#14-apps)) is encrypted by the Bitwarden apps with your master password, which never reaches the NAS: neither the NAS nor an administrator can recover it or read your passwords. An administrator can only remove your account in Vaultwarden's admin page so that you start a new, empty vault. Write the master password down on paper and keep it at home.
+
+### Can the family share a shopping list that updates live?
+
+Yes: open **Lists**, make a shopping list and share it with people or a group. When someone checks an item off in the shop, the others see it at once. Household tasks ("take the bins out every Tuesday") can have someone who does them and a reminder on their phone or browser. See the guide, "Lists and household tasks".
 
 ## Docker apps
 

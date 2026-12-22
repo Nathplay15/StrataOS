@@ -250,6 +250,17 @@ Un administrateur choisit les dossiers de photos (Photos → Dossiers). La chron
 - **Administrateurs** (bouton engrenage de la page Notes) : désactiver l'application (elle quitte les menus de tous, les notes sont gardées), l'espace pour les notes de chaque compte (1 Go par défaut, pièces jointes et versions comprises), la plus grande pièce jointe (25 Mo) et le nombre de versions gardées.
 - **Sauvegarde** : les notes sont gardées sur le disque système du NAS (dans son dossier de données). La **sauvegarde de la configuration** les inclut quand elle est faite avec les secrets (chiffrées avec sa phrase de passe : les notes sont privées, mais qui a le fichier et sa phrase de passe peut les lire), sans les pièces jointes ni les anciennes versions ; l'importer ajoute les notes qui manquent et n'en écrase jamais. Supprimer un compte supprime ses notes.
 
+### Listes et tâches de la maison
+
+**Listes** (dans le menu, et en app sur le bureau) garde les listes de courses et les tâches de la maison de la famille. Chaque compte peut faire ses listes ; rien à installer.
+
+- **Liste de courses** : tapez un article et, si vous voulez, une quantité (« 2 », « 500 g »), puis *Ajouter*. Au magasin, touchez une ligne pour la cocher : tous ceux qui ont la liste le voient aussitôt, sur leur téléphone ou leur ordinateur. Les articles déjà achetés reviennent en boutons au-dessus de la barre d'ajout, pour les rajouter d'un geste. *Retirer les articles cochés* vide le panier. Sur un téléphone, la barre d'ajout reste en bas de l'écran, sous le pouce ; installez l'application web (voir plus haut) pour l'ouvrir comme une app.
+- **Tâches de la maison** : donnez à une tâche un jour, une heure si vous voulez, une personne qui s'en charge et une répétition, par exemple « sortir les poubelles » chaque mardi. Une fois faite, elle passe toute seule à sa date suivante (« fait la dernière fois par… » dit qui l'a faite). **À faire aujourd'hui** montre vos tâches du jour et celles en retard.
+- **Rappels** : une tâche avec *Envoyer un rappel* envoie une notification le jour prévu, à son heure (ou à 8 h sans heure), à la personne qui s'en charge, ou à tous ceux qui ont la liste. Elle arrive sur les navigateurs et téléphones où les notifications sont activées (la cloche d'une liste de tâches a le bouton pour les activer dans ce navigateur).
+- **Partage** : une liste est d'abord privée : personne d'autre ne la voit, administrateurs compris. Son propriétaire la partage avec certaines personnes, avec un groupe dont il est membre, ou avec tous les comptes du NAS ; ces personnes ajoutent, modifient et cochent. Seul le propriétaire renomme, partage ou supprime une liste.
+- **Sur la télé** : le propriétaire peut afficher une liste, en lecture seule, sur la télé branchée au NAS (*Renommer* → *Afficher sur la télé*) : toute personne devant la télé voit ce qu'il reste à acheter ou à faire.
+- Un administrateur peut désactiver l'app (Listes → Réglages) : elle disparaît des menus des utilisateurs et rien n'est supprimé. Les listes sont conservées sur le disque système du NAS (`/var/lib/strata/lists`, lisible par root seulement) et font partie de la sauvegarde système ; 200 listes au plus par compte et 1 000 lignes par liste.
+
 ## 8. Médias : TV et enceintes
 
 La page **Médias** amène vos vidéos, votre musique et vos photos sur les écrans et les enceintes de la maison.
