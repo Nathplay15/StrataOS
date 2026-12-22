@@ -26,6 +26,7 @@ import (
 
 	"strataos/internal/docker"
 	"strataos/internal/jobs"
+	"strataos/internal/pass"
 	"strataos/internal/store"
 )
 
@@ -154,6 +155,12 @@ func (s *Server) checkContainer(ctx context.Context, id string, digests map[stri
 		return containerUpdate{ID: id, Status: updError, Error: err.Error()}
 	}
 	cu := containerUpdate{ID: str(ctr, "Id"), Name: strings.TrimPrefix(str(ctr, "Name"), "/"), Image: str(ctr, "Config", "Image"), Stack: managedStack(ctr)}
+	// The password vault's image is pinned by StrataOS: an update is a
+	// newer pin, not a newer image in the registry.
+	if status, remote, ok := passPinned(cu.Stack, cu.Image); ok {
+		cu.Status, cu.Remote = status, remote
+		return cu
+	}
 	ref, err := docker.ParseRef(cu.Image)
 	if err != nil || ref.Digest != "" {
 		cu.Status = updUnsupported
@@ -536,6 +543,11 @@ func (s *Server) updateStack(ctx context.Context, stack string, j *jobs.Job) err
 	// stands: same revalidation as a generic start, before pulling.
 	if err := s.revalidateCommunityStack(ctx, stack); err != nil {
 		return err
+	}
+	if stack == pass.Stack {
+		if handled, err := s.passUpdate(ctx, j); handled {
+			return err
+		}
 	}
 	ids, before, err := s.stackContainers(ctx, stack)
 	if err != nil {
