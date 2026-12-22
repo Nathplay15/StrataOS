@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 // i18n.ts reads the browser at import time: English here.
-vi.mock("../../lib/i18n", () => ({ tr: (s: string, ...a: unknown[]) => s.replace(/\{(\d+)\}/g, (_, i) => String(a[Number(i)])), srv: (s: string) => s, lang: "en", locale: "en-GB", english: (s: string) => s, trn: (n: number, a: string) => a }));
+vi.mock("../../lib/i18n", () => ({ tr: (s: string, ...a: unknown[]) => s.replace(/\{(\d+)\}/g, (_, i) => String(a[Number(i)])), srv: (s: string) => s, lang: "en", locale: "en-GB", english: (s: string) => s, trn: (_n: number, a: string) => a }));
 
 const { ESSENTIALS, SHELVES, kindLabel, kindMatches, proprietary, shelfOf } = await import("./appKinds");
 const { STRATA_APPS } = await import("../../lib/strataApps");
