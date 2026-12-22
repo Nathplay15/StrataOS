@@ -293,7 +293,11 @@ func (s *Server) listsRoutes() {
 			return nil, nil
 		})
 		if err == nil {
-			s.audit(r, "lists", fmt.Sprintf("Lists app enabled: %v", req.Enabled))
+			msg := "Lists app turned off"
+			if req.Enabled {
+				msg = "Lists app turned on"
+			}
+			s.audit(r, "lists", msg)
 		}
 		return map[string]any{"enabled": req.Enabled}, err
 	})
