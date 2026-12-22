@@ -5,7 +5,7 @@ package docker
 // folder, ports that no other catalog app uses.
 func init() {
 	Catalog = append(Catalog,
-		App{ID: "emby", Name: "Emby", Category: "Media", Description: "Media server for movies, series, music and live TV, with apps for every device.", Icon: icon("emby"), WebPort: "WEB_PORT",
+		App{ID: "emby", Name: "Emby", Category: "Media", Description: "Media server for movies, series, music and live TV, with apps for every device.", License: "proprietary", Icon: icon("emby"), WebPort: "WEB_PORT",
 			Vars: []AppVar{port("WEB_PORT", "8097"), path("CONFIG_DIR", "Config folder", "/srv/strata/apps/emby/config"), path("MEDIA_DIR", "Media folder", "/srv/strata/media")},
 			Compose: `services:
   emby:
@@ -102,7 +102,7 @@ func init() {
     environment:
       - CRON_MIN=3,33
 ` + tz},
-		App{ID: "wallabag", Name: "Wallabag", Category: "Productivity", Description: "Save web articles to read them later, without distractions (first sign-in: wallabag / wallabag, to change).", Icon: icon("wallabag"), WebPort: "WEB_PORT",
+		App{ID: "wallabag", Name: "Wallabag", Category: "Productivity", Description: "Save web articles to read them later, without distractions.", Before: "First sign-in: wallabag / wallabag. Change this password right after.", Icon: icon("wallabag"), WebPort: "WEB_PORT",
 			Vars: []AppVar{port("WEB_PORT", "8092"), path("DATA_DIR", "Data folder", "/srv/strata/apps/wallabag"), {Key: "PUBLIC_URL", Label: "Address of the app as typed in the browser", Default: "http://localhost:8092", Type: "text"}},
 			Compose: `services:
   wallabag:

@@ -130,6 +130,14 @@ Menu du compte → **Apparence** → **Changer de style** : **Bureau** (des fen�
 
 Aide → **Vous venez de Synology, QNAP, UGREEN ou TerraMaster** donne, pour chaque marque, le nom que vous connaissez et où est la même chose ici, avec un lien. Vous pouvez aussi taper le nom dans la recherche (Ctrl+K) : « Hyper Backup » ouvre Sauvegarde, « QuickConnect » l'Accès à distance, « TNAS.online » aussi.
 
+### Le menu est court : où sont l'analyseur d'espace, le Moniteur, les réglages réseau ?
+
+En mode simple, le menu a six rubriques. Stockage, Réseau, Sécurité, Mises à jour et Matériel sont dans **Réglages** ; l'analyseur d'espace et les doublons sont des onglets de **Stockage**, Migration un onglet de **Sauvegarde**, le Moniteur un onglet de **Matériel**. La recherche (Ctrl K) trouve chaque page et dit où elle se trouve.
+
+### Une app du Centre d'applications est-elle faite par StrataOS ? Est-elle open source ?
+
+Chaque carte dit d'où vient l'app : **Intégrée à StrataOS** (une partie du NAS), **Paquet** (un paquet Debian sur le système) ou **Docker** (un conteneur). Ses détails (clic sur son nom) expliquent ce que cela change pour les mises à jour et l'isolation, et donnent sa licence ; les apps à code fermé comme Plex et Emby portent un badge **Propriétaire**.
+
 ### Puis-je mettre les disques de mon ancien NAS dans celui-ci ?
 
 Pas pour les lire tels quels : chaque marque organise ses disques à sa façon. Copiez par le réseau (Migration, ci-dessus) ou via un disque USB, puis réutilisez les anciens disques ici une fois la copie vérifiée — ils seront effacés quand vous créerez un stockage dessus.

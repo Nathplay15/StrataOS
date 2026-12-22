@@ -39,17 +39,20 @@ type Catalog struct {
 
 // App is a community app: metadata, variables and a compose template.
 type App struct {
-	ID          string          `json:"id"`
-	Name        string          `json:"name"`
-	Version     string          `json:"version"`
-	Maintainer  string          `json:"maintainer"`
-	Description string          `json:"description,omitempty"`
-	Category    string          `json:"category,omitempty"`
-	Icon        string          `json:"icon,omitempty"`
-	Homepage    string          `json:"homepage,omitempty"`
-	WebPort     string          `json:"webPort,omitempty"` // key of the variable holding the web port
-	Vars        []docker.AppVar `json:"vars,omitempty"`
-	Compose     string          `json:"compose"`
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Version     string `json:"version"`
+	Maintainer  string `json:"maintainer"`
+	Description string `json:"description,omitempty"`
+	Category    string `json:"category,omitempty"`
+	Icon        string `json:"icon,omitempty"`
+	Homepage    string `json:"homepage,omitempty"`
+	// License: an SPDX identifier ("GPL-3.0-only") or "proprietary" (closed
+	// source); shown on the card. "" when the catalog does not say.
+	License string          `json:"license,omitempty"`
+	WebPort string          `json:"webPort,omitempty"` // key of the variable holding the web port
+	Vars    []docker.AppVar `json:"vars,omitempty"`
+	Compose string          `json:"compose"`
 }
 
 // Invalid is an app of a catalog left out, and why.
@@ -62,6 +65,9 @@ var (
 	appIDRe   = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,39}$`)
 	versionRe = regexp.MustCompile(`^[0-9A-Za-z][0-9A-Za-z.+_-]{0,31}$`)
 	envKeyRe  = regexp.MustCompile(`^[A-Z_][A-Z0-9_]{0,63}$`)
+	// licenseRe: an SPDX expression in short ("MIT", "AGPL-3.0-or-later",
+	// "Apache-2.0 OR MIT") or "proprietary".
+	licenseRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9.+ ()-]{0,63}$`)
 )
 
 func oneLine(s string, maxLen int, what string, required bool) error {
@@ -175,6 +181,9 @@ func (a *App) Validate() error {
 	if a.Homepage != "" && !validWebURL(a.Homepage) {
 		return fmt.Errorf("the homepage must be an http(s) address")
 	}
+	if a.License != "" && !licenseRe.MatchString(a.License) {
+		return fmt.Errorf("bad license (an SPDX identifier or \"proprietary\")")
+	}
 	if len(a.Vars) > 30 {
 		return fmt.Errorf("too many variables (30 at most)")
 	}
@@ -247,5 +256,5 @@ func (c *Catalog) Find(id string) *App {
 
 // DockerApp is the app in the form the built-in catalog uses (RenderEnv).
 func (a *App) DockerApp() *docker.App {
-	return &docker.App{ID: a.ID, Name: a.Name, Category: a.Category, Description: a.Description, Icon: a.Icon, WebPort: a.WebPort, Vars: a.Vars, Compose: a.Compose}
+	return &docker.App{ID: a.ID, Name: a.Name, Category: a.Category, Description: a.Description, Icon: a.Icon, License: a.License, WebPort: a.WebPort, Vars: a.Vars, Compose: a.Compose}
 }

@@ -11,7 +11,8 @@ import { rank, type Searchable } from "../lib/searchRank";
 import { openAccountDialog, postIntent, revealElement, type AccountDialog } from "../lib/intent";
 import { AppIcon, appForPath, appsFor, hiddenBySimpleMode } from "../desktop/apps";
 import { otherNames } from "../lib/otherNas";
-import { useUILevel } from "../lib/uilevel";
+import { simpleMode, useUILevel } from "../lib/uilevel";
+import { crumb } from "../lib/simpleMenu";
 
 // Global search (top bar, Ctrl+K / ⌘K, "/"): pages and settings are matched
 // in the browser; shared folders, files, machines, containers and users come
@@ -175,11 +176,14 @@ function SearchPalette({ me, openPage, onClose, desktop }: { me: Me; openPage: (
   // Static items: apps, Control Panel sections, settings, personal settings.
   const statics = useMemo(() => {
     const out: (Hit & { group: Group })[] = [];
+    // Simple mode: each page says where it is in the six places of the menu.
+    const simple = simpleMode(ui);
+    const where = (path: string, fallback?: string) => (simple && crumb(path)) || fallback;
     for (const a of appsFor(ui, admin)) {
       const path = a.path ?? a.sections?.[0]?.path ?? "/";
-      out.push({ group: "apps", key: "app-" + a.id, labels: both(a.title), keywords: words(a.id), icon: <AppIcon app={a} size={26} />, run: done(() => openPage(path)) });
+      out.push({ group: "apps", key: "app-" + a.id, labels: both(a.title), keywords: words(a.id), sub: a.path ? where(a.path) : undefined, icon: <AppIcon app={a} size={26} />, run: done(() => openPage(path)) });
       for (const s of a.sections ?? []) {
-        out.push({ group: "apps", key: "sec-" + s.id, labels: both(s.label), keywords: words(s.id), sub: a.title, icon: <AppIcon app={a} size={26} />, run: done(() => openPage(s.path)) });
+        out.push({ group: "apps", key: "sec-" + s.id, labels: both(s.label), keywords: words(s.id), sub: where(s.path, a.title), icon: <AppIcon app={a} size={26} />, run: done(() => openPage(s.path)) });
       }
     }
     // The names of other NAS systems ("Hyper Backup") and plain questions
@@ -200,7 +204,7 @@ function SearchPalette({ me, openPage, onClose, desktop }: { me: Me; openPage: (
       });
     });
     const setting = (id: string, label: string, kw: string, icon: ReactNode = <Settings size={18} />) => {
-      if (admin) out.push({ group: "settings", key: id, labels: both(label), keywords: [...kw.split(" "), ...english(kw).split(" ")], sub: tr("Control Panel → Settings"), icon, run: done(() => { openPage("/system/settings"); revealElement(id); }) });
+      if (admin) out.push({ group: "settings", key: id, labels: both(label), keywords: [...kw.split(" "), ...english(kw).split(" ")], sub: where("/system/settings", tr("Control Panel → Settings")), icon, run: done(() => { openPage("/system/settings"); revealElement(id); }) });
     };
     setting("settings-advanced-features", tr("Show advanced features"), tr("simple mode advanced expert interface getting started"));
     setting("settings-email", tr("Alerts by e-mail"), tr("email smtp gmail mail alerts"));

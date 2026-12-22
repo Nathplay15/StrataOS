@@ -69,9 +69,9 @@ export function AdvancedFeaturesCard({ me }: { me: Me }) {
     <Card id="settings-advanced-features" title={<span className="flex items-center gap-2"><SlidersHorizontal size={16} /> {" "}{tr("Interface")}</span>}>
       <Switch checked={ui.level === "advanced"} disabled={busy} onChange={(v) => toggle(v)} label={tr("Show advanced features")}
         hint={tr("Off, the menus keep to the essentials: files, photos, films, backups, shared folders and users. Docker, virtual machines, RAID, ZFS and the other expert tools stay hidden until you use them. Applies to everyone on this NAS.")} />
-      {start.data && !start.data.show && (
+      {start.data && !start.data.show && !start.data.done && (
         <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-line pt-4 text-[13px]">
-          <span className="min-w-0 flex-1 text-muted">{tr("The getting-started list (storage, shared folder, users, backup, alerts) is hidden.")}</span>
+          <span className="min-w-0 flex-1 text-muted">{tr("The getting-started list (storage, shared folder, users, backup, alerts, phone app, USB disk, access from outside) is hidden.")}</span>
           <Button size="sm" onClick={showStart}>{tr("Show it again")}</Button>
         </div>
       )}

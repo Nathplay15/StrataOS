@@ -18,6 +18,9 @@ type UIState struct {
 	// first-run wizard until an administrator hides it ("hidden"); "": never
 	// shown (a NAS set up before it existed).
 	Start string `json:"start,omitempty"`
+	// StartSkipped: the optional steps of that list an administrator said
+	// are not for this home ("phoneApp", "usbCopy", "remoteAccess"…).
+	StartSkipped []string `json:"startSkipped,omitempty"`
 }
 
 // Advanced reports whether every feature is shown.

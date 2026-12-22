@@ -12,7 +12,7 @@ import (
 func CatalogTexts() []string {
 	set := map[string]bool{}
 	for _, a := range Catalog {
-		set[a.Category], set[a.Description] = true, true
+		set[a.Category], set[a.Description], set[a.Before] = true, true, true
 		for _, v := range a.Vars {
 			set[v.Label] = true
 		}

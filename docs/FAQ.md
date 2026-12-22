@@ -130,6 +130,14 @@ Account menu → **Appearance** → **Change style**: **Desktop** (windows side 
 
 Help → **Coming from Synology, QNAP, UGREEN or TerraMaster** gives, for each brand, the name you know and where the same thing is here, with a link. You can also type the name in the search (Ctrl+K): "Hyper Backup" opens Backup, "QuickConnect" Remote access, and so does "TNAS.online".
 
+### The menu is short: where are the space analyzer, the Monitor, the network settings?
+
+In simple mode the menu has six places. Storage, Network, Security, Updates and Hardware are inside **NAS settings**; the space analyzer and the duplicates are tabs of **Storage**, Migration a tab of **Backup**, the Monitor a tab of **Hardware**. The search (Ctrl K) finds every page and says where it is.
+
+### Is an App Center app made by StrataOS? Is it open source?
+
+Each card says where the app comes from: **Built into StrataOS** (part of the NAS), **Package** (a Debian package on the system) or **Docker** (a container). Its details (click its name) explain what that means for updates and isolation, and give its license; closed-source apps such as Plex and Emby carry a **Proprietary** badge.
+
 ### Can I put the disks of my old NAS into this one?
 
 Not to read them as they are: each brand lays its disks out its own way. Copy over the network (Migration, above) or through a USB disk, then reuse the old disks here once the copy is checked — they will be erased when you create storage on them.

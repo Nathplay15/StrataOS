@@ -14,7 +14,7 @@ import { ADMIN_WIDGETS, WIDGET_IDS, dropWidget, moveWidget, shownWidgets, toggle
 import { fetchStats } from "../lib/stats";
 import { shown, useUILevel } from "../lib/uilevel";
 import { useStartSteps } from "../components/GettingStarted";
-import { revealElement } from "../lib/intent";
+import { openAccountDialog, revealElement } from "../lib/intent";
 import { itemText, summary, SummaryIcon } from "../components/StatusBanner";
 
 // Side panel of the desktop mode: widgets chosen and ordered by each user
@@ -113,12 +113,12 @@ function WidgetBody({ id, me, ov, live }: { id: WidgetId; me: Me; ov?: Overview;
       if (!start) return null;
       return (
         <Frame title={WIDGET_LABELS.start} onClick={() => wm.open("overview")}>
-          <div className="mb-2 text-[12.5px] text-dk-fg/70">{start.done ? tr("Every step is done. You can hide this list.") : tr("{0} of {1} steps done", start.count, start.steps.length)}</div>
+          <div className="mb-2 text-[12.5px] text-dk-fg/70">{start.done ? tr("Every step is done. You can hide this list.") : tr("{0} of {1} steps done", start.count, start.total)}</div>
           <ul className="space-y-1.5 text-[12.5px]">
             {start.steps.map((s) => (
               <li key={s.id}>
                 <button type="button" className={cx("flex w-full items-center gap-2 rounded text-left outline-none hover:underline focus-visible:ring-2 focus-visible:ring-accent", s.ok && "text-dk-fg/60")}
-                  onClick={(e) => { e.stopPropagation(); if (s.id === "storage" || !wm.openPath(s.to)) wm.open("overview"); else if (s.hash) revealElement(s.hash); }}>
+                  onClick={(e) => { e.stopPropagation(); if (s.dialog === "devices") openAccountDialog("devices"); else if (s.id === "storage" || !s.to || !wm.openPath(s.to)) wm.open("overview"); else if (s.hash) revealElement(s.hash); }}>
                   {s.ok ? <CheckCircle2 size={15} className="shrink-0 text-ok" /> : <Circle size={15} className="shrink-0 text-dk-fg/50" />}
                   <span className="truncate">{s.title}</span>
                   {s.ok && <span className="sr-only">{tr("(done)")}</span>}

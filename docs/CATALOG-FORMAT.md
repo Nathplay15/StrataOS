@@ -83,6 +83,7 @@ Unknown fields are refused (a typo is an error, not a silently ignored setting).
 | `maintainer` | required | Who maintains this app (100 characters). |
 | `description`, `category` | optional | Up to 500 and 32 characters. |
 | `icon`, `homepage` | optional | http(s) addresses. |
+| `license` | optional | The app's license: an SPDX identifier (`MIT`, `GPL-3.0-only`, `Apache-2.0 OR MIT`; letters, digits, `.`, `+`, `-`, spaces and parentheses, 64 characters at most) or `proprietary` for closed-source software. The App Center marks proprietary apps with a **Proprietary** badge and shows the license in the app's details. Added in StrataOS 0.19.1; an older NAS refuses an app with this field (unknown fields are refused), so leave it out if your catalog must also serve older versions. |
 | `webPort` | optional | Key of a `port` variable: the port the **Open** button uses. |
 | `vars` | optional | Up to 30 settings asked at install, written to the stack's `.env`. |
 | `compose` | required | The Compose file (YAML, 64 KiB at most), with `${KEY}` references to the variables. |

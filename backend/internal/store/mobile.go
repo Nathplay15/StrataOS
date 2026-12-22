@@ -26,6 +26,15 @@ type MobileDevice struct {
 	PushP256DH string `json:"pushP256dh,omitempty"`
 	PushAuth   string `json:"pushAuth,omitempty"`
 	PushError  string `json:"pushError,omitempty"` // last delivery failure
+	// UploadedAt: the app last sent a photo or a file to the NAS (its
+	// photo backup works), updated at most once an hour.
+	UploadedAt time.Time `json:"uploadedAt,omitzero"`
+}
+
+// Phone: a phone with the app (not the sync app of a computer, nor the web
+// app of a browser).
+func (d MobileDevice) Phone() bool {
+	return (d.Kind == "" || d.Kind == "android") && !d.Browser
 }
 
 // Mobile holds the server side of the mobile app.

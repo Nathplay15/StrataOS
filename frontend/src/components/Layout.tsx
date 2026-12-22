@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Activity, AppWindow, BatteryCharging, Bot, CalendarClock, DatabaseBackup, LayoutGrid, Boxes, ChevronDown, Container, Cpu, Database, FileText, FolderOpen, HardDrive, HardDriveUpload, Layers, LayoutDashboard, ListChecks, History, LogOut, Menu, Moon, Network, Package, Power, RefreshCcw, ScrollText, Server, Settings, Share2, ShieldCheck, SquareTerminal, Sun, Users, User, X, Loader2, CheckCircle2, XCircle, CircleStop, KeyRound, Monitor, CloudCog, FolderInput, FolderTree, BookUser, ServerCog, Waypoints, Images, Link2, Leaf, ShieldBan, LifeBuoy, PieChart, Copy, Fan, FingerprintPattern, Clapperboard, Cctv, Smartphone, TabletSmartphone, Palette, Film, Workflow, TrendingUp, KeySquare, Download,
+  LayoutGrid, ChevronDown, Database, FolderOpen, LayoutDashboard, ListChecks, History, LogOut, Menu, Moon, Power, RefreshCcw, Settings, ShieldCheck, Sun, User, X, Loader2, CheckCircle2, XCircle, CircleStop, KeyRound, Images, FingerprintPattern, Smartphone, TabletSmartphone, Palette, KeySquare,
 } from "lucide-react";
 import logo from "../logo.svg";
 import { setUIMode } from "../desktop/mode";
@@ -29,85 +29,60 @@ import { GlobalSearch } from "./GlobalSearch";
 import { AppearanceModal } from "./Appearance";
 import { useAccountDialog } from "../lib/intent";
 import { useAccent } from "../lib/appearance";
-import { assistantShown, shown, useUILevel, type Leveled } from "../lib/uilevel";
+import { assistantShown, shown, simpleMode, useUILevel } from "../lib/uilevel";
+import { placeOf, visibleMenu, type MenuSection } from "../lib/simpleMenu";
 import { AdvancedBanner, AdvancedSwitchItem } from "./AdvancedFeatures";
 import { InstallBanner } from "./InstallBanner";
+import { nav, type NavItem } from "./navItems";
 
-type NavItem = Leveled & { to: string; label: string; icon: ReactNode; admin?: boolean };
+const navItem = (path: string) => nav.flatMap((g) => g.items).find((i) => i.to === path);
 
-const nav: { title: string; items: NavItem[] }[] = [
-  { title: "", items: [{ to: "/", label: tr("Overview"), icon: <LayoutDashboard size={17} /> }, { to: "/assistant", label: tr("Assistant"), icon: <Bot size={17} /> }, { to: "/help", label: tr("Help"), icon: <LifeBuoy size={17} /> }] },
-  {
-    title: tr("Storage"),
-    items: [
-      { to: "/storage/disks", label: tr("Disks"), icon: <HardDrive size={17} />, admin: true },
-      { to: "/storage/raid", label: "RAID", icon: <Layers size={17} />, admin: true, level: "advanced", feature: "raid" },
-      { to: "/storage/volumes", label: tr("Volumes"), icon: <Database size={17} />, admin: true },
-      { to: "/storage/zfs", label: "ZFS", icon: <Boxes size={17} />, admin: true, level: "advanced", feature: "zfs" },
-      { to: "/storage/lvm", label: "LVM", icon: <Server size={17} />, admin: true, level: "advanced", feature: "lvm" },
-      { to: "/storage/iscsi", label: "iSCSI", icon: <HardDriveUpload size={17} />, admin: true, level: "advanced", feature: "iscsi" },
-      { to: "/storage/ceph", label: "Ceph", icon: <Network size={17} />, admin: true, level: "advanced", feature: "ceph" },
-      { to: "/storage/analyzer", label: tr("Space analyzer"), icon: <PieChart size={17} />, admin: true },
-      { to: "/storage/duplicates", label: tr("Duplicates"), icon: <Copy size={17} />, admin: true },
-      { to: "/storage/trends", label: tr("Trends"), icon: <TrendingUp size={17} />, admin: true, level: "advanced", feature: "trends" },
-      { to: "/storage/media", label: tr("Video compression"), icon: <Film size={17} />, admin: true, level: "advanced", feature: "videocompression" },
-      { to: "/backup", label: tr("Backup"), icon: <DatabaseBackup size={17} />, admin: true },
-      { to: "/cloudsync", label: tr("Cloud sync"), icon: <CloudCog size={17} />, admin: true, level: "advanced", feature: "cloudsync" },
-      { to: "/migration", label: tr("Migration"), icon: <FolderInput size={17} />, admin: true },
-    ],
-  },
-  {
-    title: tr("Sharing"),
-    items: [
-      { to: "/files", label: tr("Files"), icon: <FolderOpen size={17} /> },
-      { to: "/photos", label: tr("Photos"), icon: <Images size={17} /> },
-      { to: "/media", label: tr("Media"), icon: <Clapperboard size={17} /> },
-      { to: "/links", label: tr("Shared links"), icon: <Link2 size={17} /> },
-      { to: "/downloads", label: tr("Downloads"), icon: <Download size={17} /> },
-      { to: "/vpn", label: tr("My VPN devices"), icon: <Smartphone size={17} /> },
-      { to: "/activity", label: tr("My activity"), icon: <ScrollText size={17} /> },
-      { to: "/shares", label: tr("Shared folders"), icon: <Share2 size={17} />, admin: true },
-      { to: "/users", label: tr("Users"), icon: <Users size={17} />, admin: true },
-      { to: "/system/fileservices", label: tr("File services"), icon: <FolderTree size={17} />, admin: true, level: "advanced", feature: "fileservices" },
-      { to: "/system/directory", label: tr("Domain / LDAP"), icon: <BookUser size={17} />, admin: true, level: "advanced", feature: "directory" },
-      { to: "/system/antivirus", label: tr("Antivirus"), icon: <ShieldCheck size={17} />, admin: true, level: "advanced", feature: "antivirus" },
-      { to: "/system/guard", label: tr("Address blocking"), icon: <ShieldBan size={17} />, admin: true, level: "advanced", feature: "guard" },
-      { to: "/system/security", label: tr("Security advisor"), icon: <ShieldCheck size={17} />, admin: true },
-    ],
-  },
-  {
-    title: tr("Applications"),
-    items: [
-      { to: "/apps", label: tr("App Center"), icon: <AppWindow size={17} />, admin: true },
-      { to: "/docker/containers", label: tr("Containers"), icon: <Container size={17} />, admin: true, level: "advanced", feature: "docker" },
-      { to: "/docker/stacks", label: tr("Compose stacks"), icon: <Package size={17} />, admin: true, level: "advanced", feature: "docker" },
-      { to: "/docker/images", label: tr("Images & networks"), icon: <Layers size={17} />, admin: true, level: "advanced", feature: "docker" },
-      { to: "/vms", label: tr("Virtual machines"), icon: <Monitor size={17} />, admin: true, level: "advanced", feature: "vms" },
-      { to: "/surveillance", label: tr("Surveillance"), icon: <Cctv size={17} />, admin: true, level: "advanced", feature: "surveillance" },
-    ],
-  },
-  {
-    title: tr("System"),
-    items: [
-      { to: "/system/monitor", label: tr("Monitor"), icon: <Activity size={17} />, admin: true },
-      { to: "/fleet", label: tr("Multi-NAS Console"), icon: <Network size={17} />, admin: true, level: "advanced", feature: "fleet" },
-      { to: "/system/schedules", label: tr("Scheduled tasks"), icon: <CalendarClock size={17} />, admin: true, level: "advanced", feature: "schedules" },
-      { to: "/system/routines", label: tr("Routines"), icon: <Workflow size={17} />, admin: true, level: "advanced", feature: "routines" },
-      { to: "/system/services", label: tr("Services"), icon: <Cpu size={17} />, admin: true, level: "advanced", feature: "services" },
-      { to: "/system/network", label: tr("Network"), icon: <Network size={17} />, admin: true },
-      { to: "/system/remote", label: tr("Remote access"), icon: <Waypoints size={17} />, admin: true },
-      { to: "/system/sso", label: tr("Single sign-on"), icon: <KeySquare size={17} />, admin: true, level: "advanced", feature: "sso" },
-      { to: "/system/ha", label: tr("High availability"), icon: <ServerCog size={17} />, admin: true, level: "advanced", feature: "ha" },
-      { to: "/system/ups", label: tr("UPS"), icon: <BatteryCharging size={17} />, admin: true, level: "advanced", feature: "ups" },
-      { to: "/system/energy", label: tr("Power"), icon: <Leaf size={17} />, admin: true, level: "advanced", feature: "energy" },
-      { to: "/system/hardware", label: tr("Hardware"), icon: <Fan size={17} />, admin: true, level: "advanced", feature: "hardware" },
-      { to: "/system/updates", label: tr("Updates"), icon: <RefreshCcw size={17} />, admin: true },
-      { to: "/system/logs", label: tr("Logs"), icon: <FileText size={17} />, admin: true, level: "advanced", feature: "logs" },
-      { to: "/system/terminal", label: tr("Terminal"), icon: <SquareTerminal size={17} />, admin: true, level: "advanced", feature: "terminal" },
-      { to: "/system/settings", label: tr("Settings"), icon: <Settings size={17} />, admin: true },
-    ],
-  },
-];
+const navLink = ({ isActive }: { isActive: boolean }) => cx("flex items-center gap-3 rounded-lg px-3 py-2 text-[13.5px] transition", isActive ? "bg-accent-soft text-accent font-medium" : "text-muted hover:bg-panel-2 hover:text-fg");
+
+/** Simple mode: the six places; the current one shows its entries. */
+function SimpleNav({ menu, current, currentGroup }: { menu: MenuSection[]; current?: string; currentGroup?: string }) {
+  return (
+    <div className="flex-1 space-y-0.5 overflow-y-auto px-3 pb-6" data-simple-menu>
+      {menu.map((s) => {
+        const open = s.id === current;
+        const Icon = s.icon;
+        return (
+          <div key={s.id}>
+            <NavLink to={s.groups[0].paths[0]} end className={() => navLink({ isActive: open && s.groups.length === 1 })}>
+              <Icon size={17} />
+              <span className={cx(open && "font-medium text-fg")}>{s.label}</span>
+            </NavLink>
+            {open && s.groups.length > 1 && (
+              <div className="mb-1 ml-[18px] space-y-0.5 border-l border-line pl-2">
+                {s.groups.map((g) => (
+                  <NavLink key={g.id} to={g.paths[0]} end className={() => cx("block rounded-lg px-3 py-1.5 text-[13px] transition", g.id === currentGroup ? "bg-accent-soft text-accent font-medium" : "text-muted hover:bg-panel-2 hover:text-fg")}>
+                    {g.label}
+                  </NavLink>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Simple mode: the pages of one menu entry, as tabs on top of the page. */
+function PageTabs({ paths }: { paths: string[] }) {
+  return (
+    <nav aria-label={tr("Pages of this section")} className="-mx-1 mb-5 flex gap-1 overflow-x-auto border-b border-line px-1">
+      {paths.map((p) => {
+        const i = navItem(p);
+        return i && (
+          <NavLink key={p} to={p} end className={({ isActive }) => cx("flex shrink-0 items-center gap-2 border-b-2 px-3 py-2 text-[13px] transition", isActive ? "border-accent text-accent font-medium" : "border-transparent text-muted hover:text-fg")}>
+            {i.label}
+          </NavLink>
+        );
+      })}
+    </nav>
+  );
+}
 
 export function useTheme() {
   const [theme, setTheme] = useState<string>(() => {
@@ -296,6 +271,12 @@ export function Layout({ me }: { me: Me }) {
     if (ok) await api.post(`/api/system/power/${action}`);
   };
 
+  // Shown to this user at this level (rights, simple mode, the Assistant once set up).
+  const visible = (i: NavItem) => (!i.admin || me.role === "admin") && shown(ui, i) && (i.to !== "/assistant" || assistantShown(ui, me.role === "admin"));
+  const simple = simpleMode(ui);
+  const menu = simple ? visibleMenu((p) => { const i = navItem(p); return !!i && visible(i); }) : [];
+  const place = simple ? placeOf(menu, loc.pathname) : undefined;
+
   const sidebar = (
     <nav className="flex h-full flex-col">
       <div className="flex items-center gap-2.5 px-5 py-5">
@@ -305,16 +286,16 @@ export function Layout({ me }: { me: Me }) {
           <div className="text-[11px] text-muted">{info?.hostname ?? "NAS"}</div>
         </div>
       </div>
-      <div className="flex-1 space-y-5 overflow-y-auto px-3 pb-6">
+      {simple ? <SimpleNav menu={menu} current={place?.section.id} currentGroup={place?.group.id} /> : <div className="flex-1 space-y-5 overflow-y-auto px-3 pb-6">
         {nav.map((g) => {
-          const items = g.items.filter((i) => (!i.admin || me.role === "admin") && shown(ui, i) && (i.to !== "/assistant" || assistantShown(ui, me.role === "admin")));
+          const items = g.items.filter(visible);
           if (!items.length) return null;
           return (
             <div key={g.title}>
               {g.title && <div className="mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-wider text-muted/80">{g.title}</div>}
               <div className="space-y-0.5">
                 {items.map((i) => (
-                  <NavLink key={i.to} to={i.to} end={i.to === "/"} className={({ isActive }) => cx("flex items-center gap-3 rounded-lg px-3 py-2 text-[13.5px] transition", isActive ? "bg-accent-soft text-accent font-medium" : "text-muted hover:bg-panel-2 hover:text-fg")}>
+                  <NavLink key={i.to} to={i.to} end={i.to === "/"} className={navLink}>
                     {i.icon}
                     {i.label}
                   </NavLink>
@@ -323,7 +304,7 @@ export function Layout({ me }: { me: Me }) {
             </div>
           );
         })}
-      </div>
+      </div>}
       <div className="border-t border-line px-5 py-3 text-[11px] text-muted">StrataOS {info?.version}</div>
     </nav>
   );
@@ -389,6 +370,7 @@ export function Layout({ me }: { me: Me }) {
         <main className="flex-1 overflow-y-auto">
           <div className="mx-auto max-w-[1400px] px-4 py-6 sm:px-6 lg:px-8">
             <InstallBanner />
+            {place && place.group.paths.length > 1 && <PageTabs paths={place.group.paths} />}
             <div key={loc.pathname} className="shell-page">{hiddenPage && <AdvancedBanner me={me} />}<PageBoundary><Outlet /></PageBoundary></div>
             <div className="shell-tab-space lg:hidden" aria-hidden />
           </div>
