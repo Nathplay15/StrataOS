@@ -29,7 +29,7 @@ import { GlobalSearch } from "./GlobalSearch";
 import { AppearanceModal } from "./Appearance";
 import { useAccountDialog } from "../lib/intent";
 import { useAccent } from "../lib/appearance";
-import { assistantShown, shown, simpleMode, useUILevel } from "../lib/uilevel";
+import { appOff, assistantShown, shown, simpleMode, useUILevel } from "../lib/uilevel";
 import { placeOf, visibleMenu, type MenuSection } from "../lib/simpleMenu";
 import { AdvancedBanner, AdvancedSwitchItem } from "./AdvancedFeatures";
 import { InstallBanner } from "./InstallBanner";
@@ -272,7 +272,7 @@ export function Layout({ me }: { me: Me }) {
   };
 
   // Shown to this user at this level (rights, simple mode, the Assistant once set up).
-  const visible = (i: NavItem) => (!i.admin || me.role === "admin") && shown(ui, i) && (i.to !== "/assistant" || assistantShown(ui, me.role === "admin"));
+  const visible = (i: NavItem) => (!i.admin || me.role === "admin") && shown(ui, i) && !appOff(ui, i.app, me.role === "admin") && (i.to !== "/assistant" || assistantShown(ui, me.role === "admin"));
   const simple = simpleMode(ui);
   const menu = simple ? visibleMenu((p) => { const i = navItem(p); return !!i && visible(i); }) : [];
   const place = simple ? placeOf(menu, loc.pathname) : undefined;

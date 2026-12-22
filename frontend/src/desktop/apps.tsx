@@ -1,10 +1,10 @@
 import { lazy, type ComponentType, type ReactNode } from "react";
 import {
-  Bot, Activity, Download, AppWindow, BookUser, ServerCog, ShieldCheck, CloudCog, FolderInput, FolderTree, BatteryCharging, DatabaseBackup, Boxes, CalendarClock, Container, Cpu, Database, FileText, FolderOpen, HardDrive, Layers, LayoutDashboard, Monitor as MonitorIcon, Network, Workflow, Package, RefreshCcw, Server, Settings, Share2, SlidersHorizontal, SquareTerminal, Users, Waypoints, Images as PhotosIcon, Heart as HeartIcon, HardDriveUpload, Link2, Leaf, ShieldBan, LifeBuoy, PieChart, TrendingUp, Copy, Fan, Clapperboard, Cctv, Smartphone, KeySquare, KeyRound, CalendarDays,
+  Bot, Activity, Download, AppWindow, BookUser, ServerCog, ShieldCheck, CloudCog, FolderInput, FolderTree, BatteryCharging, DatabaseBackup, Boxes, CalendarClock, Container, Cpu, Database, FileText, FolderOpen, HardDrive, Layers, LayoutDashboard, Monitor as MonitorIcon, Network, Workflow, Package, RefreshCcw, Server, Settings, Share2, SlidersHorizontal, SquareTerminal, Users, Waypoints, Images as PhotosIcon, Heart as HeartIcon, HardDriveUpload, Link2, Leaf, ShieldBan, LifeBuoy, PieChart, TrendingUp, Copy, Fan, Clapperboard, Cctv, Smartphone, KeySquare, KeyRound, CalendarDays, NotebookPen,
 } from "lucide-react";
 import type { Me, UIInfo } from "../lib/types";
 import { tr } from "../lib/i18n";
-import { assistantShown, shown, type Leveled } from "../lib/uilevel";
+import { appOff, assistantShown, shown, type Leveled } from "../lib/uilevel";
 
 const Dashboard = lazy(() => import("../pages/Dashboard"));
 const Disks = lazy(() => import("../pages/storage/Disks"));
@@ -61,6 +61,7 @@ const MediaPage = lazy(() => import("../pages/Media"));
 const AssistantPage = lazy(() => import("../pages/Assistant"));
 const DownloadsPage = lazy(() => import("../pages/Downloads"));
 const AgendaPage = lazy(() => import("../pages/Agenda"));
+const NotesPage = lazy(() => import("../pages/Notes"));
 
 type PageComponent = ComponentType<{ me: Me }>;
 
@@ -94,6 +95,7 @@ export const APPS: AppDef[] = [
   { id: "files", title: tr("Files"), icon: FolderOpen, colors: ["#f59e0b", "#f97316"], admin: false, size: [1000, 660], component: page(Files), path: "/files" },
   { id: "photos", title: tr("Photos"), icon: PhotosIcon, colors: ["#f472b6", "#db2777"], admin: false, size: [1120, 760], component: PhotosPage as PageComponent, path: "/photos" },
   { id: "albums", title: tr("Family albums"), icon: HeartIcon, colors: ["#fb923c", "#e11d48"], admin: false, size: [1120, 760], component: FamilyAlbumsPage as PageComponent, path: "/albums" },
+  { id: "notes", app: "notes", title: tr("Notes"), icon: NotebookPen, colors: ["#facc15", "#ca8a04"], admin: false, size: [1080, 720], component: NotesPage as PageComponent, path: "/notes" },
   { id: "media", title: tr("Media"), icon: Clapperboard, colors: ["#fb7185", "#9333ea"], admin: false, size: [1120, 780], component: MediaPage as PageComponent, path: "/media" },
   { id: "links", title: tr("Shared links"), icon: Link2, colors: ["#22d3ee", "#0891b2"], admin: false, size: [1000, 640], component: LinksPage as PageComponent, path: "/links" },
   { id: "agenda", title: tr("Agenda"), icon: CalendarDays, colors: ["#f97316", "#ea580c"], admin: false, size: [1120, 760], component: AgendaPage as PageComponent, path: "/agenda" },
@@ -166,7 +168,7 @@ export const appById = (id: string) => APPS.find((a) => a.id === id);
 
 /** The apps shown to this user at the NAS's interface level, with their shown sections. */
 export function appsFor(ui: UIInfo, admin: boolean): AppDef[] {
-  return APPS.filter((a) => (!a.admin || admin) && (a.id !== "assistant" || assistantShown(ui, admin)) && shown(ui, a))
+  return APPS.filter((a) => (!a.admin || admin) && (a.id !== "assistant" || assistantShown(ui, admin)) && shown(ui, a) && !appOff(ui, a.app, admin))
     .map((a) => (a.sections ? { ...a, sections: a.sections.filter((x) => shown(ui, x)) } : a));
 }
 

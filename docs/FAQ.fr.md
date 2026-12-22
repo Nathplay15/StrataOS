@@ -118,6 +118,10 @@ Oui : Sauvegarde → **Ordinateurs** liste tous les ordinateurs qui se sauvegard
 
 Vos fichiers sur les disques de données sont saufs. Préparez dès maintenant la carte **Secours du NAS** dans Sauvegarde : une sauvegarde du système chaque semaine sur un disque de données (et hors site), et une clé USB de secours créée depuis l'interface. Le jour venu, remplacez le disque, démarrez sur la clé et choisissez « Restore a StrataOS system backup » : le NAS revient comme avant.
 
+### Mes notes sont-elles sauvegardées ?
+
+Les notes de l'application Notes sont dans la **sauvegarde de la configuration** quand elle inclut les secrets (elles sont chiffrées avec sa phrase de passe), sans leurs pièces jointes ni leurs anciennes versions. Activez la sauvegarde quotidienne de la configuration avec les secrets, dans un dossier partagé lui-même sauvegardé. Vous pouvez aussi télécharger chaque note en fichier Markdown.
+
 ## Mises à jour et retour en arrière
 
 ### Comment mettre à jour StrataOS ?

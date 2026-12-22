@@ -118,6 +118,10 @@ Yes: Backup → **Computers** lists every computer that backs up here (StrataOS 
 
 Your files on the data disks are safe. Prepare now the **Rescue of the NAS** card in Backup: a weekly system backup on a data disk (and off site), and a rescue USB stick made from the interface. On the day, replace the disk, start from the stick and choose "Restore a StrataOS system backup": the NAS comes back as it was.
 
+### Are my notes backed up?
+
+The notes of the Notes app are in the **configuration backup** when it includes the secrets (they are encrypted with its passphrase), without their attachments and earlier versions. Turn on the daily configuration backup with secrets, into a shared folder that is itself backed up. You can also download any note as a Markdown file.
+
 ## Updates and rollback
 
 ### How do I update StrataOS?

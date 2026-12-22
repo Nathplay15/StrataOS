@@ -1,4 +1,4 @@
-import { Bot, CalendarDays, Cctv, Clapperboard, Download, FileText, Gamepad2, Heart, Images, KeyRound, Mic, Monitor, ScanText, ShieldCheck, Smartphone, Tv, type LucideIcon } from "lucide-react";
+import { Bot, CalendarDays, NotebookPen, Cctv, Clapperboard, Download, FileText, Gamepad2, Heart, Images, KeyRound, Mic, Monitor, ScanText, ShieldCheck, Smartphone, Tv, type LucideIcon } from "lucide-react";
 import { tr } from "./i18n";
 import type { Leveled } from "./uilevel";
 
@@ -13,7 +13,8 @@ import type { Leveled } from "./uilevel";
 // An entry with level "advanced" shows only when its feature is in use or
 // every feature is shown. "toggle" is the administrator's on/off switch of
 // an app that has one (GET returns { [field]: boolean }, PUT takes the
-// same); "catalog" is the App Center catalog app it replaces (that card
+// same; with "off", true means the app is off); turned off, it leaves the
+// users' menus (GET /api/ui appsOff, item field "app"); "catalog" is the App Center catalog app it replaces (that card
 // opens the StrataOS app's page instead of the generic install).
 
 /** A StrataOS app: a page of the interface, or a component installed from it. */
@@ -30,7 +31,7 @@ export interface StrataApp extends Leveled {
   /** Component installed by POST /api/system/components/{id}/install, when the page does not install it itself. */
   component?: string;
   /** Admin on/off switch; absent: always on. */
-  toggle?: { url: string; field: string };
+  toggle?: { url: string; field: string; off?: boolean };
   /** The catalog app this one replaces in the App Center. */
   catalog?: string;
 }
@@ -41,6 +42,7 @@ export const STRATA_APPS: StrataApp[] = [
   { id: "media", name: tr("Media"), description: tr("Films, series and music from your shared folders, played in the browser, on the TV or on a phone."), kind: "builtin", icon: Clapperboard, colors: ["#fb7185", "#9333ea"], open: "/media" },
   { id: "downloads", name: tr("Downloads"), description: tr("Downloads files, torrents and videos straight to the NAS."), kind: "builtin", icon: Download, colors: ["#60a5fa", "#2563eb"], open: "/downloads" },
   { id: "agenda", name: tr("Agenda"), description: tr("Your calendars and contacts, kept on the NAS and on your phones."), kind: "builtin", icon: CalendarDays, colors: ["#f97316", "#ea580c"], open: "/agenda" },
+  { id: "notes", name: tr("Notes"), description: tr("Family notes with checklists, images and sharing."), kind: "builtin", icon: NotebookPen, colors: ["#facc15", "#ca8a04"], open: "/notes", toggle: { url: "/api/notes/settings", field: "off", off: true } },
   { id: "passwords", name: tr("Passwords"), description: tr("The family's password vault, with the Bitwarden apps"), kind: "builtin", icon: KeyRound, colors: ["#38bdf8", "#1d4ed8"], open: "/passwords", catalog: "vaultwarden" },
   { id: "assistant", name: tr("Assistant"), description: tr("Answers questions about this NAS in plain words and helps with the settings."), kind: "builtin", icon: Bot, colors: ["#818cf8", "#4f46e5"], open: "/assistant" },
   { id: "stt", name: tr("Speech to text"), description: tr("Subtitles and transcripts of your videos and voice notes, made on the NAS."), kind: "builtin", icon: Mic, colors: ["#34d399", "#059669"], component: "stt", open: "/system/settings", hash: "settings-stt" },
