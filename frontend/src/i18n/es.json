@@ -6835,7 +6835,6 @@
  "Open the vault in this browser": "Abrir la caja fuerte en este navegador",
  "Other vault accounts:": "Otras cuentas de la caja fuerte:",
  "Passwords": "Contraseñas",
- "Port {0} of the NAS. To use the vault away from home with a trusted certificate, give it a domain name in the App Center (Vaultwarden, Access).": "Puerto {0} del NAS. Para usar la caja fuerte fuera de casa con un certificado de confianza, dele un nombre de dominio en el Centro de aplicaciones (Vaultwarden, Acceso).",
  "Published with a domain name: reachable from outside with a trusted certificate.": "Publicada con un nombre de dominio: accesible desde fuera con un certificado de confianza.",
  "QR code of the server address": "Código QR de la dirección del servidor",
  "Set up the vault (keeps its data)": "Configurar la caja fuerte (conserva sus datos)",
@@ -6859,5 +6858,6 @@
  "Vaultwarden's own admin page": "La página de administración propia de Vaultwarden",
  "You are invited: create your account with {0}.": "Está invitado: cree su cuenta con {0}.",
  "Your NAS account has no e-mail address: ask an administrator to invite you.": "Su cuenta del NAS no tiene dirección de correo: pida a un administrador que le invite.",
- "Your vault:": "Su caja fuerte:"
+ "Your vault:": "Su caja fuerte:",
+ "Port {0} of the NAS. To use the vault away from home with a trusted certificate, give it a domain name in the App Center (Vaultwarden, Internet access).": "Puerto {0} del NAS. Para usar la caja fuerte fuera de casa con un certificado de confianza, dele un nombre de dominio en el Centro de aplicaciones (Vaultwarden, Acceso desde Internet)."
 }

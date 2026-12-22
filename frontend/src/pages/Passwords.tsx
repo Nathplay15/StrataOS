@@ -247,7 +247,7 @@ function Settings({ st, simple }: { st: PassStatus; simple: boolean }) {
     <Card title={tr("Settings")}>
       <div className="space-y-4 text-[13px]">
         <Switch checked={st.running} disabled={power.isPending} onChange={(v) => power.mutate(v)} label={tr("Vault turned on")} hint={tr("Turned off, the apps keep the passwords already on the devices but cannot sync.")} />
-        <Field label={tr("Server address")} hint={ad.published ? tr("Published with a domain name: reachable from outside with a trusted certificate.") : tr("Port {0} of the NAS. To use the vault away from home with a trusted certificate, give it a domain name in the App Center (Vaultwarden, Access).", String(ad.httpsPort))}>
+        <Field label={tr("Server address")} hint={ad.published ? tr("Published with a domain name: reachable from outside with a trusted certificate.") : tr("Port {0} of the NAS. To use the vault away from home with a trusted certificate, give it a domain name in the App Center (Vaultwarden, Internet access).", String(ad.httpsPort))}>
           <div className="mono">{st.url}</div>
         </Field>
         {ad.stale && (

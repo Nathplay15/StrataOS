@@ -6835,7 +6835,6 @@
  "Open the vault in this browser": "在此浏览器中打开密码库",
  "Other vault accounts:": "其他密码库账户：",
  "Passwords": "密码",
- "Port {0} of the NAS. To use the vault away from home with a trusted certificate, give it a domain name in the App Center (Vaultwarden, Access).": "NAS 的 {0} 端口。若要在外出时以受信任的证书使用密码库，请在应用中心为其设置域名（Vaultwarden，访问）。",
  "Published with a domain name: reachable from outside with a trusted certificate.": "已用域名发布：可从外部通过受信任的证书访问。",
  "QR code of the server address": "服务器地址的二维码",
  "Set up the vault (keeps its data)": "设置密码库（保留其数据）",
@@ -6859,5 +6858,6 @@
  "Vaultwarden's own admin page": "Vaultwarden 自带的管理页面",
  "You are invited: create your account with {0}.": "您已受邀：请使用 {0} 创建账户。",
  "Your NAS account has no e-mail address: ask an administrator to invite you.": "您的 NAS 账户没有电子邮件地址：请让管理员邀请您。",
- "Your vault:": "您的密码库："
+ "Your vault:": "您的密码库：",
+ "Port {0} of the NAS. To use the vault away from home with a trusted certificate, give it a domain name in the App Center (Vaultwarden, Internet access).": "NAS 的 {0} 端口。若要在外出时以受信任的证书使用密码库，请在应用中心为其设置域名（Vaultwarden，互联网访问）。"
 }

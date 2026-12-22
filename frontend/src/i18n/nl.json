@@ -6835,7 +6835,6 @@
  "Open the vault in this browser": "De kluis openen in deze browser",
  "Other vault accounts:": "Andere kluisaccounts:",
  "Passwords": "Wachtwoorden",
- "Port {0} of the NAS. To use the vault away from home with a trusted certificate, give it a domain name in the App Center (Vaultwarden, Access).": "Poort {0} van de NAS. Om de kluis buitenshuis met een vertrouwd certificaat te gebruiken, geeft u hem een domeinnaam in het App Center (Vaultwarden, Toegang).",
  "Published with a domain name: reachable from outside with a trusted certificate.": "Gepubliceerd met een domeinnaam: van buitenaf bereikbaar met een vertrouwd certificaat.",
  "QR code of the server address": "QR-code van het serveradres",
  "Set up the vault (keeps its data)": "De kluis instellen (gegevens blijven behouden)",
@@ -6859,5 +6858,6 @@
  "Vaultwarden's own admin page": "De eigen beheerpagina van Vaultwarden",
  "You are invited: create your account with {0}.": "U bent uitgenodigd: maak uw account aan met {0}.",
  "Your NAS account has no e-mail address: ask an administrator to invite you.": "Uw NAS-account heeft geen e-mailadres: vraag een beheerder om u uit te nodigen.",
- "Your vault:": "Uw kluis:"
+ "Your vault:": "Uw kluis:",
+ "Port {0} of the NAS. To use the vault away from home with a trusted certificate, give it a domain name in the App Center (Vaultwarden, Internet access).": "Poort {0} van de NAS. Om de kluis buitenshuis met een vertrouwd certificaat te gebruiken, geeft u hem een domeinnaam in het App Center (Vaultwarden, Toegang via internet)."
 }

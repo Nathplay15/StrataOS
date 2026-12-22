@@ -6835,7 +6835,6 @@
  "Open the vault in this browser": "Ouvrir le coffre dans ce navigateur",
  "Other vault accounts:": "Autres comptes du coffre :",
  "Passwords": "Mots de passe",
- "Port {0} of the NAS. To use the vault away from home with a trusted certificate, give it a domain name in the App Center (Vaultwarden, Access).": "Port {0} du NAS. Pour utiliser le coffre hors de chez vous avec un certificat reconnu, donnez-lui un nom de domaine dans le Centre d'applications (Vaultwarden, Accès).",
  "Published with a domain name: reachable from outside with a trusted certificate.": "Publié avec un nom de domaine : accessible de l'extérieur avec un certificat reconnu.",
  "QR code of the server address": "QR code de l'adresse du serveur",
  "Set up the vault (keeps its data)": "Configurer le coffre (garde ses données)",
@@ -6859,5 +6858,6 @@
  "Vaultwarden's own admin page": "La page d'administration propre à Vaultwarden",
  "You are invited: create your account with {0}.": "Vous êtes invité : créez votre compte avec {0}.",
  "Your NAS account has no e-mail address: ask an administrator to invite you.": "Votre compte du NAS n'a pas d'adresse e-mail : demandez à un administrateur de vous inviter.",
- "Your vault:": "Votre coffre :"
+ "Your vault:": "Votre coffre :",
+ "Port {0} of the NAS. To use the vault away from home with a trusted certificate, give it a domain name in the App Center (Vaultwarden, Internet access).": "Port {0} du NAS. Pour utiliser le coffre hors de chez vous avec un certificat reconnu, donnez-lui un nom de domaine dans le Centre d'applications (Vaultwarden, Accès depuis Internet)."
 }

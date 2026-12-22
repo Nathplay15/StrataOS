@@ -177,6 +177,10 @@ Shared folders → **Open on my computer** (also in Files and on the home page):
 
 In the recycle bin of its shared folder: **Recycle bin** in Files, from any folder of that share. It stays there until it is restored or deleted from the bin. Only a folder without a recycle bin deletes for good, and it asks first.
 
+### I forgot my Bitwarden master password. Can the NAS give it back?
+
+No. The family password vault (Passwords, [guide section 14](GUIDE.md#14-apps)) is encrypted by the Bitwarden apps with your master password, which never reaches the NAS: neither the NAS nor an administrator can recover it or read your passwords. An administrator can only remove your account in Vaultwarden's admin page so that you start a new, empty vault. Write the master password down on paper and keep it at home.
+
 ## Docker apps
 
 ### Do I need to know Docker?

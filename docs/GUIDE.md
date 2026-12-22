@@ -416,6 +416,27 @@ To **uninstall** an app, use the bin button on its card ("Uninstall"). Its conta
 
 **Optional components** (ZFS, Docker, virtual machines, antivirus, VPN, document previews…) can be removed in Settings → **Components** → "Uninstall". StrataOS first lists what is in the way: some things must go first (a ZFS pool to export, apps or VMs to delete…), others it can turn off for you ("Turn these off and uninstall anyway"). It then shows the packages removed (those StrataOS or another component still needs are kept), the services stopped and the settings changed. The component's data is kept, and found again by a later reinstall, unless you tick "Also delete its data".
 
+### Family password vault (Bitwarden)
+
+**Passwords** (in the menu and on the desktop, for every account) is a password vault for the family. It runs **Vaultwarden**, a server that the free official **Bitwarden** apps speak to: Android, iPhone, browser extensions and computers. StrataOS does not write its own password encryption: each person's vault is encrypted by the Bitwarden apps with that person's **master password**, which never reaches the NAS.
+
+**Setting it up (administrator)**: Passwords → **Install the password vault**. StrataOS does the rest:
+
+- **HTTPS**: Bitwarden apps refuse plain HTTP. The vault is served on port **7446** of the NAS with the NAS certificate (`https://<name of the NAS>:7446`), or under the domain name you give it in App Center → Vaultwarden → **Internet access** (a Let's Encrypt certificate, and the vault reachable from outside). The container itself only listens on the NAS, never on the network. If the address should change (a domain published since), Settings shows "Use this address". When publishing it, leave the NAS sign-in off for the vault: the Bitwarden apps cannot go through it.
+- **Sign-ups closed**: nobody can create an account on their own. In **Family members**, **Invite** a NAS account (its e-mail address is used; type one when the account has none, it is then saved on the account). No e-mail is sent: the person opens Passwords and follows the steps. An invitation not used yet can be cancelled.
+- The **admin token** of Vaultwarden is generated and kept with the other app secrets (the container only gets its hash). Advanced mode shows it, for Vaultwarden's own admin page.
+- **Backups**: every night the NAS writes a consistent copy of the vault's database into its folder (`strata-backups/`, the last 7 are kept; "Make a copy now" too). The **Backup of the vault** card says which backup holds the folder, or adds it to one of your backups in one click. The copies stay encrypted with each person's master password. The **monthly restore test** of a backup that holds the vault also reads its newest database copy back and checks it.
+- **Updates**: StrataOS pins a tested Vaultwarden version. When a StrataOS update brings a newer one, the App Center and Passwords show **Update**; if the new version does not start, the previous one is put back. Automatic app updates apply it too.
+- **On/off**: "Vault turned on" stops or starts it; the apps keep what they already have on the devices but do not sync while it is off. **Uninstall the vault** uses the usual uninstall (its data is kept unless you tick otherwise).
+
+A Vaultwarden installed from the App Center before 0.19.1 appears on the Passwords page: **Set up the vault (keeps its data)** takes it over with its accounts and passwords, closes sign-ups and serves it over HTTPS.
+
+**On each device (everyone)**: Passwords → **Install Bitwarden on your phone or browser**: 1. get the Bitwarden app; 2. on its sign-in screen choose **Self-hosted** and enter the server address shown (copy it, or scan the QR code with the phone); 3. create your account with the e-mail address you were invited with and choose a master password.
+
+**Nobody can recover a forgotten master password**: not the NAS, not an administrator. Write it down on paper and keep it at home. When the NAS uses its own (self-signed) certificate, phones and browsers do not trust it yet: install it once on each device ("Download the NAS certificate"), or better, give the vault a domain name.
+
+**Sign-in with the NAS account (single sign-on)** is not offered for the vault: Vaultwarden's SSO support is recent, needs the sign-in page to be reachable with a trusted certificate from every device, and even with it Bitwarden still asks for the master password to decrypt the vault, so it would add a step without removing one. It may come later.
+
 ### Single sign-on for your apps
 
 With **Single sign-on** (System → Single sign-on), your NAS account signs you in to your apps: you sign in once on the NAS, with your second factor, and the apps never see your password. The NAS acts as an OpenID Connect provider, and you choose who may use each app.

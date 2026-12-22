@@ -242,7 +242,12 @@ export default function AppStore() {
                     </div>
                   </div>
                   <div className="flex items-center justify-end gap-2 border-t border-line bg-panel-2/50 px-4 py-2.5">
-                    {builtinFor(a.id) ? <AppLink to={builtinFor(a.id)!.path}><Button size="sm" variant="primary">{inst ? tr("Open") : tr("Set up")}</Button></AppLink>
+                    {builtinFor(a.id) ? (inst ? <>
+                        {/* A StrataOS app: its page opens it; it can still be published under a domain. */}
+                        <span className="mr-auto flex items-center gap-1 text-ok text-[12.5px]"><Check size={14} /> {" "}{tr("Installed")}</span>
+                        <AppLink to={builtinFor(a.id)!.path}><Button size="sm" variant="primary">{tr("Open")}</Button></AppLink>
+                        <ExposureButton stack={inst} name={a.name} exposure={data?.exposure?.[inst]} meta={data?.exposureMeta} />
+                      </> : <AppLink to={builtinFor(a.id)!.path}><Button size="sm" variant="primary">{tr("Set up")}</Button></AppLink>)
                       : inst ? actions(inst, a.name, a.webPort ? port : undefined, <><AppSSOButton stack={inst} /><AppGPUButton stack={inst} /><AppLink to="/docker/stacks"><Button size="sm" variant="ghost">{tr("Manage")}</Button></AppLink></>)
                       : <Button size="sm" variant="primary" onClick={() => setInstall(a)}>{tr("Install")}</Button>}
                   </div>

@@ -6835,7 +6835,6 @@
  "Open the vault in this browser": "Tresor in diesem Browser öffnen",
  "Other vault accounts:": "Weitere Tresorkonten:",
  "Passwords": "Passwörter",
- "Port {0} of the NAS. To use the vault away from home with a trusted certificate, give it a domain name in the App Center (Vaultwarden, Access).": "Port {0} des NAS. Um den Tresor unterwegs mit einem vertrauenswürdigen Zertifikat zu nutzen, geben Sie ihm im App Center einen Domainnamen (Vaultwarden, Zugriff).",
  "Published with a domain name: reachable from outside with a trusted certificate.": "Mit einem Domainnamen veröffentlicht: von außen mit einem vertrauenswürdigen Zertifikat erreichbar.",
  "QR code of the server address": "QR-Code der Serveradresse",
  "Set up the vault (keeps its data)": "Tresor einrichten (Daten bleiben erhalten)",
@@ -6859,5 +6858,6 @@
  "Vaultwarden's own admin page": "Die eigene Verwaltungsseite von Vaultwarden",
  "You are invited: create your account with {0}.": "Sie sind eingeladen: Erstellen Sie Ihr Konto mit {0}.",
  "Your NAS account has no e-mail address: ask an administrator to invite you.": "Ihr NAS-Konto hat keine E-Mail-Adresse: Bitten Sie einen Administrator, Sie einzuladen.",
- "Your vault:": "Ihr Tresor:"
+ "Your vault:": "Ihr Tresor:",
+ "Port {0} of the NAS. To use the vault away from home with a trusted certificate, give it a domain name in the App Center (Vaultwarden, Internet access).": "Port {0} des NAS. Um den Tresor unterwegs mit einem vertrauenswürdigen Zertifikat zu nutzen, geben Sie ihm im App Center einen Domainnamen (Vaultwarden, Internetzugang)."
 }
