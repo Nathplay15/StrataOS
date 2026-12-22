@@ -243,25 +243,15 @@ func (s *Server) photoRoutes() {
 	s.user("GET /api/photos", func(r *http.Request) (any, error) {
 		allow := s.aclAllow(r)
 		if id := r.URL.Query().Get("album"); id != "" {
-			a, err := s.album(r, id)
+			a, _, err := s.albumFor(r, id)
 			if err != nil {
 				return nil, err
 			}
-			in := make(map[string]bool, len(a.Items))
-			for _, p := range a.Items {
-				in[p] = true
-			}
-			if a.Owner == userOf(r) {
-				prev := allow
-				allow = func(p string) bool { return in[p] && prev(p) }
-			} else {
-				// Received album: the owner shared exactly these photos, they
-				// are listed even when this account does not have the folders
-				// — but only while the owner can still read them (share and
-				// ACLs), so closing a folder closes the album photo too.
-				ownerAllow := s.ownerAllow(a.Owner)
-				allow = func(p string) bool { return in[p] && ownerAllow(p) }
-			}
+			// The photos of an album are listed even when this account does
+			// not have their folders — but only while the account that added
+			// each one can still read it (share and ACLs) and is still in
+			// the album (h_albums.go).
+			allow = s.albumAllow(a, groupCache{})
 		}
 		// People, things and places of the smart features.
 		if f, err := s.photoFilter(r); err != nil {

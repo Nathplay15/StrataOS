@@ -121,6 +121,9 @@ type Config struct {
 	PhotoSmart *store.PhotoSmart    `json:"photoSmart,omitempty"`
 	Desktop    []DesktopPrefs       `json:"desktop,omitempty"`
 	SSO        *SSO                 `json:"sso,omitempty"`
+	// Since 0.19.1: photo albums (family albums with their sharing,
+	// comments and likes; photos are paths, remapped like the folders).
+	Albums []store.Album `json:"albums,omitempty"`
 }
 
 // SSO is the single sign-on of the apps (store.SSO): the address of the

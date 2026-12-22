@@ -49,6 +49,7 @@ const sectionNames: Record<string, string> = {
   sso: tr("Single sign-on"),
   s3: tr("S3 service and access keys"),
   photoSmart: tr("Smart photos"),
+  albums: tr("Photo albums"),
   desktop: tr("Desktop preferences of the users"),
   ha: tr("High availability (reported only)"),
   directory: tr("Directory (reported only)"),
