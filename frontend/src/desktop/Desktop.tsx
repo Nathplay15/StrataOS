@@ -14,8 +14,9 @@ import { S3KeysModal } from "../components/S3Keys";
 import { MyAppsModal } from "../components/MyApps";
 import { TwoFactorPrompt } from "../components/TwoFactorPrompt";
 import { MobileDevicesModal } from "../components/MobileDevices";
-import { AppIcon, appById, appsFor, type AppDef } from "./apps";
-import { useUILevel } from "../lib/uilevel";
+import { AppIcon, appById, appForPath, appsFor, type AppDef } from "./apps";
+import { simpleMode, useUILevel } from "../lib/uilevel";
+import { crumb, visibleMenu } from "../lib/simpleMenu";
 import { AdvancedSwitchItem } from "../components/AdvancedFeatures";
 import { AppContent } from "./AppContent";
 import { Window } from "./Window";
@@ -49,7 +50,7 @@ function useClock() {
 
 /* ---------- Taskbar pieces ---------- */
 
-function Launcher({ apps, onClose }: { apps: AppDef[]; onClose: () => void }) {
+function Launcher({ apps, simple, onClose }: { apps: AppDef[]; simple: boolean; onClose: () => void }) {
   const wm = useWM()!;
   const [q, setQ] = useState("");
   const ref = useRef<HTMLDivElement>(null);
@@ -58,10 +59,16 @@ function Launcher({ apps, onClose }: { apps: AppDef[]; onClose: () => void }) {
     const out: { app: AppDef; section?: string; label: string; sub?: string }[] = [];
     for (const a of apps) {
       out.push({ app: a, label: a.title });
-      for (const s of a.sections ?? []) out.push({ app: a, section: s.id, label: s.label, sub: a.title });
+      for (const s of a.sections ?? []) out.push({ app: a, section: s.id, label: s.label, sub: (simple && crumb(s.path)) || a.title });
     }
     return out;
-  }, [apps]);
+  }, [apps, simple]);
+  // Simple mode: the six places of the classic menu, their entries as icons.
+  const menu = useMemo(() => {
+    if (!simple) return [];
+    const paths = new Set(apps.flatMap((a) => (a.sections ? a.sections.map((s) => s.path) : a.path ? [a.path] : [])));
+    return visibleMenu((p) => paths.has(p));
+  }, [apps, simple]);
   const hits = q ? entries.filter((e) => (e.label + " " + (e.sub ?? "")).toLowerCase().includes(q.toLowerCase())) : [];
   const go = (app: string, section?: string) => {
     wm.open(app, section);
@@ -81,6 +88,25 @@ function Launcher({ apps, onClose }: { apps: AppDef[]; onClose: () => void }) {
               <AppIcon app={h.app} size={30} />
               <div><div className="text-[13.5px]">{h.label}</div>{h.sub && <div className="text-muted text-[11.5px]">{h.sub}</div>}</div>
             </button>
+          ))}
+        </div>
+      ) : simple ? (
+        <div className="max-h-[min(560px,70vh)] space-y-3 overflow-y-auto" data-simple-menu>
+          {menu.map((s) => (
+            <section key={s.id} aria-label={s.label}>
+              <h3 className="mb-1 px-2 text-[11px] font-semibold uppercase tracking-wider text-muted">{s.label}</h3>
+              <div className="grid grid-cols-4 gap-1">
+                {s.groups.map((g) => {
+                  const hit = appForPath(g.paths[0]);
+                  return hit && (
+                    <button key={g.id} onClick={() => { wm.openPath(g.paths[0]); onClose(); }} className="flex flex-col items-center gap-1.5 rounded-xl px-2 py-2 text-center outline-none hover:bg-panel-2 focus-visible:ring-2 focus-visible:ring-accent">
+                      <AppIcon app={hit.app} size={40} />
+                      <span className="text-[12px] leading-tight">{g.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
           ))}
         </div>
       ) : (
@@ -177,7 +203,7 @@ function UserMenu({ me }: { me: Me }) {
   );
 }
 
-function Taskbar({ me, apps, ov }: { me: Me; apps: AppDef[]; ov?: Overview }) {
+function Taskbar({ me, apps, ov, simple }: { me: Me; apps: AppDef[]; ov?: Overview; simple: boolean }) {
   const wm = useWM()!;
   const [launcher, setLauncher] = useState(false);
   const [theme, setTheme] = useTheme();
@@ -219,7 +245,7 @@ function Taskbar({ me, apps, ov }: { me: Me; apps: AppDef[]; ov?: Overview }) {
         <div className="text-[10.5px] text-dk-fg/70" aria-hidden>{now.toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short" })}</div>
       </div>
       <UserMenu me={me} />
-      {launcher && <Launcher apps={apps} onClose={() => setLauncher(false)} />}
+      {launcher && <Launcher apps={apps} simple={simple} onClose={() => setLauncher(false)} />}
     </nav>
   );
 }
@@ -430,7 +456,7 @@ function DesktopInner({ me }: { me: Me }) {
       const r = e.clientX || e.clientY ? null : (document.activeElement as HTMLElement | null)?.getBoundingClientRect();
       setMenu(r ? { x: r.left + 8, y: r.bottom } : { x: e.clientX, y: e.clientY });
     }}>
-      <Taskbar me={me} apps={apps} ov={ov.data} />
+      <Taskbar me={me} apps={apps} ov={ov.data} simple={simpleMode(ui)} />
       <main ref={mainRef} className="relative flex-1" onMouseDown={() => setMenu(null)}>
         {/* Icons wait for the saved layout, so they do not jump once it arrives. */}
         <div role="group" aria-label={tr("Desktop icons")} aria-describedby="strata-desktop-keys" className={cx("absolute inset-0", prefs.isLoading && "invisible")}>

@@ -1,0 +1,101 @@
+import { AppWindow, DatabaseBackup, FolderOpen, House, Settings, Users, type LucideIcon } from "lucide-react";
+import { tr } from "./i18n";
+
+// Simple mode: the whole interface in six places, the way a beginner thinks
+// of a NAS. Each place holds a few entries; an entry gathers pages that
+// show as tabs on top of the page (the space analyzer and the duplicates are
+// tabs of Storage, Migration one of Backup, the Monitor one of Hardware).
+// The classic menu, the desktop's launcher and the search all read it; the
+// advanced mode keeps the full menu. Pages are classic routes: a page this
+// user does not see (rights, simple mode) is left out by the caller.
+
+export interface MenuGroup {
+  id: string;
+  label: string;
+  /** Pages of the entry, the first one opened by default. */
+  paths: string[];
+}
+
+export interface MenuSection {
+  id: string;
+  label: string;
+  icon: LucideIcon;
+  groups: MenuGroup[];
+}
+
+export const SIMPLE_MENU: MenuSection[] = [
+  {
+    id: "home", label: tr("Home"), icon: House,
+    groups: [
+      { id: "overview", label: tr("Overview"), paths: ["/", "/activity"] },
+      { id: "assistant", label: tr("Assistant"), paths: ["/assistant"] },
+      { id: "help", label: tr("Help"), paths: ["/help"] },
+    ],
+  },
+  {
+    id: "files", label: tr("Files and photos"), icon: FolderOpen,
+    groups: [
+      { id: "files", label: tr("Files"), paths: ["/files"] },
+      { id: "photos", label: tr("Photos"), paths: ["/photos"] },
+      { id: "media", label: tr("Media"), paths: ["/media"] },
+      { id: "downloads", label: tr("Downloads"), paths: ["/downloads"] },
+    ],
+  },
+  {
+    id: "sharing", label: tr("Sharing and users"), icon: Users,
+    groups: [
+      { id: "shares", label: tr("Shared folders"), paths: ["/shares", "/system/fileservices"] },
+      { id: "users", label: tr("Users"), paths: ["/users", "/system/directory", "/system/sso"] },
+      { id: "links", label: tr("Shared links"), paths: ["/links"] },
+      { id: "vpn", label: tr("My VPN devices"), paths: ["/vpn"] },
+    ],
+  },
+  {
+    id: "backup", label: tr("Backup"), icon: DatabaseBackup,
+    groups: [{ id: "backup", label: tr("Backup"), paths: ["/backup", "/migration", "/cloudsync", "/cloudmounts"] }],
+  },
+  {
+    id: "apps", label: tr("Applications"), icon: AppWindow,
+    groups: [
+      { id: "appcenter", label: tr("App Center"), paths: ["/apps"] },
+      { id: "containers", label: tr("Containers"), paths: ["/docker/containers", "/docker/stacks", "/docker/images"] },
+      { id: "vms", label: tr("Virtual machines"), paths: ["/vms"] },
+      { id: "surveillance", label: tr("Surveillance"), paths: ["/surveillance"] },
+    ],
+  },
+  {
+    id: "settings", label: tr("NAS settings"), icon: Settings,
+    groups: [
+      { id: "general", label: tr("General"), paths: ["/system/settings", "/system/schedules", "/system/routines", "/system/services", "/system/logs", "/system/terminal", "/fleet", "/system/ha"] },
+      { id: "storage", label: tr("Storage"), paths: ["/storage/volumes", "/storage/disks", "/storage/analyzer", "/storage/duplicates", "/storage/raid", "/storage/zfs", "/storage/lvm", "/storage/iscsi", "/storage/ceph", "/storage/trends", "/storage/media"] },
+      { id: "network", label: tr("Network"), paths: ["/system/network", "/system/remote"] },
+      { id: "security", label: tr("Security"), paths: ["/system/security", "/system/guard", "/system/antivirus"] },
+      { id: "updates", label: tr("Updates"), paths: ["/system/updates"] },
+      { id: "hardware", label: tr("Hardware"), paths: ["/system/monitor", "/system/hardware", "/system/energy", "/system/ups"] },
+    ],
+  },
+];
+
+/** The menu with only the pages this user sees (sections and entries left empty go). */
+export function visibleMenu(visible: (path: string) => boolean): MenuSection[] {
+  return SIMPLE_MENU.map((s) => ({
+    ...s,
+    groups: s.groups.map((g) => ({ ...g, paths: g.paths.filter(visible) })).filter((g) => g.paths.length > 0),
+  })).filter((s) => s.groups.length > 0);
+}
+
+/** The place of a page in the menu ("/" also holds the paths below no other entry). */
+export function placeOf(menu: MenuSection[], path: string): { section: MenuSection; group: MenuGroup } | undefined {
+  path = path.split("#")[0].split("?")[0];
+  for (const section of menu) {
+    for (const group of section.groups) if (group.paths.includes(path)) return { section, group };
+  }
+  return undefined;
+}
+
+/** "NAS settings › Storage": where a page is in the menu, for the search. */
+export function crumb(path: string): string | undefined {
+  const p = placeOf(SIMPLE_MENU, path);
+  if (!p) return undefined;
+  return p.section.groups.length === 1 || p.group.label === p.section.label ? p.section.label : `${p.section.label} › ${p.group.label}`;
+}
