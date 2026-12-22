@@ -15,13 +15,16 @@ const (
 	ActShutdown = "shutdown"
 	ActRestart  = "restart"
 	ActWake     = "wake"
+	// ActSleep suspends the NAS to memory (a few watts): it wakes up at the
+	// next power-on rule (the clock), over the network or with its button.
+	ActSleep = "sleep"
 )
 
 // PowerRule is one scheduled power action, at a local time on some days.
 type PowerRule struct {
 	ID      string `json:"id"`
 	Enabled bool   `json:"enabled"`
-	Action  string `json:"action"` // shutdown, restart, wake
+	Action  string `json:"action"` // shutdown, restart, wake, sleep
 	Days    []int  `json:"days"`   // 0 = Sunday … 6 = Saturday
 	Time    string `json:"time"`   // HH:MM
 }
@@ -87,7 +90,7 @@ func ValidateRules(rules []PowerRule) error {
 			return fmt.Errorf("invalid rule identifier")
 		}
 		ids[r.ID] = true
-		if r.Action != ActShutdown && r.Action != ActRestart && r.Action != ActWake {
+		if r.Action != ActShutdown && r.Action != ActRestart && r.Action != ActWake && r.Action != ActSleep {
 			return fmt.Errorf("unknown power action %q", r.Action)
 		}
 		if !hhmm.MatchString(r.Time) {
@@ -130,8 +133,8 @@ func (r PowerRule) Next(after time.Time) time.Time {
 	return time.Time{}
 }
 
-// NextAction returns the first shutdown or restart after `after`; at the
-// same moment a shutdown wins over a restart.
+// NextAction returns the first shutdown, restart or sleep after `after`; at
+// the same moment a shutdown wins over the others.
 func NextAction(rules []PowerRule, after time.Time) (time.Time, PowerRule) {
 	var best time.Time
 	var rule PowerRule
@@ -252,6 +255,19 @@ func SetRTCAlarm(t time.Time) error {
 		return err
 	}
 	_, err := sys.Run("rtcwake", "-m", "no", "-t", strconv.FormatInt(t.Unix(), 10))
+	return err
+}
+
+// SleepSupported tells whether the machine can be suspended to memory.
+func SleepSupported() bool {
+	b, err := readSys("sys/power/state")
+	return err == nil && strings.Contains(" "+b+" ", " mem ") && sys.Has("systemctl")
+}
+
+// Sleep suspends the NAS to memory now; the clock alarm armed for the next
+// power-on rule wakes it up.
+func Sleep() error {
+	_, err := sys.Run("systemctl", "suspend")
 	return err
 }
 

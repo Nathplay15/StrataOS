@@ -75,13 +75,24 @@ func TestSpindownPendingPerDisk(t *testing.T) {
 	st.set([]string{"/dev/sda", "/dev/sdb"}, 20)
 	// sdb was asleep at the change to 60: it stays pending until applied.
 	st.set([]string{"/dev/sda"}, 60)
-	if p := st.pending([]string{"/dev/sda", "/dev/sdb", "/dev/sdc"}, 60); len(p) != 2 || p[0] != "/dev/sdb" || p[1] != "/dev/sdc" {
+	if p := st.pending(map[string]int{"/dev/sda": 60, "/dev/sdb": 60, "/dev/sdc": 60}); len(p) != 2 || p["/dev/sdb"] != 60 || p["/dev/sdc"] != 60 {
 		t.Fatalf("pending: %v", p)
+	}
+	// Per volume: sda keeps 60, sdb is asked for "never".
+	if p := st.pending(map[string]int{"/dev/sda": 60, "/dev/sdb": 0}); len(p) != 1 || p["/dev/sdb"] != 0 {
+		t.Fatalf("pending per volume: %v", p)
+	}
+	if g := byDelay(map[string]int{"/dev/sdb": 0, "/dev/sda": 60, "/dev/sdc": 60}); len(g) != 2 || len(g[60]) != 2 || g[60][0] != "/dev/sda" || g[0][0] != "/dev/sdb" {
+		t.Fatalf("byDelay: %v", g)
+	}
+	st.reset()
+	if p := st.pending(map[string]int{"/dev/sda": 60}); len(p) != 1 {
+		t.Fatalf("after reset: %v", p)
 	}
 	var wg sync.WaitGroup
 	for i := 0; i < 20; i++ {
 		wg.Add(1)
-		go func(i int) { defer wg.Done(); st.set([]string{"/dev/sda"}, i); _ = st.pending([]string{"/dev/sda"}, i) }(i)
+		go func(i int) { defer wg.Done(); st.set([]string{"/dev/sda"}, i); _ = st.pending(map[string]int{"/dev/sda": i}) }(i)
 	}
 	wg.Wait()
 }

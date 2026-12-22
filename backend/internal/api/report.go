@@ -244,6 +244,11 @@ func (s *Server) healthReport(period string) (string, string) {
 		b.WriteString("\nShared folder quotas\n" + strings.Join(quotaLines, "\n") + "\n")
 	}
 
+	// Energy of the last month (0.19.1), in the monthly report.
+	if period != "weekly" {
+		b.WriteString(s.energyReportLines(now))
+	}
+
 	// New photos and albums of the period (roadmap 0.15, monthly report).
 	b.WriteString("\n📷 Photos\n")
 	newPhotos := 0

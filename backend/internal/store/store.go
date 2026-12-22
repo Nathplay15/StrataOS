@@ -695,6 +695,19 @@ type Energy struct {
 	// is the 0.11 form, turned into rules when read).
 	Rules []energy.PowerRule `json:"rules,omitempty"`
 	Guard energy.PowerGuard  `json:"guard,omitzero"`
+	// Volumes: spin-down delay per volume (vol:<id>) or ZFS pool
+	// (zfs:<pool>), in minutes, 0 = never; the others follow SpindownMin
+	// (0.19.1).
+	Volumes map[string]int `json:"volumes,omitempty"`
+	// Energy report (0.19.1): price of a kWh and its currency symbol, the
+	// typical power of the NAS measured by the user with a plug meter (used
+	// when the hardware does not report it), the monthly notification.
+	Price        float64 `json:"price,omitempty"`
+	Currency     string  `json:"currency,omitempty"`
+	TypicalWatts float64 `json:"typicalWatts,omitempty"`
+	ReportOff    bool    `json:"reportOff,omitempty"`
+	// ReportSent is the last month (YYYY-MM) whose report was sent.
+	ReportSent string `json:"reportSent,omitempty"`
 }
 
 // WakeDevice is a machine the NAS can wake up (Wake-on-LAN).
