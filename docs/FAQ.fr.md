@@ -102,6 +102,10 @@ La sauvegarde ne peut pas être restaurée : personne, StrataOS compris, ne peut
 
 Pas par défaut. Paramètres → **Sauvegarde de la configuration** exporte les réglages, comptes, dossiers partagés, tâches et applications (pas vos fichiers), et peut en faire une copie chaque jour. Choisissez un dossier partagé qui est lui-même sauvegardé.
 
+### Mes carnets d'entretien et leurs factures sont-ils sauvegardés ?
+
+Les carnets de l'application Entretien (historique, rappels, kilométrage) sont dans la **sauvegarde de la configuration** quand elle inclut les secrets (chiffrés avec sa phrase de passe), mais pas les fichiers des factures. Activez la sauvegarde quotidienne de la configuration avec les secrets dans un dossier partagé lui-même sauvegardé, et gardez aussi une copie des factures importantes dans un dossier partagé. Chaque carnet peut aussi être téléchargé en tableur (CSV).
+
 ## Mises à jour et retour en arrière
 
 ### Comment mettre à jour StrataOS ?

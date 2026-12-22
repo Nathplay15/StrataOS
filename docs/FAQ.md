@@ -102,6 +102,10 @@ The backup can't be restored: nobody, StrataOS included, can decrypt it. Keep th
 
 Not by default. Settings → **Configuration backup** exports the settings, accounts, shared folders, tasks and apps (not your files), and can make a copy every day. Point it at a shared folder that is itself backed up.
 
+### Are my upkeep logbooks and invoices backed up?
+
+The logbooks of the Upkeep app (history, reminders, mileage) are in the **configuration backup** when it includes the secrets (encrypted with its passphrase), but not the invoice files. Turn on the daily configuration backup with secrets into a backed-up shared folder, and keep a copy of important invoices in a shared folder too. Each logbook can also be downloaded as a spreadsheet (CSV).
+
 ## Updates and rollback
 
 ### How do I update StrataOS?
