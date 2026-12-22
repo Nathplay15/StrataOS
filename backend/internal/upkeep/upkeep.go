@@ -272,7 +272,7 @@ func (s *Store) save(a *Asset) error {
 
 /* ---------- Cleaning the input ---------- */
 
-func cleanLine(s string, max int, what string) (string, error) {
+func cleanLine(s string, max int) (string, error) {
 	s = strings.ToValidUTF8(s, "")
 	s = strings.Map(func(r rune) rune {
 		if r == '\n' || r == '\r' || r == '\t' {
@@ -285,7 +285,7 @@ func cleanLine(s string, max int, what string) (string, error) {
 	}, s)
 	s = strings.TrimSpace(s)
 	if utf8.RuneCountInString(s) > max {
-		return "", invalid("the %s is too long (%d characters at most)", what, max)
+		return "", invalid("a text is too long (%d characters at most)", max)
 	}
 	return s, nil
 }
@@ -352,18 +352,18 @@ func (in AssetInput) apply(a *Asset) error {
 		return invalid("unknown kind: %s", in.Kind)
 	}
 	var err error
-	name, err := cleanLine(in.Name, MaxName, "name")
+	name, err := cleanLine(in.Name, MaxName)
 	if err != nil {
 		return err
 	}
 	if name == "" {
 		return invalid("the name is missing")
 	}
-	model, err := cleanLine(in.Model, MaxName, "model")
+	model, err := cleanLine(in.Model, MaxName)
 	if err != nil {
 		return err
 	}
-	plate, err := cleanLine(in.Plate, MaxPlate, "plate")
+	plate, err := cleanLine(in.Plate, MaxPlate)
 	if err != nil {
 		return err
 	}
@@ -398,10 +398,10 @@ func (in EventInput) apply(a *Asset, e *Event) error {
 	if e.Date, err = cleanDate(in.Date, true); err != nil {
 		return err
 	}
-	if e.Title, err = cleanLine(in.Title, MaxName, "title"); err != nil {
+	if e.Title, err = cleanLine(in.Title, MaxName); err != nil {
 		return err
 	}
-	if e.Provider, err = cleanLine(in.Provider, MaxName, "provider name"); err != nil {
+	if e.Provider, err = cleanLine(in.Provider, MaxName); err != nil {
 		return err
 	}
 	if e.Notes, err = cleanText(in.Notes); err != nil {
@@ -445,7 +445,7 @@ type TaskInput struct {
 
 func (in TaskInput) apply(t *Task) error {
 	var err error
-	if t.Title, err = cleanLine(in.Title, MaxName, "title"); err != nil {
+	if t.Title, err = cleanLine(in.Title, MaxName); err != nil {
 		return err
 	}
 	if t.Title == "" {
@@ -809,7 +809,7 @@ func (s *Store) filesDir(id string) string { return filepath.Join(s.dir, id, "fi
 // CleanFileName keeps the last part of a file name, without control
 // characters, at most MaxFileName characters.
 func CleanFileName(name string) string {
-	name, _ = cleanLine(strings.ReplaceAll(name, "\\", "/"), 1<<20, "name")
+	name, _ = cleanLine(strings.ReplaceAll(name, "\\", "/"), 1<<20)
 	name = filepath.Base(name)
 	if name == "." || name == "/" || name == "" {
 		name = "file"

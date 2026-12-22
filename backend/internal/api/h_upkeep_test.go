@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"strataos/internal/i18n"
 	"strataos/internal/store"
 	"strataos/internal/upkeep"
 )
@@ -250,5 +251,8 @@ func TestUpkeepMessage(t *testing.T) {
 	}
 	if upkeepDate("2026-06-20", "fr") != "20/06/2026" || upkeepDate("2026-06-20", "de") != "20.06.2026" || upkeepDate("2026-06-20", "en") != "2026-06-20" {
 		t.Fatal("dates")
+	}
+	if got := i18n.Key("fr", upkeepKeyDate, "Clio", "Vidange", "20/06/2026"); got != "Clio : Vidange est à faire le 20/06/2026." {
+		t.Fatalf("translated reminder: %q", got)
 	}
 }
