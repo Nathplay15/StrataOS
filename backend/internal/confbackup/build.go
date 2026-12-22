@@ -13,6 +13,7 @@ import (
 
 	"strataos/internal/firewall"
 	"strataos/internal/guard"
+	"strataos/internal/journal"
 	"strataos/internal/network"
 	"strataos/internal/store"
 	"strataos/internal/ups"
@@ -41,6 +42,10 @@ type Secrets struct {
 	// Network: wireless passphrases of the exported network configuration
 	// ("wifi:<iface>", "ap", "vnet:<id>:<peer>").
 	Network map[string]string `json:"network,omitempty"`
+	// Journal: the entries of the Journal app (text, day, place, the paths
+	// of their photos and their sharing; not the photos). Private family
+	// data: only ever in the encrypted part.
+	Journal []journal.Entry `json:"journal,omitempty"`
 }
 
 // secretNameRe matches the Go field names that hold a secret in an exported
