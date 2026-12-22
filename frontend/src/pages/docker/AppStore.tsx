@@ -21,6 +21,9 @@ import { UpdateBadge, UpdatesBar, useApplyUpdate, useDockerUpdates } from "./upd
 import { ExposureBadge, ExposureButton, exposureUrl } from "./Exposure";
 import { CommunityCards, CommunityInstallModal, CommunityUpdateModal, SourcesModal, useCommunity, type CommunityApp, type CommunityInstalled } from "./Community";
 
+/** The StrataOS app that replaces a catalog app (its card opens the app's page). */
+const builtinFor = (id: string) => STRATA_APPS.find((b) => b.catalog === id && b.open);
+
 function randomSecret(length = 18) {
   const a = new Uint8Array(length);
   crypto.getRandomValues(a);
@@ -273,6 +276,7 @@ export default function AppStore() {
   );
   const appCard = (a: App) => {
     const inst = data?.installed[a.id];
+    const own = builtinFor(a.id);
     const port = data?.ports[a.id] ?? a.vars.find((v) => v.key === a.webPort)?.default;
     const open = () => setDetails({ app: a });
     return (
@@ -286,7 +290,13 @@ export default function AppStore() {
           </div>
         </div>
         <div className="flex items-center justify-end gap-2 border-t border-line bg-panel-2/50 px-4 py-2.5">
-          {inst ? actions(inst, a.name, a.webPort ? port : undefined, <><AppSSOButton stack={inst} /><AppGPUButton stack={inst} />{!simple && <AppLink to="/docker/stacks"><Button size="sm" variant="ghost">{tr("Manage")}</Button></AppLink>}</>)
+          {own ? (inst ? <>
+              {/* A StrataOS app: its page opens it; it can still be published under a domain. */}
+              <span className="mr-auto flex items-center gap-1 text-ok text-[12.5px]"><Check size={14} /> {" "}{tr("Installed")}</span>
+              <AppLink to={own.open!}><Button size="sm" variant="primary">{tr("Open")}</Button></AppLink>
+              <ExposureButton stack={inst} name={a.name} exposure={data?.exposure?.[inst]} meta={data?.exposureMeta} />
+            </> : <AppLink to={own.open!}><Button size="sm" variant="primary">{tr("Set up")}</Button></AppLink>)
+            : inst ? actions(inst, a.name, a.webPort ? port : undefined, <><AppSSOButton stack={inst} /><AppGPUButton stack={inst} />{!simple && <AppLink to="/docker/stacks"><Button size="sm" variant="ghost">{tr("Manage")}</Button></AppLink>}</>)
             : <Button size="sm" variant="primary" onClick={() => setInstall(a)}>{tr("Install")}</Button>}
         </div>
       </Card>

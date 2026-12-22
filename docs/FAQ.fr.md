@@ -213,6 +213,10 @@ Dans la corbeille de son dossier partagé : **Corbeille** dans Fichiers, depuis 
 
 Non. Elle ne voit que les photos de cet album, et seulement tant que la personne qui a ajouté chacune peut encore l'ouvrir. Vos autres photos et dossiers lui restent fermés. Retirez quelqu'un de l'album (**Partager avec la famille**) et il disparaît de ses Photos.
 
+### J'ai oublié mon mot de passe principal Bitwarden. Le NAS peut-il me le redonner ?
+
+Non. Le coffre de mots de passe familial (Mots de passe, [guide section 14](GUIDE.fr.md#14-applications)) est chiffré par les applications Bitwarden avec votre mot de passe principal, qui n'arrive jamais sur le NAS : ni le NAS ni un administrateur ne peuvent le retrouver ni lire vos mots de passe. Un administrateur peut seulement supprimer votre compte dans la page d'administration de Vaultwarden pour que vous repartiez d'un coffre neuf, vide. Notez le mot de passe principal sur papier et gardez-le à la maison.
+
 ## Applications Docker
 
 ### Faut-il connaître Docker ?

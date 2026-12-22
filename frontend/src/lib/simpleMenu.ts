@@ -37,6 +37,7 @@ export const SIMPLE_MENU: MenuSection[] = [
     groups: [
       { id: "files", label: tr("Files"), paths: ["/files"] },
       { id: "photos", label: tr("Photos"), paths: ["/photos"] },
+      { id: "albums", label: tr("Family albums"), paths: ["/albums"] },
       { id: "media", label: tr("Media"), paths: ["/media"] },
       { id: "downloads", label: tr("Downloads"), paths: ["/downloads"] },
     ],
@@ -58,6 +59,7 @@ export const SIMPLE_MENU: MenuSection[] = [
     id: "apps", label: tr("Applications"), icon: AppWindow,
     groups: [
       { id: "appcenter", label: tr("App Center"), paths: ["/apps"] },
+      { id: "passwords", label: tr("Passwords"), paths: ["/passwords"] },
       { id: "containers", label: tr("Containers"), paths: ["/docker/containers", "/docker/stacks", "/docker/images"] },
       { id: "vms", label: tr("Virtual machines"), paths: ["/vms"] },
       { id: "surveillance", label: tr("Surveillance"), paths: ["/surveillance"] },

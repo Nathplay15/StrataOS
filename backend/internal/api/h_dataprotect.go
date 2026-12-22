@@ -419,6 +419,21 @@ func (s *Server) testable() (ids []string, names map[string]string) {
 	return ids, names
 }
 
+// backupSources lists the folders of a backup task ("backup:<id>"), nil for others.
+func (s *Server) backupSources(id string) []string {
+	kind, tid, _ := strings.Cut(id, ":")
+	if kind != "backup" {
+		return nil
+	}
+	var out []string
+	s.store.Read(func(st *store.State) {
+		if b := st.Backup(tid); b != nil && b.SourceType == "" {
+			out = append(out, b.Sources...)
+		}
+	})
+	return out
+}
+
 // runRestoreTests tests every backup (or only one), as a job.
 func (s *Server) runRestoreTests(user, only string) (jobs.Snapshot, error) {
 	ids, names := s.testable()
@@ -450,6 +465,11 @@ func (s *Server) runRestoreTests(user, only string) (jobs.Snapshot, error) {
 			} else {
 				tctx, cancel := context.WithTimeout(ctx, 2*time.Hour)
 				res = restore.RunTest(tctx, src, restore.Progress{Log: j.Logf})
+				if res.Status == "success" {
+					if err := s.passRestoreCheck(tctx, src, s.backupSources(id), j.Logf); err != nil {
+						res.Status, res.Message = "failed", err.Error()
+					}
+				}
 				cancel()
 			}
 			if ctx.Err() != nil {

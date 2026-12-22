@@ -18,6 +18,7 @@ import (
 
 	"strataos/internal/docker"
 	"strataos/internal/jobs"
+	"strataos/internal/pass"
 	"strataos/internal/storage"
 	"strataos/internal/store"
 )
@@ -443,6 +444,10 @@ func (s *Server) dockerRoutes() {
 		app := docker.FindApp(r.PathValue("id"))
 		if app == nil {
 			return nil, notFound("unknown app")
+		}
+		if app.ID == pass.Stack {
+			// Set up by StrataOS (HTTPS, sign-ups closed, invitations): the Passwords page.
+			return nil, badRequest("install the password vault from the Passwords page")
 		}
 		var req struct {
 			Name   string            `json:"name"`
