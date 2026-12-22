@@ -1,11 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUpCircle, Box, ExternalLink, FileText, Pause, Play, Plus, RotateCw, ShieldCheck, Square, SquareTerminal, Trash2, X } from "lucide-react";
+import { ArrowUpCircle, Box, CopyPlus, ExternalLink, FileText, Package, Pause, Pencil, Play, Plus, RotateCw, ShieldCheck, Square, SquareTerminal, Trash2, X } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { api, wsURL } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
 import type { Container, ContainerHealth, ContainerStats } from "../../lib/types";
 import { bytes, cx } from "../../lib/format";
-import { Badge, Button, Card, Empty, ErrorBox, Field, Health, IconButton, Input, Modal, Notice, PageHeader, Select, Spinner, Switch, useUI } from "../../components/ui";
+import { Badge, Button, Card, Checkbox, Empty, ErrorBox, Field, Health, IconButton, Input, Modal, Notice, PageHeader, Select, Spinner, Switch, useUI } from "../../components/ui";
+import { useJobs } from "../../lib/jobs";
+import { secretName } from "../../lib/envfile";
+import { simpleMode, useUILevel } from "../../lib/uilevel";
+import type { ContainerSpec, ContainerSpecAnswer, DockerDevice } from "./stackTypes";
+import { stackNameOK } from "./stackTypes";
 import { Terminal } from "../../components/Terminal";
 import { GuestFirewallModal } from "../system/firewall/GuestFirewall";
 import { tr, locale } from "../../lib/i18n";
@@ -82,32 +88,58 @@ export function ShellModal({ id, title, onClose }: { id: string; title: string; 
 }
 
 type KV = { k: string; v: string };
-type PortRow = { host: string; container: string; protocol: string };
+type PortRow = { host: string; container: string; protocol: string; hostIp: string };
 type VolRow = { source: string; target: string; readOnly: boolean };
 
-function CreateModal({ onClose }: { onClose: () => void }) {
-  const [f, setF] = useState({ name: "", image: "", restart: "unless-stopped", network: "", privileged: false, memoryMb: 0, cpus: 0, command: "" });
-  const [ports, setPorts] = useState<PortRow[]>([]);
-  const [vols, setVols] = useState<VolRow[]>([]);
-  const [env, setEnv] = useState<KV[]>([]);
+const splitList = (v: string) => v.split(/[\s,]+/).map((x) => x.trim()).filter(Boolean);
+const kvRows = (m: Record<string, string> | undefined): KV[] => Object.entries(m ?? {}).map(([k, v]) => ({ k, v }));
+const deviceLabel = (k: DockerDevice["kind"]) => ({ gpu: tr("Graphics card (all)"), "gpu-render": tr("Graphics card (video transcoding)"), nvidia: tr("NVIDIA graphics card"), serial: tr("USB serial adapter (Zigbee, Z-Wave…)"), usb: tr("USB devices (all)"), video: tr("Video capture"), sound: tr("Sound card") })[k];
+
+/** Creates a container, or edits (recreates keeping the other settings) or duplicates one. */
+export function ContainerForm({ mode, id, initial, onClose }: { mode: "create" | "edit" | "duplicate"; id?: string; initial?: ContainerSpec; onClose: () => void }) {
+  const ui = useUILevel();
+  const advanced = !simpleMode(ui);
+  const i = initial;
+  const [f, setF] = useState({
+    name: mode === "duplicate" ? `${i?.name ?? ""}-copy` : i?.name ?? "", image: i?.image ?? "", restart: i?.restart || "unless-stopped", network: i?.network ?? "", privileged: i?.privileged ?? false,
+    memoryMb: i?.memoryMb ?? 0, cpus: i?.cpus ?? 0, command: (i?.command ?? []).map((c) => (/\s/.test(c) ? `"${c}"` : c)).join(" "),
+    capAdd: (i?.capAdd ?? []).join(", "), capDrop: (i?.capDrop ?? []).join(", "), user: i?.user ?? "", hostname: i?.hostname ?? "", dns: (i?.dns ?? []).join(", "),
+    timezone: i?.timezone ?? "", logMaxSize: i?.logMaxSize ?? "", logMaxFiles: i?.logMaxFiles ?? 0,
+    hcTest: i?.healthcheck?.test ?? "", hcInterval: i?.healthcheck?.interval ?? 30, hcTimeout: i?.healthcheck?.timeout ?? 10, hcRetries: i?.healthcheck?.retries ?? 3,
+  });
+  // A copy gets no host port of the original (they would clash).
+  const [ports, setPorts] = useState<PortRow[]>((i?.ports ?? []).map((p) => ({ host: mode === "duplicate" ? "" : p.host ? String(p.host) : "", container: String(p.container), protocol: p.protocol || "tcp", hostIp: p.hostIp ?? "" })));
+  const [vols, setVols] = useState<VolRow[]>(i?.volumes ?? []);
+  const [env, setEnv] = useState<KV[]>(kvRows(i?.env));
+  const [labels, setLabels] = useState<KV[]>(kvRows(i?.labels));
+  const [devices, setDevices] = useState<string[]>(i?.devices ?? []);
   const networks = useQuery({ queryKey: ["docker-networks"], queryFn: () => api.get<{ Name: string }[]>("/api/docker/networks") });
-  const create = useAction(() => api.post("/api/docker/containers", {
-    ...f, start: true,
-    command: f.command ? f.command.match(/(?:[^\s"]+|"[^"]*")+/g)?.map((s) => s.replace(/^"|"$/g, "")) : [],
-    ports: ports.filter((p) => p.container).map((p) => ({ host: +p.host || 0, container: +p.container, protocol: p.protocol })),
+  const devs = useQuery({ queryKey: ["docker-devices"], queryFn: () => api.get<DockerDevice[]>("/api/docker/devices"), enabled: advanced });
+  const body = () => ({
+    name: f.name, image: f.image, restart: f.restart, network: f.network, privileged: f.privileged, memoryMb: f.memoryMb, cpus: f.cpus, start: true,
+    command: f.command ? f.command.match(/(?:[^\s"]+|"[^"]*")+/g)?.map((x) => x.replace(/^"|"$/g, "")) ?? [] : [],
+    ports: ports.filter((p) => p.container).map((p) => ({ host: +p.host || 0, container: +p.container, protocol: p.protocol, hostIp: p.hostIp })),
     volumes: vols.filter((v) => v.source && v.target),
     env: Object.fromEntries(env.filter((e) => e.k).map((e) => [e.k, e.v])),
-  }), { onDone: onClose });
+    labels: Object.fromEntries(labels.filter((e) => e.k).map((e) => [e.k, e.v])),
+    devices, capAdd: splitList(f.capAdd), capDrop: splitList(f.capDrop), user: f.user.trim(), hostname: f.hostname.trim(), dns: splitList(f.dns),
+    timezone: f.timezone.trim(), logMaxSize: f.logMaxSize.trim(), logMaxFiles: +f.logMaxFiles || 0,
+    healthcheck: f.hcTest.trim() ? { test: f.hcTest.trim(), interval: +f.hcInterval || 0, timeout: +f.hcTimeout || 0, retries: +f.hcRetries || 0 } : undefined,
+  });
+  const save = useAction(() => (mode === "edit" ? api.put(`/api/docker/containers/${id}`, body()) : api.post("/api/docker/containers", body())), { onDone: onClose });
   const set = (k: keyof typeof f, v: string | number | boolean) => setF((p) => ({ ...p, [k]: v }));
+  const sock = vols.some((v) => v.source.includes("docker.sock"));
+  const title = mode === "edit" ? tr("Edit {0}", i?.name ?? "") : mode === "duplicate" ? tr("Duplicate {0}", i?.name ?? "") : tr("New container");
   return (
-    <Modal open onClose={onClose} title={tr("New container")} wide footer={<>
+    <Modal open onClose={onClose} title={title} wide footer={<>
       <Button onClick={onClose}>{tr("Cancel")}</Button>
-      <Button variant="primary" disabled={!f.image} loading={create.isPending} onClick={() => create.mutate()}>{tr("Create and start")}</Button>
+      <Button variant="primary" disabled={!f.image} loading={save.isPending} onClick={() => save.mutate()}>{mode === "edit" ? tr("Apply (recreates the container)") : tr("Create and start")}</Button>
     </>}>
       <div className="space-y-5">
+        {mode === "edit" && <Notice>{tr("The container is recreated with these settings; the old one is kept until the new one runs, and put back if it does not start. Data in volumes and folders stays.")}</Notice>}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={tr("Image")} hint={tr("e.g. nginx:latest, ghcr.io/org/app:1.2")}><Input value={f.image} onChange={(e) => set("image", e.target.value)} /></Field>
-          <Field label={tr("Name (optional)")}><Input value={f.name} onChange={(e) => set("name", e.target.value)} /></Field>
+          <Field label={tr("Name (optional)")}><Input value={f.name} disabled={mode === "edit"} onChange={(e) => set("name", e.target.value)} /></Field>
           <Field label={tr("Restarting")}>
             <Select value={f.restart} onChange={(e) => set("restart", e.target.value)}>
               <option value="unless-stopped">{tr("Unless stopped manually")}</option><option value="always">{tr("Always")}</option><option value="on-failure">{tr("On failure")}</option><option value="no">{tr("Never")}</option>
@@ -116,44 +148,132 @@ function CreateModal({ onClose }: { onClose: () => void }) {
           <Field label={tr("Network")}>
             <Select value={f.network} onChange={(e) => set("network", e.target.value)}>
               <option value="">{tr("bridge (default)")}</option>
+              {f.network && !networks.data?.some((n) => n.Name === f.network) && <option value={f.network}>{f.network}</option>}
               {networks.data?.filter((n) => n.Name !== "bridge").map((n) => <option key={n.Name} value={n.Name}>{n.Name}</option>)}
             </Select>
           </Field>
           <Field label={tr("Memory limit (MB, 0 = none)")}><Input type="number" min={0} value={f.memoryMb} onChange={(e) => set("memoryMb", +e.target.value)} /></Field>
           <Field label={tr("CPU limit (cores, 0 = none)")}><Input type="number" min={0} step={0.5} value={f.cpus} onChange={(e) => set("cpus", +e.target.value)} /></Field>
         </div>
+        {f.network === "host" && <Notice tone="warn">{tr("Host network: the container uses the NAS's own network and can listen on any of its ports.")}</Notice>}
         <Field label={tr("Command (optional)")}><Input className="mono" value={f.command} onChange={(e) => set("command", e.target.value)} /></Field>
 
-        <Rows title={tr("Ports")} add={() => setPorts([...ports, { host: "", container: "", protocol: "tcp" }])}>
-          {ports.map((p, i) => (
-            <div key={i} className="flex gap-2">
-              <Input placeholder={tr("Host port")} value={p.host} onChange={(e) => setPorts(ports.map((x, k) => (k === i ? { ...x, host: e.target.value } : x)))} />
-              <Input placeholder={tr("Container port")} value={p.container} onChange={(e) => setPorts(ports.map((x, k) => (k === i ? { ...x, container: e.target.value } : x)))} />
-              <Select className="!w-28" value={p.protocol} onChange={(e) => setPorts(ports.map((x, k) => (k === i ? { ...x, protocol: e.target.value } : x)))}><option>tcp</option><option>udp</option></Select>
-              <IconButton title={tr("Remove")} onClick={() => setPorts(ports.filter((_, k) => k !== i))}><X size={15} /></IconButton>
+        <Rows title={tr("Ports")} add={() => setPorts([...ports, { host: "", container: "", protocol: "tcp", hostIp: "" }])}>
+          {ports.map((p, k0) => (
+            <div key={k0} className="flex gap-2">
+              <Input placeholder={tr("Host port")} value={p.host} onChange={(e) => setPorts(ports.map((x, k) => (k === k0 ? { ...x, host: e.target.value } : x)))} />
+              <Input placeholder={tr("Container port")} value={p.container} onChange={(e) => setPorts(ports.map((x, k) => (k === k0 ? { ...x, container: e.target.value } : x)))} />
+              <Select className="!w-28" value={p.protocol} onChange={(e) => setPorts(ports.map((x, k) => (k === k0 ? { ...x, protocol: e.target.value } : x)))}><option>tcp</option><option>udp</option></Select>
+              <IconButton title={tr("Remove")} onClick={() => setPorts(ports.filter((_, k) => k !== k0))}><X size={15} /></IconButton>
             </div>
           ))}
         </Rows>
         <Rows title={tr("Volumes")} add={() => setVols([...vols, { source: "/srv/strata/", target: "", readOnly: false }])}>
-          {vols.map((v, i) => (
-            <div key={i} className="flex items-center gap-2">
-              <Input placeholder={tr("Host path or volume")} value={v.source} onChange={(e) => setVols(vols.map((x, k) => (k === i ? { ...x, source: e.target.value } : x)))} />
-              <Input placeholder={tr("Container path")} value={v.target} onChange={(e) => setVols(vols.map((x, k) => (k === i ? { ...x, target: e.target.value } : x)))} />
-              <Switch checked={v.readOnly} onChange={(ro) => setVols(vols.map((x, k) => (k === i ? { ...x, readOnly: ro } : x)))} label="RO" />
-              <IconButton title={tr("Remove")} onClick={() => setVols(vols.filter((_, k) => k !== i))}><X size={15} /></IconButton>
+          {vols.map((v, k0) => (
+            <div key={k0} className="flex items-center gap-2">
+              <Input placeholder={tr("Host path or volume")} value={v.source} onChange={(e) => setVols(vols.map((x, k) => (k === k0 ? { ...x, source: e.target.value } : x)))} />
+              <Input placeholder={tr("Container path")} value={v.target} onChange={(e) => setVols(vols.map((x, k) => (k === k0 ? { ...x, target: e.target.value } : x)))} />
+              <Switch checked={v.readOnly} onChange={(ro) => setVols(vols.map((x, k) => (k === k0 ? { ...x, readOnly: ro } : x)))} label="RO" />
+              <IconButton title={tr("Remove")} onClick={() => setVols(vols.filter((_, k) => k !== k0))}><X size={15} /></IconButton>
             </div>
           ))}
         </Rows>
+        {sock && <Notice tone="warn">{tr("Giving the Docker socket to a container gives it full control of the NAS.")}</Notice>}
         <Rows title={tr("Environment variables")} add={() => setEnv([...env, { k: "", v: "" }])}>
-          {env.map((e, i) => (
-            <div key={i} className="flex gap-2">
-              <Input className="mono" placeholder="NOM" value={e.k} onChange={(ev) => setEnv(env.map((x, k) => (k === i ? { ...x, k: ev.target.value } : x)))} />
-              <Input className="mono" placeholder="valeur" value={e.v} onChange={(ev) => setEnv(env.map((x, k) => (k === i ? { ...x, v: ev.target.value } : x)))} />
-              <IconButton title={tr("Remove")} onClick={() => setEnv(env.filter((_, k) => k !== i))}><X size={15} /></IconButton>
+          {env.map((e, k0) => (
+            <div key={k0} className="flex gap-2">
+              <Input className="mono" placeholder={tr("NAME")} value={e.k} onChange={(ev) => setEnv(env.map((x, k) => (k === k0 ? { ...x, k: ev.target.value } : x)))} />
+              <Input className="mono" placeholder={tr("value")} type={secretName(e.k) ? "password" : "text"} autoComplete="off" value={e.v} onChange={(ev) => setEnv(env.map((x, k) => (k === k0 ? { ...x, v: ev.target.value } : x)))} />
+              <IconButton title={tr("Remove")} onClick={() => setEnv(env.filter((_, k) => k !== k0))}><X size={15} /></IconButton>
             </div>
           ))}
         </Rows>
         <Switch checked={f.privileged} onChange={(v) => set("privileged", v)} label={tr("Privileged mode")} hint={tr("Full access to the host hardware. Avoid unless necessary.")} />
+        {advanced && (
+          <details className="rounded-xl border border-line p-4">
+            <summary className="cursor-pointer select-none text-[13px] font-medium">{tr("More settings")}</summary>
+            <div className="mt-4 space-y-5">
+              <div>
+                <div className="mb-2 text-[12.5px] font-medium text-muted">{tr("Devices")}</div>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {devs.data?.map((d) => (
+                    <Checkbox key={d.path} checked={devices.includes(d.path)} onChange={(on) => setDevices(on ? [...devices, d.path] : devices.filter((x) => x !== d.path))} label={<span className="text-[13px]">{deviceLabel(d.kind)} <span className="mono text-muted text-[11.5px]">{d.path}</span></span>} />
+                  ))}
+                </div>
+                {devs.data?.length === 0 && <div className="text-muted text-[12.5px]">{tr("No graphics card, USB adapter or capture device found.")}</div>}
+                <Field label={tr("Other devices")} className="mt-2" hint={tr("Paths under /dev, comma-separated (host:container possible)")}>
+                  <Input className="mono" value={devices.filter((d) => !devs.data?.some((x) => x.path === d)).join(", ")} onChange={(e) => setDevices([...devices.filter((d) => devs.data?.some((x) => x.path === d)), ...splitList(e.target.value)])} />
+                </Field>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field label={tr("Run as user")} hint={tr("uid:gid, e.g. 1000:1000 (empty: the image's user)")}><Input className="mono" value={f.user} onChange={(e) => set("user", e.target.value)} /></Field>
+                <Field label={tr("PUID / PGID")} hint={tr("For images that read them (linuxserver.io…)")}>
+                  <Button size="sm" onClick={() => setEnv([...env.filter((e) => e.k !== "PUID" && e.k !== "PGID"), { k: "PUID", v: "1000" }, { k: "PGID", v: "1000" }])}>{tr("Add PUID=1000 and PGID=1000")}</Button>
+                </Field>
+                <Field label={tr("Time zone")} hint={tr("Sets TZ, e.g. Europe/Paris")}>
+                  <div className="flex gap-2"><Input className="mono" value={f.timezone} onChange={(e) => set("timezone", e.target.value)} /><Button size="sm" onClick={() => set("timezone", Intl.DateTimeFormat().resolvedOptions().timeZone)}>{tr("This browser's")}</Button></div>
+                </Field>
+                <Field label={tr("Host name")}><Input className="mono" value={f.hostname} onChange={(e) => set("hostname", e.target.value)} /></Field>
+                <Field label={tr("DNS servers")} hint={tr("IP addresses, comma-separated")}><Input className="mono" value={f.dns} onChange={(e) => set("dns", e.target.value)} /></Field>
+                <Field label={tr("Capabilities added")} hint={tr("e.g. NET_ADMIN, SYS_TIME")}><Input className="mono" value={f.capAdd} onChange={(e) => set("capAdd", e.target.value)} /></Field>
+                <Field label={tr("Capabilities removed")}><Input className="mono" value={f.capDrop} onChange={(e) => set("capDrop", e.target.value)} /></Field>
+                <Field label={tr("Log rotation: file size")} hint={tr("e.g. 10m (empty: no limit)")}><Input className="mono" value={f.logMaxSize} onChange={(e) => set("logMaxSize", e.target.value)} /></Field>
+                <Field label={tr("Log rotation: files kept")}><Input type="number" min={0} max={100} value={f.logMaxFiles} onChange={(e) => set("logMaxFiles", +e.target.value)} /></Field>
+              </div>
+              <div>
+                <div className="mb-2 text-[12.5px] font-medium text-muted">{tr("Health check")}</div>
+                <div className="grid gap-3 sm:grid-cols-4">
+                  <Field label={tr("Command")} className="sm:col-span-4" hint={tr("Run in the container; it is healthy when the command succeeds. e.g. curl -f http://localhost/ || exit 1")}><Input className="mono" value={f.hcTest} onChange={(e) => set("hcTest", e.target.value)} /></Field>
+                  <Field label={tr("Every (s)")}><Input type="number" min={1} value={f.hcInterval} onChange={(e) => set("hcInterval", +e.target.value)} /></Field>
+                  <Field label={tr("Timeout (s)")}><Input type="number" min={1} value={f.hcTimeout} onChange={(e) => set("hcTimeout", +e.target.value)} /></Field>
+                  <Field label={tr("Retries")}><Input type="number" min={1} value={f.hcRetries} onChange={(e) => set("hcRetries", +e.target.value)} /></Field>
+                </div>
+              </div>
+              <Rows title={tr("Labels")} add={() => setLabels([...labels, { k: "", v: "" }])}>
+                {labels.map((e, k0) => (
+                  <div key={k0} className="flex gap-2">
+                    <Input className="mono" value={e.k} onChange={(ev) => setLabels(labels.map((x, k) => (k === k0 ? { ...x, k: ev.target.value } : x)))} />
+                    <Input className="mono" value={e.v} onChange={(ev) => setLabels(labels.map((x, k) => (k === k0 ? { ...x, v: ev.target.value } : x)))} />
+                    <IconButton title={tr("Remove")} onClick={() => setLabels(labels.filter((_, k) => k !== k0))}><X size={15} /></IconButton>
+                  </div>
+                ))}
+              </Rows>
+            </div>
+          </details>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
+/** Loads the settings of a container, then shows the form to edit or duplicate it. */
+function EditContainer({ id, mode, onClose }: { id: string; mode: "edit" | "duplicate"; onClose: () => void }) {
+  const { data, error } = useQuery({ queryKey: ["container-spec", id], queryFn: () => api.get<ContainerSpecAnswer>(`/api/docker/containers/${id}/spec`) });
+  if (error) return <Modal open onClose={onClose} title={tr("Container")}><ErrorBox error={error} /></Modal>;
+  if (!data) return <Modal open onClose={onClose} title={tr("Container")}><Spinner /></Modal>;
+  return <ContainerForm mode={mode} id={id} initial={data.spec} onClose={onClose} />;
+}
+
+/** Turns a container into a compose stack (same settings, volumes kept). */
+function ToStack({ c, onClose }: { c: Container; onClose: () => void }) {
+  const nav = useNavigate();
+  const [n, setN] = useState(name(c).toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^[-_]+/, "").slice(0, 63));
+  const [deploy, setDeploy] = useState(true);
+  const [warn, setWarn] = useState<string[] | null>(null);
+  const { track } = useJobs();
+  const go = useAction(() => api.post<{ warnings: string[]; job?: unknown }>(`/api/docker/containers/${c.Id}/to-stack`, { name: n, deploy }), {
+    onDone: (r) => { if (r.job) track(r.job); if (r.warnings.length) setWarn(r.warnings); else { onClose(); nav(`/docker/stacks/${n}`); } },
+  });
+  return (
+    <Modal open onClose={onClose} title={tr("Turn {0} into a stack", name(c))} footer={warn ? <Button variant="primary" onClick={() => { onClose(); nav(`/docker/stacks/${n}`); }}>{tr("Open the stack")}</Button> : <>
+      <Button onClick={onClose}>{tr("Cancel")}</Button>
+      <Button variant="primary" disabled={!stackNameOK(n)} loading={go.isPending} onClick={() => go.mutate()}>{tr("Create the stack")}</Button>
+    </>}>
+      <div className="space-y-4">
+        <div className="text-muted text-[12.5px]">{tr("A compose file is written from the settings of this container (image, ports, folders, volumes, variables…), so you can edit, update and back it up as a stack.")}</div>
+        <Field label={tr("Stack name")} hint={tr("lowercase letters, digits, - and _")}><Input value={n} onChange={(e) => setN(e.target.value.toLowerCase())} /></Field>
+        <Switch checked={deploy} onChange={setDeploy} label={tr("Replace the container by the stack now")} hint={tr("The container is removed and the stack started with the same name, ports and data. Otherwise the stack is only saved.")} />
+        {warn && <Notice tone="warn">{tr("Not carried over: {0}", warn.join(", "))}</Notice>}
       </div>
     </Modal>
   );
@@ -184,6 +304,9 @@ export default function Containers() {
   const [inspect, setInspect] = useState<string | null>(null);
   const [fw, setFw] = useState<string | null>(null);
   const [create, setCreate] = useState(false);
+  const [edit, setEdit] = useState<{ id: string; mode: "edit" | "duplicate" } | null>(null);
+  const [toStack, setToStack] = useState<Container | null>(null);
+  const advanced = !simpleMode(useUILevel());
   const [filter, setFilter] = useState("");
   useIntent("docker", (i) => setFilter(i.name));
   const { data, isLoading, error } = useQuery({ queryKey: ["containers"], queryFn: () => api.get<Container[]>("/api/docker/containers"), refetchInterval: 5000 });
@@ -252,6 +375,9 @@ export default function Containers() {
                           )}
                           {upd && <IconButton title={tr("Update")} className="!text-warn" onClick={() => update.mutate({ container: c.Id })}><ArrowUpCircle size={15} /></IconButton>}
                           <IconButton title={tr("Logs")} onClick={() => setLogs(c)}><FileText size={15} /></IconButton>
+                          {advanced && !stack && <IconButton title={tr("Edit")} onClick={() => setEdit({ id: c.Id, mode: "edit" })}><Pencil size={15} /></IconButton>}
+                          {advanced && <IconButton title={tr("Duplicate")} onClick={() => setEdit({ id: c.Id, mode: "duplicate" })}><CopyPlus size={15} /></IconButton>}
+                          {advanced && !stack && <IconButton title={tr("Turn into a stack")} onClick={() => setToStack(c)}><Package size={15} /></IconButton>}
                           <IconButton title={tr("Delete")} className="hover:!text-danger" onClick={async () => { if (await confirm({ title: tr("Delete {0}?", name(c)), text: stack ? tr("This container belongs to the stack \"{0}\": it will be recreated on the next deployment.", stack) : tr("The container will be stopped and deleted. Its named volumes are kept."), danger: true })) del.mutate(c.Id); }}><Trash2 size={15} /></IconButton>
                         </td>
                       </tr>
@@ -268,7 +394,9 @@ export default function Containers() {
       {shell && <ShellModal id={shell.Id} title={name(shell)} onClose={() => setShell(null)} />}
       {inspect && <Detail id={inspect} onClose={() => setInspect(null)} />}
       {fw && <GuestFirewallModal kind="docker" name={fw} onClose={() => setFw(null)} />}
-      {create && <CreateModal onClose={() => setCreate(false)} />}
+      {create && <ContainerForm mode="create" onClose={() => setCreate(false)} />}
+      {edit && <EditContainer id={edit.id} mode={edit.mode} onClose={() => setEdit(null)} />}
+      {toStack && <ToStack c={toStack} onClose={() => setToStack(null)} />}
     </div>
   );
 }

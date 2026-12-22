@@ -69,6 +69,15 @@ function EnvEditor({ value, onChange, errorLine }: { value: string; onChange: (v
   );
 }
 
+/** The risky settings found in a compose file, shown as warnings (the server checks nothing more for written stacks). */
+export function composeRisks(yml: string): string[] {
+  const out: string[] = [];
+  if (/^\s*privileged:\s*["']?true/m.test(yml)) out.push(tr("Privileged mode ({0}): the app has full control of the NAS, like root.", "privileged: true"));
+  if (/docker\.sock/.test(yml)) out.push(tr("Giving the Docker socket to a container gives it full control of the NAS."));
+  if (/^\s*network_mode:\s*["']?host/m.test(yml)) out.push(tr("Host network: the container uses the NAS's own network and can listen on any of its ports."));
+  return out;
+}
+
 export function ComposeEditor({ stack, compose, env, dockerfile, onCompose, onEnv, onDockerfile, issue, onIssue, height = "50vh" }: {
   /** Stack being edited ("" for a new one): relative paths are read from its folder. */
   stack: string;
@@ -125,6 +134,7 @@ export function ComposeEditor({ stack, compose, env, dockerfile, onCompose, onEn
         )}
       </Suspense>
       <IssueBox issue={issue} />
+      {composeRisks(compose).map((r) => <Notice key={r} tone="warn">{r}</Notice>)}
     </div>
   );
 }

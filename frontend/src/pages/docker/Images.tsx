@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Download, Eraser, HardDrive, Layers, Network, Plus, Trash2 } from "lucide-react";
+import { Download, Eraser, HardDrive, KeyRound, Layers, Network, Plus, Trash2 } from "lucide-react";
 import { api } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
 import type { DockerImage } from "../../lib/types";
@@ -8,6 +8,8 @@ import { bytes, dateTime } from "../../lib/format";
 import { Badge, Button, Card, Checkbox, Empty, ErrorBox, Field, Input, Modal, PageHeader, Select, Spinner, Tabs, useUI } from "../../components/ui";
 import { DockerGuard } from "./Containers";
 import { tr } from "../../lib/i18n";
+import { simpleMode, useUILevel } from "../../lib/uilevel";
+import type { Registry } from "./stackTypes";
 
 type DVolume = { Name: string; Driver: string; Mountpoint: string; CreatedAt: string; Labels: Record<string, string> | null };
 type DNetwork = { Id: string; Name: string; Driver: string; Scope: string; IPAM: { Config: { Subnet?: string; Gateway?: string }[] | null }; Containers?: Record<string, unknown> };
@@ -152,8 +154,59 @@ function PruneModal({ onClose }: { onClose: () => void }) {
   );
 }
 
+function RegistriesTab() {
+  const { confirm } = useUI();
+  const { data, isLoading } = useQuery({ queryKey: ["docker-registries"], queryFn: () => api.get<Registry[]>("/api/docker/registries") });
+  const [edit, setEdit] = useState<{ id?: string; server: string; username: string; password: string } | null>(null);
+  const save = useAction(() => (edit?.id ? api.put(`/api/docker/registries/${edit.id}`, edit) : api.post("/api/docker/registries", edit)), { success: tr("Registry saved"), onDone: () => setEdit(null) });
+  const del = useAction((id: string) => api.del(`/api/docker/registries/${id}`), { success: tr("Registry removed") });
+  return (
+    <Card pad={false} title={tr("Private registries")} actions={<Button size="sm" variant="primary" icon={<Plus size={14} />} onClick={() => setEdit({ server: "docker.io", username: "", password: "" })}>{tr("Add a registry")}</Button>}>
+      <div className="text-muted px-5 pt-3 text-[12.5px]">{tr("Logins used when Docker downloads images: Docker Hub (higher download limits, private images), GitHub Container Registry (ghcr.io) or a registry of your own. Passwords are kept on the NAS like its other secrets and never shown again.")}</div>
+      {isLoading ? <Spinner /> : !data?.length ? <Empty icon={<KeyRound />} title={tr("No private registry")} /> : (
+        <div className="overflow-x-auto">
+          <table className="table">
+            <thead><tr><th>{tr("Registry")}</th><th>{tr("User")}</th><th>{tr("Added")}</th><th /></tr></thead>
+            <tbody>
+              {data.map((r) => (
+                <tr key={r.id}>
+                  <td className="mono">{r.server}</td>
+                  <td>{r.username}</td>
+                  <td className="text-muted text-[12.5px]">{dateTime(r.createdAt)}</td>
+                  <td className="whitespace-nowrap text-right">
+                    <Button size="sm" variant="ghost" onClick={() => setEdit({ id: r.id, server: r.server, username: r.username, password: "" })}>{tr("Edit")}</Button>
+                    <Button size="sm" variant="ghost" className="text-danger" icon={<Trash2 size={14} />} onClick={async () => { if (await confirm({ title: tr("Remove the login of {0}?", r.server), text: tr("Images of this registry can then only be pulled if they are public."), danger: true })) del.mutate(r.id); }} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {edit && (
+        <Modal open onClose={() => setEdit(null)} title={edit.id ? tr("Edit the registry") : tr("Add a registry")} footer={<>
+          <Button onClick={() => setEdit(null)}>{tr("Cancel")}</Button>
+          <Button variant="primary" disabled={!edit.server || !edit.username || (!edit.id && !edit.password)} loading={save.isPending} onClick={() => save.mutate()}>{tr("Check and save")}</Button>
+        </>}>
+          <div className="space-y-4">
+            <Field label={tr("Registry")} hint={tr("docker.io (Docker Hub), ghcr.io (GitHub) or the address of your registry")}>
+              <Input className="mono" list="registry-hosts" value={edit.server} onChange={(e) => setEdit({ ...edit, server: e.target.value })} />
+              <datalist id="registry-hosts"><option value="docker.io" /><option value="ghcr.io" /><option value="quay.io" /><option value="registry.gitlab.com" /></datalist>
+            </Field>
+            <Field label={tr("User name")}><Input autoComplete="off" value={edit.username} onChange={(e) => setEdit({ ...edit, username: e.target.value })} /></Field>
+            <Field label={tr("Password or access token")} hint={edit.id ? tr("Empty: keep the saved one") : tr("Prefer an access token with read-only rights (Docker Hub: Account settings → Personal access tokens; GitHub: a token with read:packages).")}>
+              <Input type="password" autoComplete="new-password" value={edit.password} onChange={(e) => setEdit({ ...edit, password: e.target.value })} />
+            </Field>
+          </div>
+        </Modal>
+      )}
+    </Card>
+  );
+}
+
 export default function Images() {
-  const [tab, setTab] = useState<"images" | "volumes" | "networks">("images");
+  const [tab, setTab] = useState<"images" | "volumes" | "networks" | "registries">("images");
+  const advanced = !simpleMode(useUILevel());
   const [prune, setPrune] = useState(false);
   const info = useQuery({ queryKey: ["docker-info"], queryFn: () => api.get<{ available: boolean; info?: { ServerVersion: string; DockerRootDir: string; Driver: string }; df?: { LayersSize: number } }>("/api/docker/info") });
   const i = info.data?.info;
@@ -161,9 +214,9 @@ export default function Images() {
     <div>
       <PageHeader title={tr("Images, volumes and networks")} subtitle={i ? tr("Docker {0} · storage {1} · {2} · {3} of images", i.ServerVersion, i.Driver, i.DockerRootDir, bytes(info.data?.df?.LayersSize ?? 0)) : tr("Docker Engine")} icon={<Network size={20} />} actions={<Button icon={<Eraser size={15} />} onClick={() => setPrune(true)}>{tr("Clean up")}</Button>} />
       <DockerGuard>
-        <Tabs value={tab} onChange={setTab} tabs={[{ id: "images", label: tr("Images") }, { id: "volumes", label: tr("Volumes") }, { id: "networks", label: tr("Networks") }]} />
+        <Tabs value={tab} onChange={setTab} tabs={[{ id: "images", label: tr("Images") }, { id: "volumes", label: tr("Volumes") }, { id: "networks", label: tr("Networks") }, ...(advanced ? [{ id: "registries" as const, label: tr("Registries") }] : [])]} />
         <ErrorBox error={info.error} />
-        {tab === "images" ? <ImagesTab /> : tab === "volumes" ? <VolumesTab /> : <NetworksTab />}
+        {tab === "images" ? <ImagesTab /> : tab === "volumes" ? <VolumesTab /> : tab === "registries" ? <RegistriesTab /> : <NetworksTab />}
       </DockerGuard>
       {prune && <PruneModal onClose={() => setPrune(false)} />}
     </div>
