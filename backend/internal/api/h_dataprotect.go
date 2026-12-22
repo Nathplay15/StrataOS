@@ -801,6 +801,7 @@ func (s *Server) dataProtectRoutes() {
 		return map[string]any{
 			"rule": rule, "restoreTestOff": pr.RestoreTestOff, "lastRestoreTest": lastTest,
 			"testable": ids, "tests": tests, "usbVolumes": usb,
+			"suggest": protect.Suggest(rule, len(usb) > 0 || s.usbPlugged()),
 		}, nil
 	})
 

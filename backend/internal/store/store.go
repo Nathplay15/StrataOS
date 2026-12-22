@@ -897,6 +897,8 @@ type Protection struct {
 	RestoreTestOff bool `json:"restoreTestOff,omitempty"`
 	// LastRestoreTest is when the restore tests last ran (all tasks).
 	LastRestoreTest time.Time `json:"lastRestoreTest,omitzero"`
+	// Computers backing up to this NAS, rescue system backups (store/computers.go).
+	ComputerProtection
 }
 
 type State struct {

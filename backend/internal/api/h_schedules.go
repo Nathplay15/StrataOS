@@ -83,6 +83,9 @@ func (s *Server) schedulerLoop() {
 		if tick.Hour() == 3 && tick.Minute() == 30 {
 			go s.purgeRecycleBins()
 		}
+		if tick.Minute() == 17 {
+			go s.computerAlerts(tick) // computers not backed up for N days
+		}
 		if s.restoreTestDue(tick) {
 			_, _ = s.runRestoreTests("", "")
 		}

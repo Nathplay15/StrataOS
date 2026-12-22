@@ -533,6 +533,8 @@ func (s *Server) routes() {
 	s.distUpgradeRoutes()
 	s.spaceRoutes()
 	s.dataProtectRoutes()
+	s.protectAssistantRoutes()
+	s.computerRoutes()
 	s.updateRoutes()
 	s.reportRoutes()
 	s.healthRoutes()
