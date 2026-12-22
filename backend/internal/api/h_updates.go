@@ -308,13 +308,29 @@ func (s *Server) autoUpdateSteps(ctx context.Context, j *jobs.Job, c store.AutoU
 		case store.UpdateNotify:
 			run.Offered = cand
 		case store.UpdateInstall:
+			// Staged rollout: a version newer than wait days may stay
+			// back, an older one that has waited long enough goes in.
+			now := time.Now()
+			pick, held := release.StagedPick(s.strataOffers(installed, cand, now), installed, stagedEarly(c), stagedWait(c), now)
+			if held.Version != "" {
+				until := held.ReadyAt(stagedWait(c))
+				run.Held, run.HeldUntil = held.Version, &until
+				j.Logf("StrataOS %s waits for the staged rollout: installed automatically from %s", held.Version, until.Format("2006-01-02 15:04"))
+			}
+			if pick == "" {
+				break
+			}
+			kind := "strata"
+			if pick != cand {
+				kind = "strata=" + pick
+			}
 			restore()
-			run.StrataTo = cand
+			run.StrataTo = pick
 			if !run.DryRun {
 				run.Phase = "strata"
 				s.saveAutoRun(*run)
 			}
-			if err := s.runUpdate(ctx, j, "strata", run.DryRun); err != nil {
+			if err := s.runUpdate(ctx, j, kind, run.DryRun); err != nil {
 				run.Phase = ""
 				return err
 			}
@@ -433,6 +449,9 @@ func validAutoUpdates(c store.AutoUpdates) error {
 		!slices.Contains([]string{store.UpdateOff, store.UpdateInstall}, c.Containers) {
 		return badRequest("invalid automatic update mode")
 	}
+	if c.WaitDays < 0 || c.WaitDays > 60 {
+		return badRequest("invalid waiting time")
+	}
 	if c.Hour < 0 || c.Hour > 23 || len(c.Days) > 7 {
 		return badRequest("invalid maintenance window")
 	}
@@ -447,7 +466,7 @@ func validAutoUpdates(c store.AutoUpdates) error {
 func (s *Server) updateRoutes() {
 	s.admin("GET /api/system/updates/auto", func(r *http.Request) (any, error) {
 		c := s.autoConfig()
-		installed, _ := strataPolicy()
+		installed, cand := strataPolicy()
 		if installed == "" || installed == "(none)" {
 			installed = s.version
 		}
@@ -457,6 +476,17 @@ func (s *Server) updateRoutes() {
 			"days": c.Days, "hour": c.Hour, "reboot": c.Reboot,
 			"channel": system.Channel(), "repository": err == nil,
 			"installed": installed, "beta": release.Prerelease(installed),
+			"early": c.Early, "waitDays": int(stagedWait(c).Hours() / 24),
+		}
+		// Staged rollout: what the next automatic update would install.
+		now := time.Now()
+		if offers := s.strataOffers(installed, cand, now); len(offers) > 0 {
+			pick, held := release.StagedPick(offers, installed, stagedEarly(c), stagedWait(c), now)
+			ro := map[string]any{"offers": offers, "next": pick}
+			if held.Version != "" {
+				ro["held"], ro["heldUntil"] = held.Version, held.ReadyAt(stagedWait(c))
+			}
+			out["rollout"] = ro
 		}
 		if c.Days == nil {
 			out["days"] = []int{}
@@ -497,7 +527,7 @@ func (s *Server) updateRoutes() {
 			req.Days = nil
 		}
 		_ = s.store.Update(func(st *store.State) error {
-			req.Channel, req.Notified, req.Last = st.Updates.Channel, st.Updates.Notified, st.Updates.Last
+			req.Channel, req.Notified, req.Last, req.Seen = st.Updates.Channel, st.Updates.Notified, st.Updates.Last, st.Updates.Seen
 			st.Updates = req
 			return nil
 		})

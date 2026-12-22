@@ -21,6 +21,13 @@ type AutoUpdates struct {
 	Days       []int  `json:"days,omitempty"`       // 0 = Sunday … 6 = Saturday; none = every day
 	Hour       int    `json:"hour,omitempty"`       // start of the window, local time
 	Reboot     bool   `json:"reboot,omitempty"`     // restart at the end when an update needs it
+	// Staged rollout (0.19.1): Early installs a new StrataOS as soon as it
+	// is published; otherwise it waits WaitDays (0: 7) after its release,
+	// unless it is a security fix. Seen: when this NAS first saw each
+	// version newer than the installed one (packages without a date).
+	Early    bool                 `json:"early,omitempty"`
+	WaitDays int                  `json:"waitDays,omitempty"`
+	Seen     map[string]time.Time `json:"seen,omitempty"`
 	// Notified is what "notify only" last told, not to repeat it every night.
 	Notified string         `json:"notified,omitempty"`
 	Last     *AutoUpdateRun `json:"last,omitempty"`
@@ -48,7 +55,10 @@ type AutoUpdateRun struct {
 	StrataTo   string `json:"strataTo,omitempty"`
 	Available  int    `json:"available,omitempty"` // system updates left for the administrator
 	Offered    string `json:"offered,omitempty"`   // StrataOS version left for the administrator
-	Restart    string `json:"restart,omitempty"`   // "" | required | done
+	// Held: a newer StrataOS that waits for the staged rollout, until HeldUntil.
+	Held      string     `json:"held,omitempty"`
+	HeldUntil *time.Time `json:"heldUntil,omitempty"`
+	Restart   string     `json:"restart,omitempty"` // "" | required | done
 	// Phase "strata" while the StrataOS package installs: the service
 	// restarts in the middle, and the new one finishes the run.
 	Phase string `json:"phase,omitempty"`

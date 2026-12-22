@@ -92,7 +92,11 @@ func TestSpindownPendingPerDisk(t *testing.T) {
 	var wg sync.WaitGroup
 	for i := 0; i < 20; i++ {
 		wg.Add(1)
-		go func(i int) { defer wg.Done(); st.set([]string{"/dev/sda"}, i); _ = st.pending(map[string]int{"/dev/sda": i}) }(i)
+		go func(i int) {
+			defer wg.Done()
+			st.set([]string{"/dev/sda"}, i)
+			_ = st.pending(map[string]int{"/dev/sda": i})
+		}(i)
 	}
 	wg.Wait()
 }
