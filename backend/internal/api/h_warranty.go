@@ -517,6 +517,9 @@ func (s *Server) warrantyRoutes() {
 
 func (s *Server) warrantyExport(w http.ResponseWriter, r *http.Request, pdf bool) {
 	lang := s.reqLang(r)
+	if l := r.URL.Query().Get("lang"); i18n.Valid(l) {
+		lang = l // a download link: the language of the interface
+	}
 	db, who, err := s.warrantyCtx(r)
 	if err != nil {
 		writeErrLang(w, err, lang)

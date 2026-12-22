@@ -15,6 +15,8 @@ export interface Leveled {
   level?: Level;
   /** Feature id reported in use by the NAS (defaults to the item id). */
   feature?: string;
+  /** Built-in app this item opens (hidden while the app is turned off). */
+  app?: string;
 }
 
 const ADVANCED: UIInfo = { level: "advanced", inUse: [], assistant: true };
@@ -39,6 +41,12 @@ export function shown(ui: UIInfo, item: Leveled & { id?: string }): boolean {
   if (item.level !== "advanced" || ui.level === "advanced") return true;
   const f = item.feature ?? item.id;
   return !!f && ui.inUse.includes(f);
+}
+
+/** A built-in app turned off by an administrator: out of the users' menus
+ *  (administrators keep it, to turn it on again). */
+export function appOff(ui: UIInfo, app: string | undefined, admin: boolean): boolean {
+  return !!app && !admin && !!ui.appsOff?.includes(app);
 }
 
 /** The Assistant: shown once configured; before that only to administrators who see every feature. */
