@@ -1,10 +1,12 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { AlertTriangle, CheckCircle2, HelpCircle, Replace, XCircle } from "lucide-react";
 import { api, q } from "../lib/api";
 import { bytes, cx } from "../lib/format";
-import { locale, srv, tr } from "../lib/i18n";
+import { locale, srv, srvKey, tr } from "../lib/i18n";
+import type { Disk, DiskVerdict } from "../lib/types";
 import { AreaChart } from "./charts";
-import { Badge, ErrorBox, Progress, Spinner, Tabs } from "./ui";
+import { Badge, Button, ErrorBox, Progress, Spinner, Tabs } from "./ui";
 
 /** One SMART reading of the health history (nil fields: not reported). */
 export type HistoryPoint = { t: number; re?: number; pe?: number; un?: number; crc?: number; me?: number; tp?: number; poh?: number; us?: number; sp?: number; wr?: number };
@@ -15,7 +17,79 @@ export type SsdCache = { kind: "lvm" | "l2arc" | "slog"; name: string; mode?: st
 
 export type SsdWear = { device: string; model: string; serial: string; kind: string; wear: Wear; caches: SsdCache[]; advice: string[] };
 
-type History = { device: string; model: string; serial: string; kind: string; points: HistoryPoint[]; wear?: Wear; forecast?: { days: number; field: string } };
+type History = { device: string; model: string; serial: string; kind: string; points: HistoryPoint[]; wear?: Wear; forecast?: { days: number; field: string }; verdict?: DiskVerdict };
+
+const historyQuery = (device: string) => ({ queryKey: ["smart-history", device], queryFn: () => api.get<History>(`/api/storage/disks/history${q({ device })}`) });
+
+/** The verdict of a disk in a few words. */
+export const verdictLabel = (v: DiskVerdict["level"]) =>
+  ({ ok: tr("Healthy"), watch: tr("To watch"), soon: tr("To replace in the coming weeks"), now: tr("To replace now"), unknown: tr("No health data") })[v];
+
+const verdictTone = { ok: "text-ok", watch: "text-warn", soon: "text-warn", now: "text-danger", unknown: "text-muted" } as const;
+const verdictBox = { ok: "border-line", watch: "border-warn/30 bg-warn/5", soon: "border-warn/40 bg-warn/10", now: "border-danger/40 bg-danger/10", unknown: "border-line" } as const;
+
+function VerdictIcon({ level }: { level: DiskVerdict["level"] }) {
+  if (level === "ok") return <CheckCircle2 size={16} className="shrink-0" />;
+  if (level === "now") return <XCircle size={16} className="shrink-0" />;
+  if (level === "unknown") return <HelpCircle size={16} className="shrink-0" />;
+  return <AlertTriangle size={16} className="shrink-0" />;
+}
+
+/** Damaged sectors of a reading: reallocated plus unreadable (pending and
+ *  offline uncorrectable mostly count the same sectors), as the server counts them. */
+const damaged = (p: HistoryPoint) => (p.re === undefined && p.pe === undefined && p.un === undefined ? undefined : (p.re ?? 0) + Math.max(p.pe ?? 0, p.un ?? 0));
+
+/** The value the trend chart of a verdict follows, and its title. */
+function trendOf(field: string | undefined): { label: string; get: (p: HistoryPoint) => number | undefined; color: string; fmt: (v: number) => string } {
+  switch (field) {
+    case "sectors": return { label: tr("Damaged sectors, last 30 days"), get: damaged, color: "var(--danger)", fmt: (v) => v.toFixed(0) };
+    case "me": return { label: tr("Media errors, last 30 days"), get: (p) => p.me, color: "var(--danger)", fmt: (v) => v.toFixed(0) };
+    case "us": return { label: tr("SSD wear, last 30 days"), get: (p) => p.us, color: "var(--warn)", fmt: (v) => `${v.toFixed(0)} %` };
+    case "sp": return { label: tr("Spare cells, last 30 days"), get: (p) => p.sp, color: "var(--warn)", fmt: (v) => `${v.toFixed(0)} %` };
+    case "crc": return { label: tr("Cable errors, last 30 days"), get: (p) => p.crc, color: "#0ea5e9", fmt: (v) => v.toFixed(0) };
+  }
+  return { label: tr("Temperature, last 30 days"), get: (p) => p.tp, color: "var(--accent)", fmt: (v) => tr("{0} °C", v.toFixed(0)) };
+}
+
+/** The health card of a disk: the verdict, its reason in one sentence, a
+ *  small trend chart, and the way to replace it when it is time. */
+export function HealthCard({ disk, onReplace }: { disk: Disk; onReplace?: () => void }) {
+  const v = disk.health;
+  const { data } = useQuery({ ...historyQuery(disk.path), enabled: !!v && v.level !== "unknown", staleTime: 5 * 60e3 });
+  if (!v) return null;
+  const t = trendOf(v.field);
+  const from = Date.now() / 1000 - 30 * 86400;
+  const values = (data?.points ?? []).filter((p) => p.t >= from).map(t.get).filter((x): x is number => x !== undefined);
+  const replace = v.level === "soon" || v.level === "now";
+  return (
+    <div data-disk-health={v.level} className={cx("mt-3 rounded-lg border p-2.5", verdictBox[v.level])}>
+      <div className={cx("flex items-center gap-2 text-[13px] font-semibold", verdictTone[v.level])}><VerdictIcon level={v.level} />{verdictLabel(v.level)}</div>
+      <div className="mt-0.5 text-[12.5px]">{srvKey(v.reason, v.args)}</div>
+      {values.length > 1 && (
+        <div className="mt-2">
+          <div className="mb-0.5 text-[11px] text-muted">{t.label}</div>
+          <AreaChart height={40} series={[{ label: t.label, color: t.color, values }]} format={t.fmt} />
+        </div>
+      )}
+      {replace && (onReplace
+        ? <div className="mt-2"><Button size="sm" variant={v.level === "now" ? "primary" : undefined} icon={<Replace size={14} />} onClick={onReplace}>{tr("Replace this disk")}</Button></div>
+        : <div className="mt-1.5 text-[12px] text-muted">{tr("No other disk keeps a copy of its data: back up what it holds, then put a new disk in its place.")}</div>)}
+    </div>
+  );
+}
+
+/** Where a disk is plugged in, from its port (api: sata:N, sas:N, nvme:N, usb). */
+export function portLabel(port?: string): string {
+  if (!port) return "";
+  const [bus, n] = port.split(":");
+  switch (bus) {
+    case "sata": return tr("SATA port {0}", n);
+    case "sas": return tr("SAS port {0}", n);
+    case "nvme": return tr("NVMe slot {0}", n);
+    case "usb": return tr("USB");
+  }
+  return port;
+}
 
 /** Wear of the SSDs and the caches they hold (Disks, LVM). */
 export function useSsdWear() {
@@ -103,7 +177,7 @@ const day = (t: number) => new Date(t * 1000).toLocaleDateString(locale, { dateS
 
 /** SMART history of a disk: counters, temperature, SSD wear. */
 export function SmartHistory({ device }: { device: string }) {
-  const { data, isLoading, error } = useQuery({ queryKey: ["smart-history", device], queryFn: () => api.get<History>(`/api/storage/disks/history${q({ device })}`) });
+  const { data, isLoading, error } = useQuery(historyQuery(device));
   const [range, setRange] = useState<RangeId>("30");
   if (isLoading) return <Spinner />;
   if (error) return <ErrorBox error={error} />;

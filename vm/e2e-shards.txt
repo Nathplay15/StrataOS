@@ -116,6 +116,7 @@
 99v-0190-ux-a.sh                 18
 99w-0190-ux-b.sh                 90
 99x-0191-uxc.sh                  60
+99x-0191-disk.sh                200  # restarts StrataOS three times
 z1-restore-points.sh            119
 z2-reboot.sh                     40  with:019-encrypted-shares.sh  # encrypted share Coffre of 019
 z3-missing-disks.sh             189

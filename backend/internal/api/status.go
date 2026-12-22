@@ -217,7 +217,15 @@ func (s *Server) remoteAccess() []string {
 // Plain users get what concerns them: the storage holding their files.
 func (s *Server) homeStatus(alerts []alert, vols []volumeSummary, admin bool) homeStatus {
 	h := homeStatus{Items: []statusItem{}}
+	var replacing []statusItem
+	if admin {
+		s.store.Read(func(st *store.State) { replacing = s.replaceItems(st) })
+	}
 	for _, a := range alerts {
+		// A running replacement tells its rebuild itself (disk_health.go).
+		if len(replacing) > 0 && strings.HasPrefix(a.Key, "progress:") {
+			continue
+		}
 		it := alertItem(a)
 		if !admin && it.Level != "error" {
 			continue
@@ -254,6 +262,7 @@ func (s *Server) homeStatus(alerts []alert, vols []volumeSummary, admin bool) ho
 			h.Items = append(h.Items, *item)
 		}
 		h.Remote = s.remoteAccess()
+		h.Items = append(h.Items, replacing...)
 	}
 	// Red first, then orange; known alerts last.
 	rank := func(it statusItem) int {

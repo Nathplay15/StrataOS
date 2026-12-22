@@ -15,6 +15,7 @@ var failCounters = []struct {
 	{"re", func(s storage.SmartSample) *int64 { return s.Reallocated }},
 	{"pe", func(s storage.SmartSample) *int64 { return s.Pending }},
 	{"un", func(s storage.SmartSample) *int64 { return s.Uncorrectable }},
+	{"me", func(s storage.SmartSample) *int64 { return s.MediaErrors }},
 }
 
 // FailIn projects when a disk becomes likely to fail: a least-squares line

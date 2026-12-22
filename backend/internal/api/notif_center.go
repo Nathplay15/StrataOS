@@ -30,7 +30,7 @@ var notifRules = []struct {
 	{subjects: []string{"Container updates available"}, k: notifKind{"docker", "update", "/docker/containers"}},
 	{subjects: []string{"Container crashing"}, k: notifKind{"docker", "open", "/docker/containers"}},
 	{subjects: []string{"Grouped update finished", "Grouped update failed"}, k: notifKind{"update", "open", "/fleet"}},
-	{subjects: []string{"Disk getting worse", "SSD wear", "Failing disk", "Disk weakening", "Disk burn-in test passed"}, k: notifKind{"storage", "disk", "/storage/disks"}},
+	{subjects: []string{"Disk getting worse", "SSD wear", "Failing disk", "Disk weakening", "Disk to replace", "Disk burn-in test passed"}, k: notifKind{"storage", "disk", "/storage/disks"}},
 	{subjects: []string{"RAID degraded", "RAID unavailable"}, k: notifKind{"storage", "open", "/storage/raid"}},
 	{subjects: []string{"Ceph cluster unreachable", "Ceph cluster healthy", "Ceph cluster warning", "Ceph cluster error"}, k: notifKind{"storage", "open", "/storage/ceph"}},
 	{subjects: []string{"iSCSI target unavailable"}, k: notifKind{"storage", "open", "/storage/iscsi"}},

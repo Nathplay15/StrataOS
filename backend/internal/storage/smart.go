@@ -133,8 +133,16 @@ func smart(dev string, noWake bool) (*SmartInfo, error) {
 		args = append([]string{"-n", "standby"}, args...)
 	}
 	out, _ := sys.RunOpts(nilCtx(), sys.Opts{AllowCodes: []int{-2}}, "smartctl", args...)
+	return parseSmart(dev, []byte(out), noWake)
+}
+
+// ParseSmartJSON reads the output of "smartctl -j -a" (recorded readings in
+// the tests of the health prediction).
+func ParseSmartJSON(dev string, out []byte) (*SmartInfo, error) { return parseSmart(dev, out, false) }
+
+func parseSmart(dev string, out []byte, noWake bool) (*SmartInfo, error) {
 	var j smartctlJSON
-	if err := json.Unmarshal([]byte(out), &j); err != nil {
+	if err := json.Unmarshal(out, &j); err != nil {
 		return nil, fmt.Errorf("smartctl: unreadable output")
 	}
 	if noWake {

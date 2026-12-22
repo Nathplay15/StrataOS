@@ -101,6 +101,19 @@ export interface Disk extends BlockDevice {
   warnings?: string[];
   powerOnHours: number;
   standby?: boolean;
+  /** The verdict of the disk health assistant, from the SMART history. */
+  health?: DiskVerdict;
+  /** Where it is plugged in: sata:N, sas:N, nvme:N or usb. */
+  port?: string;
+}
+
+/** Disk health verdict (api/disk_health.go): reason is a server text key, args its arguments. */
+export interface DiskVerdict {
+  level: "unknown" | "ok" | "watch" | "soon" | "now";
+  reason: string;
+  args?: string[];
+  /** The history value the reason is about: sectors, me, us, sp, crc, tp, poh. */
+  field?: string;
 }
 
 export interface SmartInfo {
