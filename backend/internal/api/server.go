@@ -258,7 +258,11 @@ func (s *Server) plainHTTPAllowed(w http.ResponseWriter, r *http.Request) bool {
 	if mode == "any" {
 		return true
 	}
-	if peer, err := netip.ParseAddrPort(r.RemoteAddr); err == nil && peer.Addr().Unmap().IsLoopback() {
+	// Unless that proxy says the hop before it was plain HTTP itself
+	// (X-Forwarded-Proto: http, a proxy published in cleartext): then the
+	// forwarded client decides, as for any other peer.
+	if peer, err := netip.ParseAddrPort(r.RemoteAddr); err == nil && peer.Addr().Unmap().IsLoopback() &&
+		!strings.EqualFold(strings.TrimSpace(r.Header.Get("X-Forwarded-Proto")), "http") {
 		return true
 	}
 	ip, _ := netip.ParseAddr(clientIP(r))
