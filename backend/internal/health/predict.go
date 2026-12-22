@@ -217,9 +217,9 @@ func Predict(f DiskFacts, now time.Time) Verdict {
 	if u := last.PercentUsed; u != nil && *u < 100 {
 		switch {
 		case *u >= wearSoon:
-			consider(Verdict{Level: VerdictSoon, Reason: "The SSD has used {0}% of its rated endurance", Args: []string{itoa(*u)}, Field: "us"})
+			consider(Verdict{Level: VerdictSoon, Reason: "The SSD has used a large part of its rated endurance ({0}%)", Args: []string{itoa(*u)}, Field: "us"})
 		case *u >= wearWatch:
-			consider(Verdict{Level: VerdictWatch, Reason: "The SSD has used {0}% of its rated endurance", Args: []string{itoa(*u)}, Field: "us"})
+			consider(Verdict{Level: VerdictWatch, Reason: "The SSD has used a large part of its rated endurance ({0}%)", Args: []string{itoa(*u)}, Field: "us"})
 		}
 	}
 

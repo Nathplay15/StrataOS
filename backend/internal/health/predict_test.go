@@ -82,7 +82,7 @@ func TestPredictFixtures(t *testing.T) {
 		{"old hard disk", facts(t, "hdd", now, reading{"hdd-old.json", 0}),
 			VerdictWatch, "The disk has been running for about {0} years: older disks fail more often", []string{"6"}, "poh"},
 		{"SATA SSD at 91 % wear", facts(t, "ssd", now, reading{"ssd-sata-worn.json", 0}),
-			VerdictSoon, "The SSD has used {0}% of its rated endurance", []string{"91"}, "us"},
+			VerdictSoon, "The SSD has used a large part of its rated endurance ({0}%)", []string{"91"}, "us"},
 		{"NVMe healthy", facts(t, "nvme", now, reading{"nvme-healthy.json", 10 * d}, reading{"nvme-healthy.json", 0}),
 			VerdictOK, "No sign of wear", nil, ""},
 		{"NVMe worn out", facts(t, "nvme", now, reading{"nvme-worn.json", 0}),

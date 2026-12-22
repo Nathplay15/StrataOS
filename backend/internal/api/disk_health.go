@@ -102,7 +102,7 @@ func (s *Server) replaceItems(st *store.State) []statusItem {
 			continue
 		}
 		v := s.replaceView(*r)
-		out = append(out, statusItem{Level: "warning", Key: "A disk is being replaced in {0} ({1} % done)",
+		out = append(out, statusItem{Level: "warning", Key: "A disk is being replaced in {0}: rebuild at {1}%",
 			Args: []string{r.Name, strconv.Itoa(int(math.Floor(v.Progress)))}, Action: "/storage/disks", Area: "storage"})
 	}
 	return out

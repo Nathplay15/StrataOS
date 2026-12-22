@@ -6,7 +6,7 @@ import { useAction } from "../../lib/hooks";
 import type { Disk, SmartInfo, Volume } from "../../lib/types";
 import { bytes } from "../../lib/format";
 import { useUI, Badge, Button, Card, Empty, ErrorBox, Modal, Notice, PageHeader, Spinner, Tabs } from "../../components/ui";
-import { SmartHistory, useSsdWear, WearLine } from "../../components/DiskHealth";
+import { HealthCard, portLabel, SmartHistory, useSsdWear, WearLine } from "../../components/DiskHealth";
 import { tr, locale, srv } from "../../lib/i18n";
 import { BurnInBadge, BurnInModal, useBurnIns } from "./BurnIn";
 import { ReplaceBanner, ReplaceWizard, type ReplaceSel } from "./ReplaceDisk";
@@ -162,7 +162,8 @@ export default function Disks() {
                     <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent"><HardDrive size={20} /></div>
                     <div className="min-w-0 flex-1">
                       <div className="truncate font-semibold">{d.model || d.name}</div>
-                      <div className="truncate text-muted text-[12px]">{simple ? tr("Serial number: {0}", d.serial || "—") : `${d.path} · ${d.serial || tr("no serial number")}`}</div>
+                      {/* Simple mode: where it is plugged in and its serial number wait under "Details". */}
+                      {!simple && <div className="truncate text-muted text-[12px]">{[d.path, d.serial || tr("no serial number"), portLabel(d.port)].filter(Boolean).join(" · ")}</div>}
                     </div>
                     <div className="text-right text-[15px] font-semibold">{bytes(d.size)}</div>
                   </div>
@@ -171,9 +172,12 @@ export default function Disks() {
                     {d.dataOf && <Badge tone="accent">{tr("Data partition of {0}", d.dataOf)}</Badge>}
                     {d.transport && d.transport.toLowerCase() !== (d.kind ?? "").toLowerCase() && <Badge>{d.transport.toUpperCase()}</Badge>}
                     <Badge tone={ut}>{ul}{d.usedBy ? ` · ${d.usedBy}` : ""}</Badge>
-                    {d.healthy === true && !warnings.length && <Badge tone="ok" dot>{tr("SMART OK")}</Badge>}
-                    {d.healthy === true && warnings.length > 0 && <Badge tone="warn" dot title={warnings.join(", ")}>{tr("SMART: warning")}</Badge>}
-                    {d.healthy === false && <Badge tone="danger" dot>{tr("SMART failing")}</Badge>}
+                    {/* Simple mode: the health card below says it in words. */}
+                    {!(simple && d.health) && <>
+                      {d.healthy === true && !warnings.length && <Badge tone="ok" dot>{tr("SMART OK")}</Badge>}
+                      {d.healthy === true && warnings.length > 0 && <Badge tone="warn" dot title={warnings.join(", ")}>{tr("SMART: warning")}</Badge>}
+                      {d.healthy === false && <Badge tone="danger" dot>{tr("SMART failing")}</Badge>}
+                    </>}
                     {burnIns.data?.running.some((r) => r.device === d.path) ? <Badge tone="accent" dot>{tr("Burn-in test running")}</Badge> : (() => {
                       const last = burnIns.data?.reports.find((r) => d.serial ? r.serial === d.serial : r.device === d.path);
                       return last && <BurnInBadge report={last} onClick={() => setBurn(d)} />;
@@ -183,13 +187,14 @@ export default function Disks() {
                     <span className="flex items-center gap-1.5"><Thermometer size={14} /> {d.standby ? tr("Standby") : d.temperature ? tr("{0} °C", d.temperature) : "—"}</span>
                     <span className="flex items-center gap-1.5"><Activity size={14} /> {d.powerOnHours ? tr("{0} h", d.powerOnHours.toLocaleString(locale)) : "—"}</span>
                   </div>
-                  {d.healthy === true && warnings.length > 0 && (
+                  {!d.dataOf && <HealthCard disk={d} onReplace={replaceable(d, mirrored) ? () => setReplace({ disk: d.path }) : undefined} />}
+                  {!simple && d.healthy === true && warnings.length > 0 && (
                     <div className="mt-3 text-[12.5px] text-warn">
                       {tr("Signs of wear: {0}. Check your backups and plan its replacement.", warnings.join(", "))}
                       {replaceable(d, mirrored) && <>{" "}<button className="font-medium text-accent underline-offset-2 hover:underline" onClick={() => setReplace({ disk: d.path })}>{tr("Replace this disk")}</button></>}
                     </div>
                   )}
-                  {d.healthy === false && replaceable(d, mirrored) && (
+                  {!d.health && d.healthy === false && replaceable(d, mirrored) && (
                     <div className="mt-3 text-[12.5px] text-danger">
                       {tr("This disk fails its SMART health check.")}{" "}<button className="font-medium text-accent underline-offset-2 hover:underline" onClick={() => setReplace({ disk: d.path })}>{tr("Replace this disk")}</button>
                     </div>
@@ -214,7 +219,13 @@ export default function Disks() {
                     return (
                       <details className="mt-3 border-t border-line pt-2 text-[12px]" data-disk-details>
                         <summary className="cursor-pointer select-none text-muted">{tr("Details")}</summary>
-                        <div className="mt-1.5 space-y-1"><div className="mono text-muted">{d.path}</div>{parts}</div>
+                        <div className="mt-1.5 space-y-1">
+                          {d.port && <div><span className="text-muted">{tr("Plugged into")}</span> {portLabel(d.port)}</div>}
+                          {d.model && <div><span className="text-muted">{tr("Model")}</span> {d.model}</div>}
+                          <div><span className="text-muted">{tr("Serial number")}</span> <span className="mono">{d.serial || "—"}</span></div>
+                          <div className="mono text-muted">{d.path}</div>
+                          {parts}
+                        </div>
                       </details>
                     );
                   })()}

@@ -57,6 +57,10 @@ Non. Le RAID permet au NAS de continuer à fonctionner quand un disque tombe en 
 
 Oui. Une grappe mdadm s'agrandit : ajoutez le nouveau disque comme disque de secours, puis **Agrandir** la grappe (la restructuration peut prendre des heures) et agrandissez le volume. Un pool ZFS s'agrandit en ajoutant un autre vdev, et les groupes de volumes LVM peuvent être étendus. Prévoyez l'organisation dès le départ si vous le pouvez : c'est plus simple.
 
+### Comment savoir qu'un disque va lâcher ?
+
+Chaque carte de Stockage → Disques donne un verdict d'après l'historique SMART du disque : En bonne santé, À surveiller, À remplacer dans les semaines qui viennent ou À remplacer maintenant, avec la raison en une phrase et un graphique sur 30 jours. Les règles sont prudentes (d'anciens dégâts qui n'augmentent pas sont seulement « à surveiller »). Un disque à remplacer apparaît dans les « choses à regarder » de la Vue d'ensemble, avec une seule notification ; **Remplacer ce disque** ouvre l'assistant de remplacement. Aucune prédiction n'attrape toutes les pannes : gardez vos sauvegardes.
+
 ### Comment remplacer un disque en panne ?
 
 Stockage → Disques → **Remplacer** sur la carte du disque (le même assistant s'ouvre depuis un avertissement SMART, une grappe dégradée ou le conseiller de sécurité). Il vous dit ce que contient le disque et combien d'autres disques peuvent encore tomber en panne, ajoute d'abord le nouveau disque quand l'ancien fonctionne encore, montre la reconstruction avec le temps restant, puis vous indique quel disque retirer (numéro de série, et le voyant de sa baie quand le boîtier le permet). Vous recevez une notification au début de la reconstruction et une à la fin. Lancez un **test de burn-in** sur les disques neufs avant de leur confier des données.

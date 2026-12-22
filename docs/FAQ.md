@@ -57,6 +57,10 @@ No. RAID keeps the NAS running when a disk fails. It doesn't protect you from a 
 
 Yes. An mdadm array grows: add the new disk as a spare, then **Expand** the array (reshaping can take hours) and enlarge the volume. A ZFS pool grows by adding another vdev, and LVM volume groups can be extended. Plan the layout from the start when you can: it's simpler.
 
+### How do I know a disk is about to fail?
+
+Each card in Storage → Disks gives a verdict from the disk's SMART history: Healthy, To watch, To replace in the coming weeks, or To replace now, with the reason in one sentence and a 30-day chart. The rules are cautious (old damage that does not grow is only "to watch"). A disk to replace shows in "things to look at" on the Overview, with one notification; **Replace this disk** opens the replacement wizard. No prediction catches every failure: keep your backups.
+
 ### How do I replace a failed disk?
 
 Storage → Disks → **Replace** on the disk's card (the same wizard opens from a SMART warning, a degraded array or the security advisor). It tells you what the disk holds and how many more disks can fail, adds the new disk first when the old one still works, shows the rebuild with the time left, then tells you which disk to pull (serial number, and the bay LED when the enclosure supports it). You get one notification when the rebuild starts and one when it ends. Run a **Burn-in test** on new disks before you trust them with data.

@@ -6795,5 +6795,21 @@
  "{0} good copies": "{0} gute Kopien",
  "{0} good copy": "{0} gute Kopie",
  "{0} on {1} is {2} here": "{0} bei {1} heißt hier {2}",
- "“{0}” does not count: {1}": "„{0}“ zählt nicht: {1}"
+ "“{0}” does not count: {1}": "„{0}“ zählt nicht: {1}",
+ "Cable errors, last 30 days": "Kabelfehler, letzte 30 Tage",
+ "Damaged sectors, last 30 days": "Beschädigte Sektoren, letzte 30 Tage",
+ "Media errors, last 30 days": "Medienfehler, letzte 30 Tage",
+ "NVMe slot {0}": "NVMe-Steckplatz {0}",
+ "No health data": "Keine Zustandsdaten",
+ "No other disk keeps a copy of its data: back up what it holds, then put a new disk in its place.": "Keine andere Festplatte hat eine Kopie ihrer Daten: Sichern Sie ihren Inhalt und setzen Sie dann eine neue Festplatte an ihre Stelle.",
+ "Plugged into": "Angeschlossen an",
+ "SAS port {0}": "SAS-Port {0}",
+ "SATA port {0}": "SATA-Port {0}",
+ "SSD wear, last 30 days": "SSD-Verschleiß, letzte 30 Tage",
+ "Spare cells, last 30 days": "Reservezellen, letzte 30 Tage",
+ "Temperature, last 30 days": "Temperatur, letzte 30 Tage",
+ "To replace in the coming weeks": "In den nächsten Wochen ersetzen",
+ "To replace now": "Jetzt ersetzen",
+ "To watch": "Im Auge behalten",
+ "USB": "USB"
 }
