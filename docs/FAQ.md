@@ -102,6 +102,10 @@ The backup can't be restored: nobody, StrataOS included, can decrypt it. Keep th
 
 Not by default. Settings → **Configuration backup** exports the settings, accounts, shared folders, tasks and apps (not your files), and can make a copy every day. Point it at a shared folder that is itself backed up.
 
+### Is my household budget backed up? Does StrataOS connect to my bank?
+
+The budgets of the Budget app are in the **configuration backup** when it includes the secrets (encrypted with its passphrase). StrataOS never connects to a bank and stores no bank password: you download the statements from your bank's website and import the files (CSV, OFX or QIF).
+
 ## Updates and rollback
 
 ### How do I update StrataOS?

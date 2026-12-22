@@ -102,6 +102,10 @@ La sauvegarde ne peut pas être restaurée : personne, StrataOS compris, ne peut
 
 Pas par défaut. Paramètres → **Sauvegarde de la configuration** exporte les réglages, comptes, dossiers partagés, tâches et applications (pas vos fichiers), et peut en faire une copie chaque jour. Choisissez un dossier partagé qui est lui-même sauvegardé.
 
+### Mon budget est-il sauvegardé ? StrataOS se connecte-t-il à ma banque ?
+
+Les budgets de l'application Budget sont dans la **sauvegarde de la configuration** quand elle inclut les secrets (chiffrés avec sa phrase de passe). StrataOS ne se connecte jamais à une banque et ne garde aucun mot de passe bancaire : vous téléchargez les relevés sur le site de votre banque et importez les fichiers (CSV, OFX ou QIF).
+
 ## Mises à jour et retour en arrière
 
 ### Comment mettre à jour StrataOS ?
