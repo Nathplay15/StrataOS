@@ -37,6 +37,10 @@ type backupRun struct {
 	listing *backup.Listing
 	listed  time.Time
 	lastErr string
+	// reported: a run ended, the NAS is told (backup_report.go);
+	// handled: the restores asked from the NAS already started.
+	reported chan struct{}
+	handled  map[string]bool
 }
 
 func (a *Agent) backupOf(x *account) *backupRun {
@@ -44,8 +48,9 @@ func (a *Agent) backupOf(x *account) *backupRun {
 	defer a.mu.Unlock()
 	if x.backup == nil {
 		x.backup = &backupRun{
-			runner: &backup.Runner{DB: filepath.Join(x.app.Store.Dir, "backup.db"), Settle: 5 * time.Second},
-			kick:   make(chan struct{}, 1),
+			runner:   &backup.Runner{DB: filepath.Join(x.app.Store.Dir, "backup.db"), Settle: 5 * time.Second},
+			kick:     make(chan struct{}, 1),
+			reported: make(chan struct{}, 1),
 		}
 	}
 	return x.backup
@@ -129,6 +134,10 @@ func (a *Agent) backupOnce(ctx context.Context, x *account, b *backupRun) time.D
 	next := time.Now().Add(cfg.Every())
 	b.runner.SetWaiting("", next)
 	a.events.add(Event{Kind: "backup", Account: x.id})
+	select {
+	case b.reported <- struct{}{}:
+	default:
+	}
 	// One notification when the backup starts failing, not at every run.
 	if err != nil && ctx.Err() == nil && prev == "" && !x.app.Config().NoNotify {
 		a.events.add(Event{Kind: "notify", Account: x.id, Title: a.T("backup.failed"), Body: a.message(err), Page: "computer"})

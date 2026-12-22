@@ -130,6 +130,7 @@ func (a *Agent) load(id, dir string) error {
 	if accountLoops {
 		go a.pollBadge(actx, acc)
 		go a.runBackups(actx, acc)
+		go a.runReports(actx, acc)
 	}
 	return nil
 }
