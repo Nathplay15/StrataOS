@@ -23,6 +23,10 @@ func TestClassifyMotion(t *testing.T) {
 	if _, fp := ClassifyMotion(ctx, []byte("jpg")); fp {
 		t.Errorf("person among labels: should not be filtered")
 	}
+	Classify = func(ctx context.Context, jpeg []byte) ([]string, error) { return []string{"car", "person"}, nil }
+	if l, fp := ClassifyMotion(ctx, []byte("jpg")); l != "person" || fp {
+		t.Errorf("a person matters more than a car: %q %v", l, fp)
+	}
 	// Classifier failure: no label, no filtering (previous behavior).
 	Classify = func(ctx context.Context, jpeg []byte) ([]string, error) { return nil, errors.New("boom") }
 	if l, fp := ClassifyMotion(ctx, []byte("jpg")); l != "" || fp {

@@ -48,8 +48,12 @@ func TestHDMIKioskIsNotAdmin(t *testing.T) {
 			t.Errorf("%s reachable by the kiosk: %d", p, c)
 		}
 	}
-	if c := call("PUT", "/api/cinema/position", "127.0.0.1", tok); c != http.StatusForbidden {
+	if c := call("POST", "/api/hdmi/remote/play", "127.0.0.1", tok); c != http.StatusForbidden {
 		t.Errorf("write: %d", c)
+	}
+	// The two writes of the TV menu (h_tv_profiles.go) reach their handler.
+	if c := call("PUT", "/api/cinema/position", "127.0.0.1", tok); c != 200 {
+		t.Errorf("position of the TV profile: %d", c)
 	}
 	if c := call("GET", "/api/cinema", "192.168.1.50", tok); c != http.StatusUnauthorized {
 		t.Errorf("from the LAN: %d", c)

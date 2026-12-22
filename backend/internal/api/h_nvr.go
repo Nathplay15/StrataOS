@@ -18,6 +18,7 @@ import (
 	"sync"
 	"time"
 
+	"strataos/internal/detect"
 	"strataos/internal/docker"
 	"strataos/internal/jobs"
 	"strataos/internal/mediaplay"
@@ -148,16 +149,26 @@ func (s *Server) nvrLoop() {
 	}
 	cams.mgr.OnMotion = func(id, name string, at time.Time, picture []byte) {
 		msg := fmt.Sprintf("Movement detected on camera %s at %s", name, at.Format("15:04:05"))
+		subject := "Motion detected"
 		// With a local classifier installed, label the event's snapshot
 		// (person, vehicle…); anything else (shadow, foliage…) is recorded
 		// but does not notify.
 		label, filtered := "", false
 		if nvr.ClassifierInstalled() && len(picture) > 0 {
-			ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 			label, filtered = nvr.ClassifyMotion(ctx, picture)
 			cancel()
-			if label != "" {
+			switch {
+			case label == "person":
+				subject, msg = "Person detected", fmt.Sprintf("Someone in front of camera %s at %s", name, at.Format("15:04:05"))
+			case detect.Vehicle(label):
+				subject, msg = "Vehicle detected", fmt.Sprintf("A vehicle in front of camera %s at %s", name, at.Format("15:04:05"))
+			case label != "":
 				msg += " (" + label + ")"
+			}
+			// A person or a vehicle: a small notification on the TV too.
+			if (label == "person" || detect.Vehicle(label)) && s.nvrState().TVAlerts {
+				tvAlert(name, label, at, picture)
 			}
 		}
 		s.store.Log(map[bool]string{true: "info", false: "warning"}[filtered], "nvr", "", msg)
@@ -181,7 +192,7 @@ func (s *Server) nvrLoop() {
 			if filtered {
 				return
 			}
-			s.notifyMedia("warning", "Motion detected", msg, image, clip)
+			s.notifyMedia("warning", subject, msg, image, clip)
 		}()
 	}
 	time.Sleep(15 * time.Second)
@@ -580,6 +591,7 @@ func videoType(name string) string {
 }
 
 func (s *Server) nvrRoutes() {
+	s.detectionRoutes()
 	s.frigateRoutes()
 	s.nvrLiveRoutes()
 	s.admin("GET /api/nvr", func(r *http.Request) (any, error) {
@@ -611,6 +623,7 @@ func (s *Server) nvrRoutes() {
 			// The local object classifier labels the motion events and filters
 			// the false positives out of the notifications.
 			"classifierInstalled": nvr.ClassifierInstalled(),
+			"detection":           s.detectionView(),
 		}, nil
 	})
 	s.admin("PUT /api/nvr/settings", func(r *http.Request) (any, error) {

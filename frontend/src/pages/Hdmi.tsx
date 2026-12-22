@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { Clapperboard, Images, LayoutGrid, ListMusic, Music2, TriangleAlert, Volume2, VolumeX } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Clapperboard, Hourglass, Images, LayoutGrid, ListMusic, Music2, TriangleAlert, Users, Volume2, VolumeX } from "lucide-react";
 import { api, setBearerToken, wsURL } from "../lib/api";
 import { cx } from "../lib/format";
 import { locale, tr } from "../lib/i18n";
@@ -11,6 +11,7 @@ import { MusicPlayerProvider, NowPlaying, NowPlayingCard, TvMusic, useMusicPlaye
 import { TvPhotos } from "./tv/TvPhotos";
 import { TvScreensaver, type SaverInfo } from "./tv/TvScreensaver";
 import { AppTile, appNotes, drmNote, TvStore, type TvApp, type TvAppsInfo, type TvCheckResult } from "./tv/TvApps";
+import { minutesText, TimeUp, TvAlertCard, TvAvatar, WhoIsWatching, type TvAlert, type TvProfiles } from "./tv/TvProfiles";
 
 // Kiosk page opened by the HDMI console (strataos-hdmi.service →
 // "strata hdmi") at https://127.0.0.1:7443/hdmi#<kiosk token>: the media
@@ -41,7 +42,7 @@ export default function HdmiPage() {
   return <MusicPlayerProvider><TvMenu token={token} /></MusicPlayerProvider>;
 }
 
-type Section = "home" | "cinema" | "photos" | "music" | "store";
+type Section = "home" | "cinema" | "photos" | "music" | "store" | "profiles";
 type Report = { state: string; now: { kind: string; title: string; artist?: string; album?: string; at: number; duration: number; paused: boolean } | null };
 
 const IDLE_MS = 5 * 60 * 1000;
@@ -67,6 +68,19 @@ function TvMenu({ token }: { token: string }) {
   const apps = useQuery({ queryKey: ["tv-apps"], queryFn: () => api.get<TvAppsInfo>("/api/tv/apps"), refetchInterval: 60000, retry: false });
   const refetchApps = useRef(apps.refetch);
   refetchApps.current = apps.refetch;
+  // Family profiles (0.19.1): "who is watching?" first, when there are some.
+  const qc = useQueryClient();
+  const profiles = useQuery({ queryKey: ["tv-profiles"], queryFn: () => api.get<TvProfiles>("/api/tv/profiles"), refetchInterval: 60000, retry: false });
+  const [timeUp, setTimeUp] = useState("");
+  const [timeLeft, setTimeLeft] = useState(0);
+  const [alert, setAlert] = useState<TvAlert | null>(null);
+  const profileChanged = useRef(() => {});
+  profileChanged.current = () => {
+    void profiles.refetch();
+    // The library, its positions and the apps follow the profile.
+    void qc.invalidateQueries({ queryKey: ["cinema"] });
+    void qc.invalidateQueries({ queryKey: ["tv-apps"] });
+  };
   useGamepadKeys();
 
   // Remote control: keys and commands from the NAS (phone remote, TV
@@ -84,8 +98,14 @@ function TvMenu({ token }: { token: string }) {
         const text = String(e.data);
         if (text.startsWith("{")) {
           try {
-            const m = JSON.parse(text) as { play?: string; start?: number; apps?: string; appError?: string; appCheck?: TvCheckResult };
+            const m = JSON.parse(text) as { play?: string; start?: number; apps?: string; appError?: string; appCheck?: TvCheckResult;
+              profiles?: string; profile?: string; timeUp?: string; timeLeft?: number; alert?: TvAlert };
             if (m.appCheck) setCheckResult({ ...m.appCheck });
+            if (m.alert) setAlert({ ...m.alert });
+            if (m.timeLeft) setTimeLeft(m.timeLeft);
+            if (m.timeUp) setTimeUp(m.timeUp);
+            if (m.profiles || m.profile !== undefined) profileChanged.current();
+            if (m.profile === "") { setCast(null); setSection("home"); setNowOpen(false); playerRef.current.stop(); }
             if (m.play) setCast({ path: m.play, start: m.start ?? 0 });
             if (m.apps) void refetchApps.current();
             if (m.appError) { setOpening(null); setAppError(m.appError); }
@@ -104,6 +124,8 @@ function TvMenu({ token }: { token: string }) {
   // Opening an app: a short screen while the runner starts it over the menu.
   useEffect(() => { if (!opening) return; const t = setTimeout(() => setOpening(null), 8000); return () => clearTimeout(t); }, [opening]);
   useEffect(() => { if (!appError) return; const t = setTimeout(() => setAppError(""), 10000); return () => clearTimeout(t); }, [appError]);
+  useEffect(() => { if (!alert) return; const t = setTimeout(() => setAlert(null), 15000); return () => clearTimeout(t); }, [alert]);
+  useEffect(() => { if (!timeLeft) return; const t = setTimeout(() => setTimeLeft(0), 12000); return () => clearTimeout(t); }, [timeLeft]);
   const sendWS = (m: unknown) => { const s = ws.current; if (s && s.readyState === WebSocket.OPEN) s.send(JSON.stringify(m)); };
   const launch = (a: TvApp) => {
     if (a.missing === "server") { setAppError(tr("Enter the address of your server once in TV settings (web interface).")); return; }
@@ -235,11 +257,14 @@ function TvMenu({ token }: { token: string }) {
   useEffect(() => { if (!vol.shown) return; const t = setTimeout(() => setVol((v) => ({ ...v, shown: 0 })), 2500); return () => clearTimeout(t); }, [vol.shown]);
 
   const goHome = useCallback(() => { setSection("home"); setNowOpen(false); setCast(null); setOpening(null); }, []);
+  const prof = profiles.data;
+  const active = prof?.profiles.find((p) => p.id === prof.active) ?? null;
+  const askProfile = !!prof?.profiles.length && (!active || section === "profiles");
   // Home: anywhere, back to the menu; Back in the cinema (no dialog open).
   useTvKeys((k) => {
     if (k === "home") { if (dialogOpen()) window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); goHome(); return true; }
     if (section === "cinema" && k === "back" && !cast) { goHome(); return true; }
-  });
+  }, !askProfile && !timeUp);
 
   // Continue watching, first: the videos the TV account stopped.
   const items = lib.data?.items ?? [];
@@ -256,15 +281,18 @@ function TvMenu({ token }: { token: string }) {
     { id: "music", label: tr("Music"), icon: <Music2 size={48} /> },
   ];
   if (player.queue.length) tiles.push({ id: "now", label: tr("Now playing"), icon: <ListMusic size={48} /> });
+  if (prof?.profiles.length) tiles.push({ id: "profiles", label: tr("Change profile"), icon: <Users size={48} /> });
+  // A kids profile has no store: its apps are chosen by an adult.
+  const storeOpen = apps.data?.store !== false;
   const openTile = (id: Section | "now") => { if (id === "now") setNowOpen(true); else setSection(id); };
   // The rows of the home screen: continue watching, the NAS's media, the apps
   // (and the store at the end of the apps).
   const rows: { key: string; n: number; ok: (i: number) => void }[] = [];
   if (cw.length) rows.push({ key: "cw", n: cw.length, ok: (i) => setCast({ path: cw[i].item.path, start: cw[i].pos.at }) });
   rows.push({ key: "media", n: tiles.length, ok: (i) => openTile(tiles[i].id) });
-  rows.push({ key: "apps", n: rowApps.length + 1, ok: (i) => { if (i < rowApps.length) launch(rowApps[i]); else setSection("store"); } });
+  rows.push({ key: "apps", n: rowApps.length + (storeOpen ? 1 : 0), ok: (i) => { if (i < rowApps.length) launch(rowApps[i]); else if (storeOpen) setSection("store"); } });
   const hs = { row: Math.min(homeSel.row, rows.length - 1), col: 0 };
-  hs.col = Math.min(homeSel.col, rows[hs.row].n - 1);
+  hs.col = Math.max(0, Math.min(homeSel.col, rows[hs.row].n - 1));
   const isSel = (key: string, col: number) => rows[hs.row]?.key === key && hs.col === col;
   useTvKeys((k) => {
     if (k === "left") { setHomeSel({ ...hs, col: Math.max(0, hs.col - 1) }); return true; }
@@ -272,7 +300,7 @@ function TvMenu({ token }: { token: string }) {
     if (k === "up") { setHomeSel({ row: Math.max(0, hs.row - 1), col: hs.col }); return true; }
     if (k === "down") { setHomeSel({ row: Math.min(rows.length - 1, hs.row + 1), col: hs.col }); return true; }
     if (k === "ok") { rows[hs.row].ok(hs.col); return true; }
-  }, section === "home" && !nowOpen && !cast && !idle);
+  }, section === "home" && !nowOpen && !cast && !idle && !askProfile && !timeUp);
   const sel = rowApps[hs.col];
   const selApp = rows[hs.row]?.key === "apps" && sel ? sel : null;
 
@@ -286,7 +314,15 @@ function TvMenu({ token }: { token: string }) {
         <div className="mx-auto max-w-[1800px] px-16 py-12">
           <header className="mb-12 flex items-center justify-between">
             <div className="text-[34px] font-semibold">{section === "home" ? "StrataOS" : section === "photos" ? tr("Photos") : section === "store" ? tr("Apps") : tr("Music")}</div>
-            <Clock />
+            <div className="flex items-center gap-8">
+              {active && (
+                <span className="flex items-center gap-4 text-[26px] text-white/80">
+                  <TvAvatar avatar={active.avatar} color={active.color} size={56} />{active.name}
+                  {active.minutesLeft >= 0 && <span className="flex items-center gap-2 text-[22px] text-white/55"><Hourglass size={22} />{minutesText(active.minutesLeft)}</span>}
+                </span>
+              )}
+              <Clock />
+            </div>
           </header>
           {section === "home" && (
             <div className="space-y-10">
@@ -321,10 +357,12 @@ function TvMenu({ token }: { token: string }) {
                       <AppTile app={a} selected={isSel("apps", i)} onClick={() => launch(a)} />
                     </div>
                   ))}
-                  <button onClick={() => setSection("store")}
-                    className={cx("flex h-[150px] w-[266px] shrink-0 flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-white/30 text-[24px] text-white/80 transition", isSel("apps", rowApps.length) && "z-10 scale-110 border-solid border-white bg-white/10")}>
-                    <LayoutGrid size={44} />{tr("Add apps")}
-                  </button>
+                  {storeOpen && (
+                    <button onClick={() => setSection("store")}
+                      className={cx("flex h-[150px] w-[266px] shrink-0 flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-white/30 text-[24px] text-white/80 transition", isSel("apps", rowApps.length) && "z-10 scale-110 border-solid border-white bg-white/10")}>
+                      <LayoutGrid size={44} />{tr("Add apps")}
+                    </button>
+                  )}
                 </div>
               </section>
               <p className="min-h-[34px] text-[22px] text-white/45">
@@ -359,7 +397,17 @@ function TvMenu({ token }: { token: string }) {
           <span className="w-20 text-right tabular-nums">{vol.muted ? tr("Muted") : `${Math.round(vol.level * 100)} %`}</span>
         </div>
       )}
-      {idle && <TvScreensaver posters={lib.data?.items ?? []} />}
+      {askProfile && prof && !timeUp && (
+        <WhoIsWatching data={prof} onChosen={() => { profileChanged.current(); setHomeSel({ row: 0, col: 0 }); goHome(); }} onBack={active ? goHome : undefined} />
+      )}
+      {timeUp && <TimeUp name={timeUp} onDone={() => setTimeUp("")} />}
+      {timeLeft > 0 && (
+        <div className="fixed inset-x-0 bottom-12 z-[8900] mx-auto flex max-w-[1000px] items-center gap-4 rounded-2xl bg-white/95 px-8 py-5 text-[26px] text-black shadow-2xl">
+          <Hourglass size={30} className="shrink-0" />{tr("Screen time: {0}", minutesText(timeLeft))}
+        </div>
+      )}
+      {alert && <TvAlertCard alert={alert} />}
+      {idle && <TvScreensaver posters={askProfile ? [] : lib.data?.items ?? []} />}
     </div>
   );
 }

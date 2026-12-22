@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Cctv, Download, ExternalLink, FileCode, Pencil, Play, Plug, Plus, Scissors, Trash2, Video } from "lucide-react";
+import { Cctv, Download, ExternalLink, FileCode, Pencil, Play, Plug, Plus, ScanEye, Scissors, Trash2, Tv, Video } from "lucide-react";
 import { api, ApiError, q } from "../lib/api";
 import { useAction } from "../lib/hooks";
 import { bytes, cx, dateTime } from "../lib/format";
@@ -18,7 +18,8 @@ type Frigate = {
   notify: boolean; notifyMinutes: number; cameras: number; running?: boolean; webPort?: string; mediaDir?: string; error?: string;
 };
 type Vol = { path: string; label: string; free: number };
-type Data = { installed: boolean; classifierInstalled: boolean; folder: string; folderError: string; alertMinutes: number; segmentSeconds: number; clipPre: number; clipPost: number; clipKeepDays: number; cameras: Camera[]; volumes: Vol[] | null; frigate: Frigate };
+type Detection = { installed: boolean; builtin: boolean; hook: boolean; modelSize: number; tvAlerts: boolean };
+type Data = { installed: boolean; classifierInstalled: boolean; detection: Detection; folder: string; folderError: string; alertMinutes: number; segmentSeconds: number; clipPre: number; clipPost: number; clipKeepDays: number; cameras: Camera[]; volumes: Vol[] | null; frigate: Frigate };
 type Clip = { name: string; at: string; size: number; label?: string; filtered?: boolean };
 type Segment = { name: string; start: string; end: string; size: number; open?: boolean };
 type Recs = { days: string[]; day: string; segments: Segment[] };
@@ -442,7 +443,7 @@ function EventClips({ camId, keepDays, classifyOn }: { camId: string; keepDays: 
       </Select>
       {play ? <Button size="sm" variant="ghost" onClick={() => setPlay(null)}>{tr("Close")}</Button> : undefined}
     </div>}>
-      <div className="mb-3 text-[12.5px] text-muted">{tr("A clip is cut around each movement event and kept {0} days.", keepDays)}{classifyOn ? ` ${tr("The local model labels each event (person, vehicle…); shadows and foliage do not notify.")}` : ` ${tr("Object labels (person, vehicle…) are not available in this version: use the Frigate engine for object detection.")}`}</div>
+      <div className="mb-3 text-[12.5px] text-muted">{tr("A clip is cut around each movement event and kept {0} days.", keepDays)}{classifyOn ? ` ${tr("The local model labels each event (person, vehicle…); shadows and foliage do not notify.")}` : ` ${tr("Install the people and vehicles detection (Settings tab) to label each event and filter out shadows and foliage.")}`}</div>
       <ErrorBox error={clips.error || del.error} />
       {play && <video key={play} controls autoPlay className="mb-3 w-full rounded-lg bg-black" src={`${base}/${encodeURIComponent(play)}`} />}
       {clips.isLoading ? <Spinner /> : !list.length ? <Empty title={tr("No clip yet")} /> : (
@@ -668,8 +669,39 @@ function Settings({ data }: { data: Data }) {
           <div className="flex justify-end"><Button variant="primary" loading={save.isPending} disabled={!vol || !sub} onClick={() => save.mutate()}>{tr("Save")}</Button></div>
         </div>
       </Card>
+      <DetectionCard d={data.detection} />
       <FrigateCard data={data} />
     </div>
+  );
+}
+
+/** The local person and vehicle detection of the built-in recorder (0.19.1). */
+function DetectionCard({ d }: { d: Detection }) {
+  const install = useAction(() => api.post("/api/system/components/detect/install"));
+  const tv = useAction((on: boolean) => api.put("/api/nvr/detection", { tvAlerts: on }), { success: tr("Settings saved") });
+  const test = useAction(() => api.post("/api/nvr/detection/test"), { success: tr("Sent to the TV") });
+  return (
+    <Card title={<span className="flex items-center gap-2"><ScanEye size={16} /> {tr("People and vehicles (local detection)")} {d.installed ? <Badge tone="ok" dot>{tr("on")}</Badge> : <Badge>{tr("not installed")}</Badge>}</span>}>
+      <div className="space-y-4">
+        <p className="text-[13px] text-muted">{tr("When a camera sees a movement, a small model checks the picture on the NAS: a person or a vehicle sends \"Someone in front of the camera…\" with the picture; shadows, rain and leaves are recorded but do not notify. No face is recognized, and no picture leaves the NAS.")}</p>
+        {!d.installed && (
+          <div className="flex flex-wrap items-center gap-3">
+            <Button variant="primary" icon={<Plug size={15} />} loading={install.isPending} onClick={() => install.mutate()}>{tr("Install the detection")}</Button>
+            <span className="text-[12px] text-muted">{tr("About 60 MB with its runtime; the model (9 MB) is checked before use. It runs on the processor, a fraction of a second per movement.")}</span>
+          </div>
+        )}
+        {d.hook && <Notice>{tr("A detection program of your own (strata-detect) is used.")}</Notice>}
+        {d.builtin && <p className="text-[12px] text-muted">{tr("Model: YOLOX-S (Apache 2.0), {0}. It runs for the cameras recorded by the built-in recorder with movement detection on.", bytes(d.modelSize))}</p>}
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <Switch checked={d.tvAlerts} disabled={!d.installed || tv.isPending} onChange={(v) => tv.mutate(v)} label={tr("Show the alerts on the TV")}
+              hint={tr("A small notification with the picture appears in a corner of the TV menu (HDMI output) for a few seconds.")} />
+          </div>
+          {d.tvAlerts && <Button size="sm" variant="ghost" icon={<Tv size={14} />} loading={test.isPending} onClick={() => test.mutate()}>{tr("Test on the TV")}</Button>}
+        </div>
+        <ErrorBox error={install.error ?? tv.error ?? test.error} />
+      </div>
+    </Card>
   );
 }
 
