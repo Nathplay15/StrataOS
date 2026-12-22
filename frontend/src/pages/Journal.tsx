@@ -97,7 +97,7 @@ export default function JournalPage({ me }: { me: Me }) {
           <Tabs<Who> value={who} onChange={setWho} tabs={[{ id: "", label: tr("All") }, { id: "mine", label: tr("Mine") }, { id: "shared", label: tr("Shared with me") }]} />
         </div>
         {list.isLoading ? <Spinner /> : list.error ? <ErrorBox error={list.error} /> : (
-          <Timeline entries={list.data?.entries ?? []} me={me.username} onOpen={setOpen} empty={search || who ? undefined : <Button variant="primary" icon={<Plus size={15} />} onClick={() => newEntry()}>{tr("Write a first memory")}</Button>} />
+          <Timeline entries={list.data?.entries ?? []} onOpen={setOpen} empty={search || who ? undefined : <Button variant="primary" icon={<Plus size={15} />} onClick={() => newEntry()}>{tr("Write a first memory")}</Button>} />
         )}
       </>}
       {view === "today" && <OnThisDayView onOpen={setOpen} onWrite={(day, photos) => newEntry(day, photos)} />}
@@ -113,7 +113,7 @@ export default function JournalPage({ me }: { me: Me }) {
 
 /* ---------- Timeline ---------- */
 
-function Timeline({ entries, me, onOpen, empty }: { entries: JournalEntry[]; me: string; onOpen: (id: string) => void; empty?: React.ReactNode }) {
+function Timeline({ entries, onOpen, empty }: { entries: JournalEntry[]; onOpen: (id: string) => void; empty?: React.ReactNode }) {
   const months = useMemo(() => groupByMonth(entries), [entries]);
   if (!entries.length) {
     return empty
@@ -126,7 +126,7 @@ function Timeline({ entries, me, onOpen, empty }: { entries: JournalEntry[]; me:
         <section key={m.key}>
           <h2 className="sticky top-0 z-[1] mb-2 bg-bg/90 py-1 text-[13px] font-semibold text-muted backdrop-blur">{formatMonth(m.key, locale)}</h2>
           <div className="space-y-3 border-l-2 border-line pl-4">
-            {m.entries.map((e) => <EntryCard key={e.id} e={e} me={me} onOpen={() => onOpen(e.id)} />)}
+            {m.entries.map((e) => <EntryCard key={e.id} e={e} onOpen={() => onOpen(e.id)} />)}
           </div>
         </section>
       ))}
@@ -134,14 +134,14 @@ function Timeline({ entries, me, onOpen, empty }: { entries: JournalEntry[]; me:
   );
 }
 
-function EntryCard({ e, me, onOpen, extra }: { e: JournalEntry; me: string; onOpen: () => void; extra?: React.ReactNode }) {
+function EntryCard({ e, onOpen, extra }: { e: JournalEntry; onOpen: () => void; extra?: React.ReactNode }) {
   return (
     <button onClick={onOpen} className="card block w-full p-4 text-left transition hover:border-accent/50">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-muted">
         <span className="font-medium text-fg">{formatDay(e.day, locale)}</span>
         {extra}
         {e.place.name && <span className="inline-flex items-center gap-1"><MapPin size={12} />{e.place.name}</span>}
-        {e.owner !== me && <Badge tone="accent">{tr("By {0}", e.owner)}</Badge>}
+        {!e.mine && <Badge tone="accent">{tr("By {0}", e.owner)}</Badge>}
         {e.mine && e.shared && <span className="inline-flex items-center gap-1"><Users size={12} />{tr("Shared")}</span>}
       </div>
       {e.title && <div className="mt-1 text-[15px] font-semibold">{e.title}</div>}
@@ -429,7 +429,7 @@ function OnThisDayView({ onOpen, onWrite }: { onOpen: (id: string) => void; onWr
           <section key={y}>
             <h2 className="mb-2 flex items-baseline gap-2"><span className="text-[16px] font-semibold">{yearsAgo(y)}</span><span className="text-[12.5px] text-muted">{day && formatDay(day, locale)}</span></h2>
             <div className="space-y-3">
-              {entries.map((e) => <EntryCard key={e.id} e={e} me="" onOpen={() => onOpen(e.id)} />)}
+              {entries.map((e) => <EntryCard key={e.id} e={e} onOpen={() => onOpen(e.id)} />)}
               {ph && (
                 <div className="card p-4">
                   <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -482,7 +482,7 @@ function PlacesView({ entries, onOpen }: { entries: JournalEntry[]; onOpen: (id:
             <Button size="sm" icon={<ChevronLeft size={14} />} onClick={() => setSel(null)}>{tr("All places")}</Button>
             <span className="font-semibold">{sel.name || tr("Place without a name")}</span>
           </div>
-          <div className="space-y-3">{sel.entries.map((e) => <EntryCard key={e.id} e={e} me="" onOpen={() => onOpen(e.id)} />)}</div>
+          <div className="space-y-3">{sel.entries.map((e) => <EntryCard key={e.id} e={e} onOpen={() => onOpen(e.id)} />)}</div>
         </div>
       ) : (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-3">
