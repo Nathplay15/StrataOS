@@ -186,10 +186,11 @@ function Toolbar({ area, onChange, onFile, disabled }: { area: React.RefObject<H
 function NoteView({ id, me, folders, onBack, onDeleted, startEditing }: { id: string; me: Me; folders: string[]; onBack: () => void; onDeleted: () => void; startEditing: boolean }) {
   const qc = useQueryClient();
   const { toast, confirm } = useUI();
-  const q = useQuery({ queryKey: ["note", id], queryFn: () => api.get<Note>(`/api/notes/${id}`), staleTime: 0, refetchInterval: (qq) => (editingRef.current ? false : qq.state.data?.shared ? 15_000 : false) });
   const [editing, setEditing] = useState(startEditing);
   const editingRef = useRef(editing);
   editingRef.current = editing;
+  // A shared note follows the others' changes while it is only read.
+  const q = useQuery({ queryKey: ["note", id], queryFn: () => api.get<Note>(`/api/notes/${id}`), staleTime: 0, refetchInterval: (qq) => (editingRef.current ? false : qq.state.data?.shared || qq.state.data?.mine === false ? 15_000 : false) });
   const [draft, setDraft] = useState<Draft | null>(null);
   const [state, setState] = useState<"saved" | "saving" | "dirty" | "conflict" | "error">("saved");
   const rev = useRef(0);
@@ -597,7 +598,7 @@ export default function NotesPage({ me }: { me: Me }) {
   };
 
   return (
-    <div className="flex h-[calc(100dvh-9rem)] min-h-[480px] flex-col lg:h-[calc(100dvh-7rem)]">
+    <div className="flex h-[calc(100dvh-11rem)] min-h-[480px] flex-col lg:h-[calc(100dvh-7rem)]">
       <div className={cx(open ? "hidden lg:block" : "")}>
         <PageHeader title={tr("Notes")} subtitle={tr("Write, tick and share notes with your family.")} icon={<NotebookPen size={20} />} actions={<>
           {admin && <IconButton title={tr("Notes settings")} onClick={() => setSettings(true)}><Settings size={17} /></IconButton>}
