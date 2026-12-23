@@ -165,8 +165,8 @@ function SubModal({ sub, currency, simple, onClose }: { sub: Sub | null; currenc
   return (
     <>
       <Modal open wide onClose={onClose} title={<span className="flex items-center gap-2"><Repeat size={16} />{sub ? sub.name : tr("Add a subscription")}</span>} footer={<>
-        {sub?.mine && <Button variant="danger" className="mr-auto" icon={<Trash2 size={14} />} loading={del.isPending} onClick={() => void askDelete()}>{tr("Delete")}</Button>}
-        {sub?.mine && <Button icon={<Share2 size={14} />} onClick={() => setSharing(true)}>{tr("Share")}</Button>}
+        {sub?.mine && <Button variant="danger" className="mr-auto" icon={<Trash2 size={14} />} loading={del.isPending} title={tr("Delete")} aria-label={tr("Delete")} onClick={() => void askDelete()}><span className="hidden sm:inline">{tr("Delete")}</span></Button>}
+        {sub?.mine && <Button icon={<Share2 size={14} />} title={tr("Share")} aria-label={tr("Share")} onClick={() => setSharing(true)}><span className="hidden sm:inline">{tr("Share")}</span></Button>}
         <Button onClick={onClose}>{ro ? tr("Close") : tr("Cancel")}</Button>
         {!ro && <Button variant="primary" disabled={!valid} loading={save.isPending} onClick={() => save.mutate()}>{sub ? tr("Save") : tr("Add")}</Button>}
       </>}>
