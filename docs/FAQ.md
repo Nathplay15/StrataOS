@@ -133,6 +133,10 @@ Yes: **Warranties and invoices** keeps your things with their invoice, serial nu
 
 Only if their folder is in a backup. An administrator opens My papers → the gear button → **Backup** and adds the papers to a backup of folders in one click. The configuration backup does not hold them (they are files, often large).
 
+### Are my loans (Loans app) backed up?
+
+The loans are in the **configuration backup** when it includes the secrets (they are encrypted with its passphrase), without their photos. Turn on the daily configuration backup with secrets, into a shared folder that is itself backed up.
+
 ## Updates and rollback
 
 ### How do I update StrataOS?

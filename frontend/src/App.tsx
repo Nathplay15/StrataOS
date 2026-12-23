@@ -70,6 +70,7 @@ const RecipesPage = lazy(() => import("./pages/Recipes"));
 const BudgetPage = lazy(() => import("./pages/Budget"));
 const WarrantyPage = lazy(() => import("./pages/Warranty"));
 const PapersPage = lazy(() => import("./pages/Papers"));
+const LoansPage = lazy(() => import("./pages/Loans"));
 const DownloadsPage = lazy(() => import("./pages/Downloads"));
 const AgendaPage = lazy(() => import("./pages/Agenda"));
 const TvRemotePage = lazy(() => import("./pages/TvRemote"));
@@ -182,6 +183,7 @@ function Root() {
             <Route path="journal" element={<JournalPage me={me} />} />
             <Route path="papers" element={<PapersPage me={me} />} />
             <Route path="links" element={<LinksPage me={me} />} />
+            <Route path="loans" element={<LoansPage me={me} />} />
             <Route path="downloads" element={<DownloadsPage me={me} />} />
             <Route path="agenda" element={<AgendaPage me={me} />} />
             <Route path="activity" element={<ActivityPage />} />

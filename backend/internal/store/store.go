@@ -1005,6 +1005,8 @@ type State struct {
 	JournalApp JournalApp `json:"journalApp,omitzero"`
 	// PapersApp: settings of the "My papers" app (store/papersapp.go).
 	PapersApp PapersApp `json:"papersApp,omitzero"`
+	// LoansApp: settings of the Loans app (store/loansapp.go).
+	LoansApp LoansApp `json:"loansApp,omitzero"`
 
 	// DiskReplacements: guided disk replacements, newest last (store/diskreplace.go).
 	DiskReplacements []*DiskReplacement `json:"diskReplacements,omitempty"`

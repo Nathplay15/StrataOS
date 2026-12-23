@@ -133,6 +133,10 @@ Oui : **Garanties et factures** garde vos objets avec leur facture, leur numéro
 
 Seulement si leur dossier est dans une sauvegarde. Un administrateur ouvre Mes papiers → bouton engrenage → **Sauvegarde** et ajoute les papiers à une sauvegarde de dossiers en un clic. La sauvegarde de la configuration ne les contient pas (ce sont des fichiers, souvent gros).
 
+### Mes prêts (application Prêts) sont-ils sauvegardés ?
+
+Les prêts sont dans la **sauvegarde de la configuration** quand elle inclut les secrets (ils sont chiffrés avec sa phrase de passe), sans leurs photos. Activez la sauvegarde quotidienne de la configuration avec les secrets, dans un dossier partagé qui est lui-même sauvegardé.
+
 ## Mises à jour et retour en arrière
 
 ### Comment mettre à jour StrataOS ?

@@ -297,6 +297,18 @@ An administrator chooses the photo folders (Photos → Folders). The timeline sh
 - **Sharing** (read only): **Share** on a paper, or share a whole category under **Categories and sharing** (for example "Health" with your partner, or "School" with the "family" group): papers added to it later are shared too. The people you share with can read and download; only you can change or delete.
 - **Administrators** (the gear button): turn the app off, set the space per account (2 GB by default) and the largest paper (50 MB), and add the papers' folder to a backup. The papers are kept in a hidden folder of the first storage volume (`.strata-papers`), readable only by the system: add it to a backup of folders so that a lost disk does not take them away. When an account is deleted, its papers are deleted too.
 
+### Loans (lent and borrowed)
+
+**Loans** (in the menu, under Sharing) keeps track of what the family lends and borrows: the book lent to a friend, the drill borrowed from the neighbour, a board game, a tent… Money is not tracked here. Each person sees their own loans; nobody else sees them unless they are shared, not even an administrator in the interface.
+
+- **Note a loan**: **I lent something** or **I borrowed something**, then what it is, to or from whom (the names you used before are suggested), the day it left and when it should come back (in a week, two weeks, a month, three months, on a date, or no date). On a phone, the photo button takes a picture with the camera or picks one from the gallery: the NAS makes it smaller and removes its hidden details (place, camera).
+- **The lists**: **Lent** and **Borrowed** show what is out, the closest date first, with how long it has been out; a badge says when it is due back soon or late. The search box finds a thing or a person (accents and capitals do not matter).
+- **Reminders**: on the day it should come back (or 1, 3 or 7 days before, as chosen), StrataOS sends a reminder to the phones where the StrataOS app is set up and by email (when the account has an address and the NAS can send mail); a second one a week later if it is still out. A loan entered with a date already past sends nothing at once.
+- **Returned**: **It is back** (or **Given back**) asks for the day and, if you want, its state ("as new", "a torn page"), and moves the loan to **History**. From there, **Not returned after all** puts it back, and **+** lends or borrows the same thing again.
+- **Share**: the share button (owner only) chooses people and groups who **see** the loan, or who can also **change it and mark it as returned**; they get its reminders too. Only the owner deletes it and chooses who sees it.
+- **Administrators** (gear button of the Loans page): turn the app off (it leaves everyone's menus and sends no reminders, the loans are kept), the space for each account's photos (256 MB by default) and the largest photo sent (25 MB).
+- **Backup**: loans are kept on the system disk of the NAS (in its data folder). The **configuration backup** includes them when it is made with the secrets (encrypted with its passphrase), without their photos; importing it adds the loans that are missing and never overwrites one. Deleting an account deletes its loans.
+
 ## 8. Media: TVs and speakers
 
 The **Media** page brings your videos, music and photos to the screens and speakers of your home.

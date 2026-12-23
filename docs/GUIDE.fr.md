@@ -297,6 +297,18 @@ Un administrateur choisit les dossiers de photos (Photos → Dossiers). La chron
 - **Partage** (lecture seule) : **Partager** sur un papier, ou partagez toute une catégorie dans **Catégories et partage** (par exemple « Santé » avec votre conjoint, ou « École » avec le groupe « famille ») : les papiers ajoutés ensuite sont partagés aussi. Les personnes choisies peuvent lire et télécharger ; vous seul pouvez modifier ou supprimer.
 - **Administrateurs** (bouton engrenage) : désactiver l'app, régler l'espace par compte (2 Go par défaut) et la taille du plus gros papier (50 Mo), et ajouter le dossier des papiers à une sauvegarde. Les papiers sont gardés dans un dossier caché du premier volume de stockage (`.strata-papers`), lisible seulement par le système : ajoutez-le à une sauvegarde de dossiers pour qu'un disque perdu ne les emporte pas. Quand un compte est supprimé, ses papiers le sont aussi.
 
+### Prêts et emprunts
+
+**Prêts** (dans le menu, sous Partage) garde la trace de ce que la famille prête et emprunte : le livre prêté à un ami, la perceuse empruntée au voisin, un jeu de société, une tente… L'argent n'est pas suivi ici. Chacun voit ses propres prêts ; personne d'autre ne les voit s'ils ne sont pas partagés, pas même un administrateur dans l'interface.
+
+- **Noter un prêt** : **J'ai prêté quelque chose** ou **J'ai emprunté quelque chose**, puis ce que c'est, à qui ou de qui (les noms déjà utilisés sont proposés), le jour où il est parti et quand il doit revenir (dans une semaine, deux semaines, un mois, trois mois, à une date, ou pas de date). Sur un téléphone, le bouton photo prend une photo avec l'appareil ou en choisit une dans la galerie : le NAS la réduit et retire ses informations cachées (lieu, appareil).
+- **Les listes** : **Prêtés** et **Empruntés** montrent ce qui est dehors, la date la plus proche en premier, avec depuis combien de temps ; un badge indique quand c'est bientôt à rendre ou en retard. Le champ de recherche trouve un objet ou une personne (accents et majuscules ne comptent pas).
+- **Rappels** : le jour où il doit revenir (ou 1, 3 ou 7 jours avant, au choix), StrataOS envoie un rappel aux téléphones où l'application StrataOS est configurée et par e-mail (si le compte a une adresse et que le NAS peut envoyer des e-mails) ; un second une semaine plus tard s'il n'est toujours pas rendu. Un prêt saisi avec une date déjà passée n'envoie rien tout de suite.
+- **Rendu** : **Il est revenu** (ou **Rendu**) demande le jour et, si vous le souhaitez, son état (« comme neuf », « une page déchirée »), puis range le prêt dans l'**Historique**. De là, **Pas rendu finalement** le remet en cours, et **+** prête ou emprunte à nouveau le même objet.
+- **Partager** : le bouton de partage (propriétaire seulement) choisit les personnes et les groupes qui **voient** le prêt, ou qui peuvent aussi **le modifier et le marquer comme rendu** ; ils reçoivent aussi ses rappels. Seul le propriétaire le supprime et choisit qui le voit.
+- **Administrateurs** (bouton engrenage de la page Prêts) : désactiver l'application (elle quitte les menus de tous et n'envoie plus de rappels, les prêts sont conservés), l'espace pour les photos de chaque compte (256 Mo par défaut) et la plus grande photo envoyée (25 Mo).
+- **Sauvegarde** : les prêts sont gardés sur le disque système du NAS (dans son dossier de données). La **sauvegarde de la configuration** les inclut quand elle est faite avec les secrets (chiffrés avec sa phrase de passe), sans leurs photos ; l'importer ajoute les prêts manquants et n'en écrase jamais un. Supprimer un compte supprime ses prêts.
+
 ## 8. Médias : TV et enceintes
 
 La page **Médias** amène vos vidéos, votre musique et vos photos sur les écrans et les enceintes de la maison.

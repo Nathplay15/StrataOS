@@ -291,6 +291,7 @@ func (s *Server) userRoutes() {
 		s.warrantyUserGone(name)
 		s.journalUserGone(name)
 		s.papersUserGone(name)
+		s.loansUserGone(name)
 		if db, err := s.smartDB(); err == nil {
 			_ = db.ForgetOwner(name) // their people and names
 		}
