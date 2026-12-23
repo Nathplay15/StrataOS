@@ -65,7 +65,7 @@ type Contact struct {
 
 // WiFi is the network a guest may join.
 type WiFi struct {
-	Mode string `json:"mode,omitempty"`
+	Mode string `json:"mode"` // "" (none), "hotspot" or "manual": always sent, the page reads it
 	SSID string `json:"ssid,omitempty"`
 	// Password of a manual network ("" for an open one).
 	Password string `json:"password,omitempty"`
