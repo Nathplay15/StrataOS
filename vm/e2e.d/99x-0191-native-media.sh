@@ -35,7 +35,7 @@ check "a bad Plex claim code is refused" "$(c POST /api/mediaservers/plex/claim 
 # ---- Jellyfin as an App Center container, set up on install ----
 check "Jellyfin installed as an app" "$(jobw "$(c POST /api/apps/jellyfin/install -d "{\"name\":\"jellyfin\",\"values\":{\"CONFIG_DIR\":\"/srv/strata/main/apps/jellyfin/config\",\"MEDIA_DIR\":\"$MEDIA\"}}")")" "success"
 check "set up in its container" "$(ms jellyfin 'print(m["mode"], m["stack"], m["connected"], m["admin"], sorted(x for x in m["libraries"] if x in '"$FS"'), m.get("problem", ""))')" "container jellyfin True admin ['Films', 'Séries'] "
-check "the share is at the same path in the container" "$(vm "cat /var/lib/strata/stacks/jellyfin/compose.media.yaml")" "target: \"$MEDIA\""
+check "the share is at the same path in the container" "$(vm "sudo cat /var/lib/strata/stacks/jellyfin/compose.media.yaml")" "target: \"$MEDIA\""
 PW=$(c GET /api/mediaservers/jellyfin/admin | py 'print(d["password"])')
 check "the administrator signs in to Jellyfin" "$(jflogin admin "$PW")" "token"
 check "it can move to the package" "$(ms jellyfin 'print(m["canMigrate"])')" "True"

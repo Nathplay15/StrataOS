@@ -68,7 +68,7 @@ check "database copy" "$(c POST /api/pass/copy)" '"ok":true'
 check "copy is a SQLite database" "$(vm "sudo sh -c 'head -c 15 $DATA/strata-backups/db_*.sqlite3'")" "SQLite format 3"
 check "copy listed" "$(c GET /api/pass | py 'print(bool(d["admin"].get("lastCopy")))')" "True"
 vm "sudo mkdir -p /srv/strata/main/e2e-pass-src && echo x | sudo tee /srv/strata/main/e2e-pass-src/x.txt >/dev/null"
-PB=$(c POST /api/backups -d '{"name":"e2e-pass","kind":"restic","sources":["/srv/strata/main/e2e-pass-src"],"destType":"local","destPath":"/srv/strata/main/e2e-pass-restic","password":"Restic-Test-Pass","cron":"","enabled":true}' | py 'print(d["id"])')
+PB=$(c POST /api/backups -d '{"name":"e2e-pass","kind":"restic","sources":["/srv/strata/main/e2e-pass-src"],"destType":"local","destPath":"/srv/strata/fast/e2e-pass-restic","password":"Restic-Test-Pass","cron":"","enabled":true}' | py 'print(d["id"])')
 check "vault not in a backup yet" "$(c GET /api/pass | py "print([b['covers'] for b in d['admin']['backups'] if b['id']=='$PB'])")" "[False]"
 check "vault added to the backup" "$(c POST /api/pass/backup -d "{\"task\":\"$PB\"}")" '"ok":true'
 check "backup holds the vault" "$(c GET /api/pass | py "print([b['covers'] for b in d['admin']['backups'] if b['id']=='$PB'])")" "[True]"
@@ -77,7 +77,7 @@ RT=$(c POST /api/protection/restore-test -d "{\"id\":\"backup:$PB\"}")
 check "restore test reads the vault copy" "$(job "$RT")" "success"
 check "restore test log names the vault" "$(c GET "/api/jobs/$(echo "$RT" | py 'print(d["id"])')" | py 'print(d.get("log") or "")')" "Password vault: database copy"
 c DELETE "/api/backups/$PB" >/dev/null
-vm "sudo rm -rf /srv/strata/main/e2e-pass-src /srv/strata/main/e2e-pass-restic"
+vm "sudo rm -rf /srv/strata/main/e2e-pass-src /srv/strata/fast/e2e-pass-restic"
 
 # Updates: the pinned image is current (not "cannot be checked").
 job "$(c POST /api/docker/updates/check)" >/dev/null

@@ -5,7 +5,7 @@
 # off. Needs the photos and the user of 015-photos.
 section "Family albums"
 
-P=/srv/strata/main/Photos/holidays
+ALP=/srv/strata/main/Photos/holidays
 SECRET=/srv/strata/tank/media/photos/secret.png
 JB=$(mktemp) JE=$(mktemp)
 b() { local m=$1 p=$2; shift 2; curl -s -b "$JB" -c "$JB" -X "$m" -H 'X-Strata: 1' -H 'Content-Type: application/json' "$B$p" "$@"; }
@@ -21,28 +21,28 @@ check "family albums on by default" "$(u GET /api/photos/albums/settings)" '"fam
 check "people and groups to share with" "$(c GET /api/photos/albums/people | py 'print("e2ebob" in [x["name"] for x in d["users"]], "e2efam" in d["groups"])')" "True True"
 
 # The administrator's album: one photo of hers that alice cannot read.
-FA=$(c POST /api/photos/albums -d "{\"name\":\"Vacances 2026\",\"items\":[\"$P/img1.jpg\",\"$SECRET\"]}" | py 'print(d["id"])')
+FA=$(c POST /api/photos/albums -d "{\"name\":\"Vacances 2026\",\"items\":[\"$ALP/img1.jpg\",\"$SECRET\"]}" | py 'print(d["id"])')
 check "unknown group refused" "$(c PUT /api/photos/albums/$FA/share -d '{"members":[{"name":"nogroup","group":true,"role":"view"}]}')" "unknown group"
 check "album shared with alice (add) and a group (view)" "$(c PUT /api/photos/albums/$FA/share -d "{\"members\":[{\"name\":\"$USER_NAME\",\"role\":\"add\"},{\"name\":\"e2efam\",\"group\":true,\"role\":\"view\"}]}" | py 'print(len(d["members"]))')" "2"
 check "roles as listed" "$(for f in u b e; do $f GET /api/photos/albums | py "print([a['role'] for a in d if a['id']=='$FA'] or ['none'])"; done | tr '\n' ' ')" "['add'] ['view'] ['none']"
 
 # Contributions: alice adds her photo, not one she cannot read; bob adds nothing.
-check "contributor adds her photo" "$(u PUT /api/photos/albums/$FA -d "{\"add\":[\"$P/img2.jpg\"]}" -o /dev/null -w '%{http_code}')" "200"
+check "contributor adds her photo" "$(u PUT /api/photos/albums/$FA -d "{\"add\":[\"$ALP/img2.jpg\"]}" -o /dev/null -w '%{http_code}')" "200"
 check "contributor cannot add a photo she cannot read" "$(u PUT /api/photos/albums/$FA -d "{\"add\":[\"$SECRET\"]}")" "photo not found"
-check "viewer cannot add" "$(b PUT /api/photos/albums/$FA -d "{\"add\":[\"$P/img2.jpg\"]}")" "only the owner"
+check "viewer cannot add" "$(b PUT /api/photos/albums/$FA -d "{\"add\":[\"$ALP/img2.jpg\"]}")" "only the owner"
 check "contributor cannot rename" "$(u PUT /api/photos/albums/$FA -d '{"name":"Mine"}')" "only the owner"
 check "viewer sees the album photos" "$(b GET "/api/photos?album=$FA" | py 'print(d["total"])')" "3"
-check "viewer gets an album photo thumbnail" "$(curl -s -b "$JB" -o /dev/null -w '%{http_code}' "$B/api/photos/thumb?path=$P/img2.jpg")" "200"
+check "viewer gets an album photo thumbnail" "$(curl -s -b "$JB" -o /dev/null -w '%{http_code}' "$B/api/photos/thumb?path=$ALP/img2.jpg")" "200"
 check "outsider: no album photos" "$(e GET "/api/photos?album=$FA")" "album not found"
-check "outsider: no thumbnail of an album photo" "$(curl -s -b "$JE" -o /dev/null -w '%{http_code}' "$B/api/photos/thumb?path=$P/img2.jpg")" "404"
+check "outsider: no thumbnail of an album photo" "$(curl -s -b "$JE" -o /dev/null -w '%{http_code}' "$B/api/photos/thumb?path=$ALP/img2.jpg")" "404"
 check "outsider: no comments" "$(e GET /api/photos/albums/$FA/comments)" "album not found"
 
 # Comments and likes; plain text kept as typed.
-check "viewer comments a photo" "$(b POST /api/photos/albums/$FA/comments -d "{\"photo\":\"$P/img2.jpg\",\"text\":\"<b>Superbe</b> !\"}" | py 'print(d["text"])')" "<b>Superbe</b> !"
-check "viewer likes it" "$(b PUT /api/photos/albums/$FA/like -d "{\"photo\":\"$P/img2.jpg\",\"on\":true}" | py 'print(d["likes"])')" "1"
-check "comment on a photo outside the album refused" "$(b POST /api/photos/albums/$FA/comments -d "{\"photo\":\"$P/clip.mp4\",\"text\":\"x\"}")" "photo not found"
-check "contributor reads the comment and the like" "$(u GET "/api/photos/albums/$FA/comments?photo=$P/img2.jpg" | py 'print(d["comments"][0]["userName"], d["likes"], d["likedBy"])')" "Bob 1 ['Bob']"
-CID=$(u GET "/api/photos/albums/$FA/comments?photo=$P/img2.jpg" | py 'print(d["comments"][0]["id"])')
+check "viewer comments a photo" "$(b POST /api/photos/albums/$FA/comments -d "{\"photo\":\"$ALP/img2.jpg\",\"text\":\"<b>Superbe</b> !\"}" | py 'print(d["text"])')" "<b>Superbe</b> !"
+check "viewer likes it" "$(b PUT /api/photos/albums/$FA/like -d "{\"photo\":\"$ALP/img2.jpg\",\"on\":true}" | py 'print(d["likes"])')" "1"
+check "comment on a photo outside the album refused" "$(b POST /api/photos/albums/$FA/comments -d "{\"photo\":\"$ALP/clip.mp4\",\"text\":\"x\"}")" "photo not found"
+check "contributor reads the comment and the like" "$(u GET "/api/photos/albums/$FA/comments?photo=$ALP/img2.jpg" | py 'print(d["comments"][0]["userName"], d["likes"], d["likedBy"])')" "Bob 1 ['Bob']"
+CID=$(u GET "/api/photos/albums/$FA/comments?photo=$ALP/img2.jpg" | py 'print(d["comments"][0]["id"])')
 check "another member cannot delete it" "$(u DELETE /api/photos/albums/$FA/comments/$CID)" "only its author"
 
 # The activity feed of the owner: what alice and bob did, unread.
@@ -54,7 +54,7 @@ check "outsider's feed is empty" "$(e GET /api/photos/activity | py 'print(len(d
 # can read it.
 FL=$(c POST /api/links -d "{\"album\":\"$FA\"}" | py 'print(d["id"])')
 check "public link lists the family's photos" "$(curl -s $B/api/s/$FL/files | py 'print(len(d["photos"]))')" "3"
-check "contributor's photo downloaded by link" "$(curl -s -o /dev/null -w '%{http_code}' "$B/api/s/$FL/download?path=$P/img2.jpg")" "200"
+check "contributor's photo downloaded by link" "$(curl -s -o /dev/null -w '%{http_code}' "$B/api/s/$FL/download?path=$ALP/img2.jpg")" "200"
 
 # alice leaves the album: her photo goes with her, for everyone.
 c PUT /api/photos/albums/$FA/share -d '{"members":[{"name":"e2efam","group":true,"role":"view"}]}' >/dev/null

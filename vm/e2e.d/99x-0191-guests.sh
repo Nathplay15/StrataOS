@@ -22,9 +22,9 @@ check "a bad phone number is refused" "$(u PUT "/api/guests/homes/$USER_NAME" -d
 check "instructions too long are refused" "$(u PUT "/api/guests/homes/$USER_NAME" -d "{\"instructions\":\"$(head -c 8100 /dev/zero | tr '\0' 'a')\"}")" "too long"
 check "a pass longer than allowed is refused" "$(u POST /api/guests/passes -d "{\"name\":\"x\",\"wifi\":true,\"expires\":\"$LONG\"}")" "days at most"
 
-P=$(u POST /api/guests/passes -d "{\"name\":\"Julie e2e\",\"wifi\":true,\"contacts\":true,\"note\":\"Merci\",\"expires\":\"$END\"}")
-TOK=$(echo "$P" | py 'print(d.get("token",""))')
-GID=$(echo "$P" | py 'print(d.get("id",""))')
+GPASS=$(u POST /api/guests/passes -d "{\"name\":\"Julie e2e\",\"wifi\":true,\"contacts\":true,\"note\":\"Merci\",\"expires\":\"$END\"}")
+TOK=$(echo "$GPASS" | py 'print(d.get("token",""))')
+GID=$(echo "$GPASS" | py 'print(d.get("id",""))')
 check "pass given" "token length ${#TOK}" "token length 32"
 [ -n "$TOK" ] || TOK=none
 [ -n "$GID" ] || GID=none
