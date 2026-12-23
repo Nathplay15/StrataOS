@@ -7013,5 +7013,6 @@
  "{0} items exported": "已导出 {0} 项",
  "{0} items on this NAS.": "此 NAS 上有 {0} 项。",
  "{0} items shared this way.": "已这样共享 {0} 项。",
- "{0} shares this with you: you can see it, not change it.": "{0} 与您共享了此项：您可以查看，但不能修改。"
+ "{0} shares this with you: you can see it, not change it.": "{0} 与您共享了此项：您可以查看，但不能修改。",
+ "On loan": "已借出"
 }

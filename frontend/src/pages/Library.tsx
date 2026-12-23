@@ -548,7 +548,7 @@ function ItemCard({ it, day, onOpen }: { it: Item; day: string; onOpen: () => vo
         {it.loan && (
           <span className={cx("absolute inset-x-0 bottom-0 truncate px-2 py-1 text-[11.5px] font-medium text-white", late ? "bg-red-600/90" : "bg-amber-600/90")}>
             {late && <AlarmClock size={11} className="mr-1 inline" />}
-            {it.loan.visible ? tr("Lent to {0}", it.loan.person ?? "") : tr("Lent")}
+            {it.loan.visible ? tr("Lent to {0}", it.loan.person ?? "") : tr("On loan")}
           </span>
         )}
         {it.series && it.volume && <span className="absolute right-1.5 top-1.5 rounded bg-black/60 px-1.5 text-[11px] font-semibold text-white">{it.volume}</span>}
