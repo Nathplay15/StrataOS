@@ -203,6 +203,12 @@ App Center → **Community catalogs** → add, and paste the address the store g
 
 StrataOS checks every app of a store before it can be installed, and leaves out the ones that ask for something it does not allow or cannot check. The dialog groups them by reason, for example: Docker Swarm stacks (they need several servers), apps built from source code on the NAS (only ready-made images are allowed), apps that need an NVIDIA graphics card (not supported for store apps yet), apps that read extra files next to their compose file, or settings the store does not describe. The other apps of the store work normally. Apps that ask for a lot of power (privileged mode, the Docker socket, folders outside `/srv/strata`) are not rejected: you approve each of these when you install them.
 
+## Family apps
+
+### Can the babysitter use the NAS with her guest pass?
+
+No. A guest pass opens one page only: the Wi-Fi, the instructions and the contacts you chose, until its end. It is not an account: it gives no access to the files, photos or settings of the NAS. If the hotspot of the NAS is given, put it in guest mode (Network → Wi-Fi) so that its users only reach the Internet.
+
 ## TV box
 
 ### Why does Netflix not play in 4K (or HD) on the TV of the NAS?

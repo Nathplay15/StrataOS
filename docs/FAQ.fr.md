@@ -203,6 +203,12 @@ Centre d'applications → **Catalogues communautaires** → ajouter, et collez l
 
 StrataOS vérifie chaque app d'un magasin avant qu'elle puisse être installée, et écarte celles qui demandent quelque chose qu'il n'autorise pas ou ne peut pas vérifier. La fenêtre les regroupe par raison, par exemple : piles Docker Swarm (elles demandent plusieurs serveurs), apps construites à partir du code source sur le NAS (seules les images prêtes à l'emploi sont autorisées), apps qui demandent une carte graphique NVIDIA (pas encore prises en charge pour les apps des magasins), apps qui lisent des fichiers à côté de leur fichier compose, ou réglages que le magasin ne décrit pas. Les autres apps du magasin fonctionnent normalement. Les apps qui demandent beaucoup de droits (mode privilégié, socket Docker, dossiers hors de `/srv/strata`) ne sont pas refusées : vous approuvez chacun de ces droits à l'installation.
 
+## Applications de la famille
+
+### La babysitter peut-elle utiliser le NAS avec son passe invité ?
+
+Non. Un passe invité n'ouvre qu'une page : le Wi-Fi, les consignes et les contacts que vous avez choisis, jusqu'à sa fin. Ce n'est pas un compte : il ne donne accès ni aux fichiers, ni aux photos, ni aux réglages du NAS. Si vous donnez le point d'accès du NAS, mettez-le en mode invité (Réseau → Wi-Fi) pour que ses utilisateurs n'aient accès qu'à Internet.
+
 ## Box TV
 
 ### Pourquoi Netflix ne passe-t-il pas en 4K (ni en HD) sur la TV du NAS ?
