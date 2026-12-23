@@ -168,6 +168,10 @@ func (s *Server) dockerRoutes() {
 		if err := decode(r, &req); err != nil {
 			return nil, err
 		}
+		// Wrong settings are said at once, not after the image is pulled.
+		if err := req.Check(); err != nil {
+			return nil, badRequest(err.Error())
+		}
 		s.audit(r, "docker", "Creating container "+req.Name+" from "+req.Image)
 		return s.jobs.Start("docker", "Create container "+firstNonEmpty(req.Name, req.Image), userOf(r), func(ctx context.Context, j *jobs.Job) error {
 			j.Logf("Pulling %s", req.Image)

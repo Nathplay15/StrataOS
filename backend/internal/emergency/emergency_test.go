@@ -221,6 +221,34 @@ func TestRequestFlow(t *testing.T) {
 	}
 }
 
+// A refusal pauses new requests for a day, unless the owner trusts the
+// person again (their own choice).
+func TestCooldownEndsWhenTrustedAgain(t *testing.T) {
+	s, _ := open(t)
+	if err := s.SetTrusted("alice", "bob", 48, t0); err != nil {
+		t.Fatal(err)
+	}
+	req, _, err := s.Ask("alice", "bob", "", t0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Deny("alice", req.ID, t0.Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := s.Ask("alice", "bob", "", t0.Add(2*time.Hour)); !errors.Is(err, ErrCooldown) {
+		t.Fatalf("ask in the cooldown: %v", err)
+	}
+	if _, err := s.RemoveTrusted("alice", "bob", t0.Add(3*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetTrusted("alice", "bob", 48, t0.Add(3*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := s.Ask("alice", "bob", "", t0.Add(4*time.Hour)); err != nil {
+		t.Fatalf("ask after being trusted again: %v", err)
+	}
+}
+
 func TestApproveWithdrawExpireRemove(t *testing.T) {
 	s, _ := open(t)
 	_ = s.SetTrusted("alice", "bob", 7*24, t0)

@@ -322,7 +322,9 @@ func (s *Store) Ask(owner, by, reason string, now time.Time) (Request, []Notice,
 			if r.Active() {
 				return nil, ErrPending
 			}
-			if (r.State == Denied || r.State == Withdrawn) && now.Sub(r.Ended) < Cooldown {
+			// The pause after a refusal, unless the owner has trusted the
+			// person again since (their own choice).
+			if (r.State == Denied || r.State == Withdrawn) && now.Sub(r.Ended) < Cooldown && !t.Added.After(r.Ended) {
 				return nil, ErrCooldown
 			}
 		}

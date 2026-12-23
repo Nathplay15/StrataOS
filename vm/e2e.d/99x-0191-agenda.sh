@@ -9,7 +9,7 @@ section "Agenda & Contacts (web app on the CalDAV/CardDAV storage)"
 check "phone sync turned on by an administrator" "$(c POST /api/agenda/sync/enable)" '"ok"'
 check "a plain user cannot turn phone sync on" "$(u POST /api/agenda/sync/enable -o /dev/null -w '%{http_code}')" "403"
 cals=$(u GET /api/agenda)
-check "the user has a personal and the family calendar" "$(echo "$cals" | py 'print(" ".join(x["id"]+":"+x["kind"] for x in d["calendars"]))')" "personal:mine family:family"
+check "the user has a personal and the family calendar" "$(echo "$cals" | py 'print(" ".join(x["id"]+":"+x["kind"] for x in d["calendars"]))')" "personal:personal family:family"
 
 # The family calendar: an event of alice is seen by the administrator.
 out=$(u POST /api/agenda/calendars/family/events -d '{"event":{"title":"E2E family dinner","start":"2031-03-10T19:00:00+01:00","end":"2031-03-10T21:00:00+01:00","reminders":[60]}}')
@@ -48,13 +48,14 @@ check "now the administrator sees it" "$(c GET '/api/agenda/events?start=2031-03
 check "but cannot rename it" "$(c PUT "/api/agenda/calendars/$PRIV" -d '{"name":"Mine"}' -o /dev/null -w '%{http_code}')" "403"
 check "the family calendar cannot be deleted" "$(c DELETE /api/agenda/calendars/family -o /dev/null -w '%{http_code}')" "400"
 check "an HTML title is kept as text" "$(u POST "/api/agenda/calendars/$PRIV/events" -d '{"event":{"title":"<img src=x onerror=alert(1)>","start":"2031-03-13T09:00:00+01:00","end":"2031-03-13T10:00:00+01:00"}}' -o /dev/null -w '%{http_code}')" "200"
-check "an oversized title is refused" "$(u POST "/api/agenda/calendars/$PRIV/events" -d "{\"event\":{\"title\":\"$(printf 'x%.0s' $(seq 1 300))\",\"start\":\"2031-03-13T09:00:00+01:00\",\"end\":\"2031-03-13T10:00:00+01:00\"}}" -o /dev/null -w '%{http_code}')" "400"
+AGL=$(u POST "/api/agenda/calendars/$PRIV/events" -d "{\"event\":{\"title\":\"$(printf 'x%.0s' $(seq 1 300))\",\"start\":\"2031-03-13T09:00:00+01:00\",\"end\":\"2031-03-13T10:00:00+01:00\"}}" | py 'print(d.get("id",""))')
+check "an oversized title is cut to 200 characters" "$(u GET "/api/agenda/calendars/$PRIV/events/$AGL" | py 'print(len(d["event"]["title"]))')" "200"
 
 # Export and import (.ics): importing again updates instead of doubling.
 u GET "/api/agenda/calendars/$PRIV/export" -D "$TMP/agh.txt" > "$TMP/ag.ics"
 check "export is a calendar file" "$(head -1 "$TMP/ag.ics" | tr -d '\r'; grep -i '^content-type' "$TMP/agh.txt")" "BEGIN:VCALENDAR"
 python3 -c 'import json,sys; print(json.dumps({"data": open(sys.argv[1]).read()}))' "$TMP/ag.ics" > "$TMP/agi.json"
-check "imported back" "$(u POST "/api/agenda/calendars/$PRIV/import" -d @"$TMP/agi.json")" '"imported":2'
+check "imported back" "$(u POST "/api/agenda/calendars/$PRIV/import" -d @"$TMP/agi.json")" '"imported":3'
 check "not doubled" "$(u GET '/api/agenda/events?start=2031-03-01&end=2031-04-01' | grep -o 'E2E secret' | wc -l)" "1"
 check "a non-calendar file is refused" "$(u POST "/api/agenda/calendars/$PRIV/import" -d '{"data":"<html>hello</html>"}' -o /dev/null -w '%{http_code}')" "400"
 

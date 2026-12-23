@@ -59,12 +59,54 @@ func CheckSyntax(yml, env string) *ComposeIssue {
 			line, _ = strconv.Atoi(m[1])
 			msg = strings.TrimSpace(yamlLineRe.ReplaceAllString(msg, ""))
 		}
+		// For a badly indented key the YAML parser names the line where the
+		// enclosing block starts: point at the misaligned line instead.
+		if strings.Contains(msg, "did not find expected key") {
+			if l := misindentedLine(yml); l > line {
+				line = l
+			}
+		}
 		return &ComposeIssue{File: "compose", Line: line, Message: msg}
 	}
 	if len(root.Content) == 0 || root.Content[0].Kind != yaml.MappingNode {
 		return &ComposeIssue{File: "compose", Line: 1, Message: "a compose file is a list of settings starting with services:"}
 	}
 	return nil
+}
+
+// misindentedLine returns the first line (from 1) whose indentation lines
+// up with none of the blocks it closes, 0 when there is none. Comments,
+// blank lines and the inside of block scalars (| and >) are skipped.
+func misindentedLine(yml string) int {
+	stack := []int{0}
+	scalar := -1 // indentation of the key of a block scalar being skipped
+	for i, l := range strings.Split(yml, "\n") {
+		t := strings.TrimLeft(l, " ")
+		n := len(l) - len(t)
+		if strings.TrimSpace(t) == "" || strings.HasPrefix(t, "#") {
+			continue
+		}
+		if scalar >= 0 {
+			if n > scalar {
+				continue
+			}
+			scalar = -1
+		}
+		if top := stack[len(stack)-1]; n > top {
+			stack = append(stack, n)
+		} else {
+			for len(stack) > 1 && n < stack[len(stack)-1] {
+				stack = stack[:len(stack)-1]
+			}
+			if n != stack[len(stack)-1] {
+				return i + 1
+			}
+		}
+		if v := strings.TrimSpace(t); strings.HasSuffix(v, "|") || strings.HasSuffix(v, ">") || strings.HasSuffix(v, "|-") || strings.HasSuffix(v, ">-") {
+			scalar = n
+		}
+	}
+	return 0
 }
 
 // IssueLine finds the line of yml a compose error message is about: a YAML

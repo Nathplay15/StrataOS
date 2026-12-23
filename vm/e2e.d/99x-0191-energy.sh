@@ -62,7 +62,7 @@ vm "echo $(base64 -w0 packaging/make-repo.sh) | base64 -d | sudo tee $R/packagin
 fake() { # version, days since its release, security (yes or "")
   local extra
   extra="Strata-Released: $(date -u -d "-$2 days" +%Y-%m-%dT%H:%M:%SZ)\n"
-  [ -n "$3" ] && extra="${extra}Strata-Security: yes\n"
+  [ -n "${3:-}" ] && extra="${extra}Strata-Security: yes\n"
   vm "d=\$(mktemp -d); mkdir \$d/DEBIAN; printf 'Package: strataos\nVersion: $1\nArchitecture: all\nMaintainer: e2e <e2e@strata.test>\nDescription: e2e test package\n$extra' > \$d/DEBIAN/control; sudo dpkg-deb --root-owner-group -b \$d $R/dist/strataos_$1_all.deb >/dev/null; rm -rf \$d"
 }
 fake 97.0.0 10

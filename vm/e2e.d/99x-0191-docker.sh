@@ -14,6 +14,9 @@ jsn() { python3 -c 'import json,sys; print(json.dumps({k: v for k, v in (a.split
 # jobof JSON KEY: the job under KEY of an answer, for job().
 jobof() { echo "$1" | py "import json; print(json.dumps(d.get('$2') or {}))"; }
 web_ok() { vm "for i in \$(seq 1 20); do curl -s -m 3 http://127.0.0.1:$1/ | grep -q Hostname && echo up && break; sleep 1; done"; }
+# Any web page (the container with a health check runs nginx: whoami has no
+# shell for a health command).
+web_any() { vm "for i in \$(seq 1 20); do curl -sf -m 3 -o /dev/null http://127.0.0.1:$1/ && echo up && break; sleep 1; done"; }
 S=e2e191
 WEB=$'services:\n  web:\n    image: traefik/whoami:latest\n    ports:\n      - "8191:80"\n    volumes:\n      - e2edata:/data\nvolumes:\n  e2edata:\n'
 
@@ -113,7 +116,7 @@ check "not a docker run command refused" "$(c POST /api/docker/convert-run -d '{
 # ---- Containers: more settings, edit, duplicate, turn into a stack ----
 check "bad capability refused" "$(c POST /api/docker/containers -d '{"name":"e2e191c","image":"traefik/whoami","capAdd":["NET ADMIN"]}')" "capabilit"
 check "bad DNS refused" "$(c POST /api/docker/containers -d '{"name":"e2e191c","image":"traefik/whoami","dns":["not-an-ip"]}')" "DNS"
-check "container with more settings" "$(job "$(c POST /api/docker/containers -d '{"name":"e2e191c","image":"traefik/whoami","ports":[{"host":8193,"container":80}],"env":{"E2E":"1"},"labels":{"e2e.label":"yes"},"capAdd":["NET_ADMIN"],"hostname":"e2ehost","dns":["192.0.2.53"],"timezone":"Europe/Paris","logMaxSize":"5m","logMaxFiles":2,"healthcheck":{"test":"true","interval":5,"timeout":3,"retries":2},"start":true}')")" "success"
+check "container with more settings" "$(job "$(c POST /api/docker/containers -d '{"name":"e2e191c","image":"nginx:alpine","ports":[{"host":8193,"container":80}],"env":{"E2E":"1"},"labels":{"e2e.label":"yes"},"capAdd":["NET_ADMIN"],"hostname":"e2ehost","dns":["192.0.2.53"],"timezone":"Europe/Paris","logMaxSize":"5m","logMaxFiles":2,"healthcheck":{"test":"true","interval":5,"timeout":3,"retries":2},"start":true}')")" "success"
 check "settings applied" "$(vm "sudo docker inspect -f '{{.Config.Hostname}} {{.HostConfig.CapAdd}} {{.HostConfig.Dns}} {{.HostConfig.LogConfig.Config}} {{index .Config.Labels \"e2e.label\"}}' e2e191c")" "e2ehost [NET_ADMIN] [192.0.2.53] map[max-file:2 max-size:5m] yes"
 check "timezone and health check applied" "$(vm "sudo docker inspect -f '{{json .Config.Env}} {{json .Config.Healthcheck.Test}}' e2e191c")" '"TZ=Europe/Paris"'
 SPEC=$(c GET /api/docker/containers/e2e191c/spec)
@@ -121,7 +124,7 @@ check "settings read back" "$(echo "$SPEC" | py 's=d["spec"]; print(s["timezone"
 EDIT=$(echo "$SPEC" | py 's=d["spec"]; s["env"]["E2E"]="2"; s["hostname"]="edited"; print(json.dumps(s))')
 check "container edited" "$(job "$(c PUT /api/docker/containers/e2e191c -d "$EDIT")")" "success"
 check "edit applied, other settings kept" "$(vm "sudo docker inspect -f '{{.Config.Hostname}} {{json .Config.Env}} {{.HostConfig.CapAdd}}' e2e191c")" "edited"
-check "edited container answers" "$(web_ok 8193)" "up"
+check "edited container answers" "$(web_any 8193)" "up"
 check "no leftover container after the edit" "$(vm "sudo docker ps -a --format '{{.Names}}' | grep -c e2e191c-strata-old")" "0"
 DUP=$(echo "$SPEC" | py 's=d["spec"]; s["name"]="e2e191d"; s["ports"]=[]; s["start"]=True; print(json.dumps(s))')
 check "container duplicated" "$(job "$(c POST /api/docker/containers -d "$DUP")")" "success"
@@ -131,10 +134,10 @@ check "stack container cannot be edited" "$(c PUT /api/docker/containers/$SCID -
 TS=$(c POST /api/docker/containers/e2e191c/to-stack -d '{"name":"e2e191ts","deploy":true}')
 check "container turned into a stack" "$(job "$(jobof "$TS" job)")" "success"
 check "stack replaces the container" "$(vm "sudo docker inspect -f '{{index .Config.Labels \"com.docker.compose.project\"}}' e2e191c")" "e2e191ts"
-check "stack keeps the port and settings" "$(c GET /api/docker/stacks/e2e191ts | py 'c=d["compose"]; print("8193:80" in c, "NET_ADMIN" in c, "Europe/Paris" in c)')$(web_ok 8193)" "True True Trueup"
+check "stack keeps the port and settings" "$(c GET /api/docker/stacks/e2e191ts | py 'c=d["compose"]; print("8193:80" in c, "NET_ADMIN" in c, "Europe/Paris" in c)')$(web_any 8193)" "True True Trueup"
 
 # ---- Adopt a compose project made with the command line ----
-vm "sudo mkdir -p /root/e2e-adopt && printf 'services:\n  app:\n    image: traefik/whoami:latest\n    ports:\n      - \"8194:80\"\n' | sudo tee /root/e2e-adopt/compose.yaml >/dev/null && cd /root/e2e-adopt && sudo docker compose -p e2e191adopt up -d >/dev/null 2>&1" >/dev/null
+vm "sudo mkdir -p /root/e2e-adopt && printf 'services:\n  app:\n    image: traefik/whoami:latest\n    ports:\n      - \"8194:80\"\n' | sudo tee /root/e2e-adopt/compose.yaml >/dev/null && sudo docker compose --project-directory /root/e2e-adopt -f /root/e2e-adopt/compose.yaml -p e2e191adopt up -d >/dev/null 2>&1" >/dev/null
 check "foreign compose project found" "$(c GET /api/docker/compose-projects | py 'print([(p["name"], p["readable"]) for p in d if p["name"]=="e2e191adopt"])')" "('e2e191adopt', True)"
 check "project adopted" "$(c POST /api/docker/compose-projects/e2e191adopt/adopt)" "warnings"
 check "adopted stack listed and still running" "$(c GET /api/docker/stacks | py 'print([s["status"] for s in d if s["name"]=="e2e191adopt"])')$(web_ok 8194)" "running"

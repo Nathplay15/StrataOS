@@ -13,6 +13,13 @@ import (
 )
 
 func TestCheckSyntax(t *testing.T) {
+	// A key less indented than its siblings: the line of that key.
+	if is := CheckSyntax("services:\n  web:\n    image: traefik/whoami\n   ports: [80]\n", ""); is == nil || is.Line != 4 {
+		t.Fatalf("misindented key: %+v", is)
+	}
+	if l := misindentedLine("a:\n  b: |\n     x\n   y\n  c: 1\n"); l != 0 {
+		t.Fatalf("block scalar taken for a misindented line: %d", l)
+	}
 	if is := CheckSyntax("services:\n  web:\n    image: nginx\n", "A=1\n# c\n\nexport B=2\n"); is != nil {
 		t.Fatalf("valid file refused: %v", is)
 	}

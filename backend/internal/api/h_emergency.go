@@ -384,7 +384,10 @@ func (s *Server) emergencyRoutes() {
 			return nil, err
 		}
 		v := db.Get(userOf(r), emergencyNow())
-		if x := v.Request(r.PathValue("id")); x == nil || x.State != emergency.StateWaiting {
+		// Only the owner's own requests (another account's are not found).
+		if x := v.Request(r.PathValue("id")); x == nil {
+			return nil, emergencyErr(emergency.ErrNotFound)
+		} else if x.State != emergency.StateWaiting {
 			return nil, emergencyErr(emergency.ErrState)
 		}
 		if err := s.requireConfirm(r, req.Password); err != nil {
