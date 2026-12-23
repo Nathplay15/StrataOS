@@ -62,7 +62,7 @@ type ValidationError struct{ Msg string }
 
 func (e *ValidationError) Error() string { return e.Msg }
 
-func invalid(f string, a ...any) error { return &ValidationError{Msg: fmt.Sprintf(f, a...)} }
+func invalid(msg string) error { return &ValidationError{Msg: msg} }
 
 // Share says who a feed is shared with, besides the account that added it.
 type Share struct {
@@ -278,13 +278,19 @@ func CleanText(s string) string {
 	return strings.Join(strings.Fields(s), " ")
 }
 
-func checkLen(s string, max int, what string) (string, error) {
+func checkLen(s string, max int, tooLong string) (string, error) {
 	s = CleanText(s)
 	if utf8.RuneCountInString(s) > max {
-		return "", invalid("the %s is too long (%d characters at most)", what, max)
+		return "", invalid(tooLong)
 	}
 	return s, nil
 }
+
+// Refusals said to people.
+const (
+	msgTitleLong  = "The name is too long (200 characters at most)."
+	msgFolderLong = "The folder name is too long (60 characters at most)."
+)
 
 // CheckURL accepts a feed address (http or https, no credentials). The
 // address itself is checked again by the NAS when it connects (netguard).
@@ -459,11 +465,11 @@ func (s *Store) Add(w Who, in FeedInput, max int) (FeedView, bool, error) {
 	if err != nil {
 		return FeedView{}, false, err
 	}
-	title, err := checkLen(in.Title, MaxTitle, "name")
+	title, err := checkLen(in.Title, MaxTitle, msgTitleLong)
 	if err != nil {
 		return FeedView{}, false, err
 	}
-	folder, err := checkLen(in.Folder, MaxFolder, "folder name")
+	folder, err := checkLen(in.Folder, MaxFolder, msgFolderLong)
 	if err != nil {
 		return FeedView{}, false, err
 	}
@@ -519,14 +525,14 @@ func (s *Store) Update(w Who, id string, title, folder *string) (FeedView, error
 	}
 	cp := *sb
 	if title != nil {
-		t, err := checkLen(*title, MaxTitle, "name")
+		t, err := checkLen(*title, MaxTitle, msgTitleLong)
 		if err != nil {
 			return FeedView{}, err
 		}
 		cp.Title = t
 	}
 	if folder != nil {
-		f, err := checkLen(*folder, MaxFolder, "folder name")
+		f, err := checkLen(*folder, MaxFolder, msgFolderLong)
 		if err != nil {
 			return FeedView{}, err
 		}
@@ -543,7 +549,7 @@ func (s *Store) Update(w Who, id string, title, folder *string) (FeedView, error
 // SetShare shares a feed (replacing the list; empty: private).
 func (s *Store) SetShare(w Who, id string, sh Share) (FeedView, error) {
 	if len(sh.Users)+len(sh.Groups) > MaxShare {
-		return FeedView{}, invalid("a feed can be shared with %d people or groups at most", MaxShare)
+		return FeedView{}, invalid("A feed can be shared with 100 people or groups at most.")
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -806,7 +812,7 @@ type Ref struct {
 // left alone.
 func (s *Store) MarkRead(w Who, refs []Ref, read bool) error {
 	if len(refs) > MaxMarkMany {
-		return invalid("too many articles at once")
+		return invalid("Too many articles at once.")
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -889,7 +895,7 @@ func (s *Store) Star(w Who, src, id string, on bool) error {
 		return ErrNoItem
 	}
 	if len(u.starred) >= MaxStarred {
-		return invalid("You keep %d starred articles already: remove the star of old ones first.", MaxStarred)
+		return invalid("You keep 500 starred articles already: remove the star of old ones first.")
 	}
 	source := s.sources[src]
 	var it Item
@@ -1192,7 +1198,7 @@ func (s *Store) Has(sb Sub) bool {
 func (s *Store) Import(sb Sub) error {
 	u, err := CheckURL(sb.URL)
 	if err != nil || !idRe.MatchString(sb.ID) || sb.Owner == "" {
-		return invalid("invalid feed in the backup")
+		return invalid("Invalid feed in the backup.")
 	}
 	if s.Has(sb) {
 		return nil
@@ -1201,8 +1207,8 @@ func (s *Store) Import(sb Sub) error {
 	defer s.mu.Unlock()
 	sb.URL = u
 	sb.Source = SourceID(u)
-	sb.Title, _ = checkLen(sb.Title, MaxTitle, "name")
-	sb.Folder, _ = checkLen(sb.Folder, MaxFolder, "folder name")
+	sb.Title, _ = checkLen(sb.Title, MaxTitle, msgTitleLong)
+	sb.Folder, _ = checkLen(sb.Folder, MaxFolder, msgFolderLong)
 	if sb.Share.Users == nil {
 		sb.Share.Users = []string{}
 	}
