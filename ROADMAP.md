@@ -289,7 +289,7 @@ From the comparison with Umbrel, TrueNAS, TerraMaster TOS, Synology DSM and Zima
 
 ## 0.19 — simpler for beginners
 
-### Simpler (0.19.0)
+### Simpler (0.19.1; 0.19.0 was tagged but not published)
 
 - [x] **One answer to “is everything OK?”** on the Overview, the desktop widget and the bell, with a **See** button per line.
 - [x] **Overview in four cards** (Space, Protection, Updates, Access); a home page for users without administrator rights.
@@ -303,7 +303,7 @@ From the comparison with Umbrel, TrueNAS, TerraMaster TOS, Synology DSM and Zima
 - [x] **A faster release gate.** The full end-to-end suite runs in 4 shards in parallel on CI (one runner and one test VM each, split by measured duration, sections that need each other kept together), summed by one job that the release waits for.
 - [ ] **Checks on real hardware** before the release: HDMI-CEC remote, Widevine, Kodi/RetroArch, Android apps, WiFi hotspot, iSCSI with CHAP from Windows/macOS/Linux, Raspberry Pi `/boot` cleanup, GPU transcoding, push notifications, Cloudflare Tunnel, downloads with real peers, speech to text after an upgrade, DSM/TrueNAS import — the list to fill is [docs/HARDWARE-CHECKS.md](docs/HARDWARE-CHECKS.md).
 
-## 0.19.1 — health, protection, TV, Docker and StrataOS apps
+## 0.19.2 — health, protection, TV, Docker and StrataOS apps
 
 - [ ] **Disk health assistant**: what a SMART warning means, what to do, replacement guided step by step.
 - [ ] **Protection**: 3-2-1 assistant, backup of the family computers, rescue USB key.
