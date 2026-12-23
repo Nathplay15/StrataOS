@@ -601,6 +601,13 @@ func extractAt(rt *os.Root, root, p, ext string, listed fs.FileInfo) (string, er
 	if err != nil || !info.Mode().IsRegular() || !os.SameFile(info, listed) {
 		return "", errChanged
 	}
+	// os.Root resolves a link that stays inside the root even with
+	// O_NOFOLLOW, and a file removed since the listing may hand its inode
+	// number to another one: the name itself must still be the plain file
+	// that was opened.
+	if li, err := rt.Lstat(rel); err != nil || !li.Mode().IsRegular() || !os.SameFile(li, info) {
+		return "", errChanged
+	}
 	return extract(f, p, ext, info)
 }
 
