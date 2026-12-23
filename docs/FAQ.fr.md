@@ -102,6 +102,10 @@ La sauvegarde ne peut pas être restaurée : personne, StrataOS compris, ne peut
 
 Pas par défaut. Paramètres → **Sauvegarde de la configuration** exporte les réglages, comptes, dossiers partagés, tâches et applications (pas vos fichiers), et peut en faire une copie chaque jour. Choisissez un dossier partagé qui est lui-même sauvegardé.
 
+### StrataOS peut-il garder les vaccins et rendez-vous médicaux de la famille, en privé ?
+
+Oui : **Carnet de santé** garde un carnet par personne avec les vaccins, rendez-vous, ordonnances (avec leur scan), bilans et allergies, et envoie un rappel par e-mail avant un rappel de vaccin ou un rendez-vous. Un carnet est privé pour le compte qui l'a créé, administrateurs compris, jusqu'à ce que son propriétaire le partage (par exemple avec l'autre parent). Ce n'est pas un avis médical. Voir le guide, section 14.
+
 ## Mises à jour et retour en arrière
 
 ### Comment mettre à jour StrataOS ?

@@ -102,6 +102,10 @@ The backup can't be restored: nobody, StrataOS included, can decrypt it. Keep th
 
 Not by default. Settings → **Configuration backup** exports the settings, accounts, shared folders, tasks and apps (not your files), and can make a copy every day. Point it at a shared folder that is itself backed up.
 
+### Can StrataOS keep the family's vaccines and medical appointments, privately?
+
+Yes: **Health record** keeps one record per person with vaccines, appointments, prescriptions (with their scans), check-ups and allergies, and emails a reminder before a booster or an appointment. A record is private to the account that made it, administrators included, until its owner shares it (for example with the other parent). It is not medical advice. See the guide, section 14.
+
 ## Updates and rollback
 
 ### How do I update StrataOS?
