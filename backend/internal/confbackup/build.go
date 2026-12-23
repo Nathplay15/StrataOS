@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"strataos/internal/budget"
+	"strataos/internal/familytree"
 	"strataos/internal/firewall"
 	"strataos/internal/guard"
 	"strataos/internal/journal"
@@ -79,6 +80,10 @@ type Secrets struct {
 	// Kitty: the groups of the Kitty app (participants, expenses, rates
 	// and sharing). Private family data: only ever in the encrypted part.
 	Kitty []kitty.Group `json:"kitty,omitempty"`
+	// FamilyTree: the trees of the Family tree app (people, families, the
+	// paths of their photos, the ids of their memories, sharing; not the
+	// photos). Private family data: only ever in the encrypted part.
+	FamilyTree []familytree.Tree `json:"familyTree,omitempty"`
 }
 
 // secretNameRe matches the Go field names that hold a secret in an exported

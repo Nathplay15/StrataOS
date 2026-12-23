@@ -562,6 +562,7 @@ func (s *Server) routes() {
 	s.loansRoutes()
 	s.upkeepRoutes()
 	s.kittyRoutes()
+	s.familyTreeRoutes()
 	s.smartRoutes()
 	s.energyRoutes()
 	s.versionRoutes()
