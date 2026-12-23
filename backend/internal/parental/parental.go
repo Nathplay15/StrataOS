@@ -466,9 +466,9 @@ func Check(script string) error {
 func (c Config) Clone() Config {
 	out := Config{Enabled: c.Enabled, Devices: make([]Device, len(c.Devices))}
 	for i, d := range c.Devices {
-		d.Rules = slices.Clone(d.Rules)
+		d.Rules = append([]Rule{}, d.Rules...) // never null in JSON
 		for j := range d.Rules {
-			d.Rules[j].Days = slices.Clone(d.Rules[j].Days)
+			d.Rules[j].Days = append([]int{}, d.Rules[j].Days...)
 		}
 		out.Devices[i] = d
 	}

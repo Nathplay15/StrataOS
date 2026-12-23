@@ -66,6 +66,7 @@ const MePage = lazy(() => import("./pages/Me"));
 const EnergyPage = lazy(() => import("./pages/system/Energy"));
 const HardwarePage = lazy(() => import("./pages/system/Hardware"));
 const GuardPage = lazy(() => import("./pages/system/Guard"));
+const ParentalPage = lazy(() => import("./pages/system/Parental"));
 const SecurityAdvisorPage = lazy(() => import("./pages/system/SecurityAdvisor"));
 const FleetPage = lazy(() => import("./pages/Fleet"));
 const HelpPage = lazy(() => import("./pages/Help"));
@@ -188,6 +189,7 @@ function Root() {
             <Route path="system/energy" element={A(<EnergyPage />)} />
             <Route path="system/hardware" element={A(<HardwarePage />)} />
             <Route path="system/guard" element={A(<GuardPage />)} />
+            <Route path="system/parental" element={A(<ParentalPage />)} />
             <Route path="system/security" element={A(<SecurityAdvisorPage />)} />
             <Route path="fleet" element={A(<FleetPage />)} />
             <Route path="help" element={<HelpPage />} />

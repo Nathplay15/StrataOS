@@ -37,6 +37,7 @@ const sectionNames: Record<string, string> = {
   ddns: tr("Dynamic DNS"),
   energy: tr("Energy"),
   guard: tr("Address blocking"),
+  parental: tr("Parental control"),
   ups: tr("UPS"),
   photos: tr("Photo folders"),
   vaults: tr("Backup vaults"),

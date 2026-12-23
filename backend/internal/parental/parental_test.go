@@ -370,3 +370,15 @@ func TestClients(t *testing.T) {
 		t.Fatal("MACOf")
 	}
 }
+
+func TestCloneNeverNull(t *testing.T) {
+	c := Config{Devices: []Device{{MAC: "a8:5e:45:00:00:01", Rules: []Rule{{Days: []int{1}, From: "21:00", To: "07:00"}}}, {MAC: "a8:5e:45:00:00:02"}}}
+	k := c.Clone()
+	if k.Devices[1].Rules == nil || Config.Clone(Config{}).Devices == nil {
+		t.Fatal("nil slice")
+	}
+	k.Devices[0].Rules[0].Days[0] = 5
+	if c.Devices[0].Rules[0].Days[0] != 1 {
+		t.Fatal("shallow copy")
+	}
+}
