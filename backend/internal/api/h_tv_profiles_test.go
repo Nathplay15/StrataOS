@@ -213,7 +213,10 @@ func TestTVProfileScreenTime(t *testing.T) {
 		hub.kiosks, hub.state, hub.since = oldK, oldS, oldSince
 		hub.mu.Unlock()
 	})
-	now := time.Date(2026, 12, 22, 17, 0, 0, 0, time.Local)
+	// Today (the profile POST counts the day with the real clock), early
+	// enough for the 70 minutes of ticks to stay within the day.
+	y, mo, d := time.Now().Date()
+	now := time.Date(y, mo, d, 0, 5, 0, 0, time.Local)
 	tick := func(n int, state string) {
 		hub.mu.Lock()
 		if hub.state != state {
