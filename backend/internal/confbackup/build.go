@@ -31,6 +31,7 @@ import (
 	"strataos/internal/parcels"
 	"strataos/internal/parental"
 	"strataos/internal/recipes"
+	"strataos/internal/school"
 	"strataos/internal/store"
 	"strataos/internal/subscriptions"
 	"strataos/internal/upkeep"
@@ -129,6 +130,10 @@ type Secrets struct {
 	// Meals: the meal plans of the Meal planning app (plans, sharing and
 	// meals). Private family data: only ever in the encrypted part.
 	Meals []meals.Plan `json:"meals,omitempty"`
+	// School: the children's profiles of the School app (timetable,
+	// homework, school events, sharing). Private family data: only ever in
+	// the encrypted part.
+	School []school.Child `json:"school,omitempty"`
 }
 
 // secretNameRe matches the Go field names that hold a secret in an exported

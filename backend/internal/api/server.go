@@ -569,6 +569,7 @@ func (s *Server) routes() {
 	s.dashboardRoutes()
 	s.papersRoutes()
 	s.loansRoutes()
+	s.schoolRoutes()
 	s.upkeepRoutes()
 	s.kittyRoutes()
 	s.emergencyRoutes()

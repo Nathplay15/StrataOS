@@ -165,6 +165,10 @@ The list (titles, shelves, sharing) is in the **configuration backup** when it i
 
 Only the ISBN of a book you scan or type, to Open Library (Internet Archive), to fill in its details and cover. Films, games and anything else are not looked up. An administrator can turn it off in the settings of the Home library page.
 
+### Who sees my children's homework and timetable?
+
+Only you, the child's own account if you linked one, and the people or groups you chose with the share button of the child's profile. Other accounts, administrators included, do not see it in the interface. The school events are also in the Agenda, in a calendar seen by the same people. The profiles are in the **configuration backup** when it includes the secrets (encrypted with its passphrase).
+
 ## Updates and rollback
 
 ### How do I update StrataOS?

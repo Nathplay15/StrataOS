@@ -292,6 +292,7 @@ func (s *Server) userRoutes() {
 		s.journalUserGone(name)
 		s.papersUserGone(name)
 		s.loansUserGone(name)
+		s.schoolUserGone(name)
 		s.upkeepUserGone(name)
 		s.kittyUserGone(name)
 		s.emergencyUserGone(name)

@@ -148,6 +148,7 @@
 99x-0191-music.sh                20
 99x-0191-meals.sh                 5
 99x-0191-dashboard.sh            15  # estimate (not run yet)
+99x-0191-school.sh               10
 z1-restore-points.sh            119
 z2-reboot.sh                     40  with:019-encrypted-shares.sh  # encrypted share Coffre of 019
 z3-missing-disks.sh             189

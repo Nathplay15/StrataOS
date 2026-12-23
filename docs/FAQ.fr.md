@@ -165,6 +165,10 @@ La liste (titres, étagères, partages) est dans la **sauvegarde de la configura
 
 Seulement l'ISBN d'un livre que vous scannez ou saisissez, à Open Library (Internet Archive), pour remplir ses informations et sa couverture. Les films, les jeux et le reste ne sont pas recherchés. Un administrateur peut le désactiver dans les réglages de la page Bibliothèque de la maison.
 
+### Qui voit les devoirs et l'emploi du temps de mes enfants ?
+
+Seulement vous, le compte de l'enfant si vous en avez lié un, et les personnes ou groupes choisis avec le bouton de partage du profil de l'enfant. Les autres comptes, administrateurs compris, ne les voient pas dans l'interface. Les événements scolaires sont aussi dans l'Agenda, dans un calendrier vu par les mêmes personnes. Les profils sont dans la **sauvegarde de la configuration** quand elle inclut les secrets (chiffrés avec sa phrase de passe).
+
 ## Mises à jour et retour en arrière
 
 ### Comment mettre à jour StrataOS ?

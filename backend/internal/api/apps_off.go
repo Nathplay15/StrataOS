@@ -72,5 +72,8 @@ func appsOff(st *store.State) []string {
 	if st.DashboardApp.Off {
 		out = append(out, "dashboard")
 	}
+	if st.SchoolApp.Off {
+		out = append(out, "school")
+	}
 	return out
 }

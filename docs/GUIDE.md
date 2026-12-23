@@ -427,6 +427,20 @@ The **Family dashboard** (in the menu, under Applications) is one screen to glan
 - **Kids profiles**: on the TV, a kids profile (or the TV before someone chose "who is watching?") does not see the state of the NAS. An administrator chooses the parts hidden for kids profiles.
 - **Administrators** (gear button of the page): turn the app off (it leaves the menus and the TV, and the wall tablet links stop working; nothing is deleted), choose the parts shown to everyone and the parts hidden for kids profiles.
 
+### Homework and school
+
+**Homework and school** (in the menu, under Sharing) follows each child's school life: the weekly timetable, the homework with the day it is for and a tick when it is done, and the school events and trips with what to bring and the permission slip to sign. Children's data stays private: a child added by a parent is seen only by that parent, the child's own account if one is linked, and the people the parent chooses; not even an administrator sees it in the interface.
+
+- **Add a child**: **Add a child**, then the first name, and if you want the class, the school and a colour. **The child's own account** (optional) links the child's NAS account: the child then sees its timetable, homework and events in a simple view, and ticks its homework, nothing more.
+- **Homework**: **Add homework**, then the subject (the subjects of the timetable are suggested), what to do and the day it is for: **Tomorrow**, **Next … lesson** (the next day that subject is in the timetable) or a date. The list groups it into late, for today, for tomorrow, this week and later; the round button ticks it as done. Done homework goes under **Done** and is deleted six months after its date.
+- **Timetable**: **Add a lesson**: subject, the days (a lesson can be added on several days at once), from and to, and if you want the room and the teacher. Today's column is highlighted. Click a lesson to change or delete it.
+- **Events and trips**: **Add an event**: school trip, school event, parents' meeting, test or holidays, the date (or **Several days**), a time if there is one, where, what to bring, and **A permission slip to sign** with **Signed and given back** once it is done. A notice at the top of the page lists the slips still to sign and what to bring for a trip today or tomorrow.
+- **In the Agenda**: the events also go into a calendar **School · first name** in the Agenda, seen by the same people (and on their phones when they sync with CalDAV). **Remind us the evening before** adds a reminder at 6 pm the day before, sent like the other Agenda reminders. The copy is rewritten by the School app after each change: change the events in the School app, not in the Agenda. In the child's profile, **Show the school events in the Agenda** turned off removes this calendar.
+- **Child's view**: the child's account opens on a friendly page: hello and the date, its homework for the next school day with big ticks, today's lessons, the subjects to pack for the next school day, and what is coming up. A parent can see it too with **Child's view**.
+- **Share**: in the child's profile, the share button (the parent who added the child only) chooses people and groups who **see** the child, or who can also **change the timetable, homework and events** (handy for the other parent). Only that parent deletes the child, links its account and chooses who sees it.
+- **Administrators** (gear button of the page): turn the app off (it leaves everyone's menus; nothing is deleted).
+- **Backup**: the profiles are kept on the system disk of the NAS (in its data folder). The **configuration backup** includes them when it is made with the secrets (encrypted with its passphrase); importing it adds the children that are missing (and makes their Agenda calendar again) and never overwrites one. Deleting the parent's account deletes the children it added and their calendars.
+
 ## 8. Media: TVs and speakers
 
 The **Media** page brings your videos, music and photos to the screens and speakers of your home.
