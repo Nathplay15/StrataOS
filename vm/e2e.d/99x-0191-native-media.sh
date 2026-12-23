@@ -47,6 +47,8 @@ check "package installed" "$(vm "dpkg-query -W -f '\${db:Status-Abbrev}' jellyfi
 check "repository signed by the pinned key" "$(vm "cat /etc/apt/sources.list.d/jellyfin.sources; gpg --show-keys --with-colons /etc/apt/keyrings/jellyfin.gpg | grep -m1 ^fpr")" "4918AABC486CA052358D778D49023CD01DE21A7B"
 check "repository is repo.jellyfin.org" "$(vm "cat /etc/apt/sources.list.d/jellyfin.sources")" "URIs: https://repo.jellyfin.org/debian"
 check "the container is stopped" "$(vm "docker ps --filter label=com.docker.compose.project=jellyfin -q | wc -l")" "0"
+# Jellyfin may still be starting after the move on a slow machine.
+for _ in $(seq 1 60); do [ "$(jflogin admin "$PW")" = token ] && break; sleep 3; done
 check "the same accounts after the move" "$(jflogin admin "$PW")" "token"
 check "libraries kept" "$(ms jellyfin 'print(sorted(x for x in m["libraries"] if x in '"$FS"'))')" "['Films', 'Séries']"
 DI=$(vm "cat /etc/systemd/system/jellyfin.service.d/strataos.conf")

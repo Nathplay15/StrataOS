@@ -305,7 +305,7 @@ From the comparison with Umbrel, TrueNAS, TerraMaster TOS, Synology DSM and Zima
 
 ## 0.20 — health, protection, TV, Docker and StrataOS apps
 
-Done in 0.20.0 (ticked); what was left out is under Later.
+Done in 0.20.1 (ticked; 0.20.0 was tagged but not published); what was left out is under Later.
 
 - [x] **Disk health assistant**: what a SMART warning means, what to do, replacement guided step by step.
 - [x] **Protection**: 3-2-1 assistant, backup of the family computers, rescue USB key.
