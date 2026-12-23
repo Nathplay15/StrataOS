@@ -88,6 +88,8 @@ const MusicPage = lazy(() => import("./pages/Music"));
 const MealsPage = lazy(() => import("./pages/Meals"));
 const DownloadsPage = lazy(() => import("./pages/Downloads"));
 const AgendaPage = lazy(() => import("./pages/Agenda"));
+const FamilyDashboardPage = lazy(() => import("./pages/FamilyDashboard"));
+const WallPage = lazy(() => import("./pages/Wall"));
 const TvRemotePage = lazy(() => import("./pages/TvRemote"));
 const ActivityPage = lazy(() => import("./pages/Activity"));
 const MePage = lazy(() => import("./pages/Me"));
@@ -218,6 +220,7 @@ function Root() {
             <Route path="meals" element={<MealsPage me={me} />} />
             <Route path="downloads" element={<DownloadsPage me={me} />} />
             <Route path="agenda" element={<AgendaPage me={me} />} />
+            <Route path="family-dashboard" element={<FamilyDashboardPage me={me} />} />
             <Route path="activity" element={<ActivityPage />} />
             <Route path="me" element={<MePage me={me} />} />
             <Route path="media" element={<MediaPage me={me} />} />
@@ -272,11 +275,15 @@ function Root() {
 
 // Share links (/s/<id>) and guest passes (/g/<token>) open without an
 // account; /hdmi is the kiosk page of the HDMI console (token in the fragment).
+// Share links (/s/<id>) open without an account; /hdmi is the kiosk page of
+// the HDMI console (token in the fragment); /wall is a wall tablet's family
+// dashboard (its token in the fragment too).
 const publicLink = /^\/s\/([A-Za-z0-9_-]{10,64})\/?$/.exec(location.pathname)?.[1];
 // The pet-sitter sheet (/pet/<token>) opens without an account too.
 const petSheet = /^\/pet\/([A-Za-z0-9_-]{20,64})\/?$/.exec(location.pathname)?.[1];
 const guestPass = passToken(location.pathname);
 const hdmi = location.pathname === "/hdmi";
+const wall = location.pathname === "/wall";
 
 export function App() {
   return (
@@ -290,6 +297,8 @@ export function App() {
           <Suspense fallback={<Spinner />}><GuestPass token={guestPass} /></Suspense>
         ) : hdmi ? (
           <Suspense fallback={<Spinner />}><HdmiPage /></Suspense>
+        ) : wall ? (
+          <Suspense fallback={<Spinner />}><WallPage /></Suspense>
         ) : (
           <BrowserRouter>
             <Root />

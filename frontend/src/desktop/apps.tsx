@@ -1,6 +1,6 @@
 import { lazy, type ComponentType, type ReactNode } from "react";
 import {
-  Baby, Bot, Activity, Download, AppWindow, BookUser, ServerCog, ShieldCheck, CloudCog, FolderInput, FolderTree, BatteryCharging, DatabaseBackup, Boxes, CalendarClock, Container, Cpu, Database, FileText, FolderOpen, HardDrive, Layers, LayoutDashboard, Monitor as MonitorIcon, Network, Workflow, Package, RefreshCcw, Server, Settings, Share2, SlidersHorizontal, SquareTerminal, Users, Waypoints, Images as PhotosIcon, Heart as HeartIcon, HardDriveUpload, Link2, Leaf, ShieldBan, LifeBuoy, PieChart, TrendingUp, Copy, Fan, Clapperboard, Cctv, Smartphone, KeySquare, KeyRound, CalendarDays, NotebookPen, ListChecks, ChefHat, Wallet, ReceiptText, BookHeart, FileStack, HandHelping, Wrench, PiggyBank, Siren, PawPrint, DoorOpen, HeartPulse, PackageSearch, Sprout, Repeat, MessagesSquare, Newspaper, Library, Music as MusicIcon, UtensilsCrossed,
+  Baby, Bot, Activity, Download, AppWindow, BookUser, ServerCog, ShieldCheck, CloudCog, FolderInput, FolderTree, BatteryCharging, DatabaseBackup, Boxes, CalendarClock, Container, Cpu, Database, FileText, FolderOpen, HardDrive, Layers, LayoutDashboard, Monitor as MonitorIcon, Network, Workflow, Package, RefreshCcw, Server, Settings, Share2, SlidersHorizontal, SquareTerminal, Users, Waypoints, Images as PhotosIcon, Heart as HeartIcon, HardDriveUpload, Link2, Leaf, ShieldBan, LifeBuoy, PieChart, TrendingUp, Copy, Fan, Clapperboard, Cctv, Smartphone, KeySquare, KeyRound, CalendarDays, NotebookPen, ListChecks, ChefHat, Wallet, ReceiptText, BookHeart, FileStack, HandHelping, Wrench, PiggyBank, Siren, PawPrint, DoorOpen, HeartPulse, PackageSearch, Sprout, Repeat, MessagesSquare, Newspaper, Library, Music as MusicIcon, UtensilsCrossed, MonitorSmartphone,
 } from "lucide-react";
 import type { Me, UIInfo } from "../lib/types";
 import { tr } from "../lib/i18n";
@@ -64,6 +64,7 @@ const MediaPage = lazy(() => import("../pages/Media"));
 const AssistantPage = lazy(() => import("../pages/Assistant"));
 const DownloadsPage = lazy(() => import("../pages/Downloads"));
 const AgendaPage = lazy(() => import("../pages/Agenda"));
+const FamilyDashboardPage = lazy(() => import("../pages/FamilyDashboard"));
 const NotesPage = lazy(() => import("../pages/Notes"));
 const RecipesPage = lazy(() => import("../pages/Recipes"));
 const BudgetPage = lazy(() => import("../pages/Budget"));
@@ -137,6 +138,7 @@ export const APPS: AppDef[] = [
   { id: "media", title: tr("Media"), icon: Clapperboard, colors: ["#fb7185", "#9333ea"], admin: false, size: [1120, 780], component: MediaPage as PageComponent, path: "/media" },
   { id: "links", title: tr("Shared links"), icon: Link2, colors: ["#22d3ee", "#0891b2"], admin: false, size: [1000, 640], component: LinksPage as PageComponent, path: "/links" },
   { id: "agenda", title: tr("Agenda"), icon: CalendarDays, colors: ["#f97316", "#ea580c"], admin: false, size: [1120, 760], component: AgendaPage as PageComponent, path: "/agenda" },
+  { id: "dashboard", app: "dashboard", title: tr("Family dashboard"), icon: MonitorSmartphone, colors: ["#38bdf8", "#6366f1"], admin: false, size: [1200, 800], component: FamilyDashboardPage as PageComponent, path: "/family-dashboard" },
   { id: "loans", app: "loans", title: tr("Loans"), icon: HandHelping, colors: ["#34d399", "#059669"], admin: false, size: [1040, 720], component: LoansPage as PageComponent, path: "/loans" },
   { id: "kitty", app: "kitty", title: tr("Kitty"), icon: PiggyBank, colors: ["#34d399", "#059669"], admin: false, size: [1080, 740], component: KittyPage as PageComponent, path: "/kitty" },
   { id: "emergency", app: "emergency", title: tr("Emergency vault"), icon: Siren, colors: ["#f87171", "#b91c1c"], admin: false, size: [1040, 720], component: EmergencyPage as PageComponent, path: "/emergency" },

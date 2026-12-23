@@ -1036,6 +1036,8 @@ type State struct {
 	MusicApp MusicApp `json:"musicApp,omitzero"`
 	// MealsApp: settings of the Meal planning app (store/mealsapp.go).
 	MealsApp MealsApp `json:"mealsApp,omitzero"`
+	// DashboardApp: the family dashboard and its wall tablets (store/dashboardapp.go).
+	DashboardApp DashboardApp `json:"dashboardApp,omitzero"`
 
 	// DiskReplacements: guided disk replacements, newest last (store/diskreplace.go).
 	DiskReplacements []*DiskReplacement `json:"diskReplacements,omitempty"`

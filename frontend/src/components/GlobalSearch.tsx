@@ -78,6 +78,7 @@ const KEYWORDS: Record<string, string> = {
   library: tr("books comics board games films isbn barcode shelf"),
   music: tr("songs albums artists playlist favourites player"),
   meals: tr("menu week dinner lunch recipes shopping list"),
+  dashboard: tr("tv tablet wall kitchen home screen weather shopping slideshow"),
   myvpn: tr("wireguard phone"),
   storage: tr("disk volume pool raid"),
   volumes: tr("disk space btrfs ext4 snapshot"),

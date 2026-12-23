@@ -62,6 +62,7 @@ export const SIMPLE_MENU: MenuSection[] = [
     groups: [
       { id: "appcenter", label: tr("App Center"), paths: ["/apps"] },
       { id: "agenda", label: tr("Agenda"), paths: ["/agenda"] },
+      { id: "dashboard", label: tr("Family dashboard"), paths: ["/family-dashboard"] },
       { id: "notes", label: tr("Notes"), paths: ["/notes"] },
       { id: "lists", label: tr("Lists"), paths: ["/lists"] },
       { id: "recipes", label: tr("Recipes"), paths: ["/recipes"] },

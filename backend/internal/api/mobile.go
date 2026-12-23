@@ -125,6 +125,10 @@ func (s *Server) bearerAuth(w http.ResponseWriter, r *http.Request, next http.Ha
 		s.apiTokenAuth(w, r, next, adminOnly, tok, ip)
 		return
 	}
+	if wallToken(tok) {
+		s.wallAuth(w, r, next, adminOnly, tok, ip) // wall tablet (h_dashboard.go)
+		return
+	}
 	ss, dev := s.deviceSession(tok, ip)
 	if ss == nil {
 		s.guardFail(ip, "mobile app", "")
