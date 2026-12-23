@@ -21,5 +21,8 @@ func appsOff(st *store.State) []string {
 	if st.WarrantyApp.Off {
 		out = append(out, "warranty")
 	}
+	if st.JournalApp.Off {
+		out = append(out, "journal")
+	}
 	return out
 }

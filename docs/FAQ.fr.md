@@ -232,6 +232,10 @@ Non. Le coffre de mots de passe familial (Mots de passe, [guide section 14](GUID
 
 Oui : ouvrez **Listes**, créez une liste de courses et partagez-la avec des personnes ou un groupe. Quand quelqu'un coche un article au magasin, les autres le voient aussitôt. Les tâches de la maison (« sortir les poubelles chaque mardi ») peuvent avoir une personne qui s'en charge et un rappel sur son téléphone ou son navigateur. Voir le guide, « Listes et tâches de la maison ».
 
+### Mon journal est-il privé ? Qui voit les photos d'un souvenir ?
+
+Un souvenir du Journal est privé tant que vous ne le partagez pas avec des personnes ou des groupes du NAS ; ils peuvent le lire, pas le modifier. Ses photos restent dans Photos et ne s'affichent que tant que vous pouvez vous-même les ouvrir : personne n'entre dans vos dossiers par un souvenir. Voir le [guide](GUIDE.fr.md), chapitre Photos.
+
 ## Applications Docker
 
 ### Faut-il connaître Docker ?

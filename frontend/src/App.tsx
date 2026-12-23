@@ -62,6 +62,7 @@ const PasswordsPage = lazy(() => import("./pages/Passwords"));
 const PhotosPage = lazy(() => import("./pages/Photos"));
 const FamilyAlbumsPage = lazy(() => import("./pages/FamilyAlbums"));
 const ListsPage = lazy(() => import("./pages/Lists"));
+const JournalPage = lazy(() => import("./pages/Journal"));
 const SurveillancePage = lazy(() => import("./pages/Surveillance"));
 const LinksPage = lazy(() => import("./pages/Links"));
 const NotesPage = lazy(() => import("./pages/Notes"));
@@ -177,6 +178,7 @@ function Root() {
             <Route path="recipes" element={<RecipesPage me={me} />} />
             <Route path="budget" element={<BudgetPage me={me} />} />
             <Route path="warranty" element={<WarrantyPage me={me} />} />
+            <Route path="journal" element={<JournalPage me={me} />} />
             <Route path="links" element={<LinksPage me={me} />} />
             <Route path="downloads" element={<DownloadsPage me={me} />} />
             <Route path="agenda" element={<AgendaPage me={me} />} />

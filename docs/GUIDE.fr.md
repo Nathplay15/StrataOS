@@ -274,6 +274,17 @@ Un administrateur choisit les dossiers de photos (Photos → Dossiers). La chron
 - **Administrateurs** (bouton engrenage de la page Budget) : désactiver l'application (elle disparaît des menus de tous, les budgets sont conservés).
 - **Sauvegarde** : les budgets sont gardés sur le disque système du NAS (dans son dossier de données, lisible par le système seulement). La **sauvegarde de la configuration** les inclut quand elle est faite avec les secrets (chiffrés avec sa phrase de passe) ; l'importer ajoute les budgets manquants et n'en écrase jamais un. Supprimer un compte supprime ses budgets.
 
+### Journal (souvenirs)
+
+**Journal** (dans le menu, à côté de Photos) garde les jours dont vous voulez vous souvenir : quelques mots, le jour, un lieu et des photos choisies dans Photos. Cliquez sur **Nouveau souvenir**, écrivez, choisissez les photos (**Choisir dans Photos** : vous ne voyez que les photos des dossiers que vous pouvez ouvrir) et tapez une ville pour le lieu, ou cliquez sur **D'après les photos** pour reprendre le lieu où elles ont été prises. Un nouveau souvenir prend le jour de ses photos.
+
+- **Privé ou pour la famille** : un souvenir est privé tant que vous n'activez pas **Partager avec la famille** en cochant des personnes ou des groupes du NAS (« Tout le monde », ce sont tous les comptes). Ils le lisent et voient ses photos ; vous seul pouvez le modifier ou le supprimer. Les souvenirs de la famille se mêlent aux vôtres dans le **Fil**, par mois, avec **Les miens** et **Partagés avec moi** pour trier, et une recherche.
+- **Les photos restent dans Photos** : un souvenir ne fait que les désigner. Une photo s'affiche tant que vous (l'auteur) pouvez encore l'ouvrir : déplacée, supprimée, ou si son dossier vous est fermé, elle quitte le souvenir pour tout le monde. Supprimer un souvenir ne supprime jamais de photo.
+- **Ce jour-là** : les souvenirs écrits à la date d'aujourd'hui les années précédentes (« il y a 1 an »), et les photos prises ce jour-là, avec **Écrire un souvenir de ce jour** pour en commencer un à partir d'elles.
+- **Lieux** : les souvenirs qui ont une ville sont sur une carte du monde dessinée par le NAS (sans Internet, sans le détail des rues), et tous sont listés par lieu. Les villes viennent de la liste enregistrée dans StrataOS (GeoNames).
+- **Livre (PDF)** : choisissez une période (et s'il faut ajouter les souvenirs partagés avec vous), puis **Faire le livre** : les souvenirs, du plus ancien au plus récent avec leurs photos, s'ouvrent dans la fenêtre d'impression — choisissez **Enregistrer au format PDF** pour garder le livre comme fichier, ou imprimez-le.
+- Un administrateur peut désactiver le Journal (bouton engrenage du Journal) : il quitte les menus de tous, et les souvenirs sont conservés. Les souvenirs (pas les photos) font partie de la **sauvegarde de la configuration** (section 10) quand elle est chiffrée ; une restauration ajoute ceux qui manquent.
+
 ## 8. Médias : TV et enceintes
 
 La page **Médias** amène vos vidéos, votre musique et vos photos sur les écrans et les enceintes de la maison.

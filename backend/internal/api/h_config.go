@@ -37,6 +37,7 @@ func (s *Server) exportConfig(withSecrets bool, passphrase string) (*confbackup.
 		sec.Recipes = s.recipesBackup()
 		sec.Budget = s.budgetBackup()
 		sec.Warranty = s.warrantyBackup()
+		sec.Journal = s.journalBackup()
 		sealed, err := confbackup.Seal(sec, passphrase)
 		if err != nil {
 			return nil, badErr(err)
@@ -229,6 +230,9 @@ func (s *Server) planImport(req importRequest, self string) (*importPlan, error)
 			p.sections = append(p.sections, sec)
 		}
 		if sec := s.warrantyPlan(p.secrets.Warranty, p.full); len(sec.Items) > 0 {
+			p.sections = append(p.sections, sec)
+		}
+		if sec := s.journalPlan(p.secrets.Journal, p.full); len(sec.Items) > 0 {
 			p.sections = append(p.sections, sec)
 		}
 	}

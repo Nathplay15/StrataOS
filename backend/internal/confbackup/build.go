@@ -14,6 +14,7 @@ import (
 	"strataos/internal/budget"
 	"strataos/internal/firewall"
 	"strataos/internal/guard"
+	"strataos/internal/journal"
 	"strataos/internal/network"
 	"strataos/internal/notes"
 	"strataos/internal/recipes"
@@ -60,6 +61,10 @@ type Secrets struct {
 	// (items and sharing; not their photos and files, which stay in the
 	// data backups). Private family data: only ever in the encrypted part.
 	Warranty []warranty.Item `json:"warranty,omitempty"`
+	// Journal: the entries of the Journal app (text, day, place, the paths
+	// of their photos and their sharing; not the photos). Private family
+	// data: only ever in the encrypted part.
+	Journal []journal.Entry `json:"journal,omitempty"`
 }
 
 // secretNameRe matches the Go field names that hold a secret in an exported

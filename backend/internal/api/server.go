@@ -554,6 +554,7 @@ func (s *Server) routes() {
 	s.recipesRoutes()
 	s.budgetRoutes()
 	s.warrantyRoutes()
+	s.journalRoutes()
 	s.smartRoutes()
 	s.energyRoutes()
 	s.versionRoutes()

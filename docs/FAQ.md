@@ -232,6 +232,10 @@ No. The family password vault (Passwords, [guide section 14](GUIDE.md#14-apps)) 
 
 Yes: open **Lists**, make a shopping list and share it with people or a group. When someone checks an item off in the shop, the others see it at once. Household tasks ("take the bins out every Tuesday") can have someone who does them and a reminder on their phone or browser. See the guide, "Lists and household tasks".
 
+### Is my journal private? Who sees the photos of a memory?
+
+A memory of the Journal is private until you share it with people or groups of the NAS; they can read it but not change it. Its photos stay in Photos and are only shown while you can still open them yourself, so nobody gets into your folders through a memory. See the [guide](GUIDE.md), chapter Photos.
+
 ## Docker apps
 
 ### Do I need to know Docker?

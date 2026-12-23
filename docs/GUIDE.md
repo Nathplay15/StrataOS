@@ -274,6 +274,17 @@ An administrator chooses the photo folders (Photos → Folders). The timeline sh
 - **Administrators** (gear button of the Budget page): turn the app off (it leaves everyone's menus, the budgets are kept).
 - **Backup**: budgets are kept on the system disk of the NAS (in its data folder, readable by the system only). The **configuration backup** includes them when it is made with the secrets (encrypted with its passphrase); importing it adds the budgets that are missing and never overwrites one. Deleting an account deletes its budgets.
 
+### Journal (memories)
+
+**Journal** (in the menu, next to Photos) keeps the days you want to remember: a few words, the day, a place and photos chosen in Photos. Click **New memory**, write, choose the photos (**Choose in Photos**: you only see the photos of the folders you can open) and type a town for the place, or click **From the photos** to use the place where they were taken. A new memory takes the day of its photos.
+
+- **Private or for the family**: a memory is private until you turn on **Share with the family** and tick people or groups of the NAS ("Everyone" is every account). They read it and see its photos; only you can change or delete it. The family's memories mix with yours in the **Timeline**, by month, with **Mine** and **Shared with me** to sort them, and a search.
+- **The photos stay in Photos**: a memory only points to them. A photo shows while you (the author) can still open it: if it is moved or deleted, or its folder is closed to you, it leaves the memory for everyone. Deleting a memory never deletes a photo.
+- **On this day**: the memories written about today's date in earlier years ("1 year ago"), and the photos taken that day, with **Write a memory of this day** to start one from them.
+- **Places**: the memories with a town are on a world map drawn by the NAS (no Internet needed, no street detail), and all of them are listed by place. The towns come from the list stored in StrataOS (GeoNames).
+- **Book (PDF)**: choose a period (and whether to include the memories shared with you), then **Make the book**: the memories, oldest first with their photos, open in the print window — choose **Save as PDF** to keep the book as a file, or print it.
+- An administrator can turn the Journal off (the gear button of the Journal): it leaves everyone's menus, and the memories are kept. The memories (not the photos) are part of the **configuration backup** (section 10) when it is encrypted; a restore adds the missing ones.
+
 ## 8. Media: TVs and speakers
 
 The **Media** page brings your videos, music and photos to the screens and speakers of your home.
