@@ -160,7 +160,7 @@ func TestEmergencyVault(t *testing.T) {
 		t.Fatalf("approve: %d", code)
 	}
 	code, v := bob.do("GET", "/api/emergency/shared/alice", nil)
-	if code != http.StatusOK || len(v["entries"].([]any)) != 1 || v["journal"] != nil || v["trusted"] != nil {
+	if code != http.StatusOK || len(v["entries"].([]any)) != 1 || v["journal"] != nil || v["trusted"] != nil || v["requests"] != nil {
 		t.Fatalf("bob reads: %d %v", code, v)
 	}
 	// Read only for bob.

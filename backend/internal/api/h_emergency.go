@@ -469,6 +469,9 @@ func (s *Server) emergencyRoutes() {
 		}
 		s.emergencyTell(n)
 		out := emContent{Entries: nonNil(v.Entries)}
+		for i := range out.Entries {
+			out.Entries[i].Path = "" // where the owner keeps a file is not theirs to see
+		}
 		if x := v.OpenFor(me, emergencyNow()); x != nil {
 			out.Until = x.Until
 		}
