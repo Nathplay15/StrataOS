@@ -778,18 +778,24 @@ func (s *Server) mediaServerRoutes() {
 		shares := s.mediaShareList()
 		binds := []mediasrv.Bind{}
 		for _, f := range req.Folders {
-			// A shared folder (at its own path), or a folder it already
-			// has (at the path a migrated container used).
-			b := mediasrv.Bind{Src: f.Src, Dst: f.Src, RW: f.RW}
-			if i := slices.IndexFunc(cur, func(x mediasrv.Bind) bool { return x.Src == f.Src }); i >= 0 {
-				b.Dst, b.Share = cur[i].Dst, cur[i].Share
+			// A folder it has keeps the paths it is shown at (a migrated
+			// container's /media too); a shared folder is added at its own path.
+			had := false
+			for _, x := range cur {
+				if x.Src == f.Src {
+					x.RW = f.RW
+					binds = append(binds, x)
+					had = true
+				}
 			}
-			if i := slices.IndexFunc(shares, func(x mediasrv.Share) bool { return x.Path == f.Src }); i >= 0 {
-				b.Share = shares[i].Name
-			} else if !slices.ContainsFunc(cur, func(x mediasrv.Bind) bool { return x.Src == f.Src }) {
+			if had {
+				continue
+			}
+			i := slices.IndexFunc(shares, func(x mediasrv.Share) bool { return x.Path == f.Src })
+			if i < 0 {
 				return nil, badRequest("only shared folders can be given to a media server")
 			}
-			binds = append(binds, b)
+			binds = append(binds, mediasrv.Bind{Share: shares[i].Name, Src: f.Src, Dst: f.Src, RW: f.RW})
 		}
 		if err := mediasrv.ValidateBinds(binds); err != nil {
 			return nil, badErr(err)

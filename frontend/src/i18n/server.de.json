@@ -5190,5 +5190,21 @@
  "ce serveur multimédia n'est pas installé": "dieser Medienserver ist nicht installiert",
  "ce serveur multimédia n'est pas installé en paquet": "dieser Medienserver ist nicht als Paket installiert",
  "ce serveur multimédia n'est pas installé en application": "dieser Medienserver ist nicht als App installiert",
- "serveur multimédia inconnu": "unbekannter Medienserver"
+ "serveur multimédia inconnu": "unbekannter Medienserver",
+ "Copie de {0} vers {1}…": "{0} wird nach {1} kopiert …",
+ "Assistant de premier démarrage : langue {0}, compte administrateur {1}": "Ersteinrichtung: Sprache {0}, Administratorkonto {1}",
+ "Transcodage matériel : {0} sur {1}": "Hardware-Transcodierung: {0} auf {1}",
+ "Installation de {0} depuis son dépôt officiel…": "{0} wird aus seinem offiziellen Repository installiert …",
+ "Le {0} neuf du paquet est gardé sous {1}": "Das frische {0} des Pakets wird als {1} aufbewahrt",
+ "Module LDAP installé : redémarrage de Jellyfin": "LDAP-Plugin installiert: Jellyfin wird neu gestartet",
+ "Bibliothèque {0} ({1}) : {2}": "Mediathek {0} ({1}): {2}",
+ "Pas fait : {0}": "Nicht erledigt: {0}",
+ "Compte Plex lié : redémarrage de Plex": "Plex-Konto verknüpft: Plex wird neu gestartet",
+ "Plex est prêt : liez-le à votre compte Plex sur sa page (code claim)": "Plex ist bereit: Verknüpfen Sie es auf seiner Seite mit Ihrem Plex-Konto (Claim-Code)",
+ "Bac à sable de {0} écrit ({1} dossiers partagés)": "Abschirmung von {0} geschrieben ({1} freigegebene Ordner)",
+ "Arrêt du conteneur et du paquet…": "Container und Paket werden angehalten …",
+ "L'intégration de {0} n'a pas été terminée : {1}": "Die Einbindung von {0} wurde nicht abgeschlossen: {1}",
+ "Attente du démarrage de Jellyfin…": "Warten auf den Start von Jellyfin …",
+ "Attente du démarrage de Plex…": "Warten auf den Start von Plex …",
+ "{0} tourne maintenant depuis son paquet ; le conteneur {1} reste arrêté avec ses données": "{0} läuft jetzt aus seinem Paket; der Container {1} bleibt mit seinen Daten angehalten"
 }

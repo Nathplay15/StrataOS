@@ -5190,5 +5190,21 @@
  "ce serveur multimédia n'est pas installé": "questo server multimediale non è installato",
  "ce serveur multimédia n'est pas installé en paquet": "questo server multimediale non è installato come pacchetto",
  "ce serveur multimédia n'est pas installé en application": "questo server multimediale non è installato come app",
- "serveur multimédia inconnu": "server multimediale sconosciuto"
+ "serveur multimédia inconnu": "server multimediale sconosciuto",
+ "Copie de {0} vers {1}…": "Copia di {0} in {1}…",
+ "Assistant de premier démarrage : langue {0}, compte administrateur {1}": "Procedura iniziale: lingua {0}, account amministratore {1}",
+ "Transcodage matériel : {0} sur {1}": "Transcodifica hardware: {0} su {1}",
+ "Installation de {0} depuis son dépôt officiel…": "Installazione di {0} dal suo repository ufficiale…",
+ "Le {0} neuf du paquet est gardé sous {1}": "Il {0} nuovo del pacchetto viene conservato come {1}",
+ "Module LDAP installé : redémarrage de Jellyfin": "Plugin LDAP installato: riavvio di Jellyfin",
+ "Bibliothèque {0} ({1}) : {2}": "Libreria {0} ({1}): {2}",
+ "Pas fait : {0}": "Non fatto: {0}",
+ "Compte Plex lié : redémarrage de Plex": "Account Plex collegato: riavvio di Plex",
+ "Plex est prêt : liez-le à votre compte Plex sur sa page (code claim)": "Plex è pronto: collegalo al tuo account Plex dalla sua pagina (codice claim)",
+ "Bac à sable de {0} écrit ({1} dossiers partagés)": "Ambiente isolato di {0} scritto ({1} cartelle condivise)",
+ "Arrêt du conteneur et du paquet…": "Arresto del container e del pacchetto…",
+ "L'intégration de {0} n'a pas été terminée : {1}": "L'integrazione di {0} non è stata completata: {1}",
+ "Attente du démarrage de Jellyfin…": "In attesa dell'avvio di Jellyfin…",
+ "Attente du démarrage de Plex…": "In attesa dell'avvio di Plex…",
+ "{0} tourne maintenant depuis son paquet ; le conteneur {1} reste arrêté avec ses données": "{0} ora funziona dal suo pacchetto; il container {1} resta fermo con i suoi dati"
 }

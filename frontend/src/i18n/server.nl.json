@@ -5190,5 +5190,21 @@
  "ce serveur multimédia n'est pas installé": "deze mediaserver is niet geïnstalleerd",
  "ce serveur multimédia n'est pas installé en paquet": "deze mediaserver is niet als pakket geïnstalleerd",
  "ce serveur multimédia n'est pas installé en application": "deze mediaserver is niet als app geïnstalleerd",
- "serveur multimédia inconnu": "onbekende mediaserver"
+ "serveur multimédia inconnu": "onbekende mediaserver",
+ "Copie de {0} vers {1}…": "{0} kopiëren naar {1}…",
+ "Assistant de premier démarrage : langue {0}, compte administrateur {1}": "Eerste installatie: taal {0}, beheerdersaccount {1}",
+ "Transcodage matériel : {0} sur {1}": "Hardwaretranscodering: {0} op {1}",
+ "Installation de {0} depuis son dépôt officiel…": "{0} installeren uit de officiële repository…",
+ "Le {0} neuf du paquet est gardé sous {1}": "De nieuwe {0} van het pakket wordt bewaard als {1}",
+ "Module LDAP installé : redémarrage de Jellyfin": "LDAP-plug-in geïnstalleerd: Jellyfin wordt herstart",
+ "Bibliothèque {0} ({1}) : {2}": "Bibliotheek {0} ({1}): {2}",
+ "Pas fait : {0}": "Niet gedaan: {0}",
+ "Compte Plex lié : redémarrage de Plex": "Plex-account gekoppeld: Plex wordt herstart",
+ "Plex est prêt : liez-le à votre compte Plex sur sa page (code claim)": "Plex is klaar: koppel het op zijn pagina aan uw Plex-account (claim-code)",
+ "Bac à sable de {0} écrit ({1} dossiers partagés)": "Afscherming van {0} geschreven ({1} gedeelde mappen)",
+ "Arrêt du conteneur et du paquet…": "Container en pakket worden gestopt…",
+ "L'intégration de {0} n'a pas été terminée : {1}": "De integratie van {0} is niet afgerond: {1}",
+ "Attente du démarrage de Jellyfin…": "Wachten tot Jellyfin is gestart…",
+ "Attente du démarrage de Plex…": "Wachten tot Plex is gestart…",
+ "{0} tourne maintenant depuis son paquet ; le conteneur {1} reste arrêté avec ses données": "{0} draait nu vanuit zijn pakket; de container {1} blijft gestopt met zijn gegevens"
 }

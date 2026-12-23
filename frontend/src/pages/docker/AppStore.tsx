@@ -189,21 +189,22 @@ function StrataIcon({ app, size = 48 }: { app: StrataApp; size?: number }) {
 /** A StrataOS app: open it, or install the component it needs. */
 function StrataCard({ app, installed, onDetails }: { app: StrataApp; installed?: boolean; onDetails: () => void }) {
   const install = useAction(() => api.post(`/api/system/components/${app.component}/install`));
-  const needs = !!app.component && !installed;
+  // Apps set up on their own page (media servers) are never installed from the card.
+  const needs = !!app.component && !installed && !app.setup;
   return (
     <Card pad={false} className="flex flex-col" data-strata-app={app.id}>
       <div className="flex flex-1 gap-4 p-5">
         <button type="button" onClick={onDetails} aria-label={tr("Details of {0}", app.name)}><StrataIcon app={app} /></button>
         <div className="min-w-0">
           <button type="button" className="font-semibold hover:underline" onClick={onDetails}>{app.name}</button>
-          <span className="flex flex-wrap items-center gap-1.5"><KindBadge kind={app.kind} /></span>
+          <span className="flex flex-wrap items-center gap-1.5"><KindBadge kind={app.kind} /><LicenseBadge license={app.license} /></span>
           <p className="mt-2 text-[12.5px] text-muted">{app.description}</p>
         </div>
       </div>
       <div className="flex items-center justify-end gap-2 border-t border-line bg-panel-2/50 px-4 py-2.5">
-        {!needs && app.component && <span className="mr-auto flex items-center gap-1 text-ok text-[12.5px]"><Check size={14} /> {" "}{tr("Installed")}</span>}
+        {!needs && app.component && (installed || !app.setup) && <span className="mr-auto flex items-center gap-1 text-ok text-[12.5px]"><Check size={14} /> {" "}{tr("Installed")}</span>}
         {needs ? <Button size="sm" variant="primary" loading={install.isPending} onClick={() => install.mutate()}>{tr("Install")}</Button>
-          : app.open ? <span onClick={() => app.hash && revealElement(app.hash)}><AppLink to={app.open}><Button size="sm">{tr("Open")}</Button></AppLink></span> : null}
+          : app.open ? <span onClick={() => app.hash && revealElement(app.hash)}><AppLink to={app.open}><Button size="sm" variant={app.setup && !installed ? "primary" : undefined}>{app.setup && !installed ? tr("Set up") : tr("Open")}</Button></AppLink></span> : null}
       </div>
     </Card>
   );
@@ -255,7 +256,9 @@ export default function AppStore() {
   const front = cat === "" && !q;
   const essentials = front ? ESSENTIALS.map((id) => matches.find((a) => a.id === id)).filter((a): a is App => !!a) : [];
   const apps = matches.filter((a) => !essentials.includes(a));
-  const strata = STRATA_APPS.filter((a) => (cat === "" || (cat === MY_APPS && !!a.component && !!comps.data?.[a.component])) && kindMatches(kind, a.kind) && shown(ui, a) && match(a.name + " " + a.description));
+  // A StrataOS app is installed when its component is, or the catalog app it replaces (media servers in a container).
+  const strataInstalled = (a: StrataApp) => (!!a.component && !!comps.data?.[a.component]) || (!!a.catalog && !!a.setup && !!data?.installed[a.catalog]);
+  const strata = STRATA_APPS.filter((a) => (cat === "" || (cat === MY_APPS && strataInstalled(a))) && kindMatches(kind, a.kind) && shown(ui, a) && match(a.name + " " + a.description));
   const [removing, setRemoving] = useState<{ stack: string; name: string } | null>(null);
   const updates = useDockerUpdates();
   const update = useApplyUpdate();
@@ -285,7 +288,7 @@ export default function AppStore() {
           <button type="button" onClick={open} aria-label={tr("Details of {0}", a.name)}><AppIcon app={a} /></button>
           <div className="min-w-0">
             <button type="button" className="font-semibold hover:underline" onClick={open}>{a.name}</button>
-            <span className="flex flex-wrap items-center gap-1.5"><Badge>{tr(a.category)}</Badge><KindBadge kind="container" /><LicenseBadge license={a.license} />{inst && <ExposureBadge exposure={data?.exposure?.[inst]} />}</span>
+            <span className="flex flex-wrap items-center gap-1.5"><Badge>{tr(a.category)}</Badge><KindBadge kind={own?.setup ? own.kind : "container"} /><LicenseBadge license={a.license} />{inst && <ExposureBadge exposure={data?.exposure?.[inst]} />}</span>
             <p className="mt-2 text-[12.5px] text-muted">{tr(a.description)}</p>
           </div>
         </div>
@@ -337,7 +340,7 @@ export default function AppStore() {
             {strata.length > 0 && (
               <section aria-label={tr("StrataOS apps")} data-strata-apps>
                 <Heading icon={<AppWindow size={17} />} title={tr("StrataOS apps")} text={tr("Built into the NAS: open them, or install what they need in one click.")} />
-                <div className={grid}>{strata.map((a) => <StrataCard key={a.id} app={a} installed={a.component ? comps.data?.[a.component] : undefined} onDetails={() => setDetails({ strata: a })} />)}</div>
+                <div className={grid}>{strata.map((a) => <StrataCard key={a.id} app={a} installed={a.component ? strataInstalled(a) : undefined} onDetails={() => setDetails({ strata: a })} />)}</div>
               </section>
             )}
             {(custom.length > 0 || apps.length > 0 || communityCount > 0) && (
@@ -372,7 +375,7 @@ export default function AppStore() {
           footer={<><Button onClick={() => setDetails(null)}>{tr("Close")}</Button>{!data?.installed[d.app.id] && <Button variant="primary" onClick={() => { setInstall(d.app!); setDetails(null); }}>{tr("Install")}</Button>}</>} />
       )}
       {d?.strata && (
-        <AppDetails open onClose={() => setDetails(null)} title={d.strata.name} icon={<StrataIcon app={d.strata} size={30} />} description={d.strata.description} kind={d.strata.kind}
+        <AppDetails open onClose={() => setDetails(null)} title={d.strata.name} icon={<StrataIcon app={d.strata} size={30} />} description={d.strata.description} kind={d.strata.kind} license={d.strata.license}
           footer={<Button onClick={() => setDetails(null)}>{tr("Close")}</Button>} />
       )}
       {install && <InstallModal app={install} linked={data?.linked?.[install.id] ?? {}} onClose={() => setInstall(null)} />}

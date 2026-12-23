@@ -1,4 +1,4 @@
-import { Bot, Wrench, HandHelping, FileStack, BookHeart, ReceiptText, Wallet, ChefHat, CalendarDays, ListChecks, NotebookPen, Cctv, Clapperboard, Download, FileText, Gamepad2, Heart, Images, KeyRound, Mic, Monitor, ScanText, ShieldCheck, Smartphone, Tv, type LucideIcon } from "lucide-react";
+import { Bot, Film, MonitorPlay, Wrench, HandHelping, FileStack, BookHeart, ReceiptText, Wallet, ChefHat, CalendarDays, ListChecks, NotebookPen, Cctv, Clapperboard, Download, FileText, Gamepad2, Heart, Images, KeyRound, Mic, Monitor, ScanText, ShieldCheck, Smartphone, Tv, type LucideIcon } from "lucide-react";
 import { tr } from "./i18n";
 import type { Leveled } from "./uilevel";
 
@@ -34,6 +34,10 @@ export interface StrataApp extends Leveled {
   toggle?: { url: string; field: string; off?: boolean };
   /** The catalog app this one replaces in the App Center. */
   catalog?: string;
+  /** Installed and set up from its own page (open), not from the card. */
+  setup?: boolean;
+  /** SPDX license, or "proprietary" (closed source). */
+  license?: string;
 }
 
 export const STRATA_APPS: StrataApp[] = [
@@ -59,6 +63,8 @@ export const STRATA_APPS: StrataApp[] = [
   { id: "surveillance", name: tr("Surveillance"), description: tr("Records your IP cameras, with motion detection and alerts."), kind: "builtin", icon: Cctv, colors: ["#f87171", "#b91c1c"], open: "/surveillance", level: "advanced", feature: "surveillance" },
   { id: "antivirus", name: tr("Antivirus"), description: tr("Scans your shared folders for viruses (ClamAV)."), kind: "builtin", icon: ShieldCheck, colors: ["#22c55e", "#15803d"], open: "/system/antivirus", level: "advanced", feature: "antivirus" },
   { id: "vms", name: tr("Virtual machines"), description: tr("Runs Windows, Linux or another system on the NAS."), kind: "builtin", icon: Monitor, colors: ["#8b5cf6", "#6d28d9"], open: "/vms", level: "advanced", feature: "vms" },
+  { id: "jellyfin", name: "Jellyfin", description: tr("Your films, series, music and photos on every screen, free and open source. Set up for you: libraries, accounts, graphics card."), kind: "package", icon: Film, colors: ["#a855f7", "#0ea5e9"], component: "jellyfin", catalog: "jellyfin", setup: true, license: "GPL-2.0-only", open: "/apps/media-servers", hash: "mediaserver-jellyfin" },
+  { id: "plex", name: "Plex", description: tr("The well-known media server, with apps on every TV. Needs a free Plex account; some features are paid."), kind: "package", icon: MonitorPlay, colors: ["#facc15", "#ca8a04"], component: "plex", catalog: "plex", setup: true, license: "proprietary", open: "/apps/media-servers", hash: "mediaserver-plex" },
   { id: "kodi", name: "Kodi", description: tr("The media center for the TV plugged into the NAS (HDMI)."), kind: "package", icon: Tv, colors: ["#38bdf8", "#1e3a8a"], component: "kodi", open: "/system/settings", hash: "settings-tv-apps" },
   { id: "retroarch", name: tr("RetroArch (retro games)"), description: tr("Retro games on the TV plugged into the NAS, with a gamepad."), kind: "package", icon: Gamepad2, colors: ["#a3a3a3", "#404040"], component: "retroarch", open: "/system/settings", hash: "settings-tv-apps" },
   { id: "android", name: tr("Android apps (experimental)"), description: tr("Android apps (Waydroid) on the TV plugged into the NAS. Needs a recent processor and enough memory."), kind: "package", icon: Smartphone, colors: ["#4ade80", "#15803d"], component: "android", open: "/system/settings", hash: "settings-tv-apps" },

@@ -5190,5 +5190,21 @@
  "ce serveur multimédia n'est pas installé": "此媒体服务器未安装",
  "ce serveur multimédia n'est pas installé en paquet": "此媒体服务器未以软件包方式安装",
  "ce serveur multimédia n'est pas installé en application": "此媒体服务器未以应用方式安装",
- "serveur multimédia inconnu": "未知的媒体服务器"
+ "serveur multimédia inconnu": "未知的媒体服务器",
+ "Copie de {0} vers {1}…": "正在将 {0} 复制到 {1}…",
+ "Assistant de premier démarrage : langue {0}, compte administrateur {1}": "首次运行向导：语言 {0}，管理员账户 {1}",
+ "Transcodage matériel : {0} sur {1}": "硬件转码：{0}，设备 {1}",
+ "Installation de {0} depuis son dépôt officiel…": "正在从官方软件源安装 {0}…",
+ "Le {0} neuf du paquet est gardé sous {1}": "软件包新建的 {0} 已保留为 {1}",
+ "Module LDAP installé : redémarrage de Jellyfin": "LDAP 插件已安装：正在重启 Jellyfin",
+ "Bibliothèque {0} ({1}) : {2}": "媒体库 {0}（{1}）：{2}",
+ "Pas fait : {0}": "未完成：{0}",
+ "Compte Plex lié : redémarrage de Plex": "Plex 账户已关联：正在重启 Plex",
+ "Plex est prêt : liez-le à votre compte Plex sur sa page (code claim)": "Plex 已就绪：请在其页面将其关联到您的 Plex 账户（claim 代码）",
+ "Bac à sable de {0} écrit ({1} dossiers partagés)": "已写入 {0} 的沙盒（{1} 个共享文件夹）",
+ "Arrêt du conteneur et du paquet…": "正在停止容器和软件包…",
+ "L'intégration de {0} n'a pas été terminée : {1}": "{0} 的集成未完成：{1}",
+ "Attente du démarrage de Jellyfin…": "正在等待 Jellyfin 启动…",
+ "Attente du démarrage de Plex…": "正在等待 Plex 启动…",
+ "{0} tourne maintenant depuis son paquet ; le conteneur {1} reste arrêté avec ses données": "{0} 现已通过软件包运行；容器 {1} 保持停止并保留其数据"
 }
