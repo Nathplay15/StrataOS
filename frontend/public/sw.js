@@ -18,8 +18,8 @@ self.addEventListener("activate", (e) => {
 });
 
 // Paths never served from the cache nor stored in it: the API, file access
-// (WebDAV, CalDAV/CardDAV), metrics, share links and the kiosk page.
-const NEVER = ["/api/", "/dav", "/caldav", "/carddav", "/principals", "/.well-known/", "/metrics", "/s/", "/hdmi"];
+// (WebDAV, CalDAV/CardDAV), metrics, share links, guest passes and the kiosk page.
+const NEVER = ["/api/", "/dav", "/caldav", "/carddav", "/principals", "/.well-known/", "/metrics", "/s/", "/g/", "/hdmi"];
 
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
