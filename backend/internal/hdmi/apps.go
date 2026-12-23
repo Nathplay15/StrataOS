@@ -12,6 +12,11 @@ package hdmi
 // started the same way, with its own keyboard map; Android (Waydroid,
 // experimental) replaces Xorg by a Wayland compositor while it runs, and
 // gets its keys through "waydroid shell input keyevent", as root.
+//
+// Apps from Flathub (0.19.1) run as the kiosk account too, on the same
+// Xorg, with "flatpak run" in a D-Bus session and with a sound server of
+// their own (PulseAudio), all in the app's process group so Home ends
+// everything; their runtime folder is KioskRuntimeDir.
 
 import (
 	"bufio"
@@ -241,14 +246,30 @@ func (k *kiosk) launch(l tvapps.Launch) error {
 		}
 		cmd = tvapps.NativeCommand(l)
 		cmd.Args[0] = p
+	case tvapps.KindFlatpak:
+		if _, err := exec.LookPath("flatpak"); err != nil {
+			return errors.New("Flatpak is not installed (TV settings, Apps from Flathub)")
+		}
+		_, dbusErr := exec.LookPath("dbus-run-session")
+		_, pulseErr := exec.LookPath("pulseaudio")
+		cmd = tvapps.FlatpakCommand(l, dbusErr == nil, pulseErr == nil)
 	default:
 		return errors.New("invalid app kind")
 	}
 	k.stopApp()
-	if err := prepareProfile(a, tvapps.ProfileDir(a.home, l.ID), cmd.Files); err != nil {
+	var extra []string
+	if l.Kind == tvapps.KindFlatpak {
+		// Flatpak needs a runtime folder of the account (its sandbox, the
+		// sound server's socket); its data stays in ~/.var/app.
+		xdg, err := kioskRuntimeDir(a)
+		if err != nil {
+			return err
+		}
+		extra = append(extra, "XDG_RUNTIME_DIR="+xdg)
+	} else if err := prepareProfile(a, tvapps.ProfileDir(a.home, l.ID), cmd.Files); err != nil {
 		return err
 	}
-	c := k.asKiosk(a, cmd.Args)
+	c := k.asKiosk(a, cmd.Args, extra...)
 	if err := c.Start(); err != nil {
 		return err
 	}
@@ -293,6 +314,29 @@ func prepareProfile(a account, dir string, files map[string]string) error {
 		}
 	}
 	return nil
+}
+
+// KioskRuntimeDir is the runtime folder (XDG_RUNTIME_DIR) of the kiosk
+// account for the Flathub apps: in /run, which only root can write, so
+// nobody can put a link there first.
+var KioskRuntimeDir = "/run/strata-kiosk-xdg"
+
+func kioskRuntimeDir(a account) (string, error) {
+	d := KioskRuntimeDir
+	if err := os.Mkdir(d, 0o700); err != nil && !os.IsExist(err) {
+		return "", err
+	}
+	fi, err := os.Lstat(d)
+	if err != nil || !fi.IsDir() {
+		return "", fmt.Errorf("%s is not a folder", d)
+	}
+	if err := os.Lchown(d, int(a.uid), int(a.gid)); err != nil {
+		return "", err
+	}
+	if err := os.Chmod(d, 0o700); err != nil {
+		return "", err
+	}
+	return d, nil
 }
 
 // stopApp ends the app shown (its whole process group).

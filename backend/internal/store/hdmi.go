@@ -34,11 +34,19 @@ type HDMIApps struct {
 	// AutoComponents: Kodi, RetroArch and Android (the TV components)
 	// are updated by themselves when APT has newer packages.
 	AutoComponents bool `json:"autoComponents,omitempty"`
+	// NoFlatpakUpdate: the apps from Flathub are not updated by themselves
+	// (they are by default, every day, signatures checked).
+	NoFlatpakUpdate bool `json:"noFlatpakUpdate,omitempty"`
+	// NoFlatpakFromTV: the TV's store cannot install or remove apps from
+	// Flathub (it can by default, from the curated list only, never in a
+	// kids profile).
+	NoFlatpakFromTV bool `json:"noFlatpakFromTv,omitempty"`
 }
 
 // HDMIApp is one app of the row, in order.
 type HDMIApp struct {
-	// ID: an app of the TV catalog, or "android:<package>".
+	// ID: an app of the TV catalog, "android:<package>" or
+	// "flatpak:<Flathub app id>".
 	ID string `json:"id"`
 	// Hidden: accounts that do not see it when the TV shows their library.
 	Hidden []string `json:"hidden,omitempty"`

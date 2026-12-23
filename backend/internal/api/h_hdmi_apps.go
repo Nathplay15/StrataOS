@@ -1,7 +1,7 @@
 package api
 
 // The apps of the TV home screen (0.17): a row of streaming services, media
-// servers, Kodi and Android apps under the NAS's own media, chosen in the
+// servers, Kodi, Android apps and apps from Flathub (0.19.1) under the NAS's own media, chosen in the
 // TV's store or in the TV settings, per account, and started on the TV by
 // the HDMI runner (hdmi/apps.go). Protected video (Widevine) is downloaded
 // from Google only when an administrator turns it on.
@@ -26,6 +26,7 @@ import (
 	"strataos/internal/cec"
 	"strataos/internal/docker"
 	"strataos/internal/events"
+	"strataos/internal/flatpak"
 	"strataos/internal/hdmi"
 	"strataos/internal/jobs"
 	"strataos/internal/store"
@@ -156,6 +157,18 @@ type tvAppView struct {
 	Removed bool `json:"removed"`
 	// Component: what installs a native app (kodi, retroarch).
 	Component string `json:"component"`
+	// Flathub apps (0.19.1): Flatpak is its Flathub id; Proprietary a
+	// closed-source app; Kids suitable for a kids profile; Keyboard a
+	// keyboard and a mouse help; Busy install, update or uninstall in
+	// progress; Update a newer version is known; TVInstall the TV's store
+	// may install, update or remove it.
+	Flatpak     string `json:"flatpak"`
+	Proprietary bool   `json:"proprietary"`
+	Kids        bool   `json:"kids"`
+	Keyboard    bool   `json:"keyboard"`
+	Busy        string `json:"busy"`
+	Update      bool   `json:"update"`
+	TVInstall   bool   `json:"tvInstall"`
 }
 
 // androidApps is the list of Android apps by package.
@@ -169,6 +182,9 @@ func androidApps() map[string]string {
 
 func (s *Server) tvView(id string, e store.HDMIApp, inRow bool, installed map[string]string, android map[string]string, preferred []string) (tvAppView, bool) {
 	v := tvAppView{ID: id, InRow: inRow, Hidden: append([]string{}, e.Hidden...), Server: e.Server, Countries: []string{}, Notes: []string{}}
+	if fid := tvapps.FlatpakApp(id); fid != "" {
+		return s.tvFlatpakView(v, fid), true
+	}
 	if pkg := tvapps.AndroidPackage(id); pkg != "" {
 		v.Name, v.Kind, v.Color, v.Text, v.Package, v.Group = android[pkg], tvapps.KindAndroid, "#3DDC84", "#062B12", pkg, "android"
 		if v.Name == "" {
@@ -220,6 +236,13 @@ func (s *Server) tvAppsFor(acct string, p *store.TVProfile) ([]tvAppView, []tvAp
 	installed := storeApps()
 	android := androidApps()
 	row := s.tvRowFor(installed, acct, p)
+	if p != nil && p.Kids {
+		// Only the Flathub apps suitable for children reach a kids profile.
+		row = slices.DeleteFunc(row, func(e store.HDMIApp) bool {
+			f := tvapps.FlatpakApp(e.ID)
+			return f != "" && !flatpak.KidsOK(f)
+		})
+	}
 	preferred := s.tvPreferred()
 	rowOut, cat := []tvAppView{}, []tvAppView{}
 	inRow := map[string]store.HDMIApp{}
@@ -267,6 +290,35 @@ func (s *Server) tvAppsFor(acct string, p *store.TVProfile) ([]tvAppView, []tvAp
 			}
 			return strings.Compare(a.Package, b.Package)
 		})
+	}
+	// The apps from Flathub, once Flatpak is installed: the curated list,
+	// then the others installed (advanced mode).
+	if flatpakHas() && flatpakArch() != "" {
+		inst := flatpakInstalled()
+		info, _ := flatpakApps()
+		ids := []string{}
+		for _, c := range flatpak.List() {
+			if _, ok := info[c.ID]; ok || len(info) == 0 {
+				ids = append(ids, c.ID)
+			}
+		}
+		var others []string
+		for id, a := range inst {
+			if flatpak.Find(id) == nil && a.Origin == flatpak.Remote {
+				others = append(others, id)
+			}
+		}
+		slices.Sort(others)
+		for _, id := range append(ids, others...) {
+			rid := tvapps.FlatpakPrefix + id
+			e, ok := inRow[rid]
+			if !ok {
+				e = store.HDMIApp{ID: rid}
+			}
+			if v, ok2 := s.tvView(rid, e, ok, installed, android, preferred); ok2 {
+				cat = append(cat, v)
+			}
+		}
 	}
 	return rowOut, cat
 }
@@ -327,6 +379,21 @@ func (s *Server) tvLaunchFor(id, acct string, p *store.TVProfile) (*tvapps.Launc
 			return nil, &Error{Status: http.StatusConflict, Msg: "Android apps are turned off (TV settings)"}
 		}
 		return &tvapps.Launch{ID: id, Name: "Android", Kind: tvapps.KindAndroid, Package: pkg}, nil
+	}
+	if fid := tvapps.FlatpakApp(id); fid != "" {
+		if p != nil && p.Kids && !flatpak.KidsOK(fid) {
+			return nil, forbidden("this app is not for a kids profile")
+		}
+		if !flatpakHas() || !flatpakFromFlathub(fid) {
+			return nil, &Error{Status: http.StatusConflict, Msg: "This app is not installed yet: install it from the TV's store or TV settings"}
+		}
+		l := &tvapps.Launch{ID: id, Name: fid, Kind: tvapps.KindFlatpak, Flatpak: fid}
+		if c := flatpak.Find(fid); c != nil {
+			l.Name, l.Keys = c.Name, c.Keys
+		} else if a, ok := flatpakInstalled()[fid]; ok {
+			l.Name = a.Name
+		}
+		return l, nil
 	}
 	a, _ := s.tvCatalog().Find(id)
 	if a == nil {
@@ -613,6 +680,8 @@ func (s *Server) hdmiAppsRoutes() {
 			cmd = tvapps.BrowserCommand(browser, home, *l)
 		case tvapps.KindNative:
 			cmd = tvapps.NativeCommand(*l)
+		case tvapps.KindFlatpak:
+			cmd = tvapps.FlatpakCommand(*l, sys.Has("dbus-run-session"), sys.Has("pulseaudio"))
 		case tvapps.KindAndroid:
 			steps := waydroid.StartSteps()
 			cmd = tvapps.Command{Args: steps[len(steps)-1].Args}
@@ -772,6 +841,10 @@ func (s *Server) kioskAppMsg(ctx context.Context, c *websocket.Conn, m kioskMsg)
 	p := s.tvActiveProfile()
 	if m.Launch != "" {
 		_, err = s.tvStartFor(m.Launch, acct, p)
+	} else if m.Row != nil && (m.Row.Op == "install" || m.Row.Op == "update" || m.Row.Op == "uninstall") {
+		// An app from Flathub (h_hdmi_flatpak.go): the TV hears back with
+		// "apps changed" when it is done.
+		err = s.flatpakFromTV(m.Row.Op, m.Row.ID, acct, p)
 	} else if m.Row != nil {
 		switch {
 		case p != nil && p.Kids:

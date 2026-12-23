@@ -317,3 +317,45 @@ func TestKeys(t *testing.T) {
 		}
 	}
 }
+
+// Flathub apps (0.19.1): row ids, the launch check, the command and keys.
+func TestFlatpakLaunch(t *testing.T) {
+	if FlatpakApp("flatpak:org.videolan.VLC") != "org.videolan.VLC" || FlatpakApp("flatpak:vlc") != "" || FlatpakApp("org.videolan.VLC") != "" || FlatpakApp("flatpak:-x.y.z") != "" {
+		t.Error("FlatpakApp")
+	}
+	if !Builtin().ValidRowID("flatpak:tv.kodi.Kodi") {
+		t.Error("a Flathub app is a valid row entry")
+	}
+	good := Launch{ID: "flatpak:tv.kodi.Kodi", Name: "Kodi", Kind: KindFlatpak, Flatpak: "tv.kodi.Kodi", Keys: "kodi"}
+	if err := good.Check(); err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []Launch{
+		{ID: "flatpak:tv.kodi.Kodi", Kind: KindFlatpak, Flatpak: "org.videolan.VLC"},
+		{ID: "flatpak:tv.kodi.Kodi", Kind: KindFlatpak, Flatpak: "tv.kodi.Kodi", Keys: "xdotool"},
+		{ID: "flatpak:tv.kodi.Kodi", Kind: KindFlatpak, Flatpak: "tv.kodi.Kodi", Command: "kodi"},
+		{ID: "flatpak:x", Kind: KindFlatpak, Flatpak: "x"},
+	} {
+		if bad.Check() == nil {
+			t.Errorf("accepted: %+v", bad)
+		}
+	}
+	c := FlatpakCommand(good, true, true)
+	if c.Args[0] != "dbus-run-session" || c.Args[len(c.Args)-2] != "tv.kodi.Kodi" || c.Args[len(c.Args)-1] != "pulse" || !strings.Contains(c.Args[4], `exec flatpak run --system "$1"`) {
+		t.Errorf("%q", c.Args)
+	}
+	if c := FlatpakCommand(good, false, false); c.Args[0] != "sh" || c.Args[len(c.Args)-1] != "" {
+		t.Errorf("%q", c.Args)
+	}
+	if KeyFor(&good, "back") != "BackSpace" || KeyFor(&good, "pause") != "space" {
+		t.Error("Kodi's keys")
+	}
+	vlc := Launch{Kind: KindFlatpak}
+	if KeyFor(&vlc, "back") != "Escape" || KeyFor(&vlc, "ok") != "Return" {
+		t.Error("the usual keys")
+	}
+	ra := Launch{Kind: KindFlatpak, Keys: "retroarch"}
+	if KeyFor(&ra, "stop") != "F1" || KeyFor(&ra, "5") != "" {
+		t.Error("RetroArch's keys")
+	}
+}

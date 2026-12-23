@@ -287,7 +287,8 @@ export function TvAppsCard() {
                     <div className="flex flex-wrap gap-1.5 text-[11.5px] text-muted">
                       {a.local && <Badge tone="ok">{tr("On this NAS")}</Badge>}
                       {a.drm && (wv.installed ? <Badge>{tr("Protected video, 720p at most")}</Badge> : <Badge tone="warn">{tr("Needs protected video")}</Badge>)}
-                      {a.missing === "install" && <Badge tone="warn">{tr("Not installed")}</Badge>}
+                      {(a.missing === "install" || a.missing === "flatpak") && <Badge tone="warn">{tr("Not installed")}</Badge>}
+                      {a.proprietary && <Badge tone="warn">{tr("Proprietary")}</Badge>}
                       {a.removed && <Badge tone="warn">{tr("No longer in the catalog")}</Badge>}
                       {a.notes?.includes("linux") && <Badge tone="warn">{tr("May refuse Linux")}</Badge>}
                       {a.gamepad && <Badge>{tr("Gamepad")}</Badge>}
@@ -468,7 +469,9 @@ export function TvProfilesCard() {
   const set = (x: Partial<ProfileDraft>) => setDraft(draft && { ...draft, ...x });
   const pinBad = !!draft && !draft.kids && draft.pin !== "" && !/^[0-9]{4}$/.test(draft.pin);
   // The apps offered: those of the TV row, then those already chosen, then YouTube Kids.
-  const offered = draft ? [...new Set([...row.map((a) => a.id), ...draft.apps, ...(draft.kids ? ["youtubekids"] : [])])].filter((id) => catalog.some((a) => a.id === id) || row.some((a) => a.id === id)) : [];
+  const offered = draft ? [...new Set([...row.map((a) => a.id), ...draft.apps, ...(draft.kids ? ["youtubekids"] : [])])].filter((id) => catalog.some((a) => a.id === id) || row.some((a) => a.id === id))
+    // A kids profile: only the apps from Flathub marked for children.
+    .filter((id) => !draft.kids || !id.startsWith("flatpak:") || !!catalog.find((a) => a.id === id)?.kids) : [];
   return (
     <Card id="settings-tv-profiles" title={<span className="flex items-center gap-2"><Users size={16} /> {tr("Family profiles on the TV")}</span>} actions={
       <Button size="sm" icon={<Plus size={14} />} disabled={!d} onClick={() => open()}>{tr("Add a profile")}</Button>
@@ -548,7 +551,7 @@ export function TvProfilesCard() {
                   <div className="flex flex-wrap items-end gap-2">
                     <Select className="w-64" value={more} onChange={(e) => setMore(e.target.value)} aria-label={tr("Another app")}>
                       <option value="">{tr("Another app…")}</option>
-                      {catalog.filter((a) => !offered.includes(a.id) && a.kind !== "android").map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+                      {catalog.filter((a) => !offered.includes(a.id) && a.kind !== "android" && (!draft.kids || a.kind !== "flatpak" || a.kids)).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
                     </Select>
                     <Button size="sm" icon={<Plus size={14} />} disabled={!more} onClick={() => { set({ apps: [...draft.apps, more] }); setMore(""); }}>{tr("Add")}</Button>
                   </div>

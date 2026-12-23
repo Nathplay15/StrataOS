@@ -150,6 +150,7 @@
 99x-0191-dashboard.sh            15  # estimate (not run yet)
 99x-0191-school.sh               10
 99x-0191-family-tree.sh          10  with:015-photos.sh  # photos of 015 (holidays/img*.jpg, tank/media closed to its user); not run yet
+99x-0191-flathub.sh             240  # estimate (not run yet); Flatpak from Debian + Flathub AppStream (~12 MB); FLATHUB_E2E_APP adds a runtime download
 z1-restore-points.sh            119
 z2-reboot.sh                     40  with:019-encrypted-shares.sh  # encrypted share Coffre of 019
 z3-missing-disks.sh             189
