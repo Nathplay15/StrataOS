@@ -76,6 +76,7 @@ const KEYWORDS: Record<string, string> = {
   chat: tr("messages messaging conversation family talk"),
   news: tr("rss atom feed newspaper blog podcast articles"),
   library: tr("books comics board games films isbn barcode shelf"),
+  music: tr("songs albums artists playlist favourites player"),
   myvpn: tr("wireguard phone"),
   storage: tr("disk volume pool raid"),
   volumes: tr("disk space btrfs ext4 snapshot"),

@@ -84,6 +84,7 @@ const SubscriptionsPage = lazy(() => import("./pages/Subscriptions"));
 const ChatPage = lazy(() => import("./pages/Chat"));
 const NewsPage = lazy(() => import("./pages/News"));
 const LibraryPage = lazy(() => import("./pages/Library"));
+const MusicPage = lazy(() => import("./pages/Music"));
 const DownloadsPage = lazy(() => import("./pages/Downloads"));
 const AgendaPage = lazy(() => import("./pages/Agenda"));
 const TvRemotePage = lazy(() => import("./pages/TvRemote"));
@@ -205,6 +206,7 @@ function Root() {
             <Route path="subscriptions" element={<SubscriptionsPage me={me} />} />
             <Route path="chat" element={<ChatPage me={me} />} />
             <Route path="news" element={<NewsPage me={me} />} />
+            <Route path="music" element={<MusicPage me={me} />} />
             <Route path="links" element={<LinksPage me={me} />} />
             <Route path="loans" element={<LoansPage me={me} />} />
             <Route path="upkeep" element={<UpkeepPage me={me} />} />

@@ -23,6 +23,7 @@ import (
 	"strataos/internal/kitty"
 	"strataos/internal/library"
 	"strataos/internal/loans"
+	"strataos/internal/music"
 	"strataos/internal/network"
 	"strataos/internal/news"
 	"strataos/internal/notes"
@@ -121,6 +122,9 @@ type Secrets struct {
 	// Library: the items of the Home library app (titles, shelves,
 	// sharing; not their covers). Family data: encrypted part only.
 	Library []library.Item `json:"library,omitempty"`
+	// Music: the playlists and favourite songs of the Music app (by file
+	// path). Private family data: only ever in the encrypted part.
+	Music *music.Backup `json:"music,omitempty"`
 }
 
 // secretNameRe matches the Go field names that hold a secret in an exported

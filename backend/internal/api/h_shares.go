@@ -257,6 +257,7 @@ func (s *Server) shareRoutes() {
 			}
 			st.Shares = slices.DeleteFunc(st.Shares, func(x *store.Share) bool { return x.Name == name })
 			media.dlna, media.music = st.Media.FollowShare(name, "")
+			st.MusicApp.FollowShare(name, "")
 			media.deleted = name
 			return nil
 		})
@@ -587,6 +588,7 @@ func (s *Server) saveShare(r *http.Request, req store.Share, passphrase string, 
 		// The media servers read the share by name and use its path.
 		if from != req.Name {
 			media.dlna, media.music = st.Media.FollowShare(from, req.Name)
+			st.MusicApp.FollowShare(from, req.Name)
 		} else if existing.Path != req.Path {
 			media.dlna, media.music = st.Media.UsesShare(from)
 		}

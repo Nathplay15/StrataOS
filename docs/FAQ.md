@@ -350,6 +350,10 @@ Yes: add **family profiles** (Settings → General → Family profiles on the TV
 
 No. The model runs on the NAS itself, in a sandboxed process; it only says "person", "car", "dog"… and does not recognize faces. The pictures go only where your notifications go (e-mail, phone…), as before.
 
+### The Music app shows no songs, or names them after their files. Why?
+
+Music reads the shared folder named **Music** (or the folders an administrator chose in its ⚙ settings), and each account only sees the songs of the folders it may open in Files: check that the folder exists and that the account has access to it. New songs appear within a few hours, or at once with **Scan the library now**. Without the media tools the titles come from the file and folder names ("Artist/Album/01 - Title.mp3"): install them from the same settings to read the real titles and covers.
+
 ## Security
 
 ### How do I protect the NAS?

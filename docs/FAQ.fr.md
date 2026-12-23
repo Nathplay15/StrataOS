@@ -350,6 +350,10 @@ Oui : ajoutez des **profils de la famille** (Paramètres → Général → Profi
 
 Non. Le modèle tourne sur le NAS lui-même, dans un processus isolé ; il dit seulement « personne », « voiture », « chien »… et ne reconnaît pas les visages. Les photos ne vont que là où vont vos notifications (e-mail, téléphone…), comme avant.
 
+### L'app Musique n'affiche aucune chanson, ou les nomme d'après leurs fichiers. Pourquoi ?
+
+Musique lit le dossier partagé nommé **Musique** (ou les dossiers choisis par un administrateur dans ses réglages ⚙), et chaque compte ne voit que les chansons des dossiers qu'il peut ouvrir dans Fichiers : vérifiez que le dossier existe et que le compte y a accès. Les nouvelles chansons apparaissent en quelques heures, ou tout de suite avec **Analyser la bibliothèque maintenant**. Sans les outils multimédia, les titres viennent des noms de fichiers et de dossiers (« Artiste/Album/01 - Titre.mp3 ») : installez-les depuis ces mêmes réglages pour lire les vrais titres et pochettes.
+
 ## Sécurité
 
 ### Comment protéger le NAS ?

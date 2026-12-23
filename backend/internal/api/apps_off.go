@@ -63,5 +63,8 @@ func appsOff(st *store.State) []string {
 	if st.LibraryApp.Off {
 		out = append(out, "library")
 	}
+	if st.MusicApp.Off {
+		out = append(out, "music")
+	}
 	return out
 }

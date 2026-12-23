@@ -138,6 +138,7 @@ func (s *Server) applyImport(ctx context.Context, j *jobs.Job, p *importPlan, se
 		"news":          im.news,
 		"library":       im.library,
 		"parental":      func() { im.put("parental", "/api/parental", f.Parental) },
+		"music":         im.music,
 	}
 	for i, id := range confbackup.Sections {
 		if !slices.Contains(sections, id) || ctx.Err() != nil {
