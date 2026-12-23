@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"strataos/internal/confbackup"
+	"strataos/internal/emergency"
+	"strataos/internal/i18n"
 	"strataos/internal/store"
 )
 
@@ -278,5 +280,23 @@ func TestEmergencyConfigBackup(t *testing.T) {
 	}
 	if p := s2.emergencyPlan(sec.Emergency, nil); p.Items[0].Action != confbackup.Same {
 		t.Fatalf("plan after import: %+v", p)
+	}
+}
+
+// Every notice has a text, translated in the languages of the NAS.
+func TestEmergencyNoticeTexts(t *testing.T) {
+	for _, what := range []string{"requested", "withdrawn", "opened", "approved", emergency.Denied, emergency.Closed, "removed", "viewed"} {
+		for _, to := range []string{"alice", "bob"} {
+			key, _ := emergencyMessage(emergency.Notice{Owner: "alice", To: to, By: "bob", What: what})
+			if key == "" {
+				t.Fatalf("%s: no text", what)
+			}
+			if fr := i18n.Key("fr", key, "Bob", "2026-12-24 10:00"); fr == key || !strings.Contains(fr, "Bob") || !strings.Contains(fr, "coffre") {
+				t.Errorf("%s in French: %q", what, fr)
+			}
+		}
+	}
+	if i18n.T("de", "Emergency vault") != "Notfalltresor" {
+		t.Error("subject not translated")
 	}
 }

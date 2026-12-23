@@ -373,7 +373,11 @@ func (s *Server) emergencyRoutes() {
 			return nil, emergencyErr(err)
 		}
 		for _, x := range n {
-			s.audit(r, "emergency", "Emergency vault: access of "+x.By+" "+map[string]string{emergency.Denied: "refused", emergency.Closed: "closed"}[x.What])
+			if x.What == emergency.Denied {
+				s.audit(r, "emergency", "Emergency vault: request of "+x.By+" refused")
+			} else {
+				s.audit(r, "emergency", "Emergency vault: access of "+x.By+" closed by the owner")
+			}
 		}
 		s.emergencyTell(n)
 		return nil, nil
