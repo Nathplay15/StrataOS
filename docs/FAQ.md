@@ -320,6 +320,10 @@ Yes: an imported recipe is yours and private, like one you wrote. Share it from 
 
 No. A guest pass opens one page only: the Wi-Fi, the instructions and the contacts you chose, until its end. It is not an account: it gives no access to the files, photos or settings of the NAS. If the hotspot of the NAS is given, put it in guest mode (Network → Wi-Fi) so that its users only reach the Internet.
 
+### Why does a site I follow in News show only titles?
+
+Some sites put only the title, or a few lines, in their news feed, to bring readers to their pages. **Open on the site** (or "Read the whole article on the site") opens the full article. If a feed shows a warning sign, the NAS could not fetch it the last time: the feed's ⋮ tells why, and the NAS tries again by itself.
+
 ## TV box
 
 ### Why does Netflix not play in 4K (or HD) on the TV of the NAS?

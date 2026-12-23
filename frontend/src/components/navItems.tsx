@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import {
-  Activity, AppWindow, BatteryCharging, Bot, CalendarClock, DatabaseBackup, Boxes, Container, Cpu, Database, FileText, FolderOpen, HardDrive, HardDriveUpload, Layers, LayoutDashboard, Network, Package, RefreshCcw, ScrollText, Server, Settings, Share2, ShieldCheck, SquareTerminal, Users, Monitor, CloudCog, FolderInput, FolderTree, BookUser, ServerCog, Waypoints, Images, Link2, Leaf, ShieldBan, LifeBuoy, PieChart, Copy, Fan, Clapperboard, Cctv, Smartphone, Film, Workflow, TrendingUp, KeySquare, Download, Heart, KeyRound, CalendarDays, NotebookPen, ListChecks, ChefHat, Wallet, ReceiptText, BookHeart, FileStack, HandHelping, Wrench, PiggyBank, Siren, PawPrint, DoorOpen, HeartPulse, PackageSearch, Sprout, Repeat, MessagesSquare,
+  Activity, AppWindow, BatteryCharging, Bot, CalendarClock, DatabaseBackup, Boxes, Container, Cpu, Database, FileText, FolderOpen, HardDrive, HardDriveUpload, Layers, LayoutDashboard, Network, Package, RefreshCcw, ScrollText, Server, Settings, Share2, ShieldCheck, SquareTerminal, Users, Monitor, CloudCog, FolderInput, FolderTree, BookUser, ServerCog, Waypoints, Images, Link2, Leaf, ShieldBan, LifeBuoy, PieChart, Copy, Fan, Clapperboard, Cctv, Smartphone, Film, Workflow, TrendingUp, KeySquare, Download, Heart, KeyRound, CalendarDays, NotebookPen, ListChecks, ChefHat, Wallet, ReceiptText, BookHeart, FileStack, HandHelping, Wrench, PiggyBank, Siren, PawPrint, DoorOpen, HeartPulse, PackageSearch, Sprout, Repeat, MessagesSquare, Newspaper,
 } from "lucide-react";
 import { tr } from "../lib/i18n";
 import type { Leveled } from "../lib/uilevel";
@@ -56,6 +56,7 @@ export const nav: { title: string; items: NavItem[] }[] = [
       { to: "/healthbook", label: tr("Health record"), icon: <HeartPulse size={17} />, app: "health" },
       { to: "/subscriptions", label: tr("Subscriptions"), icon: <Repeat size={17} />, app: "subscriptions" },
       { to: "/garden", label: tr("Plants and garden"), icon: <Sprout size={17} />, app: "garden" },
+      { to: "/news", label: tr("News"), icon: <Newspaper size={17} />, app: "news" },
       { to: "/chat", label: tr("Chat"), icon: <MessagesSquare size={17} />, app: "chat" },
       { to: "/links", label: tr("Shared links"), icon: <Link2 size={17} /> },
       { to: "/downloads", label: tr("Downloads"), icon: <Download size={17} /> },

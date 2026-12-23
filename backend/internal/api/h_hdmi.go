@@ -292,7 +292,10 @@ const hdmiKioskScope = "hdmi-kiosk"
 // songs, and the screen saver.
 var hdmiKioskPaths = []string{"/api/cinema", "/api/cinema/lists", "/api/cinema/profiles", "/api/media/night", "/api/cinema/trailer", "/api/cinema/poster/",
 	"/api/files/probe", "/api/files/play", "/api/files/subtitle",
-	"/api/photos", "/api/photos/albums", "/api/photos/thumb", "/api/tv/", "/api/hdmi/screensaver"}
+	"/api/photos", "/api/photos/albums", "/api/photos/thumb", "/api/tv/", "/api/hdmi/screensaver",
+	// The rows of the TV home from the family apps (each checks the TV
+	// account's rights): family albums, journal, news.
+	"/api/photos/activity", "/api/journal/onthisday", "/api/news/tv", "/api/news/img"}
 
 // hdmiKioskWrites are the only changes the kiosk may make: choose the
 // profile of the TV, and record where that profile stopped a video.
@@ -303,6 +306,13 @@ func hdmiKioskWriteAllowed(method, p string) bool {
 }
 
 func hdmiKioskPathAllowed(p string) bool {
+	// The photo of a journal memory shown in the "on this day" row (not the
+	// memory itself).
+	if rest, ok := strings.CutPrefix(p, "/api/journal/entries/"); ok {
+		if id, ok := strings.CutSuffix(rest, "/photo"); ok && id != "" && !strings.Contains(id, "/") {
+			return true
+		}
+	}
 	for _, a := range hdmiKioskPaths {
 		if p == a || (strings.HasSuffix(a, "/") && strings.HasPrefix(p, a)) {
 			return true

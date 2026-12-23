@@ -576,6 +576,7 @@ func (s *Server) routes() {
 	s.gardenRoutes()
 	s.subscriptionsRoutes()
 	s.chatRoutes()
+	s.newsRoutes()
 	s.smartRoutes()
 	s.energyRoutes()
 	s.versionRoutes()

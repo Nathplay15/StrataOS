@@ -8,3 +8,7 @@ file:internal/docker/apps
 file:internal/console/
 # The diagnostic report (files of an archive, not shown).
 "StrataOS {0}\n{1}{2}{3}"
+# News app: answers of the picture proxy read by the browser only, and an HTML attribute value.
+"busy"
+"not a picture"
+"noopener noreferrer nofollow"

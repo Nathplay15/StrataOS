@@ -66,6 +66,7 @@ const sectionNames: Record<string, string> = {
   garden: tr("Plants and garden journal (added when missing)"),
   subscriptions: tr("Subscriptions (added when missing)"),
   chat: tr("Chat conversations (added when missing)"),
+  news: tr("News feeds followed (added when missing)"),
   ha: tr("High availability (reported only)"),
   directory: tr("Directory (reported only)"),
 };

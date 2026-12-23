@@ -1025,6 +1025,8 @@ type State struct {
 	SubscriptionsApp SubscriptionsApp `json:"subscriptionsApp,omitzero"`
 	// ChatApp: settings of the family chat (store/chatapp.go).
 	ChatApp ChatApp `json:"chatApp,omitzero"`
+	// NewsApp: settings of the News app (store/newsapp.go).
+	NewsApp NewsApp `json:"newsApp,omitzero"`
 
 	// DiskReplacements: guided disk replacements, newest last (store/diskreplace.go).
 	DiskReplacements []*DiskReplacement `json:"diskReplacements,omitempty"`

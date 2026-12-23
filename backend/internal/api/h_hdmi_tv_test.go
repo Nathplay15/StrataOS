@@ -290,6 +290,9 @@ func TestHDMIKioskMediaPaths(t *testing.T) {
 		"/api/photos": true, "/api/photos/albums": true, "/api/photos/thumb": true,
 		"/api/tv/music": true, "/api/tv/music/cover/3": true, "/api/hdmi/screensaver": true,
 		"/api/photos/settings": false, "/api/photos/duplicates": false, "/api/files/download": false,
+		"/api/photos/activity": true, "/api/journal/onthisday": true, "/api/journal/entries/j1/photo": true,
+		"/api/news/tv": true, "/api/news/img": true,
+		"/api/journal/entries/j1": false, "/api/journal/entries": false, "/api/journal/entries/a/b/photo": false, "/api/news": false,
 		"/api/hdmi/now": false, "/api/system/hdmi/bluetooth": false, "/api/media/music/proxy/api/player": false,
 	} {
 		if hdmiKioskPathAllowed(p) != ok {

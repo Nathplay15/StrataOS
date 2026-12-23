@@ -74,6 +74,7 @@ const KEYWORDS: Record<string, string> = {
   garden: tr("plants flowers watering vegetable garden calendar sowing harvest"),
   subscriptions: tr("subscription streaming netflix spotify phone plan internet box insurance renewal commitment monthly"),
   chat: tr("messages messaging conversation family talk"),
+  news: tr("rss atom feed newspaper blog podcast articles"),
   myvpn: tr("wireguard phone"),
   storage: tr("disk volume pool raid"),
   volumes: tr("disk space btrfs ext4 snapshot"),

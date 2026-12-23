@@ -759,6 +759,19 @@ Recipes and photos are kept under the NAS's data folder, with a space limit per 
 - **Spreadsheet**: **Spreadsheet (CSV)** downloads the list with the cost per month and per year of each one.
 - **Administrators** can turn the app off with the settings button of the page (it leaves the menus, nothing is deleted). The subscriptions are kept in the data folder of the NAS; the configuration backup with secrets carries them, and an import adds the ones missing.
 
+### News (RSS feeds)
+
+**News** (in the menu, under Sharing, and on the desktop) brings the new articles of the sites you like together in one place: newspapers, blogs, podcasts, any site that offers a news feed (RSS, Atom or JSON Feed). Each person follows their own feeds.
+
+- **Follow a feed**: paste the address of the site; the NAS finds its feed by itself (or paste the address of the feed, often ending in `/rss` or `/feed`). A folder (News, Cooking, Sport…) keeps the list tidy.
+- **Reading**: on a computer, three columns: the feeds, the articles, the article. On a phone, one at a time (the arrow at the top goes back). **Unread** shows only what you have not read yet; the tick marks everything read. **Open on the site** opens the original page. Keys: `j` and `k` for the next and previous article, `s` to star, `m` to mark as unread.
+- **Stars**: a starred article is kept, even after its site removes it.
+- **Import and export (OPML)**: the menu ⋮ imports the feeds of another news reader (Feedly, Inoreader, NetNewsWire, Thunderbird…: they all export an OPML file), folders included, and exports yours.
+- **Sharing**: ⋮ beside a feed → **Share** with people or a group of the NAS. They see it under "Shared with me", each with their own read and starred articles; only you rename or remove it.
+- **TV and tablet**: ⋮ → **Larger text** for reading on the TV's browser or a tablet.
+
+The NAS fetches the feeds itself in the background, every hour by default, and only from public sites. What a site sends is checked before it is shown: no script, no form, no hidden tracking; the pictures go through the NAS, so the sites never see who reads (⋮ → **Hide the pictures** for text only). Articles are kept 30 days (starred ones as long as their star). The feeds followed are saved in the configuration backup when it includes the secrets (encrypted). An administrator can change these settings, turn the pictures off for everyone, or turn the app off (News → ⋮ → **News settings**).
+
 ## 15. Virtual machines
 
 **Virtual machines** (KVM) are a one-click install. "Create a VM" offers four ways:

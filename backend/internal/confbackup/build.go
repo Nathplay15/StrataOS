@@ -23,6 +23,7 @@ import (
 	"strataos/internal/kitty"
 	"strataos/internal/loans"
 	"strataos/internal/network"
+	"strataos/internal/news"
 	"strataos/internal/notes"
 	"strataos/internal/parcels"
 	"strataos/internal/recipes"
@@ -112,6 +113,9 @@ type Secrets struct {
 	// their photos and files). Private family data: only ever in the
 	// encrypted part.
 	Chat []chat.Backup `json:"chat,omitempty"`
+	// News: the feeds followed in the News app (addresses, names, folders
+	// and sharing; not the articles). Private: only in the encrypted part.
+	News []news.Sub `json:"news,omitempty"`
 }
 
 // secretNameRe matches the Go field names that hold a secret in an exported

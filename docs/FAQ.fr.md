@@ -320,6 +320,10 @@ Oui : une recette importée est à vous et privée, comme celle que vous écrive
 
 Non. Un passe invité n'ouvre qu'une page : le Wi-Fi, les consignes et les contacts que vous avez choisis, jusqu'à sa fin. Ce n'est pas un compte : il ne donne accès ni aux fichiers, ni aux photos, ni aux réglages du NAS. Si vous donnez le point d'accès du NAS, mettez-le en mode invité (Réseau → Wi-Fi) pour que ses utilisateurs n'aient accès qu'à Internet.
 
+### Pourquoi un site que je suis dans Actualités n'affiche que des titres ?
+
+Certains sites ne mettent que le titre, ou quelques lignes, dans leur flux d'actualités, pour attirer les lecteurs sur leurs pages. **Ouvrir sur le site** (ou « Lire tout l'article sur le site ») ouvre l'article complet. Si un flux affiche un panneau d'avertissement, le NAS n'a pas pu le récupérer la dernière fois : le ⋮ du flux en donne la raison, et le NAS réessaie tout seul.
+
 ## Box TV
 
 ### Pourquoi Netflix ne passe-t-il pas en 4K (ni en HD) sur la TV du NAS ?
