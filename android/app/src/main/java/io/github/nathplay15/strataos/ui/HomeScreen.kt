@@ -202,10 +202,11 @@ fun HomeScreen(go: HomeNav) {
                             OutlinedButton(onClick = loader.reload) { Text(stringResource(R.string.retry)) }
                             val wake = remember { Graph.prefs.wakeInfo }
                             if (wake != null && wake.cards.isNotEmpty()) {
+                                val wakeSent = stringResource(R.string.ui_wake_sent)
                                 Button(onClick = {
                                     scope.launch {
                                         val n = withContext(Dispatchers.IO) { runCatching { WakeOnLan.send(wake) }.getOrDefault(0) }
-                                        if (n > 0) Toast.makeText(ctx, ctx.getString(R.string.ui_wake_sent), Toast.LENGTH_LONG).show()
+                                        if (n > 0) Toast.makeText(ctx, wakeSent, Toast.LENGTH_LONG).show()
                                         delay(45_000)
                                         loader.reload()
                                     }
