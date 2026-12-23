@@ -441,6 +441,19 @@ La première fois que quelqu'un se connecte à une application, le NAS demande �
 
 **Limites** : une seule adresse du NAS pour tout le monde (une application envoie tous les navigateurs à la même adresse) ; pas de déconnexion des applications par le NAS (se déconnecter du NAS ne déconnecte pas d'une application qui garde sa propre session, comme Grafana, tant qu'elle ne redemande pas au NAS) ; les pages de connexion affichées hors de l'interface (erreurs avant l'ouverture de la page du NAS) sont en anglais.
 
+### Actualités (flux RSS)
+
+**Actualités** (dans le menu, sous Partage, et sur le bureau) rassemble au même endroit les nouveaux articles des sites que vous aimez : journaux, blogs, podcasts, tout site qui propose un flux d'actualités (RSS, Atom ou JSON Feed). Chaque personne suit ses propres flux.
+
+- **Suivre un flux** : collez l'adresse du site ; le NAS trouve son flux tout seul (ou collez l'adresse du flux, qui finit souvent par `/rss` ou `/feed`). Un dossier (Actualités, Cuisine, Sport…) garde la liste en ordre.
+- **Lecture** : sur un ordinateur, trois colonnes : les flux, les articles, l'article. Sur un téléphone, une à la fois (la flèche en haut revient en arrière). **Non lues** n'affiche que ce que vous n'avez pas encore lu ; la double coche marque tout comme lu. **Ouvrir sur le site** ouvre la page d'origine. Touches : `j` et `k` pour l'article suivant et précédent, `s` pour étoiler, `m` pour marquer comme non lu.
+- **Étoiles** : un article étoilé est gardé, même après que son site l'a retiré.
+- **Import et export (OPML)** : le menu ⋮ importe les flux d'un autre lecteur d'actualités (Feedly, Inoreader, NetNewsWire, Thunderbird… : tous exportent un fichier OPML), dossiers compris, et exporte les vôtres.
+- **Partage** : ⋮ à côté d'un flux → **Partager** avec des personnes ou un groupe du NAS. Elles le voient sous « Partagés avec moi », chacune avec ses propres articles lus et étoilés ; vous seul pouvez le renommer ou le retirer.
+- **Télé et tablette** : ⋮ → **Texte plus grand** pour lire dans le navigateur de la télé ou sur une tablette.
+
+Le NAS récupère lui-même les flux en arrière-plan, toutes les heures par défaut, et seulement depuis des sites publics. Ce qu'envoie un site est vérifié avant d'être affiché : pas de script, pas de formulaire, pas de pistage caché ; les images passent par le NAS, si bien que les sites ne voient jamais qui lit (⋮ → **Masquer les images** pour le texte seul). Les articles sont gardés 30 jours (les étoilés tant qu'ils ont leur étoile). Les flux suivis sont enregistrés dans la sauvegarde de la configuration quand elle inclut les secrets (chiffrés). Un administrateur peut changer ces réglages, désactiver les images pour tout le monde ou désactiver l'app (Actualités → ⋮ → **Réglages des Actualités**).
+
 ## 15. Machines virtuelles
 
 Les **machines virtuelles** (KVM) s'installent en un clic. « Créer une VM » propose quatre façons :

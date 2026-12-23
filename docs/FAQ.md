@@ -203,6 +203,12 @@ App Center → **Community catalogs** → add, and paste the address the store g
 
 StrataOS checks every app of a store before it can be installed, and leaves out the ones that ask for something it does not allow or cannot check. The dialog groups them by reason, for example: Docker Swarm stacks (they need several servers), apps built from source code on the NAS (only ready-made images are allowed), apps that need an NVIDIA graphics card (not supported for store apps yet), apps that read extra files next to their compose file, or settings the store does not describe. The other apps of the store work normally. Apps that ask for a lot of power (privileged mode, the Docker socket, folders outside `/srv/strata`) are not rejected: you approve each of these when you install them.
 
+## Family apps
+
+### Why does a site I follow in News show only titles?
+
+Some sites put only the title, or a few lines, in their news feed, to bring readers to their pages. **Open on the site** (or "Read the whole article on the site") opens the full article. If a feed shows a warning sign, the NAS could not fetch it the last time: the feed's ⋮ tells why, and the NAS tries again by itself.
+
 ## TV box
 
 ### Why does Netflix not play in 4K (or HD) on the TV of the NAS?

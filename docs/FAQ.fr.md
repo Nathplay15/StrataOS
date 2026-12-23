@@ -203,6 +203,12 @@ Centre d'applications → **Catalogues communautaires** → ajouter, et collez l
 
 StrataOS vérifie chaque app d'un magasin avant qu'elle puisse être installée, et écarte celles qui demandent quelque chose qu'il n'autorise pas ou ne peut pas vérifier. La fenêtre les regroupe par raison, par exemple : piles Docker Swarm (elles demandent plusieurs serveurs), apps construites à partir du code source sur le NAS (seules les images prêtes à l'emploi sont autorisées), apps qui demandent une carte graphique NVIDIA (pas encore prises en charge pour les apps des magasins), apps qui lisent des fichiers à côté de leur fichier compose, ou réglages que le magasin ne décrit pas. Les autres apps du magasin fonctionnent normalement. Les apps qui demandent beaucoup de droits (mode privilégié, socket Docker, dossiers hors de `/srv/strata`) ne sont pas refusées : vous approuvez chacun de ces droits à l'installation.
 
+## Applications de la famille
+
+### Pourquoi un site que je suis dans Actualités n'affiche que des titres ?
+
+Certains sites ne mettent que le titre, ou quelques lignes, dans leur flux d'actualités, pour attirer les lecteurs sur leurs pages. **Ouvrir sur le site** (ou « Lire tout l'article sur le site ») ouvre l'article complet. Si un flux affiche un panneau d'avertissement, le NAS n'a pas pu le récupérer la dernière fois : le ⋮ du flux en donne la raison, et le NAS réessaie tout seul.
+
 ## Box TV
 
 ### Pourquoi Netflix ne passe-t-il pas en 4K (ni en HD) sur la TV du NAS ?
