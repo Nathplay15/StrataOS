@@ -96,7 +96,7 @@ function Thumb({ of, id, photo, className }: { of: Of; id: string; photo: string
   );
 }
 
-function Photos({ of, id, photos, canEdit, max, cover, onCover }: { of: Of; id: string; photos: GPhoto[]; canEdit: boolean; max: number; cover?: boolean; onCover?: (pid: string) => void }) {
+function Photos({ of, id, photos, canEdit, max, cover, onCover, noAdd }: { of: Of; id: string; photos: GPhoto[]; canEdit: boolean; max: number; cover?: boolean; onCover?: (pid: string) => void; noAdd?: boolean }) {
   const qc = useQueryClient();
   const { toast, confirm } = useUI();
   const input = useRef<HTMLInputElement>(null);
@@ -125,7 +125,7 @@ function Photos({ of, id, photos, canEdit, max, cover, onCover }: { of: Of; id: 
     void qc.invalidateQueries({ queryKey: ["garden"] });
     void qc.invalidateQueries({ queryKey: ["garden-journal"] });
   };
-  if (!photos.length && !canEdit) return null;
+  if (!photos.length && (!canEdit || noAdd)) return null;
   return (
     <div className="flex flex-wrap gap-2">
       {photos.map((p, i) => (
@@ -141,7 +141,7 @@ function Photos({ of, id, photos, canEdit, max, cover, onCover }: { of: Of; id: 
           )}
         </div>
       ))}
-      {canEdit && photos.length < max && (
+      {canEdit && !noAdd && photos.length < max && (
         <>
           <input ref={input} type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif" className="hidden" onChange={(e) => void send(e.target.files)} />
           <button type="button" disabled={busy} onClick={() => input.current?.click()}
@@ -414,11 +414,11 @@ function TodayTab({ data, onOpen, onCalendar }: { data: GardenData; onOpen: (id:
               const p = data.plants.find((x) => x.id === r.id);
               if (!p) return null;
               return (
-                <div key={r.id} className="card flex items-center gap-3 p-3">
+                <div key={r.id} className="card flex min-w-0 items-center gap-3 p-3">
                   <button type="button" className="shrink-0" onClick={() => onOpen(p.id)} aria-label={p.name}><Thumb of="plants" id={p.id} photo={p.cover} className="h-14 w-14" /></button>
                   <div className="min-w-0 flex-1 space-y-1.5">
                     <button type="button" className="block max-w-full truncate text-left font-medium hover:underline" onClick={() => onOpen(p.id)}>{p.name}</button>
-                    <div className="text-muted truncate text-[12px]">{[p.place, ...r.cares.map((c) => `${careName(c)} : ${dueText(p[c].next, today) || tr("Done")}`)].filter(Boolean).join(" · ")}</div>
+                    <div className="text-muted truncate text-[12px]">{[p.place, ...r.cares.map((c) => tr("{0}: {1}", careName(c), dueText(p[c].next, today) || tr("Done")))].filter(Boolean).join(" · ")}</div>
                     <div className="flex flex-wrap gap-2">{r.cares.map((c) => <CareButton key={c} plant={p} care={c} today={today} />)}</div>
                   </div>
                 </div>
@@ -464,7 +464,7 @@ function TodayTab({ data, onOpen, onCalendar }: { data: GardenData; onOpen: (id:
 function PlantCard({ p, today, onOpen }: { p: Plant; today: string; onOpen: () => void }) {
   const st = dueState(p.water.next, today);
   return (
-    <button type="button" onClick={onOpen} className="card flex w-full gap-3 p-3 text-left transition hover:border-accent/50">
+    <button type="button" onClick={onOpen} className="card flex w-full min-w-0 gap-3 p-3 text-left transition hover:border-accent/50">
       <Thumb of="plants" id={p.id} photo={p.cover} className="h-20 w-20" />
       <div className="min-w-0 flex-1 space-y-1">
         <div className="truncate font-medium">{p.name}</div>
@@ -655,7 +655,20 @@ function EntryForm({ plants }: { plants: Plant[] }) {
 }
 
 function EntryCard({ e, onPlant }: { e: Entry; onPlant: (id: string) => void }) {
-  const { confirm } = useUI();
+  const qc = useQueryClient();
+  const { confirm, toast } = useUI();
+  const input = useRef<HTMLInputElement>(null);
+  const addPhotos = async (list: FileList | null) => {
+    for (const f of Array.from(list ?? []).slice(0, Math.max(0, 4 - e.photos.length))) {
+      try {
+        await uploadPhoto("journal", e.id, f);
+      } catch (err) {
+        toast(srv((err as Error).message), "error");
+      }
+    }
+    if (input.current) input.current.value = "";
+    void qc.invalidateQueries({ queryKey: ["garden-journal"] });
+  };
   const [sharing, setSharing] = useState(false);
   const del = useAction(() => api.del(`/api/garden/journal/${e.id}`), { success: tr("Entry deleted") });
   const askDelete = async () => {
@@ -670,11 +683,17 @@ function EntryCard({ e, onPlant }: { e: Entry; onPlant: (id: string) => void }) 
         {!e.mine && <Badge tone="accent">{e.owner}</Badge>}
         {sharedGarden && <span title={tr("Shared")}><Users size={13} className="text-muted" /></span>}
         <div className="flex-1" />
+        {e.mine && e.photos.length < 4 && (
+          <>
+            <input ref={input} type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif" className="hidden" onChange={(ev) => void addPhotos(ev.target.files)} />
+            <IconButton title={tr("Add a photo")} onClick={() => input.current?.click()}><Camera size={14} /></IconButton>
+          </>
+        )}
         {e.mine && !e.plant && <IconButton title={tr("Share")} onClick={() => setSharing(true)}><Share2 size={14} /></IconButton>}
         {e.canDelete && <IconButton title={tr("Delete")} onClick={() => void askDelete()}><Trash2 size={14} /></IconButton>}
       </div>
       {e.text && <p className="whitespace-pre-wrap break-words text-[13.5px]">{e.text}</p>}
-      <Photos of="journal" id={e.id} photos={e.photos} canEdit={e.mine} max={4} />
+      <Photos of="journal" id={e.id} photos={e.photos} canEdit={e.mine} max={4} noAdd />
       {sharing && <ShareModal title={fmtDay(e.date)} share={e.share} url={`/api/garden/journal/${e.id}/share`} edit={false} onClose={() => setSharing(false)} />}
     </article>
   );

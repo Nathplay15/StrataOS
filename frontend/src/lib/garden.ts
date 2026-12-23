@@ -109,6 +109,7 @@ export function dueText(next: string, today: string): string {
   const d = daysBetween(today, next);
   if (d === 0) return tr("Today");
   if (d === 1) return tr("Tomorrow");
+  if (d < -60) return trn(Math.round(-d / 30), "{0} month late", "{0} months late");
   if (d < 0) return trn(-d, "{0} day late", "{0} days late");
   if (d < 14) return trn(d, "In {0} day", "In {0} days");
   if (d < 60) return trn(Math.round(d / 7), "In {0} week", "In {0} weeks");

@@ -48,6 +48,7 @@ describe("care dates", () => {
     expect(dueText("2026-06-11", "2026-06-10")).toBe("Tomorrow");
     expect(dueText("2026-06-09", "2026-06-10")).toBe("1 day late");
     expect(dueText("2026-06-05", "2026-06-10")).toBe("5 days late");
+    expect(dueText("2025-06-10", "2026-06-10")).toBe("12 months late");
     expect(dueText("2026-06-15", "2026-06-10")).toBe("In 5 days");
     expect(dueText("2026-07-01", "2026-06-10")).toBe("In 3 weeks");
     expect(dueText("2027-06-10", "2026-06-10")).toBe("In 12 months");
