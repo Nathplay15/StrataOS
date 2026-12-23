@@ -1,4 +1,4 @@
-StrataOS Android 0.15.0: wake the NAS from your phone.
+StrataOS Android 0.15.1: wake the NAS from your phone.
 
 - **Wake the NAS**: when the NAS does not answer and Wake-on-LAN is on (StrataOS 0.20), the home screen shows **Wake the NAS**. Your phone must be on the same network, for example the Wi-Fi at home.
 
