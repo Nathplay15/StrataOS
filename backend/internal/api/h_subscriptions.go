@@ -436,7 +436,9 @@ func (s *Server) subsNotify(r subscriptions.Reminder) {
 	}
 	days := strconv.Itoa(r.Days)
 	if u.Role == "admin" {
-		s.notifyKey("info", subject, key, r.Sub.Name, r.Day, days, subscriptions.FormatMoney(r.Sub.Price, r.Sub.Currency, "en"))
+		// The administrators' notifications are written in the NAS's message
+		// language: the date and the price follow it (1 234,50 € in French).
+		s.notifyKey("info", subject, key, r.Sub.Name, subscriptions.FormatDate(r.Day, lang), days, subscriptions.FormatMoney(r.Sub.Price, r.Sub.Currency, lang))
 		return
 	}
 	if u.Email == "" || set.SMTPHost == "" {
