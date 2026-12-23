@@ -201,7 +201,7 @@ func cleanText(s string, max int, what string) (string, error) {
 		return r
 	}, s)
 	if utf8.RuneCountInString(s) > max {
-		return "", invalid(what + " is too long")
+		return "", invalid(what)
 	}
 	return s, nil
 }
@@ -217,7 +217,7 @@ type Edit struct {
 
 func (e Edit) apply(p *Playlist) error {
 	if e.Name != nil {
-		n, err := cleanText(*e.Name, MaxName, "The name")
+		n, err := cleanText(*e.Name, MaxName, "The name of the playlist is too long.")
 		if err != nil {
 			return err
 		}
@@ -228,7 +228,7 @@ func (e Edit) apply(p *Playlist) error {
 		p.Name = n
 	}
 	if e.Description != nil {
-		d, err := cleanText(*e.Description, MaxDescription, "The description")
+		d, err := cleanText(*e.Description, MaxDescription, "The description of the playlist is too long.")
 		if err != nil {
 			return err
 		}
@@ -314,7 +314,7 @@ func (l *Lists) SetShare(id string, w Who, sh Share, validUser, validGroup func(
 			continue
 		}
 		if !validUser(u) {
-			return Playlist{}, invalid("Unknown account: " + u)
+			return Playlist{}, invalid("unknown account: " + u)
 		}
 		users = append(users, u)
 	}
@@ -323,7 +323,7 @@ func (l *Lists) SetShare(id string, w Who, sh Share, validUser, validGroup func(
 			continue
 		}
 		if !validGroup(g) {
-			return Playlist{}, invalid("Unknown group: " + g)
+			return Playlist{}, invalid("unknown group: " + g)
 		}
 		groups = append(groups, g)
 	}

@@ -730,7 +730,7 @@ func (s *Server) musicRoutes() {
 		if err := decode(r, &req); err != nil {
 			return nil, err
 		}
-		s.audit(r, "music", "Music library scan")
+		s.audit(r, "music", "Music library scan requested")
 		return s.runMusicScan(userOf(r), req.Tools && !mediaplay.Installed())
 	})
 

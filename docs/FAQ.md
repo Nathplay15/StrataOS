@@ -213,6 +213,10 @@ Netflix, Prime Video, Disney+ and the other paid services protect their videos w
 
 Only for the paid streaming services above. Turn it on in Settings → General → HDMI output (TV) → **Turn on protected video**: it is downloaded from Google onto the NAS (checked against the size and SHA-256 Google announces) and checked every week for a newer version.
 
+### The Music app shows no songs, or names them after their files. Why?
+
+Music reads the shared folder named **Music** (or the folders an administrator chose in its ⚙ settings), and each account only sees the songs of the folders it may open in Files: check that the folder exists and that the account has access to it. New songs appear within a few hours, or at once with **Scan the library now**. Without the media tools the titles come from the file and folder names ("Artist/Album/01 - Title.mp3"): install them from the same settings to read the real titles and covers.
+
 ## Security
 
 ### How do I protect the NAS?

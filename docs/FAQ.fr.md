@@ -213,6 +213,10 @@ Netflix, Prime Video, Disney+ et les autres services payants protègent leurs vi
 
 Seulement pour les services de streaming payants ci-dessus. Activez-le dans Paramètres → Général → Sortie HDMI (TV) → **Activer la vidéo protégée** : il est téléchargé chez Google sur le NAS (vérifié par la taille et le SHA-256 qu'annonce Google) et vérifié chaque semaine pour une version plus récente.
 
+### L'app Musique n'affiche aucune chanson, ou les nomme d'après leurs fichiers. Pourquoi ?
+
+Musique lit le dossier partagé nommé **Musique** (ou les dossiers choisis par un administrateur dans ses réglages ⚙), et chaque compte ne voit que les chansons des dossiers qu'il peut ouvrir dans Fichiers : vérifiez que le dossier existe et que le compte y a accès. Les nouvelles chansons apparaissent en quelques heures, ou tout de suite avec **Analyser la bibliothèque maintenant**. Sans les outils multimédia, les titres viennent des noms de fichiers et de dossiers (« Artiste/Album/01 - Titre.mp3 ») : installez-les depuis ces mêmes réglages pour lire les vrais titres et pochettes.
+
 ## Sécurité
 
 ### Comment protéger le NAS ?
