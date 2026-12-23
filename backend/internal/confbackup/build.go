@@ -13,6 +13,7 @@ import (
 
 	"strataos/internal/firewall"
 	"strataos/internal/guard"
+	"strataos/internal/music"
 	"strataos/internal/network"
 	"strataos/internal/store"
 	"strataos/internal/ups"
@@ -41,6 +42,9 @@ type Secrets struct {
 	// Network: wireless passphrases of the exported network configuration
 	// ("wifi:<iface>", "ap", "vnet:<id>:<peer>").
 	Network map[string]string `json:"network,omitempty"`
+	// Music: the playlists and favourite songs of the Music app (by file
+	// path). Private family data: only ever in the encrypted part.
+	Music *music.Backup `json:"music,omitempty"`
 }
 
 // secretNameRe matches the Go field names that hold a secret in an exported
