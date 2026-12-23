@@ -581,6 +581,7 @@ func (s *Server) routes() {
 	s.newsRoutes()
 	s.libraryRoutes()
 	s.musicRoutes()
+	s.mealsRoutes()
 	s.smartRoutes()
 	s.energyRoutes()
 	s.versionRoutes()

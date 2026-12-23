@@ -739,6 +739,20 @@ The first time someone signs in to an app, the NAS asks "Allow?" and shows what 
 
 Recipes and photos are kept under the NAS's data folder, with a space limit per account (1 GB by default). They are saved in the configuration backup when it includes the secrets (encrypted), without their photos. An administrator can turn the app off (Recipes → settings): it then leaves everyone's menus and the recipes are kept.
 
+### Meal planning
+
+**Meal planning** (in the menu next to Recipes and Lists, and on the desktop) is the family's menu of the week: one column per day, with lunch and dinner (breakfast and the afternoon snack can be added), and the shopping list that goes with it. **Start a meal plan** creates it: give it a name, the usual number of servings (the number of people at the table) and who has it.
+
+- **Add a meal**: the **+** of a day and a moment, then **A recipe** (search your recipes and those shared with you, by name, tag or ingredient) or **Something else** (a free text: "pizza night", "leftovers", "at grandma's"). Each meal has its number of servings, changed with − and + on the meal, and an optional note.
+- **Move a meal**: drag it to another day or moment with the mouse. On a phone or with the keyboard, open the meal (the pencil) and choose another day, moment or date.
+- **See the recipe**: click a meal that is a recipe: its ingredients are shown with the quantities for the servings of the meal, and its steps.
+- **Weeks**: the arrows go to the previous and next weeks; **This week** comes back. **Copy last week** puts last week's meals again on the same days (a meal already there is not copied twice); **Empty the week** removes its meals (the recipes stay).
+- **Shopping list**: **Shopping list** gathers the ingredients of the week's recipes, each recipe scaled to the servings planned, and adds up the same products ("250 g" and "1 kg" of flour make "1¼ kg"). Untick what you already have at home, choose a shopping list of the **Lists** app and add: everyone who has that list sees the products at once. Without a shopping list yet, one named "Shopping" is created for you. Meals written freely, and recipes that are not shared with you, are not counted (the window says which).
+- **Sharing**: a plan is private until its owner shares it (**Plan and sharing**) with some people, a group they are a member of, or every account of the NAS; they all see the meals, add, move and change them. Only the owner renames, shares or deletes the plan. Sharing a plan does not share its recipes: someone who cannot read a recipe sees only its name.
+- **Several plans**: one for the family and one for yourself, for example; a list at the top of the page chooses the plan shown.
+
+The plans are kept on the system disk of the NAS (in its data folder, part of its system backup) and in the configuration backup when it includes the secrets (encrypted); importing it adds the plans that are missing and never overwrites one. Meals older than two years are forgotten. Deleting an account deletes its plans. An administrator can turn the app off (Meal planning → Settings, or the App Center): it then leaves everyone's menus and nothing is deleted.
+
 ### Warranties and invoices (home inventory)
 
 **Warranties and invoices** (in the menu, next to Photos) keeps the list of the things of the house: the washing machine, the laptop, the TV, the bikes. For each one: what it is, the room, the purchase date and price, and the warranty (1, 2, 3 or 5 years from the purchase, or until a date). **More details** adds the brand, the model, the serial number (often on a sticker at the back or under the device), the shop and notes. Once the item is added, add its **photos**, the **invoice** (a PDF or a photo of the receipt), the **manuals** and other files.

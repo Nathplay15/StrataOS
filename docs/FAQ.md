@@ -332,6 +332,10 @@ No. A guest pass opens one page only: the Wi-Fi, the instructions and the contac
 
 Some sites put only the title, or a few lines, in their news feed, to bring readers to their pages. **Open on the site** (or "Read the whole article on the site") opens the full article. If a feed shows a warning sign, the NAS could not fetch it the last time: the feed's ⋮ tells why, and the NAS tries again by itself.
 
+### Why does someone see only the name of a meal in the shared meal plan?
+
+Sharing a meal plan does not share its recipes. When a meal is a recipe that person cannot read, they see its name but not the recipe, and its ingredients are not counted in their shopping list. Share the recipe with them (or with the family's group) from the Recipes app.
+
 ## TV box
 
 ### Why does Netflix not play in 4K (or HD) on the TV of the NAS?

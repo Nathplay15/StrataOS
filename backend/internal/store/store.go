@@ -1034,6 +1034,8 @@ type State struct {
 	Parental parental.Config `json:"parental,omitzero"`
 	// MusicApp: settings of the Music app (store/musicapp.go).
 	MusicApp MusicApp `json:"musicApp,omitzero"`
+	// MealsApp: settings of the Meal planning app (store/mealsapp.go).
+	MealsApp MealsApp `json:"mealsApp,omitzero"`
 
 	// DiskReplacements: guided disk replacements, newest last (store/diskreplace.go).
 	DiskReplacements []*DiskReplacement `json:"diskReplacements,omitempty"`

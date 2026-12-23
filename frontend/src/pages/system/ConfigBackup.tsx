@@ -70,6 +70,7 @@ const sectionNames: Record<string, string> = {
   news: tr("News feeds followed (added when missing)"),
   library: tr("Home library (added when missing)"),
   music: tr("Playlists and favourite songs (added when missing)"),
+  meals: tr("Meal plans (added when missing)"),
   ha: tr("High availability (reported only)"),
   directory: tr("Directory (reported only)"),
 };

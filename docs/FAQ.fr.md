@@ -332,6 +332,10 @@ Non. Un passe invité n'ouvre qu'une page : le Wi-Fi, les consignes et les conta
 
 Certains sites ne mettent que le titre, ou quelques lignes, dans leur flux d'actualités, pour attirer les lecteurs sur leurs pages. **Ouvrir sur le site** (ou « Lire tout l'article sur le site ») ouvre l'article complet. Si un flux affiche un panneau d'avertissement, le NAS n'a pas pu le récupérer la dernière fois : le ⋮ du flux en donne la raison, et le NAS réessaie tout seul.
 
+### Pourquoi quelqu'un ne voit-il que le nom d'un repas dans le planning partagé ?
+
+Partager un planning des repas ne partage pas ses recettes. Quand un repas est une recette que cette personne ne peut pas lire, elle voit son nom mais pas la recette, et ses ingrédients ne sont pas comptés dans sa liste de courses. Partagez la recette avec elle (ou avec le groupe de la famille) depuis l'application Recettes.
+
 ## Box TV
 
 ### Pourquoi Netflix ne passe-t-il pas en 4K (ni en HD) sur la TV du NAS ?
