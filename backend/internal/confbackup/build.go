@@ -22,6 +22,7 @@ import (
 	"strataos/internal/loans"
 	"strataos/internal/network"
 	"strataos/internal/notes"
+	"strataos/internal/parcels"
 	"strataos/internal/recipes"
 	"strataos/internal/store"
 	"strataos/internal/upkeep"
@@ -94,6 +95,9 @@ type Secrets struct {
 	// entries and who sees them; not their scans, which stay in the data
 	// backups). Private family data: only ever in the encrypted part.
 	Health []healthbook.Record `json:"health,omitempty"`
+	// Parcels: the parcels followed in the Parcels app (numbers, names,
+	// statuses, sharing). Private family data: only ever in the encrypted part.
+	Parcels []parcels.Parcel `json:"parcels,omitempty"`
 }
 
 // secretNameRe matches the Go field names that hold a secret in an exported

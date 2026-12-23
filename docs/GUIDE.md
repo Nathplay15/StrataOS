@@ -364,6 +364,19 @@ An administrator chooses the photo folders (Photos → Folders). The timeline sh
 - **Sharing**: a pet is private at first: nobody else sees it, administrators included. Its owner shares it with some people, a group they are a member of, or every account of the NAS; those people fill in the health book. Only the owner shares the pet, makes the guest link or deletes it. Deleting an account deletes its pets.
 - An administrator can turn the app off (Pets → Settings): it disappears from the users' menus and the guest links stop; nothing is deleted. The health books are kept on the system disk of the NAS (`/var/lib/strata/pets`, readable by root only) and are part of the system backup; there are at most 50 pets per account.
 
+### Parcels (tracking)
+
+**Parcels** (in the menu, under Sharing) follows the parcels the family is waiting for. Each person sees their own parcels; nobody else sees them unless they are shared, not even an administrator in the interface.
+
+- **Add a parcel**: paste the tracking number from the email or text message of the shop (spaces and dashes do not matter) and, if you want, say what it is ("Shoes for Léa"). StrataOS recognises the carrier from the shape of the number and proposes it; you can pick another one in the list.
+- **Followed by StrataOS**: for **Chronopost**, StrataOS asks the carrier itself, through Chronopost's public tracking service (only the tracking number is sent). It checks every few hours, every half hour when the parcel is out for delivery, waits longer when the carrier does not answer, stops when the parcel is delivered, and stops after 60 days. The **Check now** button asks at once (once every 2 minutes at most).
+- **Other carriers**: La Poste/Colissimo, DHL, UPS, DPD, GLS, Mondial Relay, Colis Privé, FedEx, USPS and Amazon only let their tracking be read by programs with a business account, so StrataOS does not read it. The card gets a **Carrier's page** button that opens their own tracking page; then open the parcel and choose where it is (**On its way**, **Out for delivery**, **Ready to collect**, **Delivered**…) with a short note if you want. For a carrier that is not in the list, choose **Other carrier** and paste the address of its tracking page.
+- **Notifications**: when a parcel followed by StrataOS is delivered, waits at a pickup point or has a delivery problem, its owner and the people it is shared with get a notification on the phones where the StrataOS app is set up, and an email when the account has an address and the NAS can send mail.
+- **The list**: **On their way**, **Delivered** and **Archived**. The parcels that need you (to collect, or a problem) are shown at the top. **Archive this parcel** takes it out of the list without deleting its history.
+- **Share**: in the parcel, **Share** chooses the people and groups who can follow it (they cannot change it); they are told when it arrives too.
+- **Administrators** (gear button of the Parcels page): turn the app off (it leaves everyone's menus, the parcels are kept), or keep it and stop **Ask the carriers for news** so the NAS never contacts a carrier (every status set by hand).
+- **Backup**: parcels are kept on the system disk of the NAS (in its data folder). The **configuration backup** includes them when it is made with the secrets (encrypted with its passphrase); importing it adds the parcels that are missing and never overwrites one. Deleting an account deletes its parcels.
+
 ## 8. Media: TVs and speakers
 
 The **Media** page brings your videos, music and photos to the screens and speakers of your home.

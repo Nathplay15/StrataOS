@@ -260,6 +260,10 @@ A memory of the Journal is private until you share it with people or groups of t
 
 Yes: in **Pets**, open your pet, then **Pet-sitter sheet**. Write your instructions and who to call, then make a guest link (valid 3 to 90 days) and send it, or print the sheet. The pet-sitter sees the food, treatments, vet and instructions without an account; the rest of the health book stays private. See the guide, "Pets".
 
+### Why does StrataOS not follow my La Poste, DHL or UPS parcel by itself?
+
+These carriers let programs read their tracking only with a business account and a key, and their web pages are not meant to be read by programs. StrataOS follows by itself only the carriers that offer a public tracking service without an account (Chronopost today). For the others, the Parcels app keeps a button to the carrier's tracking page and a status you set in one click.
+
 ## Docker apps
 
 ### Do I need to know Docker?

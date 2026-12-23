@@ -1,4 +1,4 @@
-import { Bot, HeartPulse, DoorOpen, PawPrint, Siren, PiggyBank, Wrench, HandHelping, FileStack, BookHeart, ReceiptText, Wallet, ChefHat, CalendarDays, ListChecks, NotebookPen, Cctv, Clapperboard, Download, FileText, Gamepad2, Heart, Images, KeyRound, Mic, Monitor, ScanText, ShieldCheck, Smartphone, Tv, type LucideIcon } from "lucide-react";
+import { Bot, PackageSearch, HeartPulse, DoorOpen, PawPrint, Siren, PiggyBank, Wrench, HandHelping, FileStack, BookHeart, ReceiptText, Wallet, ChefHat, CalendarDays, ListChecks, NotebookPen, Cctv, Clapperboard, Download, FileText, Gamepad2, Heart, Images, KeyRound, Mic, Monitor, ScanText, ShieldCheck, Smartphone, Tv, type LucideIcon } from "lucide-react";
 import { tr } from "./i18n";
 import type { Leveled } from "./uilevel";
 
@@ -56,6 +56,7 @@ export const STRATA_APPS: StrataApp[] = [
   { id: "pets", name: tr("Pets"), description: tr("Health book, care reminders and a sheet for the pet-sitter."), kind: "builtin", icon: PawPrint, colors: ["#fbbf24", "#d97706"], open: "/pets", toggle: { url: "/api/pets/settings", field: "enabled" } },
   { id: "guests", name: tr("Guests"), description: tr("Temporary passes for a babysitter or guests: Wi-Fi, house instructions and emergency contacts."), kind: "builtin", icon: DoorOpen, colors: ["#34d399", "#0f766e"], open: "/guests", toggle: { url: "/api/guests/settings", field: "off", off: true } },
   { id: "health", name: tr("Health record"), description: tr("The family's vaccines, appointments, prescriptions and allergies, with reminders. Private to each person."), kind: "builtin", icon: HeartPulse, colors: ["#fb7185", "#e11d48"], open: "/healthbook", toggle: { url: "/api/healthbook/settings", field: "off", off: true } },
+  { id: "parcels", name: tr("Parcels"), description: tr("Parcel tracking: paste a tracking number, follow the delivery, get told when it arrives."), kind: "builtin", icon: PackageSearch, colors: ["#f59e0b", "#b45309"], open: "/parcels", toggle: { url: "/api/parcels/settings", field: "off", off: true } },
   { id: "passwords", name: tr("Passwords"), description: tr("The family's password vault, with the Bitwarden apps"), kind: "builtin", icon: KeyRound, colors: ["#38bdf8", "#1d4ed8"], open: "/passwords", catalog: "vaultwarden" },
   { id: "assistant", name: tr("Assistant"), description: tr("Answers questions about this NAS in plain words and helps with the settings."), kind: "builtin", icon: Bot, colors: ["#818cf8", "#4f46e5"], open: "/assistant" },
   { id: "stt", name: tr("Speech to text"), description: tr("Subtitles and transcripts of your videos and voice notes, made on the NAS."), kind: "builtin", icon: Mic, colors: ["#34d399", "#059669"], component: "stt", open: "/system/settings", hash: "settings-stt" },

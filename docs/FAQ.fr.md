@@ -260,6 +260,10 @@ Un souvenir du Journal est privé tant que vous ne le partagez pas avec des pers
 
 Oui : dans **Animaux**, ouvrez votre animal, puis **Fiche de garde**. Écrivez vos consignes et qui appeler, puis créez un lien invité (valable de 3 à 90 jours) et envoyez-le, ou imprimez la fiche. La personne voit l'alimentation, les traitements, le vétérinaire et les consignes sans compte ; le reste du carnet reste privé. Voir le guide, « Animaux ».
 
+### Pourquoi StrataOS ne suit-il pas tout seul mon colis La Poste, DHL ou UPS ?
+
+Ces transporteurs ne laissent lire leur suivi par des programmes qu'avec un compte professionnel et une clé, et leurs pages web ne sont pas faites pour être lues par des programmes. StrataOS ne suit tout seul que les transporteurs qui offrent un service de suivi public sans compte (Chronopost aujourd'hui). Pour les autres, l'application Suivi des colis garde un bouton vers la page de suivi du transporteur et un état que vous indiquez en un clic.
+
 ## Applications Docker
 
 ### Faut-il connaître Docker ?

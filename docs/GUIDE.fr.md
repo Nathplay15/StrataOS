@@ -364,6 +364,19 @@ Un administrateur choisit les dossiers de photos (Photos → Dossiers). La chron
 - **Partage** : un animal est d'abord privé : personne d'autre ne le voit, administrateurs compris. Son propriétaire le partage avec certaines personnes, un groupe dont il est membre ou tous les comptes du NAS ; ces personnes remplissent le carnet. Seul le propriétaire partage l'animal, crée le lien invité ou le supprime. Supprimer un compte supprime ses animaux.
 - Un administrateur peut désactiver l'app (Animaux → Réglages) : elle disparaît des menus des utilisateurs et les liens invités s'arrêtent ; rien n'est supprimé. Les carnets sont gardés sur le disque système du NAS (`/var/lib/strata/pets`, lisible par root seulement) et font partie de la sauvegarde système ; 50 animaux au plus par compte.
 
+### Suivi des colis
+
+**Suivi des colis** (dans le menu, sous Partage) suit les colis que la famille attend. Chacun voit ses propres colis ; personne d'autre ne les voit s'ils ne sont pas partagés, pas même un administrateur dans l'interface.
+
+- **Ajouter un colis** : collez le numéro de suivi depuis l'e-mail ou le SMS de la boutique (les espaces et les tirets ne comptent pas) et, si vous voulez, dites ce que c'est (« Chaussures pour Léa »). StrataOS reconnaît le transporteur à la forme du numéro et le propose ; vous pouvez en choisir un autre dans la liste.
+- **Suivi par StrataOS** : pour **Chronopost**, StrataOS interroge lui-même le transporteur, par le service de suivi public de Chronopost (seul le numéro de suivi est envoyé). Il vérifie toutes les quelques heures, toutes les demi-heures quand le colis est en cours de livraison, attend plus longtemps quand le transporteur ne répond pas, s'arrête quand le colis est livré, et au bout de 60 jours. Le bouton **Vérifier maintenant** interroge tout de suite (une fois toutes les 2 minutes au plus).
+- **Autres transporteurs** : La Poste/Colissimo, DHL, UPS, DPD, GLS, Mondial Relay, Colis Privé, FedEx, USPS et Amazon ne laissent lire leur suivi par des programmes qu'avec un compte professionnel : StrataOS ne le lit donc pas. La carte a un bouton **Page du transporteur** qui ouvre leur propre page de suivi ; ouvrez ensuite le colis et choisissez où il en est (**En route**, **En cours de livraison**, **À retirer**, **Livré**…), avec une courte note si vous voulez. Pour un transporteur absent de la liste, choisissez **Autre transporteur** et collez l'adresse de sa page de suivi.
+- **Notifications** : quand un colis suivi par StrataOS est livré, attend dans un point de retrait ou a un problème de livraison, son propriétaire et les personnes avec qui il est partagé reçoivent une notification sur les téléphones où l'application StrataOS est configurée, et un e-mail si le compte a une adresse et que le NAS peut envoyer des e-mails.
+- **La liste** : **En route**, **Livré** et **Archivés**. Les colis qui vous attendent (à retirer, ou un problème) sont affichés en haut. **Archiver ce colis** le sort de la liste sans effacer son historique.
+- **Partager** : dans le colis, **Partager** choisit les personnes et les groupes qui peuvent le suivre (sans le modifier) ; ils sont prévenus aussi à son arrivée.
+- **Administrateurs** (bouton engrenage de la page Suivi des colis) : désactiver l'application (elle quitte les menus de tous, les colis sont conservés), ou la garder et décocher **Demander des nouvelles aux transporteurs** pour que le NAS ne contacte jamais un transporteur (chaque état est alors indiqué à la main).
+- **Sauvegarde** : les colis sont gardés sur le disque système du NAS (dans son dossier de données). La **sauvegarde de la configuration** les inclut quand elle est faite avec les secrets (chiffrés avec sa phrase de passe) ; l'importer ajoute les colis manquants et n'en écrase jamais un. Supprimer un compte supprime ses colis.
+
 ## 8. Médias : TV et enceintes
 
 La page **Médias** amène vos vidéos, votre musique et vos photos sur les écrans et les enceintes de la maison.
