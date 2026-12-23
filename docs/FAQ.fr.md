@@ -288,6 +288,10 @@ StrataOS vérifie chaque app d'un magasin avant qu'elle puisse être installée,
 
 Oui : une recette importée est à vous et privée, comme celle que vous écrivez. Partagez-la depuis la recette (le bouton de partage) avec des personnes ou un groupe du NAS. Elle reste sur votre NAS : le site n'est lu qu'une fois, au moment de l'import.
 
+### Pourquoi quelqu'un ne voit-il que le nom d'un repas dans le planning partagé ?
+
+Partager un planning des repas ne partage pas ses recettes. Quand un repas est une recette que cette personne ne peut pas lire, elle voit son nom mais pas la recette, et ses ingrédients ne sont pas comptés dans sa liste de courses. Partagez la recette avec elle (ou avec le groupe de la famille) depuis l'application Recettes.
+
 ## Box TV
 
 ### Pourquoi Netflix ne passe-t-il pas en 4K (ni en HD) sur la TV du NAS ?

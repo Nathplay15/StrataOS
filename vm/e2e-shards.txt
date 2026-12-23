@@ -133,6 +133,7 @@
 99x-0191-papers.sh               40
 99x-0191-loans.sh                10
 99x-0191-upkeep.sh               10
+99x-0191-meals.sh                 5
 z1-restore-points.sh            119
 z2-reboot.sh                     40  with:019-encrypted-shares.sh  # encrypted share Coffre of 019
 z3-missing-disks.sh             189

@@ -288,6 +288,10 @@ StrataOS checks every app of a store before it can be installed, and leaves out 
 
 Yes: an imported recipe is yours and private, like one you wrote. Share it from the recipe (the share button) with people or a group of the NAS. It stays on your NAS: the site is only read once, when you import it.
 
+### Why does someone see only the name of a meal in the shared meal plan?
+
+Sharing a meal plan does not share its recipes. When a meal is a recipe that person cannot read, they see its name but not the recipe, and its ingredients are not counted in their shopping list. Share the recipe with them (or with the family's group) from the Recipes app.
+
 ## TV box
 
 ### Why does Netflix not play in 4K (or HD) on the TV of the NAS?
