@@ -15,6 +15,7 @@ import (
 	"strataos/internal/guard"
 	"strataos/internal/network"
 	"strataos/internal/notes"
+	"strataos/internal/recipes"
 	"strataos/internal/store"
 	"strataos/internal/ups"
 )
@@ -46,6 +47,9 @@ type Secrets struct {
 	// not their attachments or earlier versions). Private family data:
 	// only ever in the encrypted part.
 	Notes []notes.Note `json:"notes,omitempty"`
+	// Recipes: the recipes of the Recipes app (text, tags and sharing; not
+	// their photos). Private family data: only ever in the encrypted part.
+	Recipes []recipes.Recipe `json:"recipes,omitempty"`
 }
 
 // secretNameRe matches the Go field names that hold a secret in an exported

@@ -25,11 +25,14 @@ import (
 // note answers "not found".
 
 // appsOff lists the built-in apps turned off by an administrator (ids of the
-// interface), for GET /api/ui.
+// interface), for GET /api/ui (Lists keeps its own store: added there).
 func appsOff(st *store.State) []string {
 	out := []string{}
 	if st.NotesApp.Off {
 		out = append(out, "notes")
+	}
+	if st.RecipesApp.Off {
+		out = append(out, "recipes")
 	}
 	return out
 }

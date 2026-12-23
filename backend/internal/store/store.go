@@ -995,6 +995,8 @@ type State struct {
 	Transcoding Transcoding `json:"transcoding,omitzero"`
 	// NotesApp: settings of the Notes app (store/notesapp.go).
 	NotesApp NotesApp `json:"notesApp,omitzero"`
+	// RecipesApp: settings of the Recipes app (store/recipesapp.go).
+	RecipesApp RecipesApp `json:"recipesApp,omitzero"`
 
 	// DiskReplacements: guided disk replacements, newest last (store/diskreplace.go).
 	DiskReplacements []*DiskReplacement `json:"diskReplacements,omitempty"`

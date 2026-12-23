@@ -559,6 +559,19 @@ The first time someone signs in to an app, the NAS asks "Allow?" and shows what 
 
 **Limits**: one NAS address for everybody (an app sends every browser to the same address); no front- or back-channel logout to the apps (signing out of the NAS does not sign you out of an app that keeps its own session, like Grafana, until it asks the NAS again); the pages of the sign-in shown outside the interface (errors before the NAS page opens) are in English.
 
+### Family recipes
+
+**Recipes** (in the menu, under Files and photos, and on the desktop) keeps the family's recipes on the NAS. **New recipe** asks for a name, the number of servings, the preparation and cooking times, the **ingredients** (one per line, the quantity first: "200 g flour", "1 1/2 cups milk", "2-3 eggs") and the **steps** (one per line). A line starting with `#` is a heading ("# For the sauce"). Tags (dessert, quick, vegetarian…) group the recipes; the search finds a recipe by its name, a tag or an ingredient, and the star marks your favourites.
+
+- **Import from the web**: paste the address of a recipe on a cooking site; its name, ingredients, steps, times and photo are copied (most sites describe their recipes in a standard way for search engines; when one does not, write the recipe by hand). The NAS reads that page itself, and only reaches public sites. An administrator can turn the import off in the app's settings.
+- **Photos**: "Add a photo" on the recipe (JPEG, PNG, WebP or GIF, 12 at most); the first one is the cover, "Cover" makes another one the cover.
+- **Servings**: the − and + buttons beside the ingredients recalculate every quantity ("200 g" becomes "300 g" from 4 to 6 servings). Ingredients can be ticked as you get them out.
+- **Cooking mode**: one step at a time in large text, for a tablet in the kitchen or the TV's browser, with the ingredients beside it, "Previous" and "Next" (or the arrow keys), and a timer when a step mentions a time ("Bake for 30 minutes"). The screen stays on while it is open.
+- **Add to the shopping list**: puts the ingredients (with the quantities for the servings chosen) into a shopping list of the **Lists** app; untick what you already have.
+- **Sharing**: a recipe is private until you share it with people or a group, read only or with editing. Only its owner deletes it or changes who has it.
+
+Recipes and photos are kept under the NAS's data folder, with a space limit per account (1 GB by default). They are saved in the configuration backup when it includes the secrets (encrypted), without their photos. An administrator can turn the app off (Recipes → settings): it then leaves everyone's menus and the recipes are kept.
+
 ## 15. Virtual machines
 
 **Virtual machines** (KVM) are a one-click install. "Create a VM" offers four ways:

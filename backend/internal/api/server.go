@@ -550,6 +550,7 @@ func (s *Server) routes() {
 	s.albumRoutes()
 	s.notesAppRoutes()
 	s.listsRoutes()
+	s.recipesRoutes()
 	s.smartRoutes()
 	s.energyRoutes()
 	s.versionRoutes()
