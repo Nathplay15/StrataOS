@@ -94,10 +94,16 @@ func (s *Server) dashboardShown(r *http.Request) ([]string, bool) {
 
 // wallAuth authenticates a wall tablet (bearer stwall_…, see bearerAuth).
 func (s *Server) wallAuth(w http.ResponseWriter, r *http.Request, next http.Handler, adminOnly bool, tok, ip string) {
-	ss := s.wallSession(tok, ip)
-	if ss == nil {
+	ss, known := s.wallSession(tok, ip)
+	if !known {
 		s.guardFail(ip, "wall screen", "")
 		writeErr(w, errUnauthorized)
+		return
+	}
+	// A known link whose app is off or whose account is disabled: refused
+	// without counting as a guessing attempt (the tablet keeps asking).
+	if ss == nil {
+		writeErr(w, &Error{Status: http.StatusForbidden, Msg: "the family dashboard is turned off by an administrator"})
 		return
 	}
 	if adminOnly || (r.Method != http.MethodGet && r.Method != http.MethodHead) || !slices.Contains(wallPaths, r.URL.Path) {
@@ -107,25 +113,23 @@ func (s *Server) wallAuth(w http.ResponseWriter, r *http.Request, next http.Hand
 	next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, ss)))
 }
 
-// wallSession returns the session a wall-tablet token acts as (nil:
-// malformed, unknown, revoked, app off, or its account disabled or gone).
-func (s *Server) wallSession(tok, ip string) *session {
+// wallSession returns the session a wall-tablet token acts as. known
+// false: malformed, unknown or revoked; a nil session with known true: the
+// app is off, or the account is disabled or gone.
+func (s *Server) wallSession(tok, ip string) (ss *session, known bool) {
 	if !dashboard.WellFormed(tok) {
-		return nil
+		return nil, false
 	}
 	hash := dashboard.HashToken(tok)
-	var ss *session
 	var stale bool
 	s.store.Read(func(st *store.State) {
-		if st.DashboardApp.Off {
-			return
-		}
 		for _, sc := range st.DashboardApp.Screens {
 			if subtle.ConstantTimeCompare([]byte(sc.TokenHash), []byte(hash)) != 1 {
 				continue
 			}
+			known = true
 			u := st.User(sc.Owner)
-			if u == nil || u.Disabled {
+			if st.DashboardApp.Off || u == nil || u.Disabled {
 				return
 			}
 			ss = &session{User: u.Username, Role: "user", Created: sc.Created, Expires: time.Now().Add(time.Hour), IP: ip, Scopes: []string{wallScope}}
@@ -143,7 +147,7 @@ func (s *Server) wallSession(tok, ip string) *session {
 			return nil
 		})
 	}
-	return ss
+	return ss, known
 }
 
 // dashboardUserGone forgets the wall tablets of a deleted account (a new

@@ -338,6 +338,17 @@ An administrator chooses the photo folders (Photos → Folders). The timeline sh
 - **Administrators** (gear button of the Kitty page) can turn the app off: it leaves everyone's menu, the kitties are kept.
 - **Backup**: kitties are kept on the system disk of the NAS (in its data folder, a few kilobytes each). The **configuration backup** includes them when it is made with the secrets (encrypted with its passphrase); importing it adds the kitties that are missing and never overwrites one. When an account is deleted, its participants keep their name; a kitty it owned goes to another participant with an account, or is deleted when nobody else had it.
 
+### Family dashboard (TV and wall tablet)
+
+The **Family dashboard** (in the menu, under Applications) is one screen to glance at: the time and date, the **weather**, **today's agenda** and the coming days (birthdays included), the **shopping list** and the **tasks of the day**, a **slideshow of the family albums**, and one sentence saying whether **the NAS is fine** ("Everything is fine with the NAS"; details stay in the administration). Nothing to fill in: it reads the other apps.
+
+- **On the TV** plugged into the NAS: choose **Family dashboard** in the TV menu. With the remote, left and right change the photo, OK pauses the slideshow, Back returns to the menu. The screen saver does not start while it is shown.
+- **On a tablet on the wall** (kitchen, entrance): open the Family dashboard page, click **Wall tablet**, give the screen a name ("Kitchen") and type your password again, then **Make the link**. Open the address (or scan its QR code) on the tablet and add it to the home screen: the dashboard opens full screen, without signing in, and the tablet stays awake. The link opens only the dashboard, nothing else of the NAS. Keep it on the tablet: anyone who has it sees your dashboard. **My wall screens** lists your links with the last time they were used; **Remove** stops one at once. A tablet signed in normally can also simply stay on this page (**Full screen**).
+- **Who sees what**: each screen shows only what its account may open. The TV shows the calendars, the lists and the albums of the TV's account (Settings → General → HDMI output (TV)); a wall tablet those of the person who made its link; the page those of the signed-in person. Private lists and albums of other people never appear, administrators included.
+- **What comes from where**: the agenda is the Agenda app (the account's calendars, the Family calendar and the shared ones, and its contacts' birthdays, for 7 days). The shopping lists and tasks are the lists whose owner turned on **Show on the TV** in Lists (tasks due today or late). The slideshow takes the newest photos of the **family albums** (albums shared with people or groups) the account sees. The weather is the one of the TV screen saver (place chosen in Settings → General → HDMI output (TV)).
+- **Kids profiles**: on the TV, a kids profile (or the TV before someone chose "who is watching?") does not see the state of the NAS. An administrator chooses the parts hidden for kids profiles.
+- **Administrators** (gear button of the page): turn the app off (it leaves the menus and the TV, and the wall tablet links stop working; nothing is deleted), choose the parts shown to everyone and the parts hidden for kids profiles.
+
 ## 8. Media: TVs and speakers
 
 The **Media** page brings your videos, music and photos to the screens and speakers of your home.

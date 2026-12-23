@@ -306,6 +306,10 @@ Only for the paid streaming services above. Turn it on in Settings → General �
 
 Yes: add **family profiles** (Settings → General → Family profiles on the TV). A kids profile only shows the films and series certified for its age and the apps you chose, has no app store, and can have a daily screen time. Lock the adult profiles with a 4-digit PIN so a child cannot open them.
 
+### Can I put the family's day on the TV or on a tablet in the kitchen?
+
+Yes: the **Family dashboard** shows the time, the weather, today's agenda, the shopping list and the tasks of the day, a slideshow of the family albums and whether the NAS is fine. On the TV, choose it in the menu; for a wall tablet, open the Family dashboard page, click **Wall tablet** and open the link it makes on the tablet. The link opens only the dashboard, and only what your account may see; remove it from the same page if the tablet is lost.
+
 ### Does the people and vehicles detection send my camera pictures anywhere?
 
 No. The model runs on the NAS itself, in a sandboxed process; it only says "person", "car", "dog"… and does not recognize faces. The pictures go only where your notifications go (e-mail, phone…), as before.

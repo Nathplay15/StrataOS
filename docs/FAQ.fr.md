@@ -306,6 +306,10 @@ Seulement pour les services de streaming payants ci-dessus. Activez-le dans Para
 
 Oui : ajoutez des **profils de la famille** (Paramètres → Général → Profils de la famille sur la télé). Un profil enfant ne montre que les films et séries classés pour son âge et les applications que vous avez choisies, n'a pas de boutique d'applications et peut avoir un temps d'écran par jour. Protégez les profils adultes par un code à 4 chiffres pour qu'un enfant ne puisse pas les ouvrir.
 
+### Puis-je afficher la journée de la famille sur la télé ou sur une tablette dans la cuisine ?
+
+Oui : le **Tableau de bord familial** affiche l'heure, la météo, l'agenda du jour, la liste de courses et les tâches du jour, un diaporama des albums de famille et si tout va bien avec le NAS. Sur la télé, choisissez-le dans le menu ; pour une tablette murale, ouvrez la page Tableau de bord familial, cliquez sur **Tablette murale** et ouvrez sur la tablette le lien créé. Le lien n'ouvre que le tableau de bord, et seulement ce que votre compte peut voir ; retirez-le depuis la même page si la tablette est perdue.
+
 ### La détection des personnes et des véhicules envoie-t-elle les images de mes caméras quelque part ?
 
 Non. Le modèle tourne sur le NAS lui-même, dans un processus isolé ; il dit seulement « personne », « voiture », « chien »… et ne reconnaît pas les visages. Les photos ne vont que là où vont vos notifications (e-mail, téléphone…), comme avant.

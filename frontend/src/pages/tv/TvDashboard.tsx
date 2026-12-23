@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CalendarDays, CheckCircle2, Clock3, Heart, ListChecks, Pause, ShoppingCart, TriangleAlert } from "lucide-react";
-import { api } from "../../lib/api";
+import { api, ApiError } from "../../lib/api";
 import { cx } from "../../lib/format";
 import { locale, tr } from "../../lib/i18n";
 import { byDay, dashPhotoURL, dayLabel, eventTime, eventTitle, greeting, itemText, nextIndex, statusLook, type DashboardData, type DashPhoto } from "../../lib/dashboard";
@@ -20,7 +20,13 @@ const SLIDE_MS = 12_000;
 
 /** The dashboard data, refreshed every minute. */
 export function useDashboard(key: string) {
-  return useQuery({ queryKey: ["dashboard", key], queryFn: () => api.get<DashboardData>("/api/tv/dashboard"), refetchInterval: 60_000, retry: false });
+  // Refused (link removed, app off): a wall tablet stops asking, the TV asks
+  // again now and then (the app may be turned on); other errors: keep trying.
+  const tv = key.startsWith("tv");
+  return useQuery({
+    queryKey: ["dashboard", key], queryFn: () => api.get<DashboardData>("/api/tv/dashboard"), retry: false,
+    refetchInterval: (q) => (q.state.error instanceof ApiError && (q.state.error.status === 401 || q.state.error.status === 403) ? (tv ? 300_000 : false) : 60_000),
+  });
 }
 
 /** A photo of the slideshow; with a wall token, fetched with it (an image

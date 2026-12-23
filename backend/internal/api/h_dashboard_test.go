@@ -199,7 +199,7 @@ func TestDashboardWallScreen(t *testing.T) {
 
 	// Turned off: the link stops; on again: it works again.
 	_, _ = c["admin"].do("PUT", "/api/dashboard/settings", map[string]any{"off": true})
-	if w := tokenReq(t, s, "GET", "/api/tv/dashboard", tok, nil); w.Code != http.StatusUnauthorized {
+	if w := tokenReq(t, s, "GET", "/api/tv/dashboard", tok, nil); w.Code != http.StatusForbidden {
 		t.Errorf("app off: %d", w.Code)
 	}
 	_, _ = c["admin"].do("PUT", "/api/dashboard/settings", map[string]any{"off": false})
@@ -234,7 +234,7 @@ func TestDashboardWallDisabledAccount(t *testing.T) {
 	_, out := c["bob"].do("POST", "/api/dashboard/screens", map[string]any{"name": "Cuisine", "password": "Alice-Pass-1"})
 	tok := out["token"].(string)
 	_ = s.store.Update(func(st *store.State) error { st.User("bob").Disabled = true; return nil })
-	if w := tokenReq(t, s, "GET", "/api/tv/dashboard", tok, nil); w.Code != http.StatusUnauthorized {
+	if w := tokenReq(t, s, "GET", "/api/tv/dashboard", tok, nil); w.Code != http.StatusForbidden {
 		t.Fatalf("disabled account: %d", w.Code)
 	}
 }
