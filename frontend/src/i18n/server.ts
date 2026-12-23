@@ -5302,4 +5302,6 @@ export const serverTexts: [string, string][] = [
   ["cette application ne convient pas à un profil enfant", "this app is not suitable for a kids profile"],
   ["L'application n'a pas pu être installée, mise à jour ou supprimée : {0}", "The app could not be installed, updated or removed: {0}"],
   ["La vérification des signatures de Flathub n'a pas pu être mise en place ({0})", "Flathub's signature check could not be set up ({0})"],
+  ["Ajout de Flathub (clé de signature {0})", "Adding Flathub (signing key {0})"],
+  ["La liste des applications de Flathub n'a pas encore été téléchargée : {0}", "Flathub's app list was not downloaded yet: {0}"],
 ];

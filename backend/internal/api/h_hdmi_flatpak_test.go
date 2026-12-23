@@ -285,3 +285,6 @@ func TestFlatpakFromTV(t *testing.T) {
 		t.Fatal("the TV removes an app while it is turned off")
 	}
 }
+
+// The other tests of the package never see the host's own Flatpak apps.
+func init() { flatpakHas = func() bool { return false } }

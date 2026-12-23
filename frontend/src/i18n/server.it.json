@@ -5192,5 +5192,7 @@
  "Mise à jour des applications de Flathub": "Aggiornamento delle app da Flathub",
  "cette application ne convient pas à un profil enfant": "questa app non è adatta a un profilo bambino",
  "L'application n'a pas pu être installée, mise à jour ou supprimée : {0}": "Non è stato possibile installare, aggiornare o rimuovere l'app: {0}",
- "La vérification des signatures de Flathub n'a pas pu être mise en place ({0})": "Non è stato possibile configurare la verifica delle firme di Flathub ({0})"
+ "La vérification des signatures de Flathub n'a pas pu être mise en place ({0})": "Non è stato possibile configurare la verifica delle firme di Flathub ({0})",
+ "Ajout de Flathub (clé de signature {0})": "Aggiunta di Flathub (chiave di firma {0})",
+ "La liste des applications de Flathub n'a pas encore été téléchargée : {0}": "L'elenco delle app di Flathub non è ancora stato scaricato: {0}"
 }
