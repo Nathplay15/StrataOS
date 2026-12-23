@@ -2,6 +2,7 @@ package api
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"mime"
 	"net/http"
@@ -360,7 +361,7 @@ func (s *Server) familyTreeRoutes() {
 		}
 		data, err := io.ReadAll(http.MaxBytesReader(nil, r.Body, familytree.MaxImport+1))
 		if err != nil {
-			return nil, badRequest("This file is too big (16 MB at most).")
+			return nil, badRequest(fmt.Sprintf("This file is too big (%d MB at most).", familytree.MaxImport>>20))
 		}
 		parsed, rep, err := familytree.Parse(data, r.URL.Query().Get("name"))
 		if err != nil {

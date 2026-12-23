@@ -39,6 +39,7 @@ export const SIMPLE_MENU: MenuSection[] = [
       { id: "photos", label: tr("Photos"), paths: ["/photos"] },
       { id: "albums", label: tr("Family albums"), paths: ["/albums"] },
       { id: "journal", label: tr("Journal"), paths: ["/journal"] },
+      { id: "familytree", label: tr("Family tree"), paths: ["/familytree"] },
       { id: "media", label: tr("Media"), paths: ["/media"] },
       { id: "downloads", label: tr("Downloads"), paths: ["/downloads"] },
     ],

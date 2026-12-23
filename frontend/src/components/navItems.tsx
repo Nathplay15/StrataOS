@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import {
-  Activity, AppWindow, BatteryCharging, Bot, CalendarClock, DatabaseBackup, Boxes, Container, Cpu, Database, FileText, FolderOpen, HardDrive, HardDriveUpload, Layers, LayoutDashboard, Network, Package, RefreshCcw, ScrollText, Server, Settings, Share2, ShieldCheck, SquareTerminal, Users, Monitor, CloudCog, FolderInput, FolderTree, BookUser, ServerCog, Waypoints, Images, Link2, Leaf, ShieldBan, LifeBuoy, PieChart, Copy, Fan, Clapperboard, Cctv, Smartphone, Film, Workflow, TrendingUp, KeySquare, Download, Heart, KeyRound, CalendarDays, NotebookPen, ListChecks, ChefHat, Wallet, ReceiptText, BookHeart, FileStack, HandHelping, Wrench, PiggyBank,
+  Activity, AppWindow, BatteryCharging, Bot, CalendarClock, DatabaseBackup, Boxes, Container, Cpu, Database, FileText, FolderOpen, HardDrive, HardDriveUpload, Layers, LayoutDashboard, Network, Package, RefreshCcw, ScrollText, Server, Settings, Share2, ShieldCheck, SquareTerminal, Users, Monitor, CloudCog, FolderInput, FolderTree, BookUser, ServerCog, Waypoints, Images, Link2, Leaf, ShieldBan, LifeBuoy, PieChart, Copy, Fan, Clapperboard, Cctv, Smartphone, Film, Workflow, TrendingUp, KeySquare, Download, Heart, KeyRound, CalendarDays, NotebookPen, ListChecks, ChefHat, Wallet, ReceiptText, BookHeart, FileStack, HandHelping, Wrench, PiggyBank, TreeDeciduous,
 } from "lucide-react";
 import { tr } from "../lib/i18n";
 import type { Leveled } from "../lib/uilevel";
@@ -46,6 +46,7 @@ export const nav: { title: string; items: NavItem[] }[] = [
       { to: "/budget", label: tr("Budget"), icon: <Wallet size={17} />, app: "budget" },
       { to: "/papers", label: tr("My papers"), icon: <FileStack size={17} />, app: "papers" },
       { to: "/journal", label: tr("Journal"), icon: <BookHeart size={17} />, app: "journal" },
+      { to: "/familytree", label: tr("Family tree"), icon: <TreeDeciduous size={17} />, app: "familytree" },
       { to: "/upkeep", label: tr("Upkeep"), icon: <Wrench size={17} />, app: "upkeep" },
       { to: "/loans", label: tr("Loans"), icon: <HandHelping size={17} />, app: "loans" },
       { to: "/kitty", label: tr("Kitty"), icon: <PiggyBank size={17} />, app: "kitty" },
