@@ -6849,7 +6849,6 @@
  "Strict filter": "严格过滤",
  "Strict: also safe search on Google, Bing and YouTube, VPN and proxy sites blocked": "严格：另外在 Google、Bing 和 YouTube 上强制安全搜索，屏蔽 VPN 和代理网站",
  "The NAS is not your Internet box: it can only control the traffic that goes through it. Turn on its Wi-Fi hotspot (Network → Wi-Fi), then connect the children's devices to it rather than to the box.": "NAS 不是您的上网路由器：它只能控制经过它的流量。请开启其 Wi-Fi 热点（网络 → Wi-Fi），然后让孩子的设备连接它，而不是连接路由器。",
- "The NAS itself (files, photos, media) stays reachable from every device: only the Internet is cut.": "NAS 本身（文件、照片、媒体）在所有设备上仍可访问：只切断互联网。",
  "The NAS sees no device right now.": "NAS 当前没有看到任何设备。",
  "The filter works through name resolution (DNS): a VPN app, a browser using \"secure DNS\" (DNS over HTTPS) or a proxy can get around it. The strict filter also blocks most VPN and proxy sites.": "过滤通过域名解析（DNS）实现：VPN 应用、使用“安全 DNS”（DNS over HTTPS）的浏览器或代理都可以绕过它。严格过滤还会屏蔽大多数 VPN 和代理网站。",
  "The rules are not in force: {0}": "规则未生效：{0}",
@@ -6874,5 +6873,6 @@
  "every day": "每天",
  "from": "从",
  "this device": "此设备",
- "to": "到"
+ "to": "到",
+ "Only the Internet is cut: the rules never block the NAS itself (files, photos, media).": "只切断互联网：规则从不阻止访问 NAS 本身（文件、照片、媒体）。"
 }

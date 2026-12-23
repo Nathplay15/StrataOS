@@ -6849,7 +6849,6 @@
  "Strict filter": "Strikt filter",
  "Strict: also safe search on Google, Bing and YouTube, VPN and proxy sites blocked": "Strikt: ook veilig zoeken op Google, Bing en YouTube, VPN- en proxysites geblokkeerd",
  "The NAS is not your Internet box: it can only control the traffic that goes through it. Turn on its Wi-Fi hotspot (Network → Wi-Fi), then connect the children's devices to it rather than to the box.": "De NAS is niet uw internetrouter: hij kan alleen het verkeer beheren dat erdoorheen gaat. Zet de wifi-hotspot aan (Netwerk → Wifi) en verbind de apparaten van de kinderen daarmee in plaats van met de router.",
- "The NAS itself (files, photos, media) stays reachable from every device: only the Internet is cut.": "De NAS zelf (bestanden, foto's, media) blijft bereikbaar vanaf elk apparaat: alleen internet wordt afgesloten.",
  "The NAS sees no device right now.": "De NAS ziet op dit moment geen apparaat.",
  "The filter works through name resolution (DNS): a VPN app, a browser using \"secure DNS\" (DNS over HTTPS) or a proxy can get around it. The strict filter also blocks most VPN and proxy sites.": "Het filter werkt via naamomzetting (DNS): een VPN-app, een browser met 'beveiligde DNS' (DNS over HTTPS) of een proxy kan het omzeilen. Het strikte filter blokkeert ook de meeste VPN- en proxysites.",
  "The rules are not in force: {0}": "De regels zijn niet van kracht: {0}",
@@ -6874,5 +6873,6 @@
  "every day": "elke dag",
  "from": "van",
  "this device": "dit apparaat",
- "to": "tot"
+ "to": "tot",
+ "Only the Internet is cut: the rules never block the NAS itself (files, photos, media).": "Alleen internet wordt afgesloten: de regels blokkeren nooit de NAS zelf (bestanden, foto's, media)."
 }

@@ -6849,7 +6849,6 @@
  "Strict filter": "Filtre strict",
  "Strict: also safe search on Google, Bing and YouTube, VPN and proxy sites blocked": "Strict : en plus, recherche sécurisée sur Google, Bing et YouTube, sites de VPN et de proxy bloqués",
  "The NAS is not your Internet box: it can only control the traffic that goes through it. Turn on its Wi-Fi hotspot (Network → Wi-Fi), then connect the children's devices to it rather than to the box.": "Le NAS n'est pas votre box Internet : il ne peut contrôler que le trafic qui passe par lui. Activez son point d'accès Wi-Fi (Réseau → Wi-Fi), puis connectez-y les appareils des enfants plutôt qu'à la box.",
- "The NAS itself (files, photos, media) stays reachable from every device: only the Internet is cut.": "Le NAS lui-même (fichiers, photos, médias) reste accessible depuis tous les appareils : seul Internet est coupé.",
  "The NAS sees no device right now.": "Le NAS ne voit aucun appareil en ce moment.",
  "The filter works through name resolution (DNS): a VPN app, a browser using \"secure DNS\" (DNS over HTTPS) or a proxy can get around it. The strict filter also blocks most VPN and proxy sites.": "Le filtre passe par la résolution de noms (DNS) : une application de VPN, un navigateur en « DNS sécurisé » (DNS over HTTPS) ou un proxy peuvent le contourner. Le filtre strict bloque aussi la plupart des sites de VPN et de proxy.",
  "The rules are not in force: {0}": "Les règles ne sont pas appliquées : {0}",
@@ -6874,5 +6873,6 @@
  "every day": "tous les jours",
  "from": "de",
  "this device": "cet appareil",
- "to": "à"
+ "to": "à",
+ "Only the Internet is cut: the rules never block the NAS itself (files, photos, media).": "Seul Internet est coupé : les règles ne bloquent jamais le NAS lui-même (fichiers, photos, médias)."
 }

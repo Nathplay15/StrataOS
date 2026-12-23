@@ -92,7 +92,7 @@ export default function Parental() {
                 <li>{tr("Devices are recognized by their MAC address. Phones and computers often use a \"private address\" that changes from one Wi-Fi network to another, and sometimes over time: turn it off for the NAS hotspot in the child's Wi-Fi settings, otherwise the device may look new.")}</li>
                 <li>{tr("The filter works through name resolution (DNS): a VPN app, a browser using \"secure DNS\" (DNS over HTTPS) or a proxy can get around it. The strict filter also blocks most VPN and proxy sites.")}</li>
                 <li>{tr("With a filter, the device's DNS queries go to a public family filtering service ({0} or {1}) instead of your usual one.", data.resolvers.family ?? "", data.resolvers.strict ?? "")}</li>
-                <li>{tr("The NAS itself (files, photos, media) stays reachable from every device: only the Internet is cut.")}</li>
+                <li>{tr("Only the Internet is cut: the rules never block the NAS itself (files, photos, media).")}</li>
                 <li>{tr("A determined child can get around it by changing networks: talking about the rules works better than any filter.")}</li>
               </ul>
             </Details>
