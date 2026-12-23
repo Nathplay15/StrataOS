@@ -75,5 +75,8 @@ func appsOff(st *store.State) []string {
 	if st.SchoolApp.Off {
 		out = append(out, "school")
 	}
+	if st.FamilyTreeApp.Off {
+		out = append(out, "familytree")
+	}
 	return out
 }

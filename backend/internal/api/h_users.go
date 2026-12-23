@@ -307,6 +307,7 @@ func (s *Server) userRoutes() {
 		s.musicUserGone(name)
 		s.mealsUserGone(name)
 		s.dashboardUserGone(name)
+		s.familyTreeUserGone(name)
 		if db, err := s.smartDB(); err == nil {
 			_ = db.ForgetOwner(name) // their people and names
 		}

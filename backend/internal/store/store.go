@@ -1040,6 +1040,8 @@ type State struct {
 	DashboardApp DashboardApp `json:"dashboardApp,omitzero"`
 	// SchoolApp: settings of the School app (store/schoolapp.go).
 	SchoolApp SchoolApp `json:"schoolApp,omitzero"`
+	// FamilyTreeApp: settings of the Family tree app (store/familytreeapp.go).
+	FamilyTreeApp FamilyTreeApp `json:"familyTreeApp,omitzero"`
 
 	// DiskReplacements: guided disk replacements, newest last (store/diskreplace.go).
 	DiskReplacements []*DiskReplacement `json:"diskReplacements,omitempty"`

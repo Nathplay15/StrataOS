@@ -288,6 +288,10 @@ Ces transporteurs ne laissent lire leur suivi par des programmes qu'avec un comp
 
 Oui : ouvrez **Plantes et jardin**, ajoutez vos plantes avec une photo et la fréquence d'arrosage. Le jour venu, une notification le matin liste les plantes à arroser, à nourrir ou à rempoter, sur les téléphones et navigateurs où les notifications sont activées ; partagez une plante avec la famille pour qu'elle s'en occupe aussi. L'onglet *Potager* dit quoi semer, planter et récolter chaque mois. Voir le guide, « Plantes et jardin ».
 
+### Puis-je reprendre mon arbre de Geneanet, Heredis ou d'un autre logiciel ?
+
+Oui : enregistrez-le là-bas en fichier GEDCOM (.ged), puis dans **Arbre généalogique** cliquez sur **Importer (GEDCOM)**. Personnes, dates, lieux, notes et familles arrivent dans un nouvel arbre privé ; les sources et les photos du fichier sont laissées de côté (ajoutez les photos depuis Photos). **Exporter** refait un fichier .ged ; choisissez **Pour partager** pour masquer les personnes peut-être encore en vie avant de le donner à quelqu'un. Voir le [guide](GUIDE.fr.md), « Arbre généalogique ».
+
 ## Applications Docker
 
 ### Faut-il connaître Docker ?

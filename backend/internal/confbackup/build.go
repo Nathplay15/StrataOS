@@ -14,6 +14,7 @@ import (
 	"strataos/internal/budget"
 	"strataos/internal/chat"
 	"strataos/internal/emergency"
+	"strataos/internal/familytree"
 	"strataos/internal/firewall"
 	"strataos/internal/garden"
 	"strataos/internal/guard"
@@ -134,6 +135,10 @@ type Secrets struct {
 	// homework, school events, sharing). Private family data: only ever in
 	// the encrypted part.
 	School []school.Child `json:"school,omitempty"`
+	// FamilyTree: the trees of the Family tree app (people, families, the
+	// paths of their photos, the ids of their memories, sharing; not the
+	// photos). Private family data: only ever in the encrypted part.
+	FamilyTree []familytree.Tree `json:"familyTree,omitempty"`
 }
 
 // secretNameRe matches the Go field names that hold a secret in an exported

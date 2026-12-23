@@ -288,6 +288,10 @@ These carriers let programs read their tracking only with a business account and
 
 Yes: open **Plants and garden**, add your plants with a photo and how often to water them. On the day, a notification in the morning lists the plants to water, feed or repot, on the phones and browsers where notifications are on; share a plant with the family so they can look after it too. The *Vegetable garden* tab says what to sow, plant and harvest each month. See the guide, "Plants and garden".
 
+### Can I bring my family tree from Geneanet, Heredis or another program?
+
+Yes: save it there as a GEDCOM file (.ged), then in **Family tree** click **Import (GEDCOM)**. People, dates, places, notes and families come in as a new private tree; sources and the photos of the file are left out (add photos from Photos). **Export** makes a .ged file again; choose **To share** to hide the people who may still be alive before giving it to someone. See the [guide](GUIDE.md), "Family tree".
+
 ## Docker apps
 
 ### Do I need to know Docker?
