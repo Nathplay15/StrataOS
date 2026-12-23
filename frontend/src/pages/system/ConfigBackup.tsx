@@ -51,6 +51,7 @@ const sectionNames: Record<string, string> = {
   photoSmart: tr("Smart photos"),
   desktop: tr("Desktop preferences of the users"),
   loans: tr("Loans (added when missing)"),
+  library: tr("Home library (added when missing)"),
   ha: tr("High availability (reported only)"),
   directory: tr("Directory (reported only)"),
 };

@@ -60,6 +60,7 @@ const PhotosPage = lazy(() => import("./pages/Photos"));
 const SurveillancePage = lazy(() => import("./pages/Surveillance"));
 const LinksPage = lazy(() => import("./pages/Links"));
 const LoansPage = lazy(() => import("./pages/Loans"));
+const LibraryPage = lazy(() => import("./pages/Library"));
 const DownloadsPage = lazy(() => import("./pages/Downloads"));
 const TvRemotePage = lazy(() => import("./pages/TvRemote"));
 const ActivityPage = lazy(() => import("./pages/Activity"));
@@ -164,6 +165,7 @@ function Root() {
             <Route path="photos" element={<PhotosPage me={me} />} />
             <Route path="links" element={<LinksPage me={me} />} />
             <Route path="loans" element={<LoansPage me={me} />} />
+            <Route path="library" element={<LibraryPage me={me} />} />
             <Route path="downloads" element={<DownloadsPage me={me} />} />
             <Route path="activity" element={<ActivityPage />} />
             <Route path="me" element={<MePage me={me} />} />

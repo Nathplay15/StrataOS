@@ -16,4 +16,5 @@ export interface BuiltinApp {
 
 export const BUILTIN_APPS: BuiltinApp[] = [
   { id: "loans", title: tr("Loans"), description: tr("Who borrowed what and since when, with a reminder to get it back."), path: "/loans", settings: "/api/loans/settings" },
+  { id: "library", title: tr("Home library"), description: tr("The family's books, comics, games and films: scan a barcode to add one, see where it is kept and who has it."), path: "/library", settings: "/api/library/settings" },
 ];

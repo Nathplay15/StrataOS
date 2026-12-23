@@ -310,8 +310,8 @@ func (s *Server) libraryCover(ctx context.Context, db *library.Store, w library.
 	return got, ""
 }
 
-// libraryShareAudit records a change of sharing.
-func (s *Server) libraryShareAudit(r *http.Request, what string, sh library.Share) {
+// libraryShareAudit records a change of sharing (title "": the whole library).
+func (s *Server) libraryShareAudit(r *http.Request, title string, sh library.Share) {
 	who := slices.Clone(sh.Users)
 	for _, g := range sh.Groups {
 		who = append(who, "@"+g)
@@ -320,10 +320,15 @@ func (s *Server) libraryShareAudit(r *http.Request, what string, sh library.Shar
 	if sh.Edit {
 		mode = "can edit"
 	}
-	if len(who) == 0 {
-		s.audit(r, "library", what+" made private")
-	} else {
-		s.audit(r, "library", fmt.Sprintf("%s shared with %s (%s)", what, strings.Join(who, ", "), mode))
+	switch {
+	case title == "" && len(who) == 0:
+		s.audit(r, "library", "Whole library made private")
+	case title == "":
+		s.audit(r, "library", fmt.Sprintf("Whole library shared with %s (%s)", strings.Join(who, ", "), mode))
+	case len(who) == 0:
+		s.audit(r, "library", "Library item "+strconv.Quote(title)+" made private")
+	default:
+		s.audit(r, "library", fmt.Sprintf("Library item %q shared with %s (%s)", title, strings.Join(who, ", "), mode))
 	}
 }
 
@@ -501,7 +506,7 @@ func (s *Server) libraryRoutes() {
 		if err != nil {
 			return nil, libraryErr(err)
 		}
-		s.libraryShareAudit(r, "Whole library", sh)
+		s.libraryShareAudit(r, "", sh)
 		return map[string]int{"changed": n}, nil
 	})
 
@@ -613,7 +618,7 @@ func (s *Server) libraryRoutes() {
 		if err != nil {
 			return nil, libraryErr(err)
 		}
-		s.libraryShareAudit(r, strconv.Quote(it.Title), it.Share)
+		s.libraryShareAudit(r, it.Title, it.Share)
 		return viewItem(&it, w, s.libraryLoans(), time.Now()), nil
 	})
 

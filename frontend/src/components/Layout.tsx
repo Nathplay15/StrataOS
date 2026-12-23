@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Activity, AppWindow, BatteryCharging, Bot, CalendarClock, DatabaseBackup, LayoutGrid, Boxes, ChevronDown, Container, Cpu, Database, FileText, FolderOpen, HardDrive, HardDriveUpload, Layers, LayoutDashboard, ListChecks, History, LogOut, Menu, Moon, Network, Package, Power, RefreshCcw, ScrollText, Server, Settings, Share2, ShieldCheck, SquareTerminal, Sun, Users, User, X, Loader2, CheckCircle2, XCircle, CircleStop, KeyRound, Monitor, CloudCog, FolderInput, FolderTree, BookUser, ServerCog, Waypoints, Images, HandHelping, Link2, Leaf, ShieldBan, LifeBuoy, PieChart, Copy, Fan, FingerprintPattern, Clapperboard, Cctv, Smartphone, TabletSmartphone, Palette, Film, Workflow, TrendingUp, KeySquare, Download,
+  Activity, AppWindow, BatteryCharging, Bot, CalendarClock, DatabaseBackup, LayoutGrid, Boxes, ChevronDown, Container, Cpu, Database, FileText, FolderOpen, HardDrive, HardDriveUpload, Layers, LayoutDashboard, ListChecks, History, LogOut, Menu, Moon, Network, Package, Power, RefreshCcw, ScrollText, Server, Settings, Share2, ShieldCheck, SquareTerminal, Sun, Users, User, X, Loader2, CheckCircle2, XCircle, CircleStop, KeyRound, Monitor, CloudCog, FolderInput, FolderTree, BookUser, ServerCog, Waypoints, Images, HandHelping, Library, Link2, Leaf, ShieldBan, LifeBuoy, PieChart, Copy, Fan, FingerprintPattern, Clapperboard, Cctv, Smartphone, TabletSmartphone, Palette, Film, Workflow, TrendingUp, KeySquare, Download,
 } from "lucide-react";
 import logo from "../logo.svg";
 import { setUIMode } from "../desktop/mode";
@@ -64,6 +64,7 @@ const nav: { title: string; items: NavItem[] }[] = [
       { to: "/media", label: tr("Media"), icon: <Clapperboard size={17} /> },
       { to: "/links", label: tr("Shared links"), icon: <Link2 size={17} /> },
       { to: "/loans", label: tr("Loans"), icon: <HandHelping size={17} />, app: "loans" },
+      { to: "/library", label: tr("Home library"), icon: <Library size={17} />, app: "library" },
       { to: "/downloads", label: tr("Downloads"), icon: <Download size={17} /> },
       { to: "/vpn", label: tr("My VPN devices"), icon: <Smartphone size={17} /> },
       { to: "/activity", label: tr("My activity"), icon: <ScrollText size={17} /> },

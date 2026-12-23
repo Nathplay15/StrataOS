@@ -58,6 +58,7 @@ const KEYWORDS: Record<string, string> = {
   media: tr("video music movies streaming dlna tv hdmi jellyfin plex"),
   links: tr("share link public"),
   loans: tr("lend borrow book tool game return"),
+  library: tr("books comics board games films isbn barcode shelf"),
   myvpn: tr("wireguard phone"),
   storage: tr("disk volume pool raid"),
   volumes: tr("disk space btrfs ext4 snapshot"),
