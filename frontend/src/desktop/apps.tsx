@@ -1,6 +1,6 @@
 import { lazy, type ComponentType, type ReactNode } from "react";
 import {
-  Bot, Activity, Download, AppWindow, BookUser, ServerCog, ShieldCheck, CloudCog, FolderInput, FolderTree, BatteryCharging, DatabaseBackup, Boxes, CalendarClock, Container, Cpu, Database, FileText, FolderOpen, HardDrive, Layers, LayoutDashboard, Monitor as MonitorIcon, Network, Workflow, Package, RefreshCcw, Server, Settings, Share2, SlidersHorizontal, SquareTerminal, Users, Waypoints, Images as PhotosIcon, Heart as HeartIcon, HardDriveUpload, Link2, Leaf, ShieldBan, LifeBuoy, PieChart, TrendingUp, Copy, Fan, Clapperboard, Cctv, Smartphone, KeySquare, KeyRound, CalendarDays, NotebookPen, ListChecks, ChefHat, Wallet, ReceiptText, BookHeart, FileStack, HandHelping, Wrench,
+  Bot, Activity, Download, AppWindow, BookUser, ServerCog, ShieldCheck, CloudCog, FolderInput, FolderTree, BatteryCharging, DatabaseBackup, Boxes, CalendarClock, Container, Cpu, Database, FileText, FolderOpen, HardDrive, Layers, LayoutDashboard, Monitor as MonitorIcon, Network, Workflow, Package, RefreshCcw, Server, Settings, Share2, SlidersHorizontal, SquareTerminal, Users, Waypoints, Images as PhotosIcon, Heart as HeartIcon, HardDriveUpload, Link2, Leaf, ShieldBan, LifeBuoy, PieChart, TrendingUp, Copy, Fan, Clapperboard, Cctv, Smartphone, KeySquare, KeyRound, CalendarDays, NotebookPen, ListChecks, ChefHat, Wallet, ReceiptText, BookHeart, FileStack, HandHelping, Wrench, GraduationCap,
 } from "lucide-react";
 import type { Me, UIInfo } from "../lib/types";
 import { tr } from "../lib/i18n";
@@ -69,6 +69,7 @@ const WarrantyPage = lazy(() => import("../pages/Warranty"));
 const JournalPage = lazy(() => import("../pages/Journal"));
 const PapersPage = lazy(() => import("../pages/Papers"));
 const LoansPage = lazy(() => import("../pages/Loans"));
+const SchoolPage = lazy(() => import("../pages/School"));
 const UpkeepPage = lazy(() => import("../pages/Upkeep"));
 
 type PageComponent = ComponentType<{ me: Me }>;
@@ -115,6 +116,7 @@ export const APPS: AppDef[] = [
   { id: "links", title: tr("Shared links"), icon: Link2, colors: ["#22d3ee", "#0891b2"], admin: false, size: [1000, 640], component: LinksPage as PageComponent, path: "/links" },
   { id: "agenda", title: tr("Agenda"), icon: CalendarDays, colors: ["#f97316", "#ea580c"], admin: false, size: [1120, 760], component: AgendaPage as PageComponent, path: "/agenda" },
   { id: "loans", app: "loans", title: tr("Loans"), icon: HandHelping, colors: ["#34d399", "#059669"], admin: false, size: [1040, 720], component: LoansPage as PageComponent, path: "/loans" },
+  { id: "school", app: "school", title: tr("Homework and school"), icon: GraduationCap, colors: ["#a78bfa", "#7c3aed"], admin: false, size: [1120, 760], component: SchoolPage as PageComponent, path: "/school" },
   { id: "downloads", title: tr("Downloads"), icon: Download, colors: ["#60a5fa", "#2563eb"], admin: false, size: [1000, 660], component: DownloadsPage as PageComponent, path: "/downloads" },
   { id: "assistant", title: tr("Assistant"), icon: Bot, colors: ["#818cf8", "#4f46e5"], admin: false, size: [900, 720], component: page(AssistantPage), path: "/assistant" },
   { id: "myvpn", title: tr("My VPN devices"), icon: Smartphone, colors: ["#34d399", "#059669"], admin: false, size: [900, 620], component: page(MyVpnPage), path: "/vpn" },

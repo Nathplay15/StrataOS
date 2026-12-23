@@ -141,7 +141,7 @@ func (s *Server) schoolUserGone(name string) {
 func schoolLabels(lang string) school.Labels {
 	return school.Labels{
 		Bring: i18n.T(lang, "To bring"), Slip: i18n.T(lang, "Permission slip to sign"), Signed: i18n.T(lang, "Permission slip signed"),
-		Category: map[string]string{"trip": i18n.T(lang, "School trip"), "meeting": i18n.T(lang, "Parents' meeting"), "exam": i18n.T(lang, "Test"), "holiday": i18n.T(lang, "Holidays")},
+		Category: map[string]string{"trip": i18n.T(lang, "School trip"), "meeting": i18n.T(lang, "Parents' meeting"), "exam": i18n.T(lang, "School test"), "holiday": i18n.T(lang, "Holidays")},
 	}
 }
 

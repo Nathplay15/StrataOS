@@ -65,6 +65,7 @@ const KEYWORDS: Record<string, string> = {
   warranty: tr("inventory insurance invoice receipt guarantee serial number appliance"),
   papers: tr("documents scan bills invoices taxes passport identity insurance ocr"),
   loans: tr("lend borrow book tool game return"),
+  school: tr("school homework timetable class trip children kids"),
   upkeep: tr("maintenance car boiler service mot chimney invoice mileage"),
   myvpn: tr("wireguard phone"),
   storage: tr("disk volume pool raid"),
