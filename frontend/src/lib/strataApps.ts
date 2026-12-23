@@ -1,4 +1,4 @@
-import { Bot, Siren, PiggyBank, Wrench, HandHelping, FileStack, BookHeart, ReceiptText, Wallet, ChefHat, CalendarDays, ListChecks, NotebookPen, Cctv, Clapperboard, Download, FileText, Gamepad2, Heart, Images, KeyRound, Mic, Monitor, ScanText, ShieldCheck, Smartphone, Tv, type LucideIcon } from "lucide-react";
+import { Bot, PawPrint, Siren, PiggyBank, Wrench, HandHelping, FileStack, BookHeart, ReceiptText, Wallet, ChefHat, CalendarDays, ListChecks, NotebookPen, Cctv, Clapperboard, Download, FileText, Gamepad2, Heart, Images, KeyRound, Mic, Monitor, ScanText, ShieldCheck, Smartphone, Tv, type LucideIcon } from "lucide-react";
 import { tr } from "./i18n";
 import type { Leveled } from "./uilevel";
 
@@ -53,6 +53,7 @@ export const STRATA_APPS: StrataApp[] = [
   { id: "upkeep", name: tr("Upkeep"), description: tr("The maintenance logbook of the house and the cars, with reminders."), kind: "builtin", icon: Wrench, colors: ["#94a3b8", "#475569"], open: "/upkeep", toggle: { url: "/api/upkeep/settings", field: "off", off: true } },
   { id: "kitty", name: tr("Kitty"), description: tr("Shared expenses of a trip or a shared flat: who owes whom, the fewest payments to settle up."), kind: "builtin", icon: PiggyBank, colors: ["#34d399", "#059669"], open: "/kitty", toggle: { url: "/api/kitty/settings", field: "off", off: true } },
   { id: "emergency", name: tr("Emergency vault"), description: tr("What your family needs if something happens to you, for the people you trust, after a waiting delay."), kind: "builtin", icon: Siren, colors: ["#f87171", "#b91c1c"], open: "/emergency", toggle: { url: "/api/emergency/settings", field: "off", off: true } },
+  { id: "pets", name: tr("Pets"), description: tr("Health book, care reminders and a sheet for the pet-sitter."), kind: "builtin", icon: PawPrint, colors: ["#fbbf24", "#d97706"], open: "/pets", toggle: { url: "/api/pets/settings", field: "enabled" } },
   { id: "passwords", name: tr("Passwords"), description: tr("The family's password vault, with the Bitwarden apps"), kind: "builtin", icon: KeyRound, colors: ["#38bdf8", "#1d4ed8"], open: "/passwords", catalog: "vaultwarden" },
   { id: "assistant", name: tr("Assistant"), description: tr("Answers questions about this NAS in plain words and helps with the settings."), kind: "builtin", icon: Bot, colors: ["#818cf8", "#4f46e5"], open: "/assistant" },
   { id: "stt", name: tr("Speech to text"), description: tr("Subtitles and transcripts of your videos and voice notes, made on the NAS."), kind: "builtin", icon: Mic, colors: ["#34d399", "#059669"], component: "stt", open: "/system/settings", hash: "settings-stt" },

@@ -252,6 +252,10 @@ Yes: open **Lists**, make a shopping list and share it with people or a group. W
 
 A memory of the Journal is private until you share it with people or groups of the NAS; they can read it but not change it. Its photos stay in Photos and are only shown while you can still open them yourself, so nobody gets into your folders through a memory. See the [guide](GUIDE.md), chapter Photos.
 
+### Can I give the pet-sitter what they need about my cat or dog?
+
+Yes: in **Pets**, open your pet, then **Pet-sitter sheet**. Write your instructions and who to call, then make a guest link (valid 3 to 90 days) and send it, or print the sheet. The pet-sitter sees the food, treatments, vet and instructions without an account; the rest of the health book stays private. See the guide, "Pets".
+
 ## Docker apps
 
 ### Do I need to know Docker?

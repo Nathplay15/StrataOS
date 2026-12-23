@@ -63,6 +63,8 @@ const PhotosPage = lazy(() => import("./pages/Photos"));
 const FamilyAlbumsPage = lazy(() => import("./pages/FamilyAlbums"));
 const ListsPage = lazy(() => import("./pages/Lists"));
 const JournalPage = lazy(() => import("./pages/Journal"));
+const PetsPage = lazy(() => import("./pages/Pets"));
+const PetSheetPage = lazy(() => import("./pages/PetSheet"));
 const SurveillancePage = lazy(() => import("./pages/Surveillance"));
 const LinksPage = lazy(() => import("./pages/Links"));
 const NotesPage = lazy(() => import("./pages/Notes"));
@@ -185,6 +187,7 @@ function Root() {
             <Route path="warranty" element={<WarrantyPage me={me} />} />
             <Route path="journal" element={<JournalPage me={me} />} />
             <Route path="papers" element={<PapersPage me={me} />} />
+            <Route path="pets" element={<PetsPage me={me} />} />
             <Route path="links" element={<LinksPage me={me} />} />
             <Route path="loans" element={<LoansPage me={me} />} />
             <Route path="upkeep" element={<UpkeepPage me={me} />} />
@@ -246,6 +249,8 @@ function Root() {
 // Share links (/s/<id>) open without an account; /hdmi is the kiosk page of
 // the HDMI console (token in the fragment).
 const publicLink = /^\/s\/([A-Za-z0-9_-]{10,64})\/?$/.exec(location.pathname)?.[1];
+// The pet-sitter sheet (/pet/<token>) opens without an account too.
+const petSheet = /^\/pet\/([A-Za-z0-9_-]{20,64})\/?$/.exec(location.pathname)?.[1];
 const hdmi = location.pathname === "/hdmi";
 
 export function App() {
@@ -254,6 +259,8 @@ export function App() {
       <UIProvider>
         {publicLink ? (
           <Suspense fallback={<Spinner />}><PublicLink id={publicLink} /></Suspense>
+        ) : petSheet ? (
+          <Suspense fallback={<Spinner />}><PetSheetPage token={petSheet} /></Suspense>
         ) : hdmi ? (
           <Suspense fallback={<Spinner />}><HdmiPage /></Suspense>
         ) : (

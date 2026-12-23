@@ -1,6 +1,6 @@
 import { lazy, type ComponentType, type ReactNode } from "react";
 import {
-  Bot, Activity, Download, AppWindow, BookUser, ServerCog, ShieldCheck, CloudCog, FolderInput, FolderTree, BatteryCharging, DatabaseBackup, Boxes, CalendarClock, Container, Cpu, Database, FileText, FolderOpen, HardDrive, Layers, LayoutDashboard, Monitor as MonitorIcon, Network, Workflow, Package, RefreshCcw, Server, Settings, Share2, SlidersHorizontal, SquareTerminal, Users, Waypoints, Images as PhotosIcon, Heart as HeartIcon, HardDriveUpload, Link2, Leaf, ShieldBan, LifeBuoy, PieChart, TrendingUp, Copy, Fan, Clapperboard, Cctv, Smartphone, KeySquare, KeyRound, CalendarDays, NotebookPen, ListChecks, ChefHat, Wallet, ReceiptText, BookHeart, FileStack, HandHelping, Wrench, PiggyBank, Siren,
+  Bot, Activity, Download, AppWindow, BookUser, ServerCog, ShieldCheck, CloudCog, FolderInput, FolderTree, BatteryCharging, DatabaseBackup, Boxes, CalendarClock, Container, Cpu, Database, FileText, FolderOpen, HardDrive, Layers, LayoutDashboard, Monitor as MonitorIcon, Network, Workflow, Package, RefreshCcw, Server, Settings, Share2, SlidersHorizontal, SquareTerminal, Users, Waypoints, Images as PhotosIcon, Heart as HeartIcon, HardDriveUpload, Link2, Leaf, ShieldBan, LifeBuoy, PieChart, TrendingUp, Copy, Fan, Clapperboard, Cctv, Smartphone, KeySquare, KeyRound, CalendarDays, NotebookPen, ListChecks, ChefHat, Wallet, ReceiptText, BookHeart, FileStack, HandHelping, Wrench, PiggyBank, Siren, PawPrint,
 } from "lucide-react";
 import type { Me, UIInfo } from "../lib/types";
 import { tr } from "../lib/i18n";
@@ -23,6 +23,7 @@ const Files = lazy(() => import("../pages/Files"));
 const PhotosPage = lazy(() => import("../pages/Photos"));
 const FamilyAlbumsPage = lazy(() => import("../pages/FamilyAlbums"));
 const ListsPage = lazy(() => import("../pages/Lists"));
+const PetsPage = lazy(() => import("../pages/Pets"));
 const SurveillancePage = lazy(() => import("../pages/Surveillance"));
 const LinksPage = lazy(() => import("../pages/Links"));
 const MyVpnPage = lazy(() => import("../pages/system/MyVpn"));
@@ -113,6 +114,7 @@ export const APPS: AppDef[] = [
   { id: "journal", app: "journal", title: tr("Journal"), icon: BookHeart, colors: ["#fb923c", "#e11d48"], admin: false, size: [1000, 740], component: JournalPage as PageComponent, path: "/journal" },
   { id: "papers", app: "papers", title: tr("My papers"), icon: FileStack, colors: ["#2dd4bf", "#0f766e"], admin: false, size: [1120, 760], component: PapersPage as PageComponent, path: "/papers" },
   { id: "upkeep", app: "upkeep", title: tr("Upkeep"), icon: Wrench, colors: ["#94a3b8", "#475569"], admin: false, size: [1100, 760], component: UpkeepPage as PageComponent, path: "/upkeep" },
+  { id: "pets", app: "pets", title: tr("Pets"), icon: PawPrint, colors: ["#fbbf24", "#d97706"], admin: false, size: [1080, 760], component: PetsPage as PageComponent, path: "/pets" },
   { id: "media", title: tr("Media"), icon: Clapperboard, colors: ["#fb7185", "#9333ea"], admin: false, size: [1120, 780], component: MediaPage as PageComponent, path: "/media" },
   { id: "links", title: tr("Shared links"), icon: Link2, colors: ["#22d3ee", "#0891b2"], admin: false, size: [1000, 640], component: LinksPage as PageComponent, path: "/links" },
   { id: "agenda", title: tr("Agenda"), icon: CalendarDays, colors: ["#f97316", "#ea580c"], admin: false, size: [1120, 760], component: AgendaPage as PageComponent, path: "/agenda" },

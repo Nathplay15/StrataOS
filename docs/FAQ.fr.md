@@ -252,6 +252,10 @@ Oui : ouvrez **Listes**, créez une liste de courses et partagez-la avec des per
 
 Un souvenir du Journal est privé tant que vous ne le partagez pas avec des personnes ou des groupes du NAS ; ils peuvent le lire, pas le modifier. Ses photos restent dans Photos et ne s'affichent que tant que vous pouvez vous-même les ouvrir : personne n'entre dans vos dossiers par un souvenir. Voir le [guide](GUIDE.fr.md), chapitre Photos.
 
+### Puis-je donner à la personne qui garde mon chat ou mon chien ce dont elle a besoin ?
+
+Oui : dans **Animaux**, ouvrez votre animal, puis **Fiche de garde**. Écrivez vos consignes et qui appeler, puis créez un lien invité (valable de 3 à 90 jours) et envoyez-le, ou imprimez la fiche. La personne voit l'alimentation, les traitements, le vétérinaire et les consignes sans compte ; le reste du carnet reste privé. Voir le guide, « Animaux ».
+
 ## Applications Docker
 
 ### Faut-il connaître Docker ?

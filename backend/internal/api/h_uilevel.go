@@ -60,6 +60,9 @@ func (s *Server) uiInfo(admin bool) uiInfo {
 	if s.listsOff() {
 		out.AppsOff = append(out.AppsOff, "lists")
 	}
+	if s.petsOff() {
+		out.AppsOff = append(out.AppsOff, "pets")
+	}
 	out.InUse = []string{}
 	if admin && out.Level == store.UILevelSimple {
 		out.InUse = s.featuresInUse()

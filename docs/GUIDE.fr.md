@@ -350,6 +350,20 @@ Un administrateur choisit les dossiers de photos (Photos → Dossiers). La chron
 - **Administrateurs** (bouton engrenage de la page Cagnotte) : désactiver l'application (elle quitte le menu de tous, les cagnottes sont gardées).
 - **Sauvegarde** : les cagnottes sont gardées sur le disque système du NAS (dans son dossier de données, quelques kilo-octets chacune). La **sauvegarde de la configuration** les inclut quand elle est faite avec les secrets (chiffrées avec sa phrase de passe) ; l'importer ajoute les cagnottes qui manquent et n'en écrase jamais. Quand un compte est supprimé, ses participants gardent leur nom ; une cagnotte dont il était propriétaire passe à un autre participant qui a un compte, ou est supprimée si personne d'autre n'y avait accès.
 
+### Animaux
+
+**Animaux** (dans le menu, et comme app sur le bureau) tient le carnet de santé des animaux de la famille. Chaque compte peut ajouter ses animaux ; rien à installer.
+
+- **Ajouter un animal** : un nom et l'espèce suffisent ; la race, la date de naissance (l'âge est calculé), le sexe, l'alimentation, le vétérinaire et, sous *Plus de détails*, la couleur, le numéro de puce ou de tatouage et des notes se remplissent plus tard. Touchez l'image ronde pour ajouter une photo : elle est réduite sur votre téléphone avant l'envoi.
+- **Soins** : *Prévu* liste ce qui arrive, du plus proche au plus lointain, les retards en orange. Les **traitements** (vermifuge tous les 3 mois, un comprimé par jour jusqu'à une date, un antipuces…) ont une dose et une répétition : *Donné* note qui l'a donné aujourd'hui et le passe à la fois suivante. Les **rappels** sont libres (« toilettage », « croquettes à acheter »), une fois ou répétés. **À venir**, au-dessus de vos animaux, réunit les 30 prochains jours de tous vos animaux.
+- **Vaccins** : recopiez-les du carnet de santé, avec la date du rappel (des boutons remplissent 1, 2 ou 3 ans plus tard). Une vaccination plus récente du même nom remplace la précédente ; les anciennes restent en historique.
+- **Visites véto** : la date, le motif, ce qu'a dit le vétérinaire et, si vous voulez, le coût.
+- **Poids** : tapez un poids (« 4,2 », « 800 g ») et une date ; la courbe s'affiche dès la deuxième pesée. Une pesée par jour est gardée (une deuxième le même jour la remplace).
+- **Notifications** : le jour d'un traitement ou d'un rappel à 9:00, et une semaine avant un rappel de vaccin, tous ceux qui ont l'animal reçoivent une notification sur les navigateurs et téléphones où les notifications sont activées (la cloche de *Prévu* a le bouton pour les activer dans ce navigateur).
+- **Fiche de garde** : écrivez vos consignes (promenades, habitudes, peurs) et qui appeler, puis *Créer un lien invité* valable de 3 à 90 jours. La personne qui garde l'animal l'ouvre sur son téléphone sans compte (ou scanne son QR code) et voit la photo, l'alimentation, les allergies, les traitements en cours, les vaccins à jour, le dernier poids, le vétérinaire et vos consignes ; les visites, les notes et les personnes avec qui l'animal est partagé restent privées. Un nouveau lien remplace l'ancien, *Arrêter le lien* le coupe aussitôt, et il s'arrête tout seul à sa date. *Voir et imprimer* imprime la fiche, à laisser sur le frigo.
+- **Partage** : un animal est d'abord privé : personne d'autre ne le voit, administrateurs compris. Son propriétaire le partage avec certaines personnes, un groupe dont il est membre ou tous les comptes du NAS ; ces personnes remplissent le carnet. Seul le propriétaire partage l'animal, crée le lien invité ou le supprime. Supprimer un compte supprime ses animaux.
+- Un administrateur peut désactiver l'app (Animaux → Réglages) : elle disparaît des menus des utilisateurs et les liens invités s'arrêtent ; rien n'est supprimé. Les carnets sont gardés sur le disque système du NAS (`/var/lib/strata/pets`, lisible par root seulement) et font partie de la sauvegarde système ; 50 animaux au plus par compte.
+
 ## 8. Médias : TV et enceintes
 
 La page **Médias** amène vos vidéos, votre musique et vos photos sur les écrans et les enceintes de la maison.
