@@ -27,6 +27,7 @@ import (
 	"strataos/internal/news"
 	"strataos/internal/notes"
 	"strataos/internal/parcels"
+	"strataos/internal/parental"
 	"strataos/internal/recipes"
 	"strataos/internal/store"
 	"strataos/internal/subscriptions"
@@ -489,6 +490,12 @@ func Build(src Source) (Config, Secrets) {
 		}
 	}
 	c.Guard = &g
+
+	if len(st.Parental.Devices) > 0 || st.Parental.Enabled {
+		pc := st.Parental.Clone()
+		pc.KeepRuntime(parental.Config{})
+		c.Parental = &pc
+	}
 
 	if st.UPS != nil {
 		u := *st.UPS

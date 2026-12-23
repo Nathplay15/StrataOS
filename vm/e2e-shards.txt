@@ -144,6 +144,7 @@
 99x-0191-chat.sh                 15
 99x-0191-news.sh                 12
 99x-0191-library.sh              10
+99x-0191-parental.sh             95
 z1-restore-points.sh            119
 z2-reboot.sh                     40  with:019-encrypted-shares.sh  # encrypted share Coffre of 019
 z3-missing-disks.sh             189

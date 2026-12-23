@@ -361,6 +361,10 @@ No. The model runs on the NAS itself, in a sandboxed process; it only says "pers
 - Ransomware protection with trap files, the antivirus and address blocking (Antivirus and Address blocking pages).
 - Updates installed regularly.
 
+### Can the NAS limit my children's Internet time?
+
+Yes, for the devices connected to the NAS's WiFi hotspot: **Parental control** sets bedtime slots, a pause button and a family filter per device. The NAS is not your Internet box, so a device on the box's WiFi, on mobile data or behind a VPN is out of its reach: see the guide (Power, hardware and network) for the details and the limits.
+
 ### Why doesn't my security key or passkey work?
 
 Browsers only allow security keys and passkeys on a secure page: open the NAS **by its name over HTTPS** with a certificate the browser accepts (for example `https://strataos.local:7443` or your own domain), not `http://` and not its IP address. A key or passkey also only works on the name it was registered on. The sign-in page says when the address is the problem. Register two keys and keep the recovery codes StrataOS gives you somewhere safe.

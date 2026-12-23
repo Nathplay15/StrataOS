@@ -361,6 +361,10 @@ Non. Le modèle tourne sur le NAS lui-même, dans un processus isolé ; il dit s
 - La protection contre les rançongiciels avec les fichiers pièges, l'antivirus et le blocage d'adresses (pages Antivirus et Blocage d'adresses).
 - Des mises à jour installées régulièrement.
 
+### Le NAS peut-il limiter le temps d'Internet de mes enfants ?
+
+Oui, pour les appareils connectés au point d'accès WiFi du NAS : le **Contrôle parental** règle des plages de coucher, un bouton pause et un filtre famille par appareil. Le NAS n'est pas votre box Internet : un appareil sur le WiFi de la box, en données mobiles ou derrière un VPN est hors de sa portée ; voir le guide (Alimentation, matériel et réseau) pour le détail et les limites.
+
 ### Pourquoi ma clé de sécurité ou ma clé d'accès ne fonctionne-t-elle pas ?
 
 Les navigateurs n'acceptent les clés de sécurité et les clés d'accès que sur une page sécurisée : ouvrez le NAS **par son nom, en HTTPS**, avec un certificat accepté par le navigateur (par exemple `https://strataos.local:7443` ou votre propre domaine), pas en `http://` ni par son adresse IP. Une clé ne fonctionne aussi que sur le nom avec lequel elle a été enregistrée. La page de connexion indique quand c'est l'adresse qui pose problème. Enregistrez deux clés et gardez en lieu sûr les codes de récupération que StrataOS vous donne.

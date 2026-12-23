@@ -48,6 +48,7 @@ export const SIMPLE_MENU: MenuSection[] = [
     groups: [
       { id: "shares", label: tr("Shared folders"), paths: ["/shares", "/system/fileservices"] },
       { id: "users", label: tr("Users"), paths: ["/users", "/system/directory", "/system/sso"] },
+      { id: "parental", label: tr("Parental control"), paths: ["/system/parental"] },
       { id: "links", label: tr("Shared links"), paths: ["/links"] },
       { id: "vpn", label: tr("My VPN devices"), paths: ["/vpn"] },
     ],

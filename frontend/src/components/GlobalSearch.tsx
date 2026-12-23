@@ -88,6 +88,7 @@ const KEYWORDS: Record<string, string> = {
   schedules: tr("cron task scrub"),
   antivirus: tr("clamav virus scan"),
   guard: tr("firewall ban block ip"),
+  parental: tr("children kids bedtime screen time internet pause filter wifi"),
   network: tr("ip dhcp dns bridge bond vlan hostname interface"),
   remote: tr("internet tunnel vpn ddns"),
   ha: tr("failover replication cluster"),

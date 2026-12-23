@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"strataos/internal/network"
+	"strataos/internal/parental"
 	"strataos/internal/sys"
 	"strataos/internal/ups"
 )
@@ -1029,6 +1030,8 @@ type State struct {
 	NewsApp NewsApp `json:"newsApp,omitzero"`
 	// LibraryApp: settings of the Home library app (store/libraryapp.go).
 	LibraryApp LibraryApp `json:"libraryApp,omitzero"`
+	// Parental: the network parental control (internal/parental).
+	Parental parental.Config `json:"parental,omitzero"`
 
 	// DiskReplacements: guided disk replacements, newest last (store/diskreplace.go).
 	DiskReplacements []*DiskReplacement `json:"diskReplacements,omitempty"`
