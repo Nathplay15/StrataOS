@@ -473,6 +473,13 @@ func (s *Server) componentOff(ctx context.Context, j *jobs.Job, p *componentPlan
 		}
 	case "iscsi":
 		err = update(func(st *store.State) { st.ISCSI.Enabled = false })
+	case "jellyfin", "plex":
+		// The integration of the package goes with it (a container keeps its own).
+		err = update(func(st *store.State) {
+			if m := st.MediaServers[p.ID]; m != nil && m.Mode == "native" {
+				delete(st.MediaServers, p.ID)
+			}
+		})
 	case "dlna":
 		if err = update(func(st *store.State) { st.Media.DLNA.Enabled = false }); err == nil {
 			err = media.ApplyDLNA(false, media.DLNAConfig{})

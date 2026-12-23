@@ -40,6 +40,7 @@ import (
 	"strataos/internal/iscsi"
 	"strataos/internal/jobs"
 	"strataos/internal/lxc"
+	"strataos/internal/mediasrv"
 	"strataos/internal/network"
 	"strataos/internal/remote"
 	"strataos/internal/storage"
@@ -534,7 +535,7 @@ func (s *Server) systemRoutes() {
 			s.audit(r, "system", "Installing component stt (fast)")
 			return s.jobs.Start("install", "Install speech to text", userOf(r), s.sttInstallJob(*stt.FindModel("fast"))), nil
 		}
-		script := map[string]string{"zfs": "install-zfs.sh", "docker": "install-docker.sh", "nut": "install-nut.sh", "vms": "install-vms.sh", "lxc": "install-lxc.sh", "rclone": "install-rclone.sh", "ftp": "install-ftp.sh", "directory": "install-directory.sh", "antivirus": "install-antivirus.sh", "ha": "install-ha.sh", "vpn": "install-vpn.sh", "photos": "install-photos.sh", "tailscale": "install-tailscale.sh", "tunnel": "install-cloudflared.sh", "iscsi": "install-iscsi.sh", "dlna": "install-dlna.sh", "nvr": "install-surveillance.sh", "docpreview": "install-docpreview.sh", "ocr": "install-ocr.sh", "tv": "install-tv.sh", "kiosk": "install-kiosk.sh", "wifiap": "install-wifi-ap.sh", "dl": "install-dl.sh", "ytdlp": "install-ytdlp.sh", "kodi": "install-kodi.sh", "retroarch": "install-retroarch.sh", "android": "install-waydroid.sh", "photoml": "install-photoml.sh", "detect": "install-detect.sh", "ceph": "install-ceph.sh", "s3": "install-s3.sh"}[name]
+		script := map[string]string{"zfs": "install-zfs.sh", "docker": "install-docker.sh", "nut": "install-nut.sh", "vms": "install-vms.sh", "lxc": "install-lxc.sh", "rclone": "install-rclone.sh", "ftp": "install-ftp.sh", "directory": "install-directory.sh", "antivirus": "install-antivirus.sh", "ha": "install-ha.sh", "vpn": "install-vpn.sh", "photos": "install-photos.sh", "tailscale": "install-tailscale.sh", "tunnel": "install-cloudflared.sh", "iscsi": "install-iscsi.sh", "dlna": "install-dlna.sh", "nvr": "install-surveillance.sh", "docpreview": "install-docpreview.sh", "ocr": "install-ocr.sh", "tv": "install-tv.sh", "kiosk": "install-kiosk.sh", "wifiap": "install-wifi-ap.sh", "dl": "install-dl.sh", "ytdlp": "install-ytdlp.sh", "kodi": "install-kodi.sh", "retroarch": "install-retroarch.sh", "android": "install-waydroid.sh", "photoml": "install-photoml.sh", "detect": "install-detect.sh", "ceph": "install-ceph.sh", "s3": "install-s3.sh", "jellyfin": "install-jellyfin.sh", "plex": "install-plex.sh"}[name]
 		if script == "" {
 			return nil, badRequest("unknown component")
 		}
@@ -551,14 +552,19 @@ func (s *Server) systemRoutes() {
 		if c := components.Find(name); c != nil && c.Name != "" {
 			title = c.Name
 		}
-		return s.jobs.Start("install", "Install "+title, userOf(r), func(ctx context.Context, j *jobs.Job) error {
+		user := userOf(r)
+		return s.jobs.Start("install", "Install "+title, user, func(ctx context.Context, j *jobs.Job) error {
 			componentMu.Lock()
-			defer componentMu.Unlock()
 			_, err := sys.RunOpts(ctx, sys.Opts{Output: j, Timeout: time.Hour, Env: []string{"DEBIAN_FRONTEND=noninteractive", "APT_LISTCHANGES_FRONTEND=none"}}, "/bin/bash", scriptsDir+"/"+script)
+			componentMu.Unlock()
 			// New packages (vainfo, video drivers, ffmpeg): the GPU detection
 			// and the player's encoder are chosen again (caches.go).
 			events.Publish(events.Components, name)
-			return err
+			if err != nil {
+				return err
+			}
+			// A media server is then set up (folders, libraries, transcoding).
+			return s.mediaAfterComponentInstall(ctx, j, name, user)
 		}), nil
 	})
 
@@ -610,6 +616,8 @@ func componentsInstalled() map[string]bool {
 		"android":    sys.Has("waydroid"),
 		"stt":        stt.Installed(),
 		"ceph":       ceph.Installed(),
+		"jellyfin":   mediaNativeInstalled(mediasrv.Find("jellyfin")),
+		"plex":       mediaNativeInstalled(mediasrv.Find("plex")),
 	}
 }
 

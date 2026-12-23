@@ -106,7 +106,10 @@ func runWithVMs(ctx context.Context, t *store.BackupTask, p Progress) (string, e
 		if err := exportContainers(ctx, t, filepath.Dir(root), p); err != nil {
 			return err
 		}
-		return exportStacks(ctx, t, filepath.Dir(root), p)
+		if err := exportStacks(ctx, t, filepath.Dir(root), p); err != nil {
+			return err
+		}
+		return exportMediaServers(ctx, t, filepath.Dir(root), p)
 	}
 	sub := func() Progress {
 		return Progress{Log: p.Log, Set: func(v float64) { p.Set(share + (100-share)*v/100) }}
@@ -152,6 +155,9 @@ func runWithVMs(ctx context.Context, t *store.BackupTask, p Progress) (string, e
 	}
 	if len(t.Stacks) > 0 {
 		out = fmt.Sprintf("Backed up in %s: virtual machines %d, containers %d, Docker stacks %d", time.Since(start).Round(time.Second), len(t.VMs), len(t.Containers), len(t.Stacks))
+	}
+	if len(t.MediaServers) > 0 {
+		out = fmt.Sprintf("Backed up in %s: virtual machines %d, containers %d, Docker stacks %d, media servers %d", time.Since(start).Round(time.Second), len(t.VMs), len(t.Containers), len(t.Stacks), len(t.MediaServers))
 	}
 	if msg != "" {
 		out += "; " + msg

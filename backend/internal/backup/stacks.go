@@ -27,7 +27,9 @@ var StackStaging = func() string { return "" }
 
 func validateStacks(t *store.BackupTask) error {
 	if len(t.Stacks) == 0 {
-		t.StackMode = ""
+		if len(t.MediaServers) == 0 { // their stop mode too
+			t.StackMode = ""
+		}
 		return nil
 	}
 	if t.Kind == "zfs" || t.Kind == "sync" || t.DestType == "datastore" {
@@ -59,7 +61,7 @@ func validateStacks(t *store.BackupTask) error {
 
 // stackVolume is a volume to stage the backups of a task's stacks on.
 func stackVolume(t *store.BackupTask) string {
-	if len(t.Stacks) == 0 {
+	if len(t.Stacks) == 0 && len(t.MediaServers) == 0 {
 		return ""
 	}
 	return StackStaging()

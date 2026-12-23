@@ -511,6 +511,11 @@ type BackupTask struct {
 	// stack while its data is copied, "live" copies it running.
 	Stacks    []string `json:"stacks,omitempty"`
 	StackMode string   `json:"stackMode,omitempty"`
+	// MediaServers: media servers installed as packages (Jellyfin, Plex)
+	// backed up with the folders: their settings, accounts and libraries,
+	// in a "mediaservers" folder at the destination (backup/mediaservers.go);
+	// stopped during the copy unless StackMode is "live".
+	MediaServers []string `json:"mediaServers,omitempty"`
 
 	// Offsite: the destination is kept away from the NAS (a USB disk taken
 	// home, say); remote and cloud destinations are off-site anyway.
@@ -1009,6 +1014,9 @@ type State struct {
 	LoansApp LoansApp `json:"loansApp,omitzero"`
 	// UpkeepApp: settings of the Upkeep app (store/upkeepapp.go).
 	UpkeepApp UpkeepApp `json:"upkeepApp,omitzero"`
+	// MediaServers: Jellyfin and Plex as integrated by StrataOS, by id
+	// (store/mediaservers.go).
+	MediaServers map[string]*MediaServer `json:"mediaServers,omitempty"`
 
 	// DiskReplacements: guided disk replacements, newest last (store/diskreplace.go).
 	DiskReplacements []*DiskReplacement `json:"diskReplacements,omitempty"`

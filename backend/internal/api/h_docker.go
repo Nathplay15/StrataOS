@@ -480,7 +480,8 @@ func (s *Server) dockerRoutes() {
 			return nil, badErr(err)
 		}
 		s.audit(r, "apps", "Installing "+app.Name)
-		return s.jobs.Start("app", "Install "+app.Name, userOf(r), func(ctx context.Context, j *jobs.Job) error {
+		user := userOf(r)
+		return s.jobs.Start("app", "Install "+app.Name, user, func(ctx context.Context, j *jobs.Job) error {
 			for _, d := range dirs {
 				if err := os.MkdirAll(d, 0o755); err != nil {
 					return err
@@ -491,7 +492,12 @@ func (s *Server) dockerRoutes() {
 				return err
 			}
 			j.Logf("Deploying %s...", app.Name)
-			return docker.StackAction(ctx, req.Name, "up", j)
+			if err := docker.StackAction(ctx, req.Name, "up", j); err != nil {
+				return err
+			}
+			// Jellyfin, Plex: folders, libraries, transcoding (h_mediasrv.go).
+			s.mediaAfterAppInstall(ctx, j, app.ID, user)
+			return nil
 		}), nil
 	})
 }
