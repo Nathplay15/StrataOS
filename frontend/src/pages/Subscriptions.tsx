@@ -194,7 +194,7 @@ function SubModal({ sub, currency, simple, onClose }: { sub: Sub | null; currenc
                 </Select>
               </div>
             </Field>
-            <Field label={tr("Paid")}>
+            <Field label={tr("How often it is paid")}>
               <Select value={f.period} disabled={ro} onChange={(e) => set("period", e.target.value as Period)}>
                 {PERIODS.map((p) => <option key={p} value={p}>{PERIOD_LABELS[p]}</option>)}
               </Select>
