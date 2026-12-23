@@ -955,6 +955,8 @@ type State struct {
 	SSO SSO `json:"sso,omitzero"`
 	// Transcoding: store/mediapower.go.
 	Transcoding Transcoding `json:"transcoding,omitzero"`
+	// NewsApp: settings of the News app (store/newsapp.go).
+	NewsApp NewsApp `json:"newsApp,omitzero"`
 
 	// DiskReplacements: guided disk replacements, newest last (store/diskreplace.go).
 	DiskReplacements []*DiskReplacement `json:"diskReplacements,omitempty"`
