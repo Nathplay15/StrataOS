@@ -102,6 +102,10 @@ La sauvegarde ne peut pas être restaurée : personne, StrataOS compris, ne peut
 
 Pas par défaut. Paramètres → **Sauvegarde de la configuration** exporte les réglages, comptes, dossiers partagés, tâches et applications (pas vos fichiers), et peut en faire une copie chaque jour. Choisissez un dossier partagé qui est lui-même sauvegardé.
 
+### StrataOS peut-il me dire ce que coûtent nos abonnements ?
+
+Oui : **Abonnements** additionne par mois et par an les abonnements de la famille (streaming, téléphone, internet, assurances…), et vous prévient avant un renouvellement annuel ou la fin d'un engagement, pour résilier à temps. Il ne fait que suivre : rien n'est payé ni résilié depuis le NAS. Voir le guide, section 14.
+
 ## Mises à jour et retour en arrière
 
 ### Comment mettre à jour StrataOS ?

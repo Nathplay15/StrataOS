@@ -441,6 +441,17 @@ The first time someone signs in to an app, the NAS asks "Allow?" and shows what 
 
 **Limits**: one NAS address for everybody (an app sends every browser to the same address); no front- or back-channel logout to the apps (signing out of the NAS does not sign you out of an app that keeps its own session, like Grafana, until it asks the NAS again); the pages of the sign-in shown outside the interface (errors before the NAS page opens) are in English.
 
+### Subscriptions
+
+**Subscriptions** (in the menu, next to Photos) keeps the list of what the family pays for regularly: streaming, music, mobile phones, the internet box, insurance, energy, the gym… For each one: its name, a category, the price and how often it is paid (every week, month, three months, six months or year), and the next payment or renewal (the following ones are worked out by themselves). **Committed until** is the end of a minimum commitment, when there is one. **More details** adds how it is paid (a card, a bank account: never its number), the web page of the account (where to manage or cancel it) and notes.
+
+- **Totals**: the page adds up what the subscriptions still running cost **per month** and **per year** (a yearly insurance counts for a twelfth each month), by currency. Each card shows the price, its cost per month or per year, and the next renewal.
+- **Reminders**: before a renewal, StrataOS reminds you so you can cancel in time if you no longer use it: by default a month before for the yearly and half-yearly ones, a week before for the quarterly ones, and not for the monthly ones (too often); choose from three days to two months, or no reminder. You are also reminded a month before the end of a commitment, a good time to cancel or ask for a better price. Administrators get it in the notifications of the NAS; other users by email when they have an address and the NAS can send mail.
+- **Cancelled**: StrataOS only keeps track: nothing is paid or cancelled from the NAS. Once you have cancelled with the provider, switch on **I cancelled it** with its last day: it stops counting after that day and moves to **Ended**. Deleting a subscription only removes it from the list.
+- **Sharing**: each subscription is private. **Share** gives it to people or a group of the NAS, to see only or to change it. Only its owner deletes it or changes who sees it; nobody else, not even an administrator, sees a private subscription. **Mine** shows only yours and their total.
+- **Spreadsheet**: **Spreadsheet (CSV)** downloads the list with the cost per month and per year of each one.
+- **Administrators** can turn the app off with the settings button of the page (it leaves the menus, nothing is deleted). The subscriptions are kept in the data folder of the NAS; the configuration backup with secrets carries them, and an import adds the ones missing.
+
 ## 15. Virtual machines
 
 **Virtual machines** (KVM) are a one-click install. "Create a VM" offers four ways:

@@ -102,6 +102,10 @@ The backup can't be restored: nobody, StrataOS included, can decrypt it. Keep th
 
 Not by default. Settings → **Configuration backup** exports the settings, accounts, shared folders, tasks and apps (not your files), and can make a copy every day. Point it at a shared folder that is itself backed up.
 
+### Can StrataOS tell me what our subscriptions cost?
+
+Yes: **Subscriptions** adds up the streaming, phone, internet, insurance and other subscriptions of the family per month and per year, and reminds you before a yearly renewal or the end of a commitment so you can cancel in time. It only keeps track: nothing is paid or cancelled from the NAS. See the guide, section 14.
+
 ## Updates and rollback
 
 ### How do I update StrataOS?

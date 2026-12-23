@@ -441,6 +441,17 @@ La première fois que quelqu'un se connecte à une application, le NAS demande �
 
 **Limites** : une seule adresse du NAS pour tout le monde (une application envoie tous les navigateurs à la même adresse) ; pas de déconnexion des applications par le NAS (se déconnecter du NAS ne déconnecte pas d'une application qui garde sa propre session, comme Grafana, tant qu'elle ne redemande pas au NAS) ; les pages de connexion affichées hors de l'interface (erreurs avant l'ouverture de la page du NAS) sont en anglais.
 
+### Abonnements
+
+**Abonnements** (dans le menu, à côté de Photos) garde la liste de ce que la famille paie régulièrement : streaming, musique, forfaits mobiles, box internet, assurances, énergie, salle de sport… Pour chacun : son nom, une catégorie, le prix et la fréquence du paiement (toutes les semaines, tous les mois, tous les trois mois, tous les six mois ou tous les ans), et le prochain paiement ou renouvellement (les suivants sont calculés tout seuls). **Engagé jusqu'au** est la fin d'une durée d'engagement, s'il y en a une. **Plus de détails** ajoute le moyen de paiement (une carte, un compte bancaire : jamais son numéro), la page web du compte (où le gérer ou le résilier) et des notes.
+
+- **Totaux** : la page additionne ce que coûtent les abonnements en cours **par mois** et **par an** (une assurance annuelle compte pour un douzième chaque mois), par devise. Chaque carte montre le prix, son coût par mois ou par an, et le prochain renouvellement.
+- **Rappels** : avant un renouvellement, StrataOS vous prévient pour résilier à temps si vous ne l'utilisez plus : par défaut un mois avant pour les abonnements annuels et semestriels, une semaine avant pour les trimestriels, et pas pour les mensuels (trop fréquent) ; choisissez de trois jours à deux mois, ou pas de rappel. Vous êtes aussi prévenu un mois avant la fin d'un engagement, le bon moment pour résilier ou demander un meilleur prix. Les administrateurs le reçoivent dans les notifications du NAS ; les autres utilisateurs par e-mail s'ils ont une adresse et que le NAS peut envoyer des messages.
+- **Résiliation** : StrataOS ne fait que suivre : rien n'est payé ni résilié depuis le NAS. Une fois résilié auprès du fournisseur, activez **Je l'ai résilié** avec son dernier jour : il ne compte plus après ce jour et passe dans **Terminés**. Supprimer un abonnement le retire seulement de la liste.
+- **Partage** : chaque abonnement est privé. **Partager** le donne à des personnes ou à un groupe du NAS, pour le voir seulement ou pour le modifier. Seul son propriétaire le supprime ou change qui le voit ; personne d'autre, pas même un administrateur, ne voit un abonnement privé. **Les miens** n'affiche que les vôtres et leur total.
+- **Tableur** : **Tableur (CSV)** télécharge la liste avec le coût par mois et par an de chacun.
+- **Les administrateurs** peuvent désactiver l'application avec le bouton de réglages de la page (elle disparaît des menus, rien n'est supprimé). Les abonnements sont gardés dans le dossier de données du NAS ; la sauvegarde de la configuration avec secrets les emporte, et une importation ajoute ceux qui manquent.
+
 ## 15. Machines virtuelles
 
 Les **machines virtuelles** (KVM) s'installent en un clic. « Créer une VM » propose quatre façons :
