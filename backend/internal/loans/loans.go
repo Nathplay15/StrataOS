@@ -666,18 +666,37 @@ func (s *Store) Usage(user string) int64 {
 	return total
 }
 
+// carefulBefore orders two spellings of a name: the one written with more
+// capitals and accents ("Élise" rather than "elise") first, then by bytes.
+func carefulBefore(a, b string) bool {
+	score := func(x string) int {
+		n := 0
+		for _, r := range x {
+			if r > 127 || unicode.IsUpper(r) {
+				n++
+			}
+		}
+		return n
+	}
+	if sa, sb := score(a), score(b); sa != sb {
+		return sa > sb
+	}
+	return a < b
+}
+
 // People lists the names of the people w lent to or borrowed from, the
 // most frequent first (for the form's suggestions).
 func (s *Store) People(w Who) []string {
 	s.mu.RLock()
 	count := map[string]int{}
 	name := map[string]string{}
+	first := map[string]*Loan{} // the spelling of the oldest loan (map order is random)
 	for _, l := range s.m {
 		if l.CanRead(w) {
 			k := Fold(l.Person)
 			count[k]++
-			if _, ok := name[k]; !ok {
-				name[k] = l.Person
+			if f, ok := first[k]; !ok || l.Created.Before(f.Created) || (l.Created.Equal(f.Created) && carefulBefore(l.Person, f.Person)) {
+				first[k], name[k] = l, l.Person
 			}
 		}
 	}

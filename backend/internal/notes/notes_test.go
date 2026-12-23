@@ -69,7 +69,7 @@ func TestCreateListAndAccess(t *testing.T) {
 }
 
 func TestSharing(t *testing.T) {
-	s, _ := open(t)
+	s, now := open(t)
 	n, _ := s.Create(alice, Input{Title: ptr("Menu")}, nil)
 
 	// Read only with a group.
@@ -115,6 +115,9 @@ func TestSharing(t *testing.T) {
 	if _, err := s.Pin(carl, n.ID, true); err != nil {
 		t.Fatal(err)
 	}
+	// A minute later: with the same time the two notes would only be ordered
+	// by their random ids.
+	*now = now.Add(time.Minute)
 	other, _ := s.Create(alice, Input{Title: ptr("Autre")}, nil)
 	if l := s.List(alice); l[0].ID != other.ID {
 		t.Fatalf("alice did not pin: newest first, got %s", l[0].Title)
