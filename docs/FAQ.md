@@ -153,6 +153,10 @@ Yes: **Health record** keeps one record per person with vaccines, appointments, 
 
 Yes: **Subscriptions** adds up the streaming, phone, internet, insurance and other subscriptions of the family per month and per year, and reminds you before a yearly renewal or the end of a commitment so you can cancel in time. It only keeps track: nothing is paid or cancelled from the NAS. See the guide, section 14.
 
+### Is the family chat private? Is it encrypted?
+
+Only the people in a conversation can read it, administrators included. The messages are kept on the NAS, but they are **not end-to-end encrypted**: whoever manages the NAS's disks or system could read them. The messages (not the photos and files) are in the configuration backup made with the secrets, encrypted with its passphrase.
+
 ## Updates and rollback
 
 ### How do I update StrataOS?

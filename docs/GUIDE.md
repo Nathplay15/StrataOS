@@ -389,6 +389,20 @@ An administrator chooses the photo folders (Photos → Folders). The timeline sh
 - **Sharing**: a plant is private at first: nobody else sees it, administrators included. Its owner shares it with people or groups, to see it only, or to look after it too (they record waterings, add photos and change it, and they get the reminders). Only the owner shares or deletes a plant. A journal entry about a plant is read by everyone who sees the plant; another entry is private unless its author shares it.
 - An administrator can turn the app off and set the space of the photos per account and the largest photo (the settings button of the page): turned off, it leaves the users' menus and nothing is deleted. Everything is kept on the system disk of the NAS (`/var/lib/strata/garden`, readable by root only) and is part of the system backup; the plants and the journal (without their photos) are also in the configuration backup made with secrets.
 
+### Family chat
+
+**Chat** (in the menu, under Sharing, and on the desktop) lets the people of the house write to each other without an outside service: the messages, photos and files stay on the NAS.
+
+- **Conversations**: **Family** is there from the start and has everyone with an account on the NAS. **New conversation** writes to **one person**, or creates a **group** with a name (the buttons **Add the group…** add the members of a NAS group at once). The list shows the newest conversations first, with the number of unread messages.
+- **Write**: type, then **Enter** (or the send button; on a phone the send button, Enter makes a new line). Messages are plain text: web addresses become links, nothing else is formatted. A message is 4,000 characters at most.
+- **Photos and files**: the paper clip sends one or more files (pasting a picture or dragging files into the conversation works too). Photos and videos are shown in the conversation, other files are downloaded. The NAS checks what a file really is from its content, not from its name. 50 MB per file and 2 GB of files per account by default.
+- **Read and seen**: a conversation you open counts as read. Under your last message, **Seen** (or **Seen by…** in a group) tells who has read it.
+- **Live**: new messages appear at once while the page is open (the dot under the list is green). To be told when the page is closed, open a conversation's options and **Notifications on this device**: the browser (or the web app added to a phone's home screen) then shows new messages. **Turn notifications off** silences one conversation for you.
+- **Delete**: you can delete your own messages (for everyone; "Message deleted" stays in their place). The person who created a group renames it, changes its people and can delete it with its messages and files; anyone can leave a group. The Family conversation and the conversations with one person cannot be deleted.
+- **Privacy**: only the people in a conversation can read it, administrators included (they see the number of conversations and the space used, never their content). Messages are stored on the NAS as written: they are **not end-to-end encrypted**, so whoever manages the NAS's disks or system could read them. Sending too many messages too quickly is refused for a moment.
+- **Administrators** (gear button of the Chat page): turn the chat off (it leaves everyone's menus, the conversations are kept), the largest photo or file and the space for the files of each account.
+- **Backup**: conversations are kept on the system disk of the NAS (in its data folder). The **configuration backup** includes the messages, without the photos and files, when it is made with the secrets (encrypted with its passphrase); importing it adds the conversations that are missing and never overwrites one. Deleting an account deletes its conversations with one person; its messages in groups stay.
+
 ## 8. Media: TVs and speakers
 
 The **Media** page brings your videos, music and photos to the screens and speakers of your home.

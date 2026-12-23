@@ -47,6 +47,7 @@ func (s *Server) exportConfig(withSecrets bool, passphrase string) (*confbackup.
 		sec.Parcels = s.parcelsBackup()
 		sec.Garden = s.gardenBackup()
 		sec.Subscriptions = s.subsBackup()
+		sec.Chat = s.chatBackup()
 		sealed, err := confbackup.Seal(sec, passphrase)
 		if err != nil {
 			return nil, badErr(err)
@@ -269,6 +270,9 @@ func (s *Server) planImport(req importRequest, self string) (*importPlan, error)
 			p.sections = append(p.sections, sec)
 		}
 		if sec := s.subsPlan(p.secrets.Subscriptions, p.full); len(sec.Items) > 0 {
+			p.sections = append(p.sections, sec)
+		}
+		if sec := s.chatPlan(p.secrets.Chat, p.full); len(sec.Items) > 0 {
 			p.sections = append(p.sections, sec)
 		}
 	}

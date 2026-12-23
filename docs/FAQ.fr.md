@@ -153,6 +153,10 @@ Oui : **Carnet de santé** garde un carnet par personne avec les vaccins, rendez
 
 Oui : **Abonnements** additionne par mois et par an les abonnements de la famille (streaming, téléphone, internet, assurances…), et vous prévient avant un renouvellement annuel ou la fin d'un engagement, pour résilier à temps. Il ne fait que suivre : rien n'est payé ni résilié depuis le NAS. Voir le guide, section 14.
 
+### La messagerie familiale est-elle privée ? Est-elle chiffrée ?
+
+Seules les personnes d'une conversation peuvent la lire, administrateurs compris. Les messages sont gardés sur le NAS, mais ils ne sont **pas chiffrés de bout en bout** : qui gère les disques ou le système du NAS pourrait les lire. Les messages (pas les photos et fichiers) sont dans la sauvegarde de la configuration faite avec les secrets, chiffrés avec sa phrase de passe.
+
 ## Mises à jour et retour en arrière
 
 ### Comment mettre à jour StrataOS ?
