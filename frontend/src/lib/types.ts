@@ -22,6 +22,8 @@ export interface UIInfo {
   inUse: string[];
   /** An assistant provider is configured. */
   assistant: boolean;
+  /** Built-in apps turned off by an administrator (news…). */
+  appsOff?: string[];
 }
 
 /** The first-run wizard after the account: next step (2 storage, 3 folders, 4 services, 5 summary). */

@@ -57,6 +57,7 @@ const KEYWORDS: Record<string, string> = {
   photos: tr("pictures images albums gallery"),
   media: tr("video music movies streaming dlna tv hdmi jellyfin plex"),
   links: tr("share link public"),
+  news: tr("rss atom feed newspaper blog podcast articles"),
   myvpn: tr("wireguard phone"),
   storage: tr("disk volume pool raid"),
   volumes: tr("disk space btrfs ext4 snapshot"),
