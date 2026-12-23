@@ -102,6 +102,10 @@ func longLivedPath(method, p string) bool {
 		(strings.HasSuffix(p, "/download") || strings.HasSuffix(p, "/upload")) {
 		return true
 	}
+	// Live chat updates and chat photo/file uploads and downloads.
+	if p == "/api/chat/events" || (strings.HasPrefix(p, "/api/chat/conversations/") && strings.Contains(p, "/files")) {
+		return true
+	}
 	// Websocket and follow routes under a named object.
 	if strings.HasPrefix(p, "/api/docker/containers/") &&
 		(strings.HasSuffix(p, "/logs") || strings.HasSuffix(p, "/exec")) {

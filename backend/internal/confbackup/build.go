@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"strataos/internal/chat"
 	"strataos/internal/firewall"
 	"strataos/internal/guard"
 	"strataos/internal/network"
@@ -41,6 +42,10 @@ type Secrets struct {
 	// Network: wireless passphrases of the exported network configuration
 	// ("wifi:<iface>", "ap", "vnet:<id>:<peer>").
 	Network map[string]string `json:"network,omitempty"`
+	// Chat: the conversations of the family chat with their messages (not
+	// their photos and files). Private family data: only ever in the
+	// encrypted part.
+	Chat []chat.Backup `json:"chat,omitempty"`
 }
 
 // secretNameRe matches the Go field names that hold a secret in an exported

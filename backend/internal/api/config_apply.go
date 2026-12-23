@@ -119,6 +119,7 @@ func (s *Server) applyImport(ctx context.Context, j *jobs.Job, p *importPlan, se
 		"s3":           im.s3,
 		"photoSmart":   im.photoSmart,
 		"desktop":      im.desktop,
+		"chat":         im.chat,
 	}
 	for i, id := range confbackup.Sections {
 		if !slices.Contains(sections, id) || ctx.Err() != nil {
