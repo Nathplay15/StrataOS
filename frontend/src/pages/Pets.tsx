@@ -807,7 +807,8 @@ function SitterModal({ pet, onClose }: { pet: Pet; onClose: () => void }) {
 
 /** The sheet as the pet-sitter sees it, with printing. */
 function SheetPreview({ pet, onClose }: { pet: Pet; onClose: () => void }) {
-  const q = useQuery({ queryKey: ["pets", "sheet", pet.id], queryFn: () => api.get<Sheet>(`/api/pets/${pet.id}/sheet`) });
+  const id = pet.id;
+  const q = useQuery({ queryKey: ["pets", "sheet", id], queryFn: () => api.get<Sheet>(`/api/pets/${id}/sheet`) });
   const [printing, setPrinting] = useState(false);
   useEffect(() => {
     if (!printing) return;
