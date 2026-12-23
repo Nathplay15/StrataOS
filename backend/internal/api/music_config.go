@@ -27,6 +27,9 @@ func (s *Server) musicBackup() *music.Backup {
 // musicPlan lists the playlists and favourites of a file.
 func (s *Server) musicPlan(b *music.Backup, file *confbackup.Config) confbackup.Section {
 	sec := confbackup.Section{ID: "music", Items: []confbackup.Item{}}
+	if b == nil { // a file without music (older, or nothing to save)
+		return sec
+	}
 	_, l, err := s.musicData()
 	if err != nil {
 		return sec

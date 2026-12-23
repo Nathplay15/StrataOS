@@ -208,3 +208,12 @@ func TestMusicOffAndSettings(t *testing.T) {
 		t.Fatalf("follow %v", off)
 	}
 }
+
+// A configuration file without music (older, or none to save) is previewed
+// without a crash.
+func TestMusicPlanWithoutMusic(t *testing.T) {
+	s := newTestServer(t)
+	if sec := s.musicPlan(nil, nil); len(sec.Items) != 0 {
+		t.Fatalf("items: %v", sec.Items)
+	}
+}
