@@ -55,6 +55,7 @@ const KEYWORDS: Record<string, string> = {
   overview: tr("dashboard home status"),
   files: tr("explorer documents upload download folder"),
   photos: tr("pictures images albums gallery"),
+  parcels: tr("package delivery tracking shipment post colissimo chronopost"),
   media: tr("video music movies streaming dlna tv hdmi jellyfin plex"),
   links: tr("share link public"),
   myvpn: tr("wireguard phone"),

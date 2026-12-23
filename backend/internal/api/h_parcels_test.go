@@ -83,6 +83,9 @@ func TestParcelsAccess(t *testing.T) {
 	}
 	privID := out["id"].(string)
 
+	if code, out := alice.do("GET", "/api/parcels/people", nil); code != http.StatusOK || len(out["users"].([]any)) != 3 || len(out["groups"].([]any)) != 2 {
+		t.Fatalf("people: %d %v", code, out)
+	}
 	// bob reads the shared one only, without the sharing details; eve sees nothing.
 	if l := listParcels(t, bob); len(l) != 1 || l[0].(map[string]any)["id"] != id || l[0].(map[string]any)["share"] != nil {
 		t.Fatalf("bob list: %v", l)

@@ -429,6 +429,24 @@ func (s *Server) parcelsRoutes() {
 		return map[string]any{"number": n, "valid": true, "carriers": parcels.Detect(n)}, nil
 	})
 
+	// The accounts and groups a parcel can be shared with.
+	s.user("GET /api/parcels/people", func(r *http.Request) (any, error) {
+		if _, _, err := s.parcelsCtx(r); err != nil {
+			return nil, err
+		}
+		me := userOf(r)
+		users := []string{}
+		s.store.Read(func(st *store.State) {
+			for _, u := range st.Users {
+				if u.Username != me && !u.Disabled {
+					users = append(users, u.Username)
+				}
+			}
+		})
+		slices.Sort(users)
+		return map[string][]string{"users": users, "groups": nonNil(parcelsGroups())}, nil
+	})
+
 	s.user("POST /api/parcels", func(r *http.Request) (any, error) {
 		db, w, err := s.parcelsCtx(r)
 		if err != nil {
