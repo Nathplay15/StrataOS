@@ -305,16 +305,18 @@ From the comparison with Umbrel, TrueNAS, TerraMaster TOS, Synology DSM and Zima
 
 ## 0.20 — health, protection, TV, Docker and StrataOS apps
 
-- [ ] **Disk health assistant**: what a SMART warning means, what to do, replacement guided step by step.
-- [ ] **Protection**: 3-2-1 assistant, backup of the family computers, rescue USB key.
-- [ ] **TV**: profiles per person and automatic detection of the screen and remote.
-- [ ] **Energy and staged updates (canary)**: consumption, sleep schedules; some NAS get an update first.
-- [ ] **UX batch C** and the App Center: a badge for the kind of app (container, package, StrataOS app), a “StrataOS apps” row, proprietary apps marked.
-- [ ] **Docker and Compose in depth**: stacks, editing the compose file, logs, updates, networks and volumes, all in advanced mode.
-- [ ] **Jellyfin and Plex integrated**: libraries, accounts, hardware transcoding and backups set up at install; native install option from their official signed Debian repositories.
-- [ ] **StrataOS apps** (made in-house, off by default, enabled from the App Center): Agenda and contacts, Notes, Lists, Password vault, Family albums, My papers, Warranties, Recipes, Journal, Budget, TV dashboard, Flathub store on the TV, Emergency vault, Family health record, Home and car upkeep, Family chat, Meal planning, Loans, Family tree, Homework and school, Network parental control, Family music, Shared expenses, Parcel tracking, Plants and garden, Pets, Home library, Babysitter and guests, News reader, Subscriptions.
+Done in 0.20.0 (ticked); what was left out is under Later.
+
+- [x] **Disk health assistant**: what a SMART warning means, what to do, replacement guided step by step.
+- [x] **Protection**: 3-2-1 assistant, backup of the family computers, rescue USB key.
+- [x] **TV**: profiles per person, kids profiles with screen time, people and vehicles detection for the cameras. Automatic detection of the screen and remote: later.
+- [x] **Energy and staged updates (canary)**: consumption, sleep schedules; a release installs 7 days after it comes out (security fixes at once), an early group gets it first.
+- [x] **UX batch C** and the App Center: a badge for the kind of app (container, package, StrataOS app), a “StrataOS apps” row, proprietary apps marked.
+- [x] **Docker and Compose in depth**: stacks, editing the compose file, logs, updates, networks and volumes, all in advanced mode.
+- [x] **Jellyfin and Plex integrated**: libraries, accounts, hardware transcoding and backups set up at install; native install option from their official signed Debian repositories.
+- [x] **StrataOS apps** (made in-house, on by default, each can be turned off by an administrator): Agenda and contacts, Notes, Lists, Password vault, Family albums, My papers, Warranties, Recipes, Journal, Budget, TV dashboard, Flathub store on the TV, Emergency vault, Family health record, Home and car upkeep, Family chat, Meal planning, Loans, Family tree, Homework and school, Network parental control, Family music, Shared expenses, Parcel tracking, Plants and garden, Pets, Home library, Babysitter and guests, News reader, Subscriptions.
 
 ## Later
 
 - [ ] **Ceph across sites.** Erasure coding and replication between buildings.
-- [ ] **Staged rollout (canary).** Some NAS get a release first, the others once it has proven itself.
+- [ ] **Left out of 0.20.** Automatic detection of the TV screen and remote; a rescue stick that carries the system backup itself; Syncthing as a native package (no signing-key fingerprint published to check); restoring a media-server backup from the interface; voice messages, message search and Android notifications in Chat; a many-generation chart of the Family tree; a music player that keeps playing across pages.
