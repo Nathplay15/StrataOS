@@ -236,6 +236,10 @@ Yes. Settings → **Sign-in with an identity provider** adds an OpenID Connect p
 
 StrataOS has no telemetry. It contacts its update repository and the Debian mirrors, the Docker registries of the apps you install, and the services you configure (notifications, cloud storage, remote access, Let's Encrypt). Remote access looks up your public address with a public service, and your browser loads the App Center icons from a public CDN.
 
+### Can an administrator read my emergency vault?
+
+Not in the interface: the emergency vault has no administrator view, and it is encrypted on the NAS. An administrator can only turn the app off (the vaults are kept). Someone with full control of the NAS system (root) could, in theory, read the key that the NAS uses to open the vaults by itself at the end of a delay: choose administrators you trust, as for the rest of your files.
+
 ### I found a security issue.
 
 Please don't open a public issue: report it privately (see [Contributing and security](../SECURITY.md)).
