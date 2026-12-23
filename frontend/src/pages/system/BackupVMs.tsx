@@ -12,7 +12,7 @@ type CTList = { installed: boolean; containers: { name: string }[] };
 export function BackupVMPicker({ b, set }: { b: BackupTask; set: (k: Partial<BackupTask>) => void }) {
   const { data } = useQuery({ queryKey: ["vms"], queryFn: () => api.get<VMList>("/api/vms") });
   const cts = useQuery({ queryKey: ["lxc-list"], queryFn: () => api.get<CTList>("/api/lxc") });
-  const ctPicker = <><BackupContainerPicker b={b} set={set} list={cts.data?.installed ? cts.data.containers : []} /><BackupStackPicker b={b} set={set} /></>;
+  const ctPicker = <><BackupContainerPicker b={b} set={set} list={cts.data?.installed ? cts.data.containers : []} /><BackupStackPicker b={b} set={set} /><BackupMediaServerPicker b={b} set={set} /></>;
   if (!data?.installed || data.vms.length === 0) return ctPicker;
   const chosen = b.vms ?? [];
   return (
@@ -72,7 +72,7 @@ function BackupStackPicker({ b, set }: { b: BackupTask; set: (k: Partial<BackupT
           <Checkbox key={s.name} checked={chosen.includes(s.name)} onChange={(v) => set({ stacks: v ? [...chosen, s.name] : chosen.filter((x) => x !== s.name) })} label={<span className="text-[13px]">{s.name}</span>} />
         ))}
       </div>
-      {chosen.length > 0 && (
+      {(chosen.length > 0 || (b.mediaServers?.length ?? 0) > 0) && (
         <Field label={tr("Running stacks")} className="mt-3" hint={tr("The compose file, the .env, the named volumes and the app folders are copied into a \"stacks\" folder at the destination. Shared folders (your files, media) are backed up as shares, not with the stack.")}>
           <Select value={b.stackMode ?? ""} onChange={(e) => set({ stackMode: e.target.value as BackupTask["stackMode"] })}>
             <option value="">{tr("Stop the stack during the copy (safest for databases)")}</option>
@@ -80,6 +80,27 @@ function BackupStackPicker({ b, set }: { b: BackupTask; set: (k: Partial<BackupT
           </Select>
         </Field>
       )}
+    </div>
+  );
+}
+
+// Media servers installed as packages (Jellyfin, Plex): their settings,
+// accounts and libraries, in a "mediaservers" folder at the destination (the
+// media themselves are shared folders). In a container, they go with their stack.
+function BackupMediaServerPicker({ b, set }: { b: BackupTask; set: (k: Partial<BackupTask>) => void }) {
+  const { data } = useQuery({ queryKey: ["mediaservers"], queryFn: () => api.get<{ id: string; name: string; mode: string }[]>("/api/mediaservers") });
+  const list = (data ?? []).filter((m) => m.mode === "native" || b.mediaServers?.includes(m.id));
+  if (list.length === 0 || b.destType === "datastore") return null;
+  const chosen = b.mediaServers ?? [];
+  return (
+    <div>
+      <div className="mb-2 text-[12.5px] font-medium text-muted">{tr("Media servers")}</div>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {list.map((m) => (
+          <Checkbox key={m.id} checked={chosen.includes(m.id)} onChange={(v) => set({ mediaServers: v ? [...chosen, m.id] : chosen.filter((x) => x !== m.id) })} label={<span className="text-[13px]">{m.name}</span>} />
+        ))}
+      </div>
+      {chosen.length > 0 && <div className="text-muted mt-2 text-[12px]">{tr("Their settings, accounts and libraries are copied into a \"mediaservers\" folder at the destination, the server stopped for a moment. Your films and music are backed up with their shared folders.")}</div>}
     </div>
   );
 }

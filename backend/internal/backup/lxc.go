@@ -66,6 +66,9 @@ func stagedFolders(t *store.BackupTask, root string) []string {
 	if len(t.Stacks) > 0 {
 		out = append(out, filepath.Join(filepath.Dir(root), "stacks"))
 	}
+	if len(t.MediaServers) > 0 {
+		out = append(out, filepath.Join(filepath.Dir(root), "mediaservers"))
+	}
 	return out
 }
 

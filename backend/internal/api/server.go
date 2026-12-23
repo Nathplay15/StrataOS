@@ -611,6 +611,7 @@ func (s *Server) routes() {
 	s.notesRoutes()
 	s.supportRoutes()
 	s.mediaRoutes()
+	s.mediaServerRoutes()
 	s.dlRoutes()
 	s.cinemaRoutes()
 	s.nvrRoutes()

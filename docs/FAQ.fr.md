@@ -213,6 +213,10 @@ En mode simple, le menu a six rubriques. Stockage, Réseau, Sécurité, Mises à
 
 Chaque carte dit d'où vient l'app : **Intégrée à StrataOS** (une partie du NAS), **Paquet** (un paquet Debian sur le système) ou **Docker** (un conteneur). Ses détails (clic sur son nom) expliquent ce que cela change pour les mises à jour et l'isolation, et donnent sa licence ; les apps à code fermé comme Plex et Emby portent un badge **Propriétaire**.
 
+### Faut-il installer Jellyfin ou Plex en paquet ou en application ?
+
+Suivez le conseil de la page (Centre d'applications → Apps StrataOS → Jellyfin ou Plex) : elle choisit le paquet du dépôt signé de l'éditeur partout où il en existe un pour votre NAS, car il demande moins de mémoire et utilise directement la carte graphique, et l'application (conteneur) sinon. Dans les deux cas StrataOS ne lui donne que vos dossiers de médias, en lecture seule, crée les bibliothèques et active le transcodage matériel. Une application installée avant peut **Passer au paquet** plus tard, en gardant bibliothèques, comptes et visionnages. Plex est propriétaire et demande un compte Plex (gratuit).
+
 ### Puis-je mettre les disques de mon ancien NAS dans celui-ci ?
 
 Pas pour les lire tels quels : chaque marque organise ses disques à sa façon. Copiez par le réseau (Migration, ci-dessus) ou via un disque USB, puis réutilisez les anciens disques ici une fois la copie vérifiée — ils seront effacés quand vous créerez un stockage dessus.

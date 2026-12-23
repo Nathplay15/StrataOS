@@ -213,6 +213,10 @@ In simple mode the menu has six places. Storage, Network, Security, Updates and 
 
 Each card says where the app comes from: **Built into StrataOS** (part of the NAS), **Package** (a Debian package on the system) or **Docker** (a container). Its details (click its name) explain what that means for updates and isolation, and give its license; closed-source apps such as Plex and Emby carry a **Proprietary** badge.
 
+### Should I install Jellyfin or Plex as a package or as an app?
+
+Follow the page's advice (App Center → StrataOS apps → Jellyfin or Plex): it picks the package from the maker's own signed repository wherever there is one for your NAS, since it needs less memory and uses the graphics card directly, and the app (container) otherwise. Either way StrataOS gives it only your media folders, read-only, makes the libraries and turns hardware transcoding on. An app installed earlier can **Move to the package** later, keeping libraries, accounts and what was watched. Plex is proprietary and needs a (free) Plex account.
+
 ### Can I put the disks of my old NAS into this one?
 
 Not to read them as they are: each brand lays its disks out its own way. Copy over the network (Migration, above) or through a USB disk, then reuse the old disks here once the copy is checked — they will be erased when you create storage on them.

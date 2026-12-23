@@ -56,7 +56,7 @@ func composeArgs(name, file string, m StackMeta) []string {
 	dir := filepath.Join(StacksDir, name)
 	pdir := projectDir(name, m)
 	full := []string{"-p", name, "--project-directory", pdir, "-f", file}
-	for _, o := range []string{OverrideFile, GPUOverrideFile} {
+	for _, o := range []string{OverrideFile, GPUOverrideFile, MediaOverrideFile} {
 		if _, err := os.Stat(filepath.Join(dir, o)); err == nil {
 			full = append(full, "-f", filepath.Join(dir, o))
 		}
@@ -78,6 +78,15 @@ const OverrideFile = "compose.strata.yaml"
 
 // GPUOverrideFile gives a stack the graphics card (Hardware page).
 const GPUOverrideFile = "compose.gpu.yaml"
+
+// MediaOverrideFile gives a media server (Jellyfin, Plex) the shared
+// folders chosen on its page (internal/mediasrv).
+const MediaOverrideFile = "compose.media.yaml"
+
+// WriteMediaOverride writes (content "" removes) the shared folders override.
+func WriteMediaOverride(stack, content string) error {
+	return writeOverride(stack, MediaOverrideFile, content)
+}
 
 // WriteOverride writes (content "" removes) the override file of a stack;
 // it may hold secrets, so only root reads it.

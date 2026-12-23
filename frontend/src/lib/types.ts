@@ -774,6 +774,8 @@ export interface BackupTask {
   /** Docker compose stacks backed up with the folders; stackMode "live" copies them running. */
   stacks?: string[];
   stackMode?: "" | "live";
+  /** Media servers installed as packages (Jellyfin, Plex) backed up with the folders; stopped during the copy unless stackMode is "live". */
+  mediaServers?: string[];
   // The destination is kept away from the NAS (USB disk taken home).
   offsite?: boolean;
   restoreTest?: { time: string; status: "success" | "failed"; files: number; verified: number; bytes: number; message: string };

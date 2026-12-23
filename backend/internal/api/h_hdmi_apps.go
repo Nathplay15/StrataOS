@@ -68,7 +68,8 @@ func localPort(installed map[string]string, a *tvapps.App) int {
 	}
 	st, ok := installed[a.Store]
 	if !ok {
-		return 0
+		// Installed from its package (Jellyfin, Plex: h_mediasrv.go).
+		return mediaNativePort(a.Store)
 	}
 	p, err := strconv.Atoi(docker.AppWebPort(st))
 	if err != nil || p < 1 {
