@@ -177,6 +177,10 @@ Dossiers partagés → **Ouvrir sur mon ordinateur** (aussi dans Fichiers et sur
 
 Dans la corbeille de son dossier partagé : **Corbeille** dans Fichiers, depuis n'importe quel dossier de ce partage. Il y reste jusqu'à ce qu'il soit restauré ou supprimé depuis la corbeille. Seul un dossier sans corbeille supprime pour de bon, et il demande d'abord.
 
+### StrataOS peut-il me rappeler d'arroser les plantes ?
+
+Oui : ouvrez **Plantes et jardin**, ajoutez vos plantes avec une photo et la fréquence d'arrosage. Le jour venu, une notification le matin liste les plantes à arroser, à nourrir ou à rempoter, sur les téléphones et navigateurs où les notifications sont activées ; partagez une plante avec la famille pour qu'elle s'en occupe aussi. L'onglet *Potager* dit quoi semer, planter et récolter chaque mois. Voir le guide, « Plantes et jardin ».
+
 ## Applications Docker
 
 ### Faut-il connaître Docker ?

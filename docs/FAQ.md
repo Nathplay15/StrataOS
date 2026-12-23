@@ -177,6 +177,10 @@ Shared folders → **Open on my computer** (also in Files and on the home page):
 
 In the recycle bin of its shared folder: **Recycle bin** in Files, from any folder of that share. It stays there until it is restored or deleted from the bin. Only a folder without a recycle bin deletes for good, and it asks first.
 
+### Can StrataOS remind me to water the plants?
+
+Yes: open **Plants and garden**, add your plants with a photo and how often to water them. On the day, a notification in the morning lists the plants to water, feed or repot, on the phones and browsers where notifications are on; share a plant with the family so they can look after it too. The *Vegetable garden* tab says what to sow, plant and harvest each month. See the guide, "Plants and garden".
+
 ## Docker apps
 
 ### Do I need to know Docker?
