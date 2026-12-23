@@ -19,6 +19,7 @@ import (
 	"strataos/internal/network"
 	"strataos/internal/notes"
 	"strataos/internal/recipes"
+	"strataos/internal/school"
 	"strataos/internal/store"
 	"strataos/internal/upkeep"
 	"strataos/internal/ups"
@@ -75,6 +76,10 @@ type Secrets struct {
 	// history, tasks and mileage; not the invoice files). Private family
 	// data: only ever in the encrypted part.
 	Upkeep []upkeep.Asset `json:"upkeep,omitempty"`
+	// School: the children's profiles of the School app (timetable,
+	// homework, school events, sharing). Private family data: only ever in
+	// the encrypted part.
+	School []school.Child `json:"school,omitempty"`
 }
 
 // secretNameRe matches the Go field names that hold a secret in an exported
