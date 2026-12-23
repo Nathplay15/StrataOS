@@ -54,7 +54,13 @@ check "frozen share read-only over NFS" "$(vm "sudo exportfs -v | grep -A1 /srv/
 check "share released" "$(c POST /api/ransomware/unfreeze -d '{"share":"Photos"}')" '"ok":true'
 for _ in $(seq 1 30); do vm "sudo grep -q 'StrataOS trap file' '/srv/strata/main/Photos/!0000 - DO NOT MODIFY (StrataOS).docx'" && break; sleep 1; done
 check "trap put back, modified one kept aside" "$(vm "sudo ls /srv/strata/main/Photos | grep -c 'DO NOT MODIFY'")" "3"
-check "writes back after release" "$(vm "smbclient //localhost/Photos -U '$USER_NAME%$USER_PASS' -c 'put /tmp/t.txt x.txt' 2>&1")" "putting file"
+# Samba applies the release on its reload: a few seconds of grace.
+for _ in $(seq 1 10); do
+  WB=$(vm "smbclient //localhost/Photos -U '$USER_NAME%$USER_PASS' -c 'put /tmp/t.txt x.txt' 2>&1")
+  case "$WB" in *"putting file"*) break ;; esac
+  sleep 1
+done
+check "writes back after release" "$WB" "putting file"
 # NFS squashes root: the "attack" runs as a regular user of the client.
 vm "sudo mkdir -p /mnt/nfs && sudo mount -t nfs -o vers=4 10.0.2.15:/srv/strata/main/Photos /mnt/nfs && sudo -u $USER_NAME sh -c 'mkdir -p /mnt/nfs/nfsatk && for i in \$(seq 1 30); do echo x > /mnt/nfs/nfsatk/f\$i.txt; mv /mnt/nfs/nfsatk/f\$i.txt /mnt/nfs/nfsatk/f\$i.txt.locked; done'; sudo umount -l /mnt/nfs"
 for _ in $(seq 1 15); do c GET /api/ransomware | grep -q '"nfsPaused":true' && break; sleep 1; done
@@ -65,4 +71,6 @@ for _ in $(seq 1 30); do [ "$(vm "sudo ls /srv/strata/main/Photos | grep -c 'DO 
 check "traps removed when turned off" "$(vm "sudo ls /srv/strata/main/Photos | grep -c 'DO NOT MODIFY (StrataOS).docx$'")" "0"
 vm "sudo rm -rf /srv/strata/main/Photos/nfsatk /srv/strata/main/Photos/x.txt /srv/strata/main/Photos/*modifie-*"
 c PUT /api/ransomware -d '{"enabled":false,"threshold":150,"block":true}' >/dev/null
+# Never leave the test account blocked for the next sections.
+c POST /api/ransomware/unblock -d "{\"user\":\"$USER_NAME\"}" >/dev/null
 vm "sudo rm -rf /srv/strata/main/Photos/attack"
