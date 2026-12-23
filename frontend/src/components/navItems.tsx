@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import {
-  Activity, AppWindow, BatteryCharging, Bot, CalendarClock, DatabaseBackup, Boxes, Container, Cpu, Database, FileText, FolderOpen, HardDrive, HardDriveUpload, Layers, LayoutDashboard, Network, Package, RefreshCcw, ScrollText, Server, Settings, Share2, ShieldCheck, SquareTerminal, Users, Monitor, CloudCog, FolderInput, FolderTree, BookUser, ServerCog, Waypoints, Images, Link2, Leaf, ShieldBan, LifeBuoy, PieChart, Copy, Fan, Clapperboard, Cctv, Smartphone, Film, Workflow, TrendingUp, KeySquare, Download, Heart, KeyRound, CalendarDays, NotebookPen, ListChecks, ChefHat, Wallet, ReceiptText, BookHeart, FileStack, HandHelping, Wrench, PiggyBank,
+  Activity, AppWindow, BatteryCharging, Bot, CalendarClock, DatabaseBackup, Boxes, Container, Cpu, Database, FileText, FolderOpen, HardDrive, HardDriveUpload, Layers, LayoutDashboard, Network, Package, RefreshCcw, ScrollText, Server, Settings, Share2, ShieldCheck, SquareTerminal, Users, Monitor, CloudCog, FolderInput, FolderTree, BookUser, ServerCog, Waypoints, Images, Link2, Leaf, ShieldBan, LifeBuoy, PieChart, Copy, Fan, Clapperboard, Cctv, Smartphone, Film, Workflow, TrendingUp, KeySquare, Download, Heart, KeyRound, CalendarDays, NotebookPen, ListChecks, ChefHat, Wallet, ReceiptText, BookHeart, FileStack, HandHelping, Wrench, PiggyBank, MonitorSmartphone,
 } from "lucide-react";
 import { tr } from "../lib/i18n";
 import type { Leveled } from "../lib/uilevel";
@@ -39,6 +39,7 @@ export const nav: { title: string; items: NavItem[] }[] = [
       { to: "/albums", label: tr("Family albums"), icon: <Heart size={17} /> },
       { to: "/media", label: tr("Media"), icon: <Clapperboard size={17} /> },
       { to: "/agenda", label: tr("Agenda"), icon: <CalendarDays size={17} /> },
+      { to: "/family-dashboard", label: tr("Family dashboard"), icon: <MonitorSmartphone size={17} />, app: "dashboard" },
       { to: "/notes", label: tr("Notes"), icon: <NotebookPen size={17} />, app: "notes" },
       { to: "/recipes", label: tr("Recipes"), icon: <ChefHat size={17} />, app: "recipes" },
       { to: "/lists", label: tr("Lists"), icon: <ListChecks size={17} />, app: "lists" },

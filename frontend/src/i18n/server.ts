@@ -5313,4 +5313,15 @@ export const serverTexts: [string, string][] = [
   ["trop de dépenses dans cette cagnotte ({0} au maximum)", "too many expenses in this group ({0} at most)"],
   ["cette cagnotte est clôturée : rouvrez-la d'abord", "this group is closed: reopen it first"],
   ["cagnotte non valide", "invalid group"],
+  // Family dashboard (0.19.1, api/h_dashboard.go)
+  ["un écran mural ne montre que le tableau de bord familial", "a wall screen only shows the family dashboard"],
+  ["partie du tableau de bord inconnue", "unknown part of the dashboard"],
+  ["Réglages du tableau de bord familial enregistrés", "Family dashboard settings saved"],
+  ["non autorisé depuis cet écran", "not allowed from this screen"],
+  ["donnez un nom à l'écran", "give the screen a name"],
+  ["trop d'écrans muraux : retirez-en un d'abord", "too many wall screens: remove one first"],
+  ["Lien d'écran mural créé : {0}", "Wall screen link created: {0}"],
+  ["écran introuvable", "screen not found"],
+  ["Lien d'écran mural retiré : {0}", "Wall screen link revoked: {0}"],
+  ["le tableau de bord familial est désactivé par un administrateur", "the family dashboard is turned off by an administrator"],
 ];

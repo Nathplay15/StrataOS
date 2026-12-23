@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Clapperboard, Hourglass, Images, LayoutGrid, ListMusic, Music2, TriangleAlert, Users, Volume2, VolumeX } from "lucide-react";
+import { Clapperboard, Hourglass, Images, LayoutGrid, ListMusic, MonitorSmartphone, Music2, TriangleAlert, Users, Volume2, VolumeX } from "lucide-react";
 import { api, setBearerToken, wsURL } from "../lib/api";
 import { cx } from "../lib/format";
 import { locale, tr } from "../lib/i18n";
@@ -12,6 +12,7 @@ import { TvPhotos } from "./tv/TvPhotos";
 import { TvFamilyAlbums } from "./tv/TvFamilyAlbums";
 import { TvLists } from "./tv/TvLists";
 import { TvJournal } from "./tv/TvJournal";
+import { TvDashboard, useDashboard } from "./tv/TvDashboard";
 import { TvScreensaver, type SaverInfo } from "./tv/TvScreensaver";
 import { AppTile, appNotes, drmNote, TvStore, type TvApp, type TvAppsInfo, type TvCheckResult } from "./tv/TvApps";
 import { minutesText, TimeUp, TvAlertCard, TvAvatar, WhoIsWatching, type TvAlert, type TvProfiles } from "./tv/TvProfiles";
@@ -45,7 +46,7 @@ export default function HdmiPage() {
   return <MusicPlayerProvider><TvMenu token={token} /></MusicPlayerProvider>;
 }
 
-type Section = "home" | "cinema" | "photos" | "music" | "store" | "profiles";
+type Section = "home" | "cinema" | "photos" | "music" | "store" | "profiles" | "dashboard";
 type Report = { state: string; now: { kind: string; title: string; artist?: string; album?: string; at: number; duration: number; paused: boolean } | null };
 
 const IDLE_MS = 5 * 60 * 1000;
@@ -261,6 +262,8 @@ function TvMenu({ token }: { token: string }) {
   }, []);
   useEffect(() => { if (!vol.shown) return; const t = setTimeout(() => setVol((v) => ({ ...v, shown: 0 })), 2500); return () => clearTimeout(t); }, [vol.shown]);
 
+  // Keyed by the profile: a kids profile gets its smaller dashboard at once.
+  const dash = useDashboard("tv:" + (profiles.data?.active ?? ""));
   const goHome = useCallback(() => { setSection("home"); setNowOpen(false); setCast(null); setOpening(null); }, []);
   const prof = profiles.data;
   const active = prof?.profiles.find((p) => p.id === prof.active) ?? null;
@@ -285,6 +288,8 @@ function TvMenu({ token }: { token: string }) {
     { id: "photos", label: tr("Photos"), icon: <Images size={48} /> },
     { id: "music", label: tr("Music"), icon: <Music2 size={48} /> },
   ];
+  // The family dashboard (pages/tv/TvDashboard.tsx), when it is on.
+  if (dash.data) tiles.push({ id: "dashboard", label: tr("Family dashboard"), icon: <MonitorSmartphone size={48} /> });
   if (player.queue.length) tiles.push({ id: "now", label: tr("Now playing"), icon: <ListMusic size={48} /> });
   if (prof?.profiles.length) tiles.push({ id: "profiles", label: tr("Change profile"), icon: <Users size={48} /> });
   // A kids profile has no store: its apps are chosen by an adult.
@@ -315,7 +320,9 @@ function TvMenu({ token }: { token: string }) {
 
   return (
     <div className="fixed inset-0 overflow-auto bg-neutral-950 text-white">
-      {section === "cinema" ? (
+      {section === "dashboard" ? (
+        <TvDashboard profile={profiles.data?.active ?? ""} active={!nowOpen && !idle && !askProfile && !timeUp} onExit={goHome} onSlideshow={setSlideshow} />
+      ) : section === "cinema" ? (
         <div style={{ zoom: 1.6 }}>
           <div className="mx-auto max-w-[1700px] p-6"><CinemaTab admin={false} tv /></div>
         </div>

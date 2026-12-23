@@ -1,4 +1,4 @@
-import { Bot, PiggyBank, Wrench, HandHelping, FileStack, BookHeart, ReceiptText, Wallet, ChefHat, CalendarDays, ListChecks, NotebookPen, Cctv, Clapperboard, Download, FileText, Gamepad2, Heart, Images, KeyRound, Mic, Monitor, ScanText, ShieldCheck, Smartphone, Tv, type LucideIcon } from "lucide-react";
+import { Bot, MonitorSmartphone, PiggyBank, Wrench, HandHelping, FileStack, BookHeart, ReceiptText, Wallet, ChefHat, CalendarDays, ListChecks, NotebookPen, Cctv, Clapperboard, Download, FileText, Gamepad2, Heart, Images, KeyRound, Mic, Monitor, ScanText, ShieldCheck, Smartphone, Tv, type LucideIcon } from "lucide-react";
 import { tr } from "./i18n";
 import type { Leveled } from "./uilevel";
 
@@ -42,6 +42,7 @@ export const STRATA_APPS: StrataApp[] = [
   { id: "media", name: tr("Media"), description: tr("Films, series and music from your shared folders, played in the browser, on the TV or on a phone."), kind: "builtin", icon: Clapperboard, colors: ["#fb7185", "#9333ea"], open: "/media" },
   { id: "downloads", name: tr("Downloads"), description: tr("Downloads files, torrents and videos straight to the NAS."), kind: "builtin", icon: Download, colors: ["#60a5fa", "#2563eb"], open: "/downloads" },
   { id: "agenda", name: tr("Agenda"), description: tr("Your calendars and contacts, kept on the NAS and on your phones."), kind: "builtin", icon: CalendarDays, colors: ["#f97316", "#ea580c"], open: "/agenda" },
+  { id: "dashboard", name: tr("Family dashboard"), description: tr("One screen for the TV and a tablet on the wall: today's agenda, the weather, the shopping list, the family photos."), kind: "builtin", icon: MonitorSmartphone, colors: ["#38bdf8", "#6366f1"], open: "/family-dashboard", toggle: { url: "/api/dashboard/settings", field: "off", off: true } },
   { id: "notes", name: tr("Notes"), description: tr("Family notes with checklists, images and sharing."), kind: "builtin", icon: NotebookPen, colors: ["#facc15", "#ca8a04"], open: "/notes", toggle: { url: "/api/notes/settings", field: "off", off: true } },
   { id: "lists", name: tr("Lists"), description: tr("Shopping lists and household tasks, shared with the family."), kind: "builtin", icon: ListChecks, colors: ["#34d399", "#0d9488"], open: "/lists", toggle: { url: "/api/lists/settings", field: "enabled" } },
   { id: "recipes", name: tr("Recipes"), description: tr("Family recipes with photos, servings to scale, cooking mode and the shopping list."), kind: "builtin", icon: ChefHat, colors: ["#fb923c", "#c2410c"], open: "/recipes", toggle: { url: "/api/recipes/settings", field: "off", off: true } },
