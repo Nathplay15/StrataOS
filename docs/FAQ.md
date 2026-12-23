@@ -125,6 +125,10 @@ The notes of the Notes app are in the **configuration backup** when it includes 
 
 The budgets of the Budget app are in the **configuration backup** when it includes the secrets (encrypted with its passphrase). StrataOS never connects to a bank and stores no bank password: you download the statements from your bank's website and import the files (CSV, OFX or QIF).
 
+### Can StrataOS remind me when a warranty ends, and help with the insurance?
+
+Yes: **Warranties and invoices** keeps your things with their invoice, serial number and end of warranty, reminds you a month before a warranty ends, and exports a PDF with photos and values for the insurance. See the guide, section 14.
+
 ## Updates and rollback
 
 ### How do I update StrataOS?

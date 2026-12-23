@@ -54,6 +54,7 @@ const sectionNames: Record<string, string> = {
   notes: tr("Notes (added when missing)"),
   recipes: tr("Recipes (added when missing)"),
   budget: tr("Household budgets (added when missing)"),
+  warranty: tr("Home inventory (added when missing)"),
   ha: tr("High availability (reported only)"),
   directory: tr("Directory (reported only)"),
 };

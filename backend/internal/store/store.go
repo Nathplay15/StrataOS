@@ -999,6 +999,8 @@ type State struct {
 	RecipesApp RecipesApp `json:"recipesApp,omitzero"`
 	// BudgetApp: settings of the Budget app (store/budgetapp.go).
 	BudgetApp BudgetApp `json:"budgetApp,omitzero"`
+	// WarrantyApp: settings of the Warranties and invoices app (store/warrantyapp.go).
+	WarrantyApp WarrantyApp `json:"warrantyApp,omitzero"`
 
 	// DiskReplacements: guided disk replacements, newest last (store/diskreplace.go).
 	DiskReplacements []*DiskReplacement `json:"diskReplacements,omitempty"`

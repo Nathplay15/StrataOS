@@ -18,5 +18,8 @@ func appsOff(st *store.State) []string {
 	if budgetAppOff(st) {
 		out = append(out, "budget")
 	}
+	if st.WarrantyApp.Off {
+		out = append(out, "warranty")
+	}
 	return out
 }

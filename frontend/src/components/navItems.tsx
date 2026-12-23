@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import {
-  Activity, AppWindow, BatteryCharging, Bot, CalendarClock, DatabaseBackup, Boxes, Container, Cpu, Database, FileText, FolderOpen, HardDrive, HardDriveUpload, Layers, LayoutDashboard, Network, Package, RefreshCcw, ScrollText, Server, Settings, Share2, ShieldCheck, SquareTerminal, Users, Monitor, CloudCog, FolderInput, FolderTree, BookUser, ServerCog, Waypoints, Images, Link2, Leaf, ShieldBan, LifeBuoy, PieChart, Copy, Fan, Clapperboard, Cctv, Smartphone, Film, Workflow, TrendingUp, KeySquare, Download, Heart, KeyRound, CalendarDays, NotebookPen, ListChecks, ChefHat, Wallet,
+  Activity, AppWindow, BatteryCharging, Bot, CalendarClock, DatabaseBackup, Boxes, Container, Cpu, Database, FileText, FolderOpen, HardDrive, HardDriveUpload, Layers, LayoutDashboard, Network, Package, RefreshCcw, ScrollText, Server, Settings, Share2, ShieldCheck, SquareTerminal, Users, Monitor, CloudCog, FolderInput, FolderTree, BookUser, ServerCog, Waypoints, Images, Link2, Leaf, ShieldBan, LifeBuoy, PieChart, Copy, Fan, Clapperboard, Cctv, Smartphone, Film, Workflow, TrendingUp, KeySquare, Download, Heart, KeyRound, CalendarDays, NotebookPen, ListChecks, ChefHat, Wallet, ReceiptText,
 } from "lucide-react";
 import { tr } from "../lib/i18n";
 import type { Leveled } from "../lib/uilevel";
@@ -42,6 +42,7 @@ export const nav: { title: string; items: NavItem[] }[] = [
       { to: "/notes", label: tr("Notes"), icon: <NotebookPen size={17} />, app: "notes" },
       { to: "/recipes", label: tr("Recipes"), icon: <ChefHat size={17} />, app: "recipes" },
       { to: "/lists", label: tr("Lists"), icon: <ListChecks size={17} />, app: "lists" },
+      { to: "/warranty", label: tr("Warranties and invoices"), icon: <ReceiptText size={17} />, app: "warranty" },
       { to: "/budget", label: tr("Budget"), icon: <Wallet size={17} />, app: "budget" },
       { to: "/links", label: tr("Shared links"), icon: <Link2 size={17} /> },
       { to: "/downloads", label: tr("Downloads"), icon: <Download size={17} /> },

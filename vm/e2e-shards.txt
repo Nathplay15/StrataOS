@@ -128,6 +128,7 @@
 99x-0191-lists.sh                 3
 99x-0191-recipes.sh              15
 99x-0191-budget.sh               10
+99x-0191-warranty.sh              3
 z1-restore-points.sh            119
 z2-reboot.sh                     40  with:019-encrypted-shares.sh  # encrypted share Coffre of 019
 z3-missing-disks.sh             189

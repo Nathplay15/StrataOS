@@ -585,6 +585,16 @@ La première fois que quelqu'un se connecte à une application, le NAS demande �
 
 Les recettes et les photos sont gardées dans le dossier de données du NAS, avec un espace limité par compte (1 Go par défaut). Elles sont enregistrées dans la sauvegarde de la configuration quand elle inclut les secrets (chiffrés), sans leurs photos. Un administrateur peut désactiver l'application (Recettes → réglages) : elle disparaît alors des menus de tous et les recettes sont conservées.
 
+### Garanties et factures (inventaire de la maison)
+
+**Garanties et factures** (dans le menu, à côté de Photos) garde la liste des objets de la maison : le lave-linge, l'ordinateur portable, la télévision, les vélos. Pour chacun : ce que c'est, la pièce, la date et le prix d'achat, et la garantie (1, 2, 3 ou 5 ans à partir de l'achat, ou jusqu'à une date). **Plus de détails** ajoute la marque, le modèle, le numéro de série (souvent sur une étiquette au dos ou sous l'appareil), le magasin et des notes. Une fois l'objet ajouté, ajoutez ses **photos**, la **facture** (un PDF ou une photo du ticket), les **notices** et d'autres fichiers.
+
+- **Rappel** : un mois avant la fin d'une garantie (ou deux semaines, trois mois, ou jamais), StrataOS vous prévient, pour vérifier que l'objet fonctionne bien tant qu'il est couvert. Les administrateurs le reçoivent dans les notifications du NAS ; les autres utilisateurs par e-mail s'ils ont une adresse et que le NAS peut envoyer des messages. La page liste aussi les garanties qui se terminent dans les deux prochains mois.
+- **Partage** : chaque objet est privé. **Partager** le donne à des personnes ou à un groupe du NAS, pour le voir seulement ou pour le modifier et ajouter des fichiers. Seul son propriétaire le supprime ou change qui le voit ; personne d'autre, pas même un administrateur, ne voit un objet privé.
+- **Pour l'assurance** : **Exporter pour l'assurance** télécharge un PDF avec chaque objet, sa photo, sa marque, son numéro de série, sa date et son prix d'achat, pièce par pièce, avec la valeur totale ; ou un tableur (CSV). Gardez aussi une copie hors de la maison (par e-mail ou sur une clé USB) : c'est quand la maison est endommagée qu'on en a le plus besoin. Le PDF utilise des polices standard : en chinois, ses libellés restent en anglais.
+- **Espace** : les photos et fichiers comptent dans un espace par compte (2 Go par défaut, fichiers de 50 Mo au plus). Un administrateur change ces limites, ou désactive l'application, avec le bouton de réglages de la page (rien n'est supprimé).
+- **Sauvegardes** : les objets sont gardés dans le dossier de données du NAS ; la sauvegarde de la configuration avec secrets emporte la liste (pas les photos et fichiers) et une importation ajoute les objets manquants.
+
 ## 15. Machines virtuelles
 
 Les **machines virtuelles** (KVM) s'installent en un clic. « Créer une VM » propose quatre façons :

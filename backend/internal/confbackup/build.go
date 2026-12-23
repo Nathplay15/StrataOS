@@ -19,6 +19,7 @@ import (
 	"strataos/internal/recipes"
 	"strataos/internal/store"
 	"strataos/internal/ups"
+	"strataos/internal/warranty"
 )
 
 // Secrets is the content of the encrypted section.
@@ -55,6 +56,10 @@ type Secrets struct {
 	// categories, rules, transactions, sharing). Private family data: only
 	// ever in the encrypted part.
 	Budget []budget.Book `json:"budget,omitempty"`
+	// Warranty: the home inventory of the Warranties and invoices app
+	// (items and sharing; not their photos and files, which stay in the
+	// data backups). Private family data: only ever in the encrypted part.
+	Warranty []warranty.Item `json:"warranty,omitempty"`
 }
 
 // secretNameRe matches the Go field names that hold a secret in an exported

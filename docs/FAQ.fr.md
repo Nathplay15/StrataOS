@@ -125,6 +125,10 @@ Les notes de l'application Notes sont dans la **sauvegarde de la configuration**
 
 Les budgets de l'application Budget sont dans la **sauvegarde de la configuration** quand elle inclut les secrets (chiffrés avec sa phrase de passe). StrataOS ne se connecte jamais à une banque et ne garde aucun mot de passe bancaire : vous téléchargez les relevés sur le site de votre banque et importez les fichiers (CSV, OFX ou QIF).
 
+### StrataOS peut-il me prévenir de la fin d'une garantie et m'aider avec l'assurance ?
+
+Oui : **Garanties et factures** garde vos objets avec leur facture, leur numéro de série et leur fin de garantie, vous prévient un mois avant la fin d'une garantie, et exporte un PDF avec photos et valeurs pour l'assurance. Voir le guide, section 14.
+
 ## Mises à jour et retour en arrière
 
 ### Comment mettre à jour StrataOS ?
