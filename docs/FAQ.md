@@ -177,6 +177,10 @@ Shared folders → **Open on my computer** (also in Files and on the home page):
 
 In the recycle bin of its shared folder: **Recycle bin** in Files, from any folder of that share. It stays there until it is restored or deleted from the bin. Only a folder without a recycle bin deletes for good, and it asks first.
 
+### Can I give the pet-sitter what they need about my cat or dog?
+
+Yes: in **Pets**, open your pet, then **Pet-sitter sheet**. Write your instructions and who to call, then make a guest link (valid 3 to 90 days) and send it, or print the sheet. The pet-sitter sees the food, treatments, vet and instructions without an account; the rest of the health book stays private. See the guide, "Pets".
+
 ## Docker apps
 
 ### Do I need to know Docker?

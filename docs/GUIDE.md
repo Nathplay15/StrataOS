@@ -218,6 +218,20 @@ An administrator chooses the photo folders (Photos → Folders). The timeline sh
   - **Limits**: the analysis runs in the background at the lowest priority, with a quarter of the processor cores by default. You can set the number of threads, allow it only between two hours (for example at night) and let it pause while the NAS is busy (the default); it also pauses 15 minutes before a scheduled shutdown. On an average PC count about a third of a second per photo; on a Raspberry Pi several seconds. With an Intel graphics chip or NPU, the installer adds the OpenVINO runtime and the analysis uses it ("Runs on" shows where).
   - **Models**: YuNet (face detection, MIT licence) and SFace (face recognition, Apache 2.0) from OpenCV, and OpenAI's CLIP ViT-B/32 (MIT) in an 8-bit version, downloaded from Hugging Face and checked against pinned checksums. They recognise faces less well in profile, in the dark or when small; two people who look alike can end up together (split them with Faces). "Start over" analyses everything again.
 
+### Pets
+
+**Pets** (in the menu, and as an app on the desktop) keeps the health book of the family's animals. Every account can add its pets; nothing to install.
+
+- **Add a pet**: a name and the kind of animal are enough; the breed, birth date (the age is worked out), sex, food, vet and, under *More details*, colour, chip or tattoo number and notes can be filled in later. Tap the round picture to add a photo: it is made smaller on your phone before being sent.
+- **Care**: *Planned* lists what is coming, soonest first, late ones in orange. **Treatments** (deworming every 3 months, a daily pill until a given day, a flea treatment…) have a dose and a repetition: *Given* records who gave it today and moves it to its next time. **Reminders** are free ("groomer", "kibble to buy"), once or repeated. **Coming up**, above your pets, gathers the next 30 days of all your pets.
+- **Vaccines**: copy them from the health booklet, with the date of the booster (buttons fill in 1, 2 or 3 years later). A later vaccination with the same name replaces the earlier one; the older ones stay as history.
+- **Vet visits**: the date, why, what the vet said and, if you like, what it cost.
+- **Weight**: type a weight ("4,2", "800 g") and a date; the curve shows from the second weighing. One weighing a day is kept (a second one the same day replaces it).
+- **Notifications**: on the day of a treatment or a reminder at 9:00, and a week before a vaccine booster, everyone who has the pet gets a notification on the browsers and phones where notifications are on (the bell of *Planned* has the button to turn them on in this browser).
+- **Pet-sitter sheet**: write your instructions (walks, habits, fears) and who to call, then *Make a guest link* valid 3 to 90 days. The pet-sitter opens it on their phone without an account (or scans its QR code) and sees the photo, food, allergies, running treatments, current vaccines, last weight, the vet and your instructions; visits, notes and who the pet is shared with stay private. A new link replaces the old one, *Stop the link* ends it at once, and it stops by itself at its date. *See and print* prints the sheet to leave it on the fridge.
+- **Sharing**: a pet is private at first: nobody else sees it, administrators included. Its owner shares it with some people, a group they are a member of, or every account of the NAS; those people fill in the health book. Only the owner shares the pet, makes the guest link or deletes it. Deleting an account deletes its pets.
+- An administrator can turn the app off (Pets → Settings): it disappears from the users' menus and the guest links stop; nothing is deleted. The health books are kept on the system disk of the NAS (`/var/lib/strata/pets`, readable by root only) and are part of the system backup; there are at most 50 pets per account.
+
 ## 8. Media: TVs and speakers
 
 The **Media** page brings your videos, music and photos to the screens and speakers of your home.

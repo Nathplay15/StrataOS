@@ -177,6 +177,10 @@ Dossiers partagés → **Ouvrir sur mon ordinateur** (aussi dans Fichiers et sur
 
 Dans la corbeille de son dossier partagé : **Corbeille** dans Fichiers, depuis n'importe quel dossier de ce partage. Il y reste jusqu'à ce qu'il soit restauré ou supprimé depuis la corbeille. Seul un dossier sans corbeille supprime pour de bon, et il demande d'abord.
 
+### Puis-je donner à la personne qui garde mon chat ou mon chien ce dont elle a besoin ?
+
+Oui : dans **Animaux**, ouvrez votre animal, puis **Fiche de garde**. Écrivez vos consignes et qui appeler, puis créez un lien invité (valable de 3 à 90 jours) et envoyez-le, ou imprimez la fiche. La personne voit l'alimentation, les traitements, le vétérinaire et les consignes sans compte ; le reste du carnet reste privé. Voir le guide, « Animaux ».
+
 ## Applications Docker
 
 ### Faut-il connaître Docker ?
