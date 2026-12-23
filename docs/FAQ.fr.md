@@ -106,6 +106,14 @@ Pas par défaut. Paramètres → **Sauvegarde de la configuration** exporte les 
 
 Les prêts sont dans la **sauvegarde de la configuration** quand elle inclut les secrets (ils sont chiffrés avec sa phrase de passe), sans leurs photos. Activez la sauvegarde quotidienne de la configuration avec les secrets, dans un dossier partagé qui est lui-même sauvegardé.
 
+### Ma bibliothèque de la maison est-elle sauvegardée ?
+
+La liste (titres, étagères, partages) est dans la **sauvegarde de la configuration** quand elle inclut les secrets (chiffrée avec sa phrase de passe), sans les couvertures. Activez la sauvegarde quotidienne de la configuration avec les secrets, dans un dossier partagé qui est lui-même sauvegardé.
+
+### Qu'est-ce que la Bibliothèque de la maison envoie sur Internet ?
+
+Seulement l'ISBN d'un livre que vous scannez ou saisissez, à Open Library (Internet Archive), pour remplir ses informations et sa couverture. Les films, les jeux et le reste ne sont pas recherchés. Un administrateur peut le désactiver dans les réglages de la page Bibliothèque de la maison.
+
 ## Mises à jour et retour en arrière
 
 ### Comment mettre à jour StrataOS ?

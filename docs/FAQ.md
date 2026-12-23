@@ -106,6 +106,14 @@ Not by default. Settings → **Configuration backup** exports the settings, acco
 
 The loans are in the **configuration backup** when it includes the secrets (they are encrypted with its passphrase), without their photos. Turn on the daily configuration backup with secrets, into a shared folder that is itself backed up.
 
+### Is my home library backed up?
+
+The list (titles, shelves, sharing) is in the **configuration backup** when it includes the secrets (encrypted with its passphrase), without the covers. Turn on the daily configuration backup with secrets, into a shared folder that is itself backed up.
+
+### What does the Home library send to the Internet?
+
+Only the ISBN of a book you scan or type, to Open Library (Internet Archive), to fill in its details and cover. Films, games and anything else are not looked up. An administrator can turn it off in the settings of the Home library page.
+
 ## Updates and rollback
 
 ### How do I update StrataOS?
