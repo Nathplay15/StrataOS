@@ -1027,6 +1027,8 @@ type State struct {
 	ChatApp ChatApp `json:"chatApp,omitzero"`
 	// NewsApp: settings of the News app (store/newsapp.go).
 	NewsApp NewsApp `json:"newsApp,omitzero"`
+	// LibraryApp: settings of the Home library app (store/libraryapp.go).
+	LibraryApp LibraryApp `json:"libraryApp,omitzero"`
 
 	// DiskReplacements: guided disk replacements, newest last (store/diskreplace.go).
 	DiskReplacements []*DiskReplacement `json:"diskReplacements,omitempty"`

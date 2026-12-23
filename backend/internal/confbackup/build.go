@@ -21,6 +21,7 @@ import (
 	"strataos/internal/healthbook"
 	"strataos/internal/journal"
 	"strataos/internal/kitty"
+	"strataos/internal/library"
 	"strataos/internal/loans"
 	"strataos/internal/network"
 	"strataos/internal/news"
@@ -116,6 +117,9 @@ type Secrets struct {
 	// News: the feeds followed in the News app (addresses, names, folders
 	// and sharing; not the articles). Private: only in the encrypted part.
 	News []news.Sub `json:"news,omitempty"`
+	// Library: the items of the Home library app (titles, shelves,
+	// sharing; not their covers). Family data: encrypted part only.
+	Library []library.Item `json:"library,omitempty"`
 }
 
 // secretNameRe matches the Go field names that hold a secret in an exported

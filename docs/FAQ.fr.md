@@ -157,6 +157,14 @@ Oui : **Abonnements** additionne par mois et par an les abonnements de la famill
 
 Seules les personnes d'une conversation peuvent la lire, administrateurs compris. Les messages sont gardés sur le NAS, mais ils ne sont **pas chiffrés de bout en bout** : qui gère les disques ou le système du NAS pourrait les lire. Les messages (pas les photos et fichiers) sont dans la sauvegarde de la configuration faite avec les secrets, chiffrés avec sa phrase de passe.
 
+### Ma bibliothèque de la maison est-elle sauvegardée ?
+
+La liste (titres, étagères, partages) est dans la **sauvegarde de la configuration** quand elle inclut les secrets (chiffrée avec sa phrase de passe), sans les couvertures. Activez la sauvegarde quotidienne de la configuration avec les secrets, dans un dossier partagé qui est lui-même sauvegardé.
+
+### Qu'est-ce que la Bibliothèque de la maison envoie sur Internet ?
+
+Seulement l'ISBN d'un livre que vous scannez ou saisissez, à Open Library (Internet Archive), pour remplir ses informations et sa couverture. Les films, les jeux et le reste ne sont pas recherchés. Un administrateur peut le désactiver dans les réglages de la page Bibliothèque de la maison.
+
 ## Mises à jour et retour en arrière
 
 ### Comment mettre à jour StrataOS ?

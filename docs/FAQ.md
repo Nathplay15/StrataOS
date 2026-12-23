@@ -157,6 +157,14 @@ Yes: **Subscriptions** adds up the streaming, phone, internet, insurance and oth
 
 Only the people in a conversation can read it, administrators included. The messages are kept on the NAS, but they are **not end-to-end encrypted**: whoever manages the NAS's disks or system could read them. The messages (not the photos and files) are in the configuration backup made with the secrets, encrypted with its passphrase.
 
+### Is my home library backed up?
+
+The list (titles, shelves, sharing) is in the **configuration backup** when it includes the secrets (encrypted with its passphrase), without the covers. Turn on the daily configuration backup with secrets, into a shared folder that is itself backed up.
+
+### What does the Home library send to the Internet?
+
+Only the ISBN of a book you scan or type, to Open Library (Internet Archive), to fill in its details and cover. Films, games and anything else are not looked up. An administrator can turn it off in the settings of the Home library page.
+
 ## Updates and rollback
 
 ### How do I update StrataOS?
