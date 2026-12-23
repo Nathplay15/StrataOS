@@ -141,6 +141,10 @@ The loans are in the **configuration backup** when it includes the secrets (they
 
 The logbooks of the Upkeep app (history, reminders, mileage) are in the **configuration backup** when it includes the secrets (encrypted with its passphrase), but not the invoice files. Turn on the daily configuration backup with secrets into a backed-up shared folder, and keep a copy of important invoices in a shared folder too. Each logbook can also be downloaded as a spreadsheet (CSV).
 
+### Who sees my children's homework and timetable?
+
+Only you, the child's own account if you linked one, and the people or groups you chose with the share button of the child's profile. Other accounts, administrators included, do not see it in the interface. The school events are also in the Agenda, in a calendar seen by the same people. The profiles are in the **configuration backup** when it includes the secrets (encrypted with its passphrase).
+
 ## Updates and rollback
 
 ### How do I update StrataOS?
