@@ -20,6 +20,7 @@ import (
 	"strataos/internal/notes"
 	"strataos/internal/recipes"
 	"strataos/internal/store"
+	"strataos/internal/upkeep"
 	"strataos/internal/ups"
 	"strataos/internal/warranty"
 )
@@ -70,6 +71,10 @@ type Secrets struct {
 	// not their photos). Private family data: only ever in the encrypted
 	// part.
 	Loans []loans.Loan `json:"loans,omitempty"`
+	// Upkeep: the house and car logbook of the Upkeep app (assets, their
+	// history, tasks and mileage; not the invoice files). Private family
+	// data: only ever in the encrypted part.
+	Upkeep []upkeep.Asset `json:"upkeep,omitempty"`
 }
 
 // secretNameRe matches the Go field names that hold a secret in an exported

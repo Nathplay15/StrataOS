@@ -309,6 +309,22 @@ An administrator chooses the photo folders (Photos → Folders). The timeline sh
 - **Administrators** (gear button of the Loans page): turn the app off (it leaves everyone's menus and sends no reminders, the loans are kept), the space for each account's photos (256 MB by default) and the largest photo sent (25 MB).
 - **Backup**: loans are kept on the system disk of the NAS (in its data folder). The **configuration backup** includes them when it is made with the secrets (encrypted with its passphrase), without their photos; importing it adds the loans that are missing and never overwrites one. Deleting an account deletes its loans.
 
+### Upkeep (house and car logbook)
+
+**Upkeep** (in the menu, under Sharing) is the maintenance logbook of the house and the cars: what was done, when, by whom and for how much, with the invoices, and a reminder before the next MOT, the yearly boiler service or the chimney sweeping. Each person has their own logbook; nobody else sees it unless it is shared, not even an administrator in the interface.
+
+- **Add**: **Add**, then choose what it is (car, motorbike, house, boiler, heating or heat pump, chimney or stove, appliance, garden, swimming pool, other) and give it a name. StrataOS suggests the usual reminders for that kind (for a car: MOT every 2 years, service every year or 15,000 km, oil change, timing belt…); keep the box ticked to add them, then fill in when each was last done.
+- **Coming up**: the first screen lists what is late (red), due soon (orange) or due in the next two months, across all your logbooks. Click a line to open it.
+- **Reminders**: each reminder comes back every so many months and, for a vehicle, every so many kilometres, whichever comes first. **Last done on** is the starting point; after that, each entry of the history linked to the reminder counts. **More options** sets a fixed next date (the first MOT of a new car, 4 years after it was bought) and how many days before you are told (30 by default). A reminder with no last date says "Say when it was last done".
+- **Done**: the **Done** button of a reminder adds an entry to the history: date, cost, mileage, who did it (garage, plumber, yourself), notes, and the invoice (**Attach a file**, or **Take a photo** on a phone). Repairs that are not a reminder go in the history too (**Add to the history**). The history shows the costs of each year.
+- **Mileage** (cars and motorbikes): **Update the mileage** from time to time, or give the mileage in an entry. StrataOS works out how many kilometres you drive a year and, from it, when a reminder by kilometres will come. A reminder is also "due soon" 1,000 km before its mileage.
+- **When you are told**: once per reminder, in the daytime, on the phones and browsers where notifications from the NAS are on (Android app or web app), and by email when your account has an address and the NAS can send mail. The owner and the people the logbook is shared with are told.
+- **Invoices**: the **Invoices** tab keeps PDFs and photos (of the invoice, of the nameplate…). They are shown in the browser; other kinds of files are downloaded.
+- **Share**: the share button (owner only) chooses people and groups, who can **read only** or **read and add work, reminders and mileage**: handy for the family car. Only the owner deletes the logbook and chooses who has it.
+- **Export**: the download button gives the history as a spreadsheet (CSV), for example for a buyer.
+- **Administrators** (gear button of the Upkeep page): turn the app off (it leaves everyone's menus and sends no reminders; the logbooks are kept), the currency of the costs (EUR by default), the space for each account (1 GB by default, invoices included) and the largest invoice (25 MB).
+- **Backup**: the logbooks are kept on the system disk of the NAS (in its data folder). The **configuration backup** includes them when it is made with the secrets (encrypted with its passphrase), without the invoice files; importing it adds the logbooks that are missing and never overwrites one. Deleting an account deletes its logbooks.
+
 ## 8. Media: TVs and speakers
 
 The **Media** page brings your videos, music and photos to the screens and speakers of your home.
