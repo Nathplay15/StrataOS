@@ -566,6 +566,7 @@ func (s *Server) routes() {
 	s.kittyRoutes()
 	s.emergencyRoutes()
 	s.petsRoutes()
+	s.guestsRoutes()
 	s.smartRoutes()
 	s.energyRoutes()
 	s.versionRoutes()

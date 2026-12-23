@@ -60,6 +60,7 @@ const sectionNames: Record<string, string> = {
   upkeep: tr("House and car logbook (added when missing)"),
   kitty: tr("Kitty: shared expenses (added when missing)"),
   emergency: tr("Emergency vaults (encrypted part, added when missing)"),
+  guests: tr("House books of the guest passes (added when missing)"),
   ha: tr("High availability (reported only)"),
   directory: tr("Directory (reported only)"),
 };

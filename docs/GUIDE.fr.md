@@ -685,6 +685,18 @@ Les recettes et les photos sont gardées dans le dossier de données du NAS, ave
 - **Espace** : les photos et fichiers comptent dans un espace par compte (2 Go par défaut, fichiers de 50 Mo au plus). Un administrateur change ces limites, ou désactive l'application, avec le bouton de réglages de la page (rien n'est supprimé).
 - **Sauvegardes** : les objets sont gardés dans le dossier de données du NAS ; la sauvegarde de la configuration avec secrets emporte la liste (pas les photos et fichiers) et une importation ajoute les objets manquants.
 
+### Invités et babysitter
+
+**Invités** (dans le menu, sous Fichiers et photos, et sur le bureau) donne à la babysitter, à quelqu'un qui garde la maison ou à des amis de passage un **passe temporaire** : une page sur leur téléphone avec le Wi-Fi (et son code QR pour s'y connecter d'un geste), les consignes de la maison et les contacts d'urgence. Ils n'ont pas besoin de compte sur le NAS.
+
+1. Onglet **Livret de la maison** : le nom de la maison, le Wi-Fi à donner, les consignes (« Coucher à 20 h », où est le double des clés…) et les contacts d'urgence (nom, téléphone, note). Pour le Wi-Fi, choisissez celui de votre box (saisissez son nom et son mot de passe ; si votre box a un Wi-Fi invité, donnez plutôt celui-là) ou, pour un administrateur, le **point d'accès Wi-Fi du NAS**, lu en direct dans Réseau → Wi-Fi (mettez-le en mode invité pour que ses utilisateurs n'aient accès qu'à Internet).
+2. **Donner un passe** : pour qui, jusqu'à quand (3 heures, ce soir jusqu'à demain 9 h, 24 heures, un week-end, une semaine ou une date), ce que voit l'invité (Wi-Fi, consignes, contacts) et un message facultatif. Le NAS affiche alors un code QR à scanner avec l'appareil photo de l'invité, le lien à copier ou envoyer, et le code à enregistrer.
+3. Chaque passe indique son état (valable jusqu'au…, expiré, révoqué) et combien de fois il a été ouvert (les adresses sont sous « Ouvertures »). **Modifier** le prolonge ; **Révoquer** l'arrête aussitôt ; **Tout révoquer** arrête tous les passes de la maison.
+
+**Ce qu'ouvre un passe** : seulement sa propre page, avec seulement les rubriques choisies, jusqu'à sa fin (30 jours au plus par défaut). C'est un long lien aléatoire impossible à deviner ; il s'arrête à son expiration, quand il est révoqué, quand le compte propriétaire du livret est désactivé ou supprimé, ou quand l'application est désactivée. Chaque ouverture est notée dans le passe et dans le journal, et une adresse qui essaie beaucoup de mauvais liens est ralentie puis bloquée comme pour un mauvais mot de passe. Toute personne qui a le lien voit la page jusque-là : révoquez un passe perdu.
+
+**Partage** : le livret peut être partagé avec des personnes ou un groupe du NAS (pour les deux parents) : elles le modifient et donnent aussi des passes, elles peuvent donc voir le mot de passe Wi-Fi. Seul son propriétaire choisit avec qui il est partagé. Un administrateur voit tous les passes du NAS et peut révoquer n'importe lequel (réglages de l'application), désactiver l'application, réserver les passes aux administrateurs et fixer la durée maximale d'un passe (1 à 365 jours). Les livrets sont enregistrés dans la sauvegarde de configuration quand elle contient les secrets (chiffrés) ; les passes non.
+
 ## 15. Machines virtuelles
 
 Les **machines virtuelles** (KVM) s'installent en un clic. « Créer une VM » propose quatre façons :

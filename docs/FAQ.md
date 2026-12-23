@@ -296,6 +296,10 @@ StrataOS checks every app of a store before it can be installed, and leaves out 
 
 Yes: an imported recipe is yours and private, like one you wrote. Share it from the recipe (the share button) with people or a group of the NAS. It stays on your NAS: the site is only read once, when you import it.
 
+### Can the babysitter use the NAS with her guest pass?
+
+No. A guest pass opens one page only: the Wi-Fi, the instructions and the contacts you chose, until its end. It is not an account: it gives no access to the files, photos or settings of the NAS. If the hotspot of the NAS is given, put it in guest mode (Network → Wi-Fi) so that its users only reach the Internet.
+
 ## TV box
 
 ### Why does Netflix not play in 4K (or HD) on the TV of the NAS?

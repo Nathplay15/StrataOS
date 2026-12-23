@@ -685,6 +685,18 @@ Recipes and photos are kept under the NAS's data folder, with a space limit per 
 - **Space**: the photos and files count in a space per account (2 GB by default, files up to 50 MB). An administrator changes these limits, or turns the app off, with the settings button of the page (nothing is deleted).
 - **Backups**: the items are kept in the data folder of the NAS; the configuration backup with secrets carries the list (not the photos and files) and an import adds the items missing.
 
+### Guests and babysitter
+
+**Guests** (in the menu, under Files and photos, and on the desktop) gives a babysitter, a house-sitter or friends staying over a **temporary pass**: a page on their phone with the Wi-Fi (and its QR code to join in one tap), the house instructions and the emergency contacts. They need no account on the NAS.
+
+1. **House book** tab: the name of the house, the Wi-Fi to give, the instructions ("Bedtime at 8 p.m.", where the spare key is…) and the emergency contacts (name, phone, note). For the Wi-Fi, choose your home network (type its name and password; if your box has a guest Wi-Fi, give that one) or, for an administrator, the **Wi-Fi hotspot of the NAS**, read live from Network → Wi-Fi (put it in guest mode so its users reach the Internet only).
+2. **Give a pass**: who it is for, until when (3 hours, tonight until 9 tomorrow morning, 24 hours, a weekend, a week or a date), what the guest sees (Wi-Fi, instructions, contacts) and an optional message. The NAS then shows a QR code to scan with the guest's camera, the link to copy or send, and the code to save.
+3. Each pass shows its state (works until…, expired, revoked) and how many times it was opened (the addresses are under "Openings"). **Change** extends it; **Revoke** stops it at once; **Revoke all** stops every pass of the house.
+
+**What a pass opens**: only its own page, with only the sections chosen, until its end (30 days at most by default). It is a long random link that cannot be guessed; it stops when it expires, when it is revoked, when the account that owns the house book is disabled or deleted, or when the app is turned off. Every opening is written in the pass and in the log, and an address that tries many wrong links is slowed down and then blocked like a wrong password. Anyone who has the link sees the page until then: revoke a pass that is lost.
+
+**Sharing**: the house book can be shared with people or a group of the NAS (for both parents): they change it and give passes too, so they can see the Wi-Fi password. Only its owner changes who it is shared with. An administrator sees every pass of the NAS and can revoke any of them (app settings), turn the app off, let only administrators give passes, and set the longest pass (1 to 365 days). The house books are saved in the configuration backup when it includes the secrets (encrypted); the passes are not.
+
 ## 15. Virtual machines
 
 **Virtual machines** (KVM) are a one-click install. "Create a VM" offers four ways:

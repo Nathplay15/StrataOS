@@ -15,6 +15,7 @@ import (
 	"strataos/internal/emergency"
 	"strataos/internal/firewall"
 	"strataos/internal/guard"
+	"strataos/internal/guests"
 	"strataos/internal/journal"
 	"strataos/internal/kitty"
 	"strataos/internal/loans"
@@ -84,6 +85,10 @@ type Secrets struct {
 	// the NAS key and sealed here with the export passphrase. Private family
 	// data: only ever in the encrypted part.
 	Emergency []emergency.Vault `json:"emergency,omitempty"`
+	// Guests: the house books of the guest passes app (Wi-Fi passwords,
+	// instructions, emergency contacts; not the passes). Private family
+	// data: only ever in the encrypted part.
+	Guests []guests.Home `json:"guests,omitempty"`
 }
 
 // secretNameRe matches the Go field names that hold a secret in an exported

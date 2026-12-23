@@ -296,6 +296,10 @@ StrataOS vérifie chaque app d'un magasin avant qu'elle puisse être installée,
 
 Oui : une recette importée est à vous et privée, comme celle que vous écrivez. Partagez-la depuis la recette (le bouton de partage) avec des personnes ou un groupe du NAS. Elle reste sur votre NAS : le site n'est lu qu'une fois, au moment de l'import.
 
+### La babysitter peut-elle utiliser le NAS avec son passe invité ?
+
+Non. Un passe invité n'ouvre qu'une page : le Wi-Fi, les consignes et les contacts que vous avez choisis, jusqu'à sa fin. Ce n'est pas un compte : il ne donne accès ni aux fichiers, ni aux photos, ni aux réglages du NAS. Si vous donnez le point d'accès du NAS, mettez-le en mode invité (Réseau → Wi-Fi) pour que ses utilisateurs n'aient accès qu'à Internet.
+
 ## Box TV
 
 ### Pourquoi Netflix ne passe-t-il pas en 4K (ni en HD) sur la TV du NAS ?

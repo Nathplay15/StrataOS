@@ -14,6 +14,7 @@ import { Splash } from "./components/Splash";
 import { useAccountUIMode, useDesktopMode } from "./desktop/mode";
 import { useUIStyleRoot } from "./lib/uistyle";
 import { lang, tr } from "./lib/i18n";
+import { passToken } from "./lib/guests";
 
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const Disks = lazy(() => import("./pages/storage/Disks"));
@@ -89,6 +90,8 @@ const FleetPage = lazy(() => import("./pages/Fleet"));
 const HelpPage = lazy(() => import("./pages/Help"));
 const AssistantPage = lazy(() => import("./pages/Assistant"));
 const PublicLink = lazy(() => import("./pages/PublicLink"));
+const GuestPass = lazy(() => import("./pages/GuestPass"));
+const GuestsPage = lazy(() => import("./pages/Guests"));
 const HdmiPage = lazy(() => import("./pages/Hdmi"));
 const SingleSignOn = lazy(() => import("./pages/system/SingleSignOn"));
 const SSOFlow = lazy(() => import("./pages/SSOFlow").then((m) => ({ default: m.SSOFlow })));
@@ -193,6 +196,7 @@ function Root() {
             <Route path="upkeep" element={<UpkeepPage me={me} />} />
             <Route path="kitty" element={<KittyPage me={me} />} />
             <Route path="emergency" element={<EmergencyPage me={me} />} />
+            <Route path="guests" element={<GuestsPage me={me} />} />
             <Route path="downloads" element={<DownloadsPage me={me} />} />
             <Route path="agenda" element={<AgendaPage me={me} />} />
             <Route path="activity" element={<ActivityPage />} />
@@ -246,11 +250,12 @@ function Root() {
   );
 }
 
-// Share links (/s/<id>) open without an account; /hdmi is the kiosk page of
-// the HDMI console (token in the fragment).
+// Share links (/s/<id>) and guest passes (/g/<token>) open without an
+// account; /hdmi is the kiosk page of the HDMI console (token in the fragment).
 const publicLink = /^\/s\/([A-Za-z0-9_-]{10,64})\/?$/.exec(location.pathname)?.[1];
 // The pet-sitter sheet (/pet/<token>) opens without an account too.
 const petSheet = /^\/pet\/([A-Za-z0-9_-]{20,64})\/?$/.exec(location.pathname)?.[1];
+const guestPass = passToken(location.pathname);
 const hdmi = location.pathname === "/hdmi";
 
 export function App() {
@@ -261,6 +266,8 @@ export function App() {
           <Suspense fallback={<Spinner />}><PublicLink id={publicLink} /></Suspense>
         ) : petSheet ? (
           <Suspense fallback={<Spinner />}><PetSheetPage token={petSheet} /></Suspense>
+        ) : guestPass ? (
+          <Suspense fallback={<Spinner />}><GuestPass token={guestPass} /></Suspense>
         ) : hdmi ? (
           <Suspense fallback={<Spinner />}><HdmiPage /></Suspense>
         ) : (
