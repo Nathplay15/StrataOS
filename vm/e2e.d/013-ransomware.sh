@@ -61,6 +61,10 @@ for _ in $(seq 1 10); do
   sleep 1
 done
 check "writes back after release" "$WB" "putting file"
+# The release must not freeze the share or block anyone again (a late event of
+# the watcher armed before the freeze used to do both).
+sleep 2
+check "release freezes and blocks nobody" "$(c GET /api/ransomware | py 'print("blocked=%s frozen=%s" % (d["blocked"], d["frozen"]))')" "blocked=[] frozen=[]"
 # NFS squashes root: the "attack" runs as a regular user of the client.
 vm "sudo mkdir -p /mnt/nfs && sudo mount -t nfs -o vers=4 10.0.2.15:/srv/strata/main/Photos /mnt/nfs && sudo -u $USER_NAME sh -c 'mkdir -p /mnt/nfs/nfsatk && for i in \$(seq 1 30); do echo x > /mnt/nfs/nfsatk/f\$i.txt; mv /mnt/nfs/nfsatk/f\$i.txt /mnt/nfs/nfsatk/f\$i.txt.locked; done'; sudo umount -l /mnt/nfs"
 for _ in $(seq 1 15); do c GET /api/ransomware | grep -q '"nfsPaused":true' && break; sleep 1; done

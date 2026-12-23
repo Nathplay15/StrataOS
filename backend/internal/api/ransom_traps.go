@@ -54,7 +54,8 @@ func isTrap(name string) bool { return slices.Contains(trapNames, name) }
 // recentSMB remembers the last audited operations, to tell who touched a trap.
 var recentSMB struct {
 	sync.Mutex
-	ops []smbOp
+	ops      []smbOp
+	released map[string]time.Time // share → last release by an administrator
 }
 
 type smbOp struct {
@@ -70,6 +71,17 @@ func rememberSMB(user, ip, share string) {
 	if len(recentSMB.ops) > 500 {
 		recentSMB.ops = recentSMB.ops[len(recentSMB.ops)-500:]
 	}
+}
+
+// shareReleased marks the release of a frozen share: what was done in it
+// before can no longer explain a trap touched afterwards.
+func shareReleased(share string) {
+	recentSMB.Lock()
+	defer recentSMB.Unlock()
+	if recentSMB.released == nil {
+		recentSMB.released = map[string]time.Time{}
+	}
+	recentSMB.released[share] = time.Now()
 }
 
 // whoTouched returns the SMB account that has the trap open or just renamed
@@ -92,6 +104,9 @@ func whoTouched(share, file string) (string, string) {
 		o := recentSMB.ops[i]
 		if time.Since(o.at) > time.Minute {
 			break
+		}
+		if rel, ok := recentSMB.released[o.share]; ok && !o.at.After(rel) {
+			continue // before the share was released
 		}
 		if o.share == share {
 			return o.user, o.ip
@@ -197,25 +212,105 @@ func (s *Server) pauseNFS(reason string) {
 	s.notify("error", "Ransomware suspected", msg)
 }
 
+// trapEvent is a change seen on a trap file by the watcher of generation gen.
+type trapEvent struct {
+	gen  uint64
+	path string
+}
+
+// trapWatch is the set of trap files being watched. Every (re)arming starts a
+// new generation, and only the events of the current one count: a stopped
+// watcher keeps reading its descriptor until its next poll, and inotify
+// follows inodes, not names. Without this, a late event of the watcher armed
+// before a freeze (for instance the touched trap being put aside when the
+// share is released) came back under the trap's name once the share was
+// released and its traps watched again, froze the share again and blocked
+// the last SMB user of the share, who had done nothing.
+type trapWatch struct {
+	gen     uint64
+	watched map[string]string // trap file → share; nil: no traps placed
+	closing *atomic.Bool      // stops the current reader, which closes its descriptor
+}
+
+// stop ends the current watcher: its pending and late events are ignored.
+func (t *trapWatch) stop() {
+	if t.closing != nil {
+		t.closing.Store(true)
+		t.closing = nil
+	}
+	t.gen++
+}
+
+// arm watches the given trap files under a new generation.
+func (t *trapWatch) arm(want map[string]string, events chan<- trapEvent) {
+	t.stop()
+	t.watched = want
+	fd, err := syscall.InotifyInit1(syscall.IN_CLOEXEC | syscall.IN_NONBLOCK)
+	if err != nil {
+		return
+	}
+	wds := map[int]string{}
+	for p := range want {
+		if wd, err := syscall.InotifyAddWatch(fd, p, syscall.IN_MODIFY|syscall.IN_CLOSE_WRITE|syscall.IN_MOVE_SELF|syscall.IN_DELETE_SELF); err == nil {
+			wds[wd] = p
+		}
+	}
+	done := &atomic.Bool{}
+	t.closing = done
+	go readTrapEvents(fd, wds, t.gen, done, events)
+}
+
+// share returns the share whose trap an event is about, when it counts.
+func (t *trapWatch) share(ev trapEvent) (string, bool) {
+	if ev.gen != t.gen {
+		return "", false // from a watcher stopped since
+	}
+	sh, ok := t.watched[ev.path]
+	return sh, ok
+}
+
+// readTrapEvents passes on the trap changes seen on an inotify descriptor
+// until done, then closes it.
+func readTrapEvents(fd int, wds map[int]string, gen uint64, done *atomic.Bool, events chan<- trapEvent) {
+	defer syscall.Close(fd)
+	buf := make([]byte, 16*1024)
+	for !done.Load() {
+		if ready, _ := unix.Poll([]unix.PollFd{{Fd: int32(fd), Events: unix.POLLIN}}, 500); ready <= 0 {
+			continue
+		}
+		n, err := syscall.Read(fd, buf)
+		if err == syscall.EAGAIN || err == syscall.EINTR {
+			continue
+		}
+		if err != nil || n <= 0 {
+			return
+		}
+		for off := 0; off+syscall.SizeofInotifyEvent <= n; {
+			ev := (*syscall.InotifyEvent)(unsafe.Pointer(&buf[off]))
+			off += syscall.SizeofInotifyEvent + int(ev.Len)
+			if ev.Mask&syscall.IN_IGNORED != 0 || done.Load() {
+				continue
+			}
+			if p, ok := wds[int(ev.Wd)]; ok {
+				select {
+				case events <- trapEvent{gen, p}:
+				default:
+				}
+			}
+		}
+	}
+}
+
 // trapLoop keeps the trap files in place and watches them.
 func (s *Server) trapLoop() {
-	var watched map[string]string
-	wds := map[int]string{}
-	var closing *atomic.Bool // stops the current reader, which closes its descriptor
-	stop := func() {
-		if closing != nil {
-			closing.Store(true)
-			closing = nil
-		}
-		clear(wds)
-	}
-	events := make(chan string, 64)
+	var tw trapWatch
+	events := make(chan trapEvent, 64)
 	for {
 		want, on := s.trapWanted()
 		if !on {
-			if watched != nil {
+			if tw.watched != nil {
 				// Turned off: take the traps out of every share (frozen ones too).
-				stop()
+				tw.stop()
 				var old []string
 				s.store.Read(func(st *store.State) {
 					for _, sh := range st.Shares {
@@ -225,7 +320,7 @@ func (s *Server) trapLoop() {
 					}
 				})
 				removeTraps(old)
-				watched = nil
+				tw.watched = nil
 			}
 			select {
 			case <-time.After(30 * time.Second):
@@ -234,9 +329,9 @@ func (s *Server) trapLoop() {
 			continue
 		}
 		// (Re)create missing traps, then watch them all again when the set changed.
-		changed := len(want) != len(watched)
+		changed := tw.watched == nil || len(want) != len(tw.watched)
 		for p, sh := range want {
-			if watched[p] != sh {
+			if tw.watched[p] != sh {
 				changed = true
 			}
 			if _, err := os.Lstat(p); err != nil {
@@ -245,72 +340,26 @@ func (s *Server) trapLoop() {
 			}
 		}
 		if changed {
-			stop()
+			tw.stop()
 			removeLegacyTraps(want)
-			for len(events) > 0 { // events of files no longer watched this way
+			for len(events) > 0 { // events of the previous watcher
 				<-events
 			}
-			if fd, err := syscall.InotifyInit1(syscall.IN_CLOEXEC | syscall.IN_NONBLOCK); err == nil {
-				for p := range want {
-					if wd, err := syscall.InotifyAddWatch(fd, p, syscall.IN_MODIFY|syscall.IN_CLOSE_WRITE|syscall.IN_MOVE_SELF|syscall.IN_DELETE_SELF); err == nil {
-						wds[wd] = p
-					}
-				}
-				done := &atomic.Bool{}
-				closing = done
-				go func(fd int, wds map[int]string) {
-					defer syscall.Close(fd)
-					buf := make([]byte, 16*1024)
-					for !done.Load() {
-						if ready, _ := unix.Poll([]unix.PollFd{{Fd: int32(fd), Events: unix.POLLIN}}, 500); ready <= 0 {
-							continue
-						}
-						n, err := syscall.Read(fd, buf)
-						if err == syscall.EAGAIN || err == syscall.EINTR {
-							continue
-						}
-						if err != nil || n <= 0 {
-							return
-						}
-						for off := 0; off+syscall.SizeofInotifyEvent <= n; {
-							ev := (*syscall.InotifyEvent)(unsafe.Pointer(&buf[off]))
-							off += syscall.SizeofInotifyEvent + int(ev.Len)
-							if ev.Mask&syscall.IN_IGNORED != 0 {
-								continue
-							}
-							if p, ok := wds[int(ev.Wd)]; ok {
-								select {
-								case events <- p:
-								default:
-								}
-							}
-						}
-					}
-				}(fd, copyWDs(wds))
-			}
-			watched = want
+			tw.arm(want, events)
 		}
 		select {
-		case p := <-events:
-			if sh, ok := watched[p]; ok {
-				s.freezeShare(sh, filepath.Base(p))
-				delete(watched, p)
-				// One write gives several events: the share is frozen already.
-				time.Sleep(time.Second)
-				for len(events) > 0 {
-					<-events
-				}
+		case ev := <-events:
+			if sh, ok := tw.share(ev); ok {
+				s.freezeShare(sh, filepath.Base(ev.path))
+				// The traps of a frozen share are no longer watched: arm the
+				// others again. One write gives several events, and putting
+				// the touched trap aside on release gives one more: all are
+				// stale from now on.
+				tw.stop()
+				tw.watched = map[string]string{}
 			}
 		case <-time.After(30 * time.Second):
 		case <-trapWake:
 		}
 	}
-}
-
-func copyWDs(m map[int]string) map[int]string {
-	c := make(map[int]string, len(m))
-	for k, v := range m {
-		c[k] = v
-	}
-	return c
 }

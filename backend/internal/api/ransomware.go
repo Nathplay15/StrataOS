@@ -339,6 +339,9 @@ func (s *Server) ransomRoutes() {
 				_ = os.Rename(f, f+".modifie-"+time.Now().Format("20060102-150405"))
 			}
 		}
+		// The operations seen before the release must not single out an
+		// account for a trap touched after it.
+		shareReleased(req.Share)
 		err := s.store.Update(func(st *store.State) error {
 			if sh := st.Share(req.Share); sh != nil {
 				sh.Frozen = false
