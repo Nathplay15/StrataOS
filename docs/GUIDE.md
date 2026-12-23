@@ -697,6 +697,18 @@ Recipes and photos are kept under the NAS's data folder, with a space limit per 
 
 **Sharing**: the house book can be shared with people or a group of the NAS (for both parents): they change it and give passes too, so they can see the Wi-Fi password. Only its owner changes who it is shared with. An administrator sees every pass of the NAS and can revoke any of them (app settings), turn the app off, let only administrators give passes, and set the longest pass (1 to 365 days). The house books are saved in the configuration backup when it includes the secrets (encrypted); the passes are not.
 
+### Health record (family health booklet)
+
+**Health record** (in the menu, next to Photos) keeps one record per person of the family: you, each child, a grandparent. Start with **Create a record**: yours, a child or relative without an account on the NAS, or someone who has an account (they then see their record). A record holds the date of birth, the blood type, the family doctor and notes, then five tabs:
+
+- **Vaccines** (with the date of the next booster: "in 1, 5 or 10 years" fills it in), **Appointments** (day and time), **Prescriptions** (with the day to renew them), **Check-ups** (eyes, teeth, hearing, pediatrician: when the next one is due) and **Allergies** (with how severe they are; they show at the top of the record).
+- **Scans**: once an entry is added, attach a photo or a PDF of the prescription, of the vaccination page, of a report (on a phone, take the picture directly). Pictures and PDFs open in the browser; other files are only downloaded. If you use the **My papers** app, an entry can also note the reference of a document kept there (optional).
+- **Reminders**: StrataOS emails you before a booster, a check-up or a renewal (two weeks before by default) and the day before an appointment, to you and to the people who manage the record, when they have an email address and the NAS can send mail. Health reminders never go to the notifications of the NAS, which other administrators read. The page also lists what is late or due in the next month for the whole family. Tick **Done** to stop the reminders of an entry.
+- **Private by default**: only the account that made a record sees it, **administrators of the NAS included**. **Share** lets its owner choose, person by person, who **sees it** (read only) or **manages it with me** (the other parent: adds and changes entries and scans), show it to a whole group (read only), and link the **account of the person** it is about (they see it, read only). Only the owner deletes the record or changes who sees it. **Give this record to someone** hands it over to a grown-up child, keeping you as a manager if you want.
+- **Not medical advice**: the record helps the family keep track. Ask a doctor or a pharmacist; in an emergency, call the emergency number.
+- **Space and settings**: scans count in a space per account (1 GB by default, files up to 25 MB). An administrator changes these limits, or turns the app off, with the settings button of the page (nothing is deleted); they see how many records exist, never whose or what they hold.
+- **Backups and accounts**: the records are kept in the data folder of the NAS (included in the data backups). The configuration backup with secrets carries the records and their entries in its encrypted part (not the scans), and an import adds the records missing. When an account is deleted, the records it owned go to their first manager (a child's record stays with the other parent), or are deleted when nobody else manages them.
+
 ## 15. Virtual machines
 
 **Virtual machines** (KVM) are a one-click install. "Create a VM" offers four ways:

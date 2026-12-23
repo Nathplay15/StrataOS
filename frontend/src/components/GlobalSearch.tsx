@@ -69,6 +69,7 @@ const KEYWORDS: Record<string, string> = {
   kitty: tr("expenses split money trip flatmates refund tricount"),
   emergency: tr("urgent family trusted insurance doctor will death hospital"),
   guests: tr("babysitter guest pass wifi visitors emergency contacts"),
+  health: tr("medical vaccine vaccination appointment doctor prescription allergy check-up family children"),
   myvpn: tr("wireguard phone"),
   storage: tr("disk volume pool raid"),
   volumes: tr("disk space btrfs ext4 snapshot"),

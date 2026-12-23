@@ -42,5 +42,8 @@ func appsOff(st *store.State) []string {
 	if st.GuestsApp.Off {
 		out = append(out, "guests")
 	}
+	if st.HealthApp.Off {
+		out = append(out, "health")
+	}
 	return out
 }

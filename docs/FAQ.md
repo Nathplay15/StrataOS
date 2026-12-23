@@ -145,6 +145,10 @@ The logbooks of the Upkeep app (history, reminders, mileage) are in the **config
 
 No. The Kitty app only keeps the accounts of shared expenses and says who owes whom, with the fewest payments. You pay each other as usual (cash, bank transfer…), then press **Mark as paid** so the balances are up to date. No bank details are asked for or kept.
 
+### Can StrataOS keep the family's vaccines and medical appointments, privately?
+
+Yes: **Health record** keeps one record per person with vaccines, appointments, prescriptions (with their scans), check-ups and allergies, and emails a reminder before a booster or an appointment. A record is private to the account that made it, administrators included, until its owner shares it (for example with the other parent). It is not medical advice. See the guide, section 14.
+
 ## Updates and rollback
 
 ### How do I update StrataOS?

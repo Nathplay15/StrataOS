@@ -131,9 +131,10 @@ export default function PapersPage({ me }: { me: Me }) {
     refetchInterval: (x) => ((x.state.data?.pending ?? 0) > 0 ? 5000 : false),
   });
 
-  // An opened link (/papers#<id>, from a reminder) opens the paper.
+  // An opened link (/papers#<id> from a reminder, /papers?doc=<id> from
+  // another app such as the health record) opens the paper.
   useEffect(() => {
-    const id = location.hash.slice(1);
+    const id = new URLSearchParams(location.search).get("doc") || location.hash.slice(1);
     if (/^[a-z0-9]{16}$/.test(id)) setOpen(id);
   }, []);
 
@@ -268,7 +269,7 @@ export default function PapersPage({ me }: { me: Me }) {
       {modal === "scan" && <Scanner onClose={() => setModal(null)} saving={scan.isPending} onSave={(title, pages, thumb) => scan.mutate({ title, pages, thumb })} />}
       {modal === "categories" && <CategoriesModal onClose={() => setModal(null)} />}
       {modal === "settings" && <SettingsModal onClose={() => setModal(null)} />}
-      {open && <PaperModal id={open} onClose={() => { setOpen(null); if (location.hash) history.replaceState(null, "", location.pathname + location.search); }} />}
+      {open && <PaperModal id={open} onClose={() => { setOpen(null); if (location.hash || location.search.includes("doc=")) history.replaceState(null, "", location.pathname); }} />}
     </div>
   );
 }
