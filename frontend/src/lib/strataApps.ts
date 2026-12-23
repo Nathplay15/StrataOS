@@ -1,4 +1,4 @@
-import { Bot, Wrench, HandHelping, FileStack, BookHeart, ReceiptText, Wallet, ChefHat, CalendarDays, ListChecks, NotebookPen, Cctv, Clapperboard, Download, FileText, Gamepad2, Heart, Images, KeyRound, Mic, Monitor, ScanText, ShieldCheck, Smartphone, Tv, type LucideIcon } from "lucide-react";
+import { Bot, Wrench, HandHelping, FileStack, BookHeart, ReceiptText, Wallet, ChefHat, CalendarDays, ListChecks, NotebookPen, Cctv, Clapperboard, Download, FileText, Gamepad2, Heart, Images, KeyRound, Mic, Monitor, Package, ScanText, ShieldCheck, Smartphone, Tv, type LucideIcon } from "lucide-react";
 import { tr } from "./i18n";
 import type { Leveled } from "./uilevel";
 
@@ -62,5 +62,6 @@ export const STRATA_APPS: StrataApp[] = [
   { id: "kodi", name: "Kodi", description: tr("The media center for the TV plugged into the NAS (HDMI)."), kind: "package", icon: Tv, colors: ["#38bdf8", "#1e3a8a"], component: "kodi", open: "/system/settings", hash: "settings-tv-apps" },
   { id: "retroarch", name: tr("RetroArch (retro games)"), description: tr("Retro games on the TV plugged into the NAS, with a gamepad."), kind: "package", icon: Gamepad2, colors: ["#a3a3a3", "#404040"], component: "retroarch", open: "/system/settings", hash: "settings-tv-apps" },
   { id: "android", name: tr("Android apps (experimental)"), description: tr("Android apps (Waydroid) on the TV plugged into the NAS. Needs a recent processor and enough memory."), kind: "package", icon: Smartphone, colors: ["#4ade80", "#15803d"], component: "android", open: "/system/settings", hash: "settings-tv-apps" },
+  { id: "flathub", name: tr("Apps from Flathub (Flatpak)"), description: tr("Kodi, VLC, Moonlight, Steam Link, Spotify and other programs for the TV plugged into the NAS, from Flathub."), kind: "package", icon: Package, colors: ["#60a5fa", "#1d4ed8"], component: "flatpak", open: "/system/settings", hash: "settings-tv-flathub" },
 ];
 

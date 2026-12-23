@@ -14,6 +14,7 @@ import { TLSTrustField } from "../../components/TLSTrust";
 import { ComponentUninstallModal, uninstallable } from "../../components/Uninstall";
 import { ApplianceConsoleCard, HDMIOutputCard } from "../../components/ApplianceConsole";
 import { TvAccessoriesCard, TvAppsCard, TvCecCard, TvProfilesCard, TvScreensaverCard } from "../../components/TvSettings";
+import { TvFlathubCard } from "../../components/TvFlathub";
 import { AdminTwoFactorPolicy } from "../../components/AdminTwoFactorPolicy";
 import { SignInProviders } from "../../components/SignInProviders";
 import { AssistantProvidersCard } from "../../components/AssistantProviders";
@@ -170,7 +171,7 @@ function MetricsCard({ enabled }: { enabled: boolean }) {
 }
 
 // Components whose key is not self-explanatory.
-const componentLabel: Record<string, string> = { lxc: tr("Containers (LXC)"), docpreview: tr("Document previews (≈ 400 MB)"), stt: tr("Speech to text"), photos: tr("Media tools (ffmpeg, libvips)"), detect: tr("Person and vehicle detection (local)"), ocr: tr("Text recognition (OCR)"), tv: tr("TV remote and accessories (HDMI-CEC, Bluetooth)"), kiosk: tr("HDMI kiosk (browser and Xorg)"), wifiap: tr("WiFi access point (hostapd, dnsmasq)"), kodi: "Kodi", retroarch: tr("RetroArch (retro games)"), android: tr("Android apps (experimental)") };
+const componentLabel: Record<string, string> = { lxc: tr("Containers (LXC)"), docpreview: tr("Document previews (≈ 400 MB)"), stt: tr("Speech to text"), photos: tr("Media tools (ffmpeg, libvips)"), detect: tr("Person and vehicle detection (local)"), ocr: tr("Text recognition (OCR)"), tv: tr("TV remote and accessories (HDMI-CEC, Bluetooth)"), kiosk: tr("HDMI kiosk (browser and Xorg)"), wifiap: tr("WiFi access point (hostapd, dnsmasq)"), kodi: "Kodi", retroarch: tr("RetroArch (retro games)"), android: tr("Android apps (experimental)"), flatpak: tr("Apps from Flathub (Flatpak)") };
 
 // Period of the health report; before 0.9.1 only the monthly switch existed.
 const reportPeriod = (s: Settings) => (s.report === "weekly" || s.report === "monthly" ? s.report : s.report === "off" ? "" : s.monthlyReport ? "monthly" : "");
@@ -251,6 +252,7 @@ export default function SettingsPage({ me }: { me?: Me }) {
           <ApplianceConsoleCard />
           <HDMIOutputCard />
           <TvAppsCard />
+          <TvFlathubCard />
           <TvProfilesCard />
           <TvCecCard />
           <TvAccessoriesCard />
@@ -421,7 +423,7 @@ export default function SettingsPage({ me }: { me?: Me }) {
               {Object.entries(comps.data ?? {}).map(([k, v]) => (
                 <div key={k} className="flex items-center justify-between rounded-xl bg-panel-2 px-3 py-2.5">
                   <span className="font-medium capitalize">{componentLabel[k] ?? k}</span>
-                  {v ? <span className="flex items-center gap-1.5"><Badge tone="ok" dot>{tr("Installed")}</Badge>{uninstallable.includes(k) && <Button size="sm" variant="ghost" className="text-danger" onClick={() => setUninstall(k)}>{tr("Uninstall")}</Button>}</span> : (k === "zfs" || k === "docker" || k === "docpreview" || k === "photos" || k === "ocr" || k === "stt" || k === "tv" || k === "kiosk" || k === "wifiap" || k === "kodi" || k === "retroarch") ? <Button size="sm" loading={install.isPending} onClick={() => install.mutate(k)}>{tr("Install")}</Button> : <Badge tone="warn">{tr("Absent")}</Badge>}
+                  {v ? <span className="flex items-center gap-1.5"><Badge tone="ok" dot>{tr("Installed")}</Badge>{uninstallable.includes(k) && <Button size="sm" variant="ghost" className="text-danger" onClick={() => setUninstall(k)}>{tr("Uninstall")}</Button>}</span> : (k === "zfs" || k === "docker" || k === "docpreview" || k === "photos" || k === "ocr" || k === "stt" || k === "tv" || k === "kiosk" || k === "wifiap" || k === "kodi" || k === "retroarch" || k === "flatpak") ? <Button size="sm" loading={install.isPending} onClick={() => install.mutate(k)}>{tr("Install")}</Button> : <Badge tone="warn">{tr("Absent")}</Badge>}
                 </div>
               ))}
             </div></div>

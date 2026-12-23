@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Clapperboard, Hourglass, Images, LayoutGrid, ListMusic, Music2, TriangleAlert, Users, Volume2, VolumeX } from "lucide-react";
 import { api, setBearerToken, wsURL } from "../lib/api";
 import { cx } from "../lib/format";
-import { locale, tr } from "../lib/i18n";
+import { locale, srv, tr } from "../lib/i18n";
 import { ProbedVideo, seekBy } from "../components/media/SeekVideo";
 import { CinemaTab, type CinemaItem } from "./media/Cinema";
 import { dialogOpen, remoteKeyEvent, tvKey, useGamepadKeys, useTvKeys } from "./tv/keys";
@@ -113,7 +113,7 @@ function TvMenu({ token }: { token: string }) {
             if (m.profile === "") { setCast(null); setSection("home"); setNowOpen(false); playerRef.current.stop(); }
             if (m.play) setCast({ path: m.play, start: m.start ?? 0 });
             if (m.apps) void refetchApps.current();
-            if (m.appError) { setOpening(null); setAppError(m.appError); }
+            if (m.appError) { setOpening(null); setAppError(srv(m.appError)); }
           } catch { /* not a command */ }
           return;
         }

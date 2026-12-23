@@ -298,6 +298,10 @@ Netflix, Prime Video, Disney+ and the other paid services protect their videos w
 
 Only for the paid streaming services above. Turn it on in Settings → General → HDMI output (TV) → **Turn on protected video**: it is downloaded from Google onto the NAS (checked against the size and SHA-256 Google announces) and checked every week for a newer version.
 
+### Can I install Kodi, VLC, Moonlight or Spotify on the TV of the NAS?
+
+Yes, from Flathub: Settings → General → **Apps from Flathub**. Install the component once, then the apps you want (or from the TV: **Add apps**, *Apps from Flathub*). Every app and update is checked against Flathub's signing key, apps update by themselves every day, and each one says what it can access before you install it. Closed-source apps are marked *Proprietary*. In simple mode only the StrataOS list can be installed; advanced mode can search all of Flathub. Server apps (Jellyfin, Nextcloud…) stay in the App Center.
+
 ### Can my children use the TV of the NAS on their own?
 
 Yes: add **family profiles** (Settings → General → Family profiles on the TV). A kids profile only shows the films and series certified for its age and the apps you chose, has no app store, and can have a daily screen time. Lock the adult profiles with a 4-digit PIN so a child cannot open them.

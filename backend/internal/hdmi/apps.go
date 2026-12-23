@@ -12,6 +12,11 @@ package hdmi
 // started the same way, with its own keyboard map; Android (Waydroid,
 // experimental) replaces Xorg by a Wayland compositor while it runs, and
 // gets its keys through "waydroid shell input keyevent", as root.
+//
+// Apps from Flathub (0.19.1) run as the kiosk account too, on the same
+// Xorg, with "flatpak run" in a D-Bus session and with a sound server of
+// their own (PulseAudio), all in the app's process group so Home ends
+// everything; their runtime folder is KioskRuntimeDir.
 
 import (
 	"bufio"

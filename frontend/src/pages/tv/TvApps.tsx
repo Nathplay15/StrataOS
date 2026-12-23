@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Check, ChevronLeft, ChevronRight, Delete, Gamepad2, Globe2, Plus, RefreshCw, Search, ShieldAlert, Trash2, X } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { Check, ChevronLeft, ChevronRight, Delete, Download, Gamepad2, Globe2, Lock, Plus, RefreshCw, Search, ShieldAlert, Trash2, X } from "lucide-react";
+import { api } from "../../lib/api";
 import { cx } from "../../lib/format";
 import { locale, srv, tr, trn } from "../../lib/i18n";
 import { dialogOpen, useTvKeys } from "./keys";
@@ -9,16 +11,20 @@ export interface TvApp {
   id: string; name: string; kind: string; color: string; text: string; drm: boolean; countries: string[];
   inRow: boolean; hidden: string[]; server: string; local: boolean; missing: string; package: string;
   group: string; notes: string[]; gamepad: boolean; other: boolean; removed: boolean; component: string;
+  /** Apps from Flathub (0.19.1): its id, closed source, for kids profiles,
+   * a keyboard helps, install/update/uninstall in progress, a newer
+   * version, the TV's store may install it. */
+  flatpak?: string; proprietary?: boolean; kids?: boolean; keyboard?: boolean; busy?: string; update?: boolean; tvInstall?: boolean;
 }
 export interface TvAppsInfo { row: TvApp[]; catalog: TvApp[]; widevine: boolean; android: boolean; app: string; store?: boolean }
 /** The answer to "Check for new apps". */
 export interface TvCheckResult { version: number; updated: boolean; added: number; error: string; apps: number }
 
 /** The sections of the store, in order (the catalog's groups). */
-export const tvGroups = ["films", "channels", "video", "music", "sport", "games", "servers", "native", "android"] as const;
+export const tvGroups = ["films", "channels", "video", "music", "sport", "games", "servers", "native", "android", "flathub"] as const;
 export const groupLabel = (g: string) => ({
   films: tr("Films and series"), channels: tr("TV channels and replay"), video: tr("Video"), music: tr("Music and podcasts"),
-  sport: tr("Sport"), games: tr("Cloud games"), servers: tr("Media servers"), native: tr("Programs"), android: "Android",
+  sport: tr("Sport"), games: tr("Cloud games"), servers: tr("Media servers"), native: tr("Programs"), android: "Android", flathub: tr("Apps from Flathub"),
 } as Record<string, string>)[g] ?? g;
 
 let regionNames: Intl.DisplayNames | null | undefined;
@@ -47,6 +53,7 @@ export function AppTile({ app, selected, small, onClick }: { app: Pick<TvApp, "n
         selected ? "z-10 scale-110 ring-4 ring-white" : "opacity-90")}>
       <span className={cx("px-3 text-center leading-tight", !small && app.name.length > 14 && "text-[26px]")}>{app.name}</span>
       {app.kind === "android" && !small && <span className="absolute bottom-2 right-3 text-[14px] font-medium opacity-70">Android</span>}
+      {app.kind === "flatpak" && !small && <span className="absolute bottom-2 right-3 text-[14px] font-medium opacity-70">Flathub</span>}
     </button>
   );
 }
@@ -55,6 +62,55 @@ export function AppTile({ app, selected, small, onClick }: { app: Pick<TvApp, "n
 export const drmNote = (widevine: boolean) => widevine
   ? tr("Protected video is on: in a browser this service plays at 720p at most.")
   : tr("This service needs protected video (Widevine), which is off: it may not play. An administrator can turn it on in TV settings.");
+
+/** What OK offers on an app of the store: moving or removing an app of
+ * the row; for an app from Flathub also installing, updating and
+ * uninstalling it (when the TV may). Empty: OK adds it to the row. */
+export function appActions(a: TvApp): string[] {
+  if (a.kind !== "flatpak") return a.inRow ? ["left", "right", "remove"] : [];
+  if (a.busy) return [];
+  const manage = a.tvInstall ? [...(a.update ? ["update"] : []), "uninstall"] : [];
+  if (a.missing === "install") return a.inRow ? ["left", "right", "remove"] : [];
+  if (a.missing === "flatpak") return [...(a.inRow ? ["left", "right", "remove"] : []), ...(a.tvInstall ? ["install"] : [])];
+  return a.inRow ? ["left", "right", "remove", ...manage] : ["add", ...manage];
+}
+
+/** The permissions of an app from Flathub, said plainly (flatpak.Permissions). */
+export const permLabel = (p: string) => ({
+  internet: tr("Uses the Internet"),
+  sound: tr("Plays sound"),
+  gamepads: tr("Gamepads and other input devices"),
+  devices: tr("All devices (gamepads, USB, webcams…)"),
+  bluetooth: tr("Bluetooth"),
+  "files-own": tr("Its own folders (music, videos, downloads)"),
+  "files-home": tr("All the files of the TV account"),
+  "files-all": tr("Every file and disk the TV account can read"),
+  services: tr("System services (disks, power…)"),
+  programs: tr("Other programs of the TV session"),
+} as Record<string, string>)[p] ?? p;
+
+const busyLabel = (b: string) => b === "install" ? tr("Installing…") : b === "update" ? tr("Updating…") : tr("Removing…");
+
+/** What the TV says about an app from Flathub: closed source, keyboard,
+ * and what its sandbox lets it reach (read from Flathub). */
+function TvFlatpakNotes({ app }: { app: TvApp }) {
+  const id = app.flatpak ?? "";
+  const perms = useQuery({
+    queryKey: ["tv-flatpak-perms", id], enabled: !!id, staleTime: 600_000, retry: false,
+    queryFn: () => api.get<{ items: string[]; weak: boolean }>(`/api/tv/flatpak/${encodeURIComponent(id)}/permissions`),
+  });
+  return (
+    <>
+      {app.proprietary && <p className="mt-1">{tr("Proprietary app: its code is not public, it comes from its publisher under their own terms.")}</p>}
+      {app.keyboard && <p className="mt-1">{tr("A keyboard and a mouse help with this app.")}</p>}
+      {app.missing === "flatpak" && !app.tvInstall && <p className="mt-1">{tr("Not installed yet: an administrator installs it from TV settings.")}</p>}
+      {perms.data && (
+        <p className="mt-1">{perms.data.items.length ? tr("It can access: {0}.", perms.data.items.map(permLabel).join(", ")) : tr("Nothing beyond its own window: no Internet, no files.")}</p>
+      )}
+      {perms.data?.weak && <p className="mt-1 text-amber-300">{tr("Its sandbox is weak: install it only if you trust it.")}</p>}
+    </>
+  );
+}
 
 const LETTERS = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", "del", "clear"];
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -104,7 +160,10 @@ export function TvStore({ info, active, onExit, send, onCheck, checkResult }: {
 
   const [si, ii] = pos;
   const cur = zone === "grid" ? sections[si]?.apps[ii] : undefined;
-  const actions = cur?.inRow ? ["left", "right", "remove"] : [];
+  const actions = cur ? appActions(cur) : [];
+  const [sure, setSure] = useState(false); // "uninstall" asked once: OK again confirms
+  useEffect(() => setSure(false), [cur?.id, menu]);
+  useEffect(() => { if (menu >= actions.length) setMenu(actions.length ? actions.length - 1 : -1); }, [menu, actions.length]);
   useEffect(() => { if (si >= sections.length || ii >= (sections[si]?.apps.length ?? 0)) setPos([0, 0]); }, [sections, si, ii]);
   useEffect(() => {
     if (zone === "grid" && cur) refs.current.get(cur.id)?.scrollIntoView({ block: "nearest" });
@@ -156,7 +215,7 @@ export function TvStore({ info, active, onExit, send, onCheck, checkResult }: {
     if (menu >= 0) {
       if (k === "left") { setMenu((m) => Math.max(0, m - 1)); return true; }
       if (k === "right") { setMenu((m) => Math.min(actions.length - 1, m + 1)); return true; }
-      if (k === "ok" && cur) { send(actions[menu], cur.id); if (actions[menu] === "remove") setMenu(-1); return true; }
+      if (k === "ok" && cur && actions[menu]) { act(actions[menu], cur); return true; }
       if (k === "back" || k === "up" || k === "down") { setMenu(-1); return true; }
       return;
     }
@@ -186,8 +245,8 @@ export function TvStore({ info, active, onExit, send, onCheck, checkResult }: {
     const n = sec.apps.length;
     const col = ii % COLS;
     if (k === "ok" && cur) {
-      if (cur.inRow) setMenu(0);
-      else send("add", cur.id);
+      if (actions.length) setMenu(0);
+      else if (cur.kind !== "flatpak") send("add", cur.id);
       return true;
     }
     if (k === "right") {
@@ -217,7 +276,16 @@ export function TvStore({ info, active, onExit, send, onCheck, checkResult }: {
     }
   }, active);
 
-  const label = (a: string) => a === "left" ? tr("Move left") : a === "right" ? tr("Move right") : tr("Remove from the row");
+  // One action of the menu: "uninstall" needs OK twice.
+  const act = (a: string, app: TvApp) => {
+    if (a === "uninstall" && !sure) { setSure(true); return; }
+    send(a, app.id);
+    if (a === "remove" || a === "uninstall" || a === "install" || a === "add" || a === "update") setMenu(-1);
+  };
+  const label = (a: string) => ({
+    left: tr("Move left"), right: tr("Move right"), remove: tr("Remove from the row"), add: tr("Add to the home screen"),
+    install: tr("Install"), update: tr("Update"), uninstall: sure ? tr("OK again to uninstall") : tr("Uninstall"),
+  } as Record<string, string>)[a] ?? a;
   return (
     <div>
       <div ref={(el) => { if (el) refs.current.set("top", el); }} className="mb-6 space-y-4">
@@ -248,7 +316,7 @@ export function TvStore({ info, active, onExit, send, onCheck, checkResult }: {
           ))}
         </div>
         {checkMsg && <p className="text-[20px] text-white/70">{checkMsg}</p>}
-        <p className="text-[20px] text-white/50">{tr("OK adds an app to the home screen. On an app already there: move it or remove it. Up: search and sections.")}</p>
+        <p className="text-[20px] text-white/50">{tr("OK adds an app to the home screen. On an app already there: move it or remove it. Up: search and sections.")}{all.some((a) => a.kind === "flatpak" && a.tvInstall) && " " + tr("Apps from Flathub: OK installs them first.")}</p>
       </div>
       {!sections.length && <p className="py-10 text-[26px] text-white/60">{tr("No app matches this search.")}</p>}
       <div className="space-y-10">
@@ -258,9 +326,13 @@ export function TvStore({ info, active, onExit, send, onCheck, checkResult }: {
             <div className="grid grid-cols-5 gap-x-8 gap-y-10">
               {sec.apps.map((a, i) => (
                 <div key={a.id} ref={(el) => { if (el) refs.current.set(a.id, el); else refs.current.delete(a.id); }} className="flex flex-col items-center gap-3">
-                  <AppTile app={a} selected={zone === "grid" && s === si && i === ii} onClick={() => { setZone("grid"); setPos([s, i]); if (a.inRow) setMenu(0); else send("add", a.id); }} />
+                  <AppTile app={a} selected={zone === "grid" && s === si && i === ii} onClick={() => { setZone("grid"); setPos([s, i]); if (appActions(a).length) setMenu(0); else if (a.kind !== "flatpak") send("add", a.id); }} />
                   <div className="flex items-center gap-2 text-[20px] text-white/70">
-                    {a.inRow ? <><Check size={20} className="text-emerald-400" />{tr("On the home screen")}</> : <><Plus size={20} />{tr("Add")}</>}
+                    {a.busy ? <><RefreshCw size={20} className="animate-spin" />{busyLabel(a.busy)}</>
+                      : a.inRow ? <><Check size={20} className="text-emerald-400" />{tr("On the home screen")}</>
+                      : a.missing === "flatpak" ? <><Download size={20} />{a.tvInstall ? tr("Install") : tr("Not installed")}</>
+                      : <><Plus size={20} />{tr("Add")}</>}
+                    {a.proprietary && <Lock size={18} className="text-amber-300" />}
                     {a.drm && !info?.widevine && <ShieldAlert size={20} className="text-amber-400" />}
                     {a.gamepad && <Gamepad2 size={20} className="text-sky-300" />}
                   </div>
@@ -280,13 +352,14 @@ export function TvStore({ info, active, onExit, send, onCheck, checkResult }: {
           {appNotes(cur).map((n) => <p key={n} className="mt-1">{n}</p>)}
           {cur.missing === "server" && <p className="mt-1">{tr("Enter the address of your server once in TV settings (web interface).")}</p>}
           {cur.missing === "install" && <p className="mt-1">{tr("Not installed yet: an administrator installs it from TV settings.")}</p>}
+          {cur.kind === "flatpak" && <TvFlatpakNotes app={cur} />}
           {cur.kind === "android" && <p className="mt-1">{tr("Android apps are experimental. Netflix, Prime Video, Disney+ and similar usually refuse to run there: use their apps of this list.")}</p>}
           {menu >= 0 && (
             <div className="mt-4 flex gap-4">
               {actions.map((a, i) => (
-                <button key={a} onClick={() => { send(a, cur.id); if (a === "remove") setMenu(-1); }}
+                <button key={a} onClick={() => act(a, cur)}
                   className={cx("flex items-center gap-2 rounded-xl px-5 py-3 text-[22px]", menu === i ? "bg-white text-black" : "bg-white/10")}>
-                  {a === "left" ? <ChevronLeft size={22} /> : a === "right" ? <ChevronRight size={22} /> : <Trash2 size={22} />}{label(a)}
+                  {a === "left" ? <ChevronLeft size={22} /> : a === "right" ? <ChevronRight size={22} /> : a === "add" ? <Plus size={22} /> : a === "install" ? <Download size={22} /> : a === "update" ? <RefreshCw size={22} /> : <Trash2 size={22} />}{label(a)}
                 </button>
               ))}
             </div>

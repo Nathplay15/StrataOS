@@ -17,7 +17,7 @@ package api
 import (
 	"context"
 	"encoding/json"
-	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -141,7 +141,7 @@ func flatpakEnsureRemote(ctx context.Context, out *jobs.Job) error {
 		return err
 	}
 	if st := flatpakRemote(); !st.Verified {
-		return errors.New("Flathub's signature check could not be set up (" + st.Problem + ")")
+		return fmt.Errorf("Flathub's signature check could not be set up (%s)", st.Problem)
 	}
 	if _, err := flatpakRun(ctx, o, flatpak.AppstreamArgs()); err != nil && out != nil {
 		out.Logf("Flathub's app list was not downloaded yet: %v", err)
@@ -424,7 +424,7 @@ func (s *Server) flatpakJob(op, id, who string, fromTV bool, after func()) (jobs
 	fpCache.busy[id] = op
 	fpCache.mu.Unlock()
 	tvAppsChanged()
-	title := map[string]string{"install": "Install ", "update": "Update ", "uninstall": "Remove "}[op] + id
+	title := map[string]string{"install": "Install ", "update": "Update ", "uninstall": "Uninstall "}[op] + id
 	return s.jobs.Start("install", title, who, func(ctx context.Context, j *jobs.Job) (err error) {
 		defer func() {
 			fpCache.mu.Lock()
