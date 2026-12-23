@@ -36,6 +36,7 @@ export const simpleMode = (ui: UIInfo) => ui.level === "simple";
 
 /** Shown at this level: not advanced, every feature shown, or already in use. */
 export function shown(ui: UIInfo, item: Leveled & { id?: string }): boolean {
+  if (ui.petsOff && (item.feature ?? item.id) === "pets") return false;
   if (item.level !== "advanced" || ui.level === "advanced") return true;
   const f = item.feature ?? item.id;
   return !!f && ui.inUse.includes(f);

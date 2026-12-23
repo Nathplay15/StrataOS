@@ -22,6 +22,8 @@ export interface UIInfo {
   inUse: string[];
   /** An assistant provider is configured. */
   assistant: boolean;
+  /** An administrator turned the Pets app off (users only; api/h_pets.go). */
+  petsOff?: boolean;
 }
 
 /** The first-run wizard after the account: next step (2 storage, 3 folders, 4 services, 5 summary). */

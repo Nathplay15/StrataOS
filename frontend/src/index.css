@@ -572,3 +572,16 @@ body {
   color: #fff;
   background: linear-gradient(135deg, rgba(131, 150, 255, 0.3), rgba(92, 200, 255, 0.14));
 }
+
+/* Pets: printing the pet-sitter sheet from its preview prints the sheet only. */
+.pets-print-root {
+  display: none;
+}
+@media print {
+  html.pets-printing body > * {
+    display: none !important;
+  }
+  html.pets-printing body > .pets-print-root {
+    display: block !important;
+  }
+}
