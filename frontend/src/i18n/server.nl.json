@@ -4609,5 +4609,8 @@
  "Le nom de la playlist est trop long.": "De naam van de afspeellijst is te lang.",
  "La description de la playlist est trop longue.": "De beschrijving van de afspeellijst is te lang.",
  "Trop de chansons favorites.": "Te veel favoriete nummers.",
- "groupe inconnu : {0}": "onbekende groep: {0}"
+ "groupe inconnu : {0}": "onbekende groep: {0}",
+ "Aucun dossier de musique : créez un dossier partagé nommé Musique, ou choisissez les dossiers dans les réglages de l'app": "Geen muziekmap: maak een gedeelde map Muziek, of kies de mappen in de instellingen van de app",
+ "{0} chansons lues…": "{0} nummers gelezen…",
+ "{0} chansons, {1} nouvelles ou modifiées": "{0} nummers, {1} nieuw of gewijzigd"
 }

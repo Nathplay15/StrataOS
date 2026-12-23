@@ -404,6 +404,12 @@ func (s *Server) musicRoutes() {
 			writeErr(w, err)
 			return
 		}
+		// The folder picture is a file of its own: the account must be
+		// allowed to read it too.
+		if src := music.CoverSource(t); src == "" || !allow(src) {
+			writeErr(w, notFound("no cover"))
+			return
+		}
 		p, ct, err := music.Cover(r.Context(), t, filepath.Join(s.musicDir(), "covers"))
 		if err != nil {
 			writeErr(w, notFound("no cover"))

@@ -105,6 +105,19 @@ func folderCover(songPath string) string {
 	return filepath.Join(filepath.Dir(songPath), best)
 }
 
+// CoverSource is the file the cover of a song is read from: the picture of
+// its folder, else the song itself ("" when it has none). The caller checks
+// that the account may read it.
+func CoverSource(t Track) string {
+	if f := folderCover(t.Path); f != "" {
+		return f
+	}
+	if t.Pic {
+		return t.Path
+	}
+	return ""
+}
+
 // Cover returns a picture for the song (a JPEG made in cacheDir, or the
 // folder picture itself when ffmpeg is missing) and its type.
 func Cover(ctx context.Context, t Track, cacheDir string) (string, string, error) {

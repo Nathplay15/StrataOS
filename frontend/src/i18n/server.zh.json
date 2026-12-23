@@ -4609,5 +4609,8 @@
  "Le nom de la playlist est trop long.": "播放列表名称过长。",
  "La description de la playlist est trop longue.": "播放列表描述过长。",
  "Trop de chansons favorites.": "收藏的歌曲过多。",
- "groupe inconnu : {0}": "未知群组：{0}"
+ "groupe inconnu : {0}": "未知群组：{0}",
+ "Aucun dossier de musique : créez un dossier partagé nommé Musique, ou choisissez les dossiers dans les réglages de l'app": "没有音乐文件夹：请创建名为“音乐”的共享文件夹，或在应用设置中选择文件夹",
+ "{0} chansons lues…": "已读取 {0} 首歌曲…",
+ "{0} chansons, {1} nouvelles ou modifiées": "{0} 首歌曲，{1} 首为新增或已更改"
 }

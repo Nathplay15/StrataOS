@@ -4609,5 +4609,8 @@
  "Le nom de la playlist est trop long.": "Il nome della playlist è troppo lungo.",
  "La description de la playlist est trop longue.": "La descrizione della playlist è troppo lunga.",
  "Trop de chansons favorites.": "Troppi brani preferiti.",
- "groupe inconnu : {0}": "gruppo sconosciuto: {0}"
+ "groupe inconnu : {0}": "gruppo sconosciuto: {0}",
+ "Aucun dossier de musique : créez un dossier partagé nommé Musique, ou choisissez les dossiers dans les réglages de l'app": "Nessuna cartella di musica: crea una cartella condivisa chiamata Musica, o scegli le cartelle nelle impostazioni dell'app",
+ "{0} chansons lues…": "{0} brani letti…",
+ "{0} chansons, {1} nouvelles ou modifiées": "{0} brani, {1} nuovi o modificati"
 }

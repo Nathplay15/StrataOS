@@ -4702,4 +4702,7 @@ export const serverTexts: [string, string][] = [
   ["La description de la playlist est trop longue.", "The description of the playlist is too long."],
   ["Trop de chansons favorites.", "Too many favourite songs."],
   ["groupe inconnu : {0}", "unknown group: {0}"],
+  ["Aucun dossier de musique : créez un dossier partagé nommé Musique, ou choisissez les dossiers dans les réglages de l'app", "No music folder: create a shared folder named Music, or choose the folders in the settings of the app"],
+  ["{0} chansons lues…", "{0} songs read…"],
+  ["{0} chansons, {1} nouvelles ou modifiées", "{0} songs, {1} new or changed"],
 ];

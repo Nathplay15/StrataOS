@@ -37,6 +37,7 @@ func musicServer(t *testing.T) (*Server, map[string]*jarClient, map[string]strin
 		_ = os.MkdirAll(filepath.Dir(p), 0o755)
 		_ = os.WriteFile(p, []byte("ID3"), 0o644)
 	}
+	_ = os.WriteFile(filepath.Join(filepath.Dir(songs["shared"]), "cover.jpg"), []byte(pngBytesMusic), 0o644)
 	_ = s.store.Update(func(st *store.State) error {
 		for _, u := range []string{"alice", "bob", "carl"} {
 			st.Users = append(st.Users, &store.User{Username: u, Role: "user"})
@@ -67,6 +68,9 @@ func musicServer(t *testing.T) (*Server, map[string]*jarClient, map[string]strin
 	return s, c, ids
 }
 
+// A tiny PNG (signature and header are enough for the type check).
+const pngBytesMusic = "\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89"
+
 func TestMusicLibraryFollowsPermissions(t *testing.T) {
 	_, c, ids := musicServer(t)
 	alice, bob, carl := c["alice"], c["bob"], c["carl"]
@@ -95,6 +99,13 @@ func TestMusicLibraryFollowsPermissions(t *testing.T) {
 		if w := bob.req(rq.m, rq.p, map[string]any{"on": true}); w.Code != http.StatusNotFound {
 			t.Errorf("bob %s %s: %d, want 404", rq.m, rq.p, w.Code)
 		}
+	}
+	// The folder picture is the album cover, sandboxed.
+	if w := bob.req("GET", "/api/music/cover/"+ids["shared"], nil); w.Code != 200 || w.Header().Get("Content-Type") != "image/png" || w.Header().Get("Content-Security-Policy") == "" {
+		t.Fatalf("cover: %d %v", w.Code, w.Header())
+	}
+	if w := carl.req("GET", "/api/music/cover/"+ids["shared"], nil); w.Code != http.StatusNotFound {
+		t.Fatalf("carl gets the cover: %d", w.Code)
 	}
 	// Favourites are per account.
 	if code, _ := bob.do("PUT", "/api/music/favorites/"+ids["shared"], map[string]any{"on": true}); code != 200 {
