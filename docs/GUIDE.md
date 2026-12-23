@@ -325,6 +325,19 @@ An administrator chooses the photo folders (Photos → Folders). The timeline sh
 - **Administrators** (gear button of the Upkeep page): turn the app off (it leaves everyone's menus and sends no reminders; the logbooks are kept), the currency of the costs (EUR by default), the space for each account (1 GB by default, invoices included) and the largest invoice (25 MB).
 - **Backup**: the logbooks are kept on the system disk of the NAS (in its data folder). The **configuration backup** includes them when it is made with the secrets (encrypted with its passphrase), without the invoice files; importing it adds the logbooks that are missing and never overwrites one. Deleting an account deletes its logbooks.
 
+### Kitty (shared expenses)
+
+**Kitty** (in the menu, under Sharing) keeps the accounts of a trip with friends, a shared flat or a group present: who paid what, for whom, and who owes whom at the end. It only keeps the accounts: **no money goes through the NAS**. People pay each other as usual (cash, bank transfer…) and mark it done.
+
+- **Make a kitty**: **New kitty**, give it a name, a main currency (euros by default) and the people taking part. You take part automatically. Add the others by name: they do not need an account on the NAS. Link someone to their **NAS account** and they see the kitty and add their own expenses (from their phone too).
+- **Add an expense**: what it was for, the amount, who paid and for whom. It is split **equally** by default; **by parts** gives some people more (2 parts for a couple, 0 for someone who did not eat); **by exact amounts** says what each one owes (they must add up to the total). The amounts are split to the cent: the cents left go to the first people, so the total is always right.
+- **Balances**: the **Balances** tab shows what each one paid, spent and where they stand (owed money in green, owing in red), and **To settle up** lists the **fewest payments** that settle everyone (people whose balances cancel out among themselves settle together). Once someone has paid, **Mark as paid** records the repayment and the balances follow. **Record a repayment** does the same for any amount.
+- **Other currencies**: in **Participants and settings**, add a currency and say what one unit is worth in the main currency ("1 USD = 0.92 EUR"). You choose the rate (your bank's or the day's); StrataOS fetches nothing from the Internet. Changing a rate updates every expense in that currency. The main currency cannot change once there are expenses.
+- **Export**: **Export (CSV spreadsheet)** downloads every expense with each person's share in the main currency, then what each one paid, spent and their balance, ready for LibreOffice or Excel (with ";" and decimal commas in French).
+- **Who sees it**: its owner, the people linked to their NAS account (they can add and change expenses), and the people or groups the owner shares it with (read only, or with changes allowed): parents can follow the children's trip without taking part. Nobody else sees it, not even an administrator in the interface. Only the owner shares, closes and deletes it. **Close** puts a settled kitty away (read only until reopened).
+- **Administrators** (gear button of the Kitty page) can turn the app off: it leaves everyone's menu, the kitties are kept.
+- **Backup**: kitties are kept on the system disk of the NAS (in its data folder, a few kilobytes each). The **configuration backup** includes them when it is made with the secrets (encrypted with its passphrase); importing it adds the kitties that are missing and never overwrites one. When an account is deleted, its participants keep their name; a kitty it owned goes to another participant with an account, or is deleted when nobody else had it.
+
 ## 8. Media: TVs and speakers
 
 The **Media** page brings your videos, music and photos to the screens and speakers of your home.

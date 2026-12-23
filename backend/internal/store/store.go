@@ -1009,6 +1009,8 @@ type State struct {
 	LoansApp LoansApp `json:"loansApp,omitzero"`
 	// UpkeepApp: settings of the Upkeep app (store/upkeepapp.go).
 	UpkeepApp UpkeepApp `json:"upkeepApp,omitzero"`
+	// KittyApp: settings of the Kitty app (store/kittyapp.go).
+	KittyApp KittyApp `json:"kittyApp,omitzero"`
 
 	// DiskReplacements: guided disk replacements, newest last (store/diskreplace.go).
 	DiskReplacements []*DiskReplacement `json:"diskReplacements,omitempty"`

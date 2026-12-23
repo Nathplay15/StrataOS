@@ -69,6 +69,7 @@ export const SIMPLE_MENU: MenuSection[] = [
       { id: "papers", label: tr("My papers"), paths: ["/papers"] },
       { id: "loans", label: tr("Loans"), paths: ["/loans"] },
       { id: "upkeep", label: tr("Upkeep"), paths: ["/upkeep"] },
+      { id: "kitty", label: tr("Kitty"), paths: ["/kitty"] },
       { id: "passwords", label: tr("Passwords"), paths: ["/passwords"] },
       { id: "containers", label: tr("Containers"), paths: ["/docker/containers", "/docker/stacks", "/docker/images"] },
       { id: "vms", label: tr("Virtual machines"), paths: ["/vms"] },

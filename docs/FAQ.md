@@ -141,6 +141,10 @@ The loans are in the **configuration backup** when it includes the secrets (they
 
 The logbooks of the Upkeep app (history, reminders, mileage) are in the **configuration backup** when it includes the secrets (encrypted with its passphrase), but not the invoice files. Turn on the daily configuration backup with secrets into a backed-up shared folder, and keep a copy of important invoices in a shared folder too. Each logbook can also be downloaded as a spreadsheet (CSV).
 
+### Can the Kitty app pay people back?
+
+No. The Kitty app only keeps the accounts of shared expenses and says who owes whom, with the fewest payments. You pay each other as usual (cash, bank transfer…), then press **Mark as paid** so the balances are up to date. No bank details are asked for or kept.
+
 ## Updates and rollback
 
 ### How do I update StrataOS?

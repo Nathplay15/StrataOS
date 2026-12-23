@@ -141,6 +141,10 @@ Les prêts sont dans la **sauvegarde de la configuration** quand elle inclut les
 
 Les carnets de l'application Entretien (historique, rappels, kilométrage) sont dans la **sauvegarde de la configuration** quand elle inclut les secrets (chiffrés avec sa phrase de passe), mais pas les fichiers des factures. Activez la sauvegarde quotidienne de la configuration avec les secrets dans un dossier partagé lui-même sauvegardé, et gardez aussi une copie des factures importantes dans un dossier partagé. Chaque carnet peut aussi être téléchargé en tableur (CSV).
 
+### L'application Cagnotte peut-elle rembourser les gens ?
+
+Non. La Cagnotte tient seulement les comptes des dépenses partagées et dit qui doit combien à qui, avec le moins de remboursements possible. Vous vous remboursez comme d'habitude (espèces, virement…), puis appuyez sur **Marquer comme payé** pour que les soldes soient à jour. Aucune coordonnée bancaire n'est demandée ni gardée.
+
 ## Mises à jour et retour en arrière
 
 ### Comment mettre à jour StrataOS ?

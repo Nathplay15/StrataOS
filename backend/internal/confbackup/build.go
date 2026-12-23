@@ -15,6 +15,7 @@ import (
 	"strataos/internal/firewall"
 	"strataos/internal/guard"
 	"strataos/internal/journal"
+	"strataos/internal/kitty"
 	"strataos/internal/loans"
 	"strataos/internal/network"
 	"strataos/internal/notes"
@@ -75,6 +76,9 @@ type Secrets struct {
 	// history, tasks and mileage; not the invoice files). Private family
 	// data: only ever in the encrypted part.
 	Upkeep []upkeep.Asset `json:"upkeep,omitempty"`
+	// Kitty: the groups of the Kitty app (participants, expenses, rates
+	// and sharing). Private family data: only ever in the encrypted part.
+	Kitty []kitty.Group `json:"kitty,omitempty"`
 }
 
 // secretNameRe matches the Go field names that hold a secret in an exported
