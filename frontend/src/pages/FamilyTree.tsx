@@ -252,7 +252,7 @@ function TreeView({ id, me, onBack }: { id: string; me: Me; onBack: () => void }
           onFocus={(p) => { setFocus(p); setSheet(null); setView("tree"); }} onOpen={setSheet}
           onEdit={(p) => setEditing({ person: p, title: tr("Edit {0}", fullName(p)) })} onAdd={add} onLink={(pid, as) => setLinking({ pid, as })} />
       )}
-      {editing && <PersonEditor tree={tree} editing={editing} onClose={() => setEditing(null)} onSaved={(pid) => { setEditing(null); if (pid) setFocus(pid); }} />}
+      {editing && <PersonEditor tree={tree} editing={editing} onClose={() => setEditing(null)} onSaved={(pid) => { const linked = !!editing.to; setEditing(null); if (pid && !linked) setFocus(pid); }} />}
       {linking && <LinkModal tree={tree} ix={ix} pid={linking.pid} as={linking.as} onClose={() => setLinking(null)} />}
       {sharing && tree.mine && <ShareModal tree={tree} onClose={() => setSharing(false)} />}
       {renaming && <RenameModal tree={tree} onClose={() => setRenaming(false)} />}
