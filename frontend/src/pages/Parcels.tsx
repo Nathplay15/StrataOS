@@ -183,7 +183,7 @@ function ParcelModal({ p, carriers, simple, onClose }: { p: Parcel; carriers: Ca
       p.mine ? <>
         <Button icon={<Trash2 size={14} />} onClick={() => void remove()} loading={del.isPending}>{tr("Delete")}</Button>
         <span className="flex-1" />
-        <Button icon={p.archived ? <ArchiveRestore size={14} /> : <Archive size={14} />} onClick={() => save.mutate(!p.archived)} loading={save.isPending}>{p.archived ? tr("Back in the list") : tr("Archive")}</Button>
+        <Button icon={p.archived ? <ArchiveRestore size={14} /> : <Archive size={14} />} onClick={() => save.mutate(!p.archived)} loading={save.isPending}>{p.archived ? tr("Back in the list") : tr("Archive this parcel")}</Button>
         <Button onClick={onClose}>{tr("Close")}</Button>
       </> : <Button onClick={onClose}>{tr("Close")}</Button>
     }>
