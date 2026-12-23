@@ -121,6 +121,10 @@ Your files on the data disks are safe. Prepare now the **Rescue of the NAS** car
 
 The notes of the Notes app are in the **configuration backup** when it includes the secrets (they are encrypted with its passphrase), without their attachments and earlier versions. Turn on the daily configuration backup with secrets, into a shared folder that is itself backed up. You can also download any note as a Markdown file.
 
+### Is my household budget backed up? Does StrataOS connect to my bank?
+
+The budgets of the Budget app are in the **configuration backup** when it includes the secrets (encrypted with its passphrase). StrataOS never connects to a bank and stores no bank password: you download the statements from your bank's website and import the files (CSV, OFX or QIF).
+
 ## Updates and rollback
 
 ### How do I update StrataOS?

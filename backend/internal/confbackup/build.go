@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"strataos/internal/budget"
 	"strataos/internal/firewall"
 	"strataos/internal/guard"
 	"strataos/internal/network"
@@ -50,6 +51,10 @@ type Secrets struct {
 	// Recipes: the recipes of the Recipes app (text, tags and sharing; not
 	// their photos). Private family data: only ever in the encrypted part.
 	Recipes []recipes.Recipe `json:"recipes,omitempty"`
+	// Budget: the household budgets of the Budget app (accounts,
+	// categories, rules, transactions, sharing). Private family data: only
+	// ever in the encrypted part.
+	Budget []budget.Book `json:"budget,omitempty"`
 }
 
 // secretNameRe matches the Go field names that hold a secret in an exported

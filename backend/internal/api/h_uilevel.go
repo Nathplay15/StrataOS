@@ -32,7 +32,7 @@ type uiInfo struct {
 	// Assistant: an assistant provider is ready (the Assistant is hidden
 	// from the users while none is).
 	Assistant bool `json:"assistant"`
-	// AppsOff lists the built-in apps an administrator turned off (notes…):
+	// AppsOff lists the built-in apps an administrator turned off (notes, lists…):
 	// they leave the menus, the desktop and the search.
 	AppsOff []string `json:"appsOff"`
 }

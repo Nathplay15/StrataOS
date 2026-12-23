@@ -24,19 +24,6 @@ import (
 // that the caller may read (or change) the note; another account's private
 // note answers "not found".
 
-// appsOff lists the built-in apps turned off by an administrator (ids of the
-// interface), for GET /api/ui (Lists keeps its own store: added there).
-func appsOff(st *store.State) []string {
-	out := []string{}
-	if st.NotesApp.Off {
-		out = append(out, "notes")
-	}
-	if st.RecipesApp.Off {
-		out = append(out, "recipes")
-	}
-	return out
-}
-
 // notesStores: the notes of each data folder, opened once (a package value
 // rather than a Server field: tests make many servers).
 var notesStores sync.Map // data dir → *notesHolder

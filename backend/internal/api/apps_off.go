@@ -1,0 +1,22 @@
+package api
+
+import "strataos/internal/store"
+
+// appsOff lists the built-in apps turned off by an administrator (ids of the
+// interface, the "app" field of the menu items), for GET /api/ui: they leave
+// the users' menus, the desktop and the search; administrators keep them to
+// turn them on again. Lists keeps its switch in its own store: added by
+// uiInfo.
+func appsOff(st *store.State) []string {
+	out := []string{}
+	if st.NotesApp.Off {
+		out = append(out, "notes")
+	}
+	if st.RecipesApp.Off {
+		out = append(out, "recipes")
+	}
+	if budgetAppOff(st) {
+		out = append(out, "budget")
+	}
+	return out
+}

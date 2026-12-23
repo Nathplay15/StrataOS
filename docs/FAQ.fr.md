@@ -121,6 +121,10 @@ Vos fichiers sur les disques de données sont saufs. Préparez dès maintenant l
 
 Les notes de l'application Notes sont dans la **sauvegarde de la configuration** quand elle inclut les secrets (elles sont chiffrées avec sa phrase de passe), sans leurs pièces jointes ni leurs anciennes versions. Activez la sauvegarde quotidienne de la configuration avec les secrets, dans un dossier partagé lui-même sauvegardé. Vous pouvez aussi télécharger chaque note en fichier Markdown.
 
+### Mon budget est-il sauvegardé ? StrataOS se connecte-t-il à ma banque ?
+
+Les budgets de l'application Budget sont dans la **sauvegarde de la configuration** quand elle inclut les secrets (chiffrés avec sa phrase de passe). StrataOS ne se connecte jamais à une banque et ne garde aucun mot de passe bancaire : vous téléchargez les relevés sur le site de votre banque et importez les fichiers (CSV, OFX ou QIF).
+
 ## Mises à jour et retour en arrière
 
 ### Comment mettre à jour StrataOS ?
