@@ -285,6 +285,16 @@ An administrator chooses the photo folders (Photos → Folders). The timeline sh
 - **Book (PDF)**: choose a period (and whether to include the memories shared with you), then **Make the book**: the memories, oldest first with their photos, open in the print window — choose **Save as PDF** to keep the book as a file, or print it.
 - An administrator can turn the Journal off (the gear button of the Journal): it leaves everyone's menus, and the memories are kept. The memories (not the photos) are part of the **configuration backup** (section 10) when it is encrypted; a restore adds the missing ones.
 
+### Family tree (genealogy)
+
+**Family tree** (in the menu, next to the Journal) builds your family's tree. Click **New tree**, give it a name, then **Add the first person** — yourself, for example. The tree is shown around one person: grandparents and parents above, partners and children below, brothers and sisters underneath. Click someone to move the tree onto them, and the dashed boxes (**Add a parent**, **Add a partner**, **Add a child**) to add a relative; it works the same on a phone.
+
+- **A person**: first names, surname (the birth name), sex, birth and death (a date — the day and month are optional, and **About**, **Before** or **After** when you are not sure — and a place), notes, photos chosen in Photos (the first one is the portrait) and memories of the **Journal** (**Link memories**). **See the details** shows all of it, with the relatives; **Already in the tree** links two people already there (a second marriage, a cousin found later). **Everyone** lists every person with a search by name, place or year.
+- **Private or for the family**: a tree is private until you click **Share** and tick people or groups of the NAS. They read it; with **They can add and change people** they can also complete it. Only you can share or delete it.
+- **Photos and memories stay where they are**: a photo of a person shows to the readers of the tree while the person who added it can still open it in Photos; a memory shows to a reader only if the Journal lets them read it. Removing a person or a tree never deletes a photo or a memory.
+- **GEDCOM**: every genealogy program and website (Geneanet, Heredis, Ancestry, MyHeritage, Gramps…) saves and opens GEDCOM files (.ged). **Import (GEDCOM)** makes a new private tree from a file (16 MB at most; people, dates, places, notes and families — sources, other events and the photos of the file are left out, and counted). **Export** gives a .ged file: **To share** hides the first names, dates, places and notes of the people who may still be alive; **The whole tree** keeps everything.
+- An administrator can turn the Family tree off (the gear button): it leaves everyone's menus, and the trees are kept. The trees (not the photos) are part of the **configuration backup** (section 10) when it is encrypted; a restore adds the missing ones.
+
 ### My papers
 
 **My papers** (in the menu, under Photos) keeps the family's papers: bills, tax notices, identity papers, insurance, health, bank, home, car, pay slips, school papers. Each account has its own papers; they are **private** until you share them, even from administrators.

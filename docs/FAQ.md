@@ -252,6 +252,10 @@ Yes: open **Lists**, make a shopping list and share it with people or a group. W
 
 A memory of the Journal is private until you share it with people or groups of the NAS; they can read it but not change it. Its photos stay in Photos and are only shown while you can still open them yourself, so nobody gets into your folders through a memory. See the [guide](GUIDE.md), chapter Photos.
 
+### Can I bring my family tree from Geneanet, Heredis or another program?
+
+Yes: save it there as a GEDCOM file (.ged), then in **Family tree** click **Import (GEDCOM)**. People, dates, places, notes and families come in as a new private tree; sources and the photos of the file are left out (add photos from Photos). **Export** makes a .ged file again; choose **To share** to hide the people who may still be alive before giving it to someone. See the [guide](GUIDE.md), "Family tree".
+
 ## Docker apps
 
 ### Do I need to know Docker?

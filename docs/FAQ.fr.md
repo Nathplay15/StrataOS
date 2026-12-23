@@ -252,6 +252,10 @@ Oui : ouvrez **Listes**, créez une liste de courses et partagez-la avec des per
 
 Un souvenir du Journal est privé tant que vous ne le partagez pas avec des personnes ou des groupes du NAS ; ils peuvent le lire, pas le modifier. Ses photos restent dans Photos et ne s'affichent que tant que vous pouvez vous-même les ouvrir : personne n'entre dans vos dossiers par un souvenir. Voir le [guide](GUIDE.fr.md), chapitre Photos.
 
+### Puis-je reprendre mon arbre de Geneanet, Heredis ou d'un autre logiciel ?
+
+Oui : enregistrez-le là-bas en fichier GEDCOM (.ged), puis dans **Arbre généalogique** cliquez sur **Importer (GEDCOM)**. Personnes, dates, lieux, notes et familles arrivent dans un nouvel arbre privé ; les sources et les photos du fichier sont laissées de côté (ajoutez les photos depuis Photos). **Exporter** refait un fichier .ged ; choisissez **Pour partager** pour masquer les personnes peut-être encore en vie avant de le donner à quelqu'un. Voir le [guide](GUIDE.fr.md), « Arbre généalogique ».
+
 ## Applications Docker
 
 ### Faut-il connaître Docker ?

@@ -134,6 +134,7 @@
 99x-0191-loans.sh                10
 99x-0191-upkeep.sh               10
 99x-0191-kitty.sh                10
+99x-0191-family-tree.sh          10  with:015-photos.sh  # photos of 015 (holidays/img*.jpg, tank/media closed to its user); not run yet
 z1-restore-points.sh            119
 z2-reboot.sh                     40  with:019-encrypted-shares.sh  # encrypted share Coffre of 019
 z3-missing-disks.sh             189
