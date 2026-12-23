@@ -13,6 +13,7 @@ import (
 
 	"strataos/internal/firewall"
 	"strataos/internal/guard"
+	"strataos/internal/healthbook"
 	"strataos/internal/network"
 	"strataos/internal/store"
 	"strataos/internal/ups"
@@ -41,6 +42,10 @@ type Secrets struct {
 	// Network: wireless passphrases of the exported network configuration
 	// ("wifi:<iface>", "ap", "vnet:<id>:<peer>").
 	Network map[string]string `json:"network,omitempty"`
+	// Health: the family health records of the Health record app (records,
+	// entries and who sees them; not their scans, which stay in the data
+	// backups). Private family data: only ever in the encrypted part.
+	Health []healthbook.Record `json:"health,omitempty"`
 }
 
 // secretNameRe matches the Go field names that hold a secret in an exported
