@@ -1,6 +1,6 @@
 import { lazy, type ComponentType, type ReactNode } from "react";
 import {
-  Bot, Activity, Download, AppWindow, BookUser, ServerCog, ShieldCheck, CloudCog, FolderInput, FolderTree, BatteryCharging, DatabaseBackup, Boxes, CalendarClock, Container, Cpu, Database, FileText, FolderOpen, HardDrive, Layers, LayoutDashboard, Monitor as MonitorIcon, Network, Workflow, Package, RefreshCcw, Server, Settings, Share2, SlidersHorizontal, SquareTerminal, Users, Waypoints, Images as PhotosIcon, Heart as HeartIcon, HardDriveUpload, Link2, Leaf, ShieldBan, LifeBuoy, PieChart, TrendingUp, Copy, Fan, Clapperboard, Cctv, Smartphone, KeySquare, KeyRound, CalendarDays, NotebookPen, ListChecks, ChefHat, Wallet, ReceiptText, BookHeart, FileStack, HandHelping, Wrench, PiggyBank, Siren, PawPrint, DoorOpen, HeartPulse, PackageSearch, Sprout,
+  Bot, Activity, Download, AppWindow, BookUser, ServerCog, ShieldCheck, CloudCog, FolderInput, FolderTree, BatteryCharging, DatabaseBackup, Boxes, CalendarClock, Container, Cpu, Database, FileText, FolderOpen, HardDrive, Layers, LayoutDashboard, Monitor as MonitorIcon, Network, Workflow, Package, RefreshCcw, Server, Settings, Share2, SlidersHorizontal, SquareTerminal, Users, Waypoints, Images as PhotosIcon, Heart as HeartIcon, HardDriveUpload, Link2, Leaf, ShieldBan, LifeBuoy, PieChart, TrendingUp, Copy, Fan, Clapperboard, Cctv, Smartphone, KeySquare, KeyRound, CalendarDays, NotebookPen, ListChecks, ChefHat, Wallet, ReceiptText, BookHeart, FileStack, HandHelping, Wrench, PiggyBank, Siren, PawPrint, DoorOpen, HeartPulse, PackageSearch, Sprout, Repeat,
 } from "lucide-react";
 import type { Me, UIInfo } from "../lib/types";
 import { tr } from "../lib/i18n";
@@ -77,6 +77,7 @@ const GuestsPage = lazy(() => import("../pages/Guests"));
 const HealthPage = lazy(() => import("../pages/Health"));
 const ParcelsPage = lazy(() => import("../pages/Parcels"));
 const GardenPage = lazy(() => import("../pages/Garden"));
+const SubscriptionsPage = lazy(() => import("../pages/Subscriptions"));
 
 type PageComponent = ComponentType<{ me: Me }>;
 
@@ -122,6 +123,7 @@ export const APPS: AppDef[] = [
   { id: "health", app: "health", title: tr("Health record"), icon: HeartPulse, colors: ["#fb7185", "#e11d48"], admin: false, size: [1080, 760], component: HealthPage as PageComponent, path: "/healthbook" },
   { id: "parcels", app: "parcels", title: tr("Parcels"), icon: PackageSearch, colors: ["#f59e0b", "#b45309"], admin: false, size: [980, 720], component: ParcelsPage as PageComponent, path: "/parcels" },
   { id: "garden", app: "garden", title: tr("Plants and garden"), icon: Sprout, colors: ["#4ade80", "#15803d"], admin: false, size: [1080, 760], component: GardenPage as PageComponent, path: "/garden" },
+  { id: "subscriptions", app: "subscriptions", title: tr("Subscriptions"), icon: Repeat, colors: ["#a78bfa", "#7c3aed"], admin: false, size: [1080, 740], component: SubscriptionsPage as PageComponent, path: "/subscriptions" },
   { id: "media", title: tr("Media"), icon: Clapperboard, colors: ["#fb7185", "#9333ea"], admin: false, size: [1120, 780], component: MediaPage as PageComponent, path: "/media" },
   { id: "links", title: tr("Shared links"), icon: Link2, colors: ["#22d3ee", "#0891b2"], admin: false, size: [1000, 640], component: LinksPage as PageComponent, path: "/links" },
   { id: "agenda", title: tr("Agenda"), icon: CalendarDays, colors: ["#f97316", "#ea580c"], admin: false, size: [1120, 760], component: AgendaPage as PageComponent, path: "/agenda" },

@@ -149,6 +149,10 @@ Non. La Cagnotte tient seulement les comptes des dépenses partagées et dit qui
 
 Oui : **Carnet de santé** garde un carnet par personne avec les vaccins, rendez-vous, ordonnances (avec leur scan), bilans et allergies, et envoie un rappel par e-mail avant un rappel de vaccin ou un rendez-vous. Un carnet est privé pour le compte qui l'a créé, administrateurs compris, jusqu'à ce que son propriétaire le partage (par exemple avec l'autre parent). Ce n'est pas un avis médical. Voir le guide, section 14.
 
+### StrataOS peut-il me dire ce que coûtent nos abonnements ?
+
+Oui : **Abonnements** additionne par mois et par an les abonnements de la famille (streaming, téléphone, internet, assurances…), et vous prévient avant un renouvellement annuel ou la fin d'un engagement, pour résilier à temps. Il ne fait que suivre : rien n'est payé ni résilié depuis le NAS. Voir le guide, section 14.
+
 ## Mises à jour et retour en arrière
 
 ### Comment mettre à jour StrataOS ?

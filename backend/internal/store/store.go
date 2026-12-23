@@ -1021,6 +1021,8 @@ type State struct {
 	ParcelsApp ParcelsApp `json:"parcelsApp,omitzero"`
 	// GardenApp: settings of the Plants and garden app (store/gardenapp.go).
 	GardenApp GardenApp `json:"gardenApp,omitzero"`
+	// SubscriptionsApp: settings of the Subscriptions app (store/subscriptionsapp.go).
+	SubscriptionsApp SubscriptionsApp `json:"subscriptionsApp,omitzero"`
 
 	// DiskReplacements: guided disk replacements, newest last (store/diskreplace.go).
 	DiskReplacements []*DiskReplacement `json:"diskReplacements,omitempty"`

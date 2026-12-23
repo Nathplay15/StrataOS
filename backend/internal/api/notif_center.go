@@ -49,6 +49,7 @@ var notifRules = []struct {
 	{subjects: []string{"High availability failover"}, k: notifKind{"network", "open", "/system/ha"}},
 	{subjects: []string{"UPS"}, k: notifKind{"power", "open", "/system/ups"}},
 	{subjects: []string{"Warranty ending soon"}, k: notifKind{"system", "open", "/warranty"}},
+	{subjects: []string{"Subscription renews soon", "Subscription commitment ends soon"}, k: notifKind{"system", "open", "/subscriptions"}},
 	{prefixes: []string{"Weekly report of ", "Monthly report of ", "AI report of "}, k: notifKind{"report", "", ""}},
 	// Generic subjects ("Alert", "Storage"): the message tells.
 	{prefixes: []string{"RAID array "}, k: notifKind{"storage", "open", "/storage/raid"}},
