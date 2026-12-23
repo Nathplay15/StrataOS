@@ -177,6 +177,10 @@ Shared folders → **Open on my computer** (also in Files and on the home page):
 
 In the recycle bin of its shared folder: **Recycle bin** in Files, from any folder of that share. It stays there until it is restored or deleted from the bin. Only a folder without a recycle bin deletes for good, and it asks first.
 
+### Why does StrataOS not follow my La Poste, DHL or UPS parcel by itself?
+
+These carriers let programs read their tracking only with a business account and a key, and their web pages are not meant to be read by programs. StrataOS follows by itself only the carriers that offer a public tracking service without an account (Chronopost today). For the others, the Parcels app keeps a button to the carrier's tracking page and a status you set in one click.
+
 ## Docker apps
 
 ### Do I need to know Docker?

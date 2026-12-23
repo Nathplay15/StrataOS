@@ -177,6 +177,10 @@ Dossiers partagés → **Ouvrir sur mon ordinateur** (aussi dans Fichiers et sur
 
 Dans la corbeille de son dossier partagé : **Corbeille** dans Fichiers, depuis n'importe quel dossier de ce partage. Il y reste jusqu'à ce qu'il soit restauré ou supprimé depuis la corbeille. Seul un dossier sans corbeille supprime pour de bon, et il demande d'abord.
 
+### Pourquoi StrataOS ne suit-il pas tout seul mon colis La Poste, DHL ou UPS ?
+
+Ces transporteurs ne laissent lire leur suivi par des programmes qu'avec un compte professionnel et une clé, et leurs pages web ne sont pas faites pour être lues par des programmes. StrataOS ne suit tout seul que les transporteurs qui offrent un service de suivi public sans compte (Chronopost aujourd'hui). Pour les autres, l'application Suivi des colis garde un bouton vers la page de suivi du transporteur et un état que vous indiquez en un clic.
+
 ## Applications Docker
 
 ### Faut-il connaître Docker ?
