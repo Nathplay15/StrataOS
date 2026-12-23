@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import {
-  Activity, AppWindow, BatteryCharging, Bot, CalendarClock, DatabaseBackup, Boxes, Container, Cpu, Database, FileText, FolderOpen, HardDrive, HardDriveUpload, Layers, LayoutDashboard, Network, Package, RefreshCcw, ScrollText, Server, Settings, Share2, ShieldCheck, SquareTerminal, Users, Monitor, CloudCog, FolderInput, FolderTree, BookUser, ServerCog, Waypoints, Images, Link2, Leaf, ShieldBan, LifeBuoy, PieChart, Copy, Fan, Clapperboard, Cctv, Smartphone, Film, Workflow, TrendingUp, KeySquare, Download, Heart, KeyRound, CalendarDays, NotebookPen, ListChecks, ChefHat, Wallet, ReceiptText, BookHeart,
+  Activity, AppWindow, BatteryCharging, Bot, CalendarClock, DatabaseBackup, Boxes, Container, Cpu, Database, FileText, FolderOpen, HardDrive, HardDriveUpload, Layers, LayoutDashboard, Network, Package, RefreshCcw, ScrollText, Server, Settings, Share2, ShieldCheck, SquareTerminal, Users, Monitor, CloudCog, FolderInput, FolderTree, BookUser, ServerCog, Waypoints, Images, Link2, Leaf, ShieldBan, LifeBuoy, PieChart, Copy, Fan, Clapperboard, Cctv, Smartphone, Film, Workflow, TrendingUp, KeySquare, Download, Heart, KeyRound, CalendarDays, NotebookPen, ListChecks, ChefHat, Wallet, ReceiptText, BookHeart, FileStack,
 } from "lucide-react";
 import { tr } from "../lib/i18n";
 import type { Leveled } from "../lib/uilevel";
@@ -44,6 +44,7 @@ export const nav: { title: string; items: NavItem[] }[] = [
       { to: "/lists", label: tr("Lists"), icon: <ListChecks size={17} />, app: "lists" },
       { to: "/warranty", label: tr("Warranties and invoices"), icon: <ReceiptText size={17} />, app: "warranty" },
       { to: "/budget", label: tr("Budget"), icon: <Wallet size={17} />, app: "budget" },
+      { to: "/papers", label: tr("My papers"), icon: <FileStack size={17} />, app: "papers" },
       { to: "/journal", label: tr("Journal"), icon: <BookHeart size={17} />, app: "journal" },
       { to: "/links", label: tr("Shared links"), icon: <Link2 size={17} /> },
       { to: "/downloads", label: tr("Downloads"), icon: <Download size={17} /> },

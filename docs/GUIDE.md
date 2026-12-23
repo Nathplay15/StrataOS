@@ -285,6 +285,18 @@ An administrator chooses the photo folders (Photos → Folders). The timeline sh
 - **Book (PDF)**: choose a period (and whether to include the memories shared with you), then **Make the book**: the memories, oldest first with their photos, open in the print window — choose **Save as PDF** to keep the book as a file, or print it.
 - An administrator can turn the Journal off (the gear button of the Journal): it leaves everyone's menus, and the memories are kept. The memories (not the photos) are part of the **configuration backup** (section 10) when it is encrypted; a restore adds the missing ones.
 
+### My papers
+
+**My papers** (in the menu, under Photos) keeps the family's papers: bills, tax notices, identity papers, insurance, health, bank, home, car, pay slips, school papers. Each account has its own papers; they are **private** until you share them, even from administrators.
+
+- **Scan with a phone**: open My papers on the phone (in the browser or the installed web app), tap **Scan**, then **Take a photo** for each page (or **From the gallery**). Drag the four dots onto the corners of the sheet: the page is straightened like a scan; "Document look" turns it into clean black and white. Reorder or remove pages, then **Save**: the pages become one PDF on the NAS.
+- **Add files**: drop PDF files, JPEG or PNG pictures on the page, or use **Add files**.
+- **Reading and filing**: the NAS reads the text of each paper (the PDF's own text, or text recognition for scans and photos; install "Text recognition (OCR)" once for that). It then files the paper in a category from its words (for example "facture", "passeport", "avis d'impôt") and picks out its dates: end of validity, day to pay or answer by, date of the paper. Everything happens on the NAS; nothing is sent to an online service. If the category or a date is wrong, open the paper and change it: your choice is kept. Under **Categories and sharing** you can add your own words to a category (the name of your insurer, of a school…).
+- **Search**: the search box finds papers by any word of their text, their name or their note, without accents mattering.
+- **Reminders**: before an end of validity you get a notification (on the phones and browsers where notifications are on, and by email when your account has an address and the NAS can send mail): 3 months before for identity papers, 1 month for the others, then a week before; **Remind me** changes this per paper. A payment date is reminded a week and a day before. **Coming up** at the top of the page lists what is close.
+- **Sharing** (read only): **Share** on a paper, or share a whole category under **Categories and sharing** (for example "Health" with your partner, or "School" with the "family" group): papers added to it later are shared too. The people you share with can read and download; only you can change or delete.
+- **Administrators** (the gear button): turn the app off, set the space per account (2 GB by default) and the largest paper (50 MB), and add the papers' folder to a backup. The papers are kept in a hidden folder of the first storage volume (`.strata-papers`), readable only by the system: add it to a backup of folders so that a lost disk does not take them away. When an account is deleted, its papers are deleted too.
+
 ## 8. Media: TVs and speakers
 
 The **Media** page brings your videos, music and photos to the screens and speakers of your home.

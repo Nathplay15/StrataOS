@@ -24,5 +24,8 @@ func appsOff(st *store.State) []string {
 	if st.JournalApp.Off {
 		out = append(out, "journal")
 	}
+	if papersOff(st) {
+		out = append(out, "papers")
+	}
 	return out
 }

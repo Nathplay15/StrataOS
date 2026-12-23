@@ -129,6 +129,10 @@ The budgets of the Budget app are in the **configuration backup** when it includ
 
 Yes: **Warranties and invoices** keeps your things with their invoice, serial number and end of warranty, reminds you a month before a warranty ends, and exports a PDF with photos and values for the insurance. See the guide, section 14.
 
+### Are the papers of "My papers" backed up?
+
+Only if their folder is in a backup. An administrator opens My papers → the gear button → **Backup** and adds the papers to a backup of folders in one click. The configuration backup does not hold them (they are files, often large).
+
 ## Updates and rollback
 
 ### How do I update StrataOS?

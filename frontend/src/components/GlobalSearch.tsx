@@ -63,6 +63,7 @@ const KEYWORDS: Record<string, string> = {
   recipes: tr("cooking kitchen dish ingredients shopping"),
   budget: tr("money bank account expenses statement"),
   warranty: tr("inventory insurance invoice receipt guarantee serial number appliance"),
+  papers: tr("documents scan bills invoices taxes passport identity insurance ocr"),
   myvpn: tr("wireguard phone"),
   storage: tr("disk volume pool raid"),
   volumes: tr("disk space btrfs ext4 snapshot"),

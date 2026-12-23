@@ -129,6 +129,10 @@ Les budgets de l'application Budget sont dans la **sauvegarde de la configuratio
 
 Oui : **Garanties et factures** garde vos objets avec leur facture, leur numéro de série et leur fin de garantie, vous prévient un mois avant la fin d'une garantie, et exporte un PDF avec photos et valeurs pour l'assurance. Voir le guide, section 14.
 
+### Les papiers de « Mes papiers » sont-ils sauvegardés ?
+
+Seulement si leur dossier est dans une sauvegarde. Un administrateur ouvre Mes papiers → bouton engrenage → **Sauvegarde** et ajoute les papiers à une sauvegarde de dossiers en un clic. La sauvegarde de la configuration ne les contient pas (ce sont des fichiers, souvent gros).
+
 ## Mises à jour et retour en arrière
 
 ### Comment mettre à jour StrataOS ?
