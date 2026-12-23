@@ -17,7 +17,9 @@ else
   check "model matches its SHA-256" "$(vm 'sudo sha256sum /usr/local/lib/strata/whisper-models/ggml-base-q5_1.bin')" "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898"
   # whisper.cpp runs as the sandbox account: it must read the model (0.18.6
   # kept it under the 0700 /var/lib/strata and every transcription failed).
-  check "model readable by the sandbox account" "$(vm 'sudo -u strata-preview head -c 4 /usr/local/lib/strata/whisper-models/ggml-base-q5_1.bin | wc -c')" "4"
+  # Checked as nobody: the sandbox account is only created at its first use,
+  # which depends on the sections run before this one.
+  check "model readable by an unprivileged account" "$(vm 'sudo -u nobody head -c 4 /usr/local/lib/strata/whisper-models/ggml-base-q5_1.bin | wc -c')" "4"
   check "component listed as installed" "$(c GET /api/system/components | py 'print(d.get("stt"))')" "True"
   # A spoken clip (espeak-ng) and a video carrying it.
   vm 'sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq espeak-ng >/dev/null 2>&1; sudo mkdir -p /srv/strata/main/Photos/e2e-stt && sudo espeak-ng -s 140 -w /tmp/e2e-voice.wav "Hello. This is a recording about the lighthouse and the harbour. The lighthouse is white." && sudo ffmpeg -loglevel error -y -i /tmp/e2e-voice.wav /srv/strata/main/Photos/e2e-stt/voice-note.m4a && sudo ffmpeg -loglevel error -y -f lavfi -i testsrc=size=320x240:rate=10 -i /tmp/e2e-voice.wav -shortest -c:v libx264 -pix_fmt yuv420p -c:a aac /srv/strata/main/Photos/e2e-stt/talk.mp4'
