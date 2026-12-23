@@ -16,6 +16,7 @@ import (
 	"strataos/internal/guard"
 	"strataos/internal/journal"
 	"strataos/internal/loans"
+	"strataos/internal/meals"
 	"strataos/internal/network"
 	"strataos/internal/notes"
 	"strataos/internal/recipes"
@@ -75,6 +76,9 @@ type Secrets struct {
 	// history, tasks and mileage; not the invoice files). Private family
 	// data: only ever in the encrypted part.
 	Upkeep []upkeep.Asset `json:"upkeep,omitempty"`
+	// Meals: the meal plans of the Meal planning app (plans, sharing and
+	// meals). Private family data: only ever in the encrypted part.
+	Meals []meals.Plan `json:"meals,omitempty"`
 }
 
 // secretNameRe matches the Go field names that hold a secret in an exported

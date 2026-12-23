@@ -561,6 +561,7 @@ func (s *Server) routes() {
 	s.papersRoutes()
 	s.loansRoutes()
 	s.upkeepRoutes()
+	s.mealsRoutes()
 	s.smartRoutes()
 	s.energyRoutes()
 	s.versionRoutes()
