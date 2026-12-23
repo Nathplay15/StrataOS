@@ -38,7 +38,7 @@ export default function FamilyDashboard({ me }: { me: Me }) {
         <>
           <Notice><span className="flex items-center gap-2"><Tv size={15} className="shrink-0" />{tr("On the TV plugged into the NAS, choose \"Family dashboard\" in the menu. Kids profiles see fewer parts.")}</span></Notice>
           <div ref={box} className="overflow-auto rounded-2xl bg-neutral-950">
-            <DashboardScreen data={q.data} />
+            <DashboardScreen data={q.data} active={false} />
           </div>
         </>
       )}
