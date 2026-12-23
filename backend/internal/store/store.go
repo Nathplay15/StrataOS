@@ -957,6 +957,8 @@ type State struct {
 	Transcoding Transcoding `json:"transcoding,omitzero"`
 	// LoansApp: settings of the Loans app (store/loansapp.go).
 	LoansApp LoansApp `json:"loansApp,omitzero"`
+	// LibraryApp: settings of the Home library app (store/libraryapp.go).
+	LibraryApp LibraryApp `json:"libraryApp,omitzero"`
 
 	// DiskReplacements: guided disk replacements, newest last (store/diskreplace.go).
 	DiskReplacements []*DiskReplacement `json:"diskReplacements,omitempty"`

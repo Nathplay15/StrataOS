@@ -34,6 +34,7 @@ func (s *Server) exportConfig(withSecrets bool, passphrase string) (*confbackup.
 	d := &confbackup.Document{Format: confbackup.Format, Version: confbackup.Version, StrataOS: s.version, Created: time.Now().UTC().Truncate(time.Second), Hostname: host, Config: cfg}
 	if withSecrets {
 		sec.Loans = s.loansBackup()
+		sec.Library = s.libraryBackup()
 		sealed, err := confbackup.Seal(sec, passphrase)
 		if err != nil {
 			return nil, badErr(err)
@@ -217,6 +218,9 @@ func (s *Server) planImport(req importRequest, self string) (*importPlan, error)
 	p.sections = confbackup.Plan(p.plain, &cur, env)
 	if p.secrets != nil {
 		if sec := s.loansPlan(p.secrets.Loans, p.full); len(sec.Items) > 0 {
+			p.sections = append(p.sections, sec)
+		}
+		if sec := s.libraryPlan(p.secrets.Library, p.full); len(sec.Items) > 0 {
 			p.sections = append(p.sections, sec)
 		}
 	}

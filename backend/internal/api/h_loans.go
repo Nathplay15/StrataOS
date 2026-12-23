@@ -508,6 +508,9 @@ func appsOff(st *store.State) []string {
 	if st.LoansApp.Off {
 		out = append(out, "loans")
 	}
+	if st.LibraryApp.Off {
+		out = append(out, "library")
+	}
 	return out
 }
 

@@ -541,6 +541,7 @@ func (s *Server) routes() {
 	s.linkRoutes()
 	s.albumRoutes()
 	s.loansRoutes()
+	s.libraryRoutes()
 	s.smartRoutes()
 	s.energyRoutes()
 	s.versionRoutes()

@@ -13,6 +13,7 @@ import (
 
 	"strataos/internal/firewall"
 	"strataos/internal/guard"
+	"strataos/internal/library"
 	"strataos/internal/loans"
 	"strataos/internal/network"
 	"strataos/internal/store"
@@ -46,6 +47,9 @@ type Secrets struct {
 	// not their photos). Private family data: only ever in the encrypted
 	// part.
 	Loans []loans.Loan `json:"loans,omitempty"`
+	// Library: the items of the Home library app (titles, shelves,
+	// sharing; not their covers). Family data: encrypted part only.
+	Library []library.Item `json:"library,omitempty"`
 }
 
 // secretNameRe matches the Go field names that hold a secret in an exported
