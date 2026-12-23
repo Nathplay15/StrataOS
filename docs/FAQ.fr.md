@@ -102,6 +102,10 @@ La sauvegarde ne peut pas être restaurée : personne, StrataOS compris, ne peut
 
 Pas par défaut. Paramètres → **Sauvegarde de la configuration** exporte les réglages, comptes, dossiers partagés, tâches et applications (pas vos fichiers), et peut en faire une copie chaque jour. Choisissez un dossier partagé qui est lui-même sauvegardé.
 
+### La messagerie familiale est-elle privée ? Est-elle chiffrée ?
+
+Seules les personnes d'une conversation peuvent la lire, administrateurs compris. Les messages sont gardés sur le NAS, mais ils ne sont **pas chiffrés de bout en bout** : qui gère les disques ou le système du NAS pourrait les lire. Les messages (pas les photos et fichiers) sont dans la sauvegarde de la configuration faite avec les secrets, chiffrés avec sa phrase de passe.
+
 ## Mises à jour et retour en arrière
 
 ### Comment mettre à jour StrataOS ?

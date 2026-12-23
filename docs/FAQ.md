@@ -102,6 +102,10 @@ The backup can't be restored: nobody, StrataOS included, can decrypt it. Keep th
 
 Not by default. Settings → **Configuration backup** exports the settings, accounts, shared folders, tasks and apps (not your files), and can make a copy every day. Point it at a shared folder that is itself backed up.
 
+### Is the family chat private? Is it encrypted?
+
+Only the people in a conversation can read it, administrators included. The messages are kept on the NAS, but they are **not end-to-end encrypted**: whoever manages the NAS's disks or system could read them. The messages (not the photos and files) are in the configuration backup made with the secrets, encrypted with its passphrase.
+
 ## Updates and rollback
 
 ### How do I update StrataOS?

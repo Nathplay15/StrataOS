@@ -218,6 +218,20 @@ An administrator chooses the photo folders (Photos → Folders). The timeline sh
   - **Limits**: the analysis runs in the background at the lowest priority, with a quarter of the processor cores by default. You can set the number of threads, allow it only between two hours (for example at night) and let it pause while the NAS is busy (the default); it also pauses 15 minutes before a scheduled shutdown. On an average PC count about a third of a second per photo; on a Raspberry Pi several seconds. With an Intel graphics chip or NPU, the installer adds the OpenVINO runtime and the analysis uses it ("Runs on" shows where).
   - **Models**: YuNet (face detection, MIT licence) and SFace (face recognition, Apache 2.0) from OpenCV, and OpenAI's CLIP ViT-B/32 (MIT) in an 8-bit version, downloaded from Hugging Face and checked against pinned checksums. They recognise faces less well in profile, in the dark or when small; two people who look alike can end up together (split them with Faces). "Start over" analyses everything again.
 
+### Family chat
+
+**Chat** (in the menu, under Sharing, and on the desktop) lets the people of the house write to each other without an outside service: the messages, photos and files stay on the NAS.
+
+- **Conversations**: **Family** is there from the start and has everyone with an account on the NAS. **New conversation** writes to **one person**, or creates a **group** with a name (the buttons **Add the group…** add the members of a NAS group at once). The list shows the newest conversations first, with the number of unread messages.
+- **Write**: type, then **Enter** (or the send button; on a phone the send button, Enter makes a new line). Messages are plain text: web addresses become links, nothing else is formatted. A message is 4,000 characters at most.
+- **Photos and files**: the paper clip sends one or more files (pasting a picture or dragging files into the conversation works too). Photos and videos are shown in the conversation, other files are downloaded. The NAS checks what a file really is from its content, not from its name. 50 MB per file and 2 GB of files per account by default.
+- **Read and seen**: a conversation you open counts as read. Under your last message, **Seen** (or **Seen by…** in a group) tells who has read it.
+- **Live**: new messages appear at once while the page is open (the dot under the list is green). To be told when the page is closed, open a conversation's options and **Notifications on this device**: the browser (or the web app added to a phone's home screen) then shows new messages. **Turn notifications off** silences one conversation for you.
+- **Delete**: you can delete your own messages (for everyone; "Message deleted" stays in their place). The person who created a group renames it, changes its people and can delete it with its messages and files; anyone can leave a group. The Family conversation and the conversations with one person cannot be deleted.
+- **Privacy**: only the people in a conversation can read it, administrators included (they see the number of conversations and the space used, never their content). Messages are stored on the NAS as written: they are **not end-to-end encrypted**, so whoever manages the NAS's disks or system could read them. Sending too many messages too quickly is refused for a moment.
+- **Administrators** (gear button of the Chat page): turn the chat off (it leaves everyone's menus, the conversations are kept), the largest photo or file and the space for the files of each account.
+- **Backup**: conversations are kept on the system disk of the NAS (in its data folder). The **configuration backup** includes the messages, without the photos and files, when it is made with the secrets (encrypted with its passphrase); importing it adds the conversations that are missing and never overwrites one. Deleting an account deletes its conversations with one person; its messages in groups stay.
+
 ## 8. Media: TVs and speakers
 
 The **Media** page brings your videos, music and photos to the screens and speakers of your home.
