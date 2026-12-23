@@ -40,7 +40,7 @@ type Section struct {
 }
 
 // Sections lists the section IDs in the order they are applied.
-var Sections = []string{"system", "settings", "groups", "users", "quotas", "volumes", "shares", "schedules", "datastores", "backups", "cloudSyncs", "stacks", "network", "firewall", "fileServices", "ransomware", "vpn", "ddns", "energy", "guard", "ups", "photos", "vaults", "fleet", "configBackup", "oidc", "sso", "twoFactor", "s3", "photoSmart", "desktop", "ha", "directory"}
+var Sections = []string{"system", "settings", "groups", "users", "quotas", "volumes", "shares", "schedules", "datastores", "backups", "cloudSyncs", "stacks", "network", "firewall", "fileServices", "ransomware", "vpn", "ddns", "energy", "guard", "ups", "parental", "photos", "vaults", "fleet", "configBackup", "oidc", "sso", "twoFactor", "s3", "photoSmart", "desktop", "ha", "directory"}
 
 // Env is what the plan needs to know about this NAS.
 type Env struct {
@@ -521,6 +521,7 @@ func Plan(file, cur *Config, env Env) []Section {
 		add("guard", items)
 	}
 	single("ups", file.UPS, cur.UPS)
+	single("parental", file.Parental, cur.Parental)
 
 	// Photo folders: added to the current ones.
 	items = nil

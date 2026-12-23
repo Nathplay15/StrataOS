@@ -14,6 +14,7 @@ import (
 	"strataos/internal/firewall"
 	"strataos/internal/guard"
 	"strataos/internal/network"
+	"strataos/internal/parental"
 	"strataos/internal/store"
 	"strataos/internal/ups"
 )
@@ -410,6 +411,12 @@ func Build(src Source) (Config, Secrets) {
 		}
 	}
 	c.Guard = &g
+
+	if len(st.Parental.Devices) > 0 || st.Parental.Enabled {
+		pc := st.Parental.Clone()
+		pc.KeepRuntime(parental.Config{})
+		c.Parental = &pc
+	}
 
 	if st.UPS != nil {
 		u := *st.UPS

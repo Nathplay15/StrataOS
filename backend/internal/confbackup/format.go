@@ -59,6 +59,7 @@ import (
 	"strataos/internal/firewall"
 	"strataos/internal/guard"
 	"strataos/internal/network"
+	"strataos/internal/parental"
 	"strataos/internal/store"
 	"strataos/internal/ups"
 )
@@ -121,6 +122,9 @@ type Config struct {
 	PhotoSmart *store.PhotoSmart    `json:"photoSmart,omitempty"`
 	Desktop    []DesktopPrefs       `json:"desktop,omitempty"`
 	SSO        *SSO                 `json:"sso,omitempty"`
+	// Since 0.19.1: the network parental control (devices, time slots,
+	// filters; not the pauses running).
+	Parental *parental.Config `json:"parental,omitempty"`
 }
 
 // SSO is the single sign-on of the apps (store.SSO): the address of the

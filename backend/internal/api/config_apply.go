@@ -107,6 +107,7 @@ func (s *Server) applyImport(ctx context.Context, j *jobs.Job, p *importPlan, se
 		"energy":       func() { im.put("energy", "/api/energy", f.Energy) },
 		"guard":        im.guard,
 		"ups":          func() { im.put("ups", "/api/ups", f.UPS) },
+		"parental":     func() { im.put("parental", "/api/parental", f.Parental) },
 		"photos":       im.photos,
 		"vaults":       im.vaults,
 		"fleet":        im.fleet,

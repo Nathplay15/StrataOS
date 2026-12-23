@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"strataos/internal/network"
+	"strataos/internal/parental"
 	"strataos/internal/sys"
 	"strataos/internal/ups"
 )
@@ -955,6 +956,8 @@ type State struct {
 	SSO SSO `json:"sso,omitzero"`
 	// Transcoding: store/mediapower.go.
 	Transcoding Transcoding `json:"transcoding,omitzero"`
+	// Parental: the network parental control (internal/parental).
+	Parental parental.Config `json:"parental,omitzero"`
 
 	// DiskReplacements: guided disk replacements, newest last (store/diskreplace.go).
 	DiskReplacements []*DiskReplacement `json:"diskReplacements,omitempty"`
