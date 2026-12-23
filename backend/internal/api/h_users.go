@@ -283,6 +283,7 @@ func (s *Server) userRoutes() {
 		s.sessions.dropUser(name)
 		go s.vpnUserGone(name)
 		_ = os.Remove(s.wallpaperPath(name))
+		s.parcelsUserGone(name)
 		if db, err := s.smartDB(); err == nil {
 			_ = db.ForgetOwner(name) // their people and names
 		}
