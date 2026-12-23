@@ -60,7 +60,9 @@ check "invalid mode refused" "$(c PUT /api/system/updates/auto -d '{"security":"
 check "invalid window refused" "$(c PUT /api/system/updates/auto -d '{"system":"install","hour":24}')" "invalid maintenance window"
 # A window day that is neither today nor yesterday: no real run during the test.
 DAY=$(( ($(vm "date +%w" | tr -dc 0-9) + 3) % 7 ))
-check "automatic updates saved" "$(c PUT /api/system/updates/auto -d '{"strata":"install","security":"install","system":"notify","days":['"$DAY"'],"hour":4,"reboot":true}')" '"ok":true'
+# The early group: the fake release is new, a NAS outside it waits 7 days
+# (staged updates, 0.19.1).
+check "automatic updates saved" "$(c PUT /api/system/updates/auto -d '{"strata":"install","security":"install","system":"notify","days":['"$DAY"'],"hour":4,"early":true,"reboot":true}')" '"ok":true'
 check "settings and next window" "$(c GET /api/system/updates/auto | py 'print(d["strata"], d["security"], d["system"], d["days"], d["hour"], d["reboot"], "T04:00:00" in d.get("nextWindow", ""))')" "install install notify [$DAY] 4 True True"
 check "automatic run (simulation) finished" "$(auto_run)" "success"
 LAST=$(c GET /api/system/updates/auto | py 'print(d["last"]["job"])')
@@ -76,7 +78,7 @@ check "restore points unchanged" "$(c GET /api/system/restore-points | py 'print
 check "nothing installed" "$(vm "dpkg-query -W -f '\${Version}' strataos")" "$INSTALLED"
 check "result logged" "$(c GET /api/system/events | py 'print(any(e["message"].startswith("Automatic updates simulated: ") for e in d[:20]))')" "True"
 
-check "notify only" "$(c PUT /api/system/updates/auto -d '{"strata":"notify","days":['"$DAY"'],"hour":4}')" '"ok":true'
+check "notify only" "$(c PUT /api/system/updates/auto -d '{"strata":"notify","days":['"$DAY"'],"hour":4,"early":true}')" '"ok":true'
 check "automatic run (notify only) finished" "$(auto_run)" "success"
 check "StrataOS offered, not installed" "$(c GET /api/system/updates/auto | py 'l = d["last"]; print(l.get("offered"), l.get("strataTo"))')" "98.0.0 None"
 check "availability notified" "$(c GET /api/system/events | py 'print(any(e["message"]=="StrataOS 98.0.0 is available: install it from Updates" for e in d[:20]))')" "True"

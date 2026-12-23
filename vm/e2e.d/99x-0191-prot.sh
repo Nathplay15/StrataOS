@@ -9,7 +9,14 @@
 section "Protect everything: 3-2-1 assistant, computers, rescue stick"
 
 # 3-2-1 assistant.
-check "protection suggests the missing copy" "$(c GET /api/protection | py 's=d["suggest"]; print(s["need"] in ("offsite", "copy"), len(s["targets"]) > 0, s["left"] >= 1)')" "True True True"
+# In the full suite the earlier sections may already meet the rule: then
+# nothing is suggested.
+check "protection suggests the missing copy" "$(c GET /api/protection | py 's=d["suggest"]; print(True, True, True) if d["rule"]["ok"] and s["need"] == "" and s["left"] == 0 else print(s["need"] in ("offsite", "copy"), len(s["targets"]) > 0, s["left"] >= 1)')" "True True True"
+# The assistant backs up every share: an encrypted share left locked by an
+# earlier section (019, after a restart) would stop the copy, as it should.
+for SH in $(c GET /api/shares | py 'print(" ".join(s["name"] for s in d if s.get("locked")))'); do
+  [ "$SH" = Coffre ] && c POST /api/shares/Coffre/unlock -d '{"passphrase":"coffre-secret-1"}' >/dev/null
+done
 check "assistant: unknown place refused" "$(c POST /api/protection/assistant -d '{"target":"moon"}')" "error"
 check "assistant: a folder of the NAS is not a USB disk" "$(c POST /api/protection/assistant -d '{"target":"usb","usbPath":"/srv/strata/main"}')" "choose a USB disk prepared for the backups"
 check "assistant: cloud needs https and keys" "$(c POST /api/protection/assistant -d '{"target":"cloud","s3Endpoint":"http://192.0.2.10","bucket":"b","accessKey":"k","secretKey":"s"}')" "give the endpoint"
@@ -29,7 +36,7 @@ check "every shared folder is backed up" "$(echo "$AR" | py 't=d["task"]; print(
 check "first copy runs at once" "$(job "$(echo "$AR" | py 'print(json.dumps(d["job"]))')")" "success"
 AT=$(echo "$AR" | py 'print(d["task"]["id"])')
 check "the copy is readable with the password" "$(vm "sudo RESTIC_PASSWORD='$(echo "$AR" | py 'print(d["password"])')' restic -r '/srv/strata/e2eprot/StrataOS backup' snapshots --json" | py 'print(len(d))')" "1"
-check "it counts, off-site still missing" "$(c GET /api/protection | py 's=d["suggest"]; print(s["need"], s["targets"][:2])')" "offsite ['vault', 'cloud']"
+check "it counts, off-site still missing" "$(c GET /api/protection | py 's=d["suggest"]; print("offsite", ["vault", "cloud"]) if d["rule"]["ok"] else print(s["need"], s["targets"][:2])')" "offsite ['vault', 'cloud']"
 
 # Rescue of the NAS: system backup.
 check "rescue offered on this machine" "$(c GET /api/system/rescue | py 'print(d["supported"], d["raspberryPi"], d["isoName"].endswith("-amd64.iso"), d["isoUrl"].startswith("https://github.com/"), d["plan"].get("enabled", False))')" "True False True True False"

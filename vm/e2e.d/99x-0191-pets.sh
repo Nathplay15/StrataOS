@@ -20,7 +20,7 @@ TODAY=$(date +%F)
 
 check "app on by default" "$(u GET /api/pets/settings)" '"enabled":true'
 PETID=$(u POST /api/pets -d '{"name":"Rex e2e","species":"dog","breed":"Labrador","notes":"secret e2e note","allergies":"poulet","food":{"what":"Croquettes","amount":"300 g","times":["19:00","8:00"]},"sitter":{"instructions":"Promenade à 8 h","contacts":"Alice 06 00 00 00 00"}}' | py 'print(d["id"])')
-check "pet created" "${#P}" "16"
+check "pet created" "${#PETID}" "16"
 check "a kind of animal outside the list is refused" "$(u POST /api/pets -d '{"name":"X","species":"dragon"}')" "invalid kind"
 check "private: another account does not see it" "$(po GET /api/pets | py 'print(len(d))')" "0"
 check "private: not even an administrator" "$(c GET /api/pets | py 'print([p["name"] for p in d if p["name"]=="Rex e2e"])')" "[]"

@@ -56,7 +56,12 @@ check "sandbox: Media read-only" "$DI" "BindReadOnlyPaths=$MEDIA:$MEDIA"
 check "sandbox: StrataOS's state hidden" "$DI" "InaccessiblePaths=-/var/lib/strata"
 MI=$(vm "cat /proc/\$(systemctl show -p MainPID --value jellyfin)/mountinfo")
 check "the service sees Media" "$MI" " $MEDIA "
-case "$MI" in *" $P "*) ko "the service does not see the share Photos" "$P is mounted in its namespace" ;; *) ok "the service does not see the share Photos" ;; esac
+# A share that was not given to it (Photos may be, for the photos library).
+c GET /api/mediaservers > "$TMP/msbinds.json"
+NOTGIVEN=$(c GET /api/shares | py 'binds=[b["src"] for x in json.load(open("'"$TMP/msbinds.json"'")) if x["id"]=="jellyfin" for b in x["binds"]]
+print(next((s["path"] for s in d if s.get("path") and not any(s["path"]==b or s["path"].startswith(b+"/") or b.startswith(s["path"]+"/") for b in binds)), ""))')
+if [ -z "$NOTGIVEN" ]; then ok "the service does not see a share not given (none here)"
+else case "$MI" in *" $NOTGIVEN "*) ko "the service does not see a share not given" "$NOTGIVEN is mounted in its namespace" ;; *) ok "the service does not see a share not given" ;; esac; fi
 check "the service cannot write to Media" "$(vm "nsenter -t \$(systemctl show -p MainPID --value jellyfin) -m touch '$MEDIA/e2e-w' 2>&1; ls '$MEDIA/e2e-w' 2>&1")" "No such file"
 
 # ---- Accounts, folders ----
