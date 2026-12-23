@@ -15,6 +15,7 @@ import (
 	"strataos/internal/guard"
 	"strataos/internal/network"
 	"strataos/internal/store"
+	"strataos/internal/subscriptions"
 	"strataos/internal/ups"
 )
 
@@ -41,6 +42,9 @@ type Secrets struct {
 	// Network: wireless passphrases of the exported network configuration
 	// ("wifi:<iface>", "ap", "vnet:<id>:<peer>").
 	Network map[string]string `json:"network,omitempty"`
+	// Subscriptions: the subscriptions of the Subscriptions app, with their
+	// sharing. Private family data: only ever in the encrypted part.
+	Subscriptions []subscriptions.Sub `json:"subscriptions,omitempty"`
 }
 
 // secretNameRe matches the Go field names that hold a secret in an exported
