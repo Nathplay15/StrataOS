@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"strataos/internal/budget"
+	"strataos/internal/emergency"
 	"strataos/internal/firewall"
 	"strataos/internal/guard"
 	"strataos/internal/journal"
@@ -79,6 +80,10 @@ type Secrets struct {
 	// Kitty: the groups of the Kitty app (participants, expenses, rates
 	// and sharing). Private family data: only ever in the encrypted part.
 	Kitty []kitty.Group `json:"kitty,omitempty"`
+	// Emergency: the emergency vaults (internal/emergency), decrypted from
+	// the NAS key and sealed here with the export passphrase. Private family
+	// data: only ever in the encrypted part.
+	Emergency []emergency.Vault `json:"emergency,omitempty"`
 }
 
 // secretNameRe matches the Go field names that hold a secret in an exported

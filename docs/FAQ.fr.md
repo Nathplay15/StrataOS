@@ -333,6 +333,10 @@ Oui. Paramètres → **Connexion avec un fournisseur d'identité** ajoute un fou
 
 StrataOS n'a pas de télémétrie. Il contacte son dépôt de mises à jour et les miroirs Debian, les registres Docker des applications que vous installez, et les services que vous configurez (notifications, stockage cloud, accès à distance, Let's Encrypt). L'accès à distance consulte votre adresse publique auprès d'un service public, et votre navigateur charge les icônes de l'App Center depuis un CDN public.
 
+### Un administrateur peut-il lire mon coffre d'urgence ?
+
+Pas dans l'interface : le coffre d'urgence n'a pas de vue administrateur, et il est chiffré sur le NAS. Un administrateur peut seulement désactiver l'application (les coffres sont gardés). Quelqu'un qui a le contrôle total du système du NAS (root) pourrait, en théorie, lire la clé dont le NAS se sert pour ouvrir les coffres tout seul à la fin d'un délai : choisissez des administrateurs de confiance, comme pour le reste de vos fichiers.
+
 ### J'ai trouvé une faille de sécurité.
 
 N'ouvrez pas de ticket public : signalez-la en privé (voir [Contribuer et sécurité](../SECURITY.md)).

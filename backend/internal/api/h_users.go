@@ -294,6 +294,7 @@ func (s *Server) userRoutes() {
 		s.loansUserGone(name)
 		s.upkeepUserGone(name)
 		s.kittyUserGone(name)
+		s.emergencyUserGone(name)
 		if db, err := s.smartDB(); err == nil {
 			_ = db.ForgetOwner(name) // their people and names
 		}

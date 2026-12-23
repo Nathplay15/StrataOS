@@ -238,6 +238,7 @@ func New(c Config) *Server {
 	go s.agendaLoop()
 	go s.fwLoop()
 	go s.listsLoop()
+	go s.emergencyLoop()
 	go s.updateSelfCheck(s.selfBase(), 20*time.Second)
 	return s
 }
@@ -562,6 +563,7 @@ func (s *Server) routes() {
 	s.loansRoutes()
 	s.upkeepRoutes()
 	s.kittyRoutes()
+	s.emergencyRoutes()
 	s.smartRoutes()
 	s.energyRoutes()
 	s.versionRoutes()

@@ -220,6 +220,18 @@ Open the NAS in the phone's browser and *Add to Home Screen*: StrataOS then open
 ![The phone layout in the Glass style](screenshots/mobile-home-light.png)
  In **Photos**, the card **Send the photos of this phone** (web app) takes a folder of the phone and a NAS folder: new photos are sent in the background when the browser allows it, or with *Send new photos now*. The automatic upload **never overwrites** a file of the NAS: a photo already there is skipped, another one with the same name is stored as "name (2).jpg". Only the interface itself is kept for offline use; your files, calendars and the API never are, and signing out clears it.
 
+### Emergency vault
+
+**Emergency vault** (in the menu, under Sharing) keeps what your family would need if something happened to you: people to call, your doctor and health details, your insurances and contracts, where your bank and online accounts are (never their passwords), instructions and important papers. You choose **trusted people** among the accounts of the NAS. They read nothing until they ask, and you have time to refuse.
+
+- **Fill it in**: each block (Instructions, People to call, Health, Insurances and contracts, Accounts, Documents) has an **Add** button. A document is a file of the NAS you can open (identity papers, will…): a trusted person can open it only while their access is open, and only as long as you can still open it yourself.
+- **No passwords**: a text that looks like a password or a PIN code ("password: …", "PIN 1234") is refused. Keep passwords in the **Passwords** app and write only where they are.
+- **Trusted people**: **Add** a person, choose their **waiting delay** (12 hours to 30 days, 2 days by default) and type your password to confirm.
+- **When someone asks**: you are told at once on your phone (StrataOS app or installed web app) and by e-mail if your account has an address. The request shows at the top of your vault: **Refuse** it, or **Open now** (with your password). If you do nothing, the access opens by itself at the end of the delay, for 30 days. You can **Close the access** at any time; after a refusal, the person can ask again only the next day. If you have neither a phone nor an e-mail address, the page warns you: add one, otherwise you would not know about a request.
+- **Trusted to me**: the vaults others trusted you with. **Ask for access** (with a message if you want), then wait for the end of the delay; **Open the vault** while the access is open. You can withdraw your request or end your access yourself.
+- **Journal**: every change, request, opening, reading and opened document is written in your vault's journal, which only you see. The main steps also go into the NAS log (without the content).
+- **Privacy**: the vault is encrypted on the NAS (AES-256-GCM, with a key of the NAS readable by the system only). Administrators cannot read it in the interface; they can only turn the app off (the vaults are kept). The **configuration backup** includes the vaults when it is made with the secrets (encrypted with its passphrase); importing it adds the vaults that are missing, never overwrites one, and closes requests in progress. Deleting an account deletes its vault and takes it out of the others' trusted people: a new account with the same name gets nothing.
+
 ## 7. Photos
 
 An administrator chooses the photo folders (Photos → Folders). The timeline shows photos and videos by month; each person only sees the shared folders they have access to. Select photos to create **albums**, which you can share with a link.

@@ -1011,6 +1011,8 @@ type State struct {
 	UpkeepApp UpkeepApp `json:"upkeepApp,omitzero"`
 	// KittyApp: settings of the Kitty app (store/kittyapp.go).
 	KittyApp KittyApp `json:"kittyApp,omitzero"`
+	// EmergencyApp: settings of the emergency vault app (store/emergencyapp.go).
+	EmergencyApp EmergencyApp `json:"emergencyApp,omitzero"`
 
 	// DiskReplacements: guided disk replacements, newest last (store/diskreplace.go).
 	DiskReplacements []*DiskReplacement `json:"diskReplacements,omitempty"`
