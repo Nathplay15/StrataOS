@@ -42,7 +42,7 @@ done
 check "its text read, filed in bills, payment date found" "$PD" "done bills 2031-01-15"
 check "search finds a word of its text" "$(u GET '/api/papers?q=electricite' | py 'print([p["id"] for p in d["papers"]] == ["'"$P1"'"], "EDF" in d["papers"][0]["snippet"])')" "True True"
 check "search without match" "$(u GET '/api/papers?q=passeport' | py 'print(len(d["papers"]))')" "0"
-check "file served as PDF, sandboxed" "$(curl -s -D - -o /dev/null -b "$J2" -H 'X-Strata: 1' "$B/api/papers/$P1/file" | tr -d '\r' | grep -iE '^(content-type|content-security-policy):' | sort | tr '\n' ' ')" "content-security-policy: default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox content-type: application/pdf"
+check "file served as PDF, sandboxed" "$(curl -s -D - -o /dev/null -b "$J2" -H 'X-Strata: 1' "$B/api/papers/$P1/file" | tr -d '\r' | grep -iE '^(content-type|content-security-policy):' | tr 'A-Z' 'a-z' | sort | tr '\n' ' ')" "content-security-policy: default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox content-type: application/pdf"
 
 # A scan from a phone: JPEG pages become one PDF.
 P2=$(up "$J2" -F "title=Passeport de Lea" -F "page=@$PJ/page.jpg;type=image/jpeg" -F "page=@$PJ/page.jpg;type=image/jpeg" -F "thumb=@$PJ/page.jpg;type=image/jpeg" | py 'print(d.get("id",""), d.get("type"), d.get("pages"), d.get("scan"), d.get("thumb"))')
@@ -77,7 +77,7 @@ c PUT /api/papers/settings -d '{"off":true}' >/dev/null
 check "app off: refused, listed in appsOff" "$(code "$J2" GET /api/papers) $(u GET /api/ui | py 'print(d.get("appsOff"))')" "403 ['papers']"
 check "settings are for administrators" "$(code "$J2" PUT /api/papers/settings)" "403"
 check "folder of the papers on the data volume" "$(c PUT /api/papers/settings -d '{"off":false}' | py 'print(d["dir"].startswith("/srv/strata/"), d["onSystemDisk"])')" "True False"
-check "folder readable by root only" "$(vm "stat -c %a $(c GET /api/papers/settings | py 'print(d["dir"])')")" "700"
+check "folder readable by root only" "$(vm "sudo stat -c %a $(c GET /api/papers/settings | py 'print(d["dir"])')")" "700"
 
 # A deleted account takes its papers away.
 P3=$(curl -s -b "$J3" -c "$J3" -X POST -H 'X-Strata: 1' "$B/api/papers" -F "page=@$PJ/page.jpg;type=image/jpeg" | py 'print(d.get("id",""))')

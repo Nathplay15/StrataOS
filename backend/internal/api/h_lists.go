@@ -834,3 +834,33 @@ func (s *Server) pushListReminder(user string, rm listReminder) {
 		}()
 	}
 }
+
+// listsUserGone forgets a deleted account: its own lists go (a new account
+// with the same name gets nothing of them), it leaves the others' sharing
+// and the tasks it was given have nobody assigned.
+func (s *Server) listsUserGone(name string) {
+	err := s.listsUpdate(func(d *lists.Data) ([]string, error) {
+		var changed []string
+		d.Lists = slices.DeleteFunc(d.Lists, func(l *lists.List) bool { return l.Owner == name })
+		for _, l := range d.Lists {
+			mod := false
+			if slices.Contains(l.Share.Users, name) {
+				l.Share.Users = slices.DeleteFunc(l.Share.Users, func(u string) bool { return u == name })
+				mod = true
+			}
+			for _, it := range l.Items {
+				if it.Assignee == name {
+					it.Assignee = ""
+					mod = true
+				}
+			}
+			if mod {
+				changed = append(changed, l.ID)
+			}
+		}
+		return changed, nil
+	})
+	if err != nil {
+		slog.Warn("lists: deleted account not forgotten", "user", name, "err", err)
+	}
+}

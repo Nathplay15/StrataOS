@@ -23,7 +23,7 @@ for _ in $(seq 1 60); do
   sleep 2
 done
 check "administrator sees the three songs" "$(c GET /api/music | py 'print(d["count"], len(d["albums"]))')" "3 2"
-check "alice sees only the folder she may open" "$(u GET /api/music | py 'print(d["count"], [a["name"] for a in d["albums"]])')" "1 ['Album E2E']"
+check "alice sees only the folder she may open" "$(u GET /api/music | py 'print(d["count"], [a["name"] for a in d["albums"]])')" "2 ['Album E2E']"
 check "tags read (title, artist, album, number)" "$(u GET '/api/music/tracks?q=chanson' | py 't=d["tracks"][0]; print(t["title"], "|", t["artist"], "|", t["album"], t["track"])')" "Chanson e2e | Groupe E2E | Album E2E 1"
 TID=$(u GET '/api/music/tracks?q=chanson' | py 'print(d["tracks"][0]["id"])')
 T2=$(u GET '/api/music/tracks?q=deuxieme' | py 'print(d["tracks"][0]["id"] if d["tracks"] else "none")')

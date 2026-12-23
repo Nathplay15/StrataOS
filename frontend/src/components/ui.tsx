@@ -116,9 +116,10 @@ export function PageHeader({ title, subtitle, icon, actions }: { title: string; 
   );
 }
 
-export function Card({ id, title, actions, children, className, pad = true }: { id?: string; title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string; pad?: boolean }) {
+export function Card({ id, title, actions, children, className, pad = true, ...data }: { id?: string; title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string; pad?: boolean } & { [k: `data-${string}`]: string | undefined }) {
+  // data-* attributes (data-app…) are kept: tests and the guided tours find cards by them.
   return (
-    <section id={id} className={cx("card overflow-hidden scroll-mt-4", className)}>
+    <section id={id} className={cx("card overflow-hidden scroll-mt-4", className)} {...data}>
       {(title || actions) && (
         <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-line px-5 py-3.5">
           <h2 className="font-semibold text-[14px]">{title}</h2>

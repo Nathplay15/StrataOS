@@ -44,7 +44,7 @@ check "shared with the group: the member sees it" "$(mm GET /api/meals | py 'pri
 check "outside the group: still nothing" "$(mo GET "/api/meals/$PID" -o /dev/null -w '%{http_code}')" "404"
 check "the member moves a meal (drag and drop)" "$(mm PUT "/api/meals/$PID/meals/$MID" -d "{\"day\":\"$TUE\",\"slot\":\"dinner\"}" | py 'print(d["day"], d["slot"])')" "$TUE dinner"
 check "the member cannot delete the plan" "$(mm DELETE "/api/meals/$PID" -o /dev/null -w '%{http_code}')" "403"
-check "recipe not shared: only its title" "$(mm GET "/api/meals/$PID?from=$MON" | py 'print([(m["title"], m["recipeOk"]) for m in d["meals"] if m["recipe"]])')" "[('Gratin e2e', False)]"
+check "recipe not shared: only its title" "$(mm GET "/api/meals/$PID?from=$MON" | py 'print([(m["title"], m["recipeOk"]) for m in d["meals"] if m.get("recipe")])')" "[('Gratin e2e', False)]"
 check "recipe not shared: no ingredients" "$(mm GET "/api/meals/$PID/ingredients?from=$MON" | py 'print(len(d["meals"]), sorted(o["why"] for o in d["others"]))')" "0 ['hidden', 'text']"
 check "the owner gets the ingredients" "$(u GET "/api/meals/$PID/ingredients?from=$MON" | py 'm=d["meals"][0]; print(m["servings"], m["recipeServings"], len(m["ingredients"]))')" "6 4 3"
 check "the member cannot plan a recipe not shared with them" "$(mm POST "/api/meals/$PID/meals" -d "{\"day\":\"$MON\",\"slot\":\"lunch\",\"recipe\":\"$RID\"}" -o /dev/null -w '%{http_code}')" "400"

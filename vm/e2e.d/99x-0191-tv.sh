@@ -15,7 +15,7 @@ vm "sudo sh -c 'test -s /var/lib/strata/hdmi.token || (od -An -tx1 -N32 /dev/ura
 c PUT /api/system/hdmi -d "{\"account\":\"$USER_NAME\"}" >/dev/null
 # The kiosk's calls, from the loopback of the NAS (GET, or a JSON body).
 tvg() { vm "T=\$(sudo cat /var/lib/strata/hdmi.token); curl -sk -H \"Authorization: Bearer hdmi:\$T\" 'https://127.0.0.1:7443$1'"; }
-tvw() { vm "T=\$(sudo cat /var/lib/strata/hdmi.token); curl -sk -X $1 -H 'X-Strata: 1' -H 'Content-Type: application/json' -H \"Authorization: Bearer hdmi:\$T\" 'https://127.0.0.1:7443$2' -d '$3' -w ' %{http_code}'"; }
+tvw() { vm "T=\$(sudo cat /var/lib/strata/hdmi.token); curl -sk -X $1 -H 'X-Strata: 1' -H 'Content-Type: application/json' -H \"Authorization: Bearer hdmi:\$T\" 'https://127.0.0.1:7443$2' -d '$3' -w ' %{http_code}'" | tr -d '\n'; }
 NF="$TV/Nightfall (2019).mkv"
 
 check "no profile: the TV shows the account's films to all" "$(tvg /api/tv/profiles | py 'print(d["profiles"], repr(d["active"]))'; tvg /api/cinema | py 'print([i["path"].split("/")[-1] for i in d["items"] if "Tv191/" in i["path"]])')" "[] ''
@@ -31,8 +31,8 @@ check "the kiosk sees who is watching" "$(tvg /api/tv/profiles | py 'print([(p["
 check "no position recorded before a profile is chosen" "$(tvw PUT /api/cinema/position "{\"path\":\"$NF\",\"at\":30,\"duration\":3000}")" "choose a profile on the TV first"
 check "a wrong PIN is refused" "$(tvw POST /api/tv/profile "{\"id\":\"$PAPA\",\"pin\":\"0000\"}")" "wrong PIN\"} 403"
 check "the right PIN opens the profile" "$(tvw POST /api/tv/profile "{\"id\":\"$PAPA\",\"pin\":\"4821\"}")" "\"active\":\"$PAPA\"} 200"
-check "Papa sees the film and records where he stopped" "$(tvg /api/cinema | py 'print([i["path"].split("/")[-1] for i in d["items"] if "Tv191/" in i["path"]])'; tvw PUT /api/cinema/position "{\"path\":\"$NF\",\"at\":600,\"duration\":6000}")" "['Nightfall (2019).mkv']
- 200"
+check "Papa sees the film" "$(tvg /api/cinema | py 'print([i["path"].split("/")[-1] for i in d["items"] if "Tv191/" in i["path"]])')" "['Nightfall (2019).mkv']"
+check "…and records where he stopped" "$(tvw PUT /api/cinema/position "{\"path\":\"$NF\",\"at\":600,\"duration\":6000}")" " 200"
 check "Papa's continue watching" "$(tvg /api/cinema | py "print(round(d['positions']['$NF']['at']))")" "600"
 check "the account's own positions are untouched" "$(u GET /api/cinema | py "print('$NF' in d['positions'])")" "False"
 check "a kids profile opens without a PIN" "$(tvw POST /api/tv/profile "{\"id\":\"$LEA\"}")" " 200"

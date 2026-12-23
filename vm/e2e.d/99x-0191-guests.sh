@@ -31,7 +31,7 @@ check "pass given" "token length ${#TOK}" "token length 32"
 
 # The guest: no cookie, no account.
 G=$(curl -s "$B/api/g/$TOK")
-check "guest page: Wi-Fi, contacts, message" "$(echo "$G" | py 'print(d["wifi"]["ssid"], d["wifi"]["password"], d["wifi"]["qr"][:12], len(d["contacts"]), d["note"])')" "WifiE2E motdepasse-e2e WIFI:T:WPA; 1 Merci"
+check "guest page: Wi-Fi, contacts, message" "$(echo "$G" | py 'print(d["wifi"]["ssid"], d["wifi"]["password"], d["wifi"]["qr"][:11], len(d["contacts"]), d["note"])')" "WifiE2E motdepasse-e2e WIFI:T:WPA; 1 Merci"
 check "guest page: nothing else" "$(echo "$G" | py 'print(sorted(k for k in d if k in ("instructions","token","owner","users","groups","visits","id","home","createdBy")))')" "[]"
 check "guest page answer not cached" "$(curl -s -D - -o /dev/null "$B/api/g/$TOK" | tr -d '\r' | grep -i '^cache-control:')" "no-store"
 check "guest page served by the interface" "$(curl -s -o /dev/null -w '%{http_code}' "$B/g/$TOK")" "200"

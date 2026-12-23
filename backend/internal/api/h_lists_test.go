@@ -332,3 +332,24 @@ func TestListsEventsStream(t *testing.T) {
 		}
 	}
 }
+
+// A deleted account's lists go; it leaves the others' sharing and tasks.
+func TestListsUserGone(t *testing.T) {
+	s, c := listsServer(t)
+	_, own := c["bob"].do("POST", "/api/lists", map[string]any{"name": "Bob", "kind": "tasks"})
+	_, other := c["alice"].do("POST", "/api/lists", map[string]any{"name": "Maison", "kind": "tasks"})
+	if code, _ := c["alice"].do("PUT", "/api/lists/"+other["id"].(string), map[string]any{"share": map[string]any{"mode": "people", "users": []string{"bob"}}}); code != http.StatusOK {
+		t.Fatalf("share: %d", code)
+	}
+	s.listsUserGone("bob")
+	s.lists().Read(func(d *lists.Data) {
+		for _, l := range d.Lists {
+			if l.ID == own["id"] {
+				t.Error("bob's list kept")
+			}
+			if l.ID == other["id"] && len(l.Share.Users) != 0 {
+				t.Errorf("bob still in the sharing: %v", l.Share.Users)
+			}
+		}
+	})
+}

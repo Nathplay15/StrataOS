@@ -21,18 +21,20 @@ jobw() {
 ms() { c GET /api/mediaservers | py "m={x['id']:x for x in d}['$1']; $2"; }
 jfauth='Authorization: MediaBrowser Client="e2e", Device="e2e", DeviceId="e2e-native-media", Version="1.0"'
 jflogin() { vm "curl -s -X POST http://127.0.0.1:8096/Users/AuthenticateByName -H '$jfauth' -H 'Content-Type: application/json' -d '{\"Username\":\"$1\",\"Pw\":\"$2\"}'" | py 'print("token" if d.get("AccessToken") else d)' 2>/dev/null || echo refused; }
-vm "mkdir -p '$MEDIA/Films' '$MEDIA/Séries'"
+vm "sudo mkdir -p '$MEDIA/Films' '$MEDIA/Séries'"
+# Films and series only: the share may also hold the photos of 015-photos.
+FS='("Films", "Séries")'
 
 check "two media servers, Plex proprietary" "$(c GET /api/mediaservers | py 'print([(x["id"], x["license"], x["mode"]) for x in d])')" "[('jellyfin', 'GPL-2.0-only', ''), ('plex', 'proprietary', '')]"
 check "the package is advised here" "$(ms jellyfin 'print(m["advice"], m["nativeSupported"])')" "{'mode': 'native', 'reason': 'native'} True"
 check "the Media share is given, read-only" "$(ms jellyfin 'print([(b.get("share"), b["src"], b.get("rw", False)) for b in m["binds"]])')" "('Media', '$MEDIA', False)"
-check "libraries planned from its subfolders" "$(ms jellyfin 'print(sorted((l["name"], l["kind"]) for l in m["plan"]))')" "[('Films', 'movies'), ('Séries', 'tvshows')]"
+check "libraries planned from its subfolders" "$(ms jellyfin 'print(sorted((l["name"], l["kind"]) for l in m["plan"] if l["name"] in '"$FS"'))')" "[('Films', 'movies'), ('Séries', 'tvshows')]"
 check "not installed: no setup" "$(c POST /api/mediaservers/jellyfin/setup)" "not installed"
 check "a bad Plex claim code is refused" "$(c POST /api/mediaservers/plex/claim -d '{"code":"nope"}')" "plex.tv/claim"
 
 # ---- Jellyfin as an App Center container, set up on install ----
 check "Jellyfin installed as an app" "$(jobw "$(c POST /api/apps/jellyfin/install -d "{\"name\":\"jellyfin\",\"values\":{\"CONFIG_DIR\":\"/srv/strata/main/apps/jellyfin/config\",\"MEDIA_DIR\":\"$MEDIA\"}}")")" "success"
-check "set up in its container" "$(ms jellyfin 'print(m["mode"], m["stack"], m["connected"], m["admin"], sorted(m["libraries"]), m.get("problem", ""))')" "container jellyfin True admin ['Films', 'Séries'] "
+check "set up in its container" "$(ms jellyfin 'print(m["mode"], m["stack"], m["connected"], m["admin"], sorted(x for x in m["libraries"] if x in '"$FS"'), m.get("problem", ""))')" "container jellyfin True admin ['Films', 'Séries'] "
 check "the share is at the same path in the container" "$(vm "cat /var/lib/strata/stacks/jellyfin/compose.media.yaml")" "target: \"$MEDIA\""
 PW=$(c GET /api/mediaservers/jellyfin/admin | py 'print(d["password"])')
 check "the administrator signs in to Jellyfin" "$(jflogin admin "$PW")" "token"
@@ -46,7 +48,7 @@ check "repository signed by the pinned key" "$(vm "cat /etc/apt/sources.list.d/j
 check "repository is repo.jellyfin.org" "$(vm "cat /etc/apt/sources.list.d/jellyfin.sources")" "URIs: https://repo.jellyfin.org/debian"
 check "the container is stopped" "$(vm "docker ps --filter label=com.docker.compose.project=jellyfin -q | wc -l")" "0"
 check "the same accounts after the move" "$(jflogin admin "$PW")" "token"
-check "libraries kept" "$(ms jellyfin 'print(sorted(m["libraries"]))')" "['Films', 'Séries']"
+check "libraries kept" "$(ms jellyfin 'print(sorted(x for x in m["libraries"] if x in '"$FS"'))')" "['Films', 'Séries']"
 DI=$(vm "cat /etc/systemd/system/jellyfin.service.d/strataos.conf")
 check "sandbox: system read-only" "$DI" "ProtectSystem=strict"
 check "sandbox: only the shares given" "$DI" "TemporaryFileSystem=/srv/strata:ro"
@@ -72,7 +74,7 @@ check "still running" "$(ms jellyfin 'print(m["running"])')" "True"
 # ---- Backup of the media server ----
 BT=$(c POST /api/backups -d '{"name":"e2e-media","kind":"rsync","sources":[],"mediaServers":["jellyfin"],"destType":"local","destPath":"/srv/strata/fast/e2e-mediasrv","cron":"","enabled":true}' | py 'print(d["id"])')
 check "backup with the media server" "$(jobw "$(c POST /api/backups/$BT/run)")" "success"
-check "its data at the destination" "$(vm "ls /srv/strata/fast/e2e-mediasrv/mediaservers/jellyfin; grep -c /var/lib/jellyfin /srv/strata/fast/e2e-mediasrv/mediaservers/jellyfin/manifest.json")" "var_lib_jellyfin"
+check "its data at the destination" "$(vm "sudo ls /srv/strata/fast/e2e-mediasrv/mediaservers/jellyfin; sudo grep -c /var/lib/jellyfin /srv/strata/fast/e2e-mediasrv/mediaservers/jellyfin/manifest.json")" "var_lib_jellyfin"
 check "running again after the backup" "$(vm "systemctl is-active jellyfin")" "active"
 c DELETE "/api/backups/$BT" >/dev/null
 vm "rm -rf /srv/strata/fast/e2e-mediasrv"

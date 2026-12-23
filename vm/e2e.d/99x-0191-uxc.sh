@@ -23,7 +23,7 @@ PC=$(c POST /api/me/devices/pairing -d "{\"password\":\"$ADMIN_PASS\"}" | py 'pr
 TX=$(curl -s -X POST "$B/api/mobile/pair" -d "{\"pairingCode\":\"$PC\",\"deviceName\":\"UXC e2e\",\"model\":\"Pixel 8\"}" | py 'print(d.get("token",""))')
 check "phone paired" "$TX" "stdev_"
 check "phone app step ticked" "$(c GET /api/ui/start | py 'print(d["phoneApp"])')" "True"
-vm "mkdir -p '$P/UXC' && chmod 777 '$P/UXC'"
+vm "sudo mkdir -p '$P/UXC' && sudo chmod 777 '$P/UXC'"
 check "the app sends a photo" "$(mb "$TX" POST /api/mobile/uploads -d "{\"folder\":\"$P/UXC\",\"name\":\"IMG_UXC.jpg\",\"size\":0}" | py 'print(d.get("done"))')" "True"
 check "photo backup step ticked" "$(c GET /api/ui/start | py 'print(d["phoneBackup"])')" "True"
 XID=$(c GET /api/me/devices | py 'print(([x["id"] for x in d if x["name"]=="UXC e2e"] or [""])[0])')

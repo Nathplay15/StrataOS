@@ -55,39 +55,60 @@ func (c *Jellyfin) do(ctx context.Context, method, path string, q url.Values, bo
 	if len(q) > 0 {
 		u += "?" + q.Encode()
 	}
-	var rd io.Reader
+	var payload []byte
 	if body != nil {
 		b, err := json.Marshal(body)
 		if err != nil {
 			return err
 		}
-		rd = bytes.NewReader(b)
+		payload = b
 	}
-	req, err := http.NewRequestWithContext(ctx, method, u, rd)
-	if err != nil {
-		return err
-	}
-	req.Header.Set("Authorization", c.auth())
-	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
-	}
-	res, err := c.client().Do(req)
-	if err != nil {
-		return err
-	}
-	defer res.Body.Close()
-	data, _ := io.ReadAll(io.LimitReader(res.Body, 8<<20))
-	if res.StatusCode >= 300 {
-		if len(data) > 300 {
-			data = data[:300]
+	// Jellyfin answers 503 while it starts (its page "server is starting"),
+	// also after it answered once when its container was just recreated:
+	// asked again for a while.
+	deadline := time.Now().Add(jellyfinStartWait)
+	for {
+		var rd io.Reader
+		if payload != nil {
+			rd = bytes.NewReader(payload)
 		}
-		return &ErrStatus{res.StatusCode, string(data)}
+		req, err := http.NewRequestWithContext(ctx, method, u, rd)
+		if err != nil {
+			return err
+		}
+		req.Header.Set("Authorization", c.auth())
+		if body != nil {
+			req.Header.Set("Content-Type", "application/json")
+		}
+		res, err := c.client().Do(req)
+		if err != nil {
+			return err
+		}
+		data, _ := io.ReadAll(io.LimitReader(res.Body, 8<<20))
+		res.Body.Close()
+		if res.StatusCode == http.StatusServiceUnavailable && time.Now().Before(deadline) {
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(2 * time.Second):
+			}
+			continue
+		}
+		if res.StatusCode >= 300 {
+			if len(data) > 300 {
+				data = data[:300]
+			}
+			return &ErrStatus{res.StatusCode, string(data)}
+		}
+		if out != nil && len(bytes.TrimSpace(data)) > 0 {
+			return json.Unmarshal(data, out)
+		}
+		return nil
 	}
-	if out != nil && len(bytes.TrimSpace(data)) > 0 {
-		return json.Unmarshal(data, out)
-	}
-	return nil
 }
+
+// jellyfinStartWait is how long a 503 (Jellyfin starting) is waited out.
+var jellyfinStartWait = 2 * time.Minute
 
 // JellyfinInfo is GET /System/Info/Public.
 type JellyfinInfo struct {

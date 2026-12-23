@@ -40,7 +40,7 @@ check "sign-ups closed in the container" "$(vm "sudo docker inspect -f '{{range 
 # HTTPS with the NAS certificate, NAS cookies never forwarded.
 check "vault answers over HTTPS" "$(vault_code /alive)" "200"
 check "served with the NAS certificate" "$(vm "echo | openssl s_client -connect 127.0.0.1:7446 2>/dev/null | openssl x509 -noout -fingerprint -sha256" | cut -d= -f2)" "$(vm "echo | openssl s_client -connect 127.0.0.1:${HTTPS_PORT} 2>/dev/null | openssl x509 -noout -fingerprint -sha256" | cut -d= -f2)"
-check "web vault served" "$(vault "https://127.0.0.1:7446/" | grep -o -i '<title>[^<]*' | head -1)" "<title>"
+check "web vault served" "$(vault "https://127.0.0.1:7446/" | grep -o -i '<title[^>]*>[^<]*' | head -1)" "<title"
 check "no HSTS on the NAS host" "$(vault "-D - -o /dev/null https://127.0.0.1:7446/alive" | grep -ci strict-transport)" "0"
 check "certificate download needs a session" "$(curl -s -o /dev/null -w '%{http_code}' "$B/api/pass/certificate")" "401"
 check "certificate for a member" "$(u GET /api/pass/certificate | head -1)" "BEGIN CERTIFICATE"
@@ -67,8 +67,8 @@ check "member no longer invited" "$(c GET /api/pass | py "print([m['state'] for 
 check "database copy" "$(c POST /api/pass/copy)" '"ok":true'
 check "copy is a SQLite database" "$(vm "sudo sh -c 'head -c 15 $DATA/strata-backups/db_*.sqlite3'")" "SQLite format 3"
 check "copy listed" "$(c GET /api/pass | py 'print(bool(d["admin"].get("lastCopy")))')" "True"
-PB=$(c POST /api/backups -d '{"name":"e2e-pass","kind":"restic","sources":["/srv/strata/main/e2e-pass-src"],"destType":"local","destPath":"/srv/strata/main/e2e-pass-restic","password":"Restic-Test-Pass","cron":"","enabled":true}' | py 'print(d["id"])')
 vm "sudo mkdir -p /srv/strata/main/e2e-pass-src && echo x | sudo tee /srv/strata/main/e2e-pass-src/x.txt >/dev/null"
+PB=$(c POST /api/backups -d '{"name":"e2e-pass","kind":"restic","sources":["/srv/strata/main/e2e-pass-src"],"destType":"local","destPath":"/srv/strata/main/e2e-pass-restic","password":"Restic-Test-Pass","cron":"","enabled":true}' | py 'print(d["id"])')
 check "vault not in a backup yet" "$(c GET /api/pass | py "print([b['covers'] for b in d['admin']['backups'] if b['id']=='$PB'])")" "[False]"
 check "vault added to the backup" "$(c POST /api/pass/backup -d "{\"task\":\"$PB\"}")" '"ok":true'
 check "backup holds the vault" "$(c GET /api/pass | py "print([b['covers'] for b in d['admin']['backups'] if b['id']=='$PB'])")" "[True]"

@@ -286,6 +286,7 @@ func (s *Server) userRoutes() {
 		go s.vpnUserGone(name)
 		_ = os.Remove(s.wallpaperPath(name))
 		s.notesUserGone(name)
+		s.listsUserGone(name)
 		s.recipesUserGone(name)
 		s.budgetUserGone(name)
 		s.warrantyUserGone(name)

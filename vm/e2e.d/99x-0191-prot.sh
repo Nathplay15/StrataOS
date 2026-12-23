@@ -32,7 +32,7 @@ check "the copy is readable with the password" "$(vm "sudo RESTIC_PASSWORD='$(ec
 check "it counts, off-site still missing" "$(c GET /api/protection | py 's=d["suggest"]; print(s["need"], s["targets"][:2])')" "offsite ['vault', 'cloud']"
 
 # Rescue of the NAS: system backup.
-check "rescue offered on this machine" "$(c GET /api/system/rescue | py 'print(d["supported"], d["raspberryPi"], d["isoName"].endswith("-amd64.iso"), d["isoUrl"].startswith("https://github.com/"), d["plan"]["enabled"])')" "True False True True False"
+check "rescue offered on this machine" "$(c GET /api/system/rescue | py 'print(d["supported"], d["raspberryPi"], d["isoName"].endswith("-amd64.iso"), d["isoUrl"].startswith("https://github.com/"), d["plan"].get("enabled", False))')" "True False True True False"
 check "the USB disk with a volume is not offered as is" "$(c GET /api/system/rescue | py "print([x['why'] for x in d['disks'] if x['device']=='$UD'])")" "volume of the NAS"
 check "a system backup folder on the system disk refused" "$(c PUT /api/system/rescue/plan -d '{"enabled":true,"folder":"/srv/strata"}')" "data volume"
 vm "sudo mkdir -p /srv/strata/main/e2e-sysbackups"

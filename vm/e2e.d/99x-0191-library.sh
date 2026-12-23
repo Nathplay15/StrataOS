@@ -66,7 +66,7 @@ check "the other account sees it" "$(l5 GET "/api/library/$BID" | py 'print(d["t
 check "read only: cannot lend it" "$(l5 POST "/api/library/$BID/lend" -d '{"person":"x"}' -o /dev/null -w '%{http_code}')" "403"
 u PUT "/api/library/$BID/share" -d '{"users":["libbob"],"edit":true}' >/dev/null
 REV=$(u GET "/api/library/$BID" | py 'print(d["rev"])')
-check "shared with editing: saved" "$(l5 PUT "/api/library/$BID" -d "{\"rev\":$REV,\"kind\":\"book\",\"title\":\"Le Petit Prince\",\"code\":\"9782070612758\",\"shelf\":\"Chambre\"}" | py 'print(d["updatedBy"])')" "libbob"
+check "shared with editing: saved" "$(l5 PUT "/api/library/$BID" -d "{\"rev\":$REV,\"kind\":\"book\",\"title\":\"Le Petit Prince\",\"creators\":\"Antoine de Saint-Exupéry\",\"code\":\"9782070612758\",\"shelf\":\"Chambre\"}" | py 'print(d["updatedBy"])')" "libbob"
 check "a stale save is refused" "$(u PUT "/api/library/$BID" -d "{\"rev\":$REV,\"title\":\"x\"}" -o /dev/null -w '%{http_code}')" "409"
 check "search ignores case and accents" "$(u GET '/api/library?q=CHAMBRE%20exupery' | py 'print(len(d["items"]))')" "1"
 check "shelves suggested" "$(u GET /api/library | py 'print(d["shelves"])')" "Chambre"

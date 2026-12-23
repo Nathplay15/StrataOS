@@ -141,7 +141,7 @@ vm "sudo mkdir -p /root/e2e-adopt && printf 'services:\n  app:\n    image: traef
 check "foreign compose project found" "$(c GET /api/docker/compose-projects | py 'print([(p["name"], p["readable"]) for p in d if p["name"]=="e2e191adopt"])')" "('e2e191adopt', True)"
 check "project adopted" "$(c POST /api/docker/compose-projects/e2e191adopt/adopt)" "warnings"
 check "adopted stack listed and still running" "$(c GET /api/docker/stacks | py 'print([s["status"] for s in d if s["name"]=="e2e191adopt"])')$(web_ok 8194)" "running"
-check "adopted stack restarts from its own folder" "$(job "$(c POST /api/docker/stacks/e2e191adopt/restart)")$(web_ok 8194)" "successup"
+check "adopted stack restarts from its own folder" "$(job "$(c POST /api/docker/stacks/e2e191adopt/restart)")$(web_ok 8194)" "success up"
 check "adopted project no longer foreign" "$(c GET /api/docker/compose-projects | py 'print(any(p["name"]=="e2e191adopt" for p in d))')" "False"
 
 # ---- Private registries (local registry:2, no outside account) ----

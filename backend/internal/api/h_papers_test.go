@@ -298,3 +298,27 @@ func TestPapersText(t *testing.T) {
 		t.Errorf("%q", msg)
 	}
 }
+
+// On a NAS without a data volume yet, looking at the papers does not choose
+// their folder for good; storing a paper does.
+func TestPapersFolderChosenWhenUsed(t *testing.T) {
+	s, c := papersServer(t)
+	dir := func() string {
+		var d string
+		s.store.Read(func(st *store.State) { d = st.PapersApp.Dir })
+		return d
+	}
+	if code, _ := c["alice"].do("GET", "/api/papers", nil); code != http.StatusOK || dir() != "" {
+		t.Fatalf("listed: %d, folder %q", code, dir())
+	}
+	if w := papersPost(c["alice"], [][3]string{{"page", "p.jpg", string(papersJPEG(t, 50, 70))}}); w.Code != http.StatusOK {
+		t.Fatalf("scan: %d", w.Code)
+	}
+	if !s.papersUsed() {
+		t.Fatal("papers stored but not used")
+	}
+	_, _ = s.papersDB()
+	if dir() == "" {
+		t.Fatal("folder not kept once a paper is stored")
+	}
+}

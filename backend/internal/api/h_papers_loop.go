@@ -2,6 +2,7 @@ package api
 
 import (
 	"log/slog"
+	"path/filepath"
 	"strconv"
 	"time"
 
@@ -68,7 +69,8 @@ func (s *Server) papersReadPending() {
 func (s *Server) papersUsed() bool {
 	used := false
 	s.store.Read(func(st *store.State) { used = st.PapersApp.Dir != "" })
-	return used
+	// Papers stored before the folder was chosen for good (no data volume).
+	return used || papersHasData(filepath.Join(s.dataDir, "papers"))
 }
 
 // papersRemindText is the reminder of one date, in lang.

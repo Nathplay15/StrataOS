@@ -55,13 +55,17 @@ type papersHolder struct {
 // papersDir picks the folder of the papers once: a hidden folder of the
 // first data volume (the system disk is small and not backed up), or the
 // data folder of the daemon when there is no volume yet.
-func (s *Server) papersDir() (string, error) {
-	var dir string
+func (s *Server) papersDir() (dir string, tentative bool, err error) {
 	s.store.Read(func(st *store.State) { dir = st.PapersApp.Dir })
 	if dir == "" {
 		dir = filepath.Join(s.dataDir, "papers")
 		if root := s.appDataRoot(); root != "" {
 			dir = filepath.Join(root, ".strata-papers")
+		} else if !papersHasData(dir) {
+			// No data volume yet (a NAS being set up) and nothing stored:
+			// the folder is not chosen for good, so the papers go to the
+			// data volume once there is one.
+			return dir, true, nil
 		}
 		if err := s.store.Update(func(st *store.State) error {
 			if st.PapersApp.Dir == "" {
@@ -70,15 +74,26 @@ func (s *Server) papersDir() (string, error) {
 			dir = st.PapersApp.Dir
 			return nil
 		}); err != nil {
-			return "", err
+			return "", false, err
 		}
 	}
 	// A folder on a data volume: the volume must be there, or the papers
 	// would be written on the system disk under its mount point.
 	if strings.HasPrefix(dir, storage.MountRoot+"/") && !storage.IsMountpoint(filepath.Dir(dir)) {
-		return "", &Error{Status: http.StatusServiceUnavailable, Msg: "The disk holding the papers is not available."}
+		return "", false, &Error{Status: http.StatusServiceUnavailable, Msg: "The disk holding the papers is not available."}
 	}
-	return dir, nil
+	return dir, false, nil
+}
+
+// papersHasData reports whether papers were already stored in dir.
+func papersHasData(dir string) bool {
+	ents, _ := os.ReadDir(dir)
+	for _, e := range ents {
+		if e.Name() != ".tmp" {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *Server) papersDB() (*papers.Store, error) {
@@ -89,7 +104,7 @@ func (s *Server) papersDB() (*papers.Store, error) {
 	if h.db != nil {
 		return h.db, nil
 	}
-	dir, err := s.papersDir()
+	dir, tentative, err := s.papersDir()
 	if err != nil {
 		return nil, err
 	}
@@ -97,7 +112,9 @@ func (s *Server) papersDB() (*papers.Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	h.db = db
+	if !tentative {
+		h.db = db
+	}
 	return db, nil
 }
 
