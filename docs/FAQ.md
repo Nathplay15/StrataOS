@@ -264,6 +264,10 @@ Yes: in **Pets**, open your pet, then **Pet-sitter sheet**. Write your instructi
 
 These carriers let programs read their tracking only with a business account and a key, and their web pages are not meant to be read by programs. StrataOS follows by itself only the carriers that offer a public tracking service without an account (Chronopost today). For the others, the Parcels app keeps a button to the carrier's tracking page and a status you set in one click.
 
+### Can StrataOS remind me to water the plants?
+
+Yes: open **Plants and garden**, add your plants with a photo and how often to water them. On the day, a notification in the morning lists the plants to water, feed or repot, on the phones and browsers where notifications are on; share a plant with the family so they can look after it too. The *Vegetable garden* tab says what to sow, plant and harvest each month. See the guide, "Plants and garden".
+
 ## Docker apps
 
 ### Do I need to know Docker?

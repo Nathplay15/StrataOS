@@ -377,6 +377,18 @@ An administrator chooses the photo folders (Photos → Folders). The timeline sh
 - **Administrators** (gear button of the Parcels page): turn the app off (it leaves everyone's menus, the parcels are kept), or keep it and stop **Ask the carriers for news** so the NAS never contacts a carrier (every status set by hand).
 - **Backup**: parcels are kept on the system disk of the NAS (in its data folder). The **configuration backup** includes them when it is made with the secrets (encrypted with its passphrase); importing it adds the parcels that are missing and never overwrites one. Deleting an account deletes its parcels.
 
+### Plants and garden
+
+**Plants and garden** (in the menu, and as an app on the desktop) keeps the family's house and garden plants, a vegetable garden calendar and a journal of the garden. Every account can use it; nothing to install.
+
+- **Plants**: *Add a plant*, choose a kind ("Green house plant", "Cactus or succulent", "Herbs in a pot"…) to fill in the usual care, give it a name and a place (living room, balcony…), then add a photo; on a phone the button opens the camera. Each plant says how often it is watered and, if you want, fed and repotted, and when it was last done.
+- **Today**: the plants to look after today and the late ones, with a button *Watered* (*Fed*, *Repotted*) to tap once it is done; *Undo* takes back a tap by mistake. The next date moves on by itself. Below, what to sow, plant out and harvest this month.
+- **Reminders**: on the day a plant needs care, one notification in the morning (from 9:00) lists the plants to look after. It reaches the browsers and phones where notifications are on. A plant can have no reminder (*Remind me* off), and each account can turn its reminders off (the settings button of the page).
+- **Vegetable garden**: a calendar of about thirty common vegetables, herbs and strawberries, month by month: sow under cover (indoors by a window or in a greenhouse), sow outside, plant out, harvest, with a tip for each. The months are the usual ones for the northern half of France: in the south count two to three weeks earlier, in the mountains later. *My vegetables* keeps only what you grow, on this page and on the page of the day; the table shows the whole year.
+- **Journal**: write what you sowed, planted, harvested or noticed, with a date, up to four photos and, if you like, the plant it is about. The journal of a plant is also in its page.
+- **Sharing**: a plant is private at first: nobody else sees it, administrators included. Its owner shares it with people or groups, to see it only, or to look after it too (they record waterings, add photos and change it, and they get the reminders). Only the owner shares or deletes a plant. A journal entry about a plant is read by everyone who sees the plant; another entry is private unless its author shares it.
+- An administrator can turn the app off and set the space of the photos per account and the largest photo (the settings button of the page): turned off, it leaves the users' menus and nothing is deleted. Everything is kept on the system disk of the NAS (`/var/lib/strata/garden`, readable by root only) and is part of the system backup; the plants and the journal (without their photos) are also in the configuration backup made with secrets.
+
 ## 8. Media: TVs and speakers
 
 The **Media** page brings your videos, music and photos to the screens and speakers of your home.

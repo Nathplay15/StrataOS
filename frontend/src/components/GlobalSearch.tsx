@@ -71,6 +71,7 @@ const KEYWORDS: Record<string, string> = {
   emergency: tr("urgent family trusted insurance doctor will death hospital"),
   guests: tr("babysitter guest pass wifi visitors emergency contacts"),
   health: tr("medical vaccine vaccination appointment doctor prescription allergy check-up family children"),
+  garden: tr("plants flowers watering vegetable garden calendar sowing harvest"),
   myvpn: tr("wireguard phone"),
   storage: tr("disk volume pool raid"),
   volumes: tr("disk space btrfs ext4 snapshot"),

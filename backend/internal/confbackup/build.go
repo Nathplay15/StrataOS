@@ -14,6 +14,7 @@ import (
 	"strataos/internal/budget"
 	"strataos/internal/emergency"
 	"strataos/internal/firewall"
+	"strataos/internal/garden"
 	"strataos/internal/guard"
 	"strataos/internal/guests"
 	"strataos/internal/healthbook"
@@ -98,6 +99,10 @@ type Secrets struct {
 	// Parcels: the parcels followed in the Parcels app (numbers, names,
 	// statuses, sharing). Private family data: only ever in the encrypted part.
 	Parcels []parcels.Parcel `json:"parcels,omitempty"`
+	// Garden: the plants and the garden journal of the Plants and garden
+	// app (texts, dates and sharing; not their photos). Private family
+	// data: only ever in the encrypted part.
+	Garden *garden.Backup `json:"garden,omitempty"`
 }
 
 // secretNameRe matches the Go field names that hold a secret in an exported

@@ -264,6 +264,10 @@ Oui : dans **Animaux**, ouvrez votre animal, puis **Fiche de garde**. Écrivez v
 
 Ces transporteurs ne laissent lire leur suivi par des programmes qu'avec un compte professionnel et une clé, et leurs pages web ne sont pas faites pour être lues par des programmes. StrataOS ne suit tout seul que les transporteurs qui offrent un service de suivi public sans compte (Chronopost aujourd'hui). Pour les autres, l'application Suivi des colis garde un bouton vers la page de suivi du transporteur et un état que vous indiquez en un clic.
 
+### StrataOS peut-il me rappeler d'arroser les plantes ?
+
+Oui : ouvrez **Plantes et jardin**, ajoutez vos plantes avec une photo et la fréquence d'arrosage. Le jour venu, une notification le matin liste les plantes à arroser, à nourrir ou à rempoter, sur les téléphones et navigateurs où les notifications sont activées ; partagez une plante avec la famille pour qu'elle s'en occupe aussi. L'onglet *Potager* dit quoi semer, planter et récolter chaque mois. Voir le guide, « Plantes et jardin ».
+
 ## Applications Docker
 
 ### Faut-il connaître Docker ?

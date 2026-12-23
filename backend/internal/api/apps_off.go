@@ -48,5 +48,8 @@ func appsOff(st *store.State) []string {
 	if st.ParcelsApp.Off {
 		out = append(out, "parcels")
 	}
+	if st.GardenApp.Off {
+		out = append(out, "garden")
+	}
 	return out
 }

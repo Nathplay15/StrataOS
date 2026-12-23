@@ -63,6 +63,7 @@ const sectionNames: Record<string, string> = {
   guests: tr("House books of the guest passes (added when missing)"),
   health: tr("Health records (added when missing)"),
   parcels: tr("Followed parcels (added when missing)"),
+  garden: tr("Plants and garden journal (added when missing)"),
   ha: tr("High availability (reported only)"),
   directory: tr("Directory (reported only)"),
 };
