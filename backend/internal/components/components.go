@@ -162,6 +162,11 @@ var All = []Component{
 		Files:    []string{"/etc/modules-load.d/strataos-waydroid.conf", "/etc/modprobe.d/strataos-waydroid.conf"},
 		Data:     []string{"/var/lib/waydroid", "/var/lib/strata/waydroid"},
 		Repo:     []string{"/etc/apt/sources.list.d/waydroid.list", "/usr/share/keyrings/waydroid.gpg"}},
+	// The apps from Flathub on the TV (0.19.1): Flatpak, a sound server for
+	// the apps (PulseAudio, started only while one runs) and the apps.
+	{ID: "flatpak", Name: "Apps from Flathub (Flatpak)",
+		Packages: []string{"flatpak", "pulseaudio"},
+		Data:     []string{"/var/lib/flatpak", "/var/lib/strata-kiosk/.var/app"}},
 	{ID: "ocr", Name: "Text recognition (OCR)",
 		Packages: []string{"tesseract-ocr", "tesseract-ocr-eng", "tesseract-ocr-fra", "poppler-utils"},
 		Caches:   []string{"/var/lib/strata/fulltext/ocr"}},
@@ -170,7 +175,7 @@ var All = []Component{
 // TV are the components of the TV home screen whose packages StrataOS can
 // update on their own (Kodi, RetroArch, Android/Waydroid), apart from the
 // system updates.
-var TV = []string{"kodi", "retroarch", "android"}
+var TV = []string{"kodi", "retroarch", "android", "flatpak"}
 
 // PkgUpdate is one package APT has a newer candidate for.
 type PkgUpdate struct {

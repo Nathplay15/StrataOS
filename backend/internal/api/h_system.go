@@ -534,7 +534,7 @@ func (s *Server) systemRoutes() {
 			s.audit(r, "system", "Installing component stt (fast)")
 			return s.jobs.Start("install", "Install speech to text", userOf(r), s.sttInstallJob(*stt.FindModel("fast"))), nil
 		}
-		script := map[string]string{"zfs": "install-zfs.sh", "docker": "install-docker.sh", "nut": "install-nut.sh", "vms": "install-vms.sh", "lxc": "install-lxc.sh", "rclone": "install-rclone.sh", "ftp": "install-ftp.sh", "directory": "install-directory.sh", "antivirus": "install-antivirus.sh", "ha": "install-ha.sh", "vpn": "install-vpn.sh", "photos": "install-photos.sh", "tailscale": "install-tailscale.sh", "tunnel": "install-cloudflared.sh", "iscsi": "install-iscsi.sh", "dlna": "install-dlna.sh", "nvr": "install-surveillance.sh", "docpreview": "install-docpreview.sh", "ocr": "install-ocr.sh", "tv": "install-tv.sh", "kiosk": "install-kiosk.sh", "wifiap": "install-wifi-ap.sh", "dl": "install-dl.sh", "ytdlp": "install-ytdlp.sh", "kodi": "install-kodi.sh", "retroarch": "install-retroarch.sh", "android": "install-waydroid.sh", "photoml": "install-photoml.sh", "detect": "install-detect.sh", "ceph": "install-ceph.sh", "s3": "install-s3.sh"}[name]
+		script := map[string]string{"zfs": "install-zfs.sh", "docker": "install-docker.sh", "nut": "install-nut.sh", "vms": "install-vms.sh", "lxc": "install-lxc.sh", "rclone": "install-rclone.sh", "ftp": "install-ftp.sh", "directory": "install-directory.sh", "antivirus": "install-antivirus.sh", "ha": "install-ha.sh", "vpn": "install-vpn.sh", "photos": "install-photos.sh", "tailscale": "install-tailscale.sh", "tunnel": "install-cloudflared.sh", "iscsi": "install-iscsi.sh", "dlna": "install-dlna.sh", "nvr": "install-surveillance.sh", "docpreview": "install-docpreview.sh", "ocr": "install-ocr.sh", "tv": "install-tv.sh", "kiosk": "install-kiosk.sh", "wifiap": "install-wifi-ap.sh", "dl": "install-dl.sh", "ytdlp": "install-ytdlp.sh", "kodi": "install-kodi.sh", "retroarch": "install-retroarch.sh", "android": "install-waydroid.sh", "flatpak": "install-flatpak.sh", "photoml": "install-photoml.sh", "detect": "install-detect.sh", "ceph": "install-ceph.sh", "s3": "install-s3.sh"}[name]
 		if script == "" {
 			return nil, badRequest("unknown component")
 		}
@@ -555,6 +555,11 @@ func (s *Server) systemRoutes() {
 			componentMu.Lock()
 			defer componentMu.Unlock()
 			_, err := sys.RunOpts(ctx, sys.Opts{Output: j, Timeout: time.Hour, Env: []string{"DEBIAN_FRONTEND=noninteractive", "APT_LISTCHANGES_FRONTEND=none"}}, "/bin/bash", scriptsDir+"/"+script)
+			if err == nil && name == "flatpak" {
+				// Flathub, with the signing key shipped in StrataOS.
+				err = flatpakEnsureRemote(ctx, j)
+				tvAppsChanged()
+			}
 			// New packages (vainfo, video drivers, ffmpeg): the GPU detection
 			// and the player's encoder are chosen again (caches.go).
 			events.Publish(events.Components, name)
@@ -608,6 +613,7 @@ func componentsInstalled() map[string]bool {
 		"kodi":       nativeInstalled("kodi"),
 		"retroarch":  nativeInstalled("retroarch"),
 		"android":    sys.Has("waydroid"),
+		"flatpak":    sys.Has("flatpak"),
 		"stt":        stt.Installed(),
 		"ceph":       ceph.Installed(),
 	}

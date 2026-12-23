@@ -174,6 +174,7 @@ func (s *Server) hdmiRoutes() {
 	s.tvMediaRoutes()
 	s.hdmiAppsRoutes()
 	s.hdmiComponentsRoutes()
+	s.hdmiFlatpakRoutes()
 	s.tvProfilesRoutes()
 	s.record("GET /api/hdmi/remote", "public")
 	s.mux.Handle("GET /api/hdmi/remote", http.HandlerFunc(s.hdmiRemoteWS))

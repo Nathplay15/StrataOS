@@ -1,0 +1,17 @@
+{
+  "apps": [
+    {"id": "tv.kodi.Kodi", "name": "Kodi", "shelf": "video", "license": "GPL-2.0-or-later", "remote": true, "keys": "kodi", "color": "#17B2E7", "text": "#FFFFFF"},
+    {"id": "tv.plex.PlexHTPC", "name": "Plex HTPC", "shelf": "video", "license": "LicenseRef-proprietary", "remote": true, "color": "#1F1F1F", "text": "#E5A00D"},
+    {"id": "org.jellyfin.JellyfinDesktop", "name": "Jellyfin Desktop", "shelf": "video", "license": "GPL-2.0", "remote": true, "color": "#101020", "text": "#AA5CC3"},
+    {"id": "org.videolan.VLC", "name": "VLC", "shelf": "video", "license": "GPL-2.0-or-later", "color": "#FF8800", "text": "#FFFFFF"},
+    {"id": "com.spotify.Client", "name": "Spotify", "shelf": "music", "license": "LicenseRef-proprietary", "color": "#1DB954", "text": "#000000"},
+    {"id": "de.haeckerfelix.Shortwave", "name": "Shortwave", "shelf": "music", "license": "GPL-3.0-or-later", "color": "#3D3846", "text": "#F6D32D"},
+    {"id": "com.moonlight_stream.Moonlight", "name": "Moonlight", "shelf": "games", "license": "GPL-3.0-or-later", "remote": true, "gamepad": true, "color": "#2B2B2B", "text": "#FFFFFF"},
+    {"id": "com.valvesoftware.SteamLink", "name": "Steam Link", "shelf": "games", "license": "LicenseRef-proprietary", "remote": true, "gamepad": true, "color": "#1B2838", "text": "#66C0F4"},
+    {"id": "org.libretro.RetroArch", "name": "RetroArch", "shelf": "games", "license": "GPL-3.0-or-later", "remote": true, "gamepad": true, "keys": "retroarch", "color": "#3A3A3A", "text": "#E0E0E0"},
+    {"id": "org.ppsspp.PPSSPP", "name": "PPSSPP", "shelf": "games", "license": "GPL-2.0-or-later", "gamepad": true, "color": "#33498F", "text": "#FFFFFF"},
+    {"id": "net.supertuxkart.SuperTuxKart", "name": "SuperTuxKart", "shelf": "games", "license": "GPL-3.0-or-later", "remote": true, "gamepad": true, "kids": true, "color": "#2E7D32", "text": "#FFEB3B"},
+    {"id": "org.supertuxproject.SuperTux", "name": "SuperTux", "shelf": "games", "license": "GPL-3.0-or-later", "remote": true, "gamepad": true, "kids": true, "color": "#0D47A1", "text": "#FFD54F"},
+    {"id": "org.mozilla.firefox", "name": "Firefox", "shelf": "web", "license": "MPL-2.0", "color": "#20123A", "text": "#FF9500"}
+  ]
+}

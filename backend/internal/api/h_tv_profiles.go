@@ -22,9 +22,11 @@ import (
 	"golang.org/x/crypto/bcrypt"
 
 	"strataos/internal/cinema"
+	"strataos/internal/flatpak"
 	"strataos/internal/hdmi"
 	"strataos/internal/store"
 	"strataos/internal/sys"
+	"strataos/internal/tvapps"
 )
 
 const (
@@ -334,6 +336,9 @@ func (s *Server) tvProfileApply(req tvProfileReq, p *store.TVProfile) error {
 		}
 		if !cat.ValidRowID(id) {
 			return badRequest("unknown app")
+		}
+		if f := tvapps.FlatpakApp(id); req.Kids && f != "" && !flatpak.KidsOK(f) {
+			return badRequest("this app is not suitable for a kids profile")
 		}
 		apps = append(apps, id)
 	}

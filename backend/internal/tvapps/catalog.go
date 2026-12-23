@@ -22,6 +22,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"strataos/internal/flatpak"
 )
 
 // Kinds of apps.
@@ -30,6 +32,7 @@ const (
 	KindServer  = "server"  // a media server (on the NAS or elsewhere)
 	KindNative  = "native"  // a program of the NAS (Kodi)
 	KindAndroid = "android" // the Android apps of Waydroid (experimental)
+	KindFlatpak = "flatpak" // a program from Flathub (0.19.1), never in the catalog
 )
 
 // Groups are the sections of the TV's store, in order.
@@ -241,9 +244,22 @@ func AndroidPackage(id string) string {
 	return p
 }
 
-// ValidRowID: an app of the catalog, or one Android app.
+// FlatpakPrefix marks the row entry of a Flathub app ("flatpak:org.videolan.VLC").
+const FlatpakPrefix = "flatpak:"
+
+// FlatpakApp returns the Flatpak id of a row entry ("" if the id is not
+// one, or not a valid Flatpak id).
+func FlatpakApp(id string) string {
+	p, ok := strings.CutPrefix(id, FlatpakPrefix)
+	if !ok || !flatpak.ValidID(p) {
+		return ""
+	}
+	return p
+}
+
+// ValidRowID: an app of the catalog, one Android app, or one Flathub app.
 func (c *Catalog) ValidRowID(id string) bool {
-	return c.Find(id) != nil || AndroidPackage(id) != ""
+	return c.Find(id) != nil || AndroidPackage(id) != "" || FlatpakApp(id) != ""
 }
 
 // ServerURL checks the address of a media server given by an

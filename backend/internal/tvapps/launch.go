@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"strataos/internal/flatpak"
 )
 
 // Launch is what the HDMI runner is asked to start (sent by the daemon on
@@ -24,12 +26,16 @@ type Launch struct {
 	Package string `json:"package,omitempty"`
 	// Widevine: the CDM folder given to Chromium ("" without protected video).
 	Widevine string `json:"widevine,omitempty"`
+	// Flatpak: the Flathub app's id; Keys its keyboard map ("kodi",
+	// "retroarch", "" the usual one).
+	Flatpak string `json:"flatpak,omitempty"`
+	Keys    string `json:"keys,omitempty"`
 }
 
 // Check refuses a launch request that could not come from the catalog
 // (the runner checks again what reaches a command line).
 func (l *Launch) Check() error {
-	if !idRe.MatchString(l.ID) && AndroidPackage(l.ID) == "" {
+	if !idRe.MatchString(l.ID) && AndroidPackage(l.ID) == "" && FlatpakApp(l.ID) == "" {
 		return errors.New("invalid app")
 	}
 	switch l.Kind {
@@ -44,6 +50,10 @@ func (l *Launch) Check() error {
 	case KindAndroid:
 		if l.Package != "" && !androidPkgRe.MatchString(l.Package) {
 			return errors.New("invalid Android package")
+		}
+	case KindFlatpak:
+		if !flatpak.ValidID(l.Flatpak) || l.ID != FlatpakPrefix+l.Flatpak || !slices.Contains(flatpak.KeyMaps, l.Keys) || l.URL != "" || l.Command != "" {
+			return errors.New("invalid Flathub app")
 		}
 	default:
 		return errors.New("invalid app kind")
@@ -127,6 +137,29 @@ func NativeCommand(l Launch) Command {
 	return Command{Args: []string{l.Command}}
 }
 
+// flatpakScript starts a Flathub app on the TV, as the kiosk account: a
+// sound server of its own while it runs (Flathub's apps play through
+// PulseAudio; it is in the app's process group, so it ends with it), then
+// the app itself, from the system installation. $1 is the app's id
+// (checked), $2 "pulse" when PulseAudio is installed.
+const flatpakScript = `if [ "$2" = pulse ]; then pulseaudio --daemonize=no --exit-idle-time=-1 --disallow-exit >/dev/null 2>&1 & sleep 1; fi
+exec flatpak run --system "$1"`
+
+// FlatpakCommand builds the command of a Flathub app: in a D-Bus session
+// of its own when dbus-run-session is there (most apps want one), with a
+// sound server when pulseaudio is.
+func FlatpakCommand(l Launch, dbus, pulse bool) Command {
+	p := ""
+	if pulse {
+		p = "pulse"
+	}
+	args := []string{"sh", "-c", flatpakScript, "strata-flatpak", l.Flatpak, p}
+	if dbus {
+		args = append([]string{"dbus-run-session", "--"}, args...)
+	}
+	return Command{Args: args}
+}
+
 // Keys: the remote's keys inside an app, as X keysyms sent with xdotool
 // (browser apps), Kodi's own keyboard map, or Android key codes. "home"
 // is never sent: it brings the TV menu back.
@@ -161,7 +194,10 @@ var (
 
 // KeyFor returns what a remote key becomes inside the app l.
 func KeyFor(l *Launch, key string) string {
-	if l.Kind == KindNative && l.Command == "retroarch" {
+	if l.Kind == KindFlatpak && l.Keys == "kodi" {
+		return Key(KindNative, key)
+	}
+	if (l.Kind == KindNative && l.Command == "retroarch") || (l.Kind == KindFlatpak && l.Keys == "retroarch") {
 		if len(key) == 1 && key[0] >= '0' && key[0] <= '9' {
 			return ""
 		}
