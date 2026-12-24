@@ -13,6 +13,7 @@ import { errorDetail } from "../lib/api";
 import type { Me } from "../lib/types";
 import { BrowserPush } from "../components/BrowserPush";
 import { Badge, Button, Empty, ErrorBox, Field, IconButton, Input, Modal, PageHeader, Select, Spinner, Switch, useUI } from "../components/ui";
+import { useItemIntent } from "../lib/intent";
 
 // Lists & home tasks: shopping lists and household tasks shared with the
 // family, checked off live (api/h_lists.go). On a phone the page shows one
@@ -92,6 +93,8 @@ export default function Lists({ me }: { me: Me }) {
   const [params, setParams] = useSearchParams();
   const selected = params.get("list");
   const select = (id: string | null) => setParams(id ? { list: id } : {}, { replace: false });
+  // Opened from the global search.
+  useItemIntent("lists", select);
   const [creating, setCreating] = useState<ListSummary["kind"] | null>(null);
   const [settings, setSettings] = useState(false);
 

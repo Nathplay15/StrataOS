@@ -16,6 +16,7 @@ import { lang, locale, srv, tr, trn } from "../lib/i18n";
 import { simpleMode, useUILevel } from "../lib/uilevel";
 import { daysBetween, dueFrom, elapsed, loanState, matches, presetOf, today as localToday, DUE_PRESETS } from "../lib/loans";
 import { Badge, Button, Details, Empty, ErrorBox, Field, IconButton, Input, Modal, Notice, PageHeader, Select, Spinner, Stat, Switch, Tabs, useUI, Checkbox } from "../components/ui";
+import { useItemIntent } from "../lib/intent";
 
 type Dir = "lent" | "borrowed";
 
@@ -394,6 +395,8 @@ export default function LoansPage({ me }: { me: Me }) {
   const late = loans.filter((l) => loanState(l, day) === "late");
   const shown = (view === "lent" ? lent : view === "borrowed" ? borrowed : history).filter((l) => matches(search, l.what, l.person, l.notes, l.returnNote));
   const current = open?.id ? loans.find((x) => x.id === open.id) ?? null : null;
+  // Opened from the global search.
+  useItemIntent("loans", (id) => setOpen({ id, dir: loans.find((l) => l.id === id)?.dir ?? "lent" }));
   const reopen = async (l: Loan) => {
     try {
       await api.post(`/api/loans/${l.id}/reopen`, {});

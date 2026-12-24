@@ -16,6 +16,7 @@ import { lang, locale, srv, tr, trn } from "../lib/i18n";
 import { simpleMode, useUILevel } from "../lib/uilevel";
 import { addMonths, CURRENCIES, formatPrice, monthsBetween, parsePrice, priceInput, totals, warrantyState, type WarrantyState } from "../lib/warranty";
 import { Badge, Button, Checkbox, Details, Empty, ErrorBox, Field, IconButton, Input, Modal, Notice, PageHeader, Select, Spinner, Stat, Switch, Tabs, useUI } from "../components/ui";
+import { useItemIntent } from "../lib/intent";
 
 type Kind = "photo" | "invoice" | "manual" | "other";
 
@@ -409,6 +410,8 @@ export default function WarrantyPage({ me }: { me: Me }) {
   const [room, setRoom] = useState("*");
   const [view, setView] = useState<View>("all");
   const [open, setOpen] = useState<string | "new" | null>(null);
+  // Opened from the global search.
+  useItemIntent("warranty", setOpen);
   const [exporting, setExporting] = useState(false);
   const [settings, setSettings] = useState(false);
   const admin = me.role === "admin";

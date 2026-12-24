@@ -19,6 +19,7 @@ import {
   type JournalEntry, type JournalInput, type JournalPhoto, type OnThisDay, type PlaceGroup, type Town,
 } from "../lib/journal";
 import { Badge, Button, Checkbox, Empty, ErrorBox, Field, IconButton, Input, Modal, PageHeader, Spinner, Switch, Tabs, useUI } from "../components/ui";
+import { useItemIntent } from "../lib/intent";
 
 type View = "timeline" | "today" | "places";
 type Who = "" | "mine" | "shared";
@@ -42,6 +43,8 @@ export default function JournalPage({ me }: { me: Me }) {
   const [search, setSearch] = useState("");
   const [who, setWho] = useState<Who>("");
   const [open, setOpen] = useState<string | null>(null);
+  // Opened from the global search.
+  useItemIntent("journal", setOpen);
   const [editing, setEditing] = useState<Editing | null>(null);
   const [book, setBook] = useState(false);
   const [settings, setSettings] = useState(false);

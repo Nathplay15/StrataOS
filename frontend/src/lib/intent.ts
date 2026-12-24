@@ -12,31 +12,45 @@ export type Intent =
   // A place of Help: "autre-nas" (names of other NAS systems) or "section-N" (a chapter of the guide).
   | { page: "help"; anchor: string }
   // Opens the disk replacement wizard (Storage → Disks) on a disk or a degraded array.
-  | { page: "disks"; replace: { disk?: string; group?: string; member?: string } };
+  | { page: "disks"; replace: { disk?: string; group?: string; member?: string } }
+  // Opens an item of an app (a note, a recipe…) found by the global search.
+  | { page: "item"; app: string; id: string };
 
-const pending = new Map<Intent["page"], Intent>();
+/** The key an intent waits under: one per app for the items. */
+const keyOf = (i: Intent) => (i.page === "item" ? "item:" + i.app : i.page);
+
+const pending = new Map<string, Intent>();
 
 export function postIntent(i: Intent) {
-  pending.set(i.page, i);
-  window.dispatchEvent(new CustomEvent("strata:intent", { detail: i.page }));
+  pending.set(keyOf(i), i);
+  window.dispatchEvent(new CustomEvent("strata:intent", { detail: keyOf(i) }));
 }
 
 /** Calls handler with the intents posted for page, now and later. */
-export function useIntent<P extends Intent["page"]>(page: P, handler: (i: Extract<Intent, { page: P }>) => void) {
+export function useIntent<P extends Exclude<Intent["page"], "item">>(page: P, handler: (i: Extract<Intent, { page: P }>) => void) {
+  useKeyed(page, handler as (i: Intent) => void);
+}
+
+/** Calls open with the id of the items of app the global search opens. */
+export function useItemIntent(app: string, open: (id: string) => void) {
+  useKeyed("item:" + app, (i) => i.page === "item" && open(i.id));
+}
+
+function useKeyed(key: string, handler: (i: Intent) => void) {
   const h = useRef(handler);
   h.current = handler;
   useEffect(() => {
     const take = () => {
-      const i = pending.get(page);
+      const i = pending.get(key);
       if (!i) return;
-      pending.delete(page);
-      h.current(i as Extract<Intent, { page: P }>);
+      pending.delete(key);
+      h.current(i);
     };
     take();
-    const on = (e: Event) => (e as CustomEvent).detail === page && take();
+    const on = (e: Event) => (e as CustomEvent).detail === key && take();
     window.addEventListener("strata:intent", on);
     return () => window.removeEventListener("strata:intent", on);
-  }, [page]);
+  }, [key]);
 }
 
 let revealed: { id: string; at: number } | null = null;

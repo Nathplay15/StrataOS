@@ -16,6 +16,7 @@ import { CATEGORIES, categoryName, dateText, dateTone, daysUntil } from "../lib/
 import { Badge, Button, Checkbox, Details, Empty, ErrorBox, Field, IconButton, Input, Modal, Notice, PageHeader, Select, Spinner, Switch, useUI } from "../components/ui";
 import { Scanner, thumbOf } from "./papers/Scanner";
 import { drawPdf, pdfThumb } from "./papers/pdf";
+import { useItemIntent } from "../lib/intent";
 
 interface Share { users: string[]; groups: string[] }
 
@@ -112,6 +113,8 @@ export default function PapersPage({ me }: { me: Me }) {
   const [query, setQuery] = useState("");
   const [cat, setCat] = useState("");
   const [open, setOpen] = useState<string | null>(null);
+  // Opened from the global search.
+  useItemIntent("papers", setOpen);
   const [modal, setModal] = useState<null | "scan" | "categories" | "settings">(null);
   const [drag, setDrag] = useState(false);
   const [sending, setSending] = useState(0);

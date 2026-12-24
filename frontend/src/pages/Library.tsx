@@ -17,6 +17,7 @@ import { simpleMode, useUILevel } from "../lib/uilevel";
 import { daysBetween, dueFrom, today as localToday, DUE_PRESETS } from "../lib/loans";
 import { filterItems, findByCode, isISBN, normalizeCode, showCode, toCSV } from "../lib/library";
 import { Badge, Button, Checkbox, Details, Empty, ErrorBox, Field, IconButton, Input, Modal, Notice, PageHeader, Select, Spinner, Switch, useUI } from "../components/ui";
+import { useItemIntent } from "../lib/intent";
 
 interface ItemLoan { id: string; visible: boolean; person?: string; since?: string; due?: string; daysLeft?: number; canReturn: boolean; owner?: string }
 
@@ -588,6 +589,8 @@ export default function LibraryPage({ me }: { me: Me }) {
   const lentCount = items.filter((x) => x.loan).length;
   const kindsUsed = KINDS.filter((k) => items.some((x) => x.kind === k.id));
   const counter = useRef(0);
+  // Opened from the global search.
+  useItemIntent("library", (id) => setOpen({ id, n: ++counter.current }));
 
   const startNew = (start: NewItem) => setOpen({ id: null, start, n: ++counter.current });
   const onCode = async (code: string) => {

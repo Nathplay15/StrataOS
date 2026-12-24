@@ -556,6 +556,7 @@ export interface Settings {
   resourceProfile?: "" | "low" | "normal";
   backgroundIndex?: "" | "on" | "off";
   noNetbios?: boolean;
+  spotlightOff?: boolean;
   webhookUrl: string;
   smtpHost: string;
   smtpPort: number;

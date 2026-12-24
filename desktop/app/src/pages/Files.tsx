@@ -8,12 +8,13 @@ import { useQuery } from "@tanstack/react-query";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
-import { ArrowUp, ChevronRight, Copy, Download, File, FileImage, FileVideo, Folder, FolderInput, FolderPlus, FolderUp, History, Link2, Lock, Pencil, RefreshCw, Search, Trash2, Upload, X } from "lucide-react";
+import { ArrowUp, ChevronRight, Copy, Download, File, FileImage, FileText, FileVideo, Folder, FolderInput, FolderPlus, FolderUp, History, Link2, Lock, Pencil, RefreshCw, Search, Trash2, Upload, X } from "lucide-react";
 import { Badge, Button, Card, Empty, ErrorBox, Field, IconButton, Input, Modal, Spinner, useUI } from "@nas/components/ui";
 import { useAction } from "@nas/lib/hooks";
 import { bytes, cx, dateTime } from "@nas/lib/format";
 import type { FileEntry } from "@nas/lib/types";
 import { fileKind } from "@nas/lib/filetypes";
+import { highlight } from "@nas/lib/highlight";
 import { agent, nasURL } from "../lib/agent";
 import { api, currentAccount, q } from "../lib/nasapi";
 import { t } from "../lib/i18n";
@@ -26,6 +27,14 @@ type Listing = { path: string; entries: FileEntry[]; writable: boolean; encrypte
 
 const parent = (p: string) => (p === ROOT || !p.startsWith(ROOT + "/") ? ROOT : p.slice(0, p.lastIndexOf("/")) || ROOT);
 const baseName = (p: string) => p.slice(p.lastIndexOf("/") + 1);
+/** A file whose text holds the words searched (GET /api/files/fulltext). */
+type Hit = { path: string; name: string; snippet: string };
+
+/** text with the words of q highlighted. */
+function Marked({ text, q: words }: { text: string; q: string }) {
+  return <>{highlight(text, words).map((p, i) => (p.hit ? <mark key={i} className="rounded-sm bg-accent/25 text-inherit">{p.text}</mark> : <span key={i}>{p.text}</span>))}</>;
+}
+
 const viewable = (name: string) => ["image", "video", "audio"].includes(fileKind(name));
 
 export function FilesPage({ params }: PageProps) {
@@ -49,6 +58,12 @@ export function FilesPage({ params }: PageProps) {
 
   const list = useQuery({ queryKey: ["files", path], queryFn: () => api.get<Listing>(`/api/files${q({ path })}`) });
   const results = useQuery({ queryKey: ["files-search", path, found], queryFn: () => api.get<Listing & { truncated: boolean }>(`/api/files/search${q({ path, q: found })}`), enabled: found.length >= 2 });
+  // Inside the files: the full-text index of the NAS, below the folder shown.
+  const inside = useQuery({
+    queryKey: ["files-fulltext", path, found],
+    queryFn: () => api.get<{ hits: Hit[] }>(`/api/files/fulltext${q({ path: path === ROOT ? "" : path, q: found, limit: "20" })}`),
+    enabled: found.length >= 2,
+  });
   const entries = useMemo(() => {
     const l = [...((found ? results.data?.entries : list.data?.entries) ?? [])];
     return l.sort((a, b) => (a.dir === b.dir ? a.name.localeCompare(b.name) : a.dir ? -1 : 1));
@@ -186,6 +201,22 @@ export function FilesPage({ params }: PageProps) {
         )}
       </Card>
       {found && results.data?.truncated && <p className="mt-2 text-[12px] text-muted">{t("Only the first results are shown.")}</p>}
+      {found && !!inside.data?.hits.length && (
+        <Card pad={false} className="mt-4">
+          <div className="border-b border-line px-4 py-2.5 text-[12px] font-semibold uppercase tracking-wider text-muted">{t("Found inside files")}</div>
+          {inside.data.hits.map((h) => (
+            <button key={h.path} type="button" className="flex w-full items-start gap-2.5 border-b border-line px-4 py-2.5 text-left last:border-0 hover:bg-panel-2"
+              title={t("Show in its folder")} onClick={() => { setPath(parent(h.path)); setSel([h.path]); setFound(""); setSearch(""); }}>
+              <FileText size={16} className="mt-0.5 shrink-0 text-muted" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[13px]"><Marked text={h.name} q={found} /></span>
+                <span className="block truncate text-[11.5px] text-muted">{parent(h.path).slice(ROOT.length)}</span>
+                {h.snippet && <span className="mt-0.5 line-clamp-2 block text-[12px]"><Marked text={h.snippet} q={found} /></span>}
+              </span>
+            </button>
+          ))}
+        </Card>
+      )}
       <div className="mt-4 text-right"><Button size="sm" variant="ghost" onClick={() => go("transfers")}>{t("Transfers")} →</Button></div>
 
       {mkdir !== null && (
