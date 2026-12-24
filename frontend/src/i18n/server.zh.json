@@ -6252,5 +6252,7 @@
  "arrêt du serveur de messagerie": "正在停止邮件服务器",
  "copie de {0} vers {1}": "正在将 {0} 复制到 {1}",
  "vérification de la copie": "正在核对副本",
- "le courrier est maintenant dans {0} ; l'ancienne copie reste dans {1} jusqu'à ce que vous la supprimiez": "邮件现在位于 {0}；旧副本保留在 {1}，直到您将其删除"
+ "le courrier est maintenant dans {0} ; l'ancienne copie reste dans {1} jusqu'à ce que vous la supprimiez": "邮件现在位于 {0}；旧副本保留在 {1}，直到您将其删除",
+ "fond de la page de connexion modifié": "登录页面背景已更改",
+ "fond de la page de connexion supprimé": "登录页面背景已移除"
 }

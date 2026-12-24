@@ -6252,5 +6252,7 @@
  "arrêt du serveur de messagerie": "deteniendo el servidor de correo",
  "copie de {0} vers {1}": "copiando {0} a {1}",
  "vérification de la copie": "comprobando la copia",
- "le courrier est maintenant dans {0} ; l'ancienne copie reste dans {1} jusqu'à ce que vous la supprimiez": "el correo está ahora en {0}; la copia antigua se queda en {1} hasta que la elimine"
+ "le courrier est maintenant dans {0} ; l'ancienne copie reste dans {1} jusqu'à ce que vous la supprimiez": "el correo está ahora en {0}; la copia antigua se queda en {1} hasta que la elimine",
+ "fond de la page de connexion modifié": "fondo de la página de inicio de sesión cambiado",
+ "fond de la page de connexion supprimé": "fondo de la página de inicio de sesión eliminado"
 }

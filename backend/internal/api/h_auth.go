@@ -139,6 +139,10 @@ func (s *Server) authRoutes() {
 	s.public("GET /api/setup", func(r *http.Request) (any, error) {
 		host, _ := hostname()
 		res := map[string]any{"needed": s.setupNeeded(), "hostname": host, "version": s.version}
+		// The sign-in page's own background (h_loginbg.go), by version.
+		if v := s.loginBackgroundVersion(); v != 0 {
+			res["loginBackground"] = v
+		}
 		// The language chosen in the installer: the first setup starts in it.
 		if res["needed"] == true {
 			if l := console.InstallLang(); l != "" {
