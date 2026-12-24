@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Box, Container as ContainerIcon, File, FileText, Folder, Loader2, Monitor, Palette, Search, Settings, Share2, User as UserIcon, LayoutPanelLeft, KeyRound, ShieldCheck, FingerprintPattern, TabletSmartphone } from "lucide-react";
+import { Box, Container as ContainerIcon, Mail as MailIcon, File, FileText, Folder, Loader2, Monitor, Palette, Search, Settings, Share2, User as UserIcon, LayoutPanelLeft, KeyRound, ShieldCheck, FingerprintPattern, TabletSmartphone } from "lucide-react";
 import type { Container, FileEntry, Me, Share, User } from "../lib/types";
 import type { VMData } from "../pages/vms/types";
 import type { LXCData } from "../pages/vms/containers/types";
@@ -270,6 +270,7 @@ function SearchPalette({ me, openPage, onClose, desktop }: { me: Me; openPage: (
     personal("2fa", tr("Two-factor authentication"), tr("2fa totp otp security"), <ShieldCheck size={18} />);
     personal("passkeys", tr("Passkeys"), tr("webauthn fingerprint security key"), <FingerprintPattern size={18} />);
     personal("devices", tr("Phones and computers"), tr("mobile app android sync devices"), <TabletSmartphone size={18} />);
+    personal("mail", tr("My mail"), tr("out of office vacation auto reply away email"), <MailIcon size={18} />);
     return out;
   }, [admin, desktop, ui]);
 

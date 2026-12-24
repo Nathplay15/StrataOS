@@ -78,7 +78,7 @@ export function revealElement(id: string) {
 }
 
 /** Asks the account menu (classic or desktop) to open one of its dialogs. */
-export type AccountDialog = "appearance" | "password" | "2fa" | "passkeys" | "devices" | "widgets" | "securitykeys" | "s3" | "tokens" | "apps" | "sessions";
+export type AccountDialog = "appearance" | "password" | "2fa" | "passkeys" | "devices" | "widgets" | "securitykeys" | "s3" | "tokens" | "apps" | "sessions" | "mail";
 export function openAccountDialog(d: AccountDialog) {
   window.dispatchEvent(new CustomEvent("strata:account", { detail: d }));
 }

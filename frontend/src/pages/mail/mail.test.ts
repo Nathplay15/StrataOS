@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 // i18n.ts reads the browser at import time: English here.
 vi.mock("../../lib/i18n", () => ({ tr: (s: string, ...a: unknown[]) => s.replace(/\{(\d+)\}/g, (_, i) => String(a[Number(i)])), lang: "en", locale: "en-GB" }));
-import { cleanDomain, dnsReady, quotaLabel, shownRecords, usedPct, validDomain, wizardConfig, type MailConfig, type MailRecord } from "./mail";
+import { cleanDomain, dnsReady, firewallState, moveTargets, vacationProblem, vacationStateText, quotaLabel, shownRecords, usedPct, validDomain, wizardConfig, type MailConfig, type MailRecord } from "./mail";
 import { STRATA_APPS } from "../../lib/strataApps";
 
 const base: MailConfig = { enabled: false, hostname: "", domains: [], accounts: [{ user: "alice", quotaMB: 500 }], aliases: [], spam: {}, relay: {} };
@@ -42,5 +42,21 @@ describe("mail page helpers", () => {
     expect(a.component).toBe("mail");
     expect(a.setup).toBe(true);
     expect(a.open).toBe("/apps/mail");
+  });
+  it("checks an out-of-office reply", () => {
+    expect(vacationProblem({ enabled: true, message: " " })).toContain("message");
+    expect(vacationProblem({ enabled: true, message: "Away", start: "2027-01-02", end: "2027-01-01" })).toContain("end date");
+    expect(vacationProblem({ enabled: false, message: "" })).toBe("");
+    expect(vacationStateText({ enabled: true, message: "x", state: "on", end: "2027-01-02" })).toBe("On, until 2027-01-02 included");
+    expect(vacationStateText({ enabled: true, message: "x", state: "scheduled", start: "2027-02-01" })).toBe("Starts on 2027-02-01");
+    expect(vacationStateText(undefined)).toBe("Off");
+  });
+  it("tells the firewall state and the volumes to move to", () => {
+    expect(firewallState({ firewall: false })).toBe("off");
+    expect(firewallState({ firewall: true, firewallOpen: false })).toBe("closed");
+    expect(firewallState({ firewall: true, firewallOpen: true, firewallCurrent: false })).toBe("outdated");
+    expect(firewallState({ firewall: true, firewallOpen: true, firewallCurrent: true })).toBe("open");
+    const vols = [{ path: "/srv/strata/tank", name: "tank" }, { path: "/srv/strata/tank2", name: "tank2" }];
+    expect(moveTargets({ volumes: vols, root: "/srv/strata/tank/.strata-mail" }).map((v) => v.name)).toEqual(["tank2"]);
   });
 });

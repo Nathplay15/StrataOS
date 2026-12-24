@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  LayoutGrid, ChevronDown, Database, FolderOpen, LayoutDashboard, ListChecks, History, LogOut, Menu, Moon, Power, RefreshCcw, Settings, ShieldCheck, Sun, User, X, Loader2, CheckCircle2, XCircle, CircleStop, KeyRound, Images, FingerprintPattern, Smartphone, TabletSmartphone, Palette, KeySquare,
+  LayoutGrid, ChevronDown, Database, FolderOpen, LayoutDashboard, ListChecks, History, LogOut, Menu, Moon, Power, RefreshCcw, Settings, ShieldCheck, Sun, User, X, Loader2, CheckCircle2, XCircle, CircleStop, KeyRound, Images, FingerprintPattern, Smartphone, TabletSmartphone, Palette, KeySquare, Mail,
 } from "lucide-react";
 import logo from "../logo.svg";
 import { setUIMode } from "../desktop/mode";
@@ -10,6 +10,7 @@ import { TwoFactorModal } from "./TwoFactor";
 import { PasskeysModal } from "./Passkeys";
 import { SecurityKeysModal } from "./SecurityKeys";
 import { S3KeysModal } from "./S3Keys";
+import { MyMailModal, useMyMail } from "./MyMail";
 import { ApiTokensModal } from "./ApiTokens";
 import { MyAppsModal } from "./MyApps";
 import { TwoFactorPrompt } from "./TwoFactorPrompt";
@@ -234,6 +235,8 @@ export function Layout({ me }: { me: Me }) {
   const [keys, setKeys] = useState(false);
   const [s3, setS3] = useState(false);
   const [tokens, setTokens] = useState(false);
+  const [myMail, setMyMail] = useState(false);
+  const mailbox = useMyMail().data?.enabled;
   const [myApps, setMyApps] = useState(false);
   const [mobile, setMobile] = useState(false);
   const [sessions, setSessions] = useState(false);
@@ -247,6 +250,7 @@ export function Layout({ me }: { me: Me }) {
     else if (d === "securitykeys") setKeys(true);
     else if (d === "s3") setS3(true);
     else if (d === "tokens") setTokens(true);
+    else if (d === "mail") setMyMail(true);
     else if (d === "apps") setMyApps(true);
     else if (d === "devices") setMobile(true);
     else if (d === "sessions") setSessions(true);
@@ -348,6 +352,7 @@ export function Layout({ me }: { me: Me }) {
                   <button className="flex w-full items-center gap-2 rounded-lg px-3 py-2 hover:bg-panel-2" onClick={() => { setUserMenu(false); setPasskeys(true); }}><FingerprintPattern size={15} /> {" "}{tr("Passkeys")}</button>
                   <button className="flex w-full items-center gap-2 rounded-lg px-3 py-2 hover:bg-panel-2" onClick={() => { setUserMenu(false); setKeys(true); }}><KeyRound size={15} /> {" "}{tr("Security keys and sign-in")}</button>
                   <button className="flex w-full items-center gap-2 rounded-lg px-3 py-2 hover:bg-panel-2" onClick={() => { setUserMenu(false); setS3(true); }}><Database size={15} /> {" "}{tr("S3 access keys")}</button>
+                  {mailbox && <button className="flex w-full items-center gap-2 rounded-lg px-3 py-2 hover:bg-panel-2" onClick={() => { setUserMenu(false); setMyMail(true); }}><Mail size={15} /> {" "}{tr("My mail")}</button>}
                   <button className="flex w-full items-center gap-2 rounded-lg px-3 py-2 hover:bg-panel-2" onClick={() => { setUserMenu(false); setTokens(true); }}><KeyRound size={15} /> {" "}{tr("API tokens")}</button>
                   <button className="flex w-full items-center gap-2 rounded-lg px-3 py-2 hover:bg-panel-2" onClick={() => { setUserMenu(false); setMyApps(true); }}><KeySquare size={15} /> {" "}{tr("Apps signed in with the NAS")}</button>
                   <button className="flex w-full items-center gap-2 rounded-lg px-3 py-2 hover:bg-panel-2" onClick={() => { setUserMenu(false); setMobile(true); }}><TabletSmartphone size={15} /> {" "}{tr("Phones and computers")}</button>
@@ -387,6 +392,7 @@ export function Layout({ me }: { me: Me }) {
       <PasskeysModal open={passkeys} onClose={() => setPasskeys(false)} />
       <SecurityKeysModal open={keys} onClose={() => setKeys(false)} />
       <S3KeysModal open={s3} onClose={() => setS3(false)} />
+      <MyMailModal open={myMail} onClose={() => setMyMail(false)} />
       <ApiTokensModal open={tokens} onClose={() => setTokens(false)} />
       <MyAppsModal open={myApps} onClose={() => setMyApps(false)} />
       <MobileDevicesModal open={mobile} onClose={() => setMobile(false)} />

@@ -1,17 +1,17 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, Archive, AtSign, CheckCircle2, Copy, ExternalLink, Globe, Inbox, KeyRound, Mail as MailIcon, Plus, Send, Settings2, ShieldCheck, Trash2, Users } from "lucide-react";
+import { AlertTriangle, Archive, AtSign, BrickWall, CheckCircle2, Copy, ExternalLink, FolderInput, Globe, Inbox, KeyRound, Lock, Mail as MailIcon, Plus, Send, Settings2, ShieldCheck, Trash2, Users } from "lucide-react";
 import { api } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
 import { tr } from "../../lib/i18n";
 import { copyText } from "../../lib/clipboard";
 import { bytes } from "../../lib/format";
 import { simpleMode, useUILevel } from "../../lib/uilevel";
-import { Badge, Button, Card, Checkbox, ErrorBox, Field, Input, Notice, PageHeader, Progress, Select, Spinner, Switch, useUI } from "../../components/ui";
+import { Badge, Button, Card, Checkbox, ErrorBox, Field, Input, Modal, Notice, PageHeader, Progress, Select, Spinner, Switch, useUI } from "../../components/ui";
 import { ComponentUninstallModal } from "../../components/Uninstall";
 import { AppLink } from "../../components/AppLink";
 import type { AppStoreData } from "../../lib/types";
-import { RELAY_PRESETS, cleanDomain, dnsReady, quotaLabel, recordPurpose, shownRecords, usedPct, validDomain, wizardConfig, type MailConfig, type MailRecord, type MailRelay, type MailState } from "./mail";
+import { RELAY_PRESETS, cleanDomain, dnsReady, firewallState, moveTargets, quotaLabel, recordPurpose, shownRecords, usedPct, validDomain, wizardConfig, type MailConfig, type MailRecord, type MailRelay, type MailState } from "./mail";
 
 // The built-in mail server: Postfix, Dovecot and rspamd from Debian, the
 // NAS accounts as mailboxes. A beginner goes through the assistant (domain,
@@ -228,6 +228,9 @@ function ConnectCard({ s }: { s: MailState }) {
       <table className="text-[13px]"><tbody>
         {rows.map(([k, v]) => <tr key={k}><td className="text-muted py-0.5 pr-4">{k}</td><td>{v}</td></tr>)}
       </tbody></table>
+      {s.cert.covers && s.cert.letsEncrypt && (
+        <p className="text-ok mt-2 flex items-center gap-1.5 text-[12.5px]" data-mail-cert="letsencrypt"><Lock size={13} />{tr("Let's Encrypt certificate for {0}: mail apps trust it, and it is renewed by itself.", host)}</p>
+      )}
       {!s.cert.covers && (
         <Notice tone="warn">{s.cert.selfSigned
           ? tr("The NAS uses its own certificate: mail apps will warn about it. Get a certificate for {0} in Control Panel → Certificates.", host)
@@ -365,7 +368,82 @@ function BackupCard({ s }: { s: MailState }) {
       <p className="text-[13px]">{tr("The mail is kept on the NAS, in this folder: add it to a backup task (Backups → New task → the folder) to keep a copy elsewhere. The settings, domains and signature keys are in the encrypted part of the configuration backup.")}</p>
       <div className="mono mt-2 flex items-center gap-1 text-[12.5px]" data-mail-root>{s.root || tr("no volume yet")}{s.root && <CopyValue value={s.root} />}</div>
       <AppLink to="/system/backups" className="mt-2 inline-block"><Button size="sm">{tr("Backups")}</Button></AppLink>
+      <MoveMail s={s} />
     </Card>
+  );
+}
+
+/** Moving the mail to another volume: copied, checked, then used; the old copy stays until deleted. */
+function MoveMail({ s }: { s: MailState }) {
+  const { confirm } = useUI();
+  const [open, setOpen] = useState(false);
+  const targets = moveTargets(s);
+  const [to, setTo] = useState("");
+  const move = useAction((v: string) => api.post("/api/mail/move", { volume: v }), { onDone: () => setOpen(false) });
+  const drop = useAction(() => api.del("/api/mail/old-copy"), { success: tr("Old copy deleted") });
+  const remove = async () => {
+    if (await confirm({ title: tr("Delete the old copy of the mail?"), text: tr("{0} ({1}) is deleted for good. The mail in use is not touched.", s.oldCopy ?? "", bytes(s.oldCopySize ?? 0)), danger: true, confirm: tr("Delete") })) drop.mutate();
+  };
+  return (
+    <div className="mt-3 space-y-2 border-t border-line pt-3" data-mail-move>
+      {s.oldCopy && (
+        <Notice>
+          <div className="space-y-1.5" data-mail-oldcopy>
+            <div>{tr("The previous copy of the mail is still in {0} ({1}). Delete it once you have checked your mail in its new place.", s.oldCopy, bytes(s.oldCopySize ?? 0))}</div>
+            <Button size="sm" variant="ghost" className="text-danger" icon={<Trash2 size={13} />} loading={drop.isPending} onClick={remove}>{tr("Delete the old copy")}</Button>
+          </div>
+        </Notice>
+      )}
+      {s.hasMail && targets.length > 0 && (
+        <Button size="sm" icon={<FolderInput size={14} />} disabled={s.moving} onClick={() => { setTo(targets[0].path); setOpen(true); }}>{tr("Move the mail to another volume")}</Button>
+      )}
+      <Modal open={open} onClose={() => setOpen(false)} title={tr("Move the mail")} footer={
+        <>
+          <Button onClick={() => setOpen(false)}>{tr("Cancel")}</Button>
+          <Button variant="primary" loading={move.isPending} disabled={!to} onClick={() => move.mutate(to)}>{tr("Move")}</Button>
+        </>
+      }>
+        <div className="space-y-3">
+          <p className="text-[13px]">{tr("The mail server stops while the mail is copied (mail sent to you meanwhile waits at the sender's and arrives afterwards). The copy is checked file by file, then the server starts again on the new volume. The old copy stays where it is until you delete it.")}</p>
+          <Field label={tr("New volume")}>
+            <Select value={to} onChange={(e) => setTo(e.target.value)}>
+              {targets.map((v) => <option key={v.path} value={v.path}>{v.name} ({v.path})</option>)}
+            </Select>
+          </Field>
+          <ErrorBox error={move.error} />
+        </div>
+      </Modal>
+    </div>
+  );
+}
+
+/** The mail ports in the NAS firewall: opened only on a click, closed again when the mail server is turned off. */
+function FirewallBox({ s }: { s: MailState }) {
+  const simple = simpleMode(useUILevel());
+  const st = firewallState(s);
+  const ports = (s.firewallPorts ?? [25, 465, 587, 993]).join(", ");
+  const set = useAction(async (open: boolean) => { await api.post("/api/mail/firewall", { open }); return open; }, { success: (open) => (open ? tr("Mail ports opened") : tr("Mail ports closed")) });
+  if (st === "off") return null;
+  if (st === "open") {
+    return (
+      <div className="mt-3 flex flex-wrap items-center gap-2 text-[12.5px]" data-mail-firewall="open">
+        <BrickWall size={14} className="text-ok" /><span>{tr("The mail ports are open in the NAS firewall ({0}).", ports)}</span>
+        {!simple && <Button size="sm" variant="ghost" loading={set.isPending} onClick={() => set.mutate(false)}>{tr("Close them")}</Button>}
+      </div>
+    );
+  }
+  return (
+    <div className="mt-3" data-mail-firewall={st}>
+      <Notice tone="warn">
+        <div className="space-y-2">
+          <div>{st === "outdated"
+            ? tr("A port the mail server now uses is not open in the NAS firewall yet ({0}).", ports)
+            : tr("The NAS firewall is on: mail cannot come in, and mail apps cannot connect from outside, until the mail ports are open ({0}).", ports)}</div>
+          <Button size="sm" variant="primary" loading={set.isPending} onClick={() => set.mutate(true)}>{st === "outdated" ? tr("Update the rule") : tr("Open the mail ports")}</Button>
+          <ErrorBox error={set.error} />
+        </div>
+      </Notice>
+    </div>
   );
 }
 
@@ -380,7 +458,7 @@ function AdvancedCard({ s }: { s: MailState }) {
       <div className="grid gap-3 md:grid-cols-2">
         <Field label={tr("Server name")} hint={tr("The name the MX records point to and the certificate is for.")}><Input className="mono" value={c.hostname} onChange={(e) => setC({ ...c, hostname: e.target.value })} /></Field>
         <Field label={tr("Volume holding the mail")}>
-          <Select value={c.volume ?? ""} disabled={s.hasMail} onChange={(e) => setC({ ...c, volume: e.target.value })}>
+          <Select value={c.volume ?? ""} disabled={s.hasMail} title={s.hasMail ? tr("Use \"Move the mail to another volume\" in Backing up the mail") : undefined} onChange={(e) => setC({ ...c, volume: e.target.value })}>
             <option value="">{tr("The first volume")}</option>
             {s.volumes.map((v) => <option key={v.path} value={v.path}>{v.name} ({v.path})</option>)}
           </Select>
@@ -450,7 +528,9 @@ function Running({ s }: { s: MailState }) {
           <span className="mono text-muted text-[12.5px]">{s.config.domains.map((d) => "@" + d.name).join(" ")}</span>
           <span className="ml-auto flex items-center gap-1.5 text-[12.5px]"><ShieldCheck size={14} className="text-ok" />{s.config.spam.off ? tr("Spam filter off") : tr("Spam goes to the Junk folder")}</span>
         </div>
-        {s.firewall && <div className="mt-3"><Notice tone="warn">{tr("The NAS firewall is on: allow the ports 25, 465, 587 and 993 in Control Panel → Firewall, or mail cannot come in.")}</Notice></div>}
+        {!s.config.spam.off && <p className="text-muted mt-2 text-[12px]">{tr("To teach the spam filter, move a message into the Junk folder (it is spam) or out of it (it is not).")}</p>}
+        {s.config.enabled && <FirewallBox s={s} />}
+        {s.moving && <div className="mt-3"><Notice>{tr("The mail is being moved to another volume: the mail server starts again at the end.")}</Notice></div>}
         <ErrorBox error={save.error} />
       </Card>
       <DnsCard s={s} />

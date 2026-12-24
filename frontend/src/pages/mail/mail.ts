@@ -50,8 +50,17 @@ export interface MailState {
   services?: Record<string, boolean>;
   postmaster: string;
   records: MailRecord[];
-  cert: { names: string[]; covers: boolean; selfSigned: boolean };
+  cert: { names: string[]; covers: boolean; selfSigned: boolean; letsEncrypt?: boolean; notAfter?: string };
   firewall: boolean;
+  /** The mail page's rule is in the NAS firewall (firewallCurrent: and opens every port in use now). */
+  firewallOpen?: boolean;
+  firewallCurrent?: boolean;
+  firewallPorts?: number[];
+  /** The mail is being copied to another volume. */
+  moving?: boolean;
+  /** The copy left on the previous volume by a move (until deleted). */
+  oldCopy?: string;
+  oldCopySize?: number;
   webmail: { installed: boolean; stack?: string; port?: string };
   docker: boolean;
   relaySPF: string;
@@ -134,4 +143,57 @@ export function wizardConfig(cur: MailConfig, domain: string, users: string[], r
     accounts: users.map((user) => cur.accounts.find((a) => a.user === user) ?? { user }),
     relay: relay && relay.host ? { ...relay, port: relay.port || 587 } : {},
   };
+}
+
+/** An out-of-office reply (PUT /api/me/mail/vacation); dates are YYYY-MM-DD, both days included. */
+export interface MailVacation {
+  enabled: boolean;
+  start?: string;
+  end?: string;
+  subject?: string;
+  message: string;
+  state?: "off" | "on" | "scheduled" | "ended";
+}
+
+/** The account's own mail (GET /api/me/mail). */
+export interface MyMail {
+  enabled: boolean;
+  user?: string;
+  addresses?: string[];
+  aliases?: string[];
+  server?: string;
+  quotaMB?: number;
+  used?: number;
+  pop3?: boolean;
+  webmailPort?: string;
+  vacation?: MailVacation;
+}
+
+/** What is wrong with a reply before saving ("" when it can be saved). */
+export function vacationProblem(v: MailVacation): string {
+  if (v.enabled && !v.message.trim()) return tr("Write the message to send back.");
+  if (v.start && v.end && v.end < v.start) return tr("The end date is before the start date.");
+  return "";
+}
+
+/** The state of a reply in plain words. */
+export function vacationStateText(v: MailVacation | undefined): string {
+  switch (v?.state) {
+    case "on": return v.end ? tr("On, until {0} included", v.end) : tr("On");
+    case "scheduled": return tr("Starts on {0}", v.start ?? "");
+    case "ended": return tr("Ended on {0}", v.end ?? "");
+    default: return tr("Off");
+  }
+}
+
+/** The firewall rule state: none, open (every port), or to update (ports added since). */
+export function firewallState(s: Pick<MailState, "firewall" | "firewallOpen" | "firewallCurrent">): "off" | "closed" | "open" | "outdated" {
+  if (!s.firewall) return "off";
+  if (!s.firewallOpen) return "closed";
+  return s.firewallCurrent ? "open" : "outdated";
+}
+
+/** The volumes the mail can move to: the others. */
+export function moveTargets(s: Pick<MailState, "volumes" | "root">): { path: string; name: string }[] {
+  return s.volumes.filter((v) => !s.root.startsWith(v.path + "/"));
 }
