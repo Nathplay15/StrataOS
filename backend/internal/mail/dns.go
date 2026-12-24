@@ -147,7 +147,7 @@ func hostOf(name, domain string) string {
 // Records lists the DNS records each domain needs. publicIP is the
 // address the A record of the server name points to ("" when unknown).
 func Records(c store.Mail, publicIP string) []Record {
-	var out []Record
+	out := []Record{} // a list for the page, even with no domain yet
 	add := func(r Record) {
 		r.Host = hostOf(r.Name, r.Domain)
 		v := r.Value

@@ -458,3 +458,10 @@ func TestPort25(t *testing.T) {
 		t.Errorf("open: %v %s", ok, host)
 	}
 }
+
+// The page reads the records as a list, even before any domain is set.
+func TestRecordsEmptyIsList(t *testing.T) {
+	if r := Records(store.Mail{}, ""); r == nil {
+		t.Fatal("nil records for a mail server without domains")
+	}
+}
