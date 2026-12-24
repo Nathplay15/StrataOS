@@ -1,11 +1,13 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Link2, Waypoints, Network as NetIcon, Plus, RotateCcw, Trash2, Undo2 } from "lucide-react";
 import { api } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
-import { Badge, Button, Card, Checkbox, ErrorBox, Field, IconButton, Input, Modal, Notice, PageHeader, Select, Spinner, Tabs, useUI } from "../../components/ui";
+import { Badge, Button, Card, Checkbox, ErrorBox, Field, IconButton, Input, Modal, Notice, Select, Spinner, useUI } from "../../components/ui";
+import { simpleMode, useUILevel } from "../../lib/uilevel";
+import { ModulePage, SubHead } from "./module";
+import FirewallPage from "./firewall/FirewallPage";
 import { tr, locale } from "../../lib/i18n";
-import { FirewallTab } from "./firewall/FirewallTab";
 import { VirtualNetworksTab } from "./firewall/VirtualNetworks";
 import { WiFiTab } from "./WiFiTab";
 import { DiagnosticsCard } from "../../components/NetworkDiagnostics";
@@ -125,45 +127,63 @@ export function TrialModal({ pending, newURLs, onClose, onConfirmed, confirmPath
   );
 }
 
-type NetTab = "interfaces" | "firewall" | "vnets" | "wifi";
-
-/** Tab of the Network page, kept in the address (#firewall, #vnets, #wifi). */
-function useNetTab(): [NetTab, (t: NetTab) => void] {
-  const fromHash = (): NetTab => (location.hash === "#firewall" ? "firewall" : location.hash === "#vnets" ? "vnets" : location.hash === "#wifi" ? "wifi" : "interfaces");
-  const [tab, setTab] = useState<NetTab>(fromHash);
-  useEffect(() => {
-    const f = () => setTab(fromHash());
-    addEventListener("hashchange", f);
-    return () => removeEventListener("hashchange", f);
-  }, []);
-  return [tab, (t) => { history.replaceState(null, "", t === "interfaces" ? location.pathname + location.search : `#${t}`); setTab(t); }];
-}
-
-function NetTabs({ tab, setTab }: { tab: NetTab; setTab: (t: NetTab) => void }) {
-  return <Tabs tabs={[{ id: "interfaces", label: tr("Interfaces") }, { id: "wifi", label: tr("WiFi") }, { id: "firewall", label: tr("Firewall") }, { id: "vnets", label: tr("Virtual networks") }]} value={tab} onChange={setTab} />;
-}
-
+/** Network module: General | Interfaces | WiFi | Virtual networks. The
+ *  firewall moved to the Security module; an old link to #firewall says so. */
 export default function NetworkPage() {
-  const [tab, setTab] = useNetTab();
-  if (tab !== "interfaces") {
+  const simple = simpleMode(useUILevel());
+  // Old links (#firewall): the firewall, with where it lives now.
+  if (location.hash === "#firewall") {
     return (
       <div>
-        <PageHeader title={tr("Network")} subtitle={tr("Interfaces, WiFi, firewall, virtual networks and NAS name")} icon={<NetIcon size={20} />} />
-        <NetTabs tab={tab} setTab={setTab} />
-        {tab === "firewall" ? <FirewallTab /> : tab === "vnets" ? <VirtualNetworksTab /> : <WiFiTab />}
+        <div className="mb-4"><Notice>{tr("The firewall is now in Control Panel › Security.")}</Notice></div>
+        <FirewallPage />
       </div>
     );
   }
-  return <InterfacesPage tabs={<NetTabs tab={tab} setTab={setTab} />} />;
+  return (
+    <ModulePage title={tr("Network")} subtitle={tr("NAS name, interfaces, WiFi and virtual networks")} icon={<NetIcon size={20} />}
+      tabs={[
+        { id: "general", label: tr("General"), render: () => <GeneralTab /> },
+        { id: "interfaces", label: tr("Interfaces"), render: () => <InterfacesPage /> },
+        { id: "wifi", label: tr("WiFi"), render: () => <WiFiTab /> },
+        ...(simple ? [] : [{ id: "vnets", label: tr("Virtual networks"), render: () => <VirtualNetworksTab /> }]),
+      ]} />
+  );
 }
 
-function InterfacesPage({ tabs }: { tabs: ReactNode }) {
+/** Name of the NAS, current gateway and DNS, and the diagnostics. */
+function GeneralTab() {
+  const { data, isLoading, error } = useQuery({ queryKey: ["network"], queryFn: () => api.get<Net>("/api/system/network"), refetchInterval: 10000 });
+  const [host, setHost] = useState<string | null>(null);
+  const saveHost = useAction((h: string) => api.put("/api/system/hostname", { hostname: h }), { success: tr("Hostname changed"), onDone: () => setHost(null) });
+  if (isLoading || !data) return <div><ErrorBox error={error} /><Spinner /></div>;
+  return (
+    <div className="space-y-5">
+      <ErrorBox error={saveHost.error} />
+      <Card title={tr("NAS name")}>
+        <div className="flex max-w-xl flex-wrap items-end gap-2">
+          <Field label={tr("Hostname")} className="min-w-48 flex-1" hint={tr("Also its name on the local network: {0}", `${host ?? data.status.hostname}.local`)}><Input value={host ?? data.status.hostname} onChange={(e) => setHost(e.target.value)} /></Field>
+          <Button disabled={!host || host === data.status.hostname} loading={saveHost.isPending} onClick={() => saveHost.mutate(host!)}>{tr("Save")}</Button>
+        </div>
+      </Card>
+      <Card title={tr("Gateway and DNS")}>
+        <div className="grid gap-4 text-[13px] sm:grid-cols-3">
+          <div><div className="text-muted text-[12px]">{tr("Current gateway")}</div><div className="mono mt-1">{data.status.gateway || "—"}</div></div>
+          <div><div className="text-muted text-[12px]">{tr("Current DNS")}</div><div className="mono mt-1 break-all">{data.status.dns.join(", ") || "—"}</div></div>
+          <div><div className="text-muted text-[12px]">{tr("Network manager detected:")}</div><div className="mt-1 font-medium">{data.manager}</div></div>
+        </div>
+        <p className="mt-3 text-[12px] text-muted">{tr("To set a fixed address, a gateway or DNS servers, edit the interface in Interfaces.")}</p>
+      </Card>
+      <DiagnosticsCard />
+    </div>
+  );
+}
+
+function InterfacesPage() {
   const { confirm } = useUI();
   const { data, isLoading, error } = useQuery({ queryKey: ["network"], queryFn: () => api.get<Net>("/api/system/network"), refetchInterval: 10000 });
   const [cfg, setCfg] = useState<Config | null>(null);
-  const [host, setHost] = useState<string | null>(null);
   const [trial, setTrial] = useState<{ p: Pending; urls: string[] } | null>(null);
-  const saveHost = useAction((h: string) => api.put("/api/system/hostname", { hostname: h }), { success: tr("Hostname changed"), onDone: () => setHost(null) });
   const rollback = useAction(() => api.post("/api/system/network/rollback"), { success: tr("Previous configuration restored") });
   const apply = useAction(() => api.put<Pending>("/api/system/network/config", { config: cfg, timeout: 120 }), {
     onDone: (p) => {
@@ -178,7 +198,7 @@ function InterfacesPage({ tabs }: { tabs: ReactNode }) {
   }, [data, cfg]);
 
   const physical = useMemo(() => (data?.status.interfaces ?? []).filter((i) => i.kind === "physical" && !i.name.startsWith("bond") && !/^br\d/.test(i.name)), [data]);
-  if (isLoading || !data || !cfg) return <div><PageHeader title={tr("Network")} icon={<NetIcon size={20} />} /><ErrorBox error={error} /><Spinner /></div>;
+  if (isLoading || !data || !cfg) return <div><ErrorBox error={error} /><Spinner /></div>;
 
   const dirty = JSON.stringify(cfg) !== JSON.stringify({ ...data.config, bridges: data.config.bridges ?? [] });
   const members = new Set(cfg.bonds.flatMap((b) => b.members));
@@ -199,11 +219,10 @@ function InterfacesPage({ tabs }: { tabs: ReactNode }) {
 
   return (
     <div>
-      <PageHeader title={tr("Network")} subtitle={tr("Interfaces, link aggregation, bridges, VLANs and NAS name")} icon={<NetIcon size={20} />} actions={<>
+      <SubHead title={tr("Network")} subtitle={tr("Interfaces, link aggregation, bridges and VLANs. Changes are applied on trial.")} actions={<>
         {dirty && <Button icon={<Undo2 size={15} />} onClick={() => setCfg(structuredClone({ ...data.config, bridges: data.config.bridges ?? [] }))}>{tr("Discard changes")}</Button>}
         <Button variant="primary" disabled={!dirty || nm || !!data.pending} loading={apply.isPending} onClick={doApply}>{tr("Apply")}</Button>
       </>} />
-      {tabs}
       <ErrorBox error={error || apply.error} />
       {nm && <div className="mb-4"><Notice tone="warn">{tr("NetworkManager manages the network on this machine: StrataOS does not change the configuration. Disable NetworkManager to manage the network from this page.")}</Notice></div>}
       {data.pending && !trial && (
@@ -215,18 +234,6 @@ function InterfacesPage({ tabs }: { tabs: ReactNode }) {
       )}
 
       <div className="space-y-5">
-        <Card title={tr("General")}>
-          <div className="grid gap-5 sm:grid-cols-4">
-            <div className="flex items-end gap-2 sm:col-span-2">
-              <Field label={tr("Hostname")} className="flex-1"><Input value={host ?? data.status.hostname} onChange={(e) => setHost(e.target.value)} /></Field>
-              <Button disabled={!host || host === data.status.hostname} loading={saveHost.isPending} onClick={() => saveHost.mutate(host!)}>{tr("Save")}</Button>
-            </div>
-            <div><div className="text-muted text-[12px]">{tr("Current gateway")}</div><div className="mono mt-2">{data.status.gateway || "—"}</div></div>
-            <div><div className="text-muted text-[12px]">{tr("Current DNS")}</div><div className="mono mt-2 truncate">{data.status.dns.join(", ") || "—"}</div></div>
-          </div>
-          <div className="mt-3 text-[12px] text-muted">{tr("Network manager detected:")}{" "}<b>{data.manager}</b></div>
-        </Card>
-
         <Card title={tr("Interfaces")}>
           <div className="space-y-4">
             {physical.map((l) => {
@@ -341,7 +348,6 @@ function InterfacesPage({ tabs }: { tabs: ReactNode }) {
         </Card>
       </div>
 
-      <div className="mt-5"><DiagnosticsCard /></div>
       {trial && <TrialModal pending={trial.p} newURLs={trial.urls} onClose={() => { setTrial(null); setCfg(null); }} />}
     </div>
   );
