@@ -1,6 +1,7 @@
 package api
 
 import (
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"net/http"
@@ -44,6 +45,11 @@ type fileLockHolder struct {
 	locks  *filelock.Manager
 	labels *filelock.LabelStore
 	dav    webdav.LockSystem
+	// davTok maps the tokens given to WebDAV clients (saved with the locks)
+	// to the tokens of dav, which are memory only: at start the saved
+	// WebDAV locks are taken again in dav under new inner tokens.
+	davMu  sync.Mutex
+	davTok map[string]string
 	// pruned: Unix time of the last clean-up of missing paths.
 	pruned atomic.Int64
 	// smb: cached smbstatus answer.
@@ -69,8 +75,76 @@ func (s *Server) fileLockH() *fileLockHolder {
 			s.store.Log("warning", "files", "", "File labels could not be read: "+err.Error())
 		}
 		h.dav = webdav.NewMemLS()
+		h.davTok = map[string]string{}
+		h.restoreDAV()
 	})
 	return h
+}
+
+// restoreDAV takes again, after a restart or an upgrade, the WebDAV locks
+// saved with the locks (with the time they had left), so a program that
+// had a file open goes on saving it with its token.
+func (h *fileLockHolder) restoreDAV() {
+	if h.locks == nil {
+		return
+	}
+	now := time.Now()
+	for _, l := range h.locks.WebDAVLocks() {
+		left := l.Expires.Sub(now)
+		if left <= 0 {
+			continue
+		}
+		inner, err := h.dav.Create(now, webdav.LockDetails{Root: l.DAV.Root, Duration: left, OwnerXML: l.DAV.OwnerXML, ZeroDepth: l.DAV.ZeroDepth})
+		if err != nil {
+			h.locks.ReleaseToken(l.Token) // overlaps another one: cannot be held
+			continue
+		}
+		h.davTok[l.Token] = inner
+	}
+}
+
+// davInner returns the memory token of a client's WebDAV token.
+func (h *fileLockHolder) davInner(token string) (string, bool) {
+	h.davMu.Lock()
+	defer h.davMu.Unlock()
+	t, ok := h.davTok[token]
+	return t, ok
+}
+
+// davUnlock frees the WebDAV side of a lock (unlocked or broken elsewhere).
+func (h *fileLockHolder) davUnlock(token string) {
+	if token == "" {
+		return
+	}
+	h.davMu.Lock()
+	inner, ok := h.davTok[token]
+	delete(h.davTok, token)
+	h.davMu.Unlock()
+	if ok {
+		_ = h.dav.Unlock(time.Now(), inner)
+	}
+}
+
+// davForget drops the tokens whose lock of the NAS is gone (expired,
+// moved away, forgotten): the memory side expires by itself.
+func (h *fileLockHolder) davForget() {
+	h.davMu.Lock()
+	defer h.davMu.Unlock()
+	for tok := range h.davTok {
+		if _, ok := h.locks.ByToken(tok); !ok {
+			delete(h.davTok, tok)
+		}
+	}
+}
+
+// newDAVToken is a lock token for a WebDAV client (RFC 4918 section 6.5:
+// a unique URI).
+func newDAVToken() string {
+	b := make([]byte, 16)
+	_, _ = rand.Read(b)
+	b[6] = b[6]&0x0f | 0x40
+	b[8] = b[8]&0x3f | 0x80
+	return fmt.Sprintf("urn:uuid:%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:])
 }
 
 func (s *Server) fileLocks() *filelock.Manager     { return s.fileLockH().locks }
@@ -94,6 +168,24 @@ func (s *Server) lockTarget(t *target, me string) {
 		t.acc.lock = &l
 		t.acc.write, t.acc.e2eWrite = false, false
 	}
+}
+
+// lockSource tells where a lock is taken: the desktop app (its device
+// token), else the file manager.
+func (s *Server) lockSource(r *http.Request) string {
+	d := deviceFrom(r.Context())
+	if d == nil {
+		return filelock.SourceWeb
+	}
+	src := filelock.SourceWeb
+	s.store.Read(func(st *store.State) {
+		if u := st.User(d.user); u != nil {
+			if dev := u.MobileDevice(d.id); dev != nil && dev.Kind == "desktop" {
+				src = filelock.SourceDesktop
+			}
+		}
+	})
+	return src
 }
 
 // lockedMsg is the reason shown for a lock (a server text).
@@ -345,6 +437,7 @@ func (s *Server) pruneFileMeta() {
 			return err == nil || !errors.Is(err, os.ErrNotExist)
 		}
 		h.locks.Prune(exists)
+		h.davForget()
 		h.labels.Prune(func(p string) bool { _, ok := shares[p]; return ok }, func(p, rel string) bool {
 			sh := shares[p]
 			if shareUnavailable(&sh) {
@@ -417,7 +510,7 @@ func (s *Server) fileLockRoutes() {
 				return nil, err
 			}
 		}
-		l, err := s.fileLocks().Acquire(filelock.Request{Path: t.abs, Owner: me, Source: filelock.SourceWeb,
+		l, err := s.fileLocks().Acquire(filelock.Request{Path: t.abs, Owner: me, Source: s.lockSource(r),
 			Duration: time.Duration(req.Hours * float64(time.Hour)), Deep: deep, Note: strings.TrimSpace(req.Note)})
 		if err != nil {
 			var le *filelock.LockedError
@@ -470,9 +563,7 @@ func (s *Server) fileLockRoutes() {
 		if err != nil {
 			return nil, &Error{Status: http.StatusConflict, Msg: err.Error()}
 		}
-		if l.Token != "" {
-			_ = s.fileLockH().dav.Unlock(time.Now(), l.Token)
-		}
+		s.fileLockH().davUnlock(l.Token)
 		if l.Owner != me {
 			s.audit(r, "files", fmt.Sprintf("Broke the lock of %s on %s", l.Owner, l.Path))
 		} else {
@@ -501,6 +592,20 @@ func (s *Server) fileLockRoutes() {
 	})
 
 	// ---- labels ----
+
+	// Files and folders found by the name of their label (global search):
+	// only what the caller may open.
+	s.user("GET /api/files/labeled", func(r *http.Request) (any, error) {
+		words := searchWords(r.URL.Query().Get("q"))
+		if len(strings.Join(words, "")) < 2 || len(r.URL.Query().Get("q")) > 200 {
+			return nil, badRequest("search for at least 2 characters")
+		}
+		limit := qInt(r, "limit", 8)
+		if limit < 1 || limit > 50 {
+			limit = 8
+		}
+		return map[string]any{"hits": s.labelledFor(r, words, limit)}, nil
+	})
 
 	// The labels of the shared folder holding path.
 	s.user("GET /api/files/labels", func(r *http.Request) (any, error) {
@@ -641,6 +746,64 @@ func (s *Server) fileLockRoutes() {
 
 // labelShare returns the shared folder of path for its labels; edit asks
 // for write access to it.
+type labelledHit struct {
+	Path    string         `json:"path"`
+	Name    string         `json:"name"`
+	Dir     bool           `json:"dir"`
+	Size    int64          `json:"size"`
+	ModTime time.Time      `json:"modTime"`
+	Label   filelock.Label `json:"label"`
+}
+
+// labelledFor lists the items whose label name holds every word, among
+// those the caller may read (the shares open to them, minus what the ACLs
+// or a nested share close), at most limit.
+func (s *Server) labelledFor(r *http.Request, words []string, limit int) []labelledHit {
+	match := func(l filelock.Label) bool {
+		name, _ := fold(l.Name)
+		for _, w := range words {
+			if !strings.Contains(name, w) {
+				return false
+			}
+		}
+		return true
+	}
+	// Candidates first (the store's lock is not held while the disk and
+	// the ACLs are read), then what the caller may see.
+	cands := s.fileLabels().Labelled(match, 2000)
+	roots := s.readableRoots(r)
+	allow := s.aclAllow(r)
+	out := []labelledHit{}
+	for _, c := range cands {
+		if len(out) >= limit || r.Context().Err() != nil {
+			break
+		}
+		abs := filepath.Join(c.Share, filepath.FromSlash(c.Rel))
+		if !under(roots, abs) || !allow(abs) {
+			continue
+		}
+		hidden := false
+		for _, part := range strings.Split(c.Rel, "/") {
+			if strings.HasPrefix(part, ".") || part == "#recycle" || part == "@eaDir" {
+				hidden = true
+			}
+		}
+		if hidden {
+			continue
+		}
+		fi, err := os.Lstat(abs)
+		if err != nil {
+			continue // gone, or its volume is not there now
+		}
+		h := labelledHit{Path: abs, Name: fi.Name(), Dir: fi.IsDir(), ModTime: fi.ModTime(), Label: c.Label}
+		if !h.Dir {
+			h.Size = fi.Size()
+		}
+		out = append(out, h)
+	}
+	return out
+}
+
 func (s *Server) labelShare(r *http.Request, p string, edit bool) (*store.Share, error) {
 	t, err := s.locate(r, p)
 	if err != nil {
@@ -671,9 +834,11 @@ func labelErr(err error) error {
 // ---- WebDAV ----
 
 // davLocks is the LockSystem of one WebDAV request: the WebDAV locks
-// (tokens, If headers) stay in a MemLS, and every lock is also a lock of
+// (If headers, overlaps) stay in a MemLS, and every lock is also a lock of
 // the NAS, so the file manager, the Sync API and other WebDAV clients see
 // it, and a lock taken elsewhere refuses this client's writes and LOCKs.
+// A client's token is the NAS lock's own (saved), mapped to the MemLS one
+// (fileLockHolder.davTok), so the lock outlives a restart of the NAS.
 type davLocks struct {
 	mem    webdav.LockSystem
 	s      *Server
@@ -710,12 +875,20 @@ func (d *davLocks) Confirm(now time.Time, name0, name1 string, conditions ...web
 	if d.blocked(name0, name1) {
 		return nil, webdav.ErrLocked
 	}
-	return d.mem.Confirm(now, name0, name1, conditions...)
+	h := d.s.fileLockH()
+	inner := make([]webdav.Condition, len(conditions))
+	for i, c := range conditions {
+		if t, ok := h.davInner(c.Token); ok {
+			c.Token = t
+		}
+		inner[i] = c
+	}
+	return d.mem.Confirm(now, name0, name1, inner...)
 }
 
 // Create: the handler also makes short-lived locks of its own around a
-// write without an If header (any method but LOCK); only LOCK makes a lock
-// of the NAS.
+// write without an If header (any method but LOCK); those stay in the
+// MemLS only. Only LOCK makes a lock of the NAS.
 func (d *davLocks) Create(now time.Time, details webdav.LockDetails) (string, error) {
 	if d.blocked(details.Root) {
 		return "", webdav.ErrLocked
@@ -735,15 +908,21 @@ func (d *davLocks) Create(now time.Time, details webdav.LockDetails) (string, er
 	if details.Duration <= 0 || details.Duration > filelock.MaxDAVDuration {
 		details.Duration = filelock.MaxDAVDuration
 	}
-	token, err := d.mem.Create(now, details)
+	inner, err := d.mem.Create(now, details)
 	if err != nil {
 		return "", err
 	}
+	token := newDAVToken()
 	if _, err := d.s.fileLocks().Acquire(filelock.Request{Path: abs, Owner: d.fs.user, Source: filelock.SourceWebDAV,
-		Duration: details.Duration, Deep: !details.ZeroDepth, Token: token}); err != nil {
-		_ = d.mem.Unlock(now, token)
+		Duration: details.Duration, Deep: !details.ZeroDepth, Token: token,
+		DAV: &filelock.DAVLock{Root: details.Root, OwnerXML: details.OwnerXML, ZeroDepth: details.ZeroDepth}}); err != nil {
+		_ = d.mem.Unlock(now, inner)
 		return "", webdav.ErrLocked
 	}
+	h := d.s.fileLockH()
+	h.davMu.Lock()
+	h.davTok[token] = inner
+	h.davMu.Unlock()
 	return token, nil
 }
 
@@ -751,7 +930,11 @@ func (d *davLocks) Refresh(now time.Time, token string, duration time.Duration) 
 	if duration <= 0 || duration > filelock.MaxDAVDuration {
 		duration = filelock.MaxDAVDuration
 	}
-	ld, err := d.mem.Refresh(now, token, duration)
+	inner, ok := d.s.fileLockH().davInner(token)
+	if !ok {
+		return webdav.LockDetails{}, webdav.ErrNoSuchLock
+	}
+	ld, err := d.mem.Refresh(now, inner, duration)
 	if err == nil {
 		d.s.fileLocks().RefreshToken(token, duration)
 	}
@@ -759,7 +942,12 @@ func (d *davLocks) Refresh(now time.Time, token string, duration time.Duration) 
 }
 
 func (d *davLocks) Unlock(now time.Time, token string) error {
-	err := d.mem.Unlock(now, token)
+	h := d.s.fileLockH()
+	if _, ok := h.davInner(token); !ok {
+		// One of the handler's own short-lived locks.
+		return d.mem.Unlock(now, token)
+	}
+	h.davUnlock(token)
 	d.s.fileLocks().ReleaseToken(token)
-	return err
+	return nil
 }

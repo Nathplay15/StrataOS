@@ -315,6 +315,59 @@ func (s *LabelStore) Find(sh, id, under string) []string {
 	return out
 }
 
+// Tagged is an item carrying a label (Labelled).
+type Tagged struct {
+	Share string
+	Rel   string
+	Label Label
+}
+
+// Labelled lists, over every shared folder, the items carrying a label
+// match accepts (one entry per item, its first such label), at most max,
+// sorted by label name then path. The caller checks who may see them.
+func (s *LabelStore) Labelled(match func(Label) bool, max int) []Tagged {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	var out []Tagged
+	shares := make([]string, 0, len(s.shares))
+	for k := range s.shares {
+		shares = append(shares, k)
+	}
+	sort.Strings(shares)
+	for _, sh := range shares {
+		v := s.shares[sh]
+		labels := map[string]Label{}
+		for _, l := range v.Labels {
+			if match(l) {
+				labels[l.ID] = l
+			}
+		}
+		if len(labels) == 0 {
+			continue
+		}
+		var mine []Tagged
+		for rel, ids := range v.Items {
+			for _, id := range ids {
+				if l, ok := labels[id]; ok {
+					mine = append(mine, Tagged{Share: sh, Rel: rel, Label: l})
+					break
+				}
+			}
+		}
+		sort.Slice(mine, func(i, j int) bool {
+			if mine[i].Label.Name != mine[j].Label.Name {
+				return strings.ToLower(mine[i].Label.Name) < strings.ToLower(mine[j].Label.Name)
+			}
+			return mine[i].Rel < mine[j].Rel
+		})
+		out = append(out, mine...)
+		if len(out) >= max {
+			return out[:max]
+		}
+	}
+	return out
+}
+
 // Move carries the labels of a renamed or moved item (and what is inside
 // it) within a shared folder, or to another one (toShare != sh: the labels
 // with the same name there, created when missing).
