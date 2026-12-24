@@ -269,7 +269,13 @@ func TestPetsGuestLink(t *testing.T) {
 			t.Fatalf("sheet shows %q: %s", never, body)
 		}
 	}
-	if w := guest("x" + token[1:]); w.Code != http.StatusGone {
+	// Change the first character to another one (replacing it with a fixed
+	// "x" gave the same token whenever it already started with "x").
+	wrong := "y"
+	if token[0] == 'y' {
+		wrong = "z"
+	}
+	if w := guest(wrong + token[1:]); w.Code != http.StatusGone {
 		t.Fatalf("wrong token: %d", w.Code)
 	}
 	// A new link replaces the old one.
