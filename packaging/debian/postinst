@@ -80,6 +80,9 @@ case "$1" in
       systemctl restart strata.service || true
       # The console screen runs the binary too (the daemon enables it).
       systemctl try-restart strata-console.service >/dev/null 2>&1 || true
+      # Cloud tiering: the new binary takes over without a gap in the
+      # protection of the placeholders (a reload, never a restart).
+      systemctl try-reload-or-restart strata-tierd.service >/dev/null 2>&1 || true
       systemctl start smbd.service nfs-server.service >/dev/null 2>&1 || true
       systemctl start wsdd2.service >/dev/null 2>&1 || systemctl start wsdd-server.service >/dev/null 2>&1 || true
       [ -e /var/lib/strata/docker-dormant ] || systemctl start docker.service >/dev/null 2>&1 || true

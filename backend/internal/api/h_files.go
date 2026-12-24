@@ -23,6 +23,7 @@ import (
 	"strataos/internal/rootio"
 	"strataos/internal/storage"
 	"strataos/internal/store"
+	"strataos/internal/tiering"
 )
 
 type fileEntry struct {
@@ -35,6 +36,9 @@ type fileEntry struct {
 	Link    bool      `json:"link"`
 	// Encrypted: an end-to-end encrypted sync folder (sync_e2e.go).
 	Encrypted bool `json:"encrypted,omitempty"`
+	// Offline: a file kept in the cloud by cloud tiering (a placeholder,
+	// brought back when opened).
+	Offline bool `json:"offline,omitempty"`
 }
 
 // access describes what the current user may do with a path.
@@ -438,6 +442,7 @@ func (s *Server) fileRoutes() {
 		}
 		out := []fileEntry{}
 		showHidden := r.URL.Query().Get("hidden") == "1"
+		tiered := s.tieringCovers(t.abs)
 		for _, e := range entries {
 			if !showHidden && strings.HasPrefix(e.Name(), ".") {
 				continue
@@ -467,6 +472,9 @@ func (s *Server) fileRoutes() {
 				if fi, err := rt.Lstat(path.Join(c.rel, e2eMarker)); err == nil && fi.Mode().IsRegular() {
 					fe.Encrypted = true
 				}
+			}
+			if tiered && !fe.Dir && info.Mode().IsRegular() {
+				fe.Offline = tiering.IsPlaceholder(c.abs)
 			}
 			out = append(out, fe)
 		}

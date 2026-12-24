@@ -52,6 +52,9 @@ type Secrets struct {
 	UPS      map[string]string            `json:"ups,omitempty"` // remotePassword, sharePassword
 	HA       map[string]string            `json:"ha,omitempty"`  // authPass, token
 	LDAPBind string                       `json:"ldapBind,omitempty"`
+	// Tiering: "key" (the encryption key of the files kept in the cloud)
+	// and "secretKey" (of the bucket).
+	Tiering  map[string]string            `json:"tiering,omitempty"`
 	Vaults   map[string]map[string]string `json:"vaults,omitempty"` // vault ID → client ID → token hash
 	Fleet    map[string]string            `json:"fleet,omitempty"`  // member ID → token
 	AutoPass string                       `json:"autoPassphrase,omitempty"`
@@ -492,6 +495,13 @@ func Build(src Source) (Config, Secrets) {
 	}
 	c.VPN = &vpn
 
+	if st.Tiering.Key != "" {
+		ti := Tiering{Target: st.Tiering.Target, Rules: slices.Clone(st.Tiering.Rules), RunHour: st.Tiering.RunHour, Paused: st.Tiering.Paused}
+		sec.Tiering = map[string]string{"key": st.Tiering.Key}
+		put(sec.Tiering, "secretKey", mask(&ti.Target.SecretKey))
+		c.Tiering = &ti
+	}
+
 	dd := st.DDNS
 	dd.LastIP, dd.LastUpdate, dd.LastResult = "", time.Time{}, ""
 	sec.DDNS = mask(&dd.Token)
@@ -874,6 +884,9 @@ func Merge(c *Config, sec *Secrets) {
 	}
 	if c.DDNS != nil {
 		unmask(&c.DDNS.Token, sec.DDNS)
+	}
+	if c.Tiering != nil {
+		unmask(&c.Tiering.Target.SecretKey, sec.Tiering["secretKey"])
 	}
 	if c.UPS != nil {
 		unmask(&c.UPS.RemotePassword, sec.UPS["remotePassword"])

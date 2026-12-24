@@ -101,6 +101,14 @@ Two-way sync and cloud sync keep folders identical, but they also propagate dele
 
 The backup can't be restored: nobody, StrataOS included, can decrypt it. Keep the password somewhere safe, outside the NAS. StrataOS also tests a restore of a few files of every backup once a month, and **Restore…** in Backup lets you check by hand.
 
+### Cloud tiering moved my files to the cloud: are they still backed up?
+
+The NAS's own backups leave the files kept in the cloud out: the copies they made before a file moved stay, but new versions are not made while it is in the cloud, so the cloud copy is its only recent copy. Pick a reliable storage, with versioning if it offers it, and keep a configuration backup with its secrets: it holds the encryption key, without which the files in the cloud cannot be read. To have everything on the NAS again, **Bring everything back** (Cloud tiering).
+
+### A file kept in the cloud says "permission denied".
+
+The cloud storage cannot be reached (network, keys, service down), or a program that reads whole folders (rsync, restic, rclone, an antivirus) tried to open it: such programs are refused rather than bringing the whole cloud back. Nothing is lost: the file opens again as soon as the cloud answers. The Cloud tiering page shows the state of the storage and the recent events.
+
 ### Do backups include my settings?
 
 Not by default. Settings → **Configuration backup** exports the settings, accounts, shared folders, tasks and apps (not your files), and can make a copy every day. Point it at a shared folder that is itself backed up.

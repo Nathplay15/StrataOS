@@ -196,6 +196,9 @@ func stateFeatures(st *store.State, use map[string]bool) {
 	if len(st.Clouds) > 0 {
 		use["cloudsync"] = true
 	}
+	if st.Tiering.Key != "" {
+		use["tiering"] = true
+	}
 }
 
 // dataArrays: an mdadm array other than the system mirror exists.

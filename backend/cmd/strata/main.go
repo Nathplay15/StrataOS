@@ -21,6 +21,7 @@ import (
 	"strataos/internal/ftsearch"
 	"strataos/internal/hdmi"
 	"strataos/internal/store"
+	"strataos/internal/tiering"
 	"strataos/web"
 )
 
@@ -65,6 +66,15 @@ func main() {
 	// (strata-portal@.service).
 	if len(os.Args) > 1 && os.Args[1] == "portal" {
 		portalRun()
+		return
+	}
+	// strata tierd: the cloud tiering service (strata-tierd.service): it
+	// protects the placeholders and moves files to and from the cloud.
+	if len(os.Args) > 1 && os.Args[1] == "tierd" {
+		if err := tiering.Main(); err != nil {
+			fmt.Fprintln(os.Stderr, "tierd:", err)
+			os.Exit(1)
+		}
 		return
 	}
 	httpAddr := flag.String("http", env("STRATA_HTTP", ":7070"), "HTTP listen address (empty to disable)")

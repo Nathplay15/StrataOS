@@ -40,7 +40,7 @@ type Section struct {
 }
 
 // Sections lists the section IDs in the order they are applied.
-var Sections = []string{"system", "settings", "groups", "users", "quotas", "volumes", "shares", "schedules", "datastores", "backups", "cloudSyncs", "stacks", "network", "firewall", "fileServices", "ransomware", "vpn", "ddns", "energy", "guard", "ups", "parental", "photos", "vaults", "fleet", "configBackup", "oidc", "sso", "twoFactor", "s3", "photoSmart", "albums", "desktop", "notes", "recipes", "budget", "warranty", "journal", "loans", "upkeep", "kitty", "emergency", "guests", "health", "parcels", "garden", "subscriptions", "chat", "news", "library", "music", "meals", "school", "familytree", "ha", "directory"}
+var Sections = []string{"system", "settings", "groups", "users", "quotas", "volumes", "shares", "schedules", "datastores", "backups", "cloudSyncs", "tiering", "stacks", "network", "firewall", "fileServices", "ransomware", "vpn", "ddns", "energy", "guard", "ups", "parental", "photos", "vaults", "fleet", "configBackup", "oidc", "sso", "twoFactor", "s3", "photoSmart", "albums", "desktop", "notes", "recipes", "budget", "warranty", "journal", "loans", "upkeep", "kitty", "emergency", "guests", "health", "parcels", "garden", "subscriptions", "chat", "news", "library", "music", "meals", "school", "familytree", "ha", "directory"}
 
 // Env is what the plan needs to know about this NAS.
 type Env struct {
@@ -507,6 +507,25 @@ func Plan(file, cur *Config, env Env) []Section {
 	}
 
 	single("ddns", file.DDNS, cur.DDNS)
+	// Cloud tiering: one item. Without the encryption key (an export
+	// without secrets) the files in the cloud could not be read: skipped.
+	// A NAS that already keeps files with another key is left as it is.
+	if t := file.Tiering; t != nil {
+		var it Item
+		switch {
+		case !env.Secrets:
+			it = skip("tiering", t.Target.Bucket, "Encryption key not in the file (export with secrets)")
+		case cur.Tiering != nil && cur.Tiering.Target.Bucket != "" && (cur.Tiering.Target.Bucket != t.Target.Bucket || cur.Tiering.Target.Prefix != t.Target.Prefix):
+			it = skip("tiering", t.Target.Bucket, "Cloud tiering already uses another bucket here")
+		default:
+			var c Tiering
+			if cur.Tiering != nil {
+				c = *cur.Tiering
+			}
+			it = diff("tiering", t.Target.Bucket, *t, c, cur.Tiering != nil, "since", "basis", "secretKey")
+		}
+		add("tiering", []Item{it})
+	}
 	single("energy", file.Energy, cur.Energy)
 	if g := file.Guard; g != nil {
 		var c Guard

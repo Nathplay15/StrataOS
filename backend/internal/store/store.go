@@ -962,6 +962,7 @@ type State struct {
 	// CloudMounts: cloud folders mounted as local folders (always a list,
 	// never omitted, so the interface always gets an array).
 	CloudMounts []CloudMount    `json:"cloudMounts"`
+	Tiering     Tiering         `json:"tiering"`
 	Files       FileServices    `json:"fileServices"`
 	Directory   Directory       `json:"directory"`
 	HA          HA              `json:"ha"`

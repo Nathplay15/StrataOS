@@ -69,6 +69,11 @@ func Remap(c *Config, m map[string]string) {
 	for i := range c.CloudSyncs {
 		mp(&c.CloudSyncs[i].LocalPath)
 	}
+	if c.Tiering != nil {
+		for i := range c.Tiering.Rules {
+			mp(&c.Tiering.Rules[i].Folder)
+		}
+	}
 	for i := range c.Photos {
 		mp(&c.Photos[i])
 	}

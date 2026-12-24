@@ -56,7 +56,7 @@ export const SIMPLE_MENU: MenuSection[] = [
   },
   {
     id: "backup", label: tr("Backup"), icon: DatabaseBackup,
-    groups: [{ id: "backup", label: tr("Backup"), paths: ["/backup", "/migration", "/cloudsync", "/cloudmounts"] }],
+    groups: [{ id: "backup", label: tr("Backup"), paths: ["/backup", "/migration", "/cloudsync", "/cloudmounts", "/tiering"] }],
   },
   {
     id: "apps", label: tr("Applications"), icon: AppWindow,

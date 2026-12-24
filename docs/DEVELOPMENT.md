@@ -256,6 +256,81 @@ Unit tests: `go test ./internal/network ./internal/api` (bridge plan, prefs and 
 
 Tests: `go test ./internal/netguard ./internal/api -run 'Assistant|ChatGPT|ProviderMessage|MCP|Token|IsAdmin|Internal|Confirmations'`; `vm/e2e.d/99f-fixes-0156.sh` (a fake endpoint on the NAS).
 
+## Cloud tiering (0.21)
+
+`backend/internal/tiering`, daemon `strata tierd` (`strata-tierd.service`).
+Files of a folder unused for N days move to an S3-compatible bucket and
+leave a placeholder; opening the placeholder brings the file back.
+
+**Design: stub + recall with fanotify permission events.** A FUSE layer or
+an rclone VFS mount over the folder was rejected: every read and write of
+the folder would go through user space (slow for the files that stay), the
+folder would vanish (or hang) when the mount process dies, and ACLs,
+xattrs, Samba VFS modules (recycle bin, shadow copies), inotify and
+snapshots of the real volume would stop working the same way. Here the
+folder stays a plain directory of the volume and only placeholders are
+special:
+
+- A placeholder is the same inode, emptied (`truncate(0)` then
+  `truncate(size)`: sparse, same size), with its mtime/atime restored and
+  the xattr `trusted.strata.tier` = JSON Meta: state (`pending` while
+  uploading, `stub`, `recalling`), object key, size, mtime, atime, sha256,
+  rule, st_blocks of the stub. Owner, mode, ACLs and other xattrs are
+  untouched; hard-linked files are skipped.
+- `strata tierd` holds one fanotify group (`FAN_CLASS_CONTENT`,
+  unlimited queue and marks) with an inode mark `FAN_OPEN_PERM |
+  FAN_OPEN_EXEC_PERM` on each placeholder only (Debian:
+  `CONFIG_FANOTIFY_ACCESS_PERMISSIONS=y`). An open of a placeholder waits
+  in the kernel while the daemon downloads, decrypts, checks the sha256
+  and writes the content through the event's fd (FMODE_NONOTIFY), then
+  removes the mark and allows the open. Any failure (unreachable, wrong
+  key, corrupt object) puts the stub back and answers EPERM: a program
+  never reads zeros. Opens by known bulk readers (`/proc/<pid>/comm`:
+  rsync, restic, rclone, borg, kopia, duplicity, clamd, clamscan) are
+  refused without a recall.
+- Offload: read and encrypt to the bucket, compare stat (size, mtime,
+  ctime) before/after and the bytes read, then take a write lease
+  (`F_SETLEASE F_WRLCK`, granted only with no other open fd), add the
+  mark, check the lease is still held, and only then empty the file. A
+  file open or changed during the upload stays (the object is deleted).
+  Offload and recall of one inode share a mutex.
+- The daemon starts before smbd/nfs-server (`Type=notify`, ready once
+  every placeholder of the index is marked). SIGHUP (`systemctl reload`,
+  done by postinst) re-execs the new binary and passes the fanotify fd
+  (`STRATA_TIERD_FD`), so placeholders stay guarded during upgrades;
+  SIGTERM denies the queued opens. While the daemon is stopped,
+  placeholders read as zeros (documented); a placeholder written meanwhile
+  is detected at start (size, or mtime with more blocks than the stub) and
+  the cloud copy is brought back beside it as `name (cloud copy).ext`.
+- Object format: `STRTIER1`, 32-byte salt; key = HKDF-SHA256(master,
+  salt, "strata-tier v1"); AES-256-GCM STREAM of 64 KiB chunks (nonce =
+  11-byte counter + last-chunk flag), chunk 0 = encrypted JSON header
+  (path, folder, size, mtime, mode, uid, gid). Object names are random:
+  `<prefix>/<rule>/<32 hex>`. The 32-byte master key is in
+  `store.Tiering.Key` and in the encrypted secrets of the configuration
+  backup; the bucket holds what is needed to rebuild the files with it.
+- S3 client: own SigV4 (no SDK), Content-MD5 and signed payload sha256 on
+  every body, multipart (16 MiB parts, aborted on error), path-style
+  except `*.amazonaws.com`. Credentials come from a cloud sync task (s3,
+  b2) or cloud folder (s3), or are typed in.
+- Index: SQLite `/var/lib/strata/tiering/index.db` (stubs with their file
+  handle, so a renamed placeholder is found again; objects waiting for
+  deletion: 30 days after a recall or a delete, since snapshots can hold
+  the placeholder; events; runs). The daemon reads its configuration from
+  `tierd.json` (0600, written by the API) and answers the API on
+  `/run/strata/tierd.sock` (root, HTTP/JSON: status, events, reload,
+  check, pass, recall, stop).
+- "Not opened": ZFS volumes are created with atime=off and others mounted
+  noatime. Adding a rule on ZFS sets `atime=on relatime=on` on the dataset
+  and `Since`; a volume that records access times counts them; otherwise
+  the mtime counts (`basis` changed).
+- Backups: rsync gets a merge filter (`H` hides each placeholder from the
+  sender, `P` protects the earlier copy on the receiver, even with
+  `--delete-excluded`), restic an `--exclude-file`; both from the index
+  (read-only) through `tiering.PlaceholdersUnder`.
+- Nightly pass at `RunHour`, reachability check every 30 min; the API
+  notifies the administrators of failed recalls and conflicts.
+
 ## Files of users written by the daemon (0.15.2)
 
 Any file the daemon reads or writes in a shared folder goes through the share's `os.Root` (`target.open()`), never a path: `internal/rootio` reads regular files with a size cap (`ReadFile`, `OpenRegular`) and writes through a new `O_EXCL` temporary file renamed in the root, with mode and owner set through the handle (`WriteFrom`, `WriteFile`, `OwnerOf`). Used by the file-version restore, subtitle sidecars, transcriptions, the photo editor and the moviehash; `uploadKeep` (automatic uploads, `?keep=1`) links a temporary file under a free name and never replaces. Each such path has a unit test that plants a symlink; `vm/e2e.d/99c-fixes-0152.sh` repeats it on a VM.

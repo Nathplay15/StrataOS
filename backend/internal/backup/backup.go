@@ -410,6 +410,13 @@ func runRsync(ctx context.Context, t *store.BackupTask, p Progress) (string, err
 			args = append(args, "-e", sshCommand(t), "--rsync-path=mkdir -p "+shellQuote(t.DestPath)+" && rsync")
 			dest = fmt.Sprintf("%s@%s:%s/", t.User, t.Host, strings.TrimRight(t.DestPath, "/")+"/"+name)
 		}
+		// Files kept in the cloud (cloud tiering) are never read: the copy
+		// made before they moved stays on the destination.
+		if f, n := tieringRsyncFilter(src); f != "" {
+			defer os.Remove(f)
+			args = append(args, "--filter=. "+f)
+			p.Log("%d file(s) kept in the cloud (cloud tiering) are left out; their earlier copy stays on the destination", n)
+		}
 		args = append(args, "--", strings.TrimRight(src, "/")+"/", dest)
 		// Dry-run preflight: refuse before deleting anything when the
 		// mirror would delete more than the safety limit (see guard.go).
@@ -657,6 +664,12 @@ func resticFolders(ctx context.Context, t *store.BackupTask, p Progress) (string
 		"--exclude", ".strata-diskmount-*", "--exclude", ".strata-imgrestore-*"}
 	for _, e := range t.Excludes {
 		args = append(args, "--exclude", e)
+	}
+	// Files kept in the cloud (cloud tiering) are never read.
+	if f, n := tieringResticExcludes(t.Sources); f != "" {
+		defer os.Remove(f)
+		args = append(args, "--exclude-file", f)
+		p.Log("%d file(s) kept in the cloud (cloud tiering) are left out of this backup; earlier versions keep them", n)
 	}
 	args = append(args, "--")
 	args = append(args, t.Sources...)

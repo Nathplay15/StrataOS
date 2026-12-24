@@ -1,0 +1,32 @@
+[Unit]
+Description=StrataOS cloud tiering (files kept in the cloud, brought back when opened)
+Documentation=https://github.com/Nathplay15/StrataOS
+# The placeholders of the files kept in the cloud are protected before
+# Samba and NFS serve them, and after them at shutdown.
+After=local-fs.target zfs-mount.service
+Before=smbd.service nfs-server.service
+ConditionPathExists=/var/lib/strata/tiering/tierd.json
+
+[Service]
+# Ready once every placeholder is protected.
+Type=notify
+NotifyAccess=main
+ExecStart=/usr/bin/strata tierd
+# An update re-executes the new binary and keeps the protection (the
+# fanotify group stays open across the exec): never a restart.
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=always
+RestartSec=2
+# A stop cancels the recalls in progress (their opens are refused); a
+# reload lets them finish.
+TimeoutStopSec=2min
+User=root
+# fanotify permission marks, extended attributes of the system class,
+# leases and file handles need root; no filesystem sandbox: it reads and
+# writes the shared folders in place.
+LockPersonality=yes
+ProtectClock=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

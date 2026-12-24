@@ -499,6 +499,8 @@ export interface FileEntry {
   link: boolean;
   /** An end-to-end encrypted sync folder (contents readable only by the desktop app). */
   encrypted?: boolean;
+  /** Kept in the cloud by cloud tiering: brought back when opened. */
+  offline?: boolean;
 }
 
 export interface Service {
