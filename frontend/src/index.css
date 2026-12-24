@@ -2,23 +2,46 @@
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
-/* Design tokens: every color used by the UI comes from here. */
+/* Design tokens: every color used by the UI comes from here.
+   The defaults below are the standard look (light-first, airy): the desktop
+   mode and the "standard" style of the phone layout ([data-style="nas"]).
+   The glass and modern styles further down override what they change.
+   Look variables (radius, fields, secondary buttons) let a style change a
+   component without touching its markup; components/ui.tsx uses them. */
 :root {
-  --bg: #f4f6fb;
-  --bg-soft: #eceff6;
+  --bg: #f3f5f9;
+  --bg-soft: #eaedf3;
   --panel: #ffffff;
-  --panel-2: #f7f8fc;
-  --border: #e2e6ef;
+  --panel-2: #f5f7fa;
+  /* Filled fields and grey buttons (borderless). */
+  --field: #eaedf2;
+  --field-hover: #e1e5ec;
+  --border: #e6e9ef;
   --text: #0f172a;
-  --muted: #64748b;
-  --accent: #4f6bff;
-  --accent-2: #22b8f0;
-  --accent-soft: rgba(79, 107, 255, 0.12);
-  --ok: #16a34a;
-  --warn: #d97706;
-  --danger: #dc2626;
-  --shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 8px 24px rgba(15, 23, 42, 0.06);
-  /* Desktop mode chrome over the wallpaper: taskbar, widgets, window frames. */
+  --muted: #5b6577;
+  --accent: #3d5af1;
+  --accent-2: #1fa8e6;
+  --accent-soft: rgba(61, 90, 241, 0.1);
+  /* Fill of primary buttons (white text on it stays readable). */
+  --accent-fill: var(--accent);
+  --ok: #15803d;
+  --warn: #b45309;
+  --danger: #c81e1e;
+  --danger-fill: var(--danger);
+  --shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 6px 24px -8px rgba(16, 24, 40, 0.1);
+  /* Menus, dialogs, popovers and toasts. */
+  --shadow-raised: 0 2px 6px rgba(16, 24, 40, 0.06), 0 24px 56px -12px rgba(16, 24, 40, 0.28);
+  --radius-card: 12px;
+  --radius-ctl: 8px;
+  --radius-input: 8px;
+  --input-bg: var(--field);
+  --input-line: transparent;
+  --btn2-bg: var(--field);
+  --btn2-bg-hover: var(--field-hover);
+  --btn2-line: transparent;
+  --btn2-line-hover: transparent;
+  --table-head: var(--panel-2);
+  /* Desktop-mode colors (always translucent, over the wallpaper). */
   --dk-bar: rgba(255, 255, 255, 0.72);
   --dk-glass: rgba(255, 255, 255, 0.7);
   --dk-glass-hover: rgba(255, 255, 255, 0.85);
@@ -39,16 +62,21 @@
   --bg-soft: #0f1424;
   --panel: #121829;
   --panel-2: #161d31;
+  --field: #1a2136;
+  --field-hover: #212a42;
   --border: #232b42;
   --text: #e6e9f2;
-  --muted: #8a93ab;
+  --muted: #8f98ae;
   --accent: #6b83ff;
   --accent-2: #38c6f4;
   --accent-soft: rgba(107, 131, 255, 0.16);
+  --accent-fill: color-mix(in srgb, var(--accent) 80%, #000);
   --ok: #22c55e;
   --warn: #f59e0b;
   --danger: #f05252;
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 10px 30px rgba(0, 0, 0, 0.25);
+  --danger-fill: color-mix(in srgb, var(--danger) 80%, #000);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 10px 30px -8px rgba(0, 0, 0, 0.35);
+  --shadow-raised: 0 2px 6px rgba(0, 0, 0, 0.35), 0 24px 60px -12px rgba(0, 0, 0, 0.6);
   --dk-bar: rgba(0, 0, 0, 0.35);
   --dk-glass: rgba(0, 0, 0, 0.3);
   --dk-glass-hover: rgba(0, 0, 0, 0.4);
@@ -75,6 +103,10 @@
   --color-accent: var(--accent);
   --color-accent-2: var(--accent-2);
   --color-accent-soft: var(--accent-soft);
+  --color-accent-fill: var(--accent-fill);
+  --color-field: var(--field);
+  --color-field-hover: var(--field-hover);
+  --color-danger-fill: var(--danger-fill);
   --color-ok: var(--ok);
   --color-warn: var(--warn);
   --color-danger: var(--danger);
@@ -88,7 +120,8 @@
   --color-dk-active: var(--dk-active);
   --color-dk-rx: var(--dk-rx);
   --color-dk-tx: var(--dk-tx);
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* The system's own interface font (no web font to download). */
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", Ubuntu, Cantarell, "Helvetica Neue", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
@@ -119,15 +152,19 @@ body {
   .card {
     background: var(--panel);
     border: 1px solid var(--border);
-    border-radius: 14px;
+    border-radius: var(--radius-card);
     box-shadow: var(--shadow);
+  }
+  .card-raised,
+  .card.absolute {
+    box-shadow: var(--shadow-raised);
   }
 
   .input {
     width: 100%;
-    background: var(--panel-2);
-    border: 1px solid var(--border);
-    border-radius: 9px;
+    background: var(--input-bg);
+    border: 1px solid var(--input-line);
+    border-radius: var(--radius-input);
     padding: 8px 11px;
     color: var(--text);
     outline: none;
@@ -151,6 +188,7 @@ body {
     font-size: 12px;
     color: var(--muted);
     padding: 10px 14px;
+    background: var(--table-head);
     border-bottom: 1px solid var(--border);
     white-space: nowrap;
   }
@@ -201,15 +239,44 @@ body {
 }
 
 /* ---------- Styles of the phone layout and of the desktop app ----------
-   lib/uistyle.ts sets data-style on <html>: "glass" (translucent, blurred
-   panels over a soft gradient) or "modern" (opaque). data-transparency=
+   lib/uistyle.ts sets data-style on <html>: "nas" (standard, the default
+   for new browsers: the tokens of :root, opaque), "glass" (translucent,
+   blurred panels over a soft gradient) or "modern" (opaque). data-transparency=
    "reduced" (the user's switch, the system's setting, or no backdrop-filter)
    makes the glass opaque. The desktop mode of the web interface has neither
-   attribute and keeps its own look. Text always sits on a tinted panel
+   attribute: it uses the standard tokens of :root. Text always sits on a tinted panel
    (≥ 60 % opaque), never directly on the blur. */
 :root[data-style] {
   --radius-card: 20px;
   --ease-fluid: cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* Glass and modern keep their outlined fields and buttons. */
+  --radius-ctl: 9px;
+  --radius-input: 12px;
+  --input-bg: var(--panel-2);
+  --input-line: var(--border);
+  --btn2-bg: var(--panel-2);
+  --btn2-bg-hover: var(--panel-2);
+  --btn2-line: var(--border);
+  --btn2-line-hover: color-mix(in srgb, var(--accent) 50%, transparent);
+  --table-head: transparent;
+}
+/* Standard: the default look (tokens of :root), opaque, for the phone
+   layout and the simple interface. */
+:root[data-style="nas"] {
+  --radius-card: 12px;
+  --radius-ctl: 8px;
+  --radius-input: 8px;
+  --input-bg: var(--field);
+  --input-line: transparent;
+  --btn2-bg: var(--field);
+  --btn2-bg-hover: var(--field-hover);
+  --btn2-line: transparent;
+  --btn2-line-hover: transparent;
+  --table-head: var(--panel-2);
+  --glass-edge: var(--border);
+  --glass-hi: transparent;
+  --glass-bar: var(--panel);
+  --backdrop: var(--bg);
 }
 :root[data-style="glass"] {
   --bg: #e8edfc;
@@ -324,16 +391,13 @@ body {
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
 }
-:root[data-style] .input {
-  border-radius: 12px;
-}
 
 /* Top bar, side menu and the phone's tab bar. */
 :root[data-style] .shell-bar {
   background: var(--glass-bar);
   border-color: var(--glass-edge);
 }
-:root[data-style="modern"] .shell-bar {
+:root:is([data-style="modern"], [data-style="nas"]) .shell-bar {
   border-color: var(--border);
 }
 .shell-tabbar {
@@ -397,15 +461,15 @@ body {
 :root[data-style="glass"] .shell-tab-icon {
   height: 26px;
 }
-/* Modern: an opaque bar, the current tab's icon in a tinted pill. */
-:root[data-style="modern"] .shell-tabbar {
+/* Modern and standard: an opaque bar, the current tab's icon in a tinted pill. */
+:root:is([data-style="modern"], [data-style="nas"]) .shell-tabbar {
   border-top-color: var(--border);
   box-shadow: 0 -4px 16px -8px rgba(16, 24, 40, 0.12);
 }
-:root[data-style="modern"] .shell-tab[aria-current="page"] {
+:root:is([data-style="modern"], [data-style="nas"]) .shell-tab[aria-current="page"] {
   font-weight: 600;
 }
-:root[data-style="modern"] .shell-tab[aria-current="page"] .shell-tab-icon {
+:root:is([data-style="modern"], [data-style="nas"]) .shell-tab[aria-current="page"] .shell-tab-icon {
   background: var(--accent-soft);
 }
 /* Lists: the add bar stays just above the phone's tab bar (in reach of the thumb). */
@@ -453,6 +517,73 @@ body {
   :root[data-style] .shell-tab:active .shell-tab-icon {
     transform: scale(0.9);
   }
+}
+
+/* ---------- Standard look: components ----------
+   The desktop mode (no data-style) and the standard style share these:
+   underlined tabs, borderless status pills, bold dialog titles. Glass and
+   modern keep their own (segmented tabs, outlined pills). */
+:is(:root:not([data-style]), :root[data-style="nas"]) .tabs {
+  gap: 22px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+:is(:root:not([data-style]), :root[data-style="nas"]) .tabs .seg-item {
+  margin-bottom: -1px;
+  padding: 9px 1px;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+  box-shadow: none;
+}
+:is(:root:not([data-style]), :root[data-style="nas"]) .tabs .seg-item:hover {
+  color: var(--text);
+}
+:is(:root:not([data-style]), :root[data-style="nas"]) .tabs .seg-item[aria-pressed="true"] {
+  border-bottom-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+:is(:root:not([data-style]), :root[data-style="nas"]) .badge {
+  border-color: transparent;
+}
+/* Side menus: the current page in accent text on a light pill. */
+:is(:root:not([data-style]), :root[data-style="nas"]) .side-item[aria-current="page"] {
+  font-weight: 600;
+}
+.side-nav-group {
+  letter-spacing: 0.04em;
+}
+/* Menu items (MenuItem in components/ui.tsx); destructive ones in red. */
+.menu-item {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
+  border-radius: 6px;
+  text-align: left;
+  font-size: 13px;
+  color: var(--text);
+}
+.menu-item:hover:not(:disabled),
+.menu-item:focus-visible {
+  background: var(--field);
+  outline: none;
+}
+.menu-item:disabled {
+  opacity: 0.5;
+}
+.menu-item[data-danger] {
+  color: var(--danger);
+}
+.menu-item[data-danger]:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
 }
 
 /* ---------- Glass, in depth: background, layers, controls ---------- */

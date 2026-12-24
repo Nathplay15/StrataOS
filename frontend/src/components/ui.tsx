@@ -55,15 +55,16 @@ type Variant = "primary" | "secondary" | "ghost" | "danger";
 
 export function Button({ variant = "secondary", size = "md", loading, icon, className, children, disabled, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: "sm" | "md"; loading?: boolean; icon?: ReactNode }) {
   const styles: Record<Variant, string> = {
-    primary: "bg-accent text-white hover:brightness-110 shadow-sm",
-    secondary: "bg-panel-2 border border-line hover:border-accent/50 text-fg",
-    ghost: "hover:bg-panel-2 text-fg",
-    danger: "bg-danger text-white hover:brightness-110",
+    primary: "bg-accent-fill border border-transparent text-white hover:brightness-110 shadow-sm",
+    // Grey filled (standard look) or outlined (glass, modern): look variables of index.css.
+    secondary: "bg-[var(--btn2-bg)] border border-[var(--btn2-line)] hover:bg-[var(--btn2-bg-hover)] hover:border-[var(--btn2-line-hover)] text-fg",
+    ghost: "border border-transparent hover:bg-field text-fg",
+    danger: "bg-danger-fill border border-transparent text-white hover:brightness-110",
   };
   return (
     <button
       className={cx(
-        "btn inline-flex items-center justify-center gap-2 rounded-[9px] font-medium transition disabled:opacity-50 disabled:pointer-events-none whitespace-nowrap",
+        "btn inline-flex items-center justify-center gap-2 rounded-[var(--radius-ctl)] font-medium transition disabled:opacity-50 disabled:pointer-events-none whitespace-nowrap",
         `btn-${variant}`,
         size === "sm" ? "px-2.5 py-1.5 text-[12.5px]" : "px-3.5 py-2 text-[13.5px]",
         styles[variant],
@@ -80,7 +81,7 @@ export function Button({ variant = "secondary", size = "md", loading, icon, clas
 
 export function IconButton({ title, className, children, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { title: string }) {
   return (
-    <button title={title} aria-label={title} className={cx("inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted hover:bg-panel-2 hover:text-fg transition disabled:opacity-40", className)} {...rest}>
+    <button title={title} aria-label={title} className={cx("inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius-ctl)] text-muted hover:bg-field hover:text-fg transition disabled:opacity-40", className)} {...rest}>
       {children}
     </button>
   );
@@ -154,7 +155,7 @@ export function Badge({ tone = "neutral", children, dot, title }: { tone?: "neut
     accent: "bg-accent-soft text-accent border-accent/20",
   };
   return (
-    <span title={title} className={cx("inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11.5px] font-medium whitespace-nowrap", tones[tone])}>
+    <span title={title} className={cx("badge inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11.5px] font-medium whitespace-nowrap", tones[tone])}>
       {dot && <span className="h-1.5 w-1.5 rounded-full bg-current" />}
       {children}
     </span>
@@ -252,7 +253,7 @@ export function Notice({ tone = "info", children }: { tone?: "info" | "warn"; ch
 
 export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { id: T; label: ReactNode }[]; value: T; onChange: (v: T) => void }) {
   return (
-    <div className="seg mb-5 flex gap-1 overflow-x-auto rounded-xl border border-line bg-panel p-1">
+    <div className="seg tabs mb-5 flex gap-1 overflow-x-auto rounded-xl border border-line bg-panel p-1">
       {tabs.map((t) => (
         <button key={t.id} onClick={() => onChange(t.id)} aria-pressed={value === t.id} className={cx("seg-item rounded-lg px-3.5 py-1.5 text-[13px] font-medium whitespace-nowrap transition", value === t.id ? "bg-accent text-white shadow-sm" : "text-muted hover:text-fg hover:bg-panel-2")}>
           {t.label}
@@ -377,6 +378,7 @@ export function Checkbox({ checked, onChange, label, disabled }: { checked: bool
 /* ---------- Modal ---------- */
 
 export function Modal({ open, onClose, title, children, footer, wide }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; footer?: ReactNode; wide?: boolean | "xl" }) {
+  const titleId = useId();
   useEffect(() => {
     if (!open) return;
     const h = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -385,20 +387,32 @@ export function Modal({ open, onClose, title, children, footer, wide }: { open: 
   }, [open, onClose]);
   if (!open) return null;
   // Portal to <body>: inside a desktop window the dialog must cover every window and the taskbar.
+  // Bold title on the left, × on the right, actions at the bottom right (Cancel, then the main one).
   return createPortal(
-    <div className="fixed inset-0 z-[9500] flex items-start justify-center overflow-y-auto bg-black/50 p-4 backdrop-blur-sm sm:items-center" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={cx("card card-raised my-8 flex max-h-[90vh] w-full flex-col", wide === "xl" ? "max-w-5xl" : wide ? "max-w-3xl" : "max-w-lg")}>
-        <header className="flex items-center justify-between border-b border-line px-5 py-3.5">
-          <h3 className="font-semibold">{title}</h3>
-          <IconButton title={tr("Close")} onClick={onClose}>
+    <div className="fixed inset-0 z-[9500] flex items-start justify-center overflow-y-auto bg-black/45 p-4 backdrop-blur-[2px] sm:items-center" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div role="dialog" aria-modal="true" aria-labelledby={titleId} className={cx("modal card card-raised my-8 flex max-h-[90vh] w-full flex-col", wide === "xl" ? "max-w-5xl" : wide ? "max-w-3xl" : "max-w-lg")}>
+        <header className="flex items-center justify-between gap-3 px-6 pb-1 pt-4">
+          <h3 id={titleId} className="text-[15.5px] font-semibold tracking-tight">{title}</h3>
+          <IconButton title={tr("Close")} onClick={onClose} className="-mr-2">
             <X size={17} />
           </IconButton>
         </header>
-        <div className="overflow-y-auto p-5">{children}</div>
-        {footer && <footer className="flex justify-end gap-2 border-t border-line px-5 py-3.5">{footer}</footer>}
+        <div className="overflow-y-auto px-6 py-4">{children}</div>
+        {footer && <footer className="flex flex-wrap justify-end gap-2 px-6 pb-5 pt-2">{footer}</footer>}
       </div>
     </div>,
     document.body,
+  );
+}
+
+/** An item of a menu (Popover role="menu"): icon and label; danger in red,
+ *  for destructive actions (delete, erase…). */
+export function MenuItem({ icon, children, danger, className, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { icon?: ReactNode; danger?: boolean }) {
+  return (
+    <button type="button" role="menuitem" data-danger={danger || undefined} className={cx("menu-item", className)} {...rest}>
+      {icon}
+      <span className="min-w-0 flex-1 truncate">{children}</span>
+    </button>
   );
 }
 
@@ -441,9 +455,9 @@ export function UIProvider({ children }: { children: ReactNode }) {
   return (
     <Ctx.Provider value={{ toast, confirm }}>
       {children}
-      <div className="fixed bottom-4 right-4 z-[9600] flex w-[360px] max-w-[calc(100vw-2rem)] flex-col gap-2">
+      <div className="fixed bottom-4 right-4 z-[9600] flex w-[360px] max-w-[calc(100vw-2rem)] flex-col gap-2" role="status" aria-live="polite">
         {toasts.map((t) => (
-          <div key={t.id} className="card card-raised flex items-start gap-2.5 px-4 py-3 text-[13px] animate-[fadeIn_.2s]">
+          <div key={t.id} data-tone={t.tone} className="toast card card-raised flex items-start gap-2.5 px-4 py-3 text-[13px] animate-[fadeIn_.2s]">
             {t.tone === "ok" ? <CheckCircle2 size={17} className="mt-0.5 shrink-0 text-ok" /> : t.tone === "error" ? <XCircle size={17} className="mt-0.5 shrink-0 text-danger" /> : <Info size={17} className="mt-0.5 shrink-0 text-accent" />}
             <div className="min-w-0 flex-1">
               <span className="break-words">{t.text}</span>
