@@ -1,5 +1,5 @@
 import { createPortal } from "react-dom";
-import { useContext, useEffect, useRef, useState, type DragEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type DragEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArchiveRestore, ArrowLeft, ArrowRight, ArrowUp, BarChart3, Camera, Check, ChevronRight, ClipboardPaste, Cloud, Copy, Download, Eye, EyeOff, File, FileArchive, FileAudio,
@@ -376,7 +376,7 @@ export default function Files() {
   const editing = active !== null;
   const row = "flex flex-wrap items-center gap-1.5";
   return (
-    <div className={cx(editing && "flex flex-col", editing && (inWindow ? "h-full" : "h-[calc(100vh-7rem)]"))}>
+    <div className={cx(editing && "flex flex-col", inWindow ? "h-full" : editing && "h-[calc(100vh-7rem)]")}>
     {tabs.length > 0 && (
       <div className={cx("flex min-h-0 flex-col", editing && "flex-1 max-md:fixed max-md:inset-0 max-md:z-[60] max-md:bg-bg max-md:p-1", !editing && "mb-3")}>
         <Workspace tabs={tabs} active={active} dirty={dirty} office={office.data}
@@ -552,7 +552,7 @@ export default function Files() {
                 <thead>
                   <tr>
                     <th className="w-10"><Checkbox checked={allSel} onChange={(v) => setSel(v ? entries.map((e) => e.path) : [])} /></th>
-                    <th>{tr("Name")}</th><th>{tr("Size")}</th><th className="hidden sm:table-cell">{tr("Modified")}</th><th className="hidden lg:table-cell">{tr("Permissions")}</th><th />
+                    <th>{tr("Name")}</th><th>{tr("Size")}</th><th className="hidden sm:table-cell">{tr("Modified")}</th><th className="hidden 2xl:table-cell">{tr("Permissions")}</th><th />
                   </tr>
                 </thead>
                 <tbody>
@@ -576,13 +576,13 @@ export default function Files() {
                         )}
                       </td>
                       <td className="text-muted whitespace-nowrap">{e.dir ? "—" : bytes(e.size)}</td>
-                      <td className="hidden text-muted text-[12.5px] sm:table-cell">{e.modTime ? dateTime(e.modTime) : ""}</td>
-                      <td className="hidden text-muted lg:table-cell" title={e.mode}>{modeWords(e.mode)}</td>
+                      <td className="hidden whitespace-nowrap text-muted text-[12.5px] sm:table-cell">{e.modTime ? dateTime(e.modTime) : ""}</td>
+                      <td className="hidden text-muted 2xl:table-cell" title={e.mode}>{modeWords(e.mode)}</td>
                       <td className="text-right whitespace-nowrap">
                         {!e.dir && !data?.encrypted && <OpenWith entry={e} office={office.data} onOpen={openTab} />}
                         {!atShares && <Button size="sm" variant="ghost" icon={<Download size={14} />} onClick={() => download(e.path)} title={tr("Download")} />}
                         {!e.dir && !data?.encrypted && <CastButton path={e.path} name={e.name} />}
-                        <Button size="sm" variant="ghost" icon={<MoreHorizontal size={14} />} title={tr("More")} aria-label={tr("More")} onClick={(ev) => { const r = (ev.currentTarget as HTMLElement).getBoundingClientRect(); if (!sel.includes(e.path)) setSel([e.path]); setMenu({ x: r.right - 220, y: r.bottom + 4, e }); }} />
+                        <Button size="sm" variant="ghost" icon={<MoreHorizontal size={14} />} title={tr("More")} aria-label={tr("More")} onClick={(ev) => { const r = (ev.currentTarget as HTMLElement).getBoundingClientRect(); if (!sel.includes(e.path)) setSel([e.path]); setMenu({ x: r.right - 224, y: r.bottom + 4, e }); }} />
                       </td>
                     </tr>
                   ))}
@@ -601,13 +601,7 @@ export default function Files() {
       {versions && <VersionsModal path={versions.path} name={versions.name} onClose={() => setVersions(null)} />}
       {snapshots && <SnapshotsBrowser path={snapshots.path} name={snapshots.name} admin={admin} onClose={() => setSnapshots(null)} />}
       {restoreAt && <RestoreWizard initialPath={restoreAt} onClose={() => setRestoreAt(null)} />}
-      {menu && createPortal(
-        <div className="fixed inset-0 z-[1000]" onClick={() => setMenu(null)} onContextMenu={(ev) => { ev.preventDefault(); setMenu(null); }}>
-          <div role="menu" className="card card-raised absolute max-h-[calc(100vh-1rem)] min-w-56 overflow-y-auto p-1" style={{ left: Math.max(8, Math.min(menu.x, window.innerWidth - 240)), top: Math.max(8, Math.min(menu.y, window.innerHeight - (menu.e ? 460 : 180))) }} onClick={(ev) => ev.stopPropagation()}>
-            {menu.e ? itemMenu(menu.e, () => setMenu(null)) : blankMenu(() => setMenu(null))}
-          </div>
-        </div>, document.body,
-      )}
+      {menu && <ContextMenu x={menu.x} y={menu.y} onClose={() => setMenu(null)}>{menu.e ? itemMenu(menu.e, () => setMenu(null)) : blankMenu(() => setMenu(null))}</ContextMenu>}
       {lockFor && <LockModal path={lockFor.path} name={lockFor.name} admin={admin} onClose={() => setLockFor(null)} />}
       {labelsFor && labelShare && <LabelsModal folder={path} labels={labelList} canEdit={!!listing.data?.canLabel}
         items={labelsFor.map((p) => entries.find((e) => e.path === p) ?? { path: p })} onClose={() => setLabelsFor(null)} />}
@@ -642,12 +636,34 @@ export default function Files() {
   );
 }
 
-/** A toolbar button: icon and label on wide screens, icon alone on narrow ones. */
+/** A right-click menu at the pointer, kept inside the screen once its size is known. */
+function ContextMenu({ x, y, onClose, children }: { x: number; y: number; onClose: () => void; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
+  useLayoutEffect(() => {
+    const r = box.current?.getBoundingClientRect();
+    if (!r) return;
+    setPos({ left: Math.max(8, Math.min(x, window.innerWidth - r.width - 8)), top: Math.max(8, Math.min(y, window.innerHeight - r.height - 8)) });
+  }, [x, y]);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [onClose]);
+  return createPortal(
+    <div className="fixed inset-0 z-[1000]" onClick={onClose} onContextMenu={(ev) => { ev.preventDefault(); onClose(); }}>
+      <div ref={box} role="menu" className="card card-raised absolute max-h-[calc(100vh-1rem)] min-w-56 overflow-y-auto p-1" style={pos ?? { left: x, top: y, visibility: "hidden" }} onClick={(ev) => ev.stopPropagation()}>
+        {children}
+      </div>
+    </div>, document.body,
+  );
+}
+
+/** A small toolbar button: the icon, its name as a tooltip. */
 function ToolButton({ label, icon, disabled, loading, onClick }: { label: string; icon: ReactNode; disabled?: boolean; loading?: boolean; onClick: () => void }) {
   return (
     <Button size="sm" icon={icon} disabled={disabled} loading={loading} onClick={onClick} title={label} aria-label={label}>
-      <span className="hidden xl:inline">{label}</span>
-    </Button>
+          </Button>
   );
 }
 

@@ -59,7 +59,7 @@ export function RecycleBinView({ share, actions }: { share: string; actions?: (e
               <thead>
                 <tr>
                   <th className="w-10"><Checkbox checked={items.length > 0 && sel.length === items.length} onChange={(v) => setSel(v ? items.map((i) => i.path) : [])} /></th>
-                  <th>{tr("Name")}</th><th className="hidden sm:table-cell">{tr("Original location")}</th><th className="hidden sm:table-cell">{tr("Size")}</th><th>{tr("Deleted on")}</th><th />
+                  <th>{tr("Name")}</th><th className="hidden sm:table-cell">{tr("Original location")}</th><th className="hidden sm:table-cell">{tr("Size")}</th><th className="hidden sm:table-cell">{tr("Deleted on")}</th><th />
                 </tr>
               </thead>
               <tbody>
@@ -69,12 +69,12 @@ export function RecycleBinView({ share, actions }: { share: string; actions?: (e
                     <td>
                       <span className="flex items-center gap-2.5">
                         {i.dir ? <Folder size={18} className="shrink-0 text-accent" fill="currentColor" fillOpacity={0.15} /> : <File size={18} className="shrink-0 text-muted" />}
-                        <span className="break-all">{i.name}</span>
+                        <span className="min-w-0 [overflow-wrap:anywhere]">{i.name}<span className="block text-[12px] text-muted sm:hidden">{dateTime(i.deleted)}</span></span>
                       </span>
                     </td>
                     <td className="hidden text-muted text-[12.5px] sm:table-cell">{i.origin.slice(0, i.origin.length - i.name.length - 1) || "/"}</td>
                     <td className="hidden text-muted sm:table-cell">{i.dir ? tr("Empty folder") : bytes(i.size)}</td>
-                    <td className="text-muted text-[12.5px]">{dateTime(i.deleted)}</td>
+                    <td className="hidden whitespace-nowrap text-muted text-[12.5px] sm:table-cell">{dateTime(i.deleted)}</td>
                     <td className="whitespace-nowrap text-right">
                       <Button size="sm" variant="ghost" icon={<ArchiveRestore size={14} />} title={tr("Restore")} loading={restore.isPending && restore.variables?.includes(i.path)} onClick={() => restore.mutate([i.path])} />
                       <Button size="sm" variant="ghost" icon={<Trash2 size={14} />} title={tr("Delete")} onClick={() => del([i.path])} />
