@@ -38,6 +38,7 @@ const sectionNames: Record<string, string> = {
   energy: tr("Energy"),
   guard: tr("Address blocking"),
   parental: tr("Parental control"),
+  computerPlans: tr("Computer backup plans"),
   ups: tr("UPS"),
   photos: tr("Photo folders"),
   vaults: tr("Backup vaults"),

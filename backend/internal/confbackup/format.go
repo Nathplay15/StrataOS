@@ -128,6 +128,8 @@ type Config struct {
 	// Since 0.19.1: the network parental control (devices, time slots,
 	// filters; not the pauses running).
 	Parental *parental.Config `json:"parental,omitempty"`
+	// Since 0.21: the backup plans of the computers (Backup → Computers).
+	ComputerPlans []store.ComputerPlan `json:"computerPlans,omitempty"`
 }
 
 // SSO is the single sign-on of the apps (store.SSO): the address of the

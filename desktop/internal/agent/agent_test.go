@@ -30,6 +30,10 @@ type fakeNAS struct {
 	// Answers of GET /api/sync/shares ("": []) and POST
 	// /api/sync/private-folder ("": 404, like a NAS before 0.16.1).
 	shares, private string
+	// report: answer of POST /api/sync/backup-report ("": the catch-all);
+	// reports: the bodies received.
+	report  string
+	reports []string
 }
 
 func newFakeNAS(t *testing.T) *fakeNAS {
@@ -80,7 +84,17 @@ func newFakeNAS(t *testing.T) *fakeNAS {
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
 		f.seen = append(f.seen, r.Clone(context.Background()))
+		ans := f.report
+		if r.URL.Path == "/api/sync/backup-report" {
+			b, _ := io.ReadAll(r.Body)
+			f.reports = append(f.reports, string(b))
+		}
 		f.mu.Unlock()
+		if ans != "" && r.URL.Path == "/api/sync/backup-report" {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = io.WriteString(w, ans)
+			return
+		}
 		w.Header().Set("Set-Cookie", "other=1")
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = io.WriteString(w, `{"path":"`+r.URL.Path+`"}`)

@@ -55,3 +55,35 @@ func TestXDGFolders(t *testing.T) {
 		t.Fatalf("defaults: %v", got)
 	}
 }
+
+func TestKnownFolder(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("slash paths")
+	}
+	conf := func() string { return "XDG_MUSIC_DIR=\"$HOME/Musique\"\nXDG_DOWNLOAD_DIR=\"$HOME/\"\n" }
+	none := func(string) bool { return false }
+	cases := []struct{ key, goos, want string }{
+		{"music", "linux", "/home/a/Musique"},
+		{"downloads", "linux", ""}, // turned off
+		{"videos", "linux", "/home/a/Videos"},
+		{"videos", "darwin", "/home/a/Movies"},
+		{"documents", "windows", "/home/a/Documents"},
+		{"~/Projects/2026", "darwin", "/home/a/Projects/2026"},
+		{"~/../etc", "linux", ""},
+		{"~/", "linux", ""},
+		{"nothing", "linux", ""},
+	}
+	for _, c := range cases {
+		if got := knownFolder(c.key, "/home/a", c.goos, conf, "", none); got != c.want {
+			t.Errorf("%s on %s: %q, want %q", c.key, c.goos, got, c.want)
+		}
+	}
+	// Windows: the OneDrive copy when the known folder moved there.
+	in := func(p string) bool { return p == "/od/Documents" }
+	if got := knownFolder("documents", "/home/a", "windows", conf, "/od", in); got != "/od/Documents" {
+		t.Errorf("onedrive: %q", got)
+	}
+	if got := knownFolder("music", "/home/a", "windows", conf, "/od", in); got != "/home/a/Music" {
+		t.Errorf("onedrive music: %q", got)
+	}
+}

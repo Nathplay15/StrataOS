@@ -40,7 +40,7 @@ type Section struct {
 }
 
 // Sections lists the section IDs in the order they are applied.
-var Sections = []string{"system", "settings", "groups", "users", "quotas", "volumes", "shares", "schedules", "datastores", "backups", "cloudSyncs", "stacks", "network", "firewall", "fileServices", "ransomware", "vpn", "ddns", "energy", "guard", "ups", "parental", "photos", "vaults", "fleet", "configBackup", "oidc", "sso", "twoFactor", "s3", "photoSmart", "albums", "desktop", "notes", "recipes", "budget", "warranty", "journal", "loans", "upkeep", "kitty", "emergency", "guests", "health", "parcels", "garden", "subscriptions", "chat", "news", "library", "music", "meals", "school", "familytree", "ha", "directory"}
+var Sections = []string{"system", "settings", "groups", "users", "quotas", "volumes", "shares", "schedules", "datastores", "backups", "computerPlans", "cloudSyncs", "stacks", "network", "firewall", "fileServices", "ransomware", "vpn", "ddns", "energy", "guard", "ups", "parental", "photos", "vaults", "fleet", "configBackup", "oidc", "sso", "twoFactor", "s3", "photoSmart", "albums", "desktop", "notes", "recipes", "budget", "warranty", "journal", "loans", "upkeep", "kitty", "emergency", "guests", "health", "parcels", "garden", "subscriptions", "chat", "news", "library", "music", "meals", "school", "familytree", "ha", "directory"}
 
 // Env is what the plan needs to know about this NAS.
 type Env struct {
@@ -521,6 +521,10 @@ func Plan(file, cur *Config, env Env) []Section {
 		add("guard", items)
 	}
 	single("ups", file.UPS, cur.UPS)
+	// Backup plans of the computers: the whole list, replaced.
+	if len(file.ComputerPlans) > 0 {
+		add("computerPlans", []Item{diff("computerPlans", "Computer backup plans", file.ComputerPlans, cur.ComputerPlans, len(cur.ComputerPlans) > 0)})
+	}
 	single("parental", file.Parental, cur.Parental)
 
 	// Photo folders: added to the current ones.
