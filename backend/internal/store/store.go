@@ -1056,6 +1056,8 @@ type State struct {
 	// SaaSAccounts: Microsoft 365 and Google accounts backed up by the NAS
 	// (store/saasbackup.go).
 	SaaSAccounts []*SaaSAccount `json:"saasAccounts,omitempty"`
+	// Mail: the built-in mail server (store/mail.go, internal/mail).
+	Mail Mail `json:"mail,omitzero"`
 
 	// DiskReplacements: guided disk replacements, newest last (store/diskreplace.go).
 	DiskReplacements []*DiskReplacement `json:"diskReplacements,omitempty"`

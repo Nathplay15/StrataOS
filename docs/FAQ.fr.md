@@ -241,6 +241,14 @@ Suivez le conseil de la page (Centre d'applications → Apps StrataOS → Jellyf
 
 Installez **Syncthing** depuis Centre d'applications → Apps StrataOS → Syncthing, cochez les dossiers partagés à synchroniser, puis installez l'application Syncthing sur le téléphone, ajoutez-y le NAS avec l'identifiant d'appareil affiché sur la page (ou scannez son code QR) et acceptez le téléphone sur la page. Syncthing copie directement entre le NAS et le téléphone, sans nuage. Un Syncthing installé avant en application peut **Passer au paquet** en gardant son identifiant : les appareils associés ne remarquent rien.
 
+### Le NAS peut-il être le serveur de messagerie de la famille ? Mon courrier arrivera-t-il ?
+
+Oui : Centre d'applications → Apps StrataOS → **Serveur de messagerie** donne à chacun une adresse sur votre propre domaine, gardée sur le NAS, avec un filtre anti-spam et un webmail. Que le courrier arrive dépend plus de votre connexion Internet que du NAS : la plupart des connexions à domicile bloquent le port 25 et les grands services de messagerie se méfient des adresses de particuliers ; l'assistant propose donc d'envoyer par le serveur de votre fournisseur (relais), le choix fiable à domicile. Publiez les enregistrements DNS affichés par la page (MX, SPF, DKIM, DMARC) et vérifiez-les avec **Les vérifier** : sans eux, votre courrier finit en spam. Pour recevoir, le port 25 doit être redirigé vers le NAS sur votre box ; si votre fournisseur bloque aussi le port 25 entrant, un serveur de messagerie à domicile ne peut pas recevoir.
+
+### Le courrier est-il sauvegardé ?
+
+Le courrier est dans un dossier `.strata-mail` d'un volume, affiché sur la page Serveur de messagerie : ajoutez ce dossier à une tâche de sauvegarde. Les réglages, domaines et clés de signature DKIM sont dans la partie chiffrée de la sauvegarde de la configuration.
+
 ### Puis-je mettre les disques de mon ancien NAS dans celui-ci ?
 
 Pas pour les lire tels quels : chaque marque organise ses disques à sa façon. Copiez par le réseau (Migration, ci-dessus) ou via un disque USB, puis réutilisez les anciens disques ici une fois la copie vérifiée — ils seront effacés quand vous créerez un stockage dessus.

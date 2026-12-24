@@ -241,6 +241,14 @@ Follow the page's advice (App Center → StrataOS apps → Jellyfin or Plex): it
 
 Install **Syncthing** from App Center → StrataOS apps → Syncthing, tick the shared folders to sync, then install the Syncthing app on the phone, add the NAS with the device ID shown on the page (or scan its QR code) and accept the phone on the page. Syncthing copies directly between the NAS and the phone, without a cloud. A Syncthing installed earlier as an app can **Move to the package**, keeping its device ID: the paired devices notice nothing.
 
+### Can the NAS be our family's mail server? Will my mail arrive?
+
+Yes: App Center → StrataOS apps → **Mail server** gives everyone an address on your own domain, kept on the NAS, with a spam filter and a webmail. Whether mail arrives depends on your Internet connection more than on the NAS: most home connections block port 25 and big mail services distrust home addresses, so the assistant offers to send through your provider's server (relay), which is the reliable choice at home. Publish the DNS records the page shows (MX, SPF, DKIM, DMARC) and check them with **Check them**: without them, your mail lands in spam. To receive, port 25 must be forwarded to the NAS on your router; if your provider blocks incoming port 25 too, a mail server at home cannot receive.
+
+### Is the mail backed up?
+
+The mail is in a `.strata-mail` folder of a volume, shown on the Mail server page: add that folder to a backup task. The settings, domains and DKIM signature keys are in the encrypted part of the configuration backup.
+
 ### Can I put the disks of my old NAS into this one?
 
 Not to read them as they are: each brand lays its disks out its own way. Copy over the network (Migration, above) or through a USB disk, then reuse the old disks here once the copy is checked — they will be erased when you create storage on them.

@@ -618,6 +618,7 @@ func (s *Server) routes() {
 	s.mediaRoutes()
 	s.mediaServerRoutes()
 	s.syncthingRoutes()
+	s.mailRoutes()
 	s.dlRoutes()
 	s.cinemaRoutes()
 	s.nvrRoutes()

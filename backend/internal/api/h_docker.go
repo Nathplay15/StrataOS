@@ -501,6 +501,8 @@ func (s *Server) dockerRoutes() {
 			}
 			// Jellyfin, Plex: folders, libraries, transcoding (h_mediasrv.go).
 			s.mediaAfterAppInstall(ctx, j, app.ID, user)
+			// Roundcube: set up for the NAS mail server (h_mail.go).
+			s.mailAfterAppInstall(app.ID, req.Name)
 			return nil
 		}), nil
 	})

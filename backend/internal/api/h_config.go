@@ -57,6 +57,7 @@ func (s *Server) exportConfig(withSecrets bool, passphrase string) (*confbackup.
 		sec.Syncthing = s.syncthingBackup()
 		sec.SaaS = s.saasBackup()
 		sec.FileLabels = s.fileLabels().All()
+		sec.Mail = s.mailBackup()
 		sealed, err := confbackup.Seal(sec, passphrase)
 		if err != nil {
 			return nil, badErr(err)
@@ -297,6 +298,9 @@ func (s *Server) planImport(req importRequest, self string) (*importPlan, error)
 			p.sections = append(p.sections, sec)
 		}
 		if sec := s.schoolPlan(p.secrets.School, p.full); len(sec.Items) > 0 {
+			p.sections = append(p.sections, sec)
+		}
+		if sec := s.mailPlan(p.secrets.Mail); len(sec.Items) > 0 {
 			p.sections = append(p.sections, sec)
 		}
 		if sec := s.familyTreePlan(p.secrets.FamilyTree, p.full); len(sec.Items) > 0 {

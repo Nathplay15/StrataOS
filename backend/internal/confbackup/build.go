@@ -157,6 +157,10 @@ type Secrets struct {
 	// the labels and the paths that carry them; file names are private
 	// data, so only in the encrypted part). Locks are not kept.
 	FileLabels map[string]filelock.ShareLabels `json:"fileLabels,omitempty"`
+	// Mail: the mail server's settings (domains with their DKIM private
+	// keys, mailboxes, aliases, relay with its password). Only ever in the
+	// encrypted part; the mail itself is in the data backups.
+	Mail *store.Mail `json:"mail,omitempty"`
 }
 
 // SyncthingBackup is the NAS's Syncthing in the encrypted part.

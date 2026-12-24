@@ -144,6 +144,7 @@ func (s *Server) userRoutes() {
 		})
 		s.audit(r, "users", "Created user "+req.Username)
 		go s.applyFileServices()
+		go s.applyMailLogged()
 		return nil, err
 	})
 
@@ -248,6 +249,7 @@ func (s *Server) userRoutes() {
 		s.applyShares()
 		s.audit(r, "users", "Updated user "+name)
 		go s.applyFileServices()
+		go s.applyMailLogged()
 		return nil, nil
 	})
 
@@ -325,6 +327,7 @@ func (s *Server) userRoutes() {
 		s.applyShares()
 		s.audit(r, "users", "Deleted user "+name)
 		go s.applyFileServices()
+		go s.applyMailLogged()
 		return nil, nil
 	})
 
