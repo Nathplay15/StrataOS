@@ -322,7 +322,28 @@ func (s *Server) orphansToRemove(orphans, inUse []string, protected map[string]s
 
 func unitExists(u string) bool {
 	out, _ := sys.RunOpts(context.Background(), sys.Opts{AllowCodes: []int{-2}}, "systemctl", "list-unit-files", "--no-legend", u)
-	return strings.TrimSpace(out) != ""
+	if strings.TrimSpace(out) != "" {
+		return true
+	}
+	// An instance of a template (syncthing@syncthing.service) is not listed
+	// as a unit file when only the template is: it still runs and must be
+	// stopped before the purge, or it outlives its package and its account.
+	out, _ = sys.RunOpts(context.Background(), sys.Opts{AllowCodes: []int{-2}}, "systemctl", "show", "-p", "LoadState", "-p", "ActiveState", u)
+	return unitLoadedOrActive(out)
+}
+
+// unitLoadedOrActive reads "LoadState=…\nActiveState=…" from systemctl show.
+func unitLoadedOrActive(show string) bool {
+	for _, l := range strings.Split(show, "\n") {
+		k, v, _ := strings.Cut(strings.TrimSpace(l), "=")
+		switch {
+		case k == "LoadState" && v == "loaded":
+			return true
+		case k == "ActiveState" && v != "" && v != "inactive" && v != "failed":
+			return true
+		}
+	}
+	return false
 }
 
 func fileExists(p string) bool {
