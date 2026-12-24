@@ -31,6 +31,9 @@ type AutoUpdates struct {
 	// Notified is what "notify only" last told, not to repeat it every night.
 	Notified string         `json:"notified,omitempty"`
 	Last     *AutoUpdateRun `json:"last,omitempty"`
+	// MirrorOff turns off the backup source of StrataOS updates (0.22,
+	// system.SyncMirror), in use by default when the package has one.
+	MirrorOff bool `json:"mirrorOff,omitempty"`
 }
 
 // Enabled tells whether anything runs in the maintenance window.

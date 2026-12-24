@@ -219,6 +219,10 @@ A **restore point** is created before each update. Updates → Restore brings th
 
 Automatic updates install a new version of StrataOS 7 days after its release (you can change the delay, or join the early group, under Updates → Advanced), so that a problem found by the first NAS is fixed first. Security fixes are installed at once. Updates says which version waits and from when it will be installed; "Update StrataOS" installs it now if you prefer.
 
+### What if the update server is down?
+
+When your version of StrataOS has a **backup update source** (Updates → Update channel, advanced settings), the NAS fetches the same updates from a second server (Cloudsmith) until the main one is back. Nothing to do; you can turn it off there.
+
 ### How much power does my NAS use?
 
 Control Panel → Power → **Energy report** shows the energy used each month and, once you enter the price of a kWh, what it costs. Without a power sensor or a UPS that reports the load, it is an estimate from the disks; enter the power measured with a plug meter for a better figure. To use less, let the hard disks sleep, or schedule a sleep or a shutdown at night: the phone and desktop apps can wake the NAS again (Wake-on-LAN).

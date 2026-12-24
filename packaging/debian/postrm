@@ -25,6 +25,11 @@ if [ "$1" = "remove" ] || [ "$1" = "purge" ]; then
   rm -f /etc/apt/sources.list.d/strataos-beta.sources
   rm -rf /var/cache/strata-apt-security
 fi
+# The backup update source (written by the daemon) without its key
+# (removal, or a version built without it): apt would fail on it.
+if [ ! -f /usr/share/keyrings/strataos-mirror.gpg ]; then
+  rm -f /etc/apt/sources.list.d/strataos-mirror.sources /etc/apt/preferences.d/strataos-mirror.pref
+fi
 # The console screen is gone (removal, or a version without it): tty1 gets
 # its login prompt back (the daemon masks getty@tty1 while the screen runs).
 if [ ! -f /usr/lib/systemd/system/strata-console.service ]; then

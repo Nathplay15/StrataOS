@@ -44,6 +44,37 @@ fi
 if [ -f packaging/keys/strataos-archive.gpg ]; then
   install -Dm644 packaging/keys/strataos-archive.gpg "$ROOT/usr/share/keyrings/strataos-archive.gpg"
 fi
+# Backup APT source on Cloudsmith (docs/DEVELOPMENT.md): only when both
+# packaging/mirror/cloudsmith.conf (URL=, FINGERPRINT=) and Cloudsmith's
+# public key packaging/mirror/cloudsmith-archive.gpg are there. The key must
+# be exactly the pinned one. The daemon writes the source and its pin
+# (backend/internal/system/aptmirror.go); none without these files.
+MIRROR_CONF=packaging/mirror/cloudsmith.conf
+MIRROR_KEY=packaging/mirror/cloudsmith-archive.gpg
+if [ -f "$MIRROR_CONF" ] || [ -f "$MIRROR_KEY" ]; then
+  if [ ! -f "$MIRROR_CONF" ] || [ ! -f "$MIRROR_KEY" ]; then echo "backup source: $MIRROR_CONF and $MIRROR_KEY go together"; exit 1; fi
+  murl=$(sed -n 's/^URL=//p' "$MIRROR_CONF" | head -1)
+  mfpr=$(sed -n 's/^FINGERPRINT=//p' "$MIRROR_CONF" | head -1 | tr -d ' ' | tr '[:lower:]' '[:upper:]')
+  [[ "$murl" =~ ^https://dl\.cloudsmith\.io/public/([a-z0-9][a-z0-9_-]*)/([a-z0-9][a-z0-9_-]*)/deb/debian$ ]] ||
+    { echo "backup source: URL in $MIRROR_CONF must be https://dl.cloudsmith.io/public/<workspace>/<repo>/deb/debian"; exit 1; }
+  morigin="cloudsmith/${BASH_REMATCH[1]}/${BASH_REMATCH[2]}"
+  [[ "$mfpr" =~ ^([0-9A-F]{40}|[0-9A-F]{64})$ ]] || { echo "backup source: FINGERPRINT in $MIRROR_CONF must be the full key fingerprint"; exit 1; }
+  # Every primary key of the file must be the pinned one (no extra key).
+  keys=$(gpg --batch --show-keys --with-colons "$MIRROR_KEY" | awk -F: '/^pub/ {p=1; next} /^fpr/ && p {print $10; p=0}')
+  [ "$keys" = "$mfpr" ] || { echo "backup source: $MIRROR_KEY holds [$keys], not the pinned key $mfpr"; exit 1; }
+  # Exported again (binary, that key only) from a throwaway keyring.
+  MGNUPG=$(mktemp -d)
+  gpg --homedir "$MGNUPG" --batch --quiet --import "$MIRROR_KEY"
+  install -d -m755 "$ROOT/usr/share/keyrings"
+  gpg --homedir "$MGNUPG" --batch --export "$mfpr" > "$ROOT/usr/share/keyrings/strataos-mirror.gpg"
+  rm -rf "$MGNUPG"
+  chmod 644 "$ROOT/usr/share/keyrings/strataos-mirror.gpg"
+  [ -s "$ROOT/usr/share/keyrings/strataos-mirror.gpg" ] || { echo "backup source: key export failed"; exit 1; }
+  install -d -m755 "$ROOT/usr/lib/strata/apt"
+  printf '# Backup source of StrataOS updates (written by build-deb.sh)\nURL=%s\nORIGIN=%s\n' "$murl" "$morigin" > "$ROOT/usr/lib/strata/apt/mirror.conf"
+  chmod 644 "$ROOT/usr/lib/strata/apt/mirror.conf"
+  echo "backup source: $murl (key $mfpr)"
+fi
 if [ -n "${REPO_URL:-}" ]; then
   install -d -m755 "$ROOT/etc/apt" "$ROOT/etc/apt/sources.list.d"
   cat > "$ROOT/etc/apt/sources.list.d/strataos.sources" <<SRC

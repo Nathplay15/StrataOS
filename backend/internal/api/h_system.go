@@ -708,12 +708,22 @@ func (s *Server) hostTerminal(w http.ResponseWriter, r *http.Request) {
 // service; running apt as our child would kill it half-way through, leaving dpkg
 // broken. In its own unit it survives the restart, and its output still streams here.
 func aptRun(ctx context.Context, j *jobs.Job, args ...string) error {
+	_, err := aptRunOut(ctx, j, args...)
+	return err
+}
+
+// aptRunOut is aptRun that also returns what apt wrote (output and errors).
+var aptRunOut = func(ctx context.Context, j *jobs.Job, args ...string) (string, error) {
 	if out, _ := sys.Run("systemctl", "is-active", "strata-apt.service"); strings.TrimSpace(out) == "active" {
-		return fmt.Errorf("another package operation is already running")
+		return "", fmt.Errorf("another package operation is already running")
 	}
 	full := append([]string{"--unit=strata-apt", "--collect", "--wait", "--pipe", "--quiet",
 		"--setenv=DEBIAN_FRONTEND=noninteractive", "--setenv=APT_LISTCHANGES_FRONTEND=none", "--setenv=NEEDRESTART_MODE=a", "--property=TimeoutStopSec=1h"}, args...)
 	j.Logf("$ %s", strings.Join(args, " "))
-	_, err := sys.RunOpts(ctx, sys.Opts{Output: j, Timeout: 2 * time.Hour}, "systemd-run", full...)
-	return err
+	out, err := sys.RunOpts(ctx, sys.Opts{Output: j, Timeout: 2 * time.Hour}, "systemd-run", full...)
+	var ce *sys.CmdError
+	if errors.As(err, &ce) {
+		out = ce.Stdout + "\n" + ce.Stderr
+	}
+	return out, err
 }
