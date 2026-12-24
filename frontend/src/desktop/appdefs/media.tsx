@@ -12,5 +12,5 @@ const MusicPage = lazy(() => import("../../pages/Music"));
 
 export const mediaApps: AppDef[] = [
   { id: "music", app: "music", title: tr("Music"), icon: MusicIcon, colors: ["#a78bfa", "#6d28d9"], admin: false, size: [1120, 780], component: MusicPage as PageComponent, path: "/music" },
-  { id: "media", title: tr("Media"), icon: Clapperboard, colors: ["#fb7185", "#9333ea"], admin: false, size: [1120, 780], component: MediaPage as PageComponent, path: "/media" },
+  { id: "media", title: tr("Videos"), icon: Clapperboard, colors: ["#fb7185", "#9333ea"], admin: false, size: [1120, 780], component: MediaPage as PageComponent, path: "/media" },
 ];

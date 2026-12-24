@@ -11,20 +11,15 @@ import { caps } from "../../components/files/MediaPlayer";
 import { SeekVideo, type VideoProbe } from "../../components/media/SeekVideo";
 import { TvRemoteModal } from "../../components/ApplianceConsole";
 import { GenerateSubtitles, TranscriptPanel } from "../../components/SpeechToText";
+import { CastButton } from "../../components/Cast";
+import { epLabel, type CinemaItem, type Position, type Work } from "../../lib/videos";
 
-export type CinemaItem = {
-  path: string; title: string; year?: number; kind: string; season?: number; episode?: number; size: number; mod?: string;
-  tmdbId?: number; poster?: string; overview?: string; rating?: number; age?: number; rated?: boolean; runtime?: number; genres?: string[]; cast?: string[];
-  collection?: string; collectionId?: number;
-};
-type Profile = { id: string; name: string; maxAge?: number; accounts?: string[] };
-const ageLabel = (a: number) => tr("{0}+", a);
-type CinemaData = { keySet: boolean; running: boolean; checked?: string; scanned: number; items: CinemaItem[]; positions: Record<string, { at: number; dur: number; upd: string }>; remote?: boolean; maxAge?: number };
-type Work = { path?: string; title: string; year?: number; kind: string; items: CinemaItem[]; mod?: string; collection?: string; collectionId?: number; tmdbId?: number; poster?: string; overview?: string; rating?: number; runtime?: number; genres?: string[]; cast?: string[] };
+export type { CinemaItem, Work };
+export type Profile = { id: string; name: string; maxAge?: number; accounts?: string[] };
+export const ageLabel = (a: number) => tr("{0}+", a);
+export type CinemaData = { keySet: boolean; running: boolean; checked?: string; scanned: number; items: CinemaItem[]; positions: Record<string, Position>; remote?: boolean; maxAge?: number };
 
-const epLabel = (i: CinemaItem) => `S${String(i.season ?? 0).padStart(2, "0")}E${String(i.episode ?? 0).padStart(2, "0")}`;
-
-function Poster({ w, className }: { w: Work; className?: string }) {
+export function Poster({ w, className }: { w: Work; className?: string }) {
   if (w.tmdbId) return <img src={`/api/cinema/poster/${w.tmdbId}`} alt="" loading="lazy" className={className} />;
   return <div className={`flex items-center justify-center bg-panel-2 text-muted ${className}`}><Clapperboard size={28} /></div>;
 }
@@ -34,7 +29,7 @@ function Poster({ w, className }: { w: Work; className?: string }) {
 // keyboard/gamepad selection sits on it.
 // TmdbOn: a TMDB key is set. Without one, no video is matched and saying
 // so on every card is noise.
-const TmdbOn = createContext(false);
+export const TmdbOn = createContext(false);
 
 // A part of the settings dialog.
 function SettingsSection({ title, actions, children }: { title: ReactNode; actions?: ReactNode; children: ReactNode }) {
@@ -49,7 +44,7 @@ function SettingsSection({ title, actions, children }: { title: ReactNode; actio
   );
 }
 
-function PosterCard({ w, onClick, selected, cardRef, aspect = "aspect-[2/3]", overlay, footer }: {
+export function PosterCard({ w, onClick, selected, cardRef, aspect = "aspect-[2/3]", overlay, footer }: {
   w: Work; onClick: () => void; selected?: boolean; cardRef?: (el: HTMLButtonElement | null) => void;
   aspect?: string; overlay?: ReactNode; footer?: ReactNode;
 }) {
@@ -203,7 +198,7 @@ function Shelf({ label, row, works, onPick, navSel, register }: {
 }
 
 // Screen saver after 5 idle minutes: a slow wall of posters with the clock.
-function Screensaver({ items, disabled }: { items: CinemaItem[]; disabled: boolean }) {
+export function Screensaver({ items, disabled }: { items: CinemaItem[]; disabled: boolean }) {
   const [idle, setIdle] = useState(false);
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -231,9 +226,9 @@ function Screensaver({ items, disabled }: { items: CinemaItem[]; disabled: boole
   );
 }
 
-type WatchList = { id: string; name: string; owner: string; mine: boolean; with?: string[]; created: string; items: (CinemaItem & { path: string })[] };
+export type WatchList = { id: string; name: string; owner: string; mine: boolean; with?: string[]; created: string; items: (CinemaItem & { path: string })[] };
 
-function ListModal({ list, items, onClose, onSave, onDelete, onPlay, saving, error }: { list: WatchList | null; items: CinemaItem[]; onClose: () => void; onSave: (id: string, body: object) => void; onDelete: (id: string) => void; onPlay: (i: CinemaItem) => void; saving: boolean; error: unknown }) {
+export function ListModal({ list, items, onClose, onSave, onDelete, onPlay, saving, error }: { list: WatchList | null; items: CinemaItem[]; onClose: () => void; onSave: (id: string, body: object) => void; onDelete: (id: string) => void; onPlay: (i: CinemaItem) => void; saving: boolean; error: unknown }) {
   const [name, setName] = useState("");
   const [withText, setWithText] = useState("");
   const [add, setAdd] = useState("");
@@ -282,37 +277,136 @@ function ListModal({ list, items, onClose, onSave, onDelete, onPlay, saving, err
   );
 }
 
-export function CinemaTab({ admin, tv }: { admin: boolean; tv?: boolean }) {
+/** The settings of the video library (administrators): family profiles,
+ *  night mode and the TMDB key for the posters. */
+export function VideoSettings({ open, onClose, keySet, onDeleted }: { open: boolean; onClose: () => void; keySet: boolean; onDeleted?: (id: string) => void }) {
   const qc = useQueryClient();
-  const lib = useQuery({ queryKey: ["cinema"], queryFn: () => api.get<CinemaData>("/api/cinema"), refetchInterval: (qq) => (qq.state.data?.running ? 5000 : 60000) });
   const scan = useAction(() => api.post("/api/cinema/scan", {}), { onDone: () => qc.invalidateQueries({ queryKey: ["cinema"] }) });
+  const profiles = useQuery({ queryKey: ["cinema-profiles"], queryFn: () => api.get<Profile[]>("/api/cinema/profiles"), staleTime: 60000 });
+  const users = useQuery({ queryKey: ["users"], queryFn: () => api.get<{ username: string }[]>("/api/users"), enabled: open, staleTime: 60000 });
   const [key, setKey] = useState("");
   const [replaceKey, setReplaceKey] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
   // A new key: scan at once, so the posters arrive without another click.
   const saveKey = useAction(() => api.put("/api/cinema/settings", { tmdbKey: key }), { success: tr("Key saved: the library is being scanned for posters"), onDone: () => { setKey(""); setReplaceKey(false); qc.invalidateQueries({ queryKey: ["cinema"] }); scan.mutate(); } });
-  const [filter, setFilter] = useState("");
-  // Family profiles: age limits applied by the server to the accounts an
-  // administrator chose; anyone may also pick a profile here for a stricter view.
-  const profiles = useQuery({ queryKey: ["cinema-profiles"], queryFn: () => api.get<Profile[]>("/api/cinema/profiles"), staleTime: 60000 });
-  const users = useQuery({ queryKey: ["users"], queryFn: () => api.get<{ username: string }[]>("/api/users"), enabled: admin, staleTime: 60000 });
-  const [profileId, setProfileId] = useState<string | null>(() => { try { return localStorage.getItem("strata-profile"); } catch { return null; } });
-  useEffect(() => { try { if (profileId) localStorage.setItem("strata-profile", profileId); else localStorage.removeItem("strata-profile"); } catch { /* private mode */ } }, [profileId]);
   const [newProf, setNewProf] = useState<{ id?: string; name: string; maxAge: number; accounts: string[] } | null>(null);
   const mkProf = useAction(() => {
     const body = { name: newProf?.name ?? "", maxAge: newProf?.maxAge ?? 0, accounts: newProf?.accounts ?? [] };
     return newProf?.id ? api.put(`/api/cinema/profiles/${newProf.id}`, body) : api.post("/api/cinema/profiles", body);
   }, { success: tr("Profile saved"), onDone: () => { setNewProf(null); qc.invalidateQueries({ queryKey: ["cinema-profiles"] }); qc.invalidateQueries({ queryKey: ["cinema"] }); } });
   const delProf = useAction((id: string) => api.del(`/api/cinema/profiles/${id}`), { success: tr("Profile deleted"), onDone: () => { qc.invalidateQueries({ queryKey: ["cinema-profiles"] }); } });
+  const night = useQuery({ queryKey: ["media-night"], queryFn: () => api.get<{ enabled: boolean; from: number; to: number; maxVolume: number; brightness: number }>("/api/media/night"), staleTime: 60000 });
+  const [nightForm, setNightForm] = useState<{ enabled: boolean; from: string; to: string; maxVolume: string; brightness: string } | null>(null);
+  const saveNight = useAction(() => api.put("/api/media/night", { enabled: !!nightForm?.enabled, from: parseInt(nightForm?.from ?? "22") || 0, to: parseInt(nightForm?.to ?? "6") || 0, maxVolume: parseInt(nightForm?.maxVolume ?? "30") || 30, brightness: parseInt(nightForm?.brightness ?? "80") || 80 }), { success: tr("Night mode saved"), onDone: () => { setNightForm(null); qc.invalidateQueries({ queryKey: ["media-night"] }); } });
+  return (
+        <Modal open={open} wide onClose={onClose} title={tr("Video library settings")}>
+          <div className="space-y-5">
+            <SettingsSection title={<><Users size={16} />{tr("Family profiles")}</>}
+              actions={<Button size="sm" variant="ghost" icon={<ListPlus size={14} />} onClick={() => setNewProf({ name: "", maxAge: 12, accounts: [] })}>{tr("New profile")}</Button>}>
+              <p className="text-muted text-[12.5px]">{tr("A profile hides, for the accounts it applies to, the videos certified for older viewers and those without a certification (TMDB age ratings). These accounts cannot change it.")}</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {(profiles.data ?? []).map((p) => (
+                  <span key={p.id} className="flex items-center gap-1.5 rounded-lg border border-line bg-panel-2 px-2.5 py-1.5 text-[12.5px]">
+                    <button type="button" className="hover:underline" onClick={() => setNewProf({ id: p.id, name: p.name, maxAge: p.maxAge ?? 0, accounts: p.accounts ?? [] })}>
+                      {p.name}{p.maxAge ? ` (${ageLabel(p.maxAge)})` : ""}{p.accounts?.length ? ` · ${p.accounts.join(", ")}` : ""}
+                    </button>
+                    <IconButton title={tr("Delete")} onClick={() => { delProf.mutate(p.id); onDeleted?.(p.id); }}><Trash2 size={13} /></IconButton>
+                  </span>
+                ))}
+                {!profiles.data?.length && !newProf && <span className="text-[12.5px] text-muted">{tr("No profile yet")}</span>}
+              </div>
+              {newProf && (
+                <div className="mt-3 space-y-3">
+                  <div className="flex flex-wrap items-end gap-3">
+                    <Field label={tr("Profile name")}><Input className="w-44" value={newProf.name} onChange={(e) => setNewProf({ ...newProf, name: e.target.value })} /></Field>
+                    <Field label={tr("Age limit")}>
+                      <Select className="w-32" value={String(newProf.maxAge)} onChange={(e) => setNewProf({ ...newProf, maxAge: parseInt(e.target.value) || 0 })}>
+                        {[0, 3, 6, 7, 10, 12, 13, 14, 16, 18].map((a) => <option key={a} value={a}>{a ? ageLabel(a) : tr("No limit")}</option>)}
+                      </Select>
+                    </Field>
+                  </div>
+                  <div>
+                    <div className="text-[12.5px] font-medium">{tr("Accounts it applies to")}</div>
+                    <div className="mt-1.5 flex flex-wrap gap-3">
+                      {(users.data ?? []).map((u) => (
+                        <label key={u.username} className="flex items-center gap-1.5 text-[12.5px]">
+                          <input type="checkbox" checked={newProf.accounts.includes(u.username)} onChange={(e) => setNewProf({ ...newProf, accounts: e.target.checked ? [...newProf.accounts, u.username] : newProf.accounts.filter((x) => x !== u.username) })} />
+                          {u.username}
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button size="sm" variant="primary" loading={mkProf.isPending} disabled={!newProf.name.trim()} onClick={() => mkProf.mutate()}>{tr("Save")}</Button>
+                    <Button size="sm" variant="ghost" onClick={() => setNewProf(null)}>{tr("Cancel")}</Button>
+                  </div>
+                </div>
+              )}
+              <ErrorBox error={mkProf.error || delProf.error} />
+            </SettingsSection>
+
+            <SettingsSection title={<><Moon size={16} />{tr("Night mode")}</>}
+              actions={nightForm ? <Button size="sm" variant="primary" loading={saveNight.isPending} onClick={() => saveNight.mutate()}>{tr("Save")}</Button> : <Button size="sm" variant="ghost" onClick={() => setNightForm({ enabled: !!night.data?.enabled, from: String(night.data?.from ?? 22), to: String(night.data?.to ?? 6), maxVolume: String(night.data?.maxVolume ?? 30), brightness: String(night.data?.brightness ?? 80) })}>{tr("Edit")}</Button>}>
+              <p className="text-muted text-[12.5px]">{tr("Limits the brightness and the volume of the players during these hours.")}</p>
+              {nightForm ? (
+                <div className="mt-3 space-y-3">
+                  <Switch checked={nightForm.enabled} onChange={(v) => setNightForm({ ...nightForm, enabled: v })} label={tr("Enabled")} />
+                  <div className="flex flex-wrap items-end gap-3">
+                    <Field label={tr("From (hour)")}><Input className="w-20" type="number" min={0} max={23} value={nightForm.from} onChange={(e) => setNightForm({ ...nightForm, from: e.target.value })} /></Field>
+                    <Field label={tr("To (hour)")}><Input className="w-20" type="number" min={0} max={23} value={nightForm.to} onChange={(e) => setNightForm({ ...nightForm, to: e.target.value })} /></Field>
+                    <Field label={tr("Maximum volume (%)")}><Input className="w-24" type="number" min={1} max={100} value={nightForm.maxVolume} onChange={(e) => setNightForm({ ...nightForm, maxVolume: e.target.value })} /></Field>
+                    <Field label={tr("Brightness (%)")}><Input className="w-24" type="number" min={20} max={100} value={nightForm.brightness} onChange={(e) => setNightForm({ ...nightForm, brightness: e.target.value })} /></Field>
+                  </div>
+                  <ErrorBox error={saveNight.error} />
+                </div>
+              ) : night.data?.enabled ? (
+                <div className="mt-2 text-[12.5px] text-muted">{night.data.from}:00 – {night.data.to}:00 · {tr("Maximum volume (%)")} {night.data.maxVolume} · {tr("Brightness (%)")} {night.data.brightness}</div>
+              ) : null}
+            </SettingsSection>
+
+            <SettingsSection title={<><KeyRound size={16} />{tr("Posters and summaries (TMDB)")}</>}>
+              {keySet && !replaceKey ? (
+                <div className="flex flex-wrap items-center gap-3">
+                  <p className="min-w-0 flex-1 text-[13px]">{tr("The TMDB key is saved: the library shows posters, summaries and ratings.")}</p>
+                  <Button size="sm" variant="ghost" onClick={() => setReplaceKey(true)}>{tr("Replace the key")}</Button>
+                </div>
+              ) : (
+              <SetupGuide configured={!!keySet} initiallyOpen benefit={tr("Shows the poster, the summary, the rating and the cast of your films and series.")} steps={[
+                tr("Create a free account on themoviedb.org."),
+                tr("In your account settings, open API and ask for a key (personal use)."),
+                tr("Copy the \"API Key\" (the short one, not the long read access token) and paste it below."),
+              ]}>
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-end gap-3">
+                    <Field label={tr("TMDB API key")} className="min-w-72"><Input className="mono" value={key} onChange={(e) => setKey(e.target.value)} /></Field>
+                    <Button variant="primary" loading={saveKey.isPending} disabled={!key.trim()} onClick={() => saveKey.mutate()}>{tr("Save")}</Button>
+                  </div>
+                  <ErrorBox error={saveKey.error} />
+                </div>
+              </SetupGuide>
+              )}
+            </SettingsSection>
+          </div>
+        </Modal>
+  );
+}
+
+export function CinemaTab({ admin, tv }: { admin: boolean; tv?: boolean }) {
+  const qc = useQueryClient();
+  const lib = useQuery({ queryKey: ["cinema"], queryFn: () => api.get<CinemaData>("/api/cinema"), refetchInterval: (qq) => (qq.state.data?.running ? 5000 : 60000) });
+  const scan = useAction(() => api.post("/api/cinema/scan", {}), { onDone: () => qc.invalidateQueries({ queryKey: ["cinema"] }) });
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [filter, setFilter] = useState("");
+  // Family profiles: age limits applied by the server to the accounts an
+  // administrator chose; anyone may also pick a profile here for a stricter view.
+  const profiles = useQuery({ queryKey: ["cinema-profiles"], queryFn: () => api.get<Profile[]>("/api/cinema/profiles"), staleTime: 60000 });
+  const [profileId, setProfileId] = useState<string | null>(() => { try { return localStorage.getItem("strata-profile"); } catch { return null; } });
+  useEffect(() => { try { if (profileId) localStorage.setItem("strata-profile", profileId); else localStorage.removeItem("strata-profile"); } catch { /* private mode */ } }, [profileId]);
   const lists = useQuery({ queryKey: ["cinema-lists"], queryFn: () => api.get<WatchList[]>("/api/cinema/lists"), refetchInterval: 30000 });
   const [listSel, setListSel] = useState<WatchList | null>(null);
   const [newList, setNewList] = useState<string | null>(null);
   const mkList = useAction(() => api.post("/api/cinema/lists", { name: newList ?? "" }), { success: tr("List created"), onDone: () => { setNewList(null); qc.invalidateQueries({ queryKey: ["cinema-lists"] }); } });
   const saveList = useAction((l: { id: string; body: object }) => api.put(`/api/cinema/lists/${l.id}`, l.body), { success: tr("List saved"), onDone: () => qc.invalidateQueries({ queryKey: ["cinema-lists"] }) });
   const delList = useAction((id: string) => api.del(`/api/cinema/lists/${id}`), { success: tr("List deleted"), onDone: () => { setListSel(null); qc.invalidateQueries({ queryKey: ["cinema-lists"] }); } });
-  const night = useQuery({ queryKey: ["media-night"], queryFn: () => api.get<{ enabled: boolean; from: number; to: number; maxVolume: number; brightness: number }>("/api/media/night"), staleTime: 60000 });
-  const [nightForm, setNightForm] = useState<{ enabled: boolean; from: string; to: string; maxVolume: string; brightness: string } | null>(null);
-  const saveNight = useAction(() => api.put("/api/media/night", { enabled: !!nightForm?.enabled, from: parseInt(nightForm?.from ?? "22") || 0, to: parseInt(nightForm?.to ?? "6") || 0, maxVolume: parseInt(nightForm?.maxVolume ?? "30") || 30, brightness: parseInt(nightForm?.brightness ?? "80") || 80 }), { success: tr("Night mode saved"), onDone: () => { setNightForm(null); qc.invalidateQueries({ queryKey: ["media-night"] }); } });
   const [sel, setSel] = useState<Work | null>(null);
   const [play, setPlay] = useState<{ item: CinemaItem; start: number } | null>(null);
   const lastSave = useRef(0);
@@ -397,97 +491,7 @@ export function CinemaTab({ admin, tv }: { admin: boolean; tv?: boolean }) {
         <ErrorBox error={lib.error || scan.error} />
       </Card>
 
-      {admin && (
-        <Modal open={settingsOpen} wide onClose={() => setSettingsOpen(false)} title={tr("Video library settings")}>
-          <div className="space-y-5">
-            <SettingsSection title={<><Users size={16} />{tr("Family profiles")}</>}
-              actions={<Button size="sm" variant="ghost" icon={<ListPlus size={14} />} onClick={() => setNewProf({ name: "", maxAge: 12, accounts: [] })}>{tr("New profile")}</Button>}>
-              <p className="text-muted text-[12.5px]">{tr("A profile hides, for the accounts it applies to, the videos certified for older viewers and those without a certification (TMDB age ratings). These accounts cannot change it.")}</p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {(profiles.data ?? []).map((p) => (
-                  <span key={p.id} className="flex items-center gap-1.5 rounded-lg border border-line bg-panel-2 px-2.5 py-1.5 text-[12.5px]">
-                    <button type="button" className="hover:underline" onClick={() => setNewProf({ id: p.id, name: p.name, maxAge: p.maxAge ?? 0, accounts: p.accounts ?? [] })}>
-                      {p.name}{p.maxAge ? ` (${ageLabel(p.maxAge)})` : ""}{p.accounts?.length ? ` · ${p.accounts.join(", ")}` : ""}
-                    </button>
-                    <IconButton title={tr("Delete")} onClick={() => { delProf.mutate(p.id); if (profileId === p.id) setProfileId(null); }}><Trash2 size={13} /></IconButton>
-                  </span>
-                ))}
-                {!profiles.data?.length && !newProf && <span className="text-[12.5px] text-muted">{tr("No profile yet")}</span>}
-              </div>
-              {newProf && (
-                <div className="mt-3 space-y-3">
-                  <div className="flex flex-wrap items-end gap-3">
-                    <Field label={tr("Profile name")}><Input className="w-44" value={newProf.name} onChange={(e) => setNewProf({ ...newProf, name: e.target.value })} /></Field>
-                    <Field label={tr("Age limit")}>
-                      <Select className="w-32" value={String(newProf.maxAge)} onChange={(e) => setNewProf({ ...newProf, maxAge: parseInt(e.target.value) || 0 })}>
-                        {[0, 3, 6, 7, 10, 12, 13, 14, 16, 18].map((a) => <option key={a} value={a}>{a ? ageLabel(a) : tr("No limit")}</option>)}
-                      </Select>
-                    </Field>
-                  </div>
-                  <div>
-                    <div className="text-[12.5px] font-medium">{tr("Accounts it applies to")}</div>
-                    <div className="mt-1.5 flex flex-wrap gap-3">
-                      {(users.data ?? []).map((u) => (
-                        <label key={u.username} className="flex items-center gap-1.5 text-[12.5px]">
-                          <input type="checkbox" checked={newProf.accounts.includes(u.username)} onChange={(e) => setNewProf({ ...newProf, accounts: e.target.checked ? [...newProf.accounts, u.username] : newProf.accounts.filter((x) => x !== u.username) })} />
-                          {u.username}
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-                  <div className="flex gap-2">
-                    <Button size="sm" variant="primary" loading={mkProf.isPending} disabled={!newProf.name.trim()} onClick={() => mkProf.mutate()}>{tr("Save")}</Button>
-                    <Button size="sm" variant="ghost" onClick={() => setNewProf(null)}>{tr("Cancel")}</Button>
-                  </div>
-                </div>
-              )}
-              <ErrorBox error={mkProf.error || delProf.error} />
-            </SettingsSection>
-
-            <SettingsSection title={<><Moon size={16} />{tr("Night mode")}</>}
-              actions={nightForm ? <Button size="sm" variant="primary" loading={saveNight.isPending} onClick={() => saveNight.mutate()}>{tr("Save")}</Button> : <Button size="sm" variant="ghost" onClick={() => setNightForm({ enabled: !!night.data?.enabled, from: String(night.data?.from ?? 22), to: String(night.data?.to ?? 6), maxVolume: String(night.data?.maxVolume ?? 30), brightness: String(night.data?.brightness ?? 80) })}>{tr("Edit")}</Button>}>
-              <p className="text-muted text-[12.5px]">{tr("Limits the brightness and the volume of the players during these hours.")}</p>
-              {nightForm ? (
-                <div className="mt-3 space-y-3">
-                  <Switch checked={nightForm.enabled} onChange={(v) => setNightForm({ ...nightForm, enabled: v })} label={tr("Enabled")} />
-                  <div className="flex flex-wrap items-end gap-3">
-                    <Field label={tr("From (hour)")}><Input className="w-20" type="number" min={0} max={23} value={nightForm.from} onChange={(e) => setNightForm({ ...nightForm, from: e.target.value })} /></Field>
-                    <Field label={tr("To (hour)")}><Input className="w-20" type="number" min={0} max={23} value={nightForm.to} onChange={(e) => setNightForm({ ...nightForm, to: e.target.value })} /></Field>
-                    <Field label={tr("Maximum volume (%)")}><Input className="w-24" type="number" min={1} max={100} value={nightForm.maxVolume} onChange={(e) => setNightForm({ ...nightForm, maxVolume: e.target.value })} /></Field>
-                    <Field label={tr("Brightness (%)")}><Input className="w-24" type="number" min={20} max={100} value={nightForm.brightness} onChange={(e) => setNightForm({ ...nightForm, brightness: e.target.value })} /></Field>
-                  </div>
-                  <ErrorBox error={saveNight.error} />
-                </div>
-              ) : night.data?.enabled ? (
-                <div className="mt-2 text-[12.5px] text-muted">{night.data.from}:00 – {night.data.to}:00 · {tr("Maximum volume (%)")} {night.data.maxVolume} · {tr("Brightness (%)")} {night.data.brightness}</div>
-              ) : null}
-            </SettingsSection>
-
-            <SettingsSection title={<><KeyRound size={16} />{tr("Posters and summaries (TMDB)")}</>}>
-              {d?.keySet && !replaceKey ? (
-                <div className="flex flex-wrap items-center gap-3">
-                  <p className="min-w-0 flex-1 text-[13px]">{tr("The TMDB key is saved: the library shows posters, summaries and ratings.")}</p>
-                  <Button size="sm" variant="ghost" onClick={() => setReplaceKey(true)}>{tr("Replace the key")}</Button>
-                </div>
-              ) : (
-              <SetupGuide configured={!!d?.keySet} initiallyOpen benefit={tr("Shows the poster, the summary, the rating and the cast of your films and series.")} steps={[
-                tr("Create a free account on themoviedb.org."),
-                tr("In your account settings, open API and ask for a key (personal use)."),
-                tr("Copy the \"API Key\" (the short one, not the long read access token) and paste it below."),
-              ]}>
-                <div className="space-y-3">
-                  <div className="flex flex-wrap items-end gap-3">
-                    <Field label={tr("TMDB API key")} className="min-w-72"><Input className="mono" value={key} onChange={(e) => setKey(e.target.value)} /></Field>
-                    <Button variant="primary" loading={saveKey.isPending} disabled={!key.trim()} onClick={() => saveKey.mutate()}>{tr("Save")}</Button>
-                  </div>
-                  <ErrorBox error={saveKey.error} />
-                </div>
-              </SetupGuide>
-              )}
-            </SettingsSection>
-          </div>
-        </Modal>
-      )}
+      {admin && <VideoSettings open={settingsOpen} onClose={() => setSettingsOpen(false)} keySet={!!d?.keySet} onDeleted={(id) => { if (profileId === id) setProfileId(null); }} />}
 
       {lib.isLoading ? <Spinner /> : !items.length ? (
         <Card><Empty icon={<Clapperboard />} title={tr("Video library")} text={admin ? tr("No video yet. Films uploaded in Files appear here within a minute; for videos copied from a computer, press \"Scan the library\".") : tr("No video found on the shares: add videos to a shared folder, then scan.")} /></Card>
@@ -589,7 +593,7 @@ export function CinemaTab({ admin, tv }: { admin: boolean; tv?: boolean }) {
       <ListModal list={listSel} items={items} onClose={() => setListSel(null)} onSave={(id, body) => saveList.mutate({ id, body })} onDelete={(id) => delList.mutate(id)} onPlay={(i) => setPlay({ item: i, start: 0 })} saving={saveList.isPending} error={saveList.error || delList.error} />
 
       <Modal open={!!play} wide onClose={() => setPlay(null)} title={play ? `${play.item.title}${play.item.kind === "episode" ? ` · ${epLabel(play.item)}` : ""}` : ""}>
-        {play && <CinemaPlayer key={play.item.path} item={play.item} start={play.start} admin={admin}
+        {play && <CinemaPlayer key={play.item.path} item={play.item} start={play.start} admin={admin} tv={tv}
           onTime={(at, duration) => {
             const now = Date.now();
             if (now - lastSave.current > 5000) {
@@ -619,7 +623,7 @@ export const inLanguage = (code: string | undefined, l: string) => !!code && (LA
 /** The film player of the video library: subtitles (tracks of the file and
  * .srt/.vtt files next to it) and, when none is in the viewer's language,
  * "Generate subtitles" with speech to text. */
-function CinemaPlayer({ item, start, admin, onTime, onEnded }: { item: CinemaItem; start: number; admin: boolean; onTime: (at: number, duration: number) => void; onEnded: (duration: number) => void }) {
+export function CinemaPlayer({ item, start, admin, tv, actions, onTime, onEnded }: { item: CinemaItem; start: number; admin: boolean; tv?: boolean; actions?: ReactNode; onTime: (at: number, duration: number) => void; onEnded: (duration: number) => void }) {
   const probe = useQuery({
     queryKey: ["probe", item.path, "cinema"],
     queryFn: () => api.get<VideoProbe>(`/api/files/probe${q({ path: item.path, ...caps })}`),
@@ -636,15 +640,19 @@ function CinemaPlayer({ item, start, admin, onTime, onEnded }: { item: CinemaIte
         <SeekVideo path={item.path} start={start} probe={probe.data} subtitle={sub} title={item.title} className="aspect-video w-full rounded-lg"
           onTime={(at, d) => { setAt(at); onTime(at, d); }} onEnded={onEnded} />
       )}
-      {subs.length > 0 && (
-        <div className="flex items-center gap-2 text-[12.5px]">
+      <div className="flex flex-wrap items-center gap-2 text-[12.5px]" data-player-tools>
+        {subs.length > 0 && <>
           <span className="text-muted">{tr("Subtitles")}</span>
           <Select value={sub ?? ""} onChange={(e) => setSub(e.target.value === "" ? null : +e.target.value)} className="!h-8 max-w-[220px] text-[12.5px]" aria-label={tr("Subtitles")}>
             <option value="">{tr("No subtitles")}</option>
             {subs.map((t) => <option key={t.index} value={t.index}>{[t.title, t.lang?.toUpperCase()].filter(Boolean).join(" · ") || t.codec}</option>)}
           </Select>
-        </div>
-      )}
+        </>}
+        <span className="ml-auto flex items-center gap-1">
+          {actions}
+          {!tv && <CastButton path={item.path} name={item.path.split("/").pop() ?? item.title} />}
+        </span>
+      </div>
       {probe.isSuccess && !mine && <GenerateSubtitles path={item.path} admin={admin} />}
       <TranscriptPanel path={item.path} time={at} className="rounded-lg" />
     </div>

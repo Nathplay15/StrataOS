@@ -1,393 +1,545 @@
-import { useEffect, useState } from "react";
+// The Videos app (0.23 layout; it was "Media"): the films and series of the
+// shared folders (api/h_cinema.go). A side menu (home, continue watching,
+// watch lists, collections, one entry per library, the categories, then
+// what plays on the TVs and speakers of the home), a home page with a
+// carousel of the newest titles and rows below it, library pages with
+// filters and sorting, a page per title (play or resume, seasons and
+// episodes, cast, files) and the player (subtitles, cast to a TV).
+// The TV plugged into the NAS keeps its own 10-foot menu (media/Cinema.tsx
+// CinemaTab, pages/Hdmi.tsx).
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AppWindow, Cast as CastIcon, Clapperboard, Disc3, ListMusic, Music, Pause, Play, Plug, RefreshCcw, Search, SkipBack, SkipForward, Speaker, Trash2, Tv, Volume2 } from "lucide-react";
-import { api, q } from "../lib/api";
+import {
+  ArrowLeft, ChevronLeft, ChevronRight, Clapperboard, Clock, Film, Folder, Info, LayoutGrid, Library, List, ListPlus, MonitorPlay, Play, RefreshCw,
+  RotateCcw, Settings, Sparkles, Star, Tv, Users, Cast as CastIcon, Radio, HelpCircle,
+} from "lucide-react";
+import { api } from "../lib/api";
 import { useAction } from "../lib/hooks";
 import type { Me, Share } from "../lib/types";
-import { Badge, Button, Card, Empty, ErrorBox, Field, IconButton, Input, Notice, PageHeader, Select, Spinner, Switch, Tabs } from "../components/ui";
-import { AppLink } from "../components/AppLink";
-import { CastNotes, ReceiverIcon, SessionPanel, useReceivers, type CastSession } from "../components/Cast";
-import { tr } from "../lib/i18n";
-import { revealElement } from "../lib/intent";
-import { CinemaTab } from "./media/Cinema";
-import { cx } from "../lib/format";
+import { ago, bytes, cx, num } from "../lib/format";
+import { tr, trn } from "../lib/i18n";
+import { simpleMode, useUILevel } from "../lib/uilevel";
+import {
+  addedAt, applyFilter, collections, continueWatching, decadesOf, epLabel, featured, genresOf, group, libraryOf, matches, nextEpisode, percent, seasons, workKey,
+  type CinemaItem, type Filter, type Position, type Work,
+} from "../lib/videos";
+import { Badge, Button, Details, Empty, ErrorBox, Field, IconButton, Input, Modal, Select, Spinner, Tabs } from "../components/ui";
+import { MediaShell, ShelfRow, ShellHeading, usePlaceRequests, type ShellItem } from "../components/media/MediaShell";
+import { TvRemoteModal } from "../components/ApplianceConsole";
+import { CastButton } from "../components/Cast";
+import { ageLabel, CinemaPlayer, ListModal, Poster, PosterCard, Screensaver, TmdbOn, VideoSettings, type CinemaData, type Profile, type WatchList } from "./media/Cinema";
+import { CastPage, DLNAPage, MediaServersPage, TVPage } from "./media/Outputs";
 
-type Tab = "cinema" | "dlna" | "music" | "cast" | "tv";
+type Play = { item: CinemaItem; start: number };
 
 export default function Media({ me }: { me: Me }) {
   const admin = me.role === "admin";
-  const [tab, setTab] = useState<Tab>("cinema");
-  const tabs: { id: Tab; label: string }[] = [
-    { id: "cinema", label: tr("Video library") },
-    ...(admin ? [{ id: "dlna" as Tab, label: tr("DLNA server") }] : []),
-    { id: "music", label: tr("Music & speakers") },
-    { id: "cast", label: tr("Cast") },
-    ...(admin ? [{ id: "tv" as Tab, label: tr("TV (HDMI)") }] : []),
-  ];
-  return (
-    <div>
-      <PageHeader title={tr("Media")} subtitle={tr("Stream videos, music and photos to the TVs and speakers of your home")} icon={<Clapperboard size={20} />} />
-      <Tabs tabs={tabs} value={tab} onChange={setTab} />
-      {tab === "cinema" && <CinemaTab admin={admin} />}
-      {tab === "dlna" && admin && <DLNATab />}
-      {tab === "music" && <MusicTab admin={admin} />}
-      {tab === "cast" && <CastTab />}
-      {tab === "tv" && admin && <TVTab />}
-    </div>
-  );
-}
-
-/* ---------- DLNA server ---------- */
-
-type DLNAFolder = { share: string; type: "" | "video" | "audio" | "pictures" };
-type DLNAConfig = { enabled: boolean; name: string; interface: string; folders: DLNAFolder[] };
-type DLNAData = { config: DLNAConfig; status: { installed: boolean; service: string; audio: number; video: number; images: number }; interfaces: string[]; hostname: string; port: number };
-
-function DLNATab() {
-  const { data, error } = useQuery({ queryKey: ["media-dlna"], queryFn: () => api.get<DLNAData>("/api/media/dlna"), refetchInterval: 5000 });
-  const shares = useQuery({ queryKey: ["shares"], queryFn: () => api.get<Share[]>("/api/shares") });
-  const [c, setC] = useState<DLNAConfig | null>(null);
-  useEffect(() => { if (data && !c) setC({ ...data.config, folders: data.config.folders ?? [] }); }, [data, c]);
-  const install = useAction(() => api.post("/api/system/components/dlna/install"));
-  const save = useAction(() => api.put("/api/media/dlna", c), { success: tr("DLNA server saved") });
-  const rescan = useAction(() => api.post("/api/media/dlna/rescan"), { success: tr("Rescan started") });
-  if (!data || !c) return <><ErrorBox error={error} /><Spinner /></>;
-  const st = data.status;
-  const typeOf = (share: string) => c.folders.find((f) => f.share === share);
-  const setType = (share: string, v: string) => {
-    const rest = c.folders.filter((f) => f.share !== share);
-    setC({ ...c, folders: v === "off" ? rest : [...rest, { share, type: v as DLNAFolder["type"] }] });
-  };
-  if (!st.installed) {
-    return (
-      <Card>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="text-[13px] text-muted">{tr("The DLNA server (ReadyMedia) is not installed. Once installed, TVs, game consoles and media players of the local network can browse the chosen folders.")}</div>
-          <Button variant="primary" icon={<Plug size={15} />} loading={install.isPending} onClick={() => install.mutate()}>{tr("Install")}</Button>
-        </div>
-      </Card>
-    );
-  }
-  return (
-    <div className="space-y-5">
-      <ErrorBox error={save.error || rescan.error} />
-      <Card title={<span className="flex items-center gap-2"><Tv size={16} className="text-accent" />{tr("DLNA / UPnP media server")}</span>} actions={<Button size="sm" variant="primary" loading={save.isPending} onClick={() => save.mutate()}>{tr("Save")}</Button>}>
-        <div className="space-y-4">
-          <Switch checked={c.enabled} onChange={(v) => setC({ ...c, enabled: v })} label={tr("Enable the DLNA server")} hint={tr("TVs and consoles find it by themselves on the local network.")} />
-          <Notice tone="warn">{tr("DLNA has no authentication: every device on the local network can browse and play the chosen folders, even if the shared folder is private. Only publish what everyone at home may see.")}</Notice>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label={tr("Name shown on TVs")}><Input value={c.name} placeholder={data.hostname} onChange={(e) => setC({ ...c, name: e.target.value })} /></Field>
-            <Field label={tr("Network interface")}>
-              <Select value={c.interface} onChange={(e) => setC({ ...c, interface: e.target.value })}>
-                <option value="">{tr("All interfaces")}</option>
-                {data.interfaces.map((i) => <option key={i} value={i}>{i}</option>)}
-              </Select>
-            </Field>
-          </div>
-          <div>
-            <div className="mb-2 text-[12.5px] font-medium text-muted">{tr("Published folders")}</div>
-            {!shares.data?.length ? <div className="text-[13px] text-muted">{tr("No shared folder yet.")}</div> : (
-              <div className="space-y-1.5">
-                {shares.data.map((sh) => {
-                  const f = typeOf(sh.name);
-                  return (
-                    <div key={sh.name} className="flex flex-wrap items-center gap-3 rounded-lg border border-line px-3 py-2">
-                      <div className="min-w-0 flex-1"><div className="text-[13px] font-medium">{sh.name}</div><div className="mono truncate text-[11.5px] text-muted">{sh.path}</div></div>
-                      <Select className="w-44" value={f ? f.type : "off"} onChange={(e) => setType(sh.name, e.target.value)}>
-                        <option value="off">{tr("Not published")}</option>
-                        <option value="">{tr("All media")}</option>
-                        <option value="video">{tr("Videos")}</option>
-                        <option value="audio">{tr("Music")}</option>
-                        <option value="pictures">{tr("Pictures")}</option>
-                      </Select>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        </div>
-      </Card>
-      <Card title={tr("State")} actions={<Button size="sm" icon={<RefreshCcw size={14} />} disabled={!data.config.enabled} loading={rescan.isPending} onClick={() => rescan.mutate()}>{tr("Rescan")}</Button>}>
-        <div className="flex flex-wrap items-center gap-3 text-[13px]">
-          <Badge tone={st.service === "active" ? "ok" : "neutral"} dot>{st.service === "active" ? tr("Running") : tr("Stopped")}</Badge>
-          {st.service === "active" && <span className="text-muted">{tr("{0} videos · {1} music files · {2} pictures", st.video, st.audio, st.images)}</span>}
-          {st.service === "active" && <span className="mono text-muted">{tr("port {0}", data.port)}</span>}
-        </div>
-        <div className="mt-3 text-[12.5px] text-muted">{tr("New files are picked up automatically; a rescan rebuilds the whole index (useful after moving many files).")}</div>
-      </Card>
-    </div>
-  );
-}
-
-/* ---------- Music & speakers (OwnTone) ---------- */
-
-const M = (p: string) => `/api/media/music/proxy/${p}`;
-type MusicData = { installed: boolean; stack: string; allowed: boolean; config: { shares: string[]; users: boolean } };
-type Output = { id: string; name: string; type: string; selected: boolean; volume: number; requires_auth?: boolean };
-type Player = { state: "play" | "pause" | "stop"; volume: number; item_id: number; item_length_ms: number; item_progress_ms: number };
-type QItem = { id: number; track_id: number; title: string; artist: string; album: string; length_ms: number };
-type Album = { id: string; name: string; artist: string; uri: string; track_count?: number };
-type Artist = { id: string; name: string; uri: string; album_count?: number };
-type Playlist = { id: number; name: string; uri: string };
-type Track = { id: number; title: string; artist: string; album: string; uri: string; length_ms: number };
-type Items<T> = { items: T[] };
-
-const mmss = (ms: number) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
-
-function MusicSettings({ data }: { data: MusicData }) {
-  const shares = useQuery({ queryKey: ["shares"], queryFn: () => api.get<Share[]>("/api/shares") });
-  const [c, setC] = useState({ ...data.config, shares: data.config.shares ?? [] });
-  const save = useAction(() => api.put("/api/media/music", c), { success: tr("Music settings saved") });
-  return (
-    <Card title={tr("Music server settings")} actions={<Button size="sm" variant="primary" loading={save.isPending} onClick={() => save.mutate()}>{tr("Save")}</Button>}>
-      <ErrorBox error={save.error} />
-      <div className="space-y-4">
-        <div>
-          <div className="mb-2 text-[12.5px] font-medium text-muted">{tr("Music folders")}</div>
-          <div className="flex flex-wrap gap-2">
-            {(shares.data ?? []).map((sh) => {
-              const on = c.shares.includes(sh.name);
-              return <button key={sh.name} onClick={() => setC({ ...c, shares: on ? c.shares.filter((x) => x !== sh.name) : [...c.shares, sh.name] })} className={cx("rounded-lg border px-3 py-1.5 text-[13px]", on ? "border-accent bg-accent/10 text-accent" : "border-line text-muted hover:text-fg")}>{sh.name}</button>;
-            })}
-          </div>
-          <div className="mt-1.5 text-[11.5px] text-muted">{tr("OwnTone reads these shared folders (read-only) and scans them again when you save.")}</div>
-        </div>
-        <Switch checked={c.users} onChange={(v) => setC({ ...c, users: v })} label={tr("Let every user control the music")} hint={tr("Otherwise only administrators can play music and choose speakers.")} />
-      </div>
-    </Card>
-  );
-}
-
-function MusicTab({ admin }: { admin: boolean }) {
-  const { data, error } = useQuery({ queryKey: ["media-music"], queryFn: () => api.get<MusicData>("/api/media/music") });
-  if (!data) return <><ErrorBox error={error} /><Spinner /></>;
-  if (!data.installed) {
-    return (
-      <Card>
-        <Empty icon={<Music size={22} />} title={tr("The music server is not installed")} text={tr("Multi-room music uses OwnTone: it plays your library on AirPlay and Chromecast speakers, several at once and in sync.")}
-          action={admin ? <AppLink to="/apps"><Button variant="primary" icon={<AppWindow size={15} />}>{tr("Install OwnTone from the App Center")}</Button></AppLink> : <div className="text-[13px] text-muted">{tr("Ask an administrator to install it.")}</div>} />
-      </Card>
-    );
-  }
-  return (
-    <div className="space-y-5">
-      {data.allowed ? <MusicPlayer /> : <Notice>{tr("Music control is reserved to administrators.")}</Notice>}
-      {admin && <MusicSettings data={data} />}
-    </div>
-  );
-}
-
-function MusicPlayer() {
+  const simple = simpleMode(useUILevel(me));
   const qc = useQueryClient();
-  const player = useQuery({ queryKey: ["ot-player"], queryFn: () => api.get<Player>(M("api/player")), refetchInterval: 2000 });
-  const outputs = useQuery({ queryKey: ["ot-outputs"], queryFn: () => api.get<{ outputs: Output[] }>(M("api/outputs")), refetchInterval: 5000 });
-  const queue = useQuery({ queryKey: ["ot-queue"], queryFn: () => api.get<{ items: QItem[] }>(M("api/queue")), refetchInterval: 4000 });
-  const lib = useQuery({ queryKey: ["ot-library"], queryFn: () => api.get<{ songs: number; artists: number; albums: number; updating: boolean }>(M("api/library")), refetchInterval: 10000 });
-  const refresh = () => { qc.invalidateQueries({ queryKey: ["ot-player"] }); qc.invalidateQueries({ queryKey: ["ot-queue"] }); qc.invalidateQueries({ queryKey: ["ot-outputs"] }); };
-  const cmd = useAction((p: string) => api.put(M(p)), { onDone: refresh });
-  const setOut = useAction((o: { id: string; selected?: boolean; volume?: number }) => api.put(M(`api/outputs/${o.id}`), { selected: o.selected, volume: o.volume }), { onDone: refresh });
-  const p = player.data;
-  const now = queue.data?.items.find((i) => i.id === p?.item_id);
-  const err = player.error || outputs.error || cmd.error || setOut.error;
-  return (
-    <>
-      <ErrorBox error={err} />
-      <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
-        <Card title={<span className="flex items-center gap-2"><Disc3 size={16} className="text-accent" />{tr("Now playing")}</span>}>
-          <div className="flex flex-wrap items-center gap-5">
-            <img key={p?.item_id} src={`${M("artwork/nowplaying")}?maxwidth=300&i=${p?.item_id ?? 0}`} alt="" onError={(e) => (e.currentTarget.style.visibility = "hidden")} className="h-32 w-32 rounded-xl bg-panel-2 object-cover" />
-            <div className="min-w-0 flex-1 space-y-3">
-              <div>
-                <div className="truncate text-lg font-semibold">{now?.title ?? tr("Nothing is playing")}</div>
-                <div className="truncate text-[13px] text-muted">{[now?.artist, now?.album].filter(Boolean).join(" — ")}</div>
-              </div>
-              {p && p.item_length_ms > 0 && (
-                <div className="flex items-center gap-2 text-[11.5px] text-muted">
-                  <span className="mono">{mmss(p.item_progress_ms)}</span>
-                  <input type="range" className="flex-1" min={0} max={p.item_length_ms} defaultValue={p.item_progress_ms} key={`${p.item_id}-${Math.floor(p.item_progress_ms / 5000)}`} onMouseUp={(e) => cmd.mutate(`api/player/seek${q({ position_ms: (e.target as HTMLInputElement).value })}`)} />
-                  <span className="mono">{mmss(p.item_length_ms)}</span>
-                </div>
-              )}
-              <div className="flex items-center gap-1">
-                <IconButton title={tr("Previous")} onClick={() => cmd.mutate("api/player/previous")}><SkipBack size={18} /></IconButton>
-                <IconButton title={p?.state === "play" ? tr("Pause") : tr("Play")} onClick={() => cmd.mutate(p?.state === "play" ? "api/player/pause" : "api/player/play")}>{p?.state === "play" ? <Pause size={20} /> : <Play size={20} />}</IconButton>
-                <IconButton title={tr("Next track")} onClick={() => cmd.mutate("api/player/next")}><SkipForward size={18} /></IconButton>
-                {p && <><Volume2 size={15} className="ml-4 text-muted" /><input type="range" className="w-36" min={0} max={100} defaultValue={p.volume} key={`v${p.volume}`} onMouseUp={(e) => cmd.mutate(`api/player/volume${q({ volume: (e.target as HTMLInputElement).value })}`)} title={tr("Volume of all speakers")} /></>}
-              </div>
-            </div>
-          </div>
-        </Card>
-        <Card title={<span className="flex items-center gap-2"><Speaker size={16} className="text-accent" />{tr("Speakers")}</span>}>
-          {!outputs.data ? <Spinner /> : !outputs.data.outputs.length ? <div className="text-[13px] text-muted">{tr("No speaker found. AirPlay and Chromecast speakers appear here when they are on the same network.")}</div> : (
-            <div className="space-y-2">
-              {outputs.data.outputs.map((o) => (
-                <div key={o.id} className="space-y-1.5 rounded-lg border border-line px-3 py-2">
-                  <div className="flex items-center gap-2">
-                    <Switch aria-label={o.name} checked={o.selected} onChange={(v) => setOut.mutate({ id: o.id, selected: v })} />
-                    <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{o.name}</span>
-                    <Badge>{o.type}</Badge>
-                  </div>
-                  {o.selected && <input type="range" className="w-full" min={0} max={100} defaultValue={o.volume} key={`${o.id}-${o.volume}`} onMouseUp={(e) => setOut.mutate({ id: o.id, volume: +(e.target as HTMLInputElement).value })} />}
-                  {o.requires_auth && <div className="text-[11.5px] text-warn">{tr("This speaker asks for a PIN code: pair it from the OwnTone settings.")}</div>}
-                </div>
-              ))}
-            </div>
-          )}
-          <div className="mt-3 text-[11.5px] text-muted">{tr("Turn on several speakers to play in every room at once, in sync.")}</div>
-        </Card>
-      </div>
-      <Library onPlayed={refresh} stats={lib.data} />
-      <Card title={<span className="flex items-center gap-2"><ListMusic size={16} className="text-accent" />{tr("Queue")}</span>} actions={!!queue.data?.items.length && <Button size="sm" variant="ghost" icon={<Trash2 size={14} />} onClick={() => cmd.mutate("api/queue/clear")}>{tr("Clear")}</Button>}>
-        {!queue.data?.items.length ? <div className="text-[13px] text-muted">{tr("The queue is empty: choose an album, a playlist or a song above.")}</div> : (
-          <div className="divide-y divide-line">
-            {queue.data.items.map((i) => (
-              <div key={i.id} className={cx("flex items-center gap-3 py-1.5 text-[13px]", i.id === p?.item_id && "text-accent")}>
-                <button className="min-w-0 flex-1 truncate text-left" onClick={() => cmd.mutate(`api/player/play${q({ item_id: i.id })}`)}>{i.title} <span className="text-muted">— {i.artist}</span></button>
-                <span className="mono text-[11.5px] text-muted">{mmss(i.length_ms)}</span>
-                <IconButton title={tr("Remove")} onClick={() => api.del(M(`api/queue/items/${i.id}`)).then(refresh)}><Trash2 size={14} /></IconButton>
-              </div>
-            ))}
+  const lib = useQuery({ queryKey: ["cinema"], queryFn: () => api.get<CinemaData>("/api/cinema"), refetchInterval: (qq) => (qq.state.data?.running ? 5000 : 60000) });
+  const shares = useQuery({ queryKey: ["shares"], queryFn: () => api.get<Share[]>("/api/shares"), staleTime: 60000 });
+  const profiles = useQuery({ queryKey: ["cinema-profiles"], queryFn: () => api.get<Profile[]>("/api/cinema/profiles"), staleTime: 60000 });
+  const lists = useQuery({ queryKey: ["cinema-lists"], queryFn: () => api.get<WatchList[]>("/api/cinema/lists"), refetchInterval: 30000 });
+  const scan = useAction(() => api.post("/api/cinema/scan", {}), { onDone: () => qc.invalidateQueries({ queryKey: ["cinema"] }) });
+  const playOnTv = useAction((path: string) => api.post("/api/hdmi/remote/play", { path }), { success: tr("Sent to the TV") });
+
+  const [place, setPlace] = useState("home");
+  const [search, setSearch] = useState("");
+  const [detail, setDetail] = useState<Work | null>(null);
+  const [play, setPlay] = useState<Play | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [listSel, setListSel] = useState<WatchList | null>(null);
+  const [newList, setNewList] = useState<string | null>(null);
+  const [tvRemote, setTvRemote] = useState(false);
+  // Family profiles: age limits the server applies to the accounts an
+  // administrator chose; anyone may also pick a profile here for a stricter view.
+  const [profileId, setProfileId] = useState<string | null>(() => { try { return localStorage.getItem("strata-profile"); } catch { return null; } });
+  useEffect(() => { try { if (profileId) localStorage.setItem("strata-profile", profileId); else localStorage.removeItem("strata-profile"); } catch { /* private mode */ } }, [profileId]);
+  const mkList = useAction(() => api.post("/api/cinema/lists", { name: newList ?? "" }), { success: tr("List created"), onDone: () => { setNewList(null); void qc.invalidateQueries({ queryKey: ["cinema-lists"] }); } });
+  const saveList = useAction((l: { id: string; body: object }) => api.put(`/api/cinema/lists/${l.id}`, l.body), { success: tr("List saved"), onDone: () => qc.invalidateQueries({ queryKey: ["cinema-lists"] }) });
+  const delList = useAction((id: string) => api.del(`/api/cinema/lists/${id}`), { success: tr("List deleted"), onDone: () => { setListSel(null); void qc.invalidateQueries({ queryKey: ["cinema-lists"] }); } });
+  const lastSave = useRef(0);
+  usePlaceRequests("media", (p) => { setDetail(null); setSearch(""); setPlace(p); });
+
+  const d = lib.data;
+  const allItems = useMemo(() => d?.items ?? [], [d]);
+  const prof = profiles.data?.find((p) => p.id === profileId);
+  const items = useMemo(() => (prof && (prof.maxAge ?? 0) > 0 ? allItems.filter((i) => i.rated && (i.age ?? 0) <= prof.maxAge!) : allItems), [allItems, prof]);
+  const { movies, series } = useMemo(() => group(items), [items]);
+  const works = useMemo(() => [...movies, ...series], [movies, series]);
+  const colls = useMemo(() => collections(movies), [movies]);
+  const shareList = useMemo(() => (shares.data ?? []).map((s) => ({ name: s.name, path: s.path })), [shares.data]);
+  const libraries = useMemo(() => {
+    const m = new Map<string, Work[]>();
+    for (const w of works) {
+      const name = libraryOf(w.items[0].path, shareList) || tr("Other folders");
+      m.set(name, [...(m.get(name) ?? []), w]);
+    }
+    return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+  }, [works, shareList]);
+  const unmatched = d?.keySet ? movies.filter((w) => !w.tmdbId) : [];
+  const cw = continueWatching(items, d?.positions);
+  const positions = d?.positions;
+
+  const open = (w: Work) => { setDetail(w); };
+  const go = (p: string) => {
+    if (p === "settings") { setSettingsOpen(true); return; }
+    setDetail(null); setSearch(""); setPlace(p);
+  };
+  const resume = (w: Work): Play => {
+    if (w.kind === "episode") return nextEpisode(w, positions);
+    const p = positions?.[w.items[0].path];
+    return { item: w.items[0], start: p && p.dur && p.at < p.dur - 30 ? p.at : 0 };
+  };
+
+  const items_: ShellItem[] = [
+    { id: "home", label: tr("Home"), icon: <LayoutGrid size={16} /> },
+    { id: "continue", label: tr("Continue watching"), icon: <Clock size={16} /> },
+    { id: "lists", label: tr("Watch lists"), icon: <ListPlus size={16} /> },
+    { id: "collections", label: tr("Collections"), icon: <Library size={16} /> },
+    ...libraries.map(([name]) => ({ id: "lib:" + name, label: name, icon: <Folder size={16} />, group: tr("Libraries") })),
+    { id: "movies", label: tr("Movies"), icon: <Film size={16} />, group: tr("Categories") },
+    { id: "series", label: tr("Series"), icon: <Tv size={16} />, group: tr("Categories") },
+    ...(unmatched.length ? [{ id: "others", label: tr("Not identified"), icon: <HelpCircle size={16} />, group: tr("Categories") }] : []),
+    { id: "cast", label: tr("TVs and speakers"), icon: <CastIcon size={16} />, bottom: true },
+    ...(admin ? [
+      { id: "tv", label: tr("TV (HDMI)"), icon: <MonitorPlay size={16} />, bottom: true },
+      { id: "dlna", label: tr("DLNA server"), icon: <Radio size={16} />, bottom: true },
+      ...(simple ? [] : [{ id: "servers", label: tr("Jellyfin and Plex"), icon: <Clapperboard size={16} />, bottom: true }]),
+      { id: "settings", label: tr("Settings"), icon: <Settings size={16} />, bottom: true },
+    ] : []),
+  ];
+
+  const grid = (title: string, list: Work[], empty: ReactNode) => (
+    <WorkGrid title={title} works={list} positions={positions} onOpen={open} empty={empty} />
+  );
+
+  let body: ReactNode;
+  if (!d) body = <><ErrorBox error={lib.error} />{!lib.error && <Spinner />}</>;
+  else if (detail) {
+    body = <DetailPage w={detail} positions={positions} remote={!!d.remote} lists={lists.data ?? []} back={() => setDetail(null)} onPlay={setPlay} onOpen={open}
+      onAddToList={(l, path) => saveList.mutate({ id: l.id, body: { items: [...l.items.map((i) => i.path), path] } })} onTv={(path) => playOnTv.mutate(path)} tvError={playOnTv.error} />;
+  } else if (search.trim()) {
+    const found = works.filter((w) => matches(w, search.trim()));
+    body = grid(tr("Search results"), found, <Empty icon={<Clapperboard size={22} />} title={tr("Nothing found.")} />);
+  } else if (!items.length && ["home", "continue", "collections", "movies", "series"].includes(place)) {
+    body = (
+      <Empty icon={<Clapperboard size={22} />} title={tr("No video yet")}
+        text={admin ? tr("No video yet. Films uploaded in Files appear here within a minute; for videos copied from a computer, press \"Scan the library\".") : tr("No video found on the shares: add videos to a shared folder, then scan.")}
+        action={admin ? <Button variant="primary" icon={<RefreshCw size={15} />} loading={scan.isPending || d.running} onClick={() => scan.mutate()}>{tr("Scan the library")}</Button> : undefined} />
+    );
+  } else if (place === "home") {
+    body = (
+      <Home works={works} cw={cw} colls={colls} libraries={libraries} lists={lists.data ?? []} positions={positions} keySet={d.keySet} admin={admin}
+        onOpen={open} onPlay={(w) => setPlay(resume(w))} onResume={setPlay} go={go} openList={setListSel} newList={() => setNewList("")} setup={() => setSettingsOpen(true)} />
+    );
+  } else if (place === "continue") {
+    body = (
+      <>
+        <ShellHeading title={tr("Continue watching")} />
+        {!cw.length ? <Empty icon={<Clock size={22} />} title={tr("Nothing started")} text={tr("The films and episodes you stop before the end are found here, on every device.")} /> : (
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4">
+            {cw.map(({ item, pos }) => <ResumeCard key={item.path} item={item} pos={pos} onClick={() => setPlay({ item, start: pos.at })} />)}
           </div>
         )}
-      </Card>
+      </>
+    );
+  } else if (place === "lists") {
+    body = <ListsPage lists={lists.data ?? []} open={setListSel} create={() => setNewList("")} />;
+  } else if (place === "collections") {
+    body = grid(tr("Collections"), colls, <Empty icon={<Library size={22} />} title={tr("No collection yet")} text={tr("Films of a same saga are grouped here once their posters are found (TMDB).")} />);
+  } else if (place === "movies") body = grid(tr("Movies"), movies, <Empty icon={<Film size={22} />} title={tr("No film")} />);
+  else if (place === "series") body = grid(tr("Series"), series, <Empty icon={<Tv size={22} />} title={tr("No series")} />);
+  else if (place === "others") body = grid(tr("Not identified"), unmatched, <Empty icon={<HelpCircle size={22} />} title={tr("Every video was identified")} />);
+  else if (place.startsWith("lib:")) {
+    const name = place.slice(4);
+    body = grid(name, libraries.find(([n]) => n === name)?.[1] ?? [], <Empty icon={<Folder size={22} />} title={tr("No video in this folder")} />);
+  } else if (place === "cast") body = <CastPage />;
+  else if (place === "tv" && admin) body = <TVPage />;
+  else if (place === "dlna" && admin) body = <DLNAPage />;
+  else if (place === "servers" && admin) body = <MediaServersPage />;
+  else body = null;
+
+  const modalOpen = !!(play || listSel || newList !== null || settingsOpen || tvRemote);
+  return (
+    <TmdbOn.Provider value={!!d?.keySet}>
+      <MediaShell title={tr("Videos")} label={tr("Places of the videos")} items={items_} value={detail || search.trim() ? "" : place} onChange={go}
+        search={{ value: search, onChange: (v) => { setSearch(v); setDetail(null); }, placeholder: tr("Search a title…") }}
+        actions={<>
+          {!!profiles.data?.length && (
+            <Select value={profileId ?? ""} onChange={(e) => setProfileId(e.target.value || null)} className="!h-9 w-40 text-[12.5px]" aria-label={tr("Family profiles")}>
+              <option value="">{tr("All content")}</option>
+              {profiles.data.map((p) => <option key={p.id} value={p.id}>{p.name}{p.maxAge ? ` (${ageLabel(p.maxAge)})` : ""}</option>)}
+            </Select>
+          )}
+          {!!d?.maxAge && <Badge>{tr("Age limit: {0}", ageLabel(d.maxAge))}</Badge>}
+          {d?.remote && <IconButton title={tr("TV remote")} onClick={() => setTvRemote(true)}><Tv size={17} /></IconButton>}
+          {admin && <IconButton title={d?.running ? tr("Scanning…") : tr("Scan the library")} disabled={d?.running || scan.isPending} onClick={() => scan.mutate()}><RefreshCw size={17} className={cx((d?.running || scan.isPending) && "animate-spin")} /></IconButton>}
+        </>}>
+        <ErrorBox error={scan.error || saveList.error} />
+        <div data-videos-place={detail ? "detail" : place}>{body}</div>
+        {d && !detail && place === "home" && (
+          <p className="mt-8 text-[12px] text-muted">
+            {tr("Scanned {0} videos", d.scanned)}{d.checked && ` · ${tr("Last scan {0}", ago(d.checked))}`}{admin && ` · ${tr("Videos added from Files are picked up within a minute.")}`}
+          </p>
+        )}
+      </MediaShell>
+
+      <TvRemoteModal open={tvRemote} onClose={() => setTvRemote(false)} />
+      {admin && <VideoSettings open={settingsOpen} onClose={() => setSettingsOpen(false)} keySet={!!d?.keySet} onDeleted={(id) => { if (profileId === id) setProfileId(null); }} />}
+      <Screensaver items={allItems} disabled={modalOpen} />
+
+      <Modal open={newList !== null} onClose={() => setNewList(null)} title={tr("New list")} footer={<><Button onClick={() => setNewList(null)}>{tr("Cancel")}</Button><Button variant="primary" loading={mkList.isPending} disabled={!(newList ?? "").trim()} onClick={() => mkList.mutate()}>{tr("Add")}</Button></>}>
+        <Field label={tr("List name")}><Input value={newList ?? ""} onChange={(e) => setNewList(e.target.value)} placeholder={tr("Weekend")} /></Field>
+        <ErrorBox error={mkList.error} />
+      </Modal>
+      <ListModal list={listSel} items={items} onClose={() => setListSel(null)} onSave={(id, body) => saveList.mutate({ id, body })} onDelete={(id) => delList.mutate(id)} onPlay={(i) => setPlay({ item: i, start: 0 })} saving={saveList.isPending} error={saveList.error || delList.error} />
+
+      <Modal open={!!play} wide="xl" onClose={() => setPlay(null)} title={play ? `${play.item.title}${play.item.kind === "episode" ? ` · ${epLabel(play.item)}` : ""}` : ""}>
+        {play && <CinemaPlayer key={play.item.path} item={play.item} start={play.start} admin={admin}
+          actions={d?.remote ? <Button size="sm" variant="ghost" icon={<Tv size={14} />} loading={playOnTv.isPending} onClick={() => playOnTv.mutate(play.item.path)}>{tr("Play on the TV")}</Button> : undefined}
+          onTime={(at, duration) => {
+            const now = Date.now();
+            if (now - lastSave.current > 5000) {
+              lastSave.current = now;
+              api.put("/api/cinema/position", { path: play.item.path, at: Math.floor(at), duration }).catch(() => {});
+            }
+          }}
+          onEnded={(duration) => {
+            api.put("/api/cinema/position", { path: play.item.path, at: duration, duration }).catch(() => {});
+            void qc.invalidateQueries({ queryKey: ["cinema"] });
+          }} />}
+      </Modal>
+    </TmdbOn.Provider>
+  );
+}
+
+/* ---------- Home ---------- */
+
+function Home({ works, cw, colls, libraries, lists, positions, keySet, admin, onOpen, onPlay, onResume, go, openList, newList, setup }: {
+  works: Work[]; cw: { item: CinemaItem; pos: Position }[]; colls: Work[]; libraries: [string, Work[]][]; lists: WatchList[]; positions?: Record<string, Position>;
+  keySet: boolean; admin: boolean; onOpen: (w: Work) => void; onPlay: (w: Work) => void; onResume: (p: Play) => void; go: (p: string) => void;
+  openList: (l: WatchList) => void; newList: () => void; setup: () => void;
+}) {
+  const recent = [...works].sort((a, b) => addedAt(b) - addedAt(a)).slice(0, 14);
+  const top = works.filter((w) => (w.rating ?? 0) >= 7.5).sort((a, b) => (b.rating ?? 0) - (a.rating ?? 0)).slice(0, 14);
+  const hero = featured(works);
+  const tile = (w: Work) => <div key={workKey(w)} className="w-36 shrink-0 snap-start sm:w-40"><PosterCard w={w} onClick={() => onOpen(w)} /></div>;
+  return (
+    <div>
+      {admin && !keySet && (
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-[var(--radius-card)] bg-accent-soft px-4 py-3">
+          <Sparkles size={18} className="text-accent" />
+          <p className="min-w-0 flex-1 text-[13px]">{tr("Shows the poster, the summary, the rating and the cast of your films and series.")}</p>
+          <Button size="sm" variant="primary" onClick={setup}>{tr("Set up")}</Button>
+        </div>
+      )}
+      {hero.length > 0 && <Carousel works={hero} positions={positions} onOpen={onOpen} onPlay={onPlay} />}
+      <div className={cx(hero.length > 0 && "mt-7")}>
+        {cw.length > 0 && (
+          <ShelfRow title={tr("Continue watching")} onMore={() => go("continue")} moreLabel={tr("See all")}>
+            {cw.map(({ item, pos }) => <div key={item.path} className="w-60 shrink-0 snap-start"><ResumeCard item={item} pos={pos} onClick={() => onResume({ item, start: pos.at })} /></div>)}
+          </ShelfRow>
+        )}
+        <ShelfRow title={tr("Recently added")} onMore={() => go("movies")} moreLabel={tr("See all")}>{recent.map(tile)}</ShelfRow>
+        {libraries.length > 1 && (
+          <ShelfRow title={tr("Libraries")}>
+            {libraries.map(([name, ws]) => (
+              <button key={name} type="button" onClick={() => go("lib:" + name)} className="group w-56 shrink-0 snap-start text-left">
+                <div className="grid aspect-video grid-cols-4 gap-0.5 overflow-hidden rounded-[var(--radius-card)] bg-panel-2">
+                  {ws.filter((w) => w.tmdbId).slice(0, 4).map((w) => <Poster key={workKey(w)} w={w} className="h-full w-full object-cover transition group-hover:scale-105" />)}
+                </div>
+                <div className="mt-1.5 truncate text-[13px] font-medium group-hover:text-accent">{name}</div>
+                <div className="text-[11.5px] text-muted">{trn(ws.length, "{0} title", "{0} titles")}</div>
+              </button>
+            ))}
+          </ShelfRow>
+        )}
+        {colls.length > 0 && <ShelfRow title={tr("Collections")} onMore={() => go("collections")} moreLabel={tr("See all")}>{colls.map(tile)}</ShelfRow>}
+        {top.length > 0 && <ShelfRow title={tr("Top rated")}>{top.map(tile)}</ShelfRow>}
+        <section className="mt-7">
+          <div className="mb-2.5 flex items-center justify-between gap-3">
+            <h3 className="text-[14.5px] font-semibold">{tr("Watch together")}</h3>
+            <Button size="sm" variant="ghost" icon={<ListPlus size={14} />} onClick={newList}>{tr("New list")}</Button>
+          </div>
+          {!lists.length ? <p className="text-[12.5px] text-muted">{tr("No list yet: create one and share it with other accounts.")}</p> : (
+            <div className="flex flex-wrap gap-2">{lists.map((l) => <ListChip key={l.id} l={l} onClick={() => openList(l)} />)}</div>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}
+
+/** The big pictures at the top of the home page: the newest titles, one
+ *  after the other (every 8 seconds, paused on hover). */
+function Carousel({ works, positions, onOpen, onPlay }: { works: Work[]; positions?: Record<string, Position>; onOpen: (w: Work) => void; onPlay: (w: Work) => void }) {
+  const [i, setI] = useState(0);
+  const [hold, setHold] = useState(false);
+  const n = works.length;
+  useEffect(() => {
+    if (hold || n < 2 || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const t = setInterval(() => setI((x) => (x + 1) % n), 8000);
+    return () => clearInterval(t);
+  }, [hold, n]);
+  const w = works[Math.min(i, n - 1)];
+  const started = w.items.some((it) => positions?.[it.path]);
+  return (
+    <section aria-roledescription="carousel" aria-label={tr("Newest titles")} onMouseEnter={() => setHold(true)} onMouseLeave={() => setHold(false)}
+      className="relative overflow-hidden rounded-[var(--radius-card)] bg-black text-white shadow-[var(--shadow)]" data-videos-carousel>
+      <Poster key={workKey(w) + ":bg"} w={w} className="absolute inset-0 h-full w-full scale-110 object-cover opacity-60 blur-2xl" />
+      <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/55 to-black/10" />
+      <div className="relative flex min-h-[230px] items-end gap-5 p-5 sm:min-h-[300px] sm:p-7">
+        <button type="button" onClick={() => onOpen(w)} className="hidden shrink-0 overflow-hidden rounded-[var(--radius-ctl)] shadow-2xl sm:block" aria-label={w.title}>
+          <Poster w={w} className="aspect-[2/3] w-36 object-cover md:w-44" />
+        </button>
+        <div className="min-w-0 max-w-xl flex-1">
+          <h2 className="text-2xl font-semibold leading-tight sm:text-3xl">{w.title}</h2>
+          <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[12.5px] text-white/80">
+            {w.year ? <span>{w.year}</span> : null}
+            {w.rating ? <span className="flex items-center gap-0.5"><Star size={12} className="text-amber-300" />{num(w.rating, 1)}</span> : null}
+            {w.runtime ? <span>{tr("{0} min", w.runtime)}</span> : null}
+            {w.kind === "episode" && <span>{trn(w.items.length, "{0} episode", "{0} episodes")}</span>}
+            {(w.genres ?? []).slice(0, 3).map((g) => <span key={g} className="rounded-full bg-white/15 px-2 py-0.5">{g}</span>)}
+          </div>
+          {w.overview && <p className="mt-2 line-clamp-3 text-[13px] text-white/85">{w.overview}</p>}
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Button variant="primary" icon={<Play size={15} />} onClick={() => onPlay(w)}>{started ? tr("Resume") : tr("Play")}</Button>
+            <Button icon={<Info size={15} />} onClick={() => onOpen(w)} className="!border-white/20 !bg-white/15 !text-white hover:!bg-white/25">{tr("More info")}</Button>
+          </div>
+        </div>
+      </div>
+      {n > 1 && (
+        <>
+          <button type="button" className="absolute left-2 top-1/2 hidden -translate-y-1/2 rounded-full bg-black/40 p-1.5 hover:bg-black/60 sm:block" onClick={() => setI((i - 1 + n) % n)} aria-label={tr("Previous")}><ChevronLeft size={18} /></button>
+          <button type="button" className="absolute right-2 top-1/2 hidden -translate-y-1/2 rounded-full bg-black/40 p-1.5 hover:bg-black/60 sm:block" onClick={() => setI((i + 1) % n)} aria-label={tr("Next")}><ChevronRight size={18} /></button>
+          <div className="absolute bottom-3 right-4 flex gap-1.5">
+            {works.map((x, k) => <button key={workKey(x)} type="button" onClick={() => setI(k)} aria-label={x.title} aria-current={k === i ? "true" : undefined} className={cx("h-1.5 rounded-full transition-all", k === i ? "w-5 bg-white" : "w-1.5 bg-white/50")} />)}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
+function ResumeCard({ item, pos, onClick }: { item: CinemaItem; pos: Position; onClick: () => void }) {
+  const pct = percent(pos);
+  return (
+    <button type="button" onClick={onClick} className="group w-full text-left">
+      <div className="relative aspect-video overflow-hidden rounded-[var(--radius-card)] bg-panel-2">
+        <Poster w={{ ...item, items: [item] }} className="h-full w-full object-cover transition duration-300 group-hover:scale-105" />
+        <span className="absolute inset-0 flex items-center justify-center bg-black/30 opacity-0 transition group-hover:opacity-100"><Play size={28} className="text-white" /></span>
+        <span className="absolute inset-x-0 bottom-0 h-1 bg-black/40"><span className="block h-full bg-accent" style={{ width: `${pct}%` }} /></span>
+      </div>
+      <div className="mt-1.5 truncate text-[13px] font-medium group-hover:text-accent">{item.title}{item.kind === "episode" ? ` · ${epLabel(item)}` : ""}</div>
+      <div className="text-[11.5px] text-muted">{tr("Resume")} · {pct}%</div>
+    </button>
+  );
+}
+
+function ListChip({ l, onClick }: { l: WatchList; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className="flex items-center gap-2 rounded-[var(--radius-ctl)] bg-field px-3 py-2 text-[12.5px] hover:bg-field-hover">
+      <span className="font-medium">{l.name}</span>
+      <Badge>{trn(l.items.length, "{0} video", "{0} videos")}</Badge>
+      {!!l.with?.length && <span className="text-muted" title={tr("Shared with {0}", l.with.join(", "))}><Users size={13} /></span>}
+      {!l.mine && <Badge tone="accent">{l.owner}</Badge>}
+    </button>
+  );
+}
+
+function ListsPage({ lists, open, create }: { lists: WatchList[]; open: (l: WatchList) => void; create: () => void }) {
+  return (
+    <>
+      <ShellHeading title={tr("Watch lists")} sub={tr("Lists of films and episodes to watch, yours and the ones shared with you.")} actions={<Button variant="primary" icon={<ListPlus size={15} />} onClick={create}>{tr("New list")}</Button>} />
+      {!lists.length ? <Empty icon={<ListPlus size={22} />} title={tr("No list yet")} text={tr("No list yet: create one and share it with other accounts.")} /> : (
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4">
+          {lists.map((l) => (
+            <button key={l.id} type="button" onClick={() => open(l)} className="group text-left">
+              <div className="grid aspect-video grid-cols-3 gap-0.5 overflow-hidden rounded-[var(--radius-card)] bg-panel-2">
+                {l.items.slice(0, 3).map((i) => <Poster key={i.path} w={{ ...i, items: [i] }} className="h-full w-full object-cover" />)}
+              </div>
+              <div className="mt-1.5 truncate text-[13px] font-medium group-hover:text-accent">{l.name}</div>
+              <div className="text-[11.5px] text-muted">{[trn(l.items.length, "{0} video", "{0} videos"), l.mine ? (l.with?.length ? tr("Shared with {0}", l.with.join(", ")) : "") : l.owner].filter(Boolean).join(" · ")}</div>
+            </button>
+          ))}
+        </div>
+      )}
     </>
   );
 }
 
-type LibTab = "albums" | "artists" | "playlists";
+/* ---------- A library page: filters, sort, cards or list ---------- */
 
-function Library({ onPlayed, stats }: { onPlayed: () => void; stats?: { songs: number; artists: number; albums: number; updating: boolean } }) {
-  const [tab, setTab] = useState<LibTab>("albums");
-  const [artist, setArtist] = useState<Artist | null>(null);
-  const [search, setSearch] = useState("");
-  const [term, setTerm] = useState("");
-  useEffect(() => { const t = setTimeout(() => setTerm(search.trim()), 350); return () => clearTimeout(t); }, [search]);
-  const albums = useQuery({ queryKey: ["ot-albums", artist?.id], queryFn: () => api.get<Items<Album>>(M(artist ? `api/library/artists/${artist.id}/albums` : "api/library/albums")), enabled: tab === "albums" && !term });
-  const artists = useQuery({ queryKey: ["ot-artists"], queryFn: () => api.get<Items<Artist>>(M("api/library/artists")), enabled: tab === "artists" && !term });
-  const playlists = useQuery({ queryKey: ["ot-playlists"], queryFn: () => api.get<Items<Playlist>>(M("api/library/playlists")), enabled: tab === "playlists" && !term });
-  const found = useQuery({ queryKey: ["ot-search", term], queryFn: () => api.get<{ tracks?: Items<Track>; albums?: Items<Album>; artists?: Items<Artist> }>(M(`api/search${q({ type: "tracks,albums,artists", query: term, limit: 30 })}`)), enabled: !!term });
-  const play = useAction((uri: string) => api.post(M(`api/queue/items/add${q({ uris: uri, clear: "true", playback: "start" })}`)), { onDone: onPlayed });
-  const enqueue = useAction((uri: string) => api.post(M(`api/queue/items/add${q({ uris: uri })}`)), { success: tr("Added to the queue"), onDone: onPlayed });
-  const albumGrid = (list: Album[]) => (
-    <div className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-4">
-      {list.map((a) => (
-        <div key={a.id} className="group">
-          <button className="relative block aspect-square w-full overflow-hidden rounded-xl bg-panel-2" onClick={() => play.mutate(a.uri)} title={tr("Play")}>
-            <img src={`${M(`artwork/group/${a.id}`)}?maxwidth=300`} alt="" loading="lazy" onError={(e) => (e.currentTarget.style.visibility = "hidden")} className="h-full w-full object-cover" />
-            <span className="absolute inset-0 hidden items-center justify-center bg-black/40 text-white group-hover:flex"><Play size={30} /></span>
-          </button>
-          <div className="mt-1.5 flex items-start gap-1">
-            <div className="min-w-0 flex-1"><div className="truncate text-[13px] font-medium">{a.name}</div><div className="truncate text-[11.5px] text-muted">{a.artist}</div></div>
-            <button className="text-[11px] text-muted hover:text-accent" onClick={() => enqueue.mutate(a.uri)} title={tr("Add to the queue")}>+</button>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-  const loading = <Spinner />;
-  let body;
-  if (term) {
-    const f = found.data;
-    body = !f ? loading : (
-      <div className="space-y-4">
-        {!!f.tracks?.items.length && <div className="divide-y divide-line">{f.tracks.items.map((t) => (
-          <button key={t.id} className="flex w-full items-center gap-3 py-1.5 text-left text-[13px] hover:text-accent" onClick={() => play.mutate(t.uri)}><Play size={13} /><span className="min-w-0 flex-1 truncate">{t.title} <span className="text-muted">— {t.artist} · {t.album}</span></span><span className="mono text-[11.5px] text-muted">{mmss(t.length_ms)}</span></button>
-        ))}</div>}
-        {!!f.albums?.items.length && albumGrid(f.albums.items)}
-        {!f.tracks?.items.length && !f.albums?.items.length && <div className="text-[13px] text-muted">{tr("Nothing found.")}</div>}
-      </div>
-    );
-  } else if (tab === "albums") {
-    body = !albums.data ? loading : !albums.data.items.length ? <div className="text-[13px] text-muted">{tr("No album in the library yet.")}</div> : albumGrid(albums.data.items);
-  } else if (tab === "artists") {
-    body = !artists.data ? loading : (
-      <div className="@container"><div className="grid gap-1 @xl:grid-cols-2 @3xl:grid-cols-3">
-        {artists.data.items.map((a) => <button key={a.id} className="truncate rounded-lg px-3 py-2 text-left text-[13px] hover:bg-panel-2" onClick={() => { setArtist(a); setTab("albums"); }}>{a.name} <span className="text-muted">· {a.album_count ?? 0}</span></button>)}
-      </div></div>
-    );
-  } else {
-    body = !playlists.data ? loading : !playlists.data.items.length ? <div className="text-[13px] text-muted">{tr("No playlist.")}</div> : (
-      <div className="divide-y divide-line">
-        {playlists.data.items.map((p) => <button key={p.id} className="flex w-full items-center gap-2 py-2 text-left text-[13px] hover:text-accent" onClick={() => play.mutate(p.uri)}><Play size={13} />{p.name}</button>)}
-      </div>
-    );
-  }
+function WorkGrid({ title, works, positions, onOpen, empty }: { title: string; works: Work[]; positions?: Record<string, Position>; onOpen: (w: Work) => void; empty: ReactNode }) {
+  const [f, setF] = useState<Filter>({ sort: "added" });
+  const [view, setView] = useState<"cards" | "list">(() => (localStorage.getItem("strata-videos-view") === "list" ? "list" : "cards"));
+  useEffect(() => { try { localStorage.setItem("strata-videos-view", view); } catch { /* private mode */ } }, [view]);
+  const genres = genresOf(works);
+  const decades = decadesOf(works);
+  const shown = applyFilter(works, f, positions);
   return (
-    <Card title={<span className="flex items-center gap-2"><Music size={16} className="text-accent" />{tr("Library")}{stats && <span className="text-[12px] font-normal text-muted">{tr("{0} songs · {1} albums · {2} artists", stats.songs, stats.albums, stats.artists)}{stats.updating ? " · " + tr("scanning…") : ""}</span>}</span>}
-      actions={<div className="relative"><Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" /><Input className="w-52 !pl-8" placeholder={tr("Search")} value={search} onChange={(e) => setSearch(e.target.value)} /></div>}>
-      <ErrorBox error={albums.error || artists.error || playlists.error || found.error || play.error} />
-      {!term && (
-        <div className="mb-4 flex flex-wrap items-center gap-2">
-          {(["albums", "artists", "playlists"] as LibTab[]).map((t) => (
-            <button key={t} onClick={() => { setTab(t); setArtist(null); }} className={cx("rounded-lg px-3 py-1 text-[13px]", tab === t ? "bg-accent text-white" : "text-muted hover:bg-panel-2")}>{{ albums: tr("Albums"), artists: tr("Artists"), playlists: tr("Playlists") }[t]}</button>
-          ))}
-          {artist && <Badge tone="accent">{artist.name}</Badge>}
+    <>
+      <ShellHeading title={title} sub={trn(shown.length, "{0} title", "{0} titles")} />
+      {works.length > 0 && (
+        <div className="mb-4 flex flex-wrap items-center gap-2" data-videos-filters>
+          {genres.length > 0 && (
+            <Select value={f.genre ?? ""} onChange={(e) => setF({ ...f, genre: e.target.value || undefined })} className="!h-9 w-40 text-[12.5px]" aria-label={tr("Genre")}>
+              <option value="">{tr("All genres")}</option>
+              {genres.map((g) => <option key={g} value={g}>{g}</option>)}
+            </Select>
+          )}
+          {decades.length > 1 && (
+            <Select value={f.decade ?? ""} onChange={(e) => setF({ ...f, decade: +e.target.value || undefined })} className="!h-9 w-36 text-[12.5px]" aria-label={tr("Year")}>
+              <option value="">{tr("All years")}</option>
+              {decades.map((y) => <option key={y} value={y}>{tr("{0}s", y)}</option>)}
+            </Select>
+          )}
+          <Select value={f.watched ?? ""} onChange={(e) => setF({ ...f, watched: (e.target.value || undefined) as Filter["watched"] })} className="!h-9 w-40 text-[12.5px]" aria-label={tr("Progress")}>
+            <option value="">{tr("Watched or not")}</option>
+            <option value="unwatched">{tr("Not started")}</option>
+            <option value="started">{tr("Started")}</option>
+          </Select>
+          <Select value={f.sort} onChange={(e) => setF({ ...f, sort: e.target.value as Filter["sort"] })} className="!h-9 w-44 text-[12.5px]" aria-label={tr("Sort by")}>
+            <option value="added">{tr("Recently added")}</option>
+            <option value="name">{tr("Name")}</option>
+            <option value="year">{tr("Release year")}</option>
+            <option value="rating">{tr("Rating")}</option>
+          </Select>
+          <div className="ml-auto flex gap-0.5">
+            <IconButton title={tr("Cards")} className={cx(view === "cards" && "text-accent")} aria-pressed={view === "cards"} onClick={() => setView("cards")}><LayoutGrid size={16} /></IconButton>
+            <IconButton title={tr("List")} className={cx(view === "list" && "text-accent")} aria-pressed={view === "list"} onClick={() => setView("list")}><List size={16} /></IconButton>
+          </div>
         </div>
       )}
-      {body}
-    </Card>
-  );
-}
-
-/* ---------- Cast ---------- */
-
-function CastTab() {
-  const sessions = useQuery({ queryKey: ["cast-sessions"], queryFn: () => api.get<{ sessions: CastSession[] }>("/api/media/cast/sessions"), refetchInterval: 3000 });
-  const rec = useReceivers();
-  return (
-    <div className="space-y-5">
-      <Card title={<span className="flex items-center gap-2"><CastIcon size={16} className="text-accent" />{tr("Playing now")}</span>}>
-        <ErrorBox error={sessions.error} />
-        {!sessions.data ? <Spinner /> : !sessions.data.sessions.length ? (
-          <Empty icon={<CastIcon size={22} />} title={tr("Nothing is being cast")} text={tr("In Files or Photos, use the Cast button of a video, a song or a picture to play it on one or several TVs.")} />
-        ) : (
-          <div className="space-y-5">
-            {sessions.data.sessions.map((s) => (
-              <div key={s.id}>
-                <div className="mb-2 flex items-center gap-2 text-[13px]"><span className="font-medium">{s.name}</span><span className="mono truncate text-[11.5px] text-muted">{s.path}</span></div>
-                <SessionPanel s={s} />
-              </div>
-            ))}
-          </div>
-        )}
-      </Card>
-      <Card title={tr("Receivers on the local network")} actions={<Button size="sm" variant="ghost" icon={<RefreshCcw size={14} />} loading={rec.isFetching} onClick={rec.rescan}>{tr("Search again")}</Button>}>
-        <ErrorBox error={rec.error} />
-        {!rec.data ? <Spinner label={tr("Searching for TVs and speakers…")} /> : !rec.data.receivers.length ? (
-          <div className="text-[13px] text-muted">{tr("No receiver found. Chromecast devices and DLNA TVs must be switched on and on the same network as the NAS.")}</div>
-        ) : (
-          <div className="grid gap-2 sm:grid-cols-2">
-            {rec.data.receivers.map((r) => (
-              <div key={r.id} className="flex items-center gap-3 rounded-lg border border-line px-3 py-2">
-                <ReceiverIcon r={r} />
-                <div className="min-w-0 flex-1"><div className="truncate text-[13px] font-medium">{r.name}</div><div className="truncate text-[11.5px] text-muted">{[r.model, r.addr].filter(Boolean).join(" · ")}</div></div>
-                <Badge tone="accent">{r.kind === "chromecast" ? "Chromecast" : "DLNA"}</Badge>
-              </div>
-            ))}
-          </div>
-        )}
-        <div className="mt-4"><CastNotes /></div>
-      </Card>
-    </div>
-  );
-}
-
-/* ---------- TV plugged into the NAS (HDMI): the door to its settings ---------- */
-
-function TVTab() {
-  return (
-    <Card title={<span className="flex items-center gap-2"><Tv size={16} className="text-accent" />{tr("HDMI output (TV)")}</span>}>
-      <div className="space-y-3">
-        <p className="text-[13px]">{tr("A TV plugged into the NAS (HDMI) shows a full-screen menu: films, series, photos, music and TV apps, driven with the TV remote or your phone.")}</p>
-        <p className="text-[12.5px] text-muted">{tr("While a screen is connected to the HDMI output, the NAS runs a full-screen menu on it (films, series, photos, music), driven with the TV's own remote, a Bluetooth remote, a gamepad, a keyboard or the phone remote.")}</p>
-        <div className="flex flex-wrap gap-2">
-          <span onClick={() => revealElement("settings-hdmi")}><AppLink to="/system/settings" className="btn inline-flex items-center rounded-[9px] border border-line bg-panel px-3 py-1.5 text-[12.5px] font-medium hover:border-accent/50">{tr("Open the TV settings")}</AppLink></span>
-          <span onClick={() => revealElement("settings-tv-apps")}><AppLink to="/system/settings" className="btn inline-flex items-center rounded-[9px] border border-line bg-panel px-3 py-1.5 text-[12.5px] font-medium hover:border-accent/50">{tr("Apps on the TV")}</AppLink></span>
-          <span onClick={() => revealElement("settings-tv-profiles")}><AppLink to="/system/settings" className="btn inline-flex items-center rounded-[9px] border border-line bg-panel px-3 py-1.5 text-[12.5px] font-medium hover:border-accent/50">{tr("Family profiles on the TV")}</AppLink></span>
-          <span onClick={() => revealElement("settings-tv-cec")}><AppLink to="/system/settings" className="btn inline-flex items-center rounded-[9px] border border-line bg-panel px-3 py-1.5 text-[12.5px] font-medium hover:border-accent/50">{tr("TV remote (HDMI-CEC)")}</AppLink></span>
+      {!shown.length ? (works.length ? <Empty icon={<Clapperboard size={22} />} title={tr("Nothing matches these filters")} /> : empty) : view === "cards" ? (
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-3 sm:grid-cols-[repeat(auto-fill,minmax(160px,1fr))]" data-videos-grid>
+          {shown.map((w) => <PosterCard key={workKey(w)} w={w} onClick={() => onOpen(w)} />)}
         </div>
-      </div>
-    </Card>
+      ) : (
+        <div className="divide-y divide-line overflow-hidden rounded-[var(--radius-card)] border border-line bg-panel" data-videos-list>
+          {shown.map((w) => (
+            <button key={workKey(w)} type="button" onClick={() => onOpen(w)} className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-panel-2">
+              <Poster w={w} className="h-14 w-10 shrink-0 rounded object-cover" />
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-[13.5px] font-medium">{w.title}</div>
+                <div className="truncate text-[11.5px] text-muted">{[w.year, (w.genres ?? []).slice(0, 3).join(", "), w.kind === "episode" ? trn(w.items.length, "{0} episode", "{0} episodes") : w.kind === "collection" ? trn(w.items.length, "{0} film", "{0} films") : w.runtime ? tr("{0} min", w.runtime) : ""].filter(Boolean).join(" · ")}</div>
+              </div>
+              {w.rating ? <span className="flex items-center gap-0.5 text-[12px] text-warn"><Star size={12} />{num(w.rating, 1)}</span> : null}
+            </button>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+/* ---------- The page of a title ---------- */
+
+function DetailPage({ w, positions, remote, lists, back, onPlay, onOpen, onAddToList, onTv, tvError }: {
+  w: Work; positions?: Record<string, Position>; remote: boolean; lists: WatchList[]; back: () => void; onPlay: (p: Play) => void; onOpen: (w: Work) => void;
+  onAddToList: (l: WatchList, path: string) => void; onTv: (path: string) => void; tvError: unknown;
+}) {
+  const [season, setSeason] = useState<string>("");
+  const [listId, setListId] = useState("");
+  const isSeries = w.kind === "episode";
+  const isColl = w.kind === "collection";
+  const first = w.items[0];
+  const resume = isSeries ? nextEpisode(w, positions) : (() => { const p = positions?.[first.path]; return { item: first, start: p && p.dur && p.at < p.dur - 30 ? p.at : 0 }; })();
+  const ss = isSeries ? seasons(w.items) : [];
+  const cur = ss.find((s) => String(s.season) === season) ?? ss.find((s) => s.items.includes(resume.item)) ?? ss[0];
+  const editable = lists.filter((l) => l.mine || l.with?.length);
+  return (
+    <div data-videos-detail>
+      <button type="button" className="mb-3 inline-flex items-center gap-1 text-[12.5px] text-muted hover:text-fg" onClick={back}><ArrowLeft size={14} />{tr("Back")}</button>
+      <section className="relative overflow-hidden rounded-[var(--radius-card)] bg-black text-white shadow-[var(--shadow)]">
+        <Poster w={w} className="absolute inset-0 h-full w-full scale-110 object-cover opacity-50 blur-2xl" />
+        <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/60 to-black/30" />
+        <div className="relative flex flex-col gap-5 p-5 sm:flex-row sm:p-7">
+          <Poster w={w} className="aspect-[2/3] w-32 shrink-0 rounded-[var(--radius-ctl)] object-cover shadow-2xl sm:w-48" />
+          <div className="min-w-0 flex-1">
+            <h2 className="text-2xl font-semibold leading-tight sm:text-3xl">{w.title}</h2>
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-[12.5px] text-white/80">
+              {w.year ? <span>{w.year}</span> : null}
+              {w.rating ? <span className="flex items-center gap-0.5"><Star size={12} className="text-amber-300" />{num(w.rating, 1)}</span> : null}
+              {w.runtime && !isSeries && !isColl ? <span>{tr("{0} min", w.runtime)}</span> : null}
+              {isSeries && <span>{trn(ss.length, "{0} season", "{0} seasons")} · {trn(w.items.length, "{0} episode", "{0} episodes")}</span>}
+              {isColl && <span>{trn(w.items.length, "{0} film", "{0} films")}</span>}
+              {(w.genres ?? []).map((g) => <span key={g} className="rounded-full bg-white/15 px-2 py-0.5">{g}</span>)}
+            </div>
+            {w.overview && <p className="mt-3 max-w-3xl text-[13.5px] text-white/90">{w.overview}</p>}
+            {!!w.cast?.length && <p className="mt-2 text-[12.5px] text-white/70">{tr("Cast")}: {w.cast.join(", ")}</p>}
+            {!isColl && (
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                <Button variant="primary" icon={<Play size={15} />} onClick={() => onPlay(resume)}>
+                  {resume.start > 0 ? (isSeries ? tr("Resume {0}", epLabel(resume.item)) : tr("Resume")) : isSeries ? tr("Play {0}", epLabel(resume.item)) : tr("Play")}
+                </Button>
+                {resume.start > 0 && <Button icon={<RotateCcw size={15} />} className="!border-white/20 !bg-white/15 !text-white hover:!bg-white/25" onClick={() => onPlay({ item: resume.item, start: 0 })}>{tr("From the start")}</Button>}
+                {remote && <Button icon={<Tv size={15} />} className="!border-white/20 !bg-white/15 !text-white hover:!bg-white/25" onClick={() => onTv(resume.item.path)}>{tr("Play on the TV")}</Button>}
+                <CastButton path={resume.item.path} name={resume.item.path.split("/").pop() ?? w.title} dark />
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+      <ErrorBox error={tvError} />
+
+      {isSeries && cur && (
+        <section className="mt-6">
+          {ss.length > 1 && <Tabs tabs={ss.map((s) => ({ id: String(s.season), label: s.season ? tr("Season {0}", s.season) : tr("Extras") }))} value={String(cur.season)} onChange={setSeason} />}
+          <div className="divide-y divide-line overflow-hidden rounded-[var(--radius-card)] border border-line bg-panel" data-videos-episodes>
+            {cur.items.map((e) => {
+              const p = positions?.[e.path];
+              const pct = p ? percent(p) : 0;
+              return (
+                <div key={e.path} className="flex items-center gap-3 px-3 py-2.5">
+                  <button type="button" className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => onPlay({ item: e, start: p && p.dur && p.at < p.dur - 30 ? p.at : 0 })}>
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-field text-muted"><Play size={14} /></span>
+                    <span className="min-w-0">
+                      <span className="mono block text-[13px] font-medium">{epLabel(e)}</span>
+                      {pct > 0 && <span className="mt-1 block h-1 w-32 overflow-hidden rounded-full bg-field"><span className="block h-full bg-accent" style={{ width: `${pct}%` }} /></span>}
+                    </span>
+                  </button>
+                  <span className="hidden text-[11.5px] text-muted sm:inline">{bytes(e.size)}</span>
+                  {remote && <IconButton title={tr("Play on the TV")} onClick={() => onTv(e.path)}><Tv size={15} /></IconButton>}
+                  <CastButton path={e.path} name={e.path.split("/").pop() ?? e.title} />
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {isColl && (
+        <section className="mt-6">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-3 sm:grid-cols-[repeat(auto-fill,minmax(160px,1fr))]">
+            {w.items.map((i) => { const m: Work = { ...i, items: [i] }; return <PosterCard key={i.path} w={m} onClick={() => onOpen(m)} />; })}
+          </div>
+        </section>
+      )}
+
+      {!isColl && editable.length > 0 && (
+        <div className="mt-5 flex flex-wrap items-center gap-2">
+          <Select value={listId} onChange={(e) => setListId(e.target.value)} className="!h-9 w-56 text-[12.5px]" aria-label={tr("Add to a list")}>
+            <option value="">{tr("Add to a list…")}</option>
+            {editable.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+          </Select>
+          <Button size="sm" icon={<ListPlus size={14} />} disabled={!listId} onClick={() => { const l = lists.find((x) => x.id === listId); if (l) { onAddToList(l, resume.item.path); setListId(""); } }}>{tr("Add")}</Button>
+        </div>
+      )}
+
+      {!isColl && (
+        <Details label={tr("Files")} className="mt-5">
+          <div className="space-y-1 text-[12.5px]">
+            {w.items.map((i) => (
+              <div key={i.path} className="flex flex-wrap items-center gap-2">
+                <span className="mono min-w-0 flex-1 break-all text-muted">{i.path}</span>
+                <span className="text-muted">{bytes(i.size)}</span>
+              </div>
+            ))}
+          </div>
+        </Details>
+      )}
+    </div>
   );
 }
