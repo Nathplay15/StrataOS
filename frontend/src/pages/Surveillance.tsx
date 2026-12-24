@@ -1,16 +1,18 @@
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Cctv, Download, ExternalLink, FileCode, Pencil, Play, Plug, Plus, ScanEye, Scissors, Trash2, Tv, Video } from "lucide-react";
-import { api, ApiError, q, streamOK } from "../lib/api";
+import { Cctv, Download, ExternalLink, FileCode, Pencil, Play, Plug, Plus, Scissors, Trash2, Video } from "lucide-react";
+import { api, ApiError, q } from "../lib/api";
 import { useAction } from "../lib/hooks";
 import { bytes, cx, dateTime } from "../lib/format";
 import { Badge, Button, Card, Checkbox, Empty, ErrorBox, Field, IconButton, Input, Modal, Notice, PageHeader, Select, Spinner, Switch, Tabs, useUI } from "../components/ui";
 import { srv, tr } from "../lib/i18n";
 import { caps } from "../components/files/MediaPlayer";
+import { parseZones, ZoneEditor } from "./surveillance/zones";
+import { DetectionTab, objectLabel, type Detection } from "./surveillance/Detection";
 
 type Status = { state: string; since?: string; error?: string; restarts: number };
 type Camera = {
-  id: string; name: string; url: string; subUrl?: string; username?: string; password?: string; enabled: boolean; engine?: string; audio?: boolean; motion?: boolean; zones?: string;
+  id: string; name: string; url: string; subUrl?: string; username?: string; password?: string; enabled: boolean; engine?: string; audio?: boolean; motion?: boolean; faces?: boolean; zones?: string;
   keepDays?: number; maxGb?: number; status: Status; size: number; segments: number; oldest?: string; frigateName?: string; motionAt?: string;
 };
 type Frigate = {
@@ -18,13 +20,7 @@ type Frigate = {
   notify: boolean; notifyMinutes: number; cameras: number; running?: boolean; webPort?: string; mediaDir?: string; error?: string;
 };
 type Vol = { path: string; label: string; free: number };
-type Detection = { installed: boolean; builtin: boolean; hook: boolean; modelSize: number; tvAlerts: boolean };
-type Data = { installed: boolean; classifierInstalled: boolean; detection: Detection; folder: string; folderError: string; alertMinutes: number; segmentSeconds: number; clipPre: number; clipPost: number; clipKeepDays: number; cameras: Camera[]; volumes: Vol[] | null; frigate: Frigate };
-/** The objects the local detection names, in the interface's language. */
-const objectLabel = (l: string) => ({
-  person: tr("person"), bicycle: tr("bicycle"), car: tr("car"), motorcycle: tr("motorcycle"), bus: tr("bus"), truck: tr("truck"),
-  bird: tr("bird"), cat: tr("cat"), dog: tr("dog"), horse: tr("horse"),
-} as Record<string, string>)[l] ?? l;
+export type Data = { installed: boolean; classifierInstalled: boolean; detection: Detection; folder: string; folderError: string; alertMinutes: number; segmentSeconds: number; clipPre: number; clipPost: number; clipKeepDays: number; cameras: Camera[]; volumes: Vol[] | null; frigate: Frigate };
 type Clip = { name: string; at: string; size: number; label?: string; filtered?: boolean };
 type Segment = { name: string; start: string; end: string; size: number; open?: boolean };
 type Recs = { days: string[]; day: string; segments: Segment[] };
@@ -50,97 +46,19 @@ function StateBadge({ s }: { s: Status }) {
 
 /* ---------- Camera dialog ---------- */
 
-type Draft = { name: string; url: string; subUrl: string; username: string; password: string; enabled: boolean; engine: string; audio: boolean; motion: boolean; zones: string; keepDays: string; maxGb: string };
+type Draft = { name: string; url: string; subUrl: string; username: string; password: string; enabled: boolean; engine: string; audio: boolean; motion: boolean; faces: boolean; zones: string; keepDays: string; maxGb: string };
 
 const draftOf = (c?: Camera): Draft => ({
   name: c?.name ?? "", url: c?.url ?? "", subUrl: c?.subUrl ?? "", username: c?.username ?? "", password: c?.password ?? "",
-  enabled: c?.enabled ?? true, engine: c?.engine ?? "", audio: c?.audio ?? false, motion: c?.motion ?? false, zones: c?.zones ?? "", keepDays: String(c?.keepDays ?? 14), maxGb: c?.maxGb ? String(c.maxGb) : "",
+  enabled: c?.enabled ?? true, engine: c?.engine ?? "", audio: c?.audio ?? false, motion: c?.motion ?? false, faces: c?.faces ?? false, zones: c?.zones ?? "", keepDays: String(c?.keepDays ?? 14), maxGb: c?.maxGb ? String(c.maxGb) : "",
 });
 
 const bodyOf = (d: Draft) => ({
-  name: d.name, url: d.url, subUrl: d.subUrl, username: d.username, password: d.password, enabled: d.enabled, engine: d.engine, audio: d.audio, motion: d.motion, zones: d.zones,
+  name: d.name, url: d.url, subUrl: d.subUrl, username: d.username, password: d.password, enabled: d.enabled, engine: d.engine, audio: d.audio, motion: d.motion, faces: d.faces, zones: d.zones,
   keepDays: parseInt(d.keepDays) || 0, maxGb: parseFloat(d.maxGb) || 0,
 });
 
-/* ---------- Detection zones ---------- */
-
-type ZoneRect = { x: number; y: number; w: number; h: number };
-
-const parseZones = (s: string): ZoneRect[] => {
-  try {
-    const z = JSON.parse(s || "[]");
-    return Array.isArray(z) ? z.filter((r) => r && typeof r.x === "number" && typeof r.y === "number" && typeof r.w === "number" && typeof r.h === "number") : [];
-  } catch { return []; }
-};
-
-const round4 = (v: number) => Math.round(v * 10000) / 10000;
-
-function ZoneEditor({ camId, img, value, onChange }: { camId?: string; img: string | null; value: string; onChange: (v: string) => void }) {
-  const [zones, setZones] = useState<ZoneRect[]>(() => parseZones(value));
-  const [notice, setNotice] = useState("");
-  const box = useRef<HTMLDivElement | null>(null);
-  const drag = useRef<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
-  const [cur, setCur] = useState<ZoneRect | null>(null);
-  const src = camId ? `/api/nvr/cameras/${camId}/live.jpg` : img;
-  const commit = (z: ZoneRect[]) => { setZones(z); setNotice(""); onChange(z.length ? JSON.stringify(z) : ""); };
-  const frac = (e: MouseEvent<HTMLDivElement>) => {
-    const r = box.current?.getBoundingClientRect();
-    if (!r || !r.width || !r.height) return { x: 0, y: 0 };
-    return { x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) };
-  };
-  const norm = (d: { x0: number; y0: number; x1: number; y1: number }): ZoneRect => ({
-    x: Math.min(d.x0, d.x1), y: Math.min(d.y0, d.y1), w: Math.abs(d.x1 - d.x0), h: Math.abs(d.y1 - d.y0),
-  });
-  const endDrag = () => {
-    const d = drag.current;
-    drag.current = null;
-    if (!d) return;
-    const r = norm(d);
-    if (r.w >= 0.02 && r.h >= 0.02) {
-      if (zones.length >= 4) setNotice(tr("At most {0} zones", 4));
-      else commit([...zones, { x: round4(r.x), y: round4(r.y), w: round4(r.w), h: round4(r.h) }]);
-    }
-    setCur(null);
-  };
-  const rectStyle = (z: ZoneRect) => ({ left: `${z.x * 100}%`, top: `${z.y * 100}%`, width: `${z.w * 100}%`, height: `${z.h * 100}%` });
-  return (
-    <div className="space-y-2">
-      <div className="text-[12.5px] font-medium">{tr("Detection zones")}</div>
-      <div className="text-muted text-[12px]">{tr("Draw the rectangles that matter on the picture; the rest of the frame is ignored.")}</div>
-      {src ? (
-        <div ref={box} className="relative inline-block max-w-full select-none">
-          <img src={src} alt="" draggable={false} className="block max-h-72 max-w-full rounded-lg border border-line" />
-          <div className="absolute inset-0 cursor-crosshair rounded-lg" style={{ touchAction: "none" }}
-            onMouseDown={(e) => { if (e.button !== 0) return; const p = frac(e); drag.current = { x0: p.x, y0: p.y, x1: p.x, y1: p.y }; setCur({ x: p.x, y: p.y, w: 0, h: 0 }); }}
-            onMouseMove={(e) => { if (!drag.current) return; const p = frac(e); drag.current.x1 = p.x; drag.current.y1 = p.y; setCur(norm(drag.current)); }}
-            onMouseUp={endDrag}
-            onMouseLeave={() => { if (drag.current) endDrag(); }}
-          >
-            {zones.map((z, i) => (
-              <div key={i} className="absolute rounded border-2 border-accent bg-accent-soft" style={rectStyle(z)} onMouseDown={(e) => e.stopPropagation()}>
-                <button type="button" title={tr("Remove")} onClick={(e) => { e.stopPropagation(); commit(zones.filter((_, j) => j !== i)); }}
-                  className="absolute -right-2 -top-2 flex h-4 w-4 items-center justify-center rounded-full bg-accent text-[10px] leading-none text-white">×</button>
-              </div>
-            ))}
-            {cur && cur.w > 0 && cur.h > 0 && <div className="absolute rounded border-2 border-dashed border-accent" style={rectStyle(cur)} />}
-          </div>
-        </div>
-      ) : (
-        <div className="text-muted text-[12px]">{tr("Test the connection to see the picture and draw the zones.")}</div>
-      )}
-      {src && !zones.length && <div className="text-muted text-[12px]">{tr("No zones: the whole picture is watched")}</div>}
-      {!!zones.length && (
-        <div className="flex flex-wrap items-center gap-1.5">
-          {zones.map((_, i) => <Badge key={i} tone="accent">{tr("Zone {0}", i + 1)}</Badge>)}
-          <Button size="sm" variant="ghost" onClick={() => commit([])}>{tr("Clear the zones")}</Button>
-        </div>
-      )}
-      {notice && <div className="text-[12px] text-danger">{notice}</div>}
-    </div>
-  );
-}
-
-function CameraModal({ cam, frigate, onClose }: { cam?: Camera; frigate: Frigate; onClose: () => void }) {
+function CameraModal({ cam, frigate, detection, onClose }: { cam?: Camera; frigate: Frigate; detection: Detection; onClose: () => void }) {
   const [d, setD] = useState<Draft>(() => draftOf(cam));
   const up = (k: Partial<Draft>) => setD({ ...d, ...k });
   const [img, setImg] = useState<string | null>(null);
@@ -215,6 +133,10 @@ function CameraModal({ cam, frigate, onClose }: { cam?: Camera; frigate: Frigate
             {d.motion && <div className="ml-7 text-muted text-[12px]">{tr("A picture and a short clip are kept, and a notification carrying both is sent each time something moves (at most every 90 seconds).")}</div>}
             {d.motion && <div className="ml-7 mt-2"><ZoneEditor camId={cam?.id} img={img} value={d.zones} onChange={(v) => up({ zones: v })} /></div>}
           </div>}
+          {d.engine === "" && d.motion && detection.faces.enabled && <div>
+            <Checkbox checked={d.faces} onChange={(v) => up({ faces: v })} label={tr("Recognize the faces of the people you named")} />
+            <div className="ml-7 text-muted text-[12px]">{d.faces || !cam?.faces ? tr("On the NAS only. Turning it off later deletes the faces learned from this camera.") : tr("The faces learned from this camera will be deleted when you save.")}</div>
+          </div>}
         </div>
       </div>
     </Modal>
@@ -258,7 +180,7 @@ function Cameras({ data }: { data: Data }) {
           </table>
         </div>
       )}
-      {edit && <CameraModal cam={edit === "new" ? undefined : edit} frigate={data.frigate} onClose={() => setEdit(null)} />}
+      {edit && <CameraModal cam={edit === "new" ? undefined : edit} frigate={data.frigate} detection={data.detection} onClose={() => setEdit(null)} />}
     </Card>
   );
 }
@@ -448,7 +370,7 @@ function EventClips({ camId, keepDays, classifyOn }: { camId: string; keepDays: 
       </Select>
       {play ? <Button size="sm" variant="ghost" onClick={() => setPlay(null)}>{tr("Close")}</Button> : undefined}
     </div>}>
-      <div className="mb-3 text-[12.5px] text-muted">{tr("A clip is cut around each movement event and kept {0} days.", keepDays)}{classifyOn ? ` ${tr("The local model labels each event (person, vehicle…); shadows and foliage do not notify.")}` : ` ${tr("Install the people and vehicles detection (Settings tab) to label each event and filter out shadows and foliage.")}`}</div>
+      <div className="mb-3 text-[12.5px] text-muted">{tr("A clip is cut around each movement event and kept {0} days.", keepDays)}{classifyOn ? ` ${tr("The local model labels each event (person, vehicle…); shadows and foliage do not notify.")}` : ` ${tr("Install the people and vehicles detection (Detection and alerts tab) to label each event and filter out shadows and foliage.")}`}</div>
       <ErrorBox error={clips.error || del.error} />
       {play && <video key={play} controls autoPlay className="mb-3 w-full rounded-lg bg-black" src={`${base}/${encodeURIComponent(play)}`} />}
       {clips.isLoading ? <Spinner /> : !list.length ? <Empty title={tr("No clip yet")} /> : (
@@ -674,65 +596,14 @@ function Settings({ data }: { data: Data }) {
           <div className="flex justify-end"><Button variant="primary" loading={save.isPending} disabled={!vol || !sub} onClick={() => save.mutate()}>{tr("Save")}</Button></div>
         </div>
       </Card>
-      <DetectionCard d={data.detection} />
       <FrigateCard data={data} />
     </div>
   );
 }
 
-/** The local person and vehicle detection of the built-in recorder (0.19.1). */
-function DetectionCard({ d }: { d: Detection }) {
-  const install = useAction(() => api.post("/api/system/components/detect/install"));
-  const tv = useAction((on: boolean) => api.put("/api/nvr/detection", { tvAlerts: on }), { success: tr("Settings saved") });
-  const test = useAction(() => api.post("/api/nvr/detection/test"), { success: tr("Sent to the TV") });
-  // Try it on a picture of your own: what the model sees.
-  const [seen, setSeen] = useState<{ labels: string[]; label: string; notify: boolean } | null>(null);
-  const check = useAction(async (f: File) => {
-    const res = await streamOK(await fetch("/api/nvr/detection/check", { method: "POST", credentials: "same-origin", headers: { "X-Strata": "1" }, body: f }));
-    return (await res.json()) as { labels: string[]; label: string; notify: boolean };
-  }, { onDone: setSeen });
-  return (
-    <Card title={<span className="flex items-center gap-2"><ScanEye size={16} /> {tr("People and vehicles (local detection)")} {d.installed ? <Badge tone="ok" dot>{tr("on")}</Badge> : <Badge>{tr("not installed")}</Badge>}</span>}>
-      <div className="space-y-4">
-        <p className="text-[13px] text-muted">{tr("When a camera sees a movement, a small model checks the picture on the NAS: a person or a vehicle sends \"Someone in front of the camera…\" with the picture; shadows, rain and leaves are recorded but do not notify. No face is recognized, and no picture leaves the NAS.")}</p>
-        {!d.installed && (
-          <div className="flex flex-wrap items-center gap-3">
-            <Button variant="primary" icon={<Plug size={15} />} loading={install.isPending} onClick={() => install.mutate()}>{tr("Install the detection")}</Button>
-            <span className="text-[12px] text-muted">{tr("About 60 MB with its runtime; the model (9 MB) is checked before use. It runs on the processor, a fraction of a second per movement.")}</span>
-          </div>
-        )}
-        {d.hook && <Notice>{tr("A detection program of your own (strata-detect) is used.")}</Notice>}
-        {d.builtin && <p className="text-[12px] text-muted">{tr("Model: YOLOX-S (Apache 2.0), {0}. It runs for the cameras recorded by the built-in recorder with movement detection on.", bytes(d.modelSize))}</p>}
-        {d.installed && (
-          <div className="flex flex-wrap items-center gap-3">
-            <label className="btn inline-flex cursor-pointer items-center gap-1.5 rounded-[9px] border border-line bg-panel px-3 py-1.5 text-[12.5px] font-medium hover:border-accent/50">
-              <ScanEye size={14} />{check.isPending ? tr("Looking…") : tr("Try with a picture")}
-              <input type="file" accept="image/jpeg" className="hidden" disabled={check.isPending} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) { setSeen(null); check.mutate(f); } }} />
-            </label>
-            {seen && (
-              <span className="text-[12.5px]">
-                {seen.labels.length ? tr("Seen: {0}", seen.labels.map(objectLabel).join(", ")) : tr("Nothing seen (only the background)")}
-                {" · "}{seen.notify ? <Badge tone="warn">{tr("would notify")}</Badge> : <Badge>{tr("would not notify")}</Badge>}
-              </span>
-            )}
-          </div>
-        )}
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="min-w-0 flex-1">
-            <Switch checked={d.tvAlerts} disabled={!d.installed || tv.isPending} onChange={(v) => tv.mutate(v)} label={tr("Show the alerts on the TV")}
-              hint={tr("A small notification with the picture appears in a corner of the TV menu (HDMI output) for a few seconds.")} />
-          </div>
-          {d.tvAlerts && <Button size="sm" variant="ghost" icon={<Tv size={14} />} loading={test.isPending} onClick={() => test.mutate()}>{tr("Test on the TV")}</Button>}
-        </div>
-        <ErrorBox error={install.error ?? tv.error ?? test.error ?? check.error} />
-      </div>
-    </Card>
-  );
-}
-
 /* ---------- Page ---------- */
 
-type Tab = "cameras" | "live" | "recordings" | "settings";
+type Tab = "cameras" | "live" | "recordings" | "detection" | "settings";
 
 export default function Surveillance() {
   const [tab, setTab] = useState<Tab>("cameras");
@@ -755,11 +626,12 @@ export default function Surveillance() {
         <div className="mb-4"><Notice tone="warn">{data.folderError ? srv(data.folderError) : tr("Choose the recordings folder in Settings: nothing is recorded until then.")}</Notice></div>
       )}
       <Tabs<Tab> value={tab} onChange={setTab} tabs={[
-        { id: "cameras", label: tr("Cameras") }, { id: "live", label: tr("Live") }, { id: "recordings", label: tr("Recordings") }, { id: "settings", label: tr("Settings") },
+        { id: "cameras", label: tr("Cameras") }, { id: "live", label: tr("Live") }, { id: "recordings", label: tr("Recordings") }, { id: "detection", label: tr("Detection and alerts") }, { id: "settings", label: tr("Settings") },
       ]} />
       {tab === "cameras" && <Cameras data={data} />}
       {tab === "live" && <Live data={data} />}
       {tab === "recordings" && <Recordings data={data} />}
+      {tab === "detection" && <DetectionTab data={data} />}
       {tab === "settings" && <Settings data={data} />}
     </div>
   );
