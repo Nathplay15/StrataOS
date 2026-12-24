@@ -115,7 +115,14 @@ func TestTakeoutResumeRoute(t *testing.T) {
 		gp + "Photos from 2020/IMG_9.jpg.json": `{"title":"IMG_9.jpg","photoTakenTime":{"timestamp":"1590000000"}}`,
 		gp + "Trip/IMG_9.jpg.json":             `{"title":"IMG_9.jpg","photoTakenTime":{"timestamp":"1590000000"}}`,
 	})
+	// A part cut short (not given again) may hold a half-written file.
+	half := filepath.Join(root, "Photos", takeoutStaging, "part-cutshort", "Takeout", "Google Photos", "Photos from 2020")
+	os.MkdirAll(half, 0o700)
+	os.WriteFile(filepath.Join(half, "HALF.jpg"), []byte("ha"), 0o644)
 	j := start()
+	if m, _ := filepath.Glob(filepath.Join(root, "Photos", "*", "*", "HALF.jpg")); len(m) > 0 {
+		t.Fatalf("half-written file imported: %v", m)
+	}
 	if j.Status != jobs.Success || !strings.Contains(j.Log, "already extracted") || !strings.Contains(j.Log, "Albums in Photos: 1") {
 		t.Fatalf("resume: %s %s", j.Status, j.Log)
 	}

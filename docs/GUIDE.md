@@ -112,6 +112,21 @@ RAID is not a backup: it protects you from a disk failure, not from an accidenta
 
 **Test new disks first**: before putting data on a new disk, run a **Burn-in test** (Storage → Disks, on a free disk). It chains a SMART short test, a surface test of every block and a SMART extended test, then compares the sector counters before and after. Choose "Read-only (non-destructive)", or "Write test (erases the disk)" for the most thorough check. Both modes need a free disk: a disk in use (RAID member, LVM, imported ZFS pool, mounted) cannot be tested or wiped, and its card says why. A full test of a large disk takes a day or more; you are notified of the result.
 
+### Coming from Google Photos or Dropbox
+
+**Migration** (a tab of **Backup**) → **Import from a cloud** brings your photos and files home.
+
+**Google Photos.** Google no longer lets other apps read a whole Google Photos library (since March 2025 its API only gives apps the photos they made themselves), so the way to get everything is **Google Takeout**, Google's own export:
+
+1. On **takeout.google.com**, click "Deselect all", tick only **Google Photos**, then Next step.
+2. Choose **.zip** and the largest size (50 GB), then Create export. Google sends an e-mail when it is ready (hours or days for a large library).
+3. Either download every part and copy them into a shared folder of the NAS (with Files, or from your computer), or choose **Add to Dropbox** as delivery method: then import the Dropbox folder "Apps/Google Download Your Data" with the Dropbox import (below) — nothing goes through your computer.
+4. In **Import from Google Photos**, pick the folder with the parts and a folder for the photos, then **Start the import**.
+
+The photos and videos are sorted by year and month (2019/07…), with the date Google knew. **Albums** become albums of Photos (an album of the same name of yours gets the missing photos), **favorites** go to a "Google Photos favorites" album, and the **description**, the **place** and the **people** of a photo are kept in a small `.xmp` file next to it (Photos reads the place from it; digiKam, darktable or Immich read all of it). Photos that were in Google's bin are left out, a photo already on the NAS (even under another name) is not imported twice, and nothing is ever replaced. If the import stops (a restart, a full disk, a broken part), start it again with the same files: it goes on where it stopped; **Start over** forgets a stopped import (the photos already sorted stay). Albums show in Photos when the folder is one of its folders.
+
+**Dropbox.** Click **Dropbox**, then **Open Dropbox**, sign in and allow access; Dropbox shows a code, paste it back. The first time, Dropbox asks for an "app" of your own: the assistant explains the four steps (about 2 minutes on dropbox.com/developers, free, private to you, read-only). Then choose the Dropbox folder and a folder of the NAS: the copy keeps the file dates, never replaces or deletes anything on the NAS, and can be run again to continue or to fetch new files. In advanced mode, the token of `rclone authorize "dropbox"` still works too.
+
 ### Replacing a disk
 
 When a disk shows signs of wear (reallocated sectors, errors) or fails, click **Replace** on its card in Storage → Disks. The same wizard opens from the SMART warning, from the security advisor, from the alert of a degraded array on the dashboard, and from the RAID and ZFS pages ("Replace the missing disk").

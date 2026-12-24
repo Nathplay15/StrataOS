@@ -194,7 +194,7 @@ func (s *Server) takeoutRoutes() {
 				return err
 			}
 			if fi, err := rt.Lstat(staging); err != nil || !fi.IsDir() {
-				return fmt.Errorf("%s is not a folder", takeoutStaging)
+				return fmt.Errorf("not a folder: %s", takeoutStaging)
 			}
 			st := takeout.LoadState(rt, staging)
 			save := func() {
@@ -247,6 +247,23 @@ func (s *Server) takeoutRoutes() {
 				done += p.size
 				if total > 0 {
 					j.SetProgress(60 * float64(done) / float64(total))
+				}
+			}
+			// The folders of parts cut short and not given again are left
+			// out: they may hold half-written files.
+			keep := map[string]bool{}
+			for k, ok := range st.Parts {
+				if ok {
+					keep[takeoutPartDir(k)] = true
+				}
+			}
+			if entries, err := fs.ReadDir(rt.FS(), staging); err == nil {
+				for _, e := range entries {
+					if e.IsDir() && strings.HasPrefix(e.Name(), "part-") && !keep[e.Name()] {
+						if err := rt.RemoveAll(path.Join(staging, e.Name())); err != nil {
+							return err
+						}
+					}
 				}
 			}
 			if skipped > 0 {

@@ -197,6 +197,14 @@ Apps and containers are updated separately from StrataOS. Every 12 hours StrataO
 
 Keep both NAS switched on and open **Migration** here (it is in the menu, in the getting-started list, and the search finds it with "Synology", "QNAP" or "UGREEN"). **New import** copies a shared folder of the old NAS into a shared folder here over SMB, NFS or rsync, as a task you can follow, cancel and repeat on a schedule. Nothing is deleted on the old NAS unless you ask for it. The same page imports the user and shared-folder lists exported as CSV (passwords are not imported). The [guide](GUIDE.md) has the full walk-through, with where File Station, Synology Photos, Hyper Backup, Package Center and QuickConnect went.
 
+### How do I get my photos out of Google Photos, with their albums?
+
+Google no longer lets other apps read a whole Google Photos library, so StrataOS uses **Google Takeout**, Google's own export. **Migration → Import from a cloud → Google Photos** explains the steps: export Google Photos as .zip on takeout.google.com, put the parts on the NAS (or have Google deliver them to Dropbox and import them from there), and start the import. Dates, albums, favorites, descriptions and places are kept; nothing on the NAS is replaced, duplicates are skipped, and a stopped import goes on where it stopped when you start it again. See the [guide](GUIDE.md).
+
+### Why does the Dropbox import ask me to create a "Dropbox app"?
+
+Dropbox lets another program into an account only through an app registered with Dropbox. Creating your own takes about two minutes on dropbox.com/developers (the import assistant lists the clicks), costs nothing, stays private to you and only reads your files: no password goes through the NAS, you sign in on dropbox.com and paste back the code it shows. You can remove the access any time in your Dropbox account settings (Connected apps).
+
 ### I prefer windows (or one page at a time). How do I change?
 
 Account menu → **Appearance** → **Change style**: **Desktop** (windows side by side, like Synology DSM) or **Simple** (one page at a time). The choice is kept for your account, on every browser; phones stay in the simple style.
