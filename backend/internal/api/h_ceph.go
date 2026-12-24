@@ -903,6 +903,11 @@ func (s *Server) cephCreatePool(ctx context.Context, j *jobs.Job, kind, name str
 	default:
 		return fmt.Errorf("unknown pool kind")
 	}
+	if kind == "rbd" {
+		s.cephSitesPoolFix(ctx, j, name)
+	} else {
+		s.cephSitesPoolFix(ctx, j, "cephfs."+name+".meta", "cephfs."+name+".data")
+	}
 	return nil
 }
 
@@ -994,6 +999,7 @@ func (s *Server) cephPushConf(ctx context.Context, l store.CephLocal) []string {
 func (s *Server) cephRoutes() {
 	s.cephPeerRoutes()
 	s.cephStorageRoutes()
+	s.cephSitesRoutes()
 
 	s.admin("GET /api/ceph", func(r *http.Request) (any, error) {
 		out := map[string]any{"installed": ceph.Installed(), "clientInstalled": ceph.ClientInstalled(), "version": ceph.Version()}

@@ -6,6 +6,8 @@ import { useAction } from "../../lib/hooks";
 import { bytes, cx, pct, rate } from "../../lib/format";
 import { Badge, Button, Card, Checkbox, Empty, ErrorBox, Field, Input, Modal, Notice, PageHeader, Progress, Select, Spinner, Stat, Switch, Tabs, useUI } from "../../components/ui";
 import { srv, tr } from "../../lib/i18n";
+import { simpleMode, useUILevel } from "../../lib/uilevel";
+import CephSites from "./CephSites";
 
 /* ---------- Types (backend: h_cluster.go, h_ceph.go, h_ceph_storage.go) ---------- */
 
@@ -604,7 +606,7 @@ function StorageTab({ d }: { d: CephData }) {
 
 /* ---------- Page ---------- */
 
-type Tab = "overview" | "nodes" | "pools" | "storage";
+type Tab = "overview" | "nodes" | "pools" | "sites" | "storage";
 
 export default function Ceph() {
   const d = useQuery({ queryKey: ["ceph"], queryFn: () => api.get<CephData>("/api/ceph"), refetchInterval: 5000 });
@@ -614,6 +616,7 @@ export default function Ceph() {
   const { confirm } = useUI();
   const [wizard, setWizard] = useState(false);
   const [tab, setTab] = useState<Tab>("overview");
+  const ui = useUILevel();
   const header = <PageHeader title="Ceph" subtitle={tr("Storage spread over several NAS, and Ceph clusters used as storage")} icon={<Boxes size={20} />} />;
   if (!d.data || !cl.data) return <div>{header}<ErrorBox error={d.error || cl.error} /><Spinner /></div>;
   const data = d.data, c = cl.data;
@@ -644,10 +647,11 @@ export default function Ceph() {
   return (
     <div>
       {header}
-      <Tabs<Tab> value={tab} onChange={setTab} tabs={[{ id: "overview", label: tr("Overview") }, { id: "nodes", label: tr("NAS and disks") }, { id: "pools", label: tr("Pools") }, { id: "storage", label: tr("Storage on this NAS") }]} />
+      <Tabs<Tab> value={tab} onChange={setTab} tabs={[{ id: "overview", label: tr("Overview") }, { id: "nodes", label: tr("NAS and disks") }, { id: "pools", label: tr("Pools") }, ...(simpleMode(ui) ? [] : [{ id: "sites" as Tab, label: tr("Sites") }]), { id: "storage", label: tr("Storage on this NAS") }]} />
       {tab === "overview" && <Overview d={data} />}
       {tab === "nodes" && <Nodes d={data} cl={c} />}
       {tab === "pools" && <Pools d={data} cl={c} />}
+      {tab === "sites" && !simpleMode(ui) && <CephSites />}
       {tab === "storage" && <StorageTab d={data} />}
     </div>
   );

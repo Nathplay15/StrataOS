@@ -474,3 +474,10 @@ func TestMirrorStatus(t *testing.T) {
 		t.Error("MirrorEvery")
 	}
 }
+
+func TestECPoolNames(t *testing.T) {
+	got := ECPoolNames([]byte(`[{"pool_name":"rbd","type":1},{"pool_name":"vms-data","type":3,"erasure_code_profile":"strata-ec-4-2"}]`))
+	if !reflect.DeepEqual(got, []string{"vms-data"}) {
+		t.Errorf("ECPoolNames = %v", got)
+	}
+}

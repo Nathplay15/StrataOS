@@ -761,3 +761,21 @@ func Recommend(worstRTT float64) string {
 	}
 	return "mirror"
 }
+
+// ECPoolNames lists the erasure-coded pools of `ceph osd pool ls detail -f json`.
+func ECPoolNames(data []byte) []string {
+	var raw []struct {
+		Name string `json:"pool_name"`
+		Type int    `json:"type"`
+	}
+	if json.Unmarshal(data, &raw) != nil {
+		return nil
+	}
+	var out []string
+	for _, p := range raw {
+		if p.Type == 3 {
+			out = append(out, p.Name)
+		}
+	}
+	return out
+}
