@@ -269,6 +269,14 @@ Yes: App Center → StrataOS apps → **Mail server** gives everyone an address 
 
 The mail is in a `.strata-mail` folder of a volume, shown on the Mail server page: add that folder to a backup task. The settings, domains and DKIM signature keys are in the encrypted part of the configuration backup.
 
+### How do I set an out-of-office reply? Can the spam filter learn?
+
+Each person sets their own out-of-office reply in **My mail** (account menu, or the Me page on a phone): a message, and optionally the first and last day; it starts and stops by itself. Administrators cannot see or change it. To teach the spam filter, move a message into the **Junk** folder (it is spam) or out of it (it is not), from any mail app or the webmail.
+
+### The mail volume is full: can I move the mail?
+
+Yes: Mail server → Backing up the mail → **Move the mail to another volume**. The server stops for the copy, every file is checked, then it starts again on the new volume. The old copy stays until you delete it from the same card.
+
 ### Can I put the disks of my old NAS into this one?
 
 Not to read them as they are: each brand lays its disks out its own way. Copy over the network (Migration, above) or through a USB disk, then reuse the old disks here once the copy is checked — they will be erased when you create storage on them.

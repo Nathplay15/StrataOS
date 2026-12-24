@@ -51,10 +51,12 @@ func (s *Server) mailLECert(c store.Mail) (mail.CertBundle, bool) {
 // mailCertFiles returns the certificate files the mail server uses: the
 // Let's Encrypt certificate for its name (copied where Postfix and Dovecot
 // read it) when there is one, else the NAS certificate as before.
-func (s *Server) mailCertFiles(c store.Mail) (cert, key string, le bool) {
+// changed tells whether the copied files are new (a renewal: the services
+// read them again).
+func (s *Server) mailCertFiles(c store.Mail) (cert, key string, le, changed bool) {
 	if b, ok := s.mailLECert(c); ok {
-		if cert, key, _, err := mail.ExportCert(b); err == nil {
-			return cert, key, true
+		if cert, key, changed, err := mail.ExportCert(b); err == nil {
+			return cert, key, true, changed
 		}
 	} else if _, err := os.Stat(mail.MailTLSDir); err == nil {
 		mail.RemoveExportedCert()
@@ -62,7 +64,7 @@ func (s *Server) mailCertFiles(c store.Mail) (cert, key string, le bool) {
 	if s.certs != nil {
 		cert, key = s.certs.Files()
 	}
-	return cert, key, false
+	return cert, key, false, false
 }
 
 // mailCertID identifies the certificate files' content (a renewal changes it).

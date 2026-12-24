@@ -106,10 +106,14 @@ func (s *Server) applyMail() error {
 		return errMailMoving
 	}
 	e := mail.Env{Cfg: c, Boxes: mail.Mailboxes(c, accts), Root: s.mailRoot(c), Vacations: mailVacationScripts(c, time.Now())}
-	e.Cert, e.Key, _ = s.mailCertFiles(c)
+	var renewed bool
+	e.Cert, e.Key, _, renewed = s.mailCertFiles(c)
 	var err error
 	if e.VmailUID, e.VmailGID, err = mail.Vmail(); err == nil {
 		err = mail.Apply(e)
+	}
+	if err == nil && renewed {
+		mail.Reload() // same file names, new certificate
 	}
 	s.mailWebmailConfig(c)
 	if err != nil {
@@ -196,7 +200,7 @@ func (s *Server) mailLoop() {
 				s.applyMailLogged()
 				lastApply = time.Now()
 			}
-			cert, key, _ := s.mailCertFiles(c)
+			cert, key, _, _ := s.mailCertFiles(c)
 			id := mailCertID(cert, key)
 			if last != "" && id != last {
 				mail.Reload()
@@ -237,7 +241,7 @@ type mailCertView struct {
 // mailCert reads the certificate the mail server uses.
 func (s *Server) mailCert(c store.Mail) mailCertView {
 	v := mailCertView{Names: []string{}}
-	certFile, _, le := s.mailCertFiles(c)
+	certFile, _, le, _ := s.mailCertFiles(c)
 	if certFile == "" {
 		return v
 	}

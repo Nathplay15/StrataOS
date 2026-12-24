@@ -269,6 +269,14 @@ Oui : Centre d'applications → Apps StrataOS → **Serveur de messagerie** donn
 
 Le courrier est dans un dossier `.strata-mail` d'un volume, affiché sur la page Serveur de messagerie : ajoutez ce dossier à une tâche de sauvegarde. Les réglages, domaines et clés de signature DKIM sont dans la partie chiffrée de la sauvegarde de la configuration.
 
+### Comment mettre une réponse d'absence ? Le filtre anti-spam peut-il apprendre ?
+
+Chacun règle sa propre réponse d'absence dans **Mon courrier** (menu du compte, ou la page Moi sur téléphone) : un message, et si vous voulez le premier et le dernier jour ; elle démarre et s'arrête toute seule. Les administrateurs ne peuvent ni la voir ni la modifier. Pour éduquer le filtre anti-spam, déplacez un message dans le dossier **Indésirables** (c'est un spam) ou hors de celui-ci (ce n'en est pas un), depuis n'importe quelle application de messagerie ou le webmail.
+
+### Le volume du courrier est plein : puis-je déplacer le courrier ?
+
+Oui : Serveur de messagerie → Sauvegarder le courrier → **Déplacer le courrier vers un autre volume**. Le serveur s'arrête pendant la copie, chaque fichier est vérifié, puis il redémarre sur le nouveau volume. L'ancienne copie reste jusqu'à ce que vous la supprimiez depuis la même carte.
+
 ### Puis-je mettre les disques de mon ancien NAS dans celui-ci ?
 
 Pas pour les lire tels quels : chaque marque organise ses disques à sa façon. Copiez par le réseau (Migration, ci-dessus) ou via un disque USB, puis réutilisez les anciens disques ici une fois la copie vérifiée — ils seront effacés quand vous créerez un stockage dessus.
