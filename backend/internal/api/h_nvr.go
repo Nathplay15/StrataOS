@@ -18,6 +18,7 @@ import (
 	"sync"
 	"time"
 
+	"strataos/internal/camfaces"
 	"strataos/internal/detect"
 	"strataos/internal/docker"
 	"strataos/internal/jobs"
@@ -51,6 +52,12 @@ func (s *Server) nvrState() (n store.NVR) {
 			n.Cameras = append(n.Cameras, &cc)
 		}
 		n.Frigate.Objects = append([]string(nil), st.NVR.Frigate.Objects...)
+		n.Rules = nil
+		for _, r := range st.NVR.Rules {
+			rr := *r
+			rr.Objects, rr.Days = slices.Clone(r.Objects), slices.Clone(r.Days)
+			n.Rules = append(n.Rules, &rr)
+		}
 	})
 	return
 }
@@ -148,30 +155,27 @@ func (s *Server) nvrLoop() {
 		s.notify("info", "Camera back online", msg)
 	}
 	cams.mgr.OnMotion = func(id, name string, at time.Time, picture []byte) {
-		msg := fmt.Sprintf("Movement detected on camera %s at %s", name, at.Format("15:04:05"))
-		subject := "Motion detected"
 		// With a local classifier installed, label the event's snapshot
-		// (person, vehicle…); anything else (shadow, foliage…) is recorded
-		// but does not notify.
-		label, filtered := "", false
-		if nvr.ClassifierInstalled() && len(picture) > 0 {
-			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-			label, filtered = nvr.ClassifyMotion(ctx, picture)
-			cancel()
-			switch {
-			case label == "person":
-				subject, msg = "Person detected", fmt.Sprintf("Someone in front of camera %s at %s", name, at.Format("15:04:05"))
-			case detect.Vehicle(label):
-				subject, msg = "Vehicle detected", fmt.Sprintf("A vehicle in front of camera %s at %s", name, at.Format("15:04:05"))
-			case label != "":
-				msg += " (" + label + ")"
-			}
-			// A person or a vehicle: a small notification on the TV too.
-			if (label == "person" || detect.Vehicle(label)) && s.nvrState().TVAlerts {
-				tvAlert(name, label, at, picture)
+		// (person, vehicle…, the faces when on for the camera); the alert
+		// rules, or else the labels, decide whether it notifies: anything
+		// else (shadow, foliage…) is recorded but does not notify.
+		n := s.nvrState()
+		var cam *store.Camera
+		for _, c := range n.Cameras {
+			if c.ID == id {
+				cam = c
 			}
 		}
-		s.store.Log(map[bool]string{true: "info", false: "warning"}[filtered], "nvr", "", msg)
+		ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+		a := s.analyzeMotion(ctx, n, cam, at, picture, true)
+		cancel()
+		notify, subject, msg, _ := motionAlert(n, id, name, at, a)
+		label, filtered := a.Label, a.Filtered
+		// A person or a vehicle: a small notification on the TV too.
+		if notify && (label == "person" || detect.Vehicle(label)) && n.TVAlerts {
+			tvAlert(name, label, at, picture)
+		}
+		s.store.Log(map[bool]string{true: "warning", false: "info"}[notify], "nvr", "", msg)
 		// One picture per event: the newest ones stay, the folder never grows.
 		image := ""
 		if folder, err := nvrFolder(s.nvrState().Folder); err == nil && len(picture) > 0 {
@@ -186,10 +190,11 @@ func (s *Server) nvrLoop() {
 		}
 		// The notification goes out once the event clip is cut (a few seconds
 		// after the event): it carries the picture and the clip. Filtered
-		// events keep their clip on the timeline but do not notify.
+		// events, and those no alert rule matched, keep their clip on the
+		// timeline but do not notify.
 		go func() {
 			clip := s.nvrEventClip(id, at, label, filtered)
-			if filtered {
+			if !notify {
 				return
 			}
 			s.notifyMedia("warning", subject, msg, image, clip)
@@ -468,6 +473,7 @@ type cameraReq struct {
 	Engine   string  `json:"engine"`
 	Audio    bool    `json:"audio"`
 	Motion   bool    `json:"motion"`
+	Faces    bool    `json:"faces"`
 	Zones    string  `json:"zones,omitempty"`
 	KeepDays int     `json:"keepDays"`
 	MaxGB    float64 `json:"maxGb"`
@@ -525,8 +531,10 @@ func (req cameraReq) apply(c, old *store.Camera) error {
 	if req.Engine != "" {
 		c.Motion = false // motion detection is a built-in engine feature
 		c.Zones = ""
+		c.Faces = false
 	} else {
 		c.Motion = req.Motion
+		c.Faces = req.Faces
 		zones, err := nvr.ParseZones(req.Zones)
 		if err != nil {
 			return badErr(err)
@@ -710,7 +718,7 @@ func (s *Server) nvrRoutes() {
 		}
 		id := r.PathValue("id")
 		var name string
-		var frigate bool
+		var frigate, forgetFaces bool
 		err := s.store.Update(func(st *store.State) error {
 			for _, c := range st.NVR.Cameras {
 				if c.ID != id {
@@ -720,6 +728,10 @@ func (s *Server) nvrRoutes() {
 				if err := req.apply(&next, c); err != nil {
 					return err
 				}
+				if next.Faces && !st.NVR.Faces {
+					next.Faces = false // face recognition is off for the NAS
+				}
+				forgetFaces = c.Faces && !next.Faces
 				if nameTaken(st, next.Name, id) {
 					return badRequest("a camera with this name already exists")
 				}
@@ -734,6 +746,12 @@ func (s *Server) nvrRoutes() {
 			return nil, err
 		}
 		s.audit(r, "nvr", "Changed camera "+name)
+		if forgetFaces {
+			// Turned off for this camera: what was learned from it goes.
+			if err := camfaces.ForgetCamera(id); err != nil {
+				slog.Warn("faces of a camera", "err", err)
+			}
+		}
 		cams.mgr.Forget(id) // the live view and recorder restart with the new settings
 		go s.nvrSync()
 		if frigate {
@@ -759,6 +777,7 @@ func (s *Server) nvrRoutes() {
 			return nil, err
 		}
 		cams.mgr.Forget(c.ID)
+		s.forgetCameraDetection(c.ID)
 		go s.nvrSync()
 		msg := "Deleted camera " + c.Name
 		if r.URL.Query().Get("recordings") == "1" {

@@ -171,7 +171,7 @@ function MetricsCard({ enabled }: { enabled: boolean }) {
 }
 
 // Components whose key is not self-explanatory.
-const componentLabel: Record<string, string> = { lxc: tr("Containers (LXC)"), docpreview: tr("Document previews (≈ 400 MB)"), stt: tr("Speech to text"), photos: tr("Media tools (ffmpeg, libvips)"), detect: tr("Person and vehicle detection (local)"), ocr: tr("Text recognition (OCR)"), tv: tr("TV remote and accessories (HDMI-CEC, Bluetooth)"), kiosk: tr("HDMI kiosk (browser and Xorg)"), wifiap: tr("WiFi access point (hostapd, dnsmasq)"), kodi: "Kodi", retroarch: tr("RetroArch (retro games)"), android: tr("Android apps (experimental)"), flatpak: tr("Apps from Flathub (Flatpak)") };
+const componentLabel: Record<string, string> = { lxc: tr("Containers (LXC)"), docpreview: tr("Document previews (≈ 400 MB)"), stt: tr("Speech to text"), photos: tr("Media tools (ffmpeg, libvips)"), detect: tr("Person and vehicle detection (local)"), faces: tr("Face recognition for the cameras (local)"), ocr: tr("Text recognition (OCR)"), tv: tr("TV remote and accessories (HDMI-CEC, Bluetooth)"), kiosk: tr("HDMI kiosk (browser and Xorg)"), wifiap: tr("WiFi access point (hostapd, dnsmasq)"), kodi: "Kodi", retroarch: tr("RetroArch (retro games)"), android: tr("Android apps (experimental)"), flatpak: tr("Apps from Flathub (Flatpak)") };
 
 // Period of the health report; before 0.9.1 only the monthly switch existed.
 const reportPeriod = (s: Settings) => (s.report === "weekly" || s.report === "monthly" ? s.report : s.report === "off" ? "" : s.monthlyReport ? "monthly" : "");

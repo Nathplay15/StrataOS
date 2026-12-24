@@ -424,7 +424,15 @@ Oui : le **Tableau de bord familial** affiche l'heure, la météo, l'agenda du j
 
 ### La détection des personnes et des véhicules envoie-t-elle les images de mes caméras quelque part ?
 
-Non. Le modèle tourne sur le NAS lui-même, dans un processus isolé ; il dit seulement « personne », « voiture », « chien »… et ne reconnaît pas les visages. Les photos ne vont que là où vont vos notifications (e-mail, téléphone…), comme avant.
+Non. Le modèle tourne sur le NAS lui-même, dans un processus isolé ; il dit seulement « personne », « voiture », « chien »… et où ils sont dans l'image. Les photos ne vont que là où vont vos notifications (e-mail, téléphone…), comme avant.
+
+### La reconnaissance des visages des caméras envoie-t-elle des visages quelque part, ou apprend-elle toute seule ?
+
+Non. Elle est coupée tant qu'un administrateur ne l'active pas, puis seulement pour les caméras choisies, et tourne sur le NAS. Elle ne connaît que les personnes que vous nommez ; les visages restent sur le NAS (pas dans les sauvegardes) et ne servent qu'aux alertes des caméras, jamais à Photos ni à la recherche. La couper pour une caméra supprime les visages appris par celle-ci, la couper dans Surveillance → Détection et alertes les supprime tous. Un nom que vous donnez peut apparaître dans vos notifications (« Alice devant la caméra Porte »).
+
+### Comment être prévenu de « quelqu'un à la porte » seulement la nuit ?
+
+Surveillance → **Détection et alertes** → **Ajouter une règle** (ou **Quelqu'un à la porte la nuit**) : les personnes, la caméra de la porte, une zone dessinée autour de la porte, de 22:00 à 07:00. Dès qu'une caméra a une règle, elle ne vous prévient que si une règle correspond ; les autres événements restent sur sa frise.
 
 ### L'app Musique n'affiche aucune chanson, ou les nomme d'après leurs fichiers. Pourquoi ?
 

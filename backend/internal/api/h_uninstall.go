@@ -590,6 +590,12 @@ func (s *Server) uninstallComponent(ctx context.Context, j *jobs.Job, id string,
 			_, _ = sys.RunOpts(ctx, sys.Opts{AllowCodes: []int{-2}}, "userdel", "vmail")
 		}
 	}
+	if id == "faces" || id == "detect" {
+		// Without its models, face recognition is off and forgets everything.
+		if err := s.facesOff(); err != nil {
+			j.Logf("warning: %v", err)
+		}
+	}
 	_, _ = sys.Run("systemctl", "daemon-reload")
 	_, _ = sys.Run("systemctl", "reset-failed")
 	msg := fmt.Sprintf("Component %s uninstalled", c.Name)

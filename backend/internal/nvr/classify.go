@@ -20,8 +20,9 @@ import (
 var (
 	// ClassifierInstalled reports whether a model is present.
 	ClassifierInstalled = func() bool { return detect.Installed() || sys.Has("strata-detect") }
-	// Classify runs the classifier on a JPEG picture and returns its labels.
-	Classify = detect.Labels
+	// Detect runs the classifier on a JPEG picture: the objects (and the
+	// faces when asked) it saw.
+	Detect = detect.Run
 )
 
 // interestingLabels are worth a notification; anything else (shadow, tree,
@@ -35,11 +36,11 @@ var interestingLabels = map[string]bool{
 // A classifier failure keeps the previous behavior (event, no label, no
 // filtering): label "" and falsePositive false.
 func ClassifyMotion(ctx context.Context, jpeg []byte) (string, bool) {
-	labels, err := Classify(ctx, jpeg)
-	if err != nil || len(labels) == 0 {
+	r, err := Detect(ctx, jpeg, detect.Options{})
+	if err != nil || len(r.Objects) == 0 {
 		return "", false
 	}
-	return Verdict(labels)
+	return Verdict(r.Labels())
 }
 
 // Verdict reads the labels of a picture: (best label, falsePositive).

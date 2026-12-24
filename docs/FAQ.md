@@ -424,7 +424,15 @@ Yes: the **Family dashboard** shows the time, the weather, today's agenda, the s
 
 ### Does the people and vehicles detection send my camera pictures anywhere?
 
-No. The model runs on the NAS itself, in a sandboxed process; it only says "person", "car", "dog"… and does not recognize faces. The pictures go only where your notifications go (e-mail, phone…), as before.
+No. The model runs on the NAS itself, in a sandboxed process; it only says "person", "car", "dog"… and where they are in the picture. The pictures go only where your notifications go (e-mail, phone…), as before.
+
+### Does the face recognition of the cameras send faces anywhere, or learn on its own?
+
+No. It is off until an administrator turns it on, then only for the cameras chosen, and runs on the NAS. It only knows the people you name; the faces are kept on the NAS (not in the backups) and used for the camera alerts only, never by Photos or the search. Turning it off for a camera deletes the faces learned from it, turning it off in Surveillance → Detection and alerts deletes them all. A name you give can appear in your notifications ("Alice in front of camera Door").
+
+### How do I get "someone at the door" only at night?
+
+Surveillance → **Detection and alerts** → **Add a rule** (or **Someone at the door at night**): people, the door camera, a zone drawn around the door, from 22:00 to 07:00. Once a camera has a rule, it only warns you when a rule matches; the other events stay on its timeline.
 
 ### The Music app shows no songs, or names them after their files. Why?
 
