@@ -1,4 +1,5 @@
 import type { TLSTrust } from "../components/TLSTrust";
+import type { FileLock } from "./filelock";
 export interface Me {
   username: string;
   fullName: string;
@@ -499,6 +500,10 @@ export interface FileEntry {
   link: boolean;
   /** An end-to-end encrypted sync folder (contents readable only by the desktop app). */
   encrypted?: boolean;
+  /** Its lock (lib/filelock.ts), the people with it open over SMB, its label IDs. */
+  lock?: FileLock;
+  openBy?: string[];
+  labels?: string[];
 }
 
 export interface Service {

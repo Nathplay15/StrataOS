@@ -115,6 +115,8 @@ type pairRun struct {
 
 	trees map[string][]op // this round: local folders trashed whole, with their content's ops
 
+	locks lockState // files made read-only because someone else locked them on the NAS (locks.go)
+
 	kick chan struct{}
 	// lmu serializes start and stop; wg counts the goroutines of the
 	// current start (watch, poll, loop) so stop returns only once none
@@ -520,6 +522,10 @@ func (pr *pairRun) watch(ctx context.Context, w *fsnotify.Watcher) {
 			if strings.HasPrefix(filepath.Base(ev.Name), partPrefix) {
 				continue
 			}
+			// The engine's own chmod of a locked file is no change.
+			if ev.Op == fsnotify.Chmod && pr.ownEvent(ev.Name) {
+				continue
+			}
 			pr.trigger()
 		case _, ok := <-w.Errors:
 			if !ok {
@@ -769,6 +775,7 @@ func (pr *pairRun) sync(ctx context.Context) (bool, error) {
 	covered := pr.wholeTrees(pl, sc)
 	var firstErr error
 	errCount := 0
+	var lockedSkips []Skipped
 	for _, o := range pl.ops {
 		if ctx.Err() != nil {
 			return again, ctx.Err()
@@ -802,6 +809,10 @@ func (pr *pairRun) sync(ctx context.Context) (bool, error) {
 			again = true
 		case errors.Is(err, ErrUnauthorized), errors.Is(err, context.Canceled):
 			return again, err
+		case isLocked(err):
+			// Someone else locked it on the NAS: kept here, sent again later.
+			msg, _ := lockedSkip(err)
+			lockedSkips = append(lockedSkips, Skipped{o.key, msg})
 		default:
 			errCount++
 			if firstErr == nil {
@@ -819,6 +830,9 @@ func (pr *pairRun) sync(ctx context.Context) (bool, error) {
 	if moreConflicts {
 		again = true // the conflict copies go to the NAS at the next round
 	}
+	if ctx.Err() == nil {
+		pr.applyLocks(ctx)
+	}
 	pr.setStatus(func(s *PairStatus) {
 		n := 0
 		for _, b := range pr.data.base {
@@ -827,6 +841,9 @@ func (pr *pairRun) sync(ctx context.Context) (bool, error) {
 			}
 		}
 		s.Files = n
+		if len(lockedSkips) > 0 && len(s.Skipped) < 200 {
+			s.Skipped = append(s.Skipped, lockedSkips...)
+		}
 	})
 	if firstErr != nil {
 		if errCount > 1 {
@@ -924,6 +941,7 @@ func (pr *pairRun) deleteTree(d op, kids []op) error {
 	if !pr.onlyJunkOrKnown(d.b.local(), kids) {
 		return errSkip
 	}
+	pr.writableAgain(pr.abs(d.b.local()))
 	if err := pr.e.opt.Trash(pr.abs(d.b.local())); err != nil {
 		return fmt.Errorf("move to the trash: %w", err)
 	}

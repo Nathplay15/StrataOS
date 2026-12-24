@@ -34,6 +34,9 @@ type fakeRemote struct {
 	failUploadAt   int64 // stop an upload after this many bytes
 	onDownload     func(rel string)
 	calls          map[string]int
+
+	// locks of the NAS (Locker); nil: an older NAS without locks.
+	locks []RemoteLock
 }
 
 type fakeFile struct {
@@ -234,6 +237,12 @@ func (f *fakeRemote) Download(ctx context.Context, folder, rel, version string, 
 func (f *fakeRemote) Upload(ctx context.Context, folder string, u UploadReq) (RemoteEntry, error) {
 	f.mu.Lock()
 	f.calls["upload"]++
+	for _, l := range f.locks {
+		if !l.Mine && (l.Path == u.Rel || l.Deep && strings.HasPrefix(u.Rel, l.Path+"/")) {
+			f.mu.Unlock()
+			return RemoteEntry{}, &LockedError{Msg: "locked by " + l.Owner + ": only they or an administrator can unlock it"}
+		}
+	}
 	up := f.uploads[u.ResumeID]
 	if up == nil {
 		f.nextUp++

@@ -356,6 +356,11 @@ func (s *Server) mobileUploadRoutes() {
 		if reason := s.readOnlyReason(t); req.Sync && reason != "" {
 			return nil, &Error{Status: http.StatusForbidden, Msg: reason}
 		}
+		if req.Replace {
+			if l, ok := s.fileLocks().BlockedFor(filepath.Join(t.abs, req.Name), userOf(r)); ok {
+				return nil, lockedError(l)
+			}
+		}
 		if err := s.spaceFor(r, t, req.Size); err != nil {
 			return nil, err
 		}

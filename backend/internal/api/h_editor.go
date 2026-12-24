@@ -110,6 +110,9 @@ func (s *Server) shareOf(abs string) *store.Share {
 // readOnlyReason explains why a writable target cannot be written now: a
 // share frozen by the ransomware protection or full, for administrators too.
 func (s *Server) readOnlyReason(t target) string {
+	if t.acc.lock != nil {
+		return lockedMsg(*t.acc.lock)
+	}
 	if !t.acc.write || t.acc.ancestor {
 		return "read-only access"
 	}

@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"strataos/internal/accounts"
+	"strataos/internal/filelock"
 	"strataos/internal/rootio"
 	"strataos/internal/storage"
 	"strataos/internal/store"
@@ -35,6 +36,10 @@ type fileEntry struct {
 	Link    bool      `json:"link"`
 	// Encrypted: an end-to-end encrypted sync folder (sync_e2e.go).
 	Encrypted bool `json:"encrypted,omitempty"`
+	// Lock, OpenBy, Labels: file locking and shared labels (h_filelock.go).
+	Lock   *lockView `json:"lock,omitempty"`
+	OpenBy []string  `json:"openBy,omitempty"` // people with it open over SMB
+	Labels []string  `json:"labels,omitempty"` // label IDs
 }
 
 // access describes what the current user may do with a path.
@@ -44,6 +49,8 @@ type access struct {
 	// where write is off; e2eWrite is the user's own right there.
 	e2e      string
 	e2eWrite bool
+	// lock: someone else's lock on the path (write is off; h_filelock.go).
+	lock *filelock.Lock
 }
 
 // sharePerm returns "rw", "ro", "none" or "" for a user on a share. An
@@ -150,8 +157,9 @@ func (s *Server) locate(r *http.Request, p string) (target, error) {
 	return s.locateFor(userOf(r), isAdmin(r), p)
 }
 
-// locateFor is locate for a given account (share links act as their owner).
-func (s *Server) locateFor(me string, admin bool, p string) (target, error) {
+// locateRights is locate for a given account (share links act as their
+// owner), before the locks (locateFor, h_filelock.go).
+func (s *Server) locateRights(me string, admin bool, p string) (target, error) {
 	if p == "" {
 		p = storage.MountRoot
 	}
@@ -263,6 +271,9 @@ var errClosedTree = &Error{Status: http.StatusForbidden, Msg: "this folder conta
 // time, like physicalGrant: a share change racing the operation is the
 // administrator's own doing.
 func (s *Server) checkRemovableTree(me string, admin bool, t target) error {
+	if err := s.lockedUnder(me, t); err != nil {
+		return err
+	}
 	if admin {
 		return nil
 	}
@@ -356,6 +367,9 @@ func (s *Server) uploadFinalPath(r *http.Request, base target, rel string) error
 	abs := resolveAncestor(filepath.Join(base.root, filepath.FromSlash(rel)))
 	t, err := s.locateFor(userOf(r), isAdmin(r), abs)
 	if err != nil {
+		return err
+	}
+	if err := lockedErr(t); err != nil {
 		return err
 	}
 	if !t.acc.write || t.acc.e2e != "" {
@@ -476,7 +490,9 @@ func (s *Server) fileRoutes() {
 			}
 			return strings.ToLower(out[i].Name) < strings.ToLower(out[j].Name)
 		})
-		return map[string]any{"path": t.abs, "entries": out, "writable": t.acc.write, "encrypted": t.acc.e2e != ""}, nil
+		res := map[string]any{"path": t.abs, "entries": out, "writable": t.acc.write, "encrypted": t.acc.e2e != ""}
+		s.listingExtras(r, t, out, res)
+		return res, nil
 	})
 
 	s.user("POST /api/files/mkdir", func(r *http.Request) (any, error) {
@@ -516,6 +532,12 @@ func (s *Server) fileRoutes() {
 		if err != nil {
 			return nil, err
 		}
+		if err := s.lockedUnder(userOf(r), from); err != nil {
+			return nil, err
+		}
+		if err := lockedErr(to); err != nil {
+			return nil, err
+		}
 		if !from.removable() || !to.acc.write || from.protected() || to.rel == "." {
 			return nil, errForbidden
 		}
@@ -545,6 +567,7 @@ func (s *Server) fileRoutes() {
 		}
 		s.shareUsedDelta(dstQ, size)
 		s.shareUsedDelta(srcQ, -size)
+		s.fileMetaMoved(from.abs, to.abs)
 		return nil, nil
 	})
 
@@ -556,6 +579,9 @@ func (s *Server) fileRoutes() {
 		for _, raw := range req.Paths {
 			t, err := s.locate(r, raw)
 			if err != nil {
+				return nil, err
+			}
+			if err := s.lockedUnder(userOf(r), t); err != nil {
 				return nil, err
 			}
 			if !t.removable() || t.protected() {
@@ -573,6 +599,7 @@ func (s *Server) fileRoutes() {
 			if err != nil {
 				return nil, err
 			}
+			s.fileMetaGone(t.abs)
 		}
 		s.audit(r, "files", fmt.Sprintf(i18n.Plural(len(req.Paths), "Deleted %d item", "Deleted %d items"), len(req.Paths)))
 		return nil, nil
@@ -581,6 +608,10 @@ func (s *Server) fileRoutes() {
 	s.userRaw("POST /api/files/upload", func(w http.ResponseWriter, r *http.Request) {
 		t, err := s.locate(r, r.URL.Query().Get("path"))
 		if err != nil {
+			writeErr(w, err)
+			return
+		}
+		if err := lockedErr(t); err != nil {
 			writeErr(w, err)
 			return
 		}

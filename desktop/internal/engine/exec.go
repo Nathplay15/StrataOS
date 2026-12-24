@@ -156,6 +156,16 @@ func (pr *pairRun) exec(ctx context.Context, o op) error {
 		}
 	}
 	switch o.kind {
+	case opDownload, opConflict, opMoveLocal, opDeleteLocal:
+		// A file made read-only for a lock is replaced, moved or trashed
+		// by the engine itself: writable first (Windows insists).
+		for _, p := range []string{pathOfL(o.l), pathOfR(o.r), pathOfB(o.b)} {
+			if p != "" {
+				pr.writableAgain(pr.abs(p))
+			}
+		}
+	}
+	switch o.kind {
 	case opRecord:
 		return pr.record(o.key, o.l.Path, o.r, "")
 

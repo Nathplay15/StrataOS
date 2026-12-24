@@ -73,6 +73,7 @@ const sectionNames: Record<string, string> = {
   music: tr("Playlists and favourite songs (added when missing)"),
   meals: tr("Meal plans (added when missing)"),
   familytree: tr("Family trees (added when missing)"),
+  filelabels: tr("Shared labels of the files (for shared folders without labels)"),
   ha: tr("High availability (reported only)"),
   directory: tr("Directory (reported only)"),
 };

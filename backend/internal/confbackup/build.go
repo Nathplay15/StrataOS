@@ -15,6 +15,7 @@ import (
 	"strataos/internal/chat"
 	"strataos/internal/emergency"
 	"strataos/internal/familytree"
+	"strataos/internal/filelock"
 	"strataos/internal/firewall"
 	"strataos/internal/garden"
 	"strataos/internal/guard"
@@ -139,6 +140,10 @@ type Secrets struct {
 	// paths of their photos, the ids of their memories, sharing; not the
 	// photos). Private family data: only ever in the encrypted part.
 	FamilyTree []familytree.Tree `json:"familyTree,omitempty"`
+	// FileLabels: the shared labels of the shared folders (by share path:
+	// the labels and the paths that carry them; file names are private
+	// data, so only in the encrypted part). Locks are not kept.
+	FileLabels map[string]filelock.ShareLabels `json:"fileLabels,omitempty"`
 }
 
 // secretNameRe matches the Go field names that hold a secret in an exported

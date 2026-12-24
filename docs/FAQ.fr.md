@@ -264,6 +264,14 @@ Dossiers partagés → **Ouvrir sur mon ordinateur** (aussi dans Fichiers et sur
 
 Dans la corbeille de son dossier partagé : **Corbeille** dans Fichiers, depuis n'importe quel dossier de ce partage. Il y reste jusqu'à ce qu'il soit restauré ou supprimé depuis la corbeille. Seul un dossier sans corbeille supprime pour de bon, et il demande d'abord.
 
+### Nous sommes deux à modifier le même fichier. Comment éviter de s'écraser ?
+
+Verrouillez-le : dans Fichiers, clic droit sur le fichier → **Verrouiller…**. Les autres voient alors « Verrouillé par Alice depuis 10:02 » et ne peuvent plus le modifier, le déplacer ni le supprimer depuis Fichiers, les lecteurs réseau (WebDAV) ou l'application de bureau (il passe en lecture seule sur leur ordinateur) jusqu'à ce que vous le déverrouilliez, ou qu'il se déverrouille tout seul. Les logiciels de bureautique qui ouvrent le fichier sur un lecteur réseau le verrouillent d'eux-mêmes. En SMB, Windows empêche déjà deux personnes d'écrire en même temps, et Fichiers montre qui a le fichier ouvert. Un administrateur peut lever un verrou oublié ([section 6 du guide](GUIDE.fr.md#6-accéder-aux-fichiers)).
+
+### Peut-on marquer des fichiers avec des couleurs, comme « À vérifier » ?
+
+Oui, avec les **étiquettes** : sélectionnez des fichiers dans Fichiers → **Étiquettes**. Elles sont partagées par tous ceux qui peuvent ouvrir le dossier partagé, et le filtre au-dessus de la liste n'affiche que les fichiers qui portent une étiquette, dans le dossier ou dans tous ses sous-dossiers.
+
 ### Si je partage un album avec ma famille, voit-elle toutes mes photos ?
 
 Non. Elle ne voit que les photos de cet album, et seulement tant que la personne qui a ajouté chacune peut encore l'ouvrir. Vos autres photos et dossiers lui restent fermés. Retirez quelqu'un de l'album (**Partager avec la famille**) et il disparaît de ses Photos.

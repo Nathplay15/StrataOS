@@ -6,6 +6,9 @@ import { useAction } from "../../lib/hooks";
 import { Button, Card, ErrorBox, Field, IconButton, Input, Notice, PageHeader, Spinner, Switch, useUI } from "../../components/ui";
 import { tr } from "../../lib/i18n";
 import { S3Service } from "../../components/S3Service";
+import { LockedFilesCard } from "../../components/files/LockLabels";
+import type { Me } from "../../lib/types";
+import { simpleMode, useUILevel } from "../../lib/uilevel";
 
 type Config = { webdav: boolean; calDAV?: boolean; ftp: boolean; ftpRequireTls: boolean; ftpPassiveMin: number; ftpPassiveMax: number; sftp: boolean };
 type Data = { config: Config; ftpInstalled: boolean; sftpInstalled: boolean; httpsPort: string };
@@ -22,6 +25,8 @@ function Address({ value }: { value: string }) {
 
 export default function FileServices() {
   const { data, isLoading, error } = useQuery({ queryKey: ["fileservices"], queryFn: () => api.get<Data>("/api/fileservices") });
+  const me = useQuery({ queryKey: ["me"], queryFn: () => api.get<Me>("/api/me"), staleTime: 60000 });
+  const advanced = !simpleMode(useUILevel(me.data));
   const [c, setC] = useState<Config | null>(null);
   const save = useAction(() => api.put("/api/fileservices", c), { success: tr("File services applied") });
   const installFTP = useAction(() => api.post("/api/system/components/ftp/install"));
@@ -95,6 +100,7 @@ export default function FileServices() {
           )}
         </Card>
         <S3Service />
+        <LockedFilesCard advanced={advanced} />
       </div>
     </div>
   );

@@ -264,6 +264,14 @@ Shared folders → **Open on my computer** (also in Files and on the home page):
 
 In the recycle bin of its shared folder: **Recycle bin** in Files, from any folder of that share. It stays there until it is restored or deleted from the bin. Only a folder without a recycle bin deletes for good, and it asks first.
 
+### Two of us edit the same file. How do we avoid overwriting each other?
+
+Lock it: in Files, right-click the file → **Lock…**. The others then see "Locked by Alice since 10:02" and cannot change, move or delete it from Files, network drives (WebDAV) or the desktop app (it becomes read-only on their computer) until you unlock it, or until it unlocks by itself. Office programs that open the file over a network drive lock it on their own. Over SMB, Windows already stops two people writing at once, and Files shows who has the file open. An administrator can break a forgotten lock ([guide section 6](GUIDE.md#6-access-your-files)).
+
+### Can we tag files with colours, like "To check"?
+
+Yes, with **labels**: select files in Files → **Labels**. They are shared by everyone who can open the shared folder, and the filter above the list shows only the files with a label, in the folder or in all its subfolders.
+
 ### Can my family see all my photos if I share an album with them?
 
 No. They see only the photos of that album, and only while the person who added each one can still open it. Your other photos and folders stay closed to them. Take someone out of the album (**Share with the family**) and it disappears from their Photos.

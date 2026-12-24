@@ -139,7 +139,6 @@ func (s *Server) davAuth(w http.ResponseWriter, r *http.Request, cache *davAuthC
 }
 
 func (s *Server) davRoutes() {
-	locks := webdav.NewMemLS()
 	cache := newDavAuthCache()
 	s.mux.Handle("/dav/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var on bool
@@ -178,10 +177,12 @@ func (s *Server) davRoutes() {
 		if r.Method == http.MethodGet {
 			w.Header().Set("Content-Disposition", "attachment")
 		}
+		dfs := &davFS{s: s, ip: clientIP(r), user: u.Username, admin: u.Role == "admin", groups: accounts.UserGroups(u.Username)}
 		h := &webdav.Handler{
 			Prefix:     "/dav",
-			FileSystem: &davFS{s: s, ip: clientIP(r), user: u.Username, admin: u.Role == "admin", groups: accounts.UserGroups(u.Username)},
-			LockSystem: locks,
+			FileSystem: dfs,
+			// The WebDAV locks are locks of the NAS too (h_filelock.go).
+			LockSystem: &davLocks{mem: s.fileLockH().dav, s: s, fs: dfs, method: r.Method},
 		}
 		h.ServeHTTP(w, r)
 	}))
@@ -373,6 +374,11 @@ func (f *davFS) OpenFile(ctx context.Context, name string, flag int, perm os.Fil
 	if writing && (!p.write || p.rel == "." || p.e2e) {
 		return nil, os.ErrPermission
 	}
+	if writing {
+		if _, locked := f.s.fileLocks().BlockedFor(filepath.Join(p.share.Path, filepath.FromSlash(p.rel)), f.user); locked {
+			return nil, os.ErrPermission
+		}
+	}
 	rt, err := p.open()
 	if err != nil {
 		return nil, err
@@ -427,11 +433,16 @@ func (f *davFS) RemoveAll(ctx context.Context, name string) error {
 			}
 			if err := rt.Rename(p.rel, dst); err == nil {
 				stampDeleted(rt, dst)
+				f.s.fileMetaGone(filepath.Join(p.share.Path, filepath.FromSlash(p.rel)))
 				return nil
 			}
 		}
 	}
-	return rt.RemoveAll(p.rel)
+	if err := rt.RemoveAll(p.rel); err != nil {
+		return err
+	}
+	f.s.fileMetaGone(filepath.Join(p.share.Path, filepath.FromSlash(p.rel)))
+	return nil
 }
 
 func (f *davFS) Rename(ctx context.Context, oldName, newName string) error {
@@ -462,6 +473,7 @@ func (f *davFS) Rename(ctx context.Context, oldName, newName string) error {
 		return err
 	}
 	f.s.ransomObserve(f.user, f.ip, a.share.Name, b.rel)
+	f.s.fileMetaMoved(filepath.Join(a.share.Path, filepath.FromSlash(a.rel)), filepath.Join(b.share.Path, filepath.FromSlash(b.rel)))
 	return nil
 }
 
