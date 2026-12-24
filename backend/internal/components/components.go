@@ -182,6 +182,15 @@ var All = []Component{
 		Files:    []string{"/etc/systemd/system/plexmediaserver.service.d/strataos.conf", "/etc/apt/sources.list.d/plexmediaserver.list"},
 		Data:     []string{"/var/lib/plexmediaserver"},
 		Repo:     []string{"/etc/apt/sources.list.d/plex.list", "/etc/apt/keyrings/plexmediaserver.v2.gpg"}},
+	// The mail server (internal/mail): its mailboxes on the volumes and
+	// rspamd's memory are data.
+	{ID: "mail", Name: "Mail server",
+		Packages: []string{"postfix", "dovecot-core", "dovecot-imapd", "dovecot-lmtpd", "dovecot-pop3d", "dovecot-sieve", "rspamd", "redis-server"},
+		Services: []string{"postfix.service", "dovecot.service", "rspamd.service", "redis-server.service"},
+		Files: []string{"/etc/postfix/strata", "/etc/dovecot/strata", "/etc/pam.d/strata-mail", "/etc/strata/mail-users",
+			"/etc/rspamd/local.d/actions.conf", "/etc/rspamd/local.d/dkim_signing.conf", "/etc/rspamd/local.d/arc.conf", "/etc/rspamd/local.d/milter_headers.conf",
+			"/etc/rspamd/local.d/greylist.conf", "/etc/rspamd/local.d/redis.conf", "/etc/rspamd/local.d/classifier-bayes.conf"},
+		Data: []string{"/srv/strata/*/.strata-mail", "/var/lib/rspamd", "/var/lib/redis"}},
 	{ID: "ocr", Name: "Text recognition (OCR)",
 		Packages: []string{"tesseract-ocr", "tesseract-ocr-eng", "tesseract-ocr-fra", "poppler-utils"},
 		Caches:   []string{"/var/lib/strata/fulltext/ocr"}},
@@ -410,6 +419,7 @@ type Facts struct {
 	UPSMode     string
 	DLNA        bool
 	FTP         bool
+	Mail        bool     // the mail server is on
 	Cameras     []string // enabled cameras of the built-in recorder
 	Syncs       []string // cloud syncs and two-way syncs
 	AVSchedules []string // enabled scheduled scans
@@ -490,6 +500,10 @@ func Blockers(id string, f Facts) []Blocker {
 	case "ftp":
 		if f.FTP {
 			soft("The FTP server is on")
+		}
+	case "mail":
+		if f.Mail {
+			soft("The mail server is on")
 		}
 	case "nvr":
 		if len(f.Cameras) > 0 {

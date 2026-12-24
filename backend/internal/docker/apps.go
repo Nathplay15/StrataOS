@@ -339,6 +339,29 @@ volumes:
       - PAPERLESS_REDIS=redis://broker:6379
       - PAPERLESS_SECRET_KEY=${SECRET_KEY}
 `},
+	// Webmail of the NAS mail server: StrataOS writes its server settings
+	// into DATA_DIR/config (api/h_mail.go) once installed.
+	{ID: "roundcube", Name: "Roundcube", Category: "Productivity", Description: "Webmail for the mail server of the NAS.", Before: "Turn the mail server on first (Mail server page): Roundcube signs in to it with the NAS accounts.", License: "GPL-3.0-or-later", Icon: icon("roundcube"), WebPort: "WEB_PORT",
+		Vars: []AppVar{port("WEB_PORT", "8094"), path("DATA_DIR", "Data folder", "/srv/strata/apps/roundcube")},
+		Compose: `services:
+  roundcube:
+    image: roundcube/roundcubemail:latest
+    restart: unless-stopped
+    ports:
+      - ${WEB_PORT}:80
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    volumes:
+      - ${DATA_DIR}/db:/var/roundcube/db
+      - ${DATA_DIR}/config:/var/roundcube/config
+    environment:
+      - ROUNDCUBEMAIL_DB_TYPE=sqlite
+      - ROUNDCUBEMAIL_DEFAULT_HOST=ssl://host.docker.internal
+      - ROUNDCUBEMAIL_DEFAULT_PORT=993
+      - ROUNDCUBEMAIL_SMTP_SERVER=ssl://host.docker.internal
+      - ROUNDCUBEMAIL_SMTP_PORT=465
+      - ROUNDCUBEMAIL_SKIN=elastic
+` + tz},
 	{ID: "portainer", Name: "Portainer", Category: "Development", Description: "Advanced container management UI.", Icon: icon("portainer"), WebPort: "WEB_PORT",
 		Vars: []AppVar{port("WEB_PORT", "9443")},
 		Compose: `services:

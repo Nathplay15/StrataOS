@@ -19,6 +19,7 @@ import (
 	"strataos/internal/docker"
 	"strataos/internal/jobs"
 	"strataos/internal/lxc"
+	"strataos/internal/mail"
 	"strataos/internal/media"
 	"strataos/internal/nvr"
 	"strataos/internal/remote"
@@ -121,6 +122,7 @@ func (s *Server) componentFacts(ctx context.Context, id string) components.Facts
 		}
 		f.DLNA = st.Media.DLNA.Enabled
 		f.FTP = st.Files.FTP
+		f.Mail = st.Mail.Enabled
 		for _, c := range st.NVR.Cameras {
 			if c.Enabled && c.Engine == "" {
 				f.Cameras = append(f.Cameras, c.Name)
@@ -360,6 +362,8 @@ func componentEffects(id string, f components.Facts) []string {
 	switch id {
 	case "ftp":
 		return []string{"The FTP server is turned off"}
+	case "mail":
+		return []string{"The mail server is turned off (its settings, domains and DKIM keys are kept)"}
 	case "dlna":
 		return []string{"The DLNA server is turned off"}
 	case "nut":
@@ -423,6 +427,10 @@ func (s *Server) componentOff(ctx context.Context, j *jobs.Job, p *componentPlan
 				}
 			}
 		})
+	case "mail":
+		if err = update(func(st *store.State) { st.Mail.Enabled = false }); err == nil {
+			mail.Stop()
+		}
 	case "ftp":
 		if err = update(func(st *store.State) { st.Files.FTP = false }); err == nil {
 			err = s.applyFileServices()
@@ -564,6 +572,16 @@ func (s *Server) uninstallComponent(ctx context.Context, j *jobs.Job, id string,
 	}
 	if id == "docpreview" {
 		_, _ = sys.RunOpts(ctx, sys.Opts{AllowCodes: []int{-2}}, "userdel", "strata-preview")
+	}
+	if id == "mail" {
+		// StrataOS's block of master.cf if the file stays (Postfix kept), and
+		// the owner of the mailboxes once they are gone.
+		if b, err := os.ReadFile(mail.PostfixMaster); err == nil {
+			_ = sys.WriteFileAtomic(mail.PostfixMaster, []byte(mail.StripMaster(string(b))), 0o644)
+		}
+		if deleteData {
+			_, _ = sys.RunOpts(ctx, sys.Opts{AllowCodes: []int{-2}}, "userdel", "vmail")
+		}
 	}
 	_, _ = sys.Run("systemctl", "daemon-reload")
 	_, _ = sys.Run("systemctl", "reset-failed")

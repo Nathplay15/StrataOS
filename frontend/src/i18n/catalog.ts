@@ -137,10 +137,12 @@ export const catalogTexts = () => [
   tr("To-do lists and projects: lists, kanban, Gantt, sharing."),
   tr("Transcode cache folder"),
   tr("Transcodes your library to save space (H.265, AV1…), with a built-in node on the CPU."),
+  tr("Turn the mail server on first (Mail server page): Roundcube signs in to it with the NAS accounts."),
   tr("Use your Zigbee devices without their hubs, through MQTT."),
   tr("VPN to reach your NAS from anywhere, with QR codes for phones."),
   tr("VS Code in the browser."),
   tr("Web file manager for a folder of your NAS."),
+  tr("Webmail for the mail server of the NAS."),
   tr("Your own cloud: files, calendar, contacts, collaboration."),
   tr("Zigbee coordinator (/dev/serial/by-id/…)"),
 ];

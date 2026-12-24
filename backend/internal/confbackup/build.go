@@ -139,6 +139,10 @@ type Secrets struct {
 	// paths of their photos, the ids of their memories, sharing; not the
 	// photos). Private family data: only ever in the encrypted part.
 	FamilyTree []familytree.Tree `json:"familyTree,omitempty"`
+	// Mail: the mail server's settings (domains with their DKIM private
+	// keys, mailboxes, aliases, relay with its password). Only ever in the
+	// encrypted part; the mail itself is in the data backups.
+	Mail *store.Mail `json:"mail,omitempty"`
 }
 
 // secretNameRe matches the Go field names that hold a secret in an exported

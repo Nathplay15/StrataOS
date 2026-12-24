@@ -1050,6 +1050,8 @@ type State struct {
 	// MediaServers: Jellyfin and Plex as integrated by StrataOS, by id
 	// (store/mediaservers.go).
 	MediaServers map[string]*MediaServer `json:"mediaServers,omitempty"`
+	// Mail: the built-in mail server (store/mail.go, internal/mail).
+	Mail Mail `json:"mail,omitzero"`
 
 	// DiskReplacements: guided disk replacements, newest last (store/diskreplace.go).
 	DiskReplacements []*DiskReplacement `json:"diskReplacements,omitempty"`

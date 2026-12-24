@@ -217,6 +217,14 @@ Each card says where the app comes from: **Built into StrataOS** (part of the NA
 
 Follow the page's advice (App Center → StrataOS apps → Jellyfin or Plex): it picks the package from the maker's own signed repository wherever there is one for your NAS, since it needs less memory and uses the graphics card directly, and the app (container) otherwise. Either way StrataOS gives it only your media folders, read-only, makes the libraries and turns hardware transcoding on. An app installed earlier can **Move to the package** later, keeping libraries, accounts and what was watched. Plex is proprietary and needs a (free) Plex account.
 
+### Can the NAS be our family's mail server? Will my mail arrive?
+
+Yes: App Center → StrataOS apps → **Mail server** gives everyone an address on your own domain, kept on the NAS, with a spam filter and a webmail. Whether mail arrives depends on your Internet connection more than on the NAS: most home connections block port 25 and big mail services distrust home addresses, so the assistant offers to send through your provider's server (relay), which is the reliable choice at home. Publish the DNS records the page shows (MX, SPF, DKIM, DMARC) and check them with **Check them**: without them, your mail lands in spam. To receive, port 25 must be forwarded to the NAS on your router; if your provider blocks incoming port 25 too, a mail server at home cannot receive.
+
+### Is the mail backed up?
+
+The mail is in a `.strata-mail` folder of a volume, shown on the Mail server page: add that folder to a backup task. The settings, domains and DKIM signature keys are in the encrypted part of the configuration backup.
+
 ### Can I put the disks of my old NAS into this one?
 
 Not to read them as they are: each brand lays its disks out its own way. Copy over the network (Migration, above) or through a USB disk, then reuse the old disks here once the copy is checked — they will be erased when you create storage on them.

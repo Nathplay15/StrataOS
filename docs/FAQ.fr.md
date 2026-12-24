@@ -217,6 +217,14 @@ Chaque carte dit d'où vient l'app : **Intégrée à StrataOS** (une partie du N
 
 Suivez le conseil de la page (Centre d'applications → Apps StrataOS → Jellyfin ou Plex) : elle choisit le paquet du dépôt signé de l'éditeur partout où il en existe un pour votre NAS, car il demande moins de mémoire et utilise directement la carte graphique, et l'application (conteneur) sinon. Dans les deux cas StrataOS ne lui donne que vos dossiers de médias, en lecture seule, crée les bibliothèques et active le transcodage matériel. Une application installée avant peut **Passer au paquet** plus tard, en gardant bibliothèques, comptes et visionnages. Plex est propriétaire et demande un compte Plex (gratuit).
 
+### Le NAS peut-il être le serveur de messagerie de la famille ? Mon courrier arrivera-t-il ?
+
+Oui : Centre d'applications → Apps StrataOS → **Serveur de messagerie** donne à chacun une adresse sur votre propre domaine, gardée sur le NAS, avec un filtre anti-spam et un webmail. Que le courrier arrive dépend plus de votre connexion Internet que du NAS : la plupart des connexions à domicile bloquent le port 25 et les grands services de messagerie se méfient des adresses de particuliers ; l'assistant propose donc d'envoyer par le serveur de votre fournisseur (relais), le choix fiable à domicile. Publiez les enregistrements DNS affichés par la page (MX, SPF, DKIM, DMARC) et vérifiez-les avec **Les vérifier** : sans eux, votre courrier finit en spam. Pour recevoir, le port 25 doit être redirigé vers le NAS sur votre box ; si votre fournisseur bloque aussi le port 25 entrant, un serveur de messagerie à domicile ne peut pas recevoir.
+
+### Le courrier est-il sauvegardé ?
+
+Le courrier est dans un dossier `.strata-mail` d'un volume, affiché sur la page Serveur de messagerie : ajoutez ce dossier à une tâche de sauvegarde. Les réglages, domaines et clés de signature DKIM sont dans la partie chiffrée de la sauvegarde de la configuration.
+
 ### Puis-je mettre les disques de mon ancien NAS dans celui-ci ?
 
 Pas pour les lire tels quels : chaque marque organise ses disques à sa façon. Copiez par le réseau (Migration, ci-dessus) ou via un disque USB, puis réutilisez les anciens disques ici une fois la copie vérifiée — ils seront effacés quand vous créerez un stockage dessus.
