@@ -4,9 +4,9 @@ import {
   RefreshCcw, ScanSearch, Settings, Share2, ShieldBan, SlidersHorizontal, Tv, Users, Waypoints, Workflow,
 } from "lucide-react";
 import { tr } from "../../lib/i18n";
-import { recentReveal } from "../../lib/intent";
+import { recentReveal, revealElement } from "../../lib/intent";
 import { ALIAS_PLACE, placeOfCard } from "../../pages/system/cp/places";
-import { requestTab } from "../../pages/system/cp/tabs";
+import { requestTab, takeStartCard } from "../../pages/system/cp/tabs";
 import { page, type AppDef, type PageComponent, type Section } from "../appTypes";
 import { useWM } from "../wm";
 
@@ -47,7 +47,10 @@ function moved(to: string, tab?: string): PageComponent {
 function SettingsMoved() {
   const wm = useWM();
   useEffect(() => {
-    const p = placeOfCard(recentReveal() ?? location.hash.slice(1));
+    const start = recentReveal() ? undefined : takeStartCard();
+    const p = placeOfCard(recentReveal() ?? start);
+    // Opened from the address: scroll to the card and highlight it.
+    if (start && p) revealElement(start);
     if (p?.tab) requestTab(p.module, p.tab);
     wm?.setSection("control", p?.module ?? "home");
   }, [wm]);

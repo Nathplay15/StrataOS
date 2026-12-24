@@ -7,7 +7,7 @@ import { AdvancedBanner } from "../../../components/AdvancedFeatures";
 import { Button, ErrorBox, PageBoundary, PageHeader, Spinner, Tabs } from "../../../components/ui";
 import { useSettingsForm, type SetSetting } from "../Settings";
 import { placeOfCard } from "./places";
-import { wantedTab } from "./tabs";
+import { doneTab, wantedTab } from "./tabs";
 
 export { requestTab } from "./tabs";
 
@@ -25,7 +25,8 @@ export function CpModule({ id, title, icon, tabs, me }: { id: string; title: str
   const ui = useUILevel(me);
   const [tab, setTab] = useState(() => wantedTab(id, recentReveal()) ?? tabs.find((t) => shown(ui, t))?.id ?? tabs[0].id);
   useEffect(() => {
-    const onTab = (e: Event) => { if ((e as CustomEvent<string>).detail === id) { const t = wantedTab(id); if (t) setTab(t); } };
+    doneTab(id);
+    const onTab = (e: Event) => { if ((e as CustomEvent<string>).detail === id) { const t = wantedTab(id); doneTab(id); if (t) setTab(t); } };
     const onReveal = (e: Event) => { const p = placeOfCard((e as CustomEvent<string>).detail); if (p?.module === id && p.tab) setTab(p.tab); };
     window.addEventListener("strata:cp-tab", onTab);
     window.addEventListener("strata:reveal", onReveal);
