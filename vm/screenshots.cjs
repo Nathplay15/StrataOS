@@ -54,7 +54,7 @@ const shots = {
       await sleep(1500);
     },
   },
-  firewall: { windows: [{ app: "control", section: "network", maximized: true }], after: tab("Firewall") },
+  firewall: { windows: [{ app: "control", section: "security", maximized: true }], after: tab("Firewall") },
   "virtual-networks": { windows: [{ app: "control", section: "network", maximized: true }], after: tab("Virtual networks") },
   restore: {
     windows: [{ app: "backup", maximized: true }],

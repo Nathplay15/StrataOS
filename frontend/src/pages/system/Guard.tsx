@@ -4,8 +4,9 @@ import { Ban, Globe2, Plus, ShieldBan, Trash2, Unlock } from "lucide-react";
 import { api } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
 import { dateTime } from "../../lib/format";
-import { Badge, Button, Card, Empty, ErrorBox, Field, Input, Notice, PageHeader, Spinner, Switch } from "../../components/ui";
+import { Badge, Button, Card, Empty, ErrorBox, Field, Input, Notice, Spinner, Switch } from "../../components/ui";
 import { locale, tr } from "../../lib/i18n";
+import { SubHead } from "./module";
 
 type Config = { enabled: boolean; maxFailures: number; windowMin: number; blockMin: number; neverLan: boolean; allow?: string[]; geo: { enabled: boolean; countries?: string[]; updated?: string; error?: string } };
 type Block = { ip: string; until: string; at: string; service: string; user?: string; count: number; manual?: boolean };
@@ -27,7 +28,7 @@ export default function Guard() {
   const name = (cc: string) => names?.of(cc.toUpperCase()) ?? cc.toUpperCase();
   const countries = useMemo(() => CODES.map((cc) => ({ cc, n: name(cc) })).sort((a, b) => a.n.localeCompare(b.n, locale)), [names]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const header = <PageHeader title={tr("Address blocking")} subtitle={tr("Automatically blocks addresses that fail to sign in too many times, and restricts access to certain countries")} icon={<ShieldBan size={20} />} actions={c && <Button variant="primary" loading={save.isPending} onClick={() => save.mutate()}>{tr("Save")}</Button>} />;
+  const header = <SubHead title={tr("Address blocking")} subtitle={tr("Automatically blocks addresses that fail to sign in too many times, and restricts access to certain countries")} icon={<ShieldBan size={20} />} actions={c && <Button variant="primary" loading={save.isPending} onClick={() => save.mutate()}>{tr("Save")}</Button>} />;
   if (isLoading || !data || !c) return <div>{header}<ErrorBox error={error} /><Spinner /></div>;
   const sel = c.geo.countries ?? [];
 

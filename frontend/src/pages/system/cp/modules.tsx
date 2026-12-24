@@ -10,7 +10,7 @@ import { AdvancedFeaturesCard } from "../../../components/AdvancedFeatures";
 import { AdminTwoFactorPolicy } from "../../../components/AdminTwoFactorPolicy";
 import { SignInProviders } from "../../../components/SignInProviders";
 import { OfficeSettingsCard } from "../../../components/OfficeSettings";
-import { ApplianceConsoleCard, HDMIOutputCard } from "../../../components/ApplianceConsole";
+import { ApplianceConsoleCard, HDMIOutputCard, TvRemotePad } from "../../../components/ApplianceConsole";
 import { TvAccessoriesCard, TvAppsCard, TvCecCard, TvProfilesCard, TvScreensaverCard } from "../../../components/TvSettings";
 import { TvFlathubCard } from "../../../components/TvFlathub";
 import { ConfigBackupCard } from "../ConfigBackup";
@@ -20,6 +20,7 @@ import {
   SpeechToTextSettingsCard, SubtitlesCard, TimeCard, useSettingsForm,
 } from "../Settings";
 import { CardGrid, CpModule, SettingsFormCards, type CpTab } from "./Module";
+import { InModuleTab } from "../module";
 
 // The Control Panel modules (desktop/suites/control.tsx): the existing
 // pages and Settings cards, put in tabs. Nothing here changes what a card
@@ -27,12 +28,16 @@ import { CardGrid, CpModule, SettingsFormCards, type CpTab } from "./Module";
 
 type P = ComponentType<{ me: Me }>;
 const pg = (C: ComponentType<object>) => C as P;
+// A page of pages/system shown as a module tab: it drops its own big title
+// (SubHead) and keeps its subtitle and buttons.
+const tabPage = (C: ComponentType<object>): P => function TabPage() { return <InModuleTab><C /></InModuleTab>; };
 
 const HardwarePage = lazy(() => import("../Hardware"));
 const EnergyPage = lazy(() => import("../Energy"));
 const UPSPage = lazy(() => import("../UPS"));
 const SecurityAdvisorPage = lazy(() => import("../SecurityAdvisor"));
 const GuardPage = lazy(() => import("../Guard"));
+const FirewallPage = lazy(() => import("../firewall/FirewallPage"));
 const DirectoryPage = lazy(() => import("../Directory"));
 const SingleSignOn = lazy(() => import("../SingleSignOn"));
 const FileServicesPage = lazy(() => import("../FileServices"));
@@ -64,9 +69,9 @@ export function DirectoryModule({ me }: { me: Me }) {
 // --- System ---
 
 const HARDWARE_TABS: CpTab[] = [
-  { id: "general", label: tr("General"), component: pg(HardwarePage) },
-  { id: "power", label: tr("Power"), component: pg(EnergyPage) },
-  { id: "ups", label: tr("UPS"), component: pg(UPSPage) },
+  { id: "general", label: tr("General"), component: tabPage(HardwarePage) },
+  { id: "power", label: tr("Power"), component: tabPage(EnergyPage) },
+  { id: "ups", label: tr("UPS"), component: tabPage(UPSPage) },
   ];
 
 export function HardwareModule({ me }: { me: Me }) {
@@ -80,10 +85,11 @@ export function TimeModule({ me }: { me: Me }) {
 }
 
 const SECURITY_TABS: CpTab[] = [
-  { id: "overview", label: tr("Overview"), component: pg(SecurityAdvisorPage) },
+  { id: "overview", label: tr("Overview"), component: tabPage(SecurityAdvisorPage) },
   { id: "general", label: tr("General"), component: () => <SettingsFormCards>{(f) => <SessionSecurityCard s={f.s} set={f.set} />}</SettingsFormCards> },
   { id: "accounts", label: tr("Account security"), component: grid(AdminTwoFactorPolicy) },
-  { id: "blocking", label: tr("Address blocking"), component: pg(GuardPage), level: "advanced", feature: "guard" },
+  { id: "firewall", label: tr("Firewall"), component: tabPage(FirewallPage) },
+  { id: "blocking", label: tr("Address blocking"), component: tabPage(GuardPage), level: "advanced", feature: "guard" },
   { id: "certificates", label: tr("Certificates"), component: grid(CertificatesCard) },
   ];
 
@@ -112,12 +118,23 @@ export function NotificationsModule({ me }: { me: Me }) {
   return <CpModule id="notifications" title={tr("Notifications")} icon={<Bell size={20} />} me={me} tabs={NOTIFICATIONS_TABS} />;
 }
 
+/** The on-screen remote: keys sent to the menu shown on the TV. */
+function TvRemote() {
+  return (
+    <Card title={tr("Remote control")}>
+      <p className="mb-4 text-[12.5px] text-muted">{tr("Send a key to the menu shown on the TV.")}</p>
+      <div className="mx-auto max-w-md"><TvRemotePad big /></div>
+    </Card>
+  );
+}
+
 const TV_TABS: CpTab[] = [
   { id: "output", label: tr("Screen"), component: grid(HDMIOutputCard, ApplianceConsoleCard) },
   { id: "apps", label: tr("Apps on the TV"), component: grid(TvAppsCard, TvFlathubCard) },
   { id: "profiles", label: tr("Family profiles on the TV"), component: grid(TvProfilesCard) },
   { id: "remote", label: tr("Remote and accessories"), component: grid(TvCecCard, TvAccessoriesCard) },
   { id: "saver", label: tr("TV screen saver"), component: grid(TvScreensaverCard) },
+  { id: "pad", label: tr("Remote control"), component: TvRemote },
   ];
 
 export function TvModule({ me }: { me: Me }) {

@@ -7,7 +7,8 @@ import { AppLink } from "../../components/AppLink";
 import { ReplaceLink } from "../storage/ReplaceDisk";
 import { revealElement } from "../../lib/intent";
 import { Ring } from "../../components/charts";
-import { Badge, Button, Card, ErrorBox, PageHeader, Spinner, useUI } from "../../components/ui";
+import { Badge, Button, Card, ErrorBox, Spinner, useUI } from "../../components/ui";
+import { SubHead } from "./module";
 import { srv, tr } from "../../lib/i18n";
 import { useStartList } from "../../components/GettingStarted";
 import { simpleMode, useUILevel } from "../../lib/uilevel";
@@ -36,6 +37,7 @@ const fixText: Record<string, string> = {
 
 const scoreColor = (s: number) => (s >= 85 ? "var(--ok)" : s >= 60 ? "var(--warn)" : "var(--danger)");
 
+/** The security advisor (Control Panel › Security › Overview). */
 export default function SecurityAdvisor() {
   const { confirm } = useUI();
   // A new NAS (getting-started list shown): what to do, not a grade.
@@ -49,7 +51,7 @@ export default function SecurityAdvisor() {
   const r = data; // every action saves the run: the refetch shows it
 
   const header = (
-    <PageHeader title={tr("Security advisor")} subtitle={tr("Checks the settings of the NAS and tells what to improve")} icon={<ShieldCheck size={20} />}
+    <SubHead title={tr("Security advisor")} subtitle={tr("Checks the settings of the NAS and tells what to improve")} icon={<ShieldCheck size={20} />}
       actions={<Button icon={<RefreshCw size={15} />} loading={run.isPending} onClick={() => run.mutate()}>{tr("Check again")}</Button>} />
   );
   if (isLoading || !r) return <div>{header}<ErrorBox error={error} />{isLoading && <Spinner />}</div>;

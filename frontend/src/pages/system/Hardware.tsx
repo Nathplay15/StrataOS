@@ -3,9 +3,10 @@ import { useQuery } from "@tanstack/react-query";
 import { Cpu, Fan, Lightbulb, Plus, Thermometer, Trash2 } from "lucide-react";
 import { api } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
-import { Badge, Button, Card, ErrorBox, Input, Notice, PageHeader, Select, Spinner } from "../../components/ui";
+import { Badge, Button, Card, ErrorBox, Input, Notice, Select, Spinner } from "../../components/ui";
 import { srv, tr } from "../../lib/i18n";
 import { GPUCard } from "./GPU";
+import { SubHead } from "./module";
 
 type Point = { temp: number; pwm: number };
 type PWM = { id: string; chip: string; label: string; value: number; enable: number; rpm: number; controllable: boolean };
@@ -45,6 +46,8 @@ function CurveEditor({ title, value, onChange }: { title: string; value: Point[]
   );
 }
 
+/** Fans, temperatures, graphics and front-panel lights (Control Panel ›
+ *  Hardware & power › General). */
 export default function Hardware() {
   const { data, isLoading, error } = useQuery({ queryKey: ["hardware"], queryFn: () => api.get<Data>("/api/hardware"), refetchInterval: 5000 });
   const [profile, setProfile] = useState<string | null>(null);
@@ -60,7 +63,7 @@ export default function Hardware() {
   const save = useAction(() => api.put("/api/hardware/fans", { profile, cpuCurve: cpu, diskCurve: disk }), { success: tr("Fan settings applied") });
   const led = useAction((v: { name: string; mode: string }) => api.put(`/api/hardware/leds/${encodeURIComponent(v.name)}`, { mode: v.mode }), { success: tr("LED updated") });
 
-  const header = <PageHeader title={tr("Hardware")} subtitle={tr("Fans, temperatures, graphics and front-panel lights")} icon={<Fan size={20} />} />;
+  const header = <SubHead title={tr("Hardware")} subtitle={tr("Fans, temperatures, graphics and front-panel lights")} icon={<Fan size={20} />} />;
   if (isLoading || !data || profile === null) return <div>{header}<ErrorBox error={error} /><Spinner /></div>;
   const canDrive = data.pwms.some((p) => p.controllable);
   const hint = profiles().find((p) => p.id === profile)?.hint;

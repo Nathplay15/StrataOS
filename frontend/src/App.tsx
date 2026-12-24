@@ -299,6 +299,7 @@ function Root() {
             <Route path="system/fileservices" element={A(<FileServicesPage />)} />
             <Route path="system/directory" element={A(<DirectoryPage />)} />
             <Route path="system/antivirus" element={A(<AntivirusPage />)} />
+            <Route path="antivirus" element={A(<AntivirusPage />)} />
             <Route path="system/ha" element={A(<HAPage />)} />
             <Route path="system/remote" element={A(<RemotePage />)} />
             <Route path="system/sso" element={A(<SingleSignOn />)} />

@@ -4,7 +4,8 @@ import { BatteryCharging, BatteryLow, BatteryWarning, Plug, Search, Zap } from "
 import { api } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
 import { duration } from "../../lib/format";
-import { Badge, Button, Card, Empty, ErrorBox, Field, Input, Notice, PageHeader, Progress, Select, Spinner, Switch } from "../../components/ui";
+import { Badge, Button, Card, Empty, ErrorBox, Field, Input, Notice, Progress, Select, Spinner, Switch } from "../../components/ui";
+import { SubHead } from "./module";
 import { tr } from "../../lib/i18n";
 
 type Config = {
@@ -39,11 +40,11 @@ export default function UPSPage() {
     }
   }, [data, c]);
 
-  if (isLoading || !data || !c) return <div><PageHeader title={tr("UPS")} icon={<BatteryCharging size={20} />} /><ErrorBox error={error} /><Spinner /></div>;
+  if (isLoading || !data || !c) return <div><SubHead title={tr("UPS")} icon={<BatteryCharging size={20} />} /><ErrorBox error={error} /><Spinner /></div>;
   if (!data.installed) {
     return (
       <div>
-        <PageHeader title={tr("UPS")} subtitle={tr("Gracefully shut down the NAS on power failure")} icon={<BatteryCharging size={20} />} />
+        <SubHead title={tr("UPS")} subtitle={tr("Gracefully shut down the NAS on power failure")} icon={<BatteryCharging size={20} />} />
         <Card><Empty icon={<Plug />} title={tr("Network UPS Tools is not installed")} action={<Button variant="primary" loading={install.isPending} onClick={() => install.mutate()}>{tr("Install")}</Button>} /></Card>
       </div>
     );
@@ -54,7 +55,7 @@ export default function UPSPage() {
 
   return (
     <div>
-      <PageHeader title={tr("UPS")} subtitle={tr("Gracefully shut down the NAS on power failure (NUT)")} icon={<BatteryCharging size={20} />} actions={<Button variant="primary" loading={save.isPending} onClick={() => save.mutate()}>{tr("Apply")}</Button>} />
+      <SubHead title={tr("UPS")} subtitle={tr("Gracefully shut down the NAS on power failure (NUT)")} icon={<BatteryCharging size={20} />} actions={<Button variant="primary" loading={save.isPending} onClick={() => save.mutate()}>{tr("Apply")}</Button>} />
       <ErrorBox error={error || save.error} />
       <div className="space-y-5">
         {data.config.mode !== "off" && (

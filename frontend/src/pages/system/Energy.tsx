@@ -5,7 +5,8 @@ import { api } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
 import { bytes, dateTime } from "../../lib/format";
 import { AreaChart } from "../../components/charts";
-import { Badge, Button, Card, ErrorBox, Field, Input, Notice, PageHeader, Select, Spinner, Switch } from "../../components/ui";
+import { Badge, Button, Card, ErrorBox, Field, Input, Notice, Select, Spinner, Switch } from "../../components/ui";
+import { SubHead } from "./module";
 import { locale, tr, trn } from "../../lib/i18n";
 import { simpleMode, useUILevel } from "../../lib/uilevel";
 import EnergyReport from "./EnergyReport";
@@ -56,7 +57,7 @@ export default function Energy() {
   const wake = useAction((mac: string) => api.post("/api/energy/wake", { mac }), { success: tr("Wake packet sent") });
   const ui = useUILevel();
 
-  const header = <PageHeader title={tr("Power")} subtitle={tr("Disk standby, CPU, scheduled shutdown and wake over the network")} icon={<Leaf size={20} />} actions={c && <Button variant="primary" loading={save.isPending} onClick={() => save.mutate()}>{tr("Save")}</Button>} />;
+  const header = <SubHead title={tr("Power")} subtitle={tr("Disk standby, CPU, scheduled shutdown and wake over the network")} icon={<Leaf size={20} />} actions={c && <Button variant="primary" loading={save.isPending} onClick={() => save.mutate()}>{tr("Save")}</Button>} />;
   if (isLoading || !data || !c) return <div>{header}<ErrorBox error={error} /><Spinner /></div>;
 
   const asleep = data.disks.filter((d) => d.state === "standby").length;
