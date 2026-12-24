@@ -330,5 +330,12 @@ func TestSystemLang(t *testing.T) {
 		if got := systemLang(p); got != want {
 			t.Errorf("%q: %q, want %q", content, got, want)
 		}
+		// The web setup can show Chinese: only English says nothing.
+		if want == "" && strings.Contains(content, "zh_CN") {
+			want = "zh"
+		}
+		if got := localeLang(p); got != want {
+			t.Errorf("install language of %q: %q, want %q", content, got, want)
+		}
 	}
 }

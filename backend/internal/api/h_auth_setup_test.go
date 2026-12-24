@@ -4,11 +4,13 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"strataos/internal/console"
 	"strataos/internal/store"
 )
 
@@ -225,5 +227,40 @@ func TestSessionRoleFollowsAccount(t *testing.T) {
 	_ = s.store.Update(func(st *store.State) error { st.User("bob").Role = "user"; return nil })
 	if code := get("/api/users"); code != http.StatusForbidden {
 		t.Fatalf("demoted session still admin: %d", code)
+	}
+}
+
+// GET /api/setup gives the language chosen in the installer while the setup
+// is needed (not English, the default), and nothing once it is done.
+func TestSetupInstallLang(t *testing.T) {
+	s := newTestServer(t)
+	s.authRoutes()
+	old := console.LocaleFile
+	t.Cleanup(func() { console.LocaleFile = old })
+	console.LocaleFile = t.TempDir() + "/locale"
+	t.Setenv("LANG", "")
+	t.Setenv("LC_ALL", "")
+	t.Setenv("LC_MESSAGES", "")
+	get := func() map[string]any {
+		rec := httptest.NewRecorder()
+		s.mux.ServeHTTP(rec, httptest.NewRequest("GET", "/api/setup", nil))
+		var m map[string]any
+		_ = json.Unmarshal(rec.Body.Bytes(), &m)
+		return m
+	}
+	for content, want := range map[string]any{"LANG=fr_FR.UTF-8\n": "fr", "LANG=zh_CN.UTF-8\n": "zh", "LANG=en_US.UTF-8\n": nil} {
+		os.WriteFile(console.LocaleFile, []byte(content), 0o644)
+		if m := get(); m["needed"] != true || m["lang"] != want {
+			t.Errorf("%q: %v, want lang %v", content, m, want)
+		}
+	}
+	os.WriteFile(console.LocaleFile, []byte("LANG=fr_FR.UTF-8\n"), 0o644)
+	var created, deleted int32
+	stubSetupAccounts(t, false, &created, &deleted)
+	if code, m := postSetup(s, `{"username":"admin","password":"sup3r-secret","fullName":"Admin"}`); code != 200 {
+		t.Fatalf("setup: %d %v", code, m)
+	}
+	if m := get(); m["needed"] != false || m["lang"] != nil {
+		t.Errorf("after the setup: %v", m)
 	}
 }

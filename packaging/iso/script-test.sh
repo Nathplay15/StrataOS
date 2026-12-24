@@ -96,6 +96,154 @@ else
   check "no pattern matching on cmdline disks" "absent" "absent"
 fi
 
+# --- installer languages ---------------------------------------------------
+# The boot menu (boot-menu.sh) and the StrataOS questions (*.templates) in
+# the 8 languages of the web interface, the same list everywhere.
+# shellcheck disable=SC1091
+BOOT_MENU_LIB=1 . packaging/iso/boot-menu.sh
+ui_langs=$(grep -o '{ id: "[a-z]*"' frontend/src/lib/i18n.ts | cut -d'"' -f2 | sort | tr '\n' ' ')
+check "installer languages are the interface's" "$(echo $LANGS | tr ' ' '\n' | sort | tr '\n' ' ')" "$ui_langs"
+missing="" bad=""
+for l in $LANGS; do
+  lang_info "$l" || missing="$missing $l:info"
+  unset L_INSTALL L_MIRROR L_DATA L_RESTORE L_BACK L_AUTO
+  texts "$l" || missing="$missing $l:texts"
+  for k in L_INSTALL L_MIRROR L_DATA L_RESTORE L_BACK L_AUTO; do
+    [ -n "${!k:-}" ] || missing="$missing $l:$k"
+    case "${!k:-}" in *'"'*|*'$'*|*'\'*|*'`'*) bad="$bad $l:$k(quote)" ;; esac
+  done
+  case "$L_INSTALL" in *@V@*) ;; *) bad="$bad $l:L_INSTALL(@V@)" ;; esac
+  case "$L_AUTO" in *"#"*) ;; *) bad="$bad $l:L_AUTO(#)" ;; esac
+  # The GRUB menu cuts labels longer than about 42 characters.
+  for k in L_MIRROR L_DATA L_RESTORE L_BACK; do
+    [ "$(printf '%s' "${!k}" | LC_ALL=C.UTF-8 wc -m)" -le 42 ] || bad="$bad $l:$k(long)"
+  done
+  [ "$(printf '%s' "${L_INSTALL//@V@/0.22.10}" | LC_ALL=C.UTF-8 wc -m)" -le 42 ] || bad="$bad $l:L_INSTALL(long)"
+done
+check "every boot menu text in every language" "${missing:-none}" "none"
+check "boot menu texts keep their placeholders" "${bad:-none}" "none"
+
+# Every StrataOS question has a description in every installer language,
+# with the same ${VARIABLES} as the English one.
+tmpl_langs="fr de es it nl pt pt_BR zh_CN"
+missing=""
+for f in packaging/iso/*.templates; do
+  while read -r name; do
+    stanza=$(awk -v n="$name" '/^Template: /{on=($2==n)} on' "$f")
+    en=$(printf '%s\n' "$stanza" | awk '/^Description: /{on=1} /^Description-/{on=0} on' | grep -o '\${[A-Z]*}' | sort | tr '\n' ' ')
+    for l in $tmpl_langs; do
+      tr_=$(printf '%s\n' "$stanza" | awk -v k="Description-$l.UTF-8:" '$1==k{on=1; print; next} /^[^ ]/{on=0} on')
+      [ -n "$tr_" ] || { missing="$missing $(basename "$f"):$name:$l"; continue; }
+      [ "$(printf '%s\n' "$tr_" | grep -o '\${[A-Z]*}' | sort | tr '\n' ' ')" = "$en" ] || missing="$missing $(basename "$f"):$name:$l(placeholders)"
+      # Extended descriptions: every line starts with a space.
+      [ "$(printf '%s\n' "$tr_" | sed 1d | grep -vc '^ ')" = 0 ] || missing="$missing $(basename "$f"):$name:$l(format)"
+    done
+  done < <(sed -n 's/^Template: //p' "$f")
+done
+check "every installer question in every language" "${missing:-none}" "none"
+check "the three question files are checked" "$(grep -c '^Template: ' packaging/iso/*.templates | cut -d: -f2 | tr '\n' ' ')" "4 2 1 "
+
+# The lines restore.sh adds to /etc/issue: every language, same %s.
+sed -n '/^issue_texts()/,/^}/p' packaging/iso/restore.sh > "$T/issue.sh"
+# shellcheck disable=SC1091
+. "$T/issue.sh"
+issue_texts en; ref="$M_FAIL|$M_FRESH|$M_DONE|$M_SNAP"
+bad=""
+for l in $LANGS; do
+  unset M_FAIL M_FRESH M_DONE M_SNAP
+  issue_texts "$l"
+  for k in M_FAIL M_FRESH M_DONE M_SNAP; do [ -n "${!k:-}" ] || bad="$bad $l:$k"; done
+  got="$M_FAIL|$M_FRESH|$M_DONE|$M_SNAP"
+  [ "$(printf '%s' "$got" | grep -o '%s' | wc -l)|$(printf '%s' "$got" | grep -o '|' | wc -l)" = "$(printf '%s' "$ref" | grep -o '%s' | wc -l)|3" ] || bad="$bad $l(placeholders)"
+  case "$got" in *%[!s]*|*%) bad="$bad $l(stray %)" ;; esac
+done
+check "restore messages in every language" "${bad:-none}" "none"
+
+# The language comes from the boot menu: the preseed must not set it again.
+grep -qE '^d-i (debian-installer/(language|country|locale)|keyboard-configuration/xkb-keymap) ' packaging/iso/preseed.cfg
+check "the preseed leaves the language to the boot menu" "$?" "1"
+grep -q 'packaging/iso/boot-menu.sh /stage' packaging/iso/build-iso.sh
+check "build-iso.sh builds the language menu" "$?" "0"
+
+# boot-menu.sh on fixtures shaped like Debian 13's netinst menus.
+mkfix() {
+  rm -rf "$T/menu"; mkdir -p "$T/menu"
+  cat > "$T/menu/grub.cfg" <<'GRUB'
+if loadfont $font ; then
+  set gfxmode=800x600
+  terminal_output gfxterm
+fi
+insmod play
+play 960 440 1 0 4 440 1
+set theme=/boot/grub/theme/1
+menuentry --hotkey=g 'Graphical install' {
+    set background_color=black
+    linux    /install.amd/vmlinuz vga=788 --- quiet
+    initrd   /install.amd/gtk/initrd.gz
+}
+submenu --hotkey=a 'Advanced options ...' {
+    set theme=/boot/grub/theme/1-1
+    menuentry '... Expert install' {
+        linux    /install.amd/vmlinuz priority=low vga=788 ---
+        initrd   /install.amd/initrd.gz
+    }
+}
+GRUB
+  printf 'menu hshift 4\nmenu width 70\n\nmenu title Debian GNU/Linux installer menu (BIOS mode)\ninclude stdmenu.cfg\ninclude gtk.cfg\ninclude txt.cfg\n' > "$T/menu/menu.cfg"
+  printf 'default installgui\nlabel installgui\n\tmenu label ^Graphical install\n\tmenu default\n\tkernel /install.amd/vmlinuz\n\tappend vga=788 initrd=/install.amd/gtk/initrd.gz --- quiet\n' > "$T/menu/gtk.cfg"
+  printf 'timeout 300\nontimeout /install.amd/vmlinuz vga=788 initrd=/install.amd/gtk/initrd.gz speakup.synth=soft --- quiet\nmenu autoboot Press a key, otherwise speech synthesis will be started in # second{,s}...\n' > "$T/menu/spkgtk.cfg"
+}
+runmenu() { (unset BOOT_MENU_LIB; env VERSION=0.22.0 KDIR=install.amd DEFAULT=install T_GRUB=-1 T_ISO=0 EXTRA_ARGS= LOCALE_OVERRIDE= KEYMAP_OVERRIDE= "$@" bash packaging/iso/boot-menu.sh "$T/menu"); }
+mkfix
+runmenu ARCH=amd64 DEFAULT_LANG=en >/dev/null 2>&1
+check "boot menu builds (amd64)" "$?" "0"
+G=$T/menu/grub.new
+check "one GRUB submenu per language" "$(grep -c '^submenu "StrataOS - ' "$G")" "8"
+check "four StrataOS entries per language" "$(grep -c 'preseed/file=/cdrom/strata/' "$G")" "32"
+check "English first, its install entry the default" "$(grep -m1 '^submenu "StrataOS' "$G") $(grep -m1 '^set default=' "$G")" 'submenu "StrataOS - English" { set default="0>0"'
+check "the release menu waits for a keypress" "$(grep -m1 '^set timeout=' "$G")" "set timeout=-1"
+check "Debian's entries stay after the languages" "$(grep -n "Graphical install\|^submenu \"StrataOS - 中文" "$G" | cut -d: -f2 | cut -c1-12 | tr '\n' ' ')" 'submenu "Str menuentry -- '
+check "the theme follows into the language menus" "$(grep -c '^set theme=/boot/grub/theme/1$' "$G")" "9"
+check "French entries start the installer in French" "$(awk '/^submenu "StrataOS - Français"/{on=1} /^}/{on=0} on' "$G" | grep -c 'language=fr country=FR locale=fr_FR.UTF-8 keymap=fr')" "4"
+check "French labels" "$(awk '/^submenu "StrataOS - Français"/{on=1} /^}/{on=0} on' "$G" | grep -m1 -o 'menuentry "[^"]*"')" 'menuentry "Installer StrataOS 0.22.0"'
+check "Portuguese is Brazilian, Chinese simplified" "$(grep -c 'language=pt_BR country=BR locale=pt_BR.UTF-8 keymap=br' "$G") $(grep -c 'language=zh_CN country=CN locale=zh_CN.UTF-8' "$G")" "4 4"
+if command -v grub-script-check >/dev/null; then
+  grub-script-check "$G"
+  check "GRUB menu syntax" "$?" "0"
+fi
+S=$T/menu/strata.cfg
+check "one isolinux submenu per language" "$(grep -c '^menu begin strata-' "$S") $(grep -c '^menu end' "$S")" "8 8"
+check "isolinux labels are ASCII" "$(LC_ALL=C grep -c '[^[:print:][:space:]]' "$S")" "0"
+check "one isolinux default, in English" "$(grep -c 'menu default' "$S") $(grep -B3 'menu default' "$S" | grep -c 'label strata-en-install')" "1 1"
+check "isolinux back entries" "$(grep -c 'menu exit' "$S")" "8"
+check "isolinux French label" "$(grep -A1 'label strata-fr-mirror' "$S" | sed -n 's/^[[:space:]]*menu label //p')" "StrataOS - systeme en miroir (2 disques)"
+check "isolinux Chinese falls back to English labels" "$(grep -A1 'label strata-zh-install' "$S" | sed -n 's/^[[:space:]]*menu label //p')" "Install StrataOS 0.22.0"
+check "isolinux menu includes the languages first" "$(grep -n '^include strata.cfg\|^include gtk.cfg' "$T/menu/menu.cfg" | cut -d: -f2 | tr '\n' ' ')" "include strata.cfg include gtk.cfg "
+check "Debian's default dropped" "$(grep -c 'menu default\|^default installgui' "$T/menu/gtk.cfg")" "0"
+check "no speech-synthesis timer on a release image" "$(grep -c '^timeout 0$' "$T/menu/spkgtk.cfg") $(grep -c 'preseed/file=/cdrom/strata/preseed.cfg .*language=en ' "$T/menu/spkgtk.cfg")" "1 1"
+
+# A test image: French proposed first with its own keyboard, mirror entry by
+# default, test boot args on every entry, short timers.
+mkfix
+runmenu ARCH=amd64 DEFAULT_LANG=fr DEFAULT=mirror T_GRUB=5 T_ISO=100 LOCALE_OVERRIDE=fr_BE.UTF-8 KEYMAP_OVERRIDE=be EXTRA_ARGS=strata_mirror_disks=sda,sdb >/dev/null 2>&1
+check "boot menu builds (test image)" "$?" "0"
+check "French first, mirror first" "$(grep -m1 '^submenu "StrataOS' "$G") $(grep -m1 'menuentry "' "$G" | sed 's/^ *//')" 'submenu "StrataOS - Français" { menuentry "StrataOS - système en miroir (2 disques)" {'
+check "overrides apply to the proposed language only" "$(grep -c 'locale=fr_BE.UTF-8 keymap=be' "$G") $(grep -c 'locale=en_US.UTF-8 keymap=us' "$G")" "4 4"
+check "test boot args on every entry" "$(grep -c 'strata_mirror_disks=sda,sdb --- ' "$G")" "32"
+check "isolinux starts the mirror entry in French" "$(grep -c '^ontimeout .*preseed-mirror.cfg .*language=fr .*strata_mirror_disks=sda,sdb' "$T/menu/spkgtk.cfg") $(grep -c '^timeout 100$' "$T/menu/spkgtk.cfg")" "1 1"
+check "isolinux countdown in French" "$(grep -c '^menu autoboot Installation de StrataOS dans # seconde' "$T/menu/spkgtk.cfg")" "1"
+
+# arm64: GRUB only, the installer itself stays English (serial consoles),
+# the installed system gets the chosen locale.
+mkfix
+rm "$T/menu/menu.cfg" "$T/menu/gtk.cfg" "$T/menu/spkgtk.cfg"
+runmenu ARCH=arm64 KDIR=install.a64 DEFAULT_LANG=en >/dev/null 2>&1
+check "boot menu builds (arm64)" "$?" "0"
+check "arm64 installer in English, system in the chosen locale" "$(grep -c 'language=en ' "$G") $(grep -c 'locale=fr_FR.UTF-8' "$G") $(grep -c '/install.a64/vmlinuz' "$G")" "32 4 32"
+mkfix
+runmenu ARCH=amd64 DEFAULT_LANG=xx >/dev/null 2>&1
+check "an unknown default language is refused" "$?" "1"
+
 # --- update-check (OTA rollback) -------------------------------------------
 # Stubs record their calls; APT_FAIL=1 makes apt fail, APT_LOCK=1 makes
 # it fail on the dpkg lock, INSTALLED is what dpkg-query reports.

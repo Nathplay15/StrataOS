@@ -22,10 +22,21 @@ export const languages: { id: Lang; name: string; locale: string }[] = [
 
 const known = (l: string | null): l is Lang => languages.some((x) => x.id === l);
 
+// A language chosen in this browser (the language menu), and whether the
+// browser keeps it at all.
+let chosenHere = false;
+let storable = false;
+
 function initial(): Lang {
   try {
     const saved = localStorage.getItem("strata-lang");
-    if (known(saved)) return saved;
+    localStorage.setItem("strata-lang-check", "1");
+    localStorage.removeItem("strata-lang-check");
+    storable = true;
+    if (known(saved)) {
+      chosenHere = true;
+      return saved;
+    }
   } catch {
     /* private mode */
   }
@@ -78,6 +89,16 @@ let plural: Intl.PluralRules | null = null;
 export function trn(n: number, one: string, other: string, ...args: (string | number | null | undefined)[]): string {
   plural ??= new Intl.PluralRules(locale);
   return tr(plural.select(n) === "one" ? one : other, n.toLocaleString(locale), ...args);
+}
+
+/** The language chosen in the installer's boot menu (GET /api/setup gives
+ * it while the first setup is needed): the setup starts in it rather than
+ * in the browser's, unless a language was already chosen in this browser.
+ * Returns the language to switch to (setLang), or null. Never when the
+ * browser cannot keep the choice: the reload would come back here. */
+export function installLangToAdopt(l: string | undefined): Lang | null {
+  if (!l || !known(l) || l === lang || chosenHere || !storable) return null;
+  return l;
 }
 
 /** Changes the language (the interface reloads to apply it everywhere). */

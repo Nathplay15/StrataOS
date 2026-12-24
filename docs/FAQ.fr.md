@@ -19,6 +19,10 @@ Un processeur 64 bits (x86-64 ou ARMv8) à 2 cœurs, 2 Go de mémoire, un disque
 
 Seulement le disque système. Quand la machine a plusieurs disques, l'installation demande lequel reçoit le système ; ce disque est effacé et les autres ne sont pas touchés. Des disques qui contiennent déjà des données peuvent être repris ensuite avec Stockage → Volumes → **Importer un système de fichiers existant** (ou en important un pool ZFS), sans les formater.
 
+### Puis-je installer StrataOS en français ?
+
+Oui. Le premier écran du menu de démarrage demande la langue : choisissez « StrataOS - Français ». Les questions de l'installation, le clavier (AZERTY) et le premier réglage dans l'interface web sont alors en français. Sur une machine arm64, l'installateur lui-même reste en anglais (les consoles série ne savent pas afficher les autres langues) ; le NAS et son premier réglage sont bien en français.
+
 ### Puis-je installer StrataOS sur Debian 12, Ubuntu ou une autre distribution ?
 
 Non. StrataOS est conçu pour Debian 13 (trixie) et ses paquets. Sur un système Debian 13 existant, installez le paquet `.deb` avec `sudo apt install ./strataos_<version>_<arch>.deb`.

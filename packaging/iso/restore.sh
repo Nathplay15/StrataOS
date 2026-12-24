@@ -84,7 +84,42 @@ set -uo pipefail
 # in-target sends the output of commands to the installer's syslog: log here.
 exec >> /var/log/strataos-restore.log 2>&1
 log() { echo "strata-restore: $*"; }
-fail() { log "FAILED: $*"; printf '\n  StrataOS: the system backup could NOT be restored (%s).\n  This is a fresh installation; see /var/log/strataos-restore.log.\n\n' "$*" >> /etc/issue; exit 1; }
+# issue_texts <lang>: the lines added to /etc/issue, in the language of the
+# installation (English for Chinese: the Linux console cannot draw it).
+issue_texts() {
+  case "$1" in
+    fr) M_FAIL="StrataOS : la sauvegarde du système n'a PAS pu être restaurée (%s)."
+        M_FRESH="C'est une installation neuve ; voir /var/log/strataos-restore.log."
+        M_DONE="StrataOS : sauvegarde du système de %s (%s, clé de signature %s) restaurée."
+        M_SNAP="Instantané pour revenir à l'installation neuve : %s (voir /root/strata-restore-rollback.txt)." ;;
+    es) M_FAIL="StrataOS: la copia del sistema NO se pudo restaurar (%s)."
+        M_FRESH="Es una instalación nueva; vea /var/log/strataos-restore.log."
+        M_DONE="StrataOS: copia del sistema de %s (%s, clave de firma %s) restaurada."
+        M_SNAP="Instantánea para volver a la instalación nueva: %s (vea /root/strata-restore-rollback.txt)." ;;
+    de) M_FAIL="StrataOS: Die Systemsicherung konnte NICHT wiederhergestellt werden (%s)."
+        M_FRESH="Dies ist eine frische Installation; siehe /var/log/strataos-restore.log."
+        M_DONE="StrataOS: Systemsicherung von %s (%s, Signaturschlüssel %s) wiederhergestellt."
+        M_SNAP="Snapshot zum Zurückkehren zur frischen Installation: %s (siehe /root/strata-restore-rollback.txt)." ;;
+    it) M_FAIL="StrataOS: il backup di sistema NON è stato ripristinato (%s)."
+        M_FRESH="Questa è una nuova installazione; vedi /var/log/strataos-restore.log."
+        M_DONE="StrataOS: backup di sistema di %s (%s, chiave di firma %s) ripristinato."
+        M_SNAP="Snapshot per tornare alla nuova installazione: %s (vedi /root/strata-restore-rollback.txt)." ;;
+    pt) M_FAIL="StrataOS: o backup do sistema NÃO pôde ser restaurado (%s)."
+        M_FRESH="Esta é uma instalação nova; veja /var/log/strataos-restore.log."
+        M_DONE="StrataOS: backup do sistema de %s (%s, chave de assinatura %s) restaurado."
+        M_SNAP="Snapshot para voltar à instalação nova: %s (veja /root/strata-restore-rollback.txt)." ;;
+    nl) M_FAIL="StrataOS: de systeemback-up kon NIET worden teruggezet (%s)."
+        M_FRESH="Dit is een nieuwe installatie; zie /var/log/strataos-restore.log."
+        M_DONE="StrataOS: systeemback-up van %s (%s, ondertekeningssleutel %s) teruggezet."
+        M_SNAP="Snapshot om terug te gaan naar de nieuwe installatie: %s (zie /root/strata-restore-rollback.txt)." ;;
+    *)  M_FAIL="StrataOS: the system backup could NOT be restored (%s)."
+        M_FRESH="This is a fresh installation; see /var/log/strataos-restore.log."
+        M_DONE="StrataOS: system backup of %s (%s, signing key %s) restored."
+        M_SNAP="Rollback snapshot of the fresh system: %s (see /root/strata-restore-rollback.txt)." ;;
+  esac
+}
+issue_texts "$(sed -nE 's/^LANG="?([a-z]{2}).*/\1/p' /etc/default/locale 2>/dev/null | head -1)"
+fail() { log "FAILED: $*"; printf "\n  $M_FAIL\n  $M_FRESH\n\n" "$*" >> /etc/issue; exit 1; }
 M=/mnt/strata-restore
 mkdir -p "$M"
 # Data disks, read-only: md arrays and LVM volume groups.
@@ -328,8 +363,8 @@ fi
 update-grub || fail "update-grub"
 rm -rf "$S"
 sync
-printf '\n  StrataOS: system backup of %s (%s, signing key %s) restored.\n' "$besthost" "$bestdate" "${bestfp:-unsigned}" >> /etc/issue
-[ -n "$snap" ] && printf '  Rollback snapshot of the fresh system: %s (see /root/strata-restore-rollback.txt).\n' "$snap" >> /etc/issue
+printf "\n  $M_DONE\n" "$besthost" "$bestdate" "${bestfp:-unsigned}" >> /etc/issue
+[ -n "$snap" ] && printf "  $M_SNAP\n" "$snap" >> /etc/issue
 printf '\n' >> /etc/issue
 log "done"
 SCRIPT
