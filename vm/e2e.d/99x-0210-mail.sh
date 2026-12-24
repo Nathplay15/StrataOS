@@ -89,7 +89,7 @@ check "account without a mailbox refused" "$(vm "curl -sk --url 'imaps://127.0.0
 mailmsg /tmp/e2e-out.eml "alice@$DOM" "admin@$DOM" "e2e-out-1"
 check "alice sends through submissions" "$(vm "curl -sk --url smtps://127.0.0.1:465 --user 'alice:$APASS' --mail-from alice@$DOM --mail-rcpt admin@$DOM --upload-file /tmp/e2e-out.eml && echo sent")" "sent"
 check "delivered to admin" "$(maildir_has admin e2e-out-1)" "found"
-check "signed with DKIM" "$(vm "sudo grep -rl 'Subject: e2e-out-1' $ROOT/admin/Maildir/ | head -1 | xargs sudo sed -n '/^DKIM-Signature:/,/^[^ \t]/p' | tr -d ' \t\n'")" "d=$DOM;"
+check "signed with DKIM" "$(vm "sudo grep -rl --exclude='dovecot*' 'Subject: e2e-out-1' $ROOT/admin/Maildir/ | head -1 | xargs sudo sed -n '/^DKIM-Signature:/,/^[^ \t]/p' | tr -d ' \t\n'")" "d=$DOM;"
 mailmsg /tmp/e2e-fake.eml "admin@$DOM" "alice@$DOM" "e2e-fake-1"
 check "alice cannot send as admin" "$(vm "curl -sk --url smtps://127.0.0.1:465 --user 'alice:$APASS' --mail-from admin@$DOM --mail-rcpt alice@$DOM --upload-file /tmp/e2e-fake.eml 2>&1; echo rc=\$?")" "rc=55"
 R=$(vm "curl -s --url smtp://127.0.0.1:587 --user 'alice:$APASS' --mail-from alice@$DOM --mail-rcpt admin@$DOM --upload-file /tmp/e2e-out.eml 2>&1; echo rc=\$?")
