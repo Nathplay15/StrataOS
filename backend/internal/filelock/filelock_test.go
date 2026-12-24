@@ -18,7 +18,9 @@ func newManager(t *testing.T) (*Manager, *clock, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := &clock{time.Date(2026, 12, 24, 10, 2, 0, 0, time.UTC)}
+	// Today, not a fixed date: Open drops the locks already expired by the
+	// real clock (it runs before the test sets its own).
+	c := &clock{time.Now().UTC().Truncate(time.Minute)}
 	m.Now = c.now
 	return m, c, f
 }
