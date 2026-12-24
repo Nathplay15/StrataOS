@@ -168,3 +168,9 @@ func MediaServerStaged(paths []string, taskID string) string {
 	}
 	return ""
 }
+
+// MediaServerBackupDir is where a file copy to a local folder keeps the
+// backup of a media server.
+func MediaServerBackupDir(dest, id string) string {
+	return filepath.Join(dest, "mediaservers", id)
+}
