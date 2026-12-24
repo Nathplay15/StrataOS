@@ -31,6 +31,9 @@ export interface Section extends Leveled {
   /** Tabs across the top of the section: the section's component is then
    *  not used directly, the current tab's is (the first tab by default). */
   tabs?: SectionTab[];
+  /** Kept for its route only (an older address that now opens another
+   *  section): not listed in the side menu. */
+  hidden?: boolean;
 }
 
 export interface AppDef extends Leveled {
