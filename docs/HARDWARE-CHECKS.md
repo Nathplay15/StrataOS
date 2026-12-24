@@ -269,3 +269,27 @@ volume; after Import the folders exist with their descriptions and the
 users exist (each sets a new password; no password is imported).
 
 Result: DSM [ ] OK [ ] Problem · TrueNAS [ ] OK [ ] Problem: ______
+
+## TV
+
+### 14. TV mode on a real TV, with real remotes
+
+1. Connect the NAS to a TV over HDMI (a 4K one if possible) and turn TV mode
+   on. Note the TV's name and size shown by StrataOS, and the picture mode
+   chosen (a 4K TV should get 1080p unless 4K was asked).
+2. With an infrared receiver (a USB "mceusb" one, or `gpio-ir` on a
+   Raspberry Pi) and a Media Center (RC-6) remote: move, OK, back, volume.
+3. With a USB or Bluetooth remote, keyboard or gamepad: pair it from the TV
+   (the PIN is shown on the TV), then use it. Press its power key once.
+4. With an "air mouse" remote: the pointer moves and the keys work.
+5. Scan the welcome screen's QR code with a phone on the same network.
+6. Play pictures, songs and videos from **Folders**; use HDMI-CEC to turn
+   the TV on and off if it supports it.
+
+Expected: the TV's name and size are right; the remote's keys work once
+(the browser does not also see them and the power key does not shut the
+NAS down); the air mouse pointer still moves; the QR code opens StrataOS
+on the phone; media plays with sound. Remotes whose protocol the kernel
+does not decode do not work yet (no "learn my remote").
+
+Result: [ ] OK  [ ] Problem: ______________________
