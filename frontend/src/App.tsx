@@ -60,6 +60,7 @@ const Tiering = lazy(() => import("./pages/system/Tiering"));
 const FileServicesPage = lazy(() => import("./pages/system/FileServices"));
 const DirectoryPage = lazy(() => import("./pages/system/Directory"));
 const AntivirusPage = lazy(() => import("./pages/system/Antivirus"));
+const TvHdmiPage = lazy(() => import("./pages/system/TvHdmi"));
 const HAPage = lazy(() => import("./pages/system/HighAvailability"));
 const RemotePage = lazy(() => import("./pages/system/RemoteAccess"));
 const MediaPage = lazy(() => import("./pages/Media"));
@@ -284,6 +285,8 @@ function Root() {
             <Route path="system/fileservices" element={A(<FileServicesPage />)} />
             <Route path="system/directory" element={A(<DirectoryPage />)} />
             <Route path="system/antivirus" element={A(<AntivirusPage />)} />
+            <Route path="antivirus" element={A(<AntivirusPage />)} />
+            <Route path="system/tv" element={A(<TvHdmiPage />)} />
             <Route path="system/ha" element={A(<HAPage />)} />
             <Route path="system/remote" element={A(<RemotePage />)} />
             <Route path="system/sso" element={A(<SingleSignOn />)} />
