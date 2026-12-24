@@ -1,16 +1,17 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, Circle, GripVertical, Settings2, XCircle } from "lucide-react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, Circle, GripVertical, Ellipsis, Pencil, Pin, PinOff, RefreshCw, Settings2, Trash2, XCircle } from "lucide-react";
 import { api, errorDetail } from "../lib/api";
 import type { Container, Disk, Me, Overview, ScheduleRun, SystemInfo } from "../lib/types";
 import type { VMData } from "../pages/vms/types";
 import type { LXCData } from "../pages/vms/containers/types";
 import { ago, bytes, cx, duration, pct, rate } from "../lib/format";
-import { Button, Checkbox, Modal, Progress, useUI } from "../components/ui";
+import { Button, Checkbox, MenuItem, Modal, Progress, useUI } from "../components/ui";
 import { tr, srv } from "../lib/i18n";
 import { usePrefs, useSavePrefs } from "../lib/appearance";
 import { useWM } from "./wm";
-import { ADMIN_WIDGETS, WIDGET_IDS, dropWidget, moveWidget, shownWidgets, toggleWidget, type WidgetId } from "./widgetList";
+import { ADMIN_WIDGETS, WIDGET_IDS, dropWidget, moveWidget, setWidgetOpt, shownWidgets, toggleWidget, visibleWidgets, type WidgetId } from "./widgetList";
+import { ContextMenu, MenuSeparator, menuPoint } from "./ContextMenu";
 import { fetchStats } from "../lib/stats";
 import { shown, useUILevel } from "../lib/uilevel";
 import { useStartSteps } from "../components/GettingStarted";
@@ -23,6 +24,9 @@ import { itemText, summary, SummaryIcon } from "../components/StatusBanner";
 
 export const WIDGET_LABELS: Record<WidgetId, string> = {
   start: tr("Getting started"),
+  device: tr("This NAS"),
+  activity: tr("Account activity"),
+  photos: tr("Recent photos"),
   status: tr("System status"),
   resources: tr("Resources"),
   storage: tr("Storage"),
@@ -49,13 +53,35 @@ function useInView(ref: React.RefObject<HTMLElement | null>) {
   return on;
 }
 
+/** What a widget's frame needs to offer its menu (right click or the "…" button). */
+interface FrameMenu {
+  open: (p: { x: number; y: number }) => void;
+  pinned: boolean;
+}
+const FrameCtx = createContext<FrameMenu | null>(null);
+
 function Frame({ title, children, onClick }: { title: string; children: ReactNode; onClick?: () => void }) {
+  // Given by the slot of the panel (WidgetSlot).
+  const menu = useContext(FrameCtx);
   return (
-    <section aria-label={title} className={cx("rounded-2xl border border-dk-line bg-dk-glass p-4 text-dk-fg shadow-xl backdrop-blur-xl", onClick && "cursor-pointer transition hover:bg-dk-glass-hover")} onClick={onClick}>
-      <h3 className="mb-3 text-[12px] font-semibold uppercase tracking-wider text-dk-fg/60">
+    <section
+      aria-label={title}
+      className={cx("widget card group/w relative p-4 text-fg", onClick && "cursor-pointer transition hover:shadow-[var(--shadow-raised)]")}
+      onClick={onClick}
+      onContextMenu={menu ? (e) => { e.preventDefault(); e.stopPropagation(); menu.open(menuPoint(e)); } : undefined}
+    >
+      <h3 className="mb-3 flex items-center gap-1.5 pr-7 text-[13px] font-semibold">
         {/* The click on the whole card is for the mouse; the keyboard reaches this button. */}
-        {onClick ? <button type="button" onClick={(e) => { e.stopPropagation(); onClick(); }} className="rounded uppercase outline-none focus-visible:ring-2 focus-visible:ring-accent">{title}</button> : title}
+        {onClick ? <button type="button" onClick={(e) => { e.stopPropagation(); onClick(); }} className="truncate rounded text-left outline-none focus-visible:ring-2 focus-visible:ring-accent">{title}</button> : <span className="truncate">{title}</span>}
+        {menu?.pinned && <Pin size={12} className="shrink-0 text-muted" aria-label={tr("Pinned")} />}
       </h3>
+      {menu && (
+        <button type="button" aria-haspopup="menu" aria-label={tr("Options of {0}", title)} title={tr("Options")}
+          onClick={(e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); menu.open({ x: r.right - 240, y: r.bottom + 4 }); }}
+          className="absolute right-2.5 top-2.5 rounded-md p-1 text-muted opacity-0 outline-none transition hover:bg-field hover:text-fg focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-accent group-hover/w:opacity-100">
+          <Ellipsis size={16} />
+        </button>
+      )}
       {children}
     </section>
   );
@@ -64,13 +90,13 @@ function Frame({ title, children, onClick }: { title: string; children: ReactNod
 function Bar({ value, label, sub }: { value: number; label: string; sub: string }) {
   return (
     <div>
-      <div className="mb-1 flex justify-between gap-2 text-[12px]"><span className="truncate">{label}</span><span className="shrink-0 text-dk-fg/70">{sub}</span></div>
-      <Progress value={value} className="!border-dk-line !bg-dk-hover" />
+      <div className="mb-1 flex justify-between gap-2 text-[12px]"><span className="truncate">{label}</span><span className="shrink-0 text-muted">{sub}</span></div>
+      <Progress value={value} />
     </div>
   );
 }
 
-const Muted = ({ children }: { children: ReactNode }) => <div className="text-[12.5px] text-dk-fg/60">{children}</div>;
+const Muted = ({ children }: { children: ReactNode }) => <div className="text-[12.5px] text-muted">{children}</div>;
 
 /** Loading, error and empty states shared by the widgets. */
 function State({ q, empty, children }: { q: { isLoading: boolean; error: unknown; data?: unknown }; empty?: string | false; children: () => ReactNode }) {
@@ -81,21 +107,46 @@ function State({ q, empty, children }: { q: { isLoading: boolean; error: unknown
 }
 
 /** Throughput as a small line chart (last minutes of the stats history). */
-function Spark({ values, colour }: { values: number[]; colour: string }) {
+function Spark({ values, colour, tall }: { values: number[]; colour: string; tall?: boolean }) {
   const max = Math.max(1, ...values);
   const pts = values.map((v, i) => `${(i / Math.max(1, values.length - 1)) * 100},${30 - (v / max) * 28}`).join(" ");
-  return <svg viewBox="0 0 100 30" preserveAspectRatio="none" className="h-8 w-full"><polyline points={pts} fill="none" stroke={colour} strokeWidth={1.5} vectorEffect="non-scaling-stroke" /></svg>;
+  return <svg viewBox="0 0 100 30" preserveAspectRatio="none" className={cx("w-full", tall ? "h-14" : "h-8")}><polyline points={pts} fill="none" stroke={colour} strokeWidth={1.5} vectorEffect="non-scaling-stroke" /></svg>;
 }
 
 type BackupView = { id: string; name: string; enabled: boolean; running?: boolean; history: ScheduleRun[] };
+type SessionView = { id: string; user: string; created: string; ip: string; device?: string; current: boolean };
+type PhotoPage = { installed: boolean; total: number; items: { path: string; video?: boolean }[] };
+
 type UPSView = { installed: boolean; config: { mode: string }; status?: { status: string; charge: number | null; runtime: number | null }; error?: string };
 
-function WidgetBody({ id, me, ov, live }: { id: WidgetId; me: Me; ov?: Overview; live: boolean }) {
+/** Queries behind each widget, refreshed by its "Refresh" item. */
+const WIDGET_QUERIES: Partial<Record<WidgetId, string[]>> = {
+  start: ["ui-start"],
+  device: ["stats", "sysinfo", "overview"],
+  status: ["overview", "sysinfo"],
+  resources: ["stats"],
+  network: ["stats"],
+  storage: ["overview"],
+  apps: ["overview"],
+  docker: ["containers"],
+  vms: ["vms", "lxc-list"],
+  ups: ["ups"],
+  backups: ["backups"],
+  temps: ["disks"],
+  notifications: ["overview"],
+  activity: ["sessions"],
+  photos: ["photos-widget"],
+};
+
+function WidgetBody({ id, me, ov, live, large }: { id: WidgetId; me: Me; ov?: Overview; live: boolean; large: boolean }) {
   const wm = useWM()!;
   const admin = me.role === "admin";
   const poll = (ms: number) => (live ? ms : false);
-  const stats = useQuery({ queryKey: ["stats"], queryFn: fetchStats, refetchInterval: poll(5000), enabled: live && (id === "resources" || id === "network") });
-  const info = useQuery({ queryKey: ["sysinfo"], queryFn: () => api.get<SystemInfo>("/api/system/info"), refetchInterval: poll(60000), enabled: live && id === "status" });
+  const stats = useQuery({ queryKey: ["stats"], queryFn: fetchStats, refetchInterval: poll(5000), enabled: live && (id === "resources" || id === "network" || id === "device") });
+  const info = useQuery({ queryKey: ["sysinfo"], queryFn: () => api.get<SystemInfo>("/api/system/info"), refetchInterval: poll(60000), enabled: live && (id === "status" || id === "device") });
+  const sessions = useQuery({ queryKey: ["sessions"], queryFn: () => api.get<SessionView[]>("/api/sessions"), refetchInterval: poll(30000), enabled: live && id === "activity", retry: false });
+  const photos = useQuery({ queryKey: ["photos-widget"], queryFn: () => api.get<PhotoPage>("/api/photos?limit=12"), refetchInterval: poll(300000), enabled: live && id === "photos", retry: false });
+  const n = (m: number) => (large ? m * 2 : m);
   const docker = useQuery({ queryKey: ["containers"], queryFn: () => api.get<Container[]>("/api/docker/containers"), refetchInterval: poll(10000), enabled: live && admin && id === "docker", retry: false });
   const vms = useQuery({ queryKey: ["vms"], queryFn: () => api.get<VMData>("/api/vms"), refetchInterval: poll(10000), enabled: live && admin && id === "vms", retry: false });
   const lxc = useQuery({ queryKey: ["lxc-list"], queryFn: () => api.get<LXCData>("/api/lxc"), refetchInterval: poll(10000), enabled: live && admin && id === "vms", retry: false });
@@ -113,13 +164,13 @@ function WidgetBody({ id, me, ov, live }: { id: WidgetId; me: Me; ov?: Overview;
       if (!start) return null;
       return (
         <Frame title={WIDGET_LABELS.start} onClick={() => wm.open("overview")}>
-          <div className="mb-2 text-[12.5px] text-dk-fg/70">{start.done ? tr("Every step is done. You can hide this list.") : tr("{0} of {1} steps done", start.count, start.total)}</div>
+          <div className="mb-2 text-[12.5px] text-muted">{start.done ? tr("Every step is done. You can hide this list.") : tr("{0} of {1} steps done", start.count, start.total)}</div>
           <ul className="space-y-1.5 text-[12.5px]">
-            {start.steps.map((s) => (
+            {start.steps.slice(0, large ? undefined : 6).map((s) => (
               <li key={s.id}>
-                <button type="button" className={cx("flex w-full items-center gap-2 rounded text-left outline-none hover:underline focus-visible:ring-2 focus-visible:ring-accent", s.ok && "text-dk-fg/60")}
+                <button type="button" className={cx("flex w-full items-center gap-2 rounded text-left outline-none hover:underline focus-visible:ring-2 focus-visible:ring-accent", s.ok && "text-muted")}
                   onClick={(e) => { e.stopPropagation(); if (s.dialog === "devices") openAccountDialog("devices"); else if (s.id === "storage" || !s.to || !wm.openPath(s.to)) wm.open("overview"); else if (s.hash) revealElement(s.hash); }}>
-                  {s.ok ? <CheckCircle2 size={15} className="shrink-0 text-ok" /> : <Circle size={15} className="shrink-0 text-dk-fg/50" />}
+                  {s.ok ? <CheckCircle2 size={15} className="shrink-0 text-ok" /> : <Circle size={15} className="shrink-0 text-muted" />}
                   <span className="truncate">{s.title}</span>
                   {s.ok && <span className="sr-only">{tr("(done)")}</span>}
                 </button>
@@ -128,6 +179,65 @@ function WidgetBody({ id, me, ov, live }: { id: WidgetId; me: Me; ov?: Overview;
           </ul>
         </Frame>
       );
+    case "device": {
+      const space = ov?.status?.space;
+      const temp = Math.max(0, ...(info.data?.temps ?? []).map((t) => t.value));
+      return (
+        <Frame title={WIDGET_LABELS.device} onClick={admin ? () => wm.open("monitor") : () => wm.open("overview")}>
+          <div className="mb-3 min-w-0">
+            <div className="truncate text-[15px] font-semibold">{info.data?.hostname ?? "…"}</div>
+            <div className="truncate text-[12px] text-muted">{info.data ? tr("Running for {0}", duration(info.data.uptime)) : tr("Loading…")}</div>
+          </div>
+          <div className="space-y-2.5">
+            {last && <Bar value={last.cpu} label={tr("Processor")} sub={`${last.cpu.toFixed(0)} %`} />}
+            {last && <Bar value={pct(last.memUsed, last.memTotal)} label={tr("Memory")} sub={`${pct(last.memUsed, last.memTotal).toFixed(0)} %`} />}
+            {space && space.total > 0 && <Bar value={pct(space.total - space.free, space.total)} label={tr("Space used")} sub={tr("{0} free", bytes(space.free))} />}
+            {(temp > 0 || (large && last)) && (
+              <div className="flex justify-between gap-2 text-[12px] text-muted">
+                {temp > 0 && <span>{tr("Temperature")} <b className={cx("font-medium tabular-nums", temp >= 80 ? "text-danger" : temp >= 70 ? "text-warn" : "text-fg")}>{Math.round(temp)} °C</b></span>}
+                {large && last && <span>↓ {rate(last.netRx)} · ↑ {rate(last.netTx)}</span>}
+              </div>
+            )}
+            {large && info.data && <div className="truncate text-[11.5px] text-muted">{info.data.cpuModel} · {tr("{0} cores", info.data.cores)}</div>}
+          </div>
+        </Frame>
+      );
+    }
+    case "activity": {
+      const list = Array.isArray(sessions.data) ? [...sessions.data].sort((a, b) => b.created.localeCompare(a.created)) : [];
+      return (
+        <Frame title={WIDGET_LABELS.activity} onClick={() => openAccountDialog("sessions")}>
+          <State q={sessions} empty={list.length === 0 && tr("No one signed in")}>{() => (
+            <div className="space-y-2 text-[12.5px]">
+              {list.slice(0, n(4)).map((x) => (
+                <div key={x.id} className="flex items-center gap-2">
+                  <span aria-hidden className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[11px] font-semibold text-accent">{x.user[0]?.toUpperCase()}</span>
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate">{x.user}{x.current && <span className="text-muted"> · {tr("this browser")}</span>}</div>
+                    <div className="truncate text-[11px] text-muted">{[x.device, x.ip].filter(Boolean).join(" · ")}</div>
+                  </div>
+                  <span className="shrink-0 text-[11px] text-muted">{ago(x.created)}</span>
+                </div>
+              ))}
+            </div>
+          )}</State>
+        </Frame>
+      );
+    }
+    case "photos": {
+      const items = (photos.data?.items ?? []).slice(0, large ? 12 : 6);
+      return (
+        <Frame title={WIDGET_LABELS.photos} onClick={() => wm.open("photos")}>
+          <State q={photos} empty={items.length === 0 && tr("No photos yet")}>{() => (
+            <div className="grid grid-cols-3 gap-1.5">
+              {items.map((p) => (
+                <img key={p.path} src={`/api/photos/thumb?path=${encodeURIComponent(p.path)}&size=s`} alt="" loading="lazy" className="aspect-square w-full rounded-md bg-field object-cover" />
+              ))}
+            </div>
+          )}</State>
+        </Frame>
+      );
+    }
     case "status": {
       // The same answer as the Overview and the bell (StatusBanner).
       const sum = summary(ov?.status, (ov?.volumes ?? []).filter((v) => !v.usb).length === 0);
@@ -135,12 +245,12 @@ function WidgetBody({ id, me, ov, live }: { id: WidgetId; me: Me; ov?: Overview;
       return (
         <Frame title={WIDGET_LABELS.status} onClick={() => wm.open("overview")}>
           <div className="flex items-center gap-3">
-            <div className={cx("flex h-11 w-11 items-center justify-center rounded-full", sum ? bg[sum.tone] : "bg-dk-hover")}>
+            <div className={cx("flex h-11 w-11 items-center justify-center rounded-full", sum ? bg[sum.tone] : "bg-field")}>
               {sum && <SummaryIcon tone={sum.tone} size={22} />}
             </div>
             <div className="min-w-0">
               <div className="font-semibold">{sum?.title ?? "…"}</div>
-              <div className="line-clamp-2 text-[12px] text-dk-fg/70">{sum?.cause || (info.data ? tr("{0} · active since {1}", info.data.hostname, duration(info.data.uptime)) : "")}</div>
+              <div className="line-clamp-2 text-[12px] text-muted">{sum?.cause || (info.data ? tr("{0} · active since {1}", info.data.hostname, duration(info.data.uptime)) : "")}</div>
             </div>
           </div>
         </Frame>
@@ -153,7 +263,7 @@ function WidgetBody({ id, me, ov, live }: { id: WidgetId; me: Me; ov?: Overview;
             <div className="space-y-3">
               <Bar value={last.cpu} label={tr("Processor")} sub={`${last.cpu.toFixed(0)} %`} />
               <Bar value={pct(last.memUsed, last.memTotal)} label={tr("Memory")} sub={`${bytes(last.memUsed)} / ${bytes(last.memTotal)}`} />
-              <div className="flex justify-between text-[12px] text-dk-fg/80"><span>↓ {rate(last.netRx)}</span><span>↑ {rate(last.netTx)}</span></div>
+              <div className="flex justify-between text-[12px] text-muted"><span>↓ {rate(last.netRx)}</span><span>↑ {rate(last.netTx)}</span></div>
             </div>
           )}</State>
         </Frame>
@@ -165,8 +275,8 @@ function WidgetBody({ id, me, ov, live }: { id: WidgetId; me: Me; ov?: Overview;
           <State q={stats} empty={h.length < 2 && tr("No data yet")}>{() => (
             <div>
               <div className="flex justify-between text-[12.5px]"><span className="text-dk-rx">↓ {rate(last?.netRx ?? 0)}</span><span className="text-dk-tx">↑ {rate(last?.netTx ?? 0)}</span></div>
-              <Spark values={h.map((s) => s.netRx)} colour="var(--dk-rx)" />
-              <Spark values={h.map((s) => s.netTx)} colour="var(--dk-tx)" />
+              <Spark values={h.map((s) => s.netRx)} colour="var(--dk-rx)" tall={large} />
+              <Spark values={h.map((s) => s.netTx)} colour="var(--dk-tx)" tall={large} />
             </div>
           )}</State>
         </Frame>
@@ -177,7 +287,7 @@ function WidgetBody({ id, me, ov, live }: { id: WidgetId; me: Me; ov?: Overview;
         <Frame title={WIDGET_LABELS.storage} onClick={admin ? () => wm.open("storage", "volumes") : undefined}>
           <State q={ovQ} empty={ov?.volumes.length === 0 && tr("No storage yet")}>{() => (
             <div className="space-y-3">
-              {ov!.volumes.slice(0, 4).map((v) => <Bar key={v.name} value={pct(v.used, v.total)} label={v.name} sub={tr("{0} free", bytes(v.free))} />)}
+              {ov!.volumes.slice(0, n(4)).map((v) => <Bar key={v.name} value={pct(v.used, v.total)} label={v.name} sub={tr("{0} free", bytes(v.free))} />)}
             </div>
           )}</State>
         </Frame>
@@ -185,7 +295,7 @@ function WidgetBody({ id, me, ov, live }: { id: WidgetId; me: Me; ov?: Overview;
     case "apps":
       return (
         <Frame title={WIDGET_LABELS.apps} onClick={() => (dockerShown ? wm.open("docker", "containers") : wm.open("appcenter"))}>
-          <State q={ovQ} empty={!dockerShown && ov?.containers.total === 0 && tr("No app installed yet.")}>{() => <div className="text-[13px]"><b className="text-[20px]">{ov!.containers.running}</b> <span className="text-dk-fg/70">/ {ov!.containers.total} {" "}{tr("active containers")}</span></div>}</State>
+          <State q={ovQ} empty={!dockerShown && ov?.containers.total === 0 && tr("No app installed yet.")}>{() => <div className="text-[13px]"><b className="text-[20px]">{ov!.containers.running}</b> <span className="text-muted">/ {ov!.containers.total} {" "}{tr("active containers")}</span></div>}</State>
         </Frame>
       );
     case "docker": {
@@ -195,9 +305,9 @@ function WidgetBody({ id, me, ov, live }: { id: WidgetId; me: Me; ov?: Overview;
         <Frame title={WIDGET_LABELS.docker} onClick={() => wm.open("docker", "containers")}>
           <State q={docker} empty={list.length === 0 && tr("No containers")}>{() => (
             <div className="space-y-1.5 text-[12.5px]">
-              <div className="text-dk-fg/70">{tr("{0} running of {1}", running.length, list.length)}</div>
-              {list.slice(0, 5).map((c) => (
-                <div key={c.Id} className="flex items-center gap-2"><span className={cx("h-2 w-2 shrink-0 rounded-full", c.State === "running" ? "bg-ok" : "bg-dk-fg/30")} /><span className="truncate">{(c.Names[0] ?? c.Id).replace(/^\//, "")}</span></div>
+              <div className="text-muted">{tr("{0} running of {1}", running.length, list.length)}</div>
+              {list.slice(0, n(5)).map((c) => (
+                <div key={c.Id} className="flex items-center gap-2"><span className={cx("h-2 w-2 shrink-0 rounded-full", c.State === "running" ? "bg-ok" : "bg-muted/40")} /><span className="truncate">{(c.Names[0] ?? c.Id).replace(/^\//, "")}</span></div>
               ))}
             </div>
           )}</State>
@@ -210,9 +320,9 @@ function WidgetBody({ id, me, ov, live }: { id: WidgetId; me: Me; ov?: Overview;
         <Frame title={WIDGET_LABELS.vms} onClick={() => wm.open("vms")}>
           <State q={{ isLoading: vms.isLoading && lxc.isLoading, error: vms.error && lxc.error, data: vms.data ?? lxc.data }} empty={items.length === 0 && tr("No virtual machines or containers")}>{() => (
             <div className="space-y-1.5 text-[12.5px]">
-              <div className="text-dk-fg/70">{tr("{0} running of {1}", items.filter((x) => x.on).length, items.length)}</div>
-              {items.slice(0, 5).map((x) => (
-                <div key={x.kind + x.name} className="flex items-center gap-2"><span className={cx("h-2 w-2 shrink-0 rounded-full", x.on ? "bg-ok" : "bg-dk-fg/30")} /><span className="truncate">{x.name}</span><span className="ml-auto text-[11px] text-dk-fg/60">{x.kind}</span></div>
+              <div className="text-muted">{tr("{0} running of {1}", items.filter((x) => x.on).length, items.length)}</div>
+              {items.slice(0, n(5)).map((x) => (
+                <div key={x.kind + x.name} className="flex items-center gap-2"><span className={cx("h-2 w-2 shrink-0 rounded-full", x.on ? "bg-ok" : "bg-muted/40")} /><span className="truncate">{x.name}</span><span className="ml-auto text-[11px] text-muted">{x.kind}</span></div>
               ))}
             </div>
           )}</State>
@@ -242,11 +352,11 @@ function WidgetBody({ id, me, ov, live }: { id: WidgetId; me: Me; ov?: Overview;
         <Frame title={WIDGET_LABELS.backups} onClick={() => wm.open("backup")}>
           <State q={backups} empty={list.length === 0 && tr("No backup tasks")}>{() => (
             <div className="space-y-1.5 text-[12.5px]">
-              {list.slice(0, 4).map(({ b, run }) => (
+              {list.slice(0, n(4)).map(({ b, run }) => (
                 <div key={b.id} className="flex items-center gap-2">
-                  {b.running ? <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-accent" /> : run ? (run.status === "success" ? <CheckCircle2 size={13} className="shrink-0 text-ok" /> : <XCircle size={13} className="shrink-0 text-danger" />) : <span className="h-2 w-2 shrink-0 rounded-full bg-dk-fg/30" />}
+                  {b.running ? <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-accent" /> : run ? (run.status === "success" ? <CheckCircle2 size={13} className="shrink-0 text-ok" /> : <XCircle size={13} className="shrink-0 text-danger" />) : <span className="h-2 w-2 shrink-0 rounded-full bg-muted/40" />}
                   <span className="truncate">{b.name}</span>
-                  <span className="ml-auto shrink-0 text-[11px] text-dk-fg/60">{b.running ? tr("running") : run ? ago(run.started) : tr("never")}</span>
+                  <span className="ml-auto shrink-0 text-[11px] text-muted">{b.running ? tr("running") : run ? ago(run.started) : tr("never")}</span>
                 </div>
               ))}
             </div>
@@ -260,10 +370,10 @@ function WidgetBody({ id, me, ov, live }: { id: WidgetId; me: Me; ov?: Overview;
         <Frame title={WIDGET_LABELS.temps} onClick={() => wm.open("storage", "disks")}>
           <State q={disks} empty={list.length === 0 && tr("No temperature reported")}>{() => (
             <div className="space-y-1.5 text-[12.5px]">
-              {list.slice(0, 6).map((d) => (
+              {list.slice(0, n(6)).map((d) => (
                 <div key={d.name} className="flex items-center gap-2">
-                  <span className="truncate">{d.name}</span><span className="truncate text-[11px] text-dk-fg/60">{d.model}</span>
-                  <span className={cx("ml-auto shrink-0 font-medium tabular-nums", d.temperature >= 55 ? "text-danger" : d.temperature >= 45 ? "text-warn" : "text-dk-fg")}>{d.standby ? "—" : `${d.temperature} °C`}</span>
+                  <span className="truncate">{d.name}</span><span className="truncate text-[11px] text-muted">{d.model}</span>
+                  <span className={cx("ml-auto shrink-0 font-medium tabular-nums", d.temperature >= 55 ? "text-danger" : d.temperature >= 45 ? "text-warn" : "text-fg")}>{d.standby ? "—" : `${d.temperature} °C`}</span>
                 </div>
               ))}
             </div>
@@ -278,7 +388,7 @@ function WidgetBody({ id, me, ov, live }: { id: WidgetId; me: Me; ov?: Overview;
             <div className="flex items-center gap-2 text-[12.5px] text-ok"><CheckCircle2 size={15} /> {" "}{tr("Everything is fine")}</div>
           ) : (
             <div className="space-y-1.5 text-[12.5px]">
-              {ov!.status.items.slice(0, 5).map((it, i) => (
+              {ov!.status.items.slice(0, n(5)).map((it, i) => (
                 <div key={`${it.key}-${i}`} className="flex items-start gap-2">
                   {it.level === "error" ? <XCircle size={14} className="mt-0.5 shrink-0 text-danger" /> : <AlertTriangle size={14} className="mt-0.5 shrink-0 text-warn" />}
                   <span className="line-clamp-2">{itemText(it)}</span>
@@ -291,25 +401,97 @@ function WidgetBody({ id, me, ov, live }: { id: WidgetId; me: Me; ov?: Overview;
   }
 }
 
-function WidgetSlot({ id, me, ov }: { id: WidgetId; me: Me; ov?: Overview }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const live = useInView(ref);
-  // empty:hidden: a widget with nothing to show (the getting-started list once hidden) takes no room.
-  return <div ref={ref} className="empty:hidden"><WidgetBody id={id} me={me} ov={ov} live={live} /></div>;
+const OPEN_KEY = "strata-widgets-open";
+
+function readOpen(): boolean {
+  try {
+    const v = localStorage.getItem(OPEN_KEY);
+    if (v === "1" || v === "0") return v === "1";
+  } catch {
+    /* storage unavailable */
+  }
+  return window.innerWidth >= 1280;
 }
 
-/** The panel on the right of the desktop (xl screens). */
-export function WidgetPanel({ me, ov, onCustomize }: { me: Me; ov?: Overview; onCustomize: () => void }) {
+/** Whether the widget panel is open (this browser; the top-bar button toggles it). Pinned widgets stay when it is closed. */
+export function useWidgetsOpen(): [boolean, (v: boolean) => void] {
+  const [open, setOpen] = useState(readOpen);
+  useEffect(() => {
+    const h = () => setOpen(readOpen());
+    window.addEventListener("strata:widgets-open", h);
+    return () => window.removeEventListener("strata:widgets-open", h);
+  }, []);
+  const set = (v: boolean) => {
+    try {
+      localStorage.setItem(OPEN_KEY, v ? "1" : "0");
+    } catch {
+      /* storage unavailable */
+    }
+    window.dispatchEvent(new Event("strata:widgets-open"));
+  };
+  return [open, set];
+}
+
+/** The widgets on the desktop now (all, or the pinned ones while the panel is closed). */
+export function useShownWidgets(me: Me): WidgetId[] {
   const prefs = usePrefs();
-  if (!prefs.data) return null;
-  const ids = shownWidgets(prefs.data.widgets, me.role === "admin");
+  const [open] = useWidgetsOpen();
+  if (!prefs.data) return [];
+  return visibleWidgets(shownWidgets(prefs.data.widgets, me.role === "admin"), prefs.data.widgetOpts, open);
+}
+
+function WidgetSlot({ id, me, ov, onCustomize }: { id: WidgetId; me: Me; ov?: Overview; onCustomize: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const live = useInView(ref);
+  const prefs = usePrefs();
+  const save = useSavePrefs();
+  const qc = useQueryClient();
+  const { toast } = useUI();
+  const [at, setAt] = useState<{ x: number; y: number } | null>(null);
+  const opt = prefs.data?.widgetOpts?.[id] ?? {};
+  const fail = (e: unknown) => toast(srv((e as Error).message), "error", errorDetail(e));
+  const setOpt = (patch: { size?: "m" | "l"; pinned?: boolean }) => save({ widgetOpts: setWidgetOpt(prefs.data?.widgetOpts, id, patch) }).catch(fail);
+  const remove = () => {
+    const list = shownWidgets(prefs.data?.widgets, me.role === "admin").filter((x) => x !== id);
+    save({ widgets: list, widgetOpts: setWidgetOpt(prefs.data?.widgetOpts, id, { size: "m", pinned: false }) }).catch(fail);
+  };
+  const close = () => setAt(null);
+  const large = opt.size === "l";
+  // empty:hidden: a widget with nothing to show (the getting-started list once hidden) takes no room.
+  return (
+    <div ref={ref} className="empty:hidden" data-widget={id} data-size={large ? "l" : "m"}>
+      <FrameCtx.Provider value={{ open: setAt, pinned: !!opt.pinned }}>
+        <WidgetBody id={id} me={me} ov={ov} live={live} large={large} />
+      </FrameCtx.Provider>
+      {at && (
+        <ContextMenu x={at.x} y={at.y} label={WIDGET_LABELS[id]} onClose={close}>
+          <MenuItem role="menuitemradio" aria-checked={!large} icon={<span className="w-[15px] text-center">{!large ? "•" : ""}</span>} onClick={() => { setOpt({ size: "m" }); close(); }}>{tr("Medium")}</MenuItem>
+          <MenuItem role="menuitemradio" aria-checked={large} icon={<span className="w-[15px] text-center">{large ? "•" : ""}</span>} onClick={() => { setOpt({ size: "l" }); close(); }}>{tr("Large")}</MenuItem>
+          <MenuSeparator />
+          <MenuItem icon={opt.pinned ? <PinOff size={15} /> : <Pin size={15} />} onClick={() => { setOpt({ pinned: !opt.pinned }); close(); }}>{opt.pinned ? tr("Unpin") : tr("Pin to the desktop")}</MenuItem>
+          <MenuItem icon={<RefreshCw size={15} />} onClick={() => { for (const k of WIDGET_QUERIES[id] ?? []) qc.invalidateQueries({ queryKey: [k] }); close(); }}>{tr("Refresh")}</MenuItem>
+          <MenuItem icon={<Pencil size={15} />} onClick={() => { close(); onCustomize(); }}>{tr("Edit widgets…")}</MenuItem>
+          <MenuSeparator />
+          <MenuItem danger icon={<Trash2 size={15} />} onClick={() => { close(); remove(); }}>{tr("Remove")}</MenuItem>
+        </ContextMenu>
+      )}
+    </div>
+  );
+}
+
+/** The panel on the right of the desktop, below the top bar: open or closed with the top-bar button; pinned widgets always shown. */
+export function WidgetPanel({ me, ov, onCustomize }: { me: Me; ov?: Overview; onCustomize: () => void }) {
+  const [open] = useWidgetsOpen();
+  const ids = useShownWidgets(me);
   if (ids.length === 0) return null;
   return (
-    <aside aria-label={tr("Widgets")} className="group/panel absolute bottom-4 right-4 top-4 z-[1] hidden w-72 space-y-3 overflow-y-auto pb-8 [scrollbar-width:none] xl:block">
-      {ids.map((id) => <WidgetSlot key={id} id={id} me={me} ov={ov} />)}
-      <button type="button" onClick={onCustomize} className="mx-auto flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[12px] text-dk-fg/60 opacity-0 transition hover:bg-dk-hover hover:text-dk-fg focus-visible:opacity-100 group-hover/panel:opacity-100">
-        <Settings2 size={14} /> {" "}{tr("Customize widgets")}
-      </button>
+    <aside aria-label={tr("Widgets")} className="group/panel absolute bottom-3 right-3 top-3 z-[1] w-72 space-y-3 overflow-y-auto pb-8 [scrollbar-width:none]">
+      {ids.map((id) => <WidgetSlot key={id} id={id} me={me} ov={ov} onCustomize={onCustomize} />)}
+      {open && (
+        <button type="button" onClick={onCustomize} className="mx-auto flex items-center gap-1.5 rounded-lg bg-panel/70 px-3 py-1.5 text-[12px] text-fg opacity-0 shadow-sm backdrop-blur transition hover:bg-panel focus-visible:opacity-100 group-hover/panel:opacity-100">
+          <Settings2 size={14} /> {" "}{tr("Customize widgets")}
+        </button>
+      )}
     </aside>
   );
 }
@@ -336,7 +518,7 @@ export function WidgetsModal({ me, open, onClose }: { me: Me; open: boolean; onC
       <Button onClick={onClose}>{tr("Cancel")}</Button>
       <Button variant="primary" onClick={submit}>{tr("Save")}</Button>
     </>}>
-      <p className="mb-3 text-muted text-[12.5px]">{tr("Shown on the right of the desktop on large screens. Drag them to change their order.")}</p>
+      <p className="mb-3 text-muted text-[12.5px]">{tr("Shown on the right of the desktop. Drag them to change their order. Right-click a widget to change its size or pin it.")}</p>
       <div className="space-y-1.5">
         {list.map((id, i) => (
           <div

@@ -197,6 +197,13 @@ type DesktopPrefs struct {
 	Wallpaper string `json:"wallpaper,omitempty"`
 	Accent    string `json:"accent,omitempty"`
 	Lang      string `json:"lang,omitempty"`
+	// Desktop extras (0.23): icon groups, removed icons, widget size and
+	// pin, top-bar items and the fit of an uploaded wallpaper.
+	Groups       *[]store.DesktopGroup      `json:"groups,omitempty"`
+	Hidden       []string                   `json:"hidden,omitempty"`
+	WidgetOpts   map[string]store.WidgetOpt `json:"widgetOpts,omitempty"`
+	TopBar       map[string]bool            `json:"topBar,omitempty"`
+	WallpaperFit string                     `json:"wallpaperFit,omitempty"`
 }
 
 // System holds settings kept by the operating system rather than the store.

@@ -309,6 +309,14 @@ func (im *importer) desktop() {
 				return err
 			}
 		}
+		if p.Groups != nil {
+			if err := validDesktopGroups(*p.Groups); err != nil {
+				return err
+			}
+		}
+		if err := validDesktopExtras(p.Hidden, p.WidgetOpts, p.TopBar, p.WallpaperFit); err != nil {
+			return err
+		}
 		if p.Wallpaper == "custom" {
 			p.Wallpaper = ""
 		}
@@ -335,6 +343,21 @@ func (im *importer) desktop() {
 			}
 			if p.Accent != "" {
 				u.Accent = p.Accent
+			}
+			if p.Groups != nil {
+				u.DesktopGroups = p.Groups
+			}
+			if len(p.Hidden) > 0 {
+				u.DesktopHidden = p.Hidden
+			}
+			if len(p.WidgetOpts) > 0 {
+				u.WidgetOpts = p.WidgetOpts
+			}
+			if len(p.TopBar) > 0 {
+				u.TopBar = p.TopBar
+			}
+			if p.WallpaperFit != "" {
+				u.WallpaperFit = p.WallpaperFit
 			}
 			if p.Lang != "" {
 				u.Lang = p.Lang

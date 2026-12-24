@@ -17,6 +17,16 @@ export interface DesktopPrefs {
   uiMode?: string;
   /** Version of the uploaded wallpaper, absent when there is none. */
   customWallpaper?: number;
+  /** Icon groups of the desktop; null = the default "Family" group. */
+  groups?: { id: string; name: string; apps: string[] }[] | null;
+  /** Icons removed from the desktop (still in the launcher). */
+  hidden?: string[];
+  /** Size ("m" | "l") and pin of the widgets, by id. */
+  widgetOpts?: Record<string, { size?: "m" | "l"; pinned?: boolean }>;
+  /** Optional top-bar items shown or hidden (desktop/topbar.ts). */
+  bar?: Record<string, boolean>;
+  /** How an uploaded wallpaper fills the screen: "" (fill), "fit" or "center". */
+  wallpaperFit?: string;
 }
 
 const KEY = ["desktop-prefs"];

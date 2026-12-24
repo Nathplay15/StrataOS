@@ -17,7 +17,7 @@ console.log("done");
 // Widgets of the side panel.
 import { DEFAULT_WIDGETS, dropWidget, moveWidget, shownWidgets, toggleWidget } from "../src/desktop/widgetList.ts";
 eq(shownWidgets(null, true), DEFAULT_WIDGETS, "defaults");
-eq(shownWidgets(null, false), ["status", "resources", "storage"], "admin widgets hidden for users");
+eq(shownWidgets(null, false), ["device", "status", "storage", "activity"], "admin widgets hidden for users");
 eq(shownWidgets([], true), [], "empty list hides the panel");
 eq(shownWidgets(["temps", "nope", "temps", "network"], true), ["temps", "network"], "unknown and repeated ids dropped");
 eq(shownWidgets(["docker", "network"], false), ["network"], "forbidden ids dropped");

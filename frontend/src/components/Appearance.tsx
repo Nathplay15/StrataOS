@@ -106,7 +106,7 @@ function StylePicker() {
 }
 
 /** Desktop mode: maximised windows can join the top bar (this browser). */
-function WindowOptions() {
+export function WindowOptions() {
   const merge = useMergeMaximized();
   const { style, solid } = useUIStyle();
   return (

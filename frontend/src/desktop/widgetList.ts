@@ -2,14 +2,38 @@
 // list kept per user (no imports: tested by
 // node --experimental-strip-types frontend/scripts/desktop-layout-test.ts).
 
-export const WIDGET_IDS = ["start", "status", "resources", "storage", "apps", "network", "docker", "vms", "ups", "backups", "temps", "notifications"] as const;
+export const WIDGET_IDS = ["start", "device", "status", "resources", "storage", "apps", "network", "docker", "vms", "ups", "backups", "temps", "notifications", "activity", "photos"] as const;
 export type WidgetId = (typeof WIDGET_IDS)[number];
 
 /** Widgets reading data only administrators may see. */
 export const ADMIN_WIDGETS: ReadonlySet<string> = new Set(["start", "apps", "docker", "vms", "ups", "backups", "temps"]);
 
 // "start" (getting-started list) only shows on a new NAS until it is hidden.
-export const DEFAULT_WIDGETS: WidgetId[] = ["start", "status", "resources", "storage", "apps"];
+export const DEFAULT_WIDGETS: WidgetId[] = ["start", "device", "status", "storage", "activity"];
+
+/** Size and pin of a widget (absent = medium, not pinned). */
+export interface WidgetOpt {
+  size?: "m" | "l";
+  pinned?: boolean;
+}
+export type WidgetOpts = Record<string, WidgetOpt>;
+
+/** Changes the options of one widget; a widget back to the defaults is left out. */
+export function setWidgetOpt(opts: WidgetOpts | undefined, id: WidgetId, patch: WidgetOpt): WidgetOpts {
+  const out: WidgetOpts = { ...(opts ?? {}) };
+  const next = { ...out[id], ...patch };
+  const clean: WidgetOpt = {};
+  if (next.size === "l") clean.size = "l";
+  if (next.pinned) clean.pinned = true;
+  if (Object.keys(clean).length) out[id] = clean;
+  else delete out[id];
+  return out;
+}
+
+/** The widgets on screen: all of them while the panel is open, else only the pinned ones. */
+export function visibleWidgets(list: WidgetId[], opts: WidgetOpts | undefined, open: boolean): WidgetId[] {
+  return open ? list : list.filter((id) => opts?.[id]?.pinned);
+}
 
 const known = (id: string): id is WidgetId => (WIDGET_IDS as readonly string[]).includes(id);
 

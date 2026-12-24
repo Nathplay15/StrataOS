@@ -3,6 +3,8 @@ package api
 import (
 	"fmt"
 	"testing"
+
+	"strataos/internal/store"
 )
 
 func TestValidDesktopIcons(t *testing.T) {
@@ -79,6 +81,65 @@ func TestValidUIMode(t *testing.T) {
 	for _, m := range []string{"auto", "Desktop", "simple", "x"} {
 		if validUIMode(m) == nil {
 			t.Errorf("%q accepted", m)
+		}
+	}
+}
+
+func TestValidDesktopGroups(t *testing.T) {
+	ok := [][]store.DesktopGroup{
+		nil,
+		{},
+		{{ID: "family", Name: "", Apps: []string{"notes", "lists"}}, {ID: "g1", Name: "Media et films", Apps: []string{"custom-jellyfin"}}},
+		{{ID: "empty", Name: "Group", Apps: nil}},
+	}
+	for _, g := range ok {
+		if err := validDesktopGroups(g); err != nil {
+			t.Errorf("%v: %v", g, err)
+		}
+	}
+	many := make([]store.DesktopGroup, maxDesktopGroups+1)
+	for i := range many {
+		many[i] = store.DesktopGroup{ID: fmt.Sprintf("g%d", i)}
+	}
+	bad := [][]store.DesktopGroup{
+		{{ID: "Family"}},
+		{{ID: ""}},
+		{{ID: "a"}, {ID: "a"}},
+		{{ID: "a", Name: " padded"}},
+		{{ID: "a", Name: "line\nbreak"}},
+		{{ID: "a", Name: "a name far too long for a desktop group, really"}},
+		{{ID: "a", Apps: []string{"notes"}}, {ID: "b", Apps: []string{"notes"}}},
+		{{ID: "a", Apps: []string{"group:b"}}},
+		{{ID: "a", Apps: []string{"../x"}}},
+		many,
+	}
+	for _, g := range bad {
+		if validDesktopGroups(g) == nil {
+			t.Errorf("%v accepted", g)
+		}
+	}
+}
+
+func TestValidDesktopExtras(t *testing.T) {
+	if err := validDesktopExtras([]string{"files", "custom-x"}, map[string]store.WidgetOpt{"device": {Size: "l", Pinned: true}, "start": {}}, map[string]bool{"clock": true, "gauges": false}, "fit"); err != nil {
+		t.Error(err)
+	}
+	if err := validDesktopExtras(nil, nil, nil, ""); err != nil {
+		t.Error(err)
+	}
+	bad := []func() error{
+		func() error { return validDesktopExtras([]string{"files", "files"}, nil, nil, "") },
+		func() error { return validDesktopExtras([]string{"a b"}, nil, nil, "") },
+		func() error { return validDesktopExtras(nil, map[string]store.WidgetOpt{"nope": {}}, nil, "") },
+		func() error {
+			return validDesktopExtras(nil, map[string]store.WidgetOpt{"device": {Size: "xl"}}, nil, "")
+		},
+		func() error { return validDesktopExtras(nil, nil, map[string]bool{"weather": true}, "") },
+		func() error { return validDesktopExtras(nil, nil, nil, "stretch") },
+	}
+	for i, f := range bad {
+		if f() == nil {
+			t.Errorf("case %d accepted", i)
 		}
 	}
 }

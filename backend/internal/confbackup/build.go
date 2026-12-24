@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"maps"
 	"reflect"
 	"regexp"
 	"slices"
@@ -707,7 +708,19 @@ func Build(src Source) (Config, Secrets) {
 			}
 			p.Widgets = &w
 		}
-		if p.Icons != nil || p.Widgets != nil || p.Wallpaper != "" || p.Accent != "" || p.Lang != "" {
+		if u.DesktopGroups != nil {
+			g := make([]store.DesktopGroup, 0, len(*u.DesktopGroups))
+			for _, x := range *u.DesktopGroups {
+				x.Apps = slices.Clone(x.Apps)
+				g = append(g, x)
+			}
+			p.Groups = &g
+		}
+		p.Hidden = slices.Clone(u.DesktopHidden)
+		p.WidgetOpts = maps.Clone(u.WidgetOpts)
+		p.TopBar = maps.Clone(u.TopBar)
+		p.WallpaperFit = u.WallpaperFit
+		if p.Icons != nil || p.Widgets != nil || p.Wallpaper != "" || p.Accent != "" || p.Lang != "" || p.Groups != nil || len(p.Hidden) > 0 || len(p.WidgetOpts) > 0 || len(p.TopBar) > 0 || p.WallpaperFit != "" {
 			c.Desktop = append(c.Desktop, p)
 		}
 	}

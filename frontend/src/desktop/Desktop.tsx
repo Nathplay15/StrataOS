@@ -1,269 +1,41 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Database, ExternalLink, FingerprintPattern, Image as ImageIcon, KeyRound, KeySquare, LayoutGrid, LayoutPanelLeft, LogOut, Mail, Monitor as MonitorIcon, Moon, Palette, Power, RefreshCcw, Search, ShieldCheck, Sun, TabletSmartphone } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { AppWindow, Eye, FolderMinus, FolderPlus, Image as ImageIcon, LayoutGrid, LayoutPanelLeft, Monitor as MonitorIcon, MonitorX, Pencil, SlidersHorizontal, Ungroup } from "lucide-react";
 import logo from "../logo.svg";
-import { api } from "../lib/api";
+import { api, errorDetail } from "../lib/api";
 import type { AppStoreData, Me, Overview } from "../lib/types";
 import { cx } from "../lib/format";
-import { useUI } from "../components/ui";
-import { JobsMenu, PasswordModal, useTheme } from "../components/Layout";
-import { TwoFactorModal } from "../components/TwoFactor";
-import { PasskeysModal } from "../components/Passkeys";
-import { SecurityKeysModal } from "../components/SecurityKeys";
-import { S3KeysModal } from "../components/S3Keys";
-import { MyMailModal, useMyMail } from "../components/MyMail";
-import { MyAppsModal } from "../components/MyApps";
+import { MenuItem, useUI } from "../components/ui";
 import { TwoFactorPrompt } from "../components/TwoFactorPrompt";
-import { MobileDevicesModal } from "../components/MobileDevices";
-import { AppIcon, appById, appForPath, appsFor, type AppDef } from "./apps";
+import { appById, appsFor, type AppDef } from "./apps";
+import { AppIcon } from "./AppIcon";
 import { simpleMode, useUILevel } from "../lib/uilevel";
-import { crumb, visibleMenu } from "../lib/simpleMenu";
-import { AdvancedSwitchItem } from "../components/AdvancedFeatures";
 import { AppContent } from "./AppContent";
 import { Window } from "./Window";
-import { TASKBAR, WindowManager, useWM } from "./wm";
+import { WindowManager, useWM } from "./wm";
 import { setUIMode } from "./mode";
 import { CELL_H, CELL_W, GRID_PAD, cellAt, gridSize, iconToward, layoutIcons, moveIcon, type Cell, type Direction, type Layout } from "./layout";
 import { OpenPath } from "./context";
-import { tr, locale } from "../lib/i18n";
-import { LangSwitch } from "../components/LangSwitch";
-import { GlobalSearch } from "../components/GlobalSearch";
+import { tr, srv } from "../lib/i18n";
 import { Splash } from "../components/Splash";
-import { NotificationCenter } from "../components/NotificationCenter";
-import { focusFirstItem, menuKeys, useDismiss } from "../lib/a11y";
 import { WindowSwitcher, useSwitchKey } from "./WindowSwitcher";
-import { AppearanceModal } from "../components/Appearance";
-import { openAccountDialog, useAccountDialog } from "../lib/intent";
-import { useAccent, usePrefs, useSavePrefs } from "../lib/appearance";
-import { WidgetPanel, WidgetsModal } from "./widgets";
-import { shownWidgets } from "./widgetList";
-import { DEFAULT_WALLPAPER, WALLPAPERS, legacyWallpaper, wallpaperCSS } from "./wallpapers";
-import { TaskbarPlayer } from "../components/music/MusicPlayer";
-
-function useClock() {
-  const [now, setNow] = useState(new Date());
-  useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 15000);
-    return () => clearInterval(t);
-  }, []);
-  return now;
-}
-
-
-/* ---------- Taskbar pieces ---------- */
-
-function Launcher({ apps, simple, onClose }: { apps: AppDef[]; simple: boolean; onClose: () => void }) {
-  const wm = useWM()!;
-  const [q, setQ] = useState("");
-  const ref = useRef<HTMLDivElement>(null);
-  useDismiss(ref, true, onClose);
-  const entries = useMemo(() => {
-    const out: { app: AppDef; section?: string; label: string; sub?: string }[] = [];
-    for (const a of apps) {
-      out.push({ app: a, label: a.title });
-      for (const s of a.sections ?? []) out.push({ app: a, section: s.id, label: s.label, sub: (simple && crumb(s.path)) || a.title });
-    }
-    return out;
-  }, [apps, simple]);
-  // Simple mode: the six places of the classic menu, their entries as icons.
-  const menu = useMemo(() => {
-    if (!simple) return [];
-    const paths = new Set(apps.flatMap((a) => (a.sections ? a.sections.map((s) => s.path) : a.path ? [a.path] : [])));
-    return visibleMenu((p) => paths.has(p));
-  }, [apps, simple]);
-  const hits = q ? entries.filter((e) => (e.label + " " + (e.sub ?? "")).toLowerCase().includes(q.toLowerCase())) : [];
-  const go = (app: string, section?: string) => {
-    wm.open(app, section);
-    onClose();
-  };
-  return (
-    <div ref={ref} role="dialog" aria-label={tr("Main menu")} className="absolute left-2 top-[52px] z-[9999] w-[560px] max-w-[calc(100vw-1rem)] rounded-2xl border border-line bg-panel/90 p-5 text-fg shadow-2xl backdrop-blur-xl">
-      <div className="relative mb-4">
-        <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
-        <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && hits[0]) go(hits[0].app.id, hits[0].section); if (e.key === "Escape") onClose(); }} placeholder={tr("Search for an app or setting…")} aria-label={tr("Search for an app or setting…")} className="input !pl-9" />
-      </div>
-      {q ? (
-        <div className="max-h-[360px] space-y-0.5 overflow-y-auto">
-          {hits.length === 0 && <div className="py-6 text-center text-muted text-[13px]">{tr("No results")}</div>}
-          {hits.map((h) => (
-            <button key={h.app.id + (h.section ?? "")} onClick={() => go(h.app.id, h.section)} className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-panel-2">
-              <AppIcon app={h.app} size={30} />
-              <div><div className="text-[13.5px]">{h.label}</div>{h.sub && <div className="text-muted text-[11.5px]">{h.sub}</div>}</div>
-            </button>
-          ))}
-        </div>
-      ) : simple ? (
-        <div className="max-h-[min(560px,70vh)] space-y-3 overflow-y-auto" data-simple-menu>
-          {menu.map((s) => (
-            <section key={s.id} aria-label={s.label}>
-              <h3 className="mb-1 px-2 text-[11px] font-semibold uppercase tracking-wider text-muted">{s.label}</h3>
-              <div className="grid grid-cols-4 gap-1">
-                {s.groups.map((g) => {
-                  const hit = appForPath(g.paths[0]);
-                  return hit && (
-                    <button key={g.id} onClick={() => { wm.openPath(g.paths[0]); onClose(); }} className="flex flex-col items-center gap-1.5 rounded-xl px-2 py-2 text-center outline-none hover:bg-panel-2 focus-visible:ring-2 focus-visible:ring-accent">
-                      <AppIcon app={hit.app} size={40} />
-                      <span className="text-[12px] leading-tight">{g.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-          ))}
-        </div>
-      ) : (
-        <div className="grid grid-cols-4 gap-2">
-          {apps.map((a) => (
-            <button key={a.id} onClick={() => go(a.id)} className="flex flex-col items-center gap-2 rounded-xl px-2 py-3 text-center outline-none hover:bg-panel-2 focus-visible:ring-2 focus-visible:ring-accent">
-              <AppIcon app={a} size={48} />
-              <span className="text-[12px] leading-tight">{a.title}</span>
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function TrayBtn({ title, onClick, children }: { title: string; onClick: () => void; children: ReactNode }) {
-  return (
-    <button title={title} aria-label={title} onClick={onClick} className="relative flex h-9 w-9 items-center justify-center rounded-lg text-dk-fg/80 transition hover:bg-dk-hover hover:text-dk-fg">
-      {children}
-    </button>
-  );
-}
-
-function UserMenu({ me }: { me: Me }) {
-  const [open, setOpen] = useState(false);
-  const [pw, setPw] = useState(false);
-  const [tfa, setTfa] = useState(false);
-  const [passkeys, setPasskeys] = useState(false);
-  const [keys, setKeys] = useState(false);
-  const [s3, setS3] = useState(false);
-  const [myMail, setMyMail] = useState(false);
-  const mailbox = useMyMail().data?.enabled;
-  const [myApps, setMyApps] = useState(false);
-  const [mobile, setMobile] = useState(false);
-  const [look, setLook] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  const button = useRef<HTMLButtonElement>(null);
-  useDismiss(ref, open, () => { setOpen(false); button.current?.focus(); });
-  const { confirm } = useUI();
-  useAccountDialog((d) => {
-    if (d === "appearance") setLook(true);
-    else if (d === "password") setPw(true);
-    else if (d === "2fa") setTfa(true);
-    else if (d === "passkeys") setPasskeys(true);
-    else if (d === "securitykeys") setKeys(true);
-    else if (d === "s3") setS3(true);
-    else if (d === "mail") setMyMail(true);
-    else if (d === "apps") setMyApps(true);
-    else if (d === "devices") setMobile(true);
-  });
-  const qc = useQueryClient();
-  const item = "flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left outline-none hover:bg-panel-2 focus-visible:bg-panel-2 focus-visible:ring-2 focus-visible:ring-accent/60";
-  const power = async (action: "reboot" | "poweroff") => {
-    setOpen(false);
-    if (await confirm({ title: action === "reboot" ? tr("Restart the NAS?") : tr("Shut down the NAS?"), text: tr("Shares and applications will be interrupted."), danger: true, confirm: action === "reboot" ? tr("Restart") : tr("Shut down") })) await api.post(`/api/system/power/${action}`);
-  };
-  return (
-    <div className="relative" ref={ref}>
-      <button ref={button} onClick={() => setOpen(!open)} aria-haspopup="menu" aria-expanded={open} aria-label={tr("Account menu of {0}", me.fullName || me.username)} className="flex h-9 items-center gap-2 rounded-lg pl-1 pr-2 text-dk-fg/90 hover:bg-dk-hover">
-        <span aria-hidden className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-accent to-accent-2 text-[12px] font-semibold text-white">{me.username[0]?.toUpperCase()}</span>
-        <span className="hidden text-[13px] md:inline">{me.fullName || me.username}</span>
-      </button>
-      {open && (
-        <div role="menu" aria-label={tr("Account")} ref={focusFirstItem} onKeyDown={menuKeys} className="card absolute right-0 top-11 z-[9999] w-60 p-1.5 text-[13px] text-fg">
-          <div className="px-3 py-2 text-muted text-[12px]">{me.role === "admin" ? tr("Administrator") : tr("User")} · {me.username}</div>
-          <button role="menuitem" className={item} onClick={() => { setOpen(false); setLook(true); }}><Palette size={15} /> {" "}{tr("Appearance")}</button>
-          <button role="menuitem" className={item} onClick={() => { setOpen(false); setPw(true); }}><KeyRound size={15} /> {" "}{tr("Password")}</button>
-          <button role="menuitem" className={item} onClick={() => { setOpen(false); setTfa(true); }}><ShieldCheck size={15} /> {" "}{tr("Two-factor authentication")}</button>
-          <button role="menuitem" className={item} onClick={() => { setOpen(false); setPasskeys(true); }}><FingerprintPattern size={15} /> {" "}{tr("Passkeys")}</button>
-          <button role="menuitem" className={item} onClick={() => { setOpen(false); setKeys(true); }}><KeyRound size={15} /> {" "}{tr("Security keys and sign-in")}</button>
-          <button role="menuitem" className={item} onClick={() => { setOpen(false); setS3(true); }}><Database size={15} /> {" "}{tr("S3 access keys")}</button>
-          {mailbox && <button role="menuitem" className={item} onClick={() => { setOpen(false); setMyMail(true); }}><Mail size={15} /> {" "}{tr("My mail")}</button>}
-          <button role="menuitem" className={item} onClick={() => { setOpen(false); setMyApps(true); }}><KeySquare size={15} /> {" "}{tr("Apps signed in with the NAS")}</button>
-          <button role="menuitem" className={item} onClick={() => { setOpen(false); setMobile(true); }}><TabletSmartphone size={15} /> {" "}{tr("Phones and computers")}</button>
-          <button role="menuitem" className={item} onClick={() => setUIMode("classic")}><MonitorIcon size={15} /> {" "}{tr("Classic interface")}</button>
-          {me.role === "admin" && (
-            <>
-              <button role="menuitem" className={item} onClick={() => power("reboot")}><RefreshCcw size={15} /> {" "}{tr("Restart")}</button>
-              <button role="menuitem" className={item} onClick={() => power("poweroff")}><Power size={15} /> {" "}{tr("Shut down")}</button>
-              <AdvancedSwitchItem me={me} className={item} onDone={() => setOpen(false)} />
-            </>
-          )}
-          <LangSwitch className={item} />
-          <div className="my-1 border-t border-line" />
-          <button role="menuitem" className={cx(item, "text-danger")} onClick={async () => { await api.post("/api/logout").catch(() => {}); qc.clear(); window.location.href = "/"; }}><LogOut size={15} /> {" "}{tr("Sign out")}</button>
-        </div>
-      )}
-      <PasswordModal open={pw} onClose={() => setPw(false)} />
-      <TwoFactorModal open={tfa} onClose={() => setTfa(false)} />
-      <PasskeysModal open={passkeys} onClose={() => setPasskeys(false)} />
-      <SecurityKeysModal open={keys} onClose={() => setKeys(false)} />
-      <S3KeysModal open={s3} onClose={() => setS3(false)} />
-      <MyMailModal open={myMail} onClose={() => setMyMail(false)} />
-      <MyAppsModal open={myApps} onClose={() => setMyApps(false)} />
-      <MobileDevicesModal open={mobile} onClose={() => setMobile(false)} />
-      <AppearanceModal open={look} onClose={() => setLook(false)} />
-    </div>
-  );
-}
-
-function Taskbar({ me, apps, ov, simple }: { me: Me; apps: AppDef[]; ov?: Overview; simple: boolean }) {
-  const wm = useWM()!;
-  const [launcher, setLauncher] = useState(false);
-  const [theme, setTheme] = useTheme();
-  const now = useClock();
-  const openPage = (p: string) => { if (!wm.openPath(p)) wm.open("overview"); };
-  return (
-    <nav id="strata-taskbar" aria-label={tr("Taskbar")} className="relative z-[9000] flex shrink-0 items-center gap-1 border-b border-dk-line bg-dk-bar px-2 text-dk-fg backdrop-blur-xl [&_button]:outline-none [&_button:focus-visible]:ring-2 [&_button:focus-visible]:ring-accent" style={{ height: TASKBAR }}>
-      <button
-        onClick={() => setLauncher(!launcher)}
-        onMouseDown={(e) => launcher && e.stopPropagation()} // the menu's own outside click would reopen it
-        className={cx("flex h-9 items-center gap-2 rounded-lg px-2.5 transition hover:bg-dk-hover", launcher && "bg-dk-active")}
-        title={tr("Main menu")}
-        aria-label={tr("Main menu")}
-        aria-haspopup="dialog"
-        aria-expanded={launcher}
-      >
-        <LayoutGrid size={18} />
-      </button>
-      <div className="mx-1 h-6 w-px bg-dk-line-strong" aria-hidden />
-      <div role="toolbar" aria-label={tr("Open windows")} className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
-        {wm.windows.map((w) => {
-          const a = appById(w.app)!;
-          const active = wm.focused === w.app && !w.minimized;
-          return (
-            <button key={w.app} onClick={() => (active ? wm.minimize(w.app) : wm.focus(w.app))} aria-pressed={active} aria-label={w.minimized ? tr("{0} (collapsed)", a.title) : a.title} className={cx("flex h-9 max-w-[200px] shrink-0 items-center gap-2 rounded-lg px-2.5 text-[12.5px] transition", active ? "bg-dk-active" : "hover:bg-dk-hover", w.minimized && "opacity-60")} title={a.title}>
-              <AppIcon app={a} size={20} />
-              <span className="truncate">{a.title}</span>
-            </button>
-          );
-        })}
-      </div>
-      <TaskbarPlayer onOpen={() => wm.open("music")} />
-      <GlobalSearch me={me} dark openPage={openPage} />
-      {/* Only the trigger takes the taskbar colours: its list is a themed card. */}
-      <div className="[&>div>button:first-child]:text-dk-fg/80 [&>div>button:first-child:hover]:bg-dk-hover [&>div>button:first-child:hover]:text-dk-fg"><JobsMenu /></div>
-      <NotificationCenter me={me} ov={ov} openPage={openPage} tray />
-      <TrayBtn title={theme === "dark" ? tr("Light theme") : tr("Dark theme")} onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>{theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}</TrayBtn>
-      <div className="hidden px-2 text-right leading-tight sm:block" role="timer" aria-label={now.toLocaleString(locale, { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}>
-        <div className="text-[13px] font-medium" aria-hidden>{now.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}</div>
-        <div className="text-[10.5px] text-dk-fg/70" aria-hidden>{now.toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short" })}</div>
-      </div>
-      <UserMenu me={me} />
-      {launcher && <Launcher apps={apps} simple={simple} onClose={() => setLauncher(false)} />}
-    </nav>
-  );
-}
+import { useAccent, usePrefs, useSavePrefs, type DesktopPrefs } from "../lib/appearance";
+import { WidgetPanel, WidgetsModal, useShownWidgets } from "./widgets";
+import { DEFAULT_WALLPAPER, legacyWallpaper, wallpaperCSS } from "./wallpapers";
+import { familyApps } from "./appdefs/family";
+import { addToGroup, desktopEntries, dissolveGroup, groupIdOf, groupKey, groupOf, groupsOrDefault, isGroupKey, makeGroup, nextGroupName, removeFromGroup, renameGroup, type IconGroup } from "./groups";
+import { ContextMenu, MenuSeparator, menuPoint } from "./ContextMenu";
+import { GroupPopup, GroupTile, RenameGroup, groupName, type Member } from "./IconGroup";
+import { Launchpad, WebAppIcon, type WebApp } from "./Launchpad";
+import { TopBar } from "./TopBar";
+import { MeDialogs, openMeWindow } from "./MeMenu";
 
 /* ---------- Desktop ---------- */
 
-interface WebApp { id: string; name: string; icon: string; url: string }
+const FAMILY_IDS = familyApps.map((a) => a.id);
 
 /** One cell of the icon grid: fixed size, icon centered, label on two lines at most. */
-function DesktopIcon({ id, label, hint, cell, onOpen, onDragEnd, tabbable, onFocus, onArrow, children }: {
+function DesktopIcon({ id, label, hint, cell, onOpen, onDragEnd, onMenu, tabbable, onFocus, onArrow, target, children }: {
   id: string;
   label: string;
   /** Said by screen readers and shown on hover, not under the icon. */
@@ -271,10 +43,13 @@ function DesktopIcon({ id, label, hint, cell, onOpen, onDragEnd, tabbable, onFoc
   cell: Cell;
   onOpen: () => void;
   onDragEnd: (x: number, y: number) => void;
+  onMenu: (e: React.MouseEvent) => void;
   /** The icon reached by Tab (one per grid; arrows move between them). */
   tabbable: boolean;
   onFocus: () => void;
   onArrow: (d: Direction) => void;
+  /** Another icon is dragged over this one: dropping makes a group. */
+  target?: boolean;
   children: ReactNode;
 }) {
   const drag = useRef<{ x: number; y: number; id: number; moved: boolean } | null>(null);
@@ -288,6 +63,7 @@ function DesktopIcon({ id, label, hint, cell, onOpen, onDragEnd, tabbable, onFoc
       data-icon={id}
       tabIndex={tabbable ? 0 : -1}
       onFocus={onFocus}
+      onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); onMenu(e); }}
       onKeyDown={(e) => {
         const d = ({ ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down" } as Record<string, Direction>)[e.key];
         if (d && !e.altKey && !e.ctrlKey && !e.metaKey) {
@@ -308,17 +84,19 @@ function DesktopIcon({ id, label, hint, cell, onOpen, onDragEnd, tabbable, onFoc
         if (!d.moved) (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
         d.moved = true;
         setOffset([dx, dy]);
+        window.dispatchEvent(new CustomEvent("strata:icon-drag", { detail: { id, x: e.clientX, y: e.clientY } }));
       }}
       onPointerUp={(e) => {
         const d = drag.current;
         drag.current = null;
         setOffset(null);
+        window.dispatchEvent(new CustomEvent("strata:icon-drag", { detail: null }));
         if (d?.moved) {
           moved.current = true;
           onDragEnd(e.clientX, e.clientY);
         }
       }}
-      onPointerCancel={() => { drag.current = null; setOffset(null); }}
+      onPointerCancel={() => { drag.current = null; setOffset(null); window.dispatchEvent(new CustomEvent("strata:icon-drag", { detail: null })); }}
       onClick={() => {
         if (moved.current) {
           moved.current = false;
@@ -329,6 +107,7 @@ function DesktopIcon({ id, label, hint, cell, onOpen, onDragEnd, tabbable, onFoc
       className={cx(
         "group absolute flex touch-none select-none flex-col items-center rounded-xl px-1 pt-2 text-center outline-none transition-colors hover:bg-white/10 focus-visible:bg-white/20 focus-visible:ring-2 focus-visible:ring-white/80",
         offset && "z-10 bg-white/10",
+        target && "bg-white/25 ring-2 ring-white/70",
       )}
       style={{
         left: GRID_PAD + cell[0] * CELL_W, top: GRID_PAD + cell[1] * CELL_H, width: CELL_W - 4, height: CELL_H - 4,
@@ -342,11 +121,11 @@ function DesktopIcon({ id, label, hint, cell, onOpen, onDragEnd, tabbable, onFoc
 }
 
 const NO_LAYOUT: Layout = {};
-const menuItem = "flex w-full items-center gap-2.5 rounded-lg px-3 py-1.5 text-left outline-none hover:bg-panel-2 focus-visible:bg-panel-2 focus-visible:ring-2 focus-visible:ring-accent/60";
+const NO_IDS: string[] = [];
 
 /** Size of an element, followed when it changes. */
 function useSize(ref: React.RefObject<HTMLElement | null>) {
-  const [size, setSize] = useState({ w: window.innerWidth, h: window.innerHeight - TASKBAR });
+  const [size, setSize] = useState({ w: window.innerWidth, h: window.innerHeight - 40 });
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -357,23 +136,34 @@ function useSize(ref: React.RefObject<HTMLElement | null>) {
   return size;
 }
 
+/** The middle of a cell's icon: dropping there makes a group, elsewhere moves the icon. */
+function onIconOf(x: number, y: number, c: Cell): boolean {
+  const cx0 = GRID_PAD + c[0] * CELL_W + (CELL_W - 4) / 2;
+  const cy0 = GRID_PAD + c[1] * CELL_H + 8 + 28;
+  return Math.abs(x - cx0) <= 30 && Math.abs(y - cy0) <= 30;
+}
+
+type IconMenu = { key: string; x: number; y: number; inGroup?: string };
+
 function DesktopInner({ me }: { me: Me }) {
   const switchKey = useSwitchKey();
   const wm = useWM()!;
   const prefs = usePrefs();
   const savePrefs = useSavePrefs();
+  const { toast } = useUI();
   useAccent();
   const wall = prefs.data?.wallpaper || legacyWallpaper() || DEFAULT_WALLPAPER;
-  const setWall = (wallpaper: string) => savePrefs({ wallpaper }).catch(() => {});
   const [widgetsOpen, setWidgetsOpen] = useState(false);
-  useAccountDialog((d) => d === "widgets" && setWidgetsOpen(true));
+  const [launcher, setLauncher] = useState(false);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
-  const menuRef = useRef<HTMLDivElement | null>(null);
-  useDismiss(menuRef, !!menu, () => setMenu(null));
+  const [iconMenu, setIconMenu] = useState<IconMenu | null>(null);
+  const [openGroup, setOpenGroup] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState<string | null>(null);
   const ui = useUILevel(me);
   const apps = useMemo(() => appsFor(ui, me.role === "admin"), [ui, me.role]);
   const ov = useQuery({ queryKey: ["overview"], queryFn: () => api.get<Overview>("/api/system/overview"), refetchInterval: 15000 });
   const store = useQuery({ queryKey: ["apps"], queryFn: () => api.get<AppStoreData>("/api/apps"), enabled: me.role === "admin" });
+  const save = (p: Partial<Omit<DesktopPrefs, "customWallpaper">>) => savePrefs(p).catch((e) => toast(srv((e as Error).message), "error", errorDetail(e)));
 
   // Installed App Center applications get a desktop shortcut to their web interface.
   const webApps: WebApp[] = useMemo(() => {
@@ -397,39 +187,101 @@ function DesktopInner({ me }: { me: Me }) {
     ];
   }, [store.data]);
 
+  // Groups and icons removed from the desktop (kept on the NAS).
+  const groups = useMemo(() => groupsOrDefault(prefs.data?.groups, FAMILY_IDS), [prefs.data?.groups]);
+  const hidden = prefs.data?.hidden ?? NO_IDS;
+  const allIds = useMemo(() => [...apps.map((a) => a.id), ...webApps.map((w) => w.id)], [apps, webApps]);
+  const ids = useMemo(() => desktopEntries(allIds, groups, hidden), [allIds, groups, hidden]);
+  const memberOf = useCallback((id: string): Member | undefined => {
+    const a = apps.find((x) => x.id === id);
+    if (a) return { kind: "app", id, app: a };
+    const w = webApps.find((x) => x.id === id);
+    return w && { kind: "web", id, app: w };
+  }, [apps, webApps]);
+  const membersOf = (g: IconGroup) => g.apps.map(memberOf).filter((m): m is Member => !!m);
+  const openMember = (m: Member) => (m.kind === "app" ? wm.open(m.id) : window.open(m.app.url, "_blank", "noopener"));
+
   // Icon positions, saved on the NAS per user (grid coordinates).
-  const saveLayout = (icons: Layout) => savePrefs({ icons }).catch(() => {});
   const mainRef = useRef<HTMLElement>(null);
   const size = useSize(mainRef);
-  // The widgets column (xl screens) keeps its place on the right.
-  const panel = prefs.data && shownWidgets(prefs.data.widgets, me.role === "admin").length > 0;
-  const { cols, rows } = gridSize(size.w - (panel && window.innerWidth >= 1280 ? 304 : 0), size.h);
-  const ids = useMemo(() => [...apps.map((a) => a.id), ...webApps.map((w) => w.id)], [apps, webApps]);
+  // The widgets keep their place on the right.
+  const panel = useShownWidgets(me).length > 0;
+  const { cols, rows } = gridSize(size.w - (panel ? 304 : 0), size.h);
   const saved = prefs.data?.icons ?? NO_LAYOUT;
   const layout = useMemo(() => layoutIcons(ids, saved, cols, rows), [ids, saved, cols, rows]);
-  const drop = (id: string, x: number, y: number) => {
-    const r = mainRef.current?.getBoundingClientRect();
-    if (!r || !prefs.data) return;
-    const to = cellAt(x - r.left, y - r.top, cols, rows);
-    const next = moveIcon(layout, id, to);
-    // Keep the saved places of icons hidden by a smaller screen; record the others as shown.
+  /** The layout to save from a changed one: icons hidden by a smaller screen or by simple mode keep their saved place. */
+  const mergeLayout = (next: Layout, gone: string[] = []): Layout => {
     const merged: Layout = {};
     const taken = new Set<string>();
     for (const k of ids) {
+      if (gone.includes(k)) continue;
       const changed = next[k] !== layout[k];
       const c = changed || !saved[k] ? next[k] : saved[k];
       if (!c || taken.has(c.join())) continue;
       merged[k] = c;
       taken.add(c.join());
     }
-    // Icons of apps not shown now (simple mode) keep their place for later.
-    for (const [k, c] of Object.entries(saved)) {
-      if (ids.includes(k) || taken.has(c.join())) continue;
+    for (const [k, c] of Object.entries(next)) {
+      if (ids.includes(k) || gone.includes(k) || taken.has(c.join())) continue;
       merged[k] = c;
       taken.add(c.join());
     }
-    saveLayout(merged);
+    for (const [k, c] of Object.entries(saved)) {
+      if (merged[k] || ids.includes(k) || gone.includes(k) || taken.has(c.join())) continue;
+      merged[k] = c;
+      taken.add(c.join());
+    }
+    return merged;
   };
+  const keyAt = (c: Cell) => Object.keys(layout).find((k) => layout[k][0] === c[0] && layout[k][1] === c[1]);
+  const pointIn = (x: number, y: number) => {
+    const r = mainRef.current?.getBoundingClientRect();
+    return r ? { x: x - r.left, y: y - r.top } : null;
+  };
+  /** The icon a dragged one would join (dropped on the middle of another icon). */
+  const joinTarget = (id: string, x: number, y: number): string | undefined => {
+    const p = pointIn(x, y);
+    if (!p || isGroupKey(id)) return undefined;
+    const to = cellAt(p.x, p.y, cols, rows);
+    const other = keyAt(to);
+    return other && other !== id && onIconOf(p.x, p.y, to) ? other : undefined;
+  };
+  const drop = (id: string, x: number, y: number) => {
+    const p = pointIn(x, y);
+    if (!p || !prefs.data) return;
+    const to = cellAt(p.x, p.y, cols, rows);
+    const other = joinTarget(id, x, y);
+    if (other) {
+      if (isGroupKey(other)) {
+        save({ groups: addToGroup(groups, groupIdOf(other), id), icons: mergeLayout(layout, [id]) });
+      } else {
+        const made = makeGroup(groups, other, id, nextGroupName(groups, tr("Group"), groupName));
+        save({ groups: made.groups, icons: mergeLayout({ ...layout, [groupKey(made.id)]: layout[other] }, [id, other]) });
+      }
+      return;
+    }
+    save({ icons: mergeLayout(moveIcon(layout, id, to)) });
+  };
+  // Highlight of the icon a dragged one would join.
+  const [hover, setHover] = useState<string | undefined>();
+  const joinRef = useRef(joinTarget);
+  joinRef.current = joinTarget;
+  useEffect(() => {
+    const h = (e: Event) => {
+      const d = (e as CustomEvent<{ id: string; x: number; y: number } | null>).detail;
+      setHover(d ? joinRef.current(d.id, d.x, d.y) : undefined);
+    };
+    window.addEventListener("strata:icon-drag", h);
+    return () => window.removeEventListener("strata:icon-drag", h);
+  }, []);
+
+  // Removing from the desktop, and back (the launcher's menu).
+  const onDesktop = (id: string) => !!groupOf(groups, id) || !hidden.includes(id);
+  const setOnDesktop = (id: string, on: boolean) => {
+    if (on) save({ hidden: hidden.filter((x) => x !== id) });
+    else save({ hidden: [...hidden.filter((x) => x !== id), id], groups: removeFromGroup(groups, id) });
+  };
+
   // Keyboard: one icon takes the Tab stop, the arrows move between icons.
   const [current, setCurrent] = useState<string | null>(null);
   const tabStop = current && layout[current] ? current : ids[0];
@@ -438,9 +290,11 @@ function DesktopInner({ me }: { me: Me }) {
     id,
     cell: layout[id] ?? ([0, 0] as Cell),
     onDragEnd: (x: number, y: number) => drop(id, x, y),
+    onMenu: (e: React.MouseEvent) => { setMenu(null); setIconMenu({ key: id, ...menuPoint(e) }); },
     tabbable: id === tabStop,
     onFocus: () => setCurrent(id),
     onArrow: (d: Direction) => { const to = iconToward(layout, id, d); if (to) focusIcon(to); },
+    target: hover === id,
   });
 
   // Desktop shortcuts: Alt+Shift+T the taskbar, Alt+Shift+D the icons,
@@ -457,33 +311,54 @@ function DesktopInner({ me }: { me: Me }) {
     return () => window.removeEventListener("keydown", h);
   });
 
+  const closeLauncher = useCallback(() => setLauncher(false), []);
+  const closeGroup = useCallback(() => setOpenGroup(null), []);
+  const shownGroup = openGroup ? groups.find((g) => g.id === openGroup) : undefined;
+  const menuGroup = iconMenu && isGroupKey(iconMenu.key) ? groups.find((g) => g.id === groupIdOf(iconMenu.key)) : undefined;
+  const otherGroups = iconMenu && !isGroupKey(iconMenu.key) ? groups.filter((g) => g.id !== iconMenu.inGroup) : [];
+  const closeIconMenu = () => setIconMenu(null);
+
   return (
-    <div className="fixed inset-0 flex flex-col overflow-hidden" style={{ background: wallpaperCSS(wall, prefs.data?.customWallpaper) }} onContextMenu={(e) => {
+    <div className="fixed inset-0 flex flex-col overflow-hidden" style={{ background: wallpaperCSS(wall, prefs.data?.customWallpaper, prefs.data?.wallpaperFit) }} onContextMenu={(e) => {
       e.preventDefault();
-      // From the keyboard (Shift+F10, menu key) the pointer position means nothing: open by the focused element.
-      const r = e.clientX || e.clientY ? null : (document.activeElement as HTMLElement | null)?.getBoundingClientRect();
-      setMenu(r ? { x: r.left + 8, y: r.bottom } : { x: e.clientX, y: e.clientY });
+      setIconMenu(null);
+      setMenu(menuPoint(e));
     }}>
-      <Taskbar me={me} apps={apps} ov={ov.data} simple={simpleMode(ui)} />
+      <TopBar me={me} ov={ov.data} launcher={launcher} onLauncher={() => setLauncher(!launcher)} />
       <main ref={mainRef} className="relative flex-1" onMouseDown={() => setMenu(null)}>
         {/* Icons wait for the saved layout, so they do not jump once it arrives. */}
         <div role="group" aria-label={tr("Desktop icons")} aria-describedby="strata-desktop-keys" className={cx("absolute inset-0", prefs.isLoading && "invisible")}>
           <p id="strata-desktop-keys" className="sr-only">{tr("Arrow keys move between the icons, Enter opens. Alt+Shift+T goes to the taskbar, Ctrl+{0} switches between windows.", switchKey)}</p>
-          {apps.map((a) => (
-            <DesktopIcon key={a.id} label={a.title} onOpen={() => wm.open(a.id)} {...iconProps(a.id)}>
-              <AppIcon app={a} size={56} />
-            </DesktopIcon>
-          ))}
-          {webApps.map((w) => (
-            <DesktopIcon key={w.id} label={w.name} hint={tr("{0} (opens in a new tab)", w.name)} onOpen={() => window.open(w.url, "_blank", "noopener")} {...iconProps(w.id)}>
-              <div className="relative flex h-14 w-14 items-center justify-center rounded-[15px] bg-white/90 p-2 shadow-lg">
-                {w.icon ? <img src={w.icon} alt="" referrerPolicy="no-referrer" className="h-full w-full object-contain" onError={(e) => ((e.target as HTMLImageElement).style.display = "none")} /> : <span className="text-[22px] font-semibold text-slate-700">{w.name[0]?.toUpperCase()}</span>}
-                <ExternalLink size={12} className="absolute -bottom-1 -right-1 rounded bg-black/60 p-0.5 text-white" />
-              </div>
-            </DesktopIcon>
-          ))}
+          {ids.map((key) => {
+            if (isGroupKey(key)) {
+              const g = groups.find((x) => x.id === groupIdOf(key));
+              if (!g) return null;
+              const members = membersOf(g);
+              return (
+                <DesktopIcon key={key} label={groupName(g)} hint={tr("{0} (group of {1} apps)", groupName(g), members.length)} onOpen={() => setOpenGroup(g.id)} {...iconProps(key)}>
+                  <GroupTile members={members} />
+                </DesktopIcon>
+              );
+            }
+            const m = memberOf(key);
+            if (!m) return null;
+            return m.kind === "app" ? (
+              <DesktopIcon key={key} label={m.app.title} onOpen={() => wm.open(m.id)} {...iconProps(key)}>
+                <AppIcon app={m.app} size={56} />
+              </DesktopIcon>
+            ) : (
+              <DesktopIcon key={key} label={m.app.name} hint={tr("{0} (opens in a new tab)", m.app.name)} onOpen={() => openMember(m)} {...iconProps(key)}>
+                <WebAppIcon app={m.app} />
+              </DesktopIcon>
+            );
+          })}
         </div>
         <WidgetPanel me={me} ov={ov.data} onCustomize={() => setWidgetsOpen(true)} />
+        {shownGroup && (
+          <GroupPopup group={shownGroup} members={membersOf(shownGroup)} onClose={closeGroup} onRename={() => setRenaming(shownGroup.id)}
+            onOpen={(m) => { setOpenGroup(null); openMember(m); }}
+            onItemMenu={(m, e) => setIconMenu({ key: m.id, inGroup: shownGroup.id, ...menuPoint(e) })} />
+        )}
         {wm.windows.map((w) => {
           const a = appById(w.app);
           return a ? <Window key={w.app} win={w} app={a}><AppContent app={a} win={w} me={me} /></Window> : null;
@@ -492,36 +367,51 @@ function DesktopInner({ me }: { me: Me }) {
           <img src={logo} alt="" className="h-4 w-4 opacity-60" /> StrataOS
         </div>
       </main>
+      {launcher && <Launchpad apps={apps} webApps={webApps} simple={simpleMode(ui)} onDesktop={onDesktop} setOnDesktop={setOnDesktop} onClose={closeLauncher} />}
       {menu && (
-        <div
-          role="menu"
-          aria-label={tr("Desktop")}
-          className="card fixed z-[9999] w-56 p-1.5 text-[13px] text-fg"
-          style={{ left: Math.min(menu.x, window.innerWidth - 240), top: menu.y }}
-          // Kept on screen with its real height, which grows with the wallpaper list.
-          ref={(el) => {
-            menuRef.current = el;
-            if (!el) return;
-            el.style.top = Math.max(8, Math.min(menu.y, window.innerHeight - el.offsetHeight - 8)) + "px";
-            if (!el.contains(document.activeElement)) focusFirstItem(el);
-          }}
-          onKeyDown={menuKeys}
-          onMouseLeave={() => setMenu(null)}
-        >
-          <div className="flex items-center gap-2 px-3 py-1.5 text-[12px] text-muted"><ImageIcon size={14} /> {" "}{tr("Wallpaper")}</div>
-          {Object.entries(WALLPAPERS).map(([k, w]) => (
-            <button key={k} role="menuitemradio" aria-checked={wall === k} onClick={() => { setWall(k); setMenu(null); }} className={cx(menuItem, wall === k && "text-accent")}>
-              <span className="h-4 w-6 rounded" style={{ background: w.css }} aria-hidden /> {w.label}
-            </button>
-          ))}
-          <div className="my-1 border-t border-line" />
-          <button onClick={() => { openAccountDialog("appearance"); setMenu(null); }} role="menuitem" className={menuItem}><Palette size={14} /> {" "}{tr("Appearance…")}</button>
-          <button onClick={() => { setWidgetsOpen(true); setMenu(null); }} role="menuitem" className={menuItem}><LayoutPanelLeft size={14} /> {" "}{tr("Customize widgets")}</button>
-          <button onClick={() => { saveLayout({}); setMenu(null); }} role="menuitem" className={menuItem}><LayoutGrid size={14} /> {" "}{tr("Rearrange icons")}</button>
-          <button onClick={() => setUIMode("classic")} role="menuitem" className={menuItem}><MonitorIcon size={14} /> {" "}{tr("Classic interface")}</button>
-        </div>
+        <ContextMenu x={menu.x} y={menu.y} label={tr("Desktop")} onClose={() => setMenu(null)}>
+          <MenuItem icon={<ImageIcon size={15} />} onClick={() => { setMenu(null); openMeWindow({ kind: "personal", section: "wallpaper" }); }}>{tr("Change the wallpaper…")}</MenuItem>
+          <MenuItem icon={<LayoutPanelLeft size={15} />} onClick={() => { setMenu(null); setWidgetsOpen(true); }}>{tr("Customize widgets")}</MenuItem>
+          <MenuItem icon={<LayoutGrid size={15} />} onClick={() => { setMenu(null); save({ icons: {} }); }}>{tr("Rearrange icons")}</MenuItem>
+          {hidden.length > 0 && <MenuItem icon={<Eye size={15} />} onClick={() => { setMenu(null); save({ hidden: [] }); }}>{tr("Show the removed icons ({0})", hidden.length)}</MenuItem>}
+          <MenuSeparator />
+          <MenuItem icon={<SlidersHorizontal size={15} />} onClick={() => { setMenu(null); openMeWindow({ kind: "personal" }); }}>{tr("Personal…")}</MenuItem>
+          <MenuItem icon={<MonitorIcon size={15} />} onClick={() => setUIMode("classic")}>{tr("Classic interface")}</MenuItem>
+        </ContextMenu>
+      )}
+      {iconMenu && (
+        <ContextMenu x={iconMenu.x} y={iconMenu.y} label={tr("Icon")} onClose={closeIconMenu}>
+          {menuGroup ? (
+            <>
+              <MenuItem icon={<AppWindow size={15} />} onClick={() => { closeIconMenu(); setOpenGroup(menuGroup.id); }}>{tr("Open")}</MenuItem>
+              <MenuItem icon={<Pencil size={15} />} onClick={() => { closeIconMenu(); setRenaming(menuGroup.id); }}>{tr("Rename")}</MenuItem>
+              <MenuSeparator />
+              <MenuItem icon={<Ungroup size={15} />} onClick={() => { closeIconMenu(); save({ groups: dissolveGroup(groups, menuGroup.id), icons: mergeLayout(layout, [groupKey(menuGroup.id)]) }); }}>{tr("Ungroup")}</MenuItem>
+            </>
+          ) : (
+            <>
+              <MenuItem icon={<AppWindow size={15} />} onClick={() => { closeIconMenu(); const m = memberOf(iconMenu.key); if (m) { setOpenGroup(null); openMember(m); } }}>{tr("Open")}</MenuItem>
+              {otherGroups.map((g) => (
+                <MenuItem key={g.id} icon={<FolderPlus size={15} />} onClick={() => { closeIconMenu(); save({ groups: addToGroup(groups, g.id, iconMenu.key), icons: mergeLayout(layout, [iconMenu.key]) }); }}>{tr("Move to “{0}”", groupName(g))}</MenuItem>
+              ))}
+              {iconMenu.inGroup && <MenuItem icon={<FolderMinus size={15} />} onClick={() => { closeIconMenu(); save({ groups: removeFromGroup(groups, iconMenu.key) }); }}>{tr("Take out of the group")}</MenuItem>}
+              <MenuSeparator />
+              <MenuItem icon={<MonitorX size={15} />} onClick={() => { closeIconMenu(); setOnDesktop(iconMenu.key, false); }}>{tr("Remove from the desktop")}</MenuItem>
+            </>
+          )}
+        </ContextMenu>
+      )}
+      {renaming && groups.find((g) => g.id === renaming) && (
+        <RenameGroup group={groups.find((g) => g.id === renaming)!} onClose={() => setRenaming(null)} onSave={(name) => {
+          const g = groups.find((x) => x.id === renaming)!;
+          // The default name stays the default (translated in every language).
+          const n = name.trim() === groupName({ ...g, name: "" }) ? "" : name;
+          save({ groups: renameGroup(groups, renaming, n) });
+          setRenaming(null);
+        }} />
       )}
       <WidgetsModal me={me} open={widgetsOpen} onClose={() => setWidgetsOpen(false)} />
+      <MeDialogs me={me} onWidgets={() => setWidgetsOpen(true)} />
       <WindowSwitcher />
       {prefs.isLoading && <Splash />}
     </div>
