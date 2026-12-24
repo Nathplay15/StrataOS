@@ -362,6 +362,10 @@ Only for the paid streaming services above. Turn it on in Settings → General �
 
 Yes, from Flathub: Settings → General → **Apps from Flathub**. Install the component once, then the apps you want (or from the TV: **Add apps**, *Apps from Flathub*). Every app and update is checked against Flathub's signing key, apps update by themselves every day, and each one says what it can access before you install it. Closed-source apps are marked *Proprietary*. In simple mode only the StrataOS list can be installed; advanced mode can search all of Flathub. Server apps (Jellyfin, Nextcloud…) stay in the App Center.
 
+### I plugged a TV into the NAS: what do I have to set up?
+
+Almost nothing. The NAS finds the TV, chooses the right picture and finds the remote (the TV's own through HDMI-CEC, an infrared, USB or Bluetooth remote, a gamepad). It tells the administrators; in Settings → General → **HDMI output (TV)**, press **Set up the TV mode** and choose whose films, photos and music the TV shows. A Bluetooth remote or gamepad can be paired from the TV itself (**Remotes and gamepads**).
+
 ### Can my children use the TV of the NAS on their own?
 
 Yes: add **family profiles** (Settings → General → Family profiles on the TV). A kids profile only shows the films and series certified for its age and the apps you chose, has no app store, and can have a daily screen time. Lock the adult profiles with a 4-digit PIN so a child cannot open them.

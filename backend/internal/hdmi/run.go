@@ -32,7 +32,7 @@ func Run(dataDir string) error {
 	if err != nil {
 		return fmt.Errorf("kiosk token: %w", err)
 	}
-	k := &kiosk{token: tok}
+	k := &kiosk{token: tok, dataDir: dataDir}
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, syscall.SIGTERM, syscall.SIGINT)
 	// The daemon's orders: start an app, keys into it, Home.
@@ -76,6 +76,9 @@ func Run(dataDir string) error {
 
 type kiosk struct {
 	token   string
+	dataDir string
+	// mode is the resolution the private Xorg runs in.
+	mode    string
 	browser *exec.Cmd
 	exited  chan struct{}
 	xorg    *exec.Cmd
@@ -129,7 +132,7 @@ func (k *kiosk) start(d Display) {
 		slog.Warn("hdmi: cannot start the kiosk browser", "browser", browser, "err", err)
 		return
 	}
-	slog.Info("hdmi: kiosk on the TV", "connector", d.Connector, "mode", d.Mode, "browser", browser, "display", k.display)
+	slog.Info("hdmi: kiosk on the TV", "connector", d.Connector, "mode", k.mode, "browser", browser, "display", k.display)
 	k.browser = cmd
 	k.exited = make(chan struct{}, 1)
 	go func(c *exec.Cmd, ch chan struct{}) { _ = c.Wait(); ch <- struct{}{} }(cmd, k.exited)
@@ -273,7 +276,10 @@ func (k *kiosk) ensureDisplayServer(d Display, uid, gid int) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
-	mode := d.Mode
+	mode := PickMode(Modes(d.Connector), ReadResolution(k.dataDir))
+	if mode == "" {
+		mode = d.Mode
+	}
 	if mode == "" {
 		mode = "1920x1080"
 	}
@@ -323,7 +329,7 @@ EndSection
 	if err := c.Start(); err != nil {
 		return err
 	}
-	k.xorg, k.xorgEnd, k.display = c, make(chan struct{}), ":61"
+	k.xorg, k.xorgEnd, k.display, k.mode = c, make(chan struct{}), ":61", mode
 	go func(c *exec.Cmd, end chan struct{}) { _ = c.Wait(); close(end) }(c, k.xorgEnd)
 	for i := 0; i < 20; i++ {
 		if _, err := os.Stat("/tmp/.X11-unix/X61"); err == nil {

@@ -5776,5 +5776,13 @@
  "L'application n'a pas pu être installée, mise à jour ou supprimée : {0}": "No se pudo instalar, actualizar o eliminar la aplicación: {0}",
  "La vérification des signatures de Flathub n'a pas pu être mise en place ({0})": "No se pudo configurar la verificación de firmas de Flathub ({0})",
  "Ajout de Flathub (clé de signature {0})": "Añadiendo Flathub (clave de firma {0})",
- "La liste des applications de Flathub n'a pas encore été téléchargée : {0}": "La lista de aplicaciones de Flathub aún no se ha descargado: {0}"
+ "La liste des applications de Flathub n'a pas encore été téléchargée : {0}": "La lista de aplicaciones de Flathub aún no se ha descargado: {0}",
+ "Téléviseur": "Televisor",
+ "Un téléviseur est branché au NAS ({0}). Ouvrez Réglages, Téléviseur (sortie HDMI) pour activer le mode TV en un clic.": "Hay un televisor conectado al NAS ({0}). Abra Ajustes, Televisor (salida HDMI) para configurar el modo TV con un clic.",
+ "choisissez le compte dont le téléviseur montre les films, photos et musiques": "elija la cuenta cuyas películas, fotos y música muestra el televisor",
+ "Mode TV activé pour le compte {0}": "Modo TV configurado para la cuenta {0}",
+ "l'appairage depuis le téléviseur est désactivé (Réglages, Accessoires)": "el emparejamiento desde el televisor está desactivado (Ajustes, Accesorios)",
+ "ce n'est pas une image que le téléviseur peut montrer": "no es una imagen que el televisor pueda mostrar",
+ "résolution invalide": "resolución no válida",
+ "Appairage de l'appareil Bluetooth {0} depuis le téléviseur": "Emparejando el dispositivo Bluetooth {0} desde el televisor"
 }

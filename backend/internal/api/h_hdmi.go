@@ -10,6 +10,7 @@ import (
 	"context"
 	"crypto/subtle"
 	"encoding/json"
+	"log/slog"
 	"net"
 	"net/http"
 	"os"
@@ -176,6 +177,7 @@ func (s *Server) hdmiRoutes() {
 	s.hdmiComponentsRoutes()
 	s.hdmiFlatpakRoutes()
 	s.tvProfilesRoutes()
+	s.tvDetectRoutes()
 	s.record("GET /api/hdmi/remote", "public")
 	s.mux.Handle("GET /api/hdmi/remote", http.HandlerFunc(s.hdmiRemoteWS))
 	// A signed-in user (e.g. the PWA) sends one key to the TV menu.
@@ -265,6 +267,14 @@ func (s *Server) hdmiRoutes() {
 		}); err != nil {
 			return nil, err
 		}
+		if req.Resolution != nil {
+			// The runner reads it when the menu starts; it starts again
+			// in the new mode.
+			if err := hdmi.WriteResolution(s.dataDir, cur.Resolution); err != nil {
+				slog.Warn("tv: resolution", "err", err)
+			}
+			_, _ = hdmi.Send(hdmi.Request{Op: "display"})
+		}
 		enabled := !cur.Off
 		if req.Enabled != nil && hdmiInstalled() {
 			on := unitState("is-enabled", hdmiUnit) == "enabled"
@@ -300,7 +310,7 @@ var hdmiKioskPaths = []string{"/api/cinema", "/api/cinema/lists", "/api/cinema/p
 
 // hdmiKioskWrites are the only changes the kiosk may make: choose the
 // profile of the TV, and record where that profile stopped a video.
-var hdmiKioskWrites = []string{"POST /api/tv/profile", "PUT /api/cinema/position"}
+var hdmiKioskWrites = []string{"POST /api/tv/profile", "PUT /api/cinema/position", "POST /api/tv/bluetooth/scan", "POST /api/tv/bluetooth/pair"}
 
 func hdmiKioskWriteAllowed(method, p string) bool {
 	return slices.Contains(hdmiKioskWrites, method+" "+p)
@@ -343,7 +353,11 @@ func (s *Server) hdmiKioskAuth(w http.ResponseWriter, r *http.Request, next http
 	acct := s.hdmiSettings().Account
 	known := false
 	s.store.Read(func(st *store.State) { known = acct != "" && st.User(acct) != nil })
-	if !known {
+	if !known && hdmiKioskOpenPath(r.Method, r.URL.Path) {
+		// The welcome screen and the pairing of a remote, before the TV
+		// mode is set up: no account, nothing of anyone's.
+		acct = ""
+	} else if !known {
 		writeErr(w, &Error{Status: http.StatusForbidden, Msg: "no account is chosen for the TV (Settings, Console screen)"})
 		return
 	}

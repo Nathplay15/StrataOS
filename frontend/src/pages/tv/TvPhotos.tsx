@@ -8,7 +8,7 @@ import { caps } from "../../components/files/MediaPlayer";
 import { gridMove, useTvKeys, type TvKey } from "./keys";
 import { TvMessage } from "./TvMusic";
 
-type Item = { path: string; date: number; mtime: number; size: number; video?: boolean };
+type Item = { path: string; date: number; mtime: number; size: number; video?: boolean; src?: string };
 type Album = { id: string; name: string; count: number; cover?: string; created: string; shared: boolean; from?: string; with?: string[] };
 type Page = { installed: boolean; total: number; items: Item[] };
 
@@ -49,9 +49,9 @@ export function Slideshow({ items, start, onClose, onState }: { items: Item[]; s
       {it.video ? (
         <video key={it.path} ref={video} src={`/api/files/play${q({ path: it.path, ...caps })}`} autoPlay className="max-h-full max-w-full" onEnded={next} onError={next} />
       ) : (
-        <img key={it.path} src={thumb(it.path, "l")} alt="" className="tv-fade max-h-full max-w-full object-contain" />
+        <img key={it.path} src={it.src ?? thumb(it.path, "l")} alt="" className="tv-fade max-h-full max-w-full object-contain" />
       )}
-      <div className="absolute bottom-6 left-8 text-[22px] text-white/70">{dateTime(it.date * 1000)} · {i + 1} / {items.length}</div>
+      <div className="absolute bottom-6 left-8 text-[22px] text-white/70">{it.date ? `${dateTime(it.date * 1000)} · ` : ""}{i + 1} / {items.length}</div>
       {paused && <div className="absolute right-8 top-8 flex items-center gap-2 rounded-full bg-black/60 px-5 py-2 text-[22px] text-white"><Pause size={22} />{tr("Paused")}</div>}
     </div>
   );

@@ -7,6 +7,7 @@ import { tr } from "../lib/i18n";
 import { Badge, Button, Card, ErrorBox, Field, IconButton, Modal, Notice, Select, Switch } from "./ui";
 import { InstallTools, useHdmiInfo } from "./TvSettings";
 import { AppTile, type TvAppsInfo } from "../pages/tv/TvApps";
+import { TvDetectedPanel } from "./TvDetected";
 
 interface ConsoleInfo { enabled: boolean; recovery: boolean; graphical: boolean; installed: boolean; active: boolean }
 
@@ -125,7 +126,7 @@ export function HDMIOutputCard() {
         <Switch checked={on} onChange={setOn} label={tr("Show the media menu on a TV plugged to the HDMI output")}
           hint={tr("While a screen is connected to the HDMI output, the NAS runs a full-screen menu on it (films, series, photos, music), driven with the TV's own remote, a Bluetooth remote, a gamepad, a keyboard or the phone remote.")} />
         {d?.display
-          ? <p className="text-[12.5px] text-muted">{tr("TV detected: {0} ({1})", d.display.connector, d.display.mode)}</p>
+          ? <TvDetectedPanel users={users.data ?? []} />
           : <p className="text-[12.5px] text-muted">{tr("No TV detected")}</p>}
         {d && (!d.browser || !d.xorg) && (
           <InstallTools component="kiosk" text={tr("The HDMI menu runs in its own kiosk browser on a private display: one click installs them (chromium and Xorg). Until then, a TV plugged into the NAS shows the console screen — address, QR code, health — instead of the menu.")} />

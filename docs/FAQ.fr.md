@@ -362,6 +362,10 @@ Seulement pour les services de streaming payants ci-dessus. Activez-le dans Para
 
 Oui, depuis Flathub : Paramètres → Général → **Applications de Flathub**. Installez une fois le composant, puis les applications voulues (ou depuis la TV : **Ajouter des applications**, *Applications de Flathub*). Chaque application et chaque mise à jour est vérifiée avec la clé de signature de Flathub, les applications se mettent à jour d'elles-mêmes chaque jour, et chacune dit ce à quoi elle peut accéder avant l'installation. Les applications au code fermé sont marquées *Propriétaire*. En mode simple, seule la liste de StrataOS peut être installée ; le mode avancé peut chercher dans tout Flathub. Les applications serveur (Jellyfin, Nextcloud…) restent dans le Centre d'applications.
 
+### J'ai branché un téléviseur au NAS : que dois-je régler ?
+
+Presque rien. Le NAS reconnaît le téléviseur, choisit la bonne image et trouve la télécommande (celle du téléviseur par HDMI-CEC, une télécommande infrarouge, USB ou Bluetooth, une manette). Il prévient les administrateurs ; dans Réglages → Général → **Sortie HDMI (TV)**, appuyez sur **Activer le mode TV** et choisissez de qui le téléviseur montre les films, photos et musiques. Une télécommande ou une manette Bluetooth s'appaire depuis le téléviseur lui-même (**Télécommandes et manettes**).
+
 ### Mes enfants peuvent-ils utiliser la TV du NAS seuls ?
 
 Oui : ajoutez des **profils de la famille** (Paramètres → Général → Profils de la famille sur la télé). Un profil enfant ne montre que les films et séries classés pour son âge et les applications que vous avez choisies, n'a pas de boutique d'applications et peut avoir un temps d'écran par jour. Protégez les profils adultes par un code à 4 chiffres pour qu'un enfant ne puisse pas les ouvrir.

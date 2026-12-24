@@ -5904,4 +5904,12 @@ export const serverTexts: [string, string][] = [
   ["Attente du démarrage de Jellyfin…", "Waiting for Jellyfin to start..."],
   ["Attente du démarrage de Plex…", "Waiting for Plex to start..."],
   ["{0} tourne maintenant depuis son paquet ; le conteneur {1} reste arrêté avec ses données", "{0} now runs from its package; the container {1} stays stopped with its data"],
+  ["Téléviseur", "TV"],
+  ["Un téléviseur est branché au NAS ({0}). Ouvrez Réglages, Téléviseur (sortie HDMI) pour activer le mode TV en un clic.", "A TV is plugged into the NAS ({0}). Open Settings, TV (HDMI output) to set up the TV mode in one click."],
+  ["choisissez le compte dont le téléviseur montre les films, photos et musiques", "choose the account whose films, photos and music the TV shows"],
+  ["Mode TV activé pour le compte {0}", "TV mode set up for the account {0}"],
+  ["l'appairage depuis le téléviseur est désactivé (Réglages, Accessoires)", "pairing from the TV is turned off (Settings, Accessories)"],
+  ["ce n'est pas une image que le téléviseur peut montrer", "not a picture the TV can show"],
+  ["résolution invalide", "invalid resolution"],
+  ["Appairage de l'appareil Bluetooth {0} depuis le téléviseur", "Pairing Bluetooth device {0} from the TV"],
 ];
