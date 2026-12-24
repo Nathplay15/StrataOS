@@ -164,6 +164,7 @@
 99x-0210-mail.sh                240  # estimate (not run yet): installs Postfix, Dovecot, rspamd and Redis
 99x-0210-search.sh               60  # estimate (not run yet): reindex of the full-text index, Spotlight through mdsearch
 99x-0210-detection.sh           150  # estimate (not run yet): detection model, face models (~37 MB), sample photos
+99x-0210-cloud-import.sh         30  # estimate (not run yet): two small Takeout imports, Dropbox sign-in refusals
 z1-restore-points.sh            119
 z2-reboot.sh                     40  with:019-encrypted-shares.sh  # encrypted share Coffre of 019
 z3-missing-disks.sh             189

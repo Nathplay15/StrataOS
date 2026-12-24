@@ -217,6 +217,14 @@ Les applications et les conteneurs se mettent à jour séparément de StrataOS. 
 
 Gardez les deux NAS allumés et ouvrez **Migration** ici (dans le menu, dans la liste Premiers pas, et la recherche la retrouve avec « Synology », « QNAP » ou « UGREEN »). **Nouvel import** copie un dossier partagé de l'ancien NAS dans un dossier partagé ici, en SMB, NFS ou rsync, comme une tâche que vous pouvez suivre, annuler et répéter selon un planning. Rien n'est supprimé sur l'ancien NAS sauf si vous le demandez. La même page importe les listes d'utilisateurs et de dossiers partagés exportées en CSV (les mots de passe ne sont pas importés). Le [guide](GUIDE.fr.md) donne le parcours complet, avec où sont passés File Station, Synology Photos, Hyper Backup, Package Center et QuickConnect.
 
+### Comment récupérer mes photos de Google Photos, avec leurs albums ?
+
+Google ne laisse plus les autres applications lire toute une photothèque Google Photos : StrataOS passe donc par **Google Takeout**, l'export de Google. **Migration → Importer depuis un cloud → Google Photos** explique les étapes : exportez Google Photos en .zip sur takeout.google.com, mettez les parties sur le NAS (ou faites-les livrer par Google dans Dropbox et importez-les depuis là), puis lancez l'import. Les dates, les albums, les favoris, les descriptions et les lieux sont gardés ; rien n'est remplacé sur le NAS, les doublons sont ignorés, et un import arrêté reprend là où il s'était arrêté quand vous le relancez. Voir le [guide](GUIDE.fr.md).
+
+### Pourquoi l'import Dropbox me demande-t-il de créer une « application Dropbox » ?
+
+Dropbox ne laisse un autre programme entrer dans un compte qu'au travers d'une application enregistrée chez Dropbox. Créer la vôtre prend environ deux minutes sur dropbox.com/developers (l'assistant d'import liste les clics), ne coûte rien, reste privé et ne fait que lire vos fichiers : aucun mot de passe ne passe par le NAS, vous vous connectez sur dropbox.com et recollez le code qu'il affiche. Vous pouvez retirer l'accès à tout moment dans les réglages de votre compte Dropbox (Applications connectées).
+
 ### Je préfère les fenêtres (ou une page à la fois). Comment changer ?
 
 Menu du compte → **Apparence** → **Changer de style** : **Bureau** (des fenêtres côte à côte, comme Synology DSM) ou **Simple** (une page à la fois). Le choix est gardé pour votre compte, sur tous vos navigateurs ; les téléphones restent en style simple.

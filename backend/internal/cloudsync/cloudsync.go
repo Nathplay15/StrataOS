@@ -76,6 +76,9 @@ var Providers = []Provider{
 	}},
 	{ID: "dropbox", Label: "Dropbox", Backend: "dropbox", Authorize: "dropbox", Fields: []Field{
 		{Key: "token", Label: "Token", Secret: true, Required: true},
+		// The app key of a sign-in made by the migration assistant (PKCE, no
+		// secret): rclone renews the token with it.
+		{Key: "client_id", Label: "App key", Hint: "Empty unless the token came from a Dropbox app of your own"},
 	}},
 	{ID: "webdav", Label: "WebDAV (Nextcloud, ownCloud, another NAS…)", Backend: "webdav", Fields: []Field{
 		{Key: "url", Label: "URL", Required: true, Hint: "Nextcloud: https://cloud.example.com/remote.php/dav/files/<user>"},
@@ -104,8 +107,10 @@ func provider(id string) *Provider {
 var obscured = map[string]bool{"pass": true}
 
 var (
-	bwRe   = regexp.MustCompile(`^[0-9]+(\.[0-9]+)?[KMG]?$`)
-	hostRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9.\-:]{0,252}$`)
+	bwRe = regexp.MustCompile(`^[0-9]+(\.[0-9]+)?[KMG]?$`)
+	// appKeyRe: an OAuth app key (Dropbox: 15 letters and digits).
+	appKeyRe = regexp.MustCompile(`^[A-Za-z0-9]{8,40}$`)
+	hostRe   = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9.\-:]{0,252}$`)
 )
 
 // Validate checks and normalises a task.
@@ -149,6 +154,9 @@ func Validate(t *store.CloudSync) error {
 		if !known[k] {
 			delete(t.Secrets, k)
 		}
+	}
+	if id := t.Params["client_id"]; id != "" && !appKeyRe.MatchString(id) {
+		return fmt.Errorf("invalid App key")
 	}
 	if p.Authorize != "" {
 		var tok map[string]any

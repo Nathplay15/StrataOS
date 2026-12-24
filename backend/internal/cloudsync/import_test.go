@@ -27,7 +27,13 @@ func TestDropboxImportFakeRclone(t *testing.T) {
 	t.Cleanup(func() { Dir = old })
 	dest := filepath.Join(t.TempDir(), "Dropbox")
 	task := store.CloudSync{ID: "imp1", Name: "Dropbox", Provider: "dropbox", Import: true, Direction: "upload", Mirror: true,
-		Secrets: map[string]string{"token": `{"access_token":"x"}`}, LocalPath: "/srv/strata/main/Dropbox", RemotePath: "Photos"}
+		Params:  map[string]string{"client_id": "abcd1234efgh567"},
+		Secrets: map[string]string{"token": `{"access_token":"x","refresh_token":"r","token_type":"bearer"}`}, LocalPath: "/srv/strata/main/Dropbox", RemotePath: "Photos"}
+	bad := task
+	bad.Params = map[string]string{"client_id": "abc 123 = x"}
+	if err := Validate(&bad); err == nil {
+		t.Fatal("bad app key accepted")
+	}
 	if err := Validate(&task); err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +61,9 @@ func TestDropboxImportFakeRclone(t *testing.T) {
 		t.Fatalf("progress: %v", pct)
 	}
 	conf, _ := os.ReadFile(filepath.Join(Dir, "imp1.conf"))
-	if !strings.Contains(string(conf), "type = dropbox") {
+	// The app key of a sign-in of the migration assistant (PKCE): rclone
+	// renews the token with it.
+	if !strings.Contains(string(conf), "type = dropbox") || !strings.Contains(string(conf), "client_id = abcd1234efgh567\n") {
 		t.Fatalf("config: %s", conf)
 	}
 }

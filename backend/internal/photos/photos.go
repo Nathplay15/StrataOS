@@ -230,6 +230,11 @@ func (x *Index) scan(ctx context.Context, roots []string, logf func(string, ...a
 				it.Hash, it.HashFailed = o.Hash, o.HashFailed
 			}
 			it.Date, it.Lat, it.Lon = takenAt(p, ext, fi.ModTime())
+			if !it.HasGPS() {
+				if la, lo, ok := xmpGPS(p); ok {
+					it.Lat, it.Lon = la, lo
+				}
+			}
 			if hashable && needsHash(it, now) {
 				if it.Hash = hashImage(ctx, p); it.Hash == 0 {
 					it.HashFailed = now.Unix()
