@@ -9,6 +9,13 @@ export type AccessMap = Record<string, Perm | undefined>;
 /** The own right of a user ("bob") or a group ("@family") on each shared folder. */
 export const accessFor = (shares: Share[], who: string): AccessMap => Object.fromEntries(shares.map((sh) => [sh.name, who ? sh.permissions[who] : undefined]));
 
+/** The rights of a share with the own right of who set (or removed). */
+function withOwn(perms: Record<string, Perm>, who: string, own?: Perm): Record<string, Perm> {
+  const out = { ...perms };
+  if (own) out[who] = own; else delete out[who];
+  return out;
+}
+
 /** Saves the rights changed in a FolderAccess table, one shared folder at a time. */
 export async function saveFolderAccess(shares: Share[], who: string, access: AccessMap) {
   for (const sh of shares) {
@@ -29,7 +36,7 @@ export function FolderAccess({ shares, who, groups, value, onChange }: { shares:
     <div className="divide-y divide-line rounded-[var(--radius-card)] border border-line" data-folder-access>
       {shares.map((sh) => {
         const own = value[sh.name];
-        const eff = groups && !who.startsWith("@") ? accessOf({ ...sh, permissions: { ...sh.permissions, [who]: own as Perm } }, who, groups) : null;
+        const eff = groups && !who.startsWith("@") ? accessOf({ ...sh, permissions: withOwn(sh.permissions, who, own) }, who, groups) : null;
         return (
           <div key={sh.name} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2 text-[13px]">
             <div className="min-w-[120px] flex-1">
