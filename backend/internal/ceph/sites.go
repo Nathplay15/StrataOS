@@ -275,7 +275,7 @@ func (t CrushTree) SiteOf(name string) string {
 
 // Sites lists the site buckets of the tree with their hosts.
 func (t CrushTree) Sites() []Site {
-	var out []Site
+	out := []Site{}
 	for _, n := range t.Nodes {
 		if n.Type != SiteType {
 			continue

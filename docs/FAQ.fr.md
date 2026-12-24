@@ -77,6 +77,10 @@ Exprès : un disque USB sert aux sauvegardes, et le mettre dans le stockage l'ef
 
 Rien n'est perdu : la création tourne sur le NAS. Reconnectez-vous : l'assistant la suit jusqu'au bout, ou propose **Terminer** si elle a été interrompue avec les disques prêts.
 
+### Ceph peut-il garder mes données dans deux bâtiments ?
+
+Oui, en mode avancé (page Ceph → **Sites**). Des bâtiments reliés par une fibre rapide (quelques millisecondes) peuvent partager un seul cluster Ceph étendu sur 2 ou 3 sites : perdre un bâtiment ne perd rien. Pour des sites éloignés, chacun a son propre cluster et les volumes, disques de VM et dossiers CephFS sont copiés en miroir vers l'autre toutes les quelques minutes ou heures ; la bascule se fait à la main avec **Prendre le relais**. **Mesurer les liaisons** indique ce qui convient. Voir le guide, section 24.
+
 ## Sauvegardes
 
 ### Qu'est-ce que la règle 3-2-1 ?

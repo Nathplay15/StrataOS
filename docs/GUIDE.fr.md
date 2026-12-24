@@ -1133,6 +1133,37 @@ StrataOS monte les volumes Ceph dès que le cluster répond : un NAS démarre do
 
 **Limites** : Ceph a besoin de la majorité du cluster : avec 3 NAS, un seul peut s'arrêter ; si deux s'arrêtent, les données attendent leur retour. Les images cloud et les VM importées ne peuvent pas encore aller sur Ceph (seules les VM installées depuis un ISO). Les instantanés et sauvegardes des volumes Ceph passent par les outils habituels du volume (instantanés Btrfs, tâches de sauvegarde), pas par Ceph. Les réseaux d'un cluster existant ne peuvent pas être changés depuis l'interface.
 
+### Ceph sur plusieurs sites (mode avancé)
+
+Avec **Afficher les fonctions avancées**, la page Ceph a un onglet **Sites** pour garder les données dans plusieurs bâtiments, afin que la perte d'un bâtiment entier (incendie, coupure de courant, inondation) ne perde rien. Il y a deux façons de faire, et l'onglet aide à choisir : **Mesurer les liaisons** envoie un ping à chaque NAS Ceph depuis celui-ci.
+
+- **Liaison rapide (quelques millisecondes, fibre entre les bâtiments) : un seul cluster étendu sur les sites.** Chaque écriture atteint tous les sites avant d'être confirmée : rien n'est perdu quand un bâtiment tombe, et les autres continuent seuls. Au-delà d'environ 10 ms, chaque écriture attendrait le bâtiment éloigné : utilisez plutôt la réplication en miroir.
+- **Liaison lente ou lointaine (une autre ville, une connexion Internet) : un cluster par site et un miroir.** Chaque site a son propre cluster Ceph et envoie ses changements à l'autre à intervalle régulier. Les écritures restent rapides, mais un sinistre perd les changements des dernières minutes, et vous basculez vers l'autre site à la main.
+
+**Étendre le cluster** : **Placer les NAS dans des sites**, puis choisissez :
+
+- **Trois sites** : chaque site garde une copie complète (3 copies, une par site). Chaque site a besoin d'un NAS avec des disques Ceph et d'un moniteur, et aucun site ne doit avoir la moitié des moniteurs. N'importe quel site peut s'arrêter. Trois sites permettent aussi un **pool à code d'effacement** (moins de place que trois copies, deux morceaux de chaque objet par site, pour des volumes et disques de VM) : **3+3** continue de fonctionner sans un site et prend deux fois la place des données ; **4+2** prend 1,5 fois la place mais se met en pause tant qu'un site est arrêté (les données sont à l'abri ; il repart au retour du site).
+- **Deux sites** : le **mode étendu** de Ceph, deux copies par site sur deux NAS différents (4 copies), et un **arbitre** : un petit NAS avec un moniteur et sans disques dans un troisième lieu (un autre bâtiment, un serveur dans le cloud), qui décide quel site continue quand la liaison entre les deux est coupée. Chaque site a besoin de deux NAS avec des disques Ceph et d'un moniteur (deux moniteurs par site sont recommandés). Ceph 18 (Debian 13) ne peut plus désactiver le mode étendu et n'accepte pas les pools à code d'effacement : StrataOS demande de confirmer.
+
+StrataOS ajoute le niveau site à la carte de placement de Ceph (CRUSH), place chaque NAS dans son site, indique aux moniteurs où ils sont et déplace les pools existants sur les sites ; Ceph recopie alors des données, ce qui peut prendre des heures sur un cluster plein (il reste utilisable pendant ce temps). Les pools créés ensuite suivent les sites. L'onglet montre ensuite l'**état de chaque site** : ses NAS, combien de ses disques fonctionnent et combien de ses moniteurs sont dans le quorum.
+
+**Miroir entre deux clusters** (chaque site créé comme un cluster Ceph à part) :
+
+- **Volumes et disques de VM (pools RBD)** : créez un pool du même nom sur les deux sites (neuf et vide sur le second). Sur le premier site, cliquez sur **Miroir** pour le pool et donnez un nom de site (par exemple `bureau`), puis **Jeton pour l'autre site** ; sur le second, **Miroir** pour le même pool avec son propre nom de site et le jeton collé. Les deux sites se copient alors l'un l'autre : les volumes et disques de VM écrits sur un site sont copiés vers l'autre toutes les 15 minutes à 24 heures (StrataOS prend les instantanés de miroir, depuis le NAS où vous l'avez configuré ; **Copier maintenant** copie tout de suite). Les nouveaux volumes et disques de VM du pool sont mis en miroir automatiquement.
+- **Dossiers d'un système de fichiers CephFS** : sur le site qui reçoit, **Recevoir d'un autre site** crée un jeton ; sur le site qui envoie, **Envoyer vers un autre site** avec ce jeton et les dossiers à copier (`/` pour tout). Des instantanés sont pris toutes les quelques heures et copiés. Cela utilise les modules `mirroring` et `snap_schedule` du gestionnaire de Ceph : si le gestionnaire de votre Ceph ne peut pas les charger, l'onglet le dit.
+- Le jeton contient une clé : collez-le seulement sur votre autre NAS, jamais dans un e-mail. Le stockage objet S3 entre sites (RGW multisite) n'est pas proposé : le service S3 de StrataOS garde ses fichiers dans des dossiers partagés, que les sauvegardes couvrent.
+
+**Basculer vers l'autre site et revenir**, pour les pools en miroir :
+
+1. **Bascule prévue** : arrêtez les VM et volumes qui utilisent le pool, cliquez sur **Copier maintenant**, puis **Passer la main** sur le site qui s'arrête et **Prendre le relais** sur l'autre.
+2. **Sinistre** : sur le site restant, cliquez sur **Prendre le relais** et répondez que l'autre site est injoignable. Les changements des dernières minutes qui n'avaient pas été copiés sont perdus. Démarrez les VM et montez les volumes sur ce site.
+3. **Quand le site perdu revient** : sur lui, cliquez sur **Passer la main**, puis **Recopier depuis l'autre site**, et attendez que ses images affichent « replaying ».
+4. **Revenir** : faites une bascule prévue dans l'autre sens.
+
+Avec un cluster étendu, rien à faire : les sites restants continuent seuls, et le site perdu se remet à jour à son retour. Avec un pool à code d'effacement **4+2** et un site arrêté longtemps, un administrateur qui accepte le risque peut laisser le pool continuer avec `ceph osd pool set <pool>-data min_size 4` (et revenir à 5 au retour du site).
+
+La répartition de Ceph sur plusieurs sites n'a pas été essayée sur du vrai matériel réparti sur plusieurs sites : testez la bascule sur votre propre installation avant de compter dessus.
+
 ## 25. Cluster de NAS pour les machines virtuelles
 
 Les NAS d'un cluster (Stockage → Ceph → le cluster de NAS, section 24) peuvent gérer leurs machines virtuelles ensemble, comme Proxmox : chaque NAS affiche toutes les VM et tous les conteneurs, une VM passe d'un NAS à l'autre sans s'arrêter, et les VM en **haute disponibilité** redémarrent sur un autre NAS quand le leur tombe en panne.

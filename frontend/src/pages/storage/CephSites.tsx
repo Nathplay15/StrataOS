@@ -106,7 +106,7 @@ function SitesWizard({ d, onClose }: { d: SitesData; onClose: () => void }) {
           ))}
         </div>
         <div className="space-y-2">
-          {d.hosts.map((h) => (
+          {d.hosts.filter((h) => h.osds > 0 || h.mon).map((h) => (
             <div key={h.name} className="flex flex-wrap items-center gap-3 rounded-xl border border-line px-3 py-2">
               <span className="flex-1"><b>{h.name}</b> <span className="text-muted text-[12px]">{[h.osds ? tr("{0} disks", h.osds) : tr("no disks"), h.mon ? tr("monitor") : ""].filter(Boolean).join(" · ")}</span></span>
               <Select className="w-56" value={place[h.name] ?? ""} onChange={(e) => setPlace({ ...place, [h.name]: e.target.value })}>

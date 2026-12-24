@@ -77,6 +77,10 @@ On purpose: a USB disk is meant for backups, and putting it in the storage would
 
 Nothing is lost: the creation runs on the NAS. Sign in again: the wizard follows it until the end, or offers **Finish** if it was interrupted with the disks ready.
 
+### Can Ceph keep my data in two buildings?
+
+Yes, in advanced mode (Ceph page → **Sites**). Buildings linked by fast fibre (a few milliseconds) can share one Ceph cluster stretched over 2 or 3 sites: losing a building loses nothing. For distant sites, each one gets its own cluster and the volumes, VM disks and CephFS folders are mirrored to the other every few minutes to hours; you switch over by hand with **Take over**. **Measure the links** tells you which one fits. See the guide, section 24.
+
 ## Backups
 
 ### What is the 3-2-1 rule?
