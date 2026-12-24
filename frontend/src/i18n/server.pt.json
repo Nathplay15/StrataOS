@@ -6053,6 +6053,7 @@
  "Hiérarchisation vers le cloud": "Camadas na nuvem",
  "{0} fichier(s) n'ont pas pu revenir du cloud (premier : {1}). Vérifiez le stockage cloud dans Hiérarchisation vers le cloud.": "{0} ficheiro(s) não puderam voltar da nuvem (primeiro: {1}). Verifique o armazenamento em Camadas na nuvem.",
  "{0} fichier(s) ont été modifiés pendant l'arrêt du service de hiérarchisation : les deux versions sont gardées (premier : {1}).": "{0} ficheiro(s) foram alterados enquanto o serviço de camadas na nuvem estava parado: as duas versões foram mantidas (primeiro: {1}).",
+ "Le service de hiérarchisation vers le cloud s'était arrêté : il a été relancé. Tant qu'il est arrêté, les fichiers gardés dans le cloud ne s'ouvrent pas correctement (ils paraissent vides).": "O serviço de camadas na nuvem tinha parado: foi reiniciado. Enquanto está parado, os ficheiros guardados na nuvem não abrem corretamente (parecem vazios).",
  "le stockage cloud est injoignable : vérifiez l'adresse et le réseau": "não é possível aceder ao armazenamento na nuvem: verifique o endereço e a rede",
  "le stockage cloud a refusé les clés : vérifiez la clé d'accès, la clé secrète et leurs droits sur le bucket": "o armazenamento na nuvem recusou as chaves: verifique a chave de acesso, a chave secreta e os seus direitos sobre o bucket",
  "ce bucket n'existe pas : créez-le d'abord dans le stockage cloud": "este bucket não existe: crie-o primeiro no armazenamento na nuvem",

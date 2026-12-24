@@ -6053,6 +6053,7 @@
  "Hiérarchisation vers le cloud": "Niveles en la nube",
  "{0} fichier(s) n'ont pas pu revenir du cloud (premier : {1}). Vérifiez le stockage cloud dans Hiérarchisation vers le cloud.": "{0} archivo(s) no pudieron volver de la nube (primero: {1}). Compruebe el almacenamiento en Niveles en la nube.",
  "{0} fichier(s) ont été modifiés pendant l'arrêt du service de hiérarchisation : les deux versions sont gardées (premier : {1}).": "{0} archivo(s) se modificaron mientras el servicio de niveles en la nube estaba detenido: se conservaron las dos versiones (primero: {1}).",
+ "Le service de hiérarchisation vers le cloud s'était arrêté : il a été relancé. Tant qu'il est arrêté, les fichiers gardés dans le cloud ne s'ouvrent pas correctement (ils paraissent vides).": "El servicio de niveles en la nube se había detenido: se ha vuelto a iniciar. Mientras está detenido, los archivos guardados en la nube no se abren correctamente (aparecen vacíos).",
  "le stockage cloud est injoignable : vérifiez l'adresse et le réseau": "no se puede acceder al almacenamiento en la nube: compruebe la dirección y la red",
  "le stockage cloud a refusé les clés : vérifiez la clé d'accès, la clé secrète et leurs droits sur le bucket": "el almacenamiento en la nube rechazó las claves: compruebe la clave de acceso, la clave secreta y sus permisos sobre el bucket",
  "ce bucket n'existe pas : créez-le d'abord dans le stockage cloud": "este bucket no existe: créelo primero en el almacenamiento en la nube",

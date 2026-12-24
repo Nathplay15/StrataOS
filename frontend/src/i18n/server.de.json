@@ -6053,6 +6053,7 @@
  "Hiérarchisation vers le cloud": "Cloud-Tiering",
  "{0} fichier(s) n'ont pas pu revenir du cloud (premier : {1}). Vérifiez le stockage cloud dans Hiérarchisation vers le cloud.": "{0} Datei(en) konnten nicht aus der Cloud zurückkommen (erste: {1}). Prüfen Sie den Cloud-Speicher unter Cloud-Tiering.",
  "{0} fichier(s) ont été modifiés pendant l'arrêt du service de hiérarchisation : les deux versions sont gardées (premier : {1}).": "{0} Datei(en) wurden geändert, während der Cloud-Tiering-Dienst gestoppt war: Beide Versionen wurden behalten (erste: {1}).",
+ "Le service de hiérarchisation vers le cloud s'était arrêté : il a été relancé. Tant qu'il est arrêté, les fichiers gardés dans le cloud ne s'ouvrent pas correctement (ils paraissent vides).": "Der Cloud-Tiering-Dienst war angehalten: Er wurde neu gestartet. Solange er angehalten ist, öffnen sich die in der Cloud gehaltenen Dateien nicht richtig (sie erscheinen leer).",
  "le stockage cloud est injoignable : vérifiez l'adresse et le réseau": "der Cloud-Speicher ist nicht erreichbar: prüfen Sie Adresse und Netzwerk",
  "le stockage cloud a refusé les clés : vérifiez la clé d'accès, la clé secrète et leurs droits sur le bucket": "der Cloud-Speicher hat die Schlüssel abgelehnt: prüfen Sie Zugriffsschlüssel, geheimen Schlüssel und deren Rechte auf den Bucket",
  "ce bucket n'existe pas : créez-le d'abord dans le stockage cloud": "dieser Bucket existiert nicht: legen Sie ihn zuerst im Cloud-Speicher an",

@@ -6158,6 +6158,7 @@ export const serverTexts: [string, string][] = [
   ["Hiérarchisation vers le cloud", "Cloud tiering"],
   ["{0} fichier(s) n'ont pas pu revenir du cloud (premier : {1}). Vérifiez le stockage cloud dans Hiérarchisation vers le cloud.", "{0} file(s) could not come back from the cloud (first: {1}). Check the cloud storage in Cloud tiering."],
   ["{0} fichier(s) ont été modifiés pendant l'arrêt du service de hiérarchisation : les deux versions sont gardées (premier : {1}).", "{0} file(s) were changed while the cloud tiering service was stopped: both versions were kept (first: {1})."],
+  ["Le service de hiérarchisation vers le cloud s'était arrêté : il a été relancé. Tant qu'il est arrêté, les fichiers gardés dans le cloud ne s'ouvrent pas correctement (ils paraissent vides).", "The cloud tiering service had stopped: it was started again. While it is stopped, the files kept in the cloud do not open correctly (they read as empty)."],
   ["le stockage cloud est injoignable : vérifiez l'adresse et le réseau", "the cloud storage cannot be reached: check the address and the network"],
   ["le stockage cloud a refusé les clés : vérifiez la clé d'accès, la clé secrète et leurs droits sur le bucket", "the cloud storage refused the keys: check the access key, the secret key and their rights on the bucket"],
   ["ce bucket n'existe pas : créez-le d'abord dans le stockage cloud", "this bucket does not exist: create it in the cloud storage first"],

@@ -6053,6 +6053,7 @@
  "Hiérarchisation vers le cloud": "Cloud-tiering",
  "{0} fichier(s) n'ont pas pu revenir du cloud (premier : {1}). Vérifiez le stockage cloud dans Hiérarchisation vers le cloud.": "{0} bestand(en) konden niet terugkomen uit de cloud (eerste: {1}). Controleer de cloudopslag bij Cloud-tiering.",
  "{0} fichier(s) ont été modifiés pendant l'arrêt du service de hiérarchisation : les deux versions sont gardées (premier : {1}).": "{0} bestand(en) zijn gewijzigd terwijl de cloud-tieringdienst stilstond: beide versies zijn bewaard (eerste: {1}).",
+ "Le service de hiérarchisation vers le cloud s'était arrêté : il a été relancé. Tant qu'il est arrêté, les fichiers gardés dans le cloud ne s'ouvrent pas correctement (ils paraissent vides).": "De cloud-tieringdienst was gestopt: hij is opnieuw gestart. Zolang hij gestopt is, openen de bestanden in de cloud niet goed (ze lijken leeg).",
  "le stockage cloud est injoignable : vérifiez l'adresse et le réseau": "de cloudopslag is onbereikbaar: controleer het adres en het netwerk",
  "le stockage cloud a refusé les clés : vérifiez la clé d'accès, la clé secrète et leurs droits sur le bucket": "de cloudopslag weigerde de sleutels: controleer de toegangssleutel, de geheime sleutel en hun rechten op de bucket",
  "ce bucket n'existe pas : créez-le d'abord dans le stockage cloud": "deze bucket bestaat niet: maak hem eerst aan in de cloudopslag",

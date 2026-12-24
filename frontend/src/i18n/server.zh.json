@@ -6053,6 +6053,7 @@
  "Hiérarchisation vers le cloud": "云分层",
  "{0} fichier(s) n'ont pas pu revenir du cloud (premier : {1}). Vérifiez le stockage cloud dans Hiérarchisation vers le cloud.": "{0} 个文件无法从云端取回（第一个：{1}）。请在“云分层”中检查云存储。",
  "{0} fichier(s) ont été modifiés pendant l'arrêt du service de hiérarchisation : les deux versions sont gardées (premier : {1}).": "有 {0} 个文件在云分层服务停止期间被修改：两个版本都已保留（第一个：{1}）。",
+ "Le service de hiérarchisation vers le cloud s'était arrêté : il a été relancé. Tant qu'il est arrêté, les fichiers gardés dans le cloud ne s'ouvrent pas correctement (ils paraissent vides).": "云分层服务曾停止：已重新启动。服务停止期间，保存在云端的文件无法正常打开（显示为空）。",
  "le stockage cloud est injoignable : vérifiez l'adresse et le réseau": "无法连接云存储：请检查地址和网络",
  "le stockage cloud a refusé les clés : vérifiez la clé d'accès, la clé secrète et leurs droits sur le bucket": "云存储拒绝了密钥：请检查访问密钥、私密密钥及其对存储桶的权限",
  "ce bucket n'existe pas : créez-le d'abord dans le stockage cloud": "此存储桶不存在：请先在云存储中创建",

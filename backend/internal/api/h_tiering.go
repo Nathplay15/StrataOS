@@ -45,6 +45,19 @@ var tieringService = func() error {
 	return err
 }
 
+// tieringRevive starts the service when it is not running (not while it
+// starts or reloads); it answers whether it had to.
+var tieringRevive = func() bool {
+	out, _ := sys.RunOpts(context.Background(), sys.Opts{AllowCodes: []int{-2}}, "systemctl", "is-active", tiering.Unit)
+	switch strings.TrimSpace(out) {
+	case "active", "activating", "reloading", "deactivating":
+		return false
+	}
+	_, _ = sys.Run("systemctl", "reset-failed", tiering.Unit)
+	_, _ = sys.Run("systemctl", "start", tiering.Unit)
+	return true
+}
+
 // tieringProbe checks that a folder can hold placeholders (extended
 // attributes of the system class, not a FUSE mount) and answers whether
 // the volume records when files are opened.
@@ -597,10 +610,11 @@ func tieringPlainError(err error) error {
 // back, programs refused and conflicts.
 func (s *Server) tieringLoop() {
 	var last int64 = -1
+	told := false
 	for {
 		time.Sleep(2 * time.Minute)
-		var configured bool
-		s.store.Read(func(st *store.State) { configured = st.Tiering.Key != "" })
+		var configured, rules bool
+		s.store.Read(func(st *store.State) { configured, rules = st.Tiering.Key != "", len(st.Tiering.Rules) > 0 })
 		if !configured {
 			continue
 		}
@@ -608,8 +622,17 @@ func (s *Server) tieringLoop() {
 		ev, err := tieringClient().Events(ctx, max(last, 0))
 		cancel()
 		if err != nil {
+			// While the service is stopped the placeholders read as zeros:
+			// it is started again (systemd gave up, or someone stopped it)
+			// and the administrators are told once.
+			if rules && tieringRevive() && !told {
+				told = true
+				slog.Warn("tiering: the service was stopped, started again")
+				s.notifyKey("warning", "Cloud tiering", "The cloud tiering service had stopped: it was started again. While it is stopped, the files kept in the cloud do not open correctly (they read as empty).")
+			}
 			continue
 		}
+		told = false
 		if last < 0 {
 			// Start: only what happens from now on.
 			last = 0
