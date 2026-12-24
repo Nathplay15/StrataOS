@@ -331,6 +331,7 @@ func ParseVolumeList(data []byte) (map[int][]string, error) {
 // as far as it can, so a retry only has the failed part left.
 func Purge() error {
 	var errs []error
+	purgeMirrorDaemons()
 	if err := systemctl("disable", "--now", "ceph.target", "ceph-mon.target", "ceph-mgr.target", "ceph-mds.target", "ceph-osd.target", "ceph-crash.service"); err != nil {
 		errs = append(errs, err)
 	}

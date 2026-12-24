@@ -6,6 +6,8 @@
 # an external connection with a restricted key, adding and safely removing a disk,
 # maintenance, one NAS stopped (degraded but available) then back (recovery), and the
 # removal of everything. About 15 minutes (with the Debian image cached); needs about 4 GB of free RAM.
+# SITES=1 also places the three NAS in three sites (CRUSH datacenter level, site rule,
+# an erasure-coded pool 2+1 across the sites, RBD mirroring turned on and off).
 # Usage: make deb && ./vm/ceph-test.sh   (recreates the three VMs; KEEP=1 keeps them)
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -128,6 +130,36 @@ check "a Ceph disk cannot be wiped" "$(api 2 POST /api/storage/disks/wipe -d "{\
 check "keys root only" "$(N 2 ssh 'stat -c "%a %U" /etc/ceph/ceph.client.admin.keyring /var/lib/ceph/bootstrap-osd/ceph.keyring')" "600 root"
 check "no key in the job logs" "$(api 1 GET /api/jobs | py 'import re; print([j["id"] for j in d if re.search(r"AQ[A-Za-z0-9+/]{36}", json.dumps(j))] or "none")')" "none"
 for i in 1 2 3; do N "$i" ssh 'free -m | sed -n 2p; ps -eo rss,comm --sort=-rss | head -6 | tr "\n" " "' | sed "s/^/  ceph$i: /"; done
+
+if [ "${SITES:-0}" = 1 ]; then
+section "Ceph across sites"
+check "not spread over sites yet" "$(api 1 GET /api/ceph/sites | py 'print(repr(d["mode"]), len(d["hosts"]), d["layout"]["sites"])')" "'' 3 []"
+check "links measured" "$(api 1 GET /api/ceph/sites/links | py 'print(len(d["links"]), all(l["ok"] for l in d["links"]), d["recommend"])')" "2 True stretch"
+check "two sites need two NAS each and a tiebreaker" "$(api 1 POST /api/ceph/sites -d '{"sites":[{"name":"east","hosts":["ceph1"]},{"name":"west","hosts":["ceph2","ceph3"]}]}')" "tiebreaker"
+check "a NAS left out refused" "$(api 1 POST /api/ceph/sites -d '{"sites":[{"name":"a","hosts":["ceph1"]},{"name":"b","hosts":["ceph2"]},{"name":"c","hosts":[]}]}')" "in no site"
+check "three sites placed" "$(job 1 "$(api 1 POST /api/ceph/sites -d '{"sites":[{"name":"site-a","hosts":["ceph1"]},{"name":"site-b","hosts":["ceph2"]},{"name":"site-c","hosts":["ceph3"]}]}')" 300)" "success"
+check "mode and layout" "$(api 2 GET /api/ceph/sites | py 'print(d["mode"], [(s["name"], s["hosts"]) for s in d["layout"]["sites"]])')" "sites [('site-a', ['ceph1']), ('site-b', ['ceph2']), ('site-c', ['ceph3'])]"
+check "CRUSH tree with sites" "$(N 1 ssh 'sudo ceph osd tree -f json' | py 'print(sorted(n["name"] for n in d["nodes"] if n["type"]=="datacenter"))')" "['site-a', 'site-b', 'site-c']"
+check "pools on the site rule" "$(N 1 ssh 'sudo ceph osd pool get rbd crush_rule; sudo ceph config get mon osd_pool_default_crush_rule')" "crush_rule: strata-sites"
+check "monitors located" "$(N 1 ssh 'sudo ceph mon dump -f json' | py 'print(sorted(m.get("crush_location","") for m in d["mons"]))')" "datacenter=site-a"
+check "healthy after the move" "$(wait_healthy 1 600)" "ok"
+check "state of each site" "$(api 1 GET /api/ceph/sites | py 'print(sorted((s["name"], s["state"], s["osdsUp"], s["monsInQuorum"]) for s in d["health"]))')" "[('site-a', 'ok', 1, 1), ('site-b', 'ok', 1, 1), ('site-c', 'ok', 1, 1)]"
+check "3+3 needs two NAS per site" "$(api 1 POST /api/ceph/sites/ec-pools -d '{"name":"ec33","k":3,"m":3}')" "needs 2 NAS"
+check "erasure-coded pool 2+1 across the sites" "$(job 1 "$(api 1 POST /api/ceph/sites/ec-pools -d '{"name":"ecvm","k":2,"m":1}')" 300)" "success"
+check "images of the pool go to the coded pool" "$(N 1 ssh 'sudo rbd config pool get ecvm rbd_default_data_pool; sudo ceph osd pool get ecvm-data crush_rule')" "ecvm-data"
+check "an image in the coded pool" "$(N 1 ssh 'sudo rbd create ecvm/t1 --size 64M && sudo rbd info ecvm/t1 --format json' | py 'print(d.get("data_pool"))')" "ecvm-data"
+check "the coded pool cannot hold stretch mode" "$(api 1 POST /api/ceph/sites -d '{"sites":[{"name":"site-a","hosts":["ceph1","ceph2"]},{"name":"site-b","hosts":["ceph3"]}],"tiebreaker":"ceph3","confirm":true}')" "error"
+check "RBD mirroring turned on" "$(job 1 "$(api 1 POST /api/ceph/mirror/rbd/rbd -d '{"site":"lab","every":15}')" 600)" "success"
+check "mirror daemon running" "$(N 1 ssh 'systemctl is-active ceph-rbd-mirror@rbd-mirror.ceph1.service')" "active"
+TOKEN=$(api 1 POST /api/ceph/mirror/rbd/rbd/token -d '{}' | py 'print(d.get("token",""))')
+check "token for the other site" "$(echo "$TOKEN" | base64 -d 2>/dev/null | py 'print(sorted(d))')" "['client_id', 'fsid', 'key', 'mon_host']"
+check "own token refused" "$(api 1 POST /api/ceph/mirror/rbd/rbd -d "{\"site\":\"lab\",\"token\":\"$TOKEN\"}")" "comes from this cluster"
+check "no token in the jobs or the history" "$(api 1 GET /api/jobs | grep -c "${TOKEN:0:40}" || true)" "0"
+check "mirroring state" "$(api 1 GET /api/ceph/sites | py 'm=[x for x in d["rbdMirrors"] if x["pool"]=="rbd"][0]; print(m["mode"], m["siteName"], m["here"], m["every"])')" "image lab True 15"
+check "copy now" "$(job 1 "$(api 1 POST /api/ceph/mirror/rbd/rbd/snapshot -d '{}')" 300)" "success"
+check "mirroring stopped" "$(job 1 "$(api 1 DELETE /api/ceph/mirror/rbd/rbd)" 300) $(N 1 ssh 'systemctl is-active ceph-rbd-mirror@rbd-mirror.ceph1.service')" "success"
+N 1 ssh 'sudo rbd rm ecvm/t1 >/dev/null 2>&1; true' >/dev/null
+fi
 
 section "CephFS and RBD volumes"
 check "CephFS volume" "$(job 1 "$(api 1 POST /api/ceph/volumes -d '{"name":"cephfs1","source":"local","kind":"cephfs","fs":"cephfs","path":"/nas"}')")" "success"

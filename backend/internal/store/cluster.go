@@ -75,6 +75,9 @@ type Ceph struct {
 	External []CephExternal `json:"external,omitempty"`
 	Volumes  []CephVolume   `json:"volumes,omitempty"`
 	VMPools  []CephVMPool   `json:"vmPools,omitempty"`
+	// RBDMirrors: RBD pools mirrored to another site from this NAS (it runs
+	// the rbd-mirror daemon and takes the mirror snapshots).
+	RBDMirrors []CephRBDMirror `json:"rbdMirrors,omitempty"`
 	// LastHealth: last health status seen (alerts on change).
 	LastHealth string `json:"lastHealth,omitempty"`
 }
@@ -124,6 +127,16 @@ type CephVolume struct {
 	Image    string `json:"image,omitempty"`
 	// Created: StrataOS created the RBD image (deleted with the volume on request).
 	Created bool `json:"created,omitempty"`
+}
+
+// CephRBDMirror is an RBD pool mirrored to (and from) another site: every
+// Every minutes this NAS takes a mirror snapshot of the images whose
+// primary copy is here, and turns mirroring on for new images.
+type CephRBDMirror struct {
+	Pool      string    `json:"pool"`
+	Every     int       `json:"every"` // minutes
+	Last      time.Time `json:"last,omitzero"`
+	LastError string    `json:"lastError,omitempty"`
 }
 
 // CephVMPool is a libvirt RBD storage pool that holds VM disks.

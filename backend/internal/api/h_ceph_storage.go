@@ -647,6 +647,9 @@ func (s *Server) cephLoop() {
 		if local && tick%2 == 0 {
 			fails = s.cephHealthCheck(fails)
 		}
+		if local && tick%2 == 1 {
+			go s.cephMirrorTick()
+		}
 		time.Sleep(30 * time.Second)
 	}
 }

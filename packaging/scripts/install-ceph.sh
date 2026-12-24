@@ -6,6 +6,8 @@ set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get install -y --no-install-recommends ceph-mon ceph-mgr ceph-osd ceph-mds ceph-volume ceph-common lvm2 gdisk
+# Mirroring to another site (Ceph page → Sites): the daemons stay off until it is set up.
+apt-get install -y --no-install-recommends rbd-mirror cephfs-mirror
 # Python modules of the manager's always-on modules (recommended only: without
 # them the manager reports "mgr modules have failed dependencies").
 apt-get install -y --no-install-recommends python3-cherrypy3 python3-dateutil python3-natsort python3-openssl python3-packaging \
