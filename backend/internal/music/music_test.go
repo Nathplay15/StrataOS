@@ -248,3 +248,24 @@ func TestLists(t *testing.T) {
 		t.Fatalf("reload %v", err)
 	}
 }
+
+func TestGenresAndFolders(t *testing.T) {
+	tracks := []Track{
+		{ID: "1", Path: "/m/a/1.mp3", Album: "A", Genre: "Rock"},
+		{ID: "2", Path: "/m/a/2.mp3", Album: "A", Genre: " rock ", Pic: true},
+		{ID: "3", Path: "/m/b/3.mp3", Album: "B", Genre: "Électro"},
+		{ID: "4", Path: "/m/b/4.mp3", Album: "C", Genre: "Rock"},
+		{ID: "5", Path: "/m/c/5.mp3"},
+	}
+	g := Genres(tracks)
+	if len(g) != 2 || g[0].Name != "Électro" || g[1].Name != "Rock" || g[1].Tracks != 3 || g[1].Albums != 2 || g[1].Cover != "2" {
+		t.Fatalf("genres %+v", g)
+	}
+	f := Folders(tracks)
+	if len(f) != 3 || f[0].Path != "/m/a" || f[0].Tracks != 2 || f[0].Cover != "2" || f[2].Path != "/m/c" {
+		t.Fatalf("folders %+v", f)
+	}
+	if GenreKey(" Rock  ") != GenreKey("rock") {
+		t.Fatal("genre key")
+	}
+}

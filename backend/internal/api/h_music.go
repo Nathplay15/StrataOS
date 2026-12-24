@@ -333,7 +333,8 @@ func (s *Server) musicRoutes() {
 		var folders []string
 		s.store.Read(func(st *store.State) { folders, _ = musicFolders(st) })
 		out := map[string]any{
-			"albums": albums, "artists": artists, "count": len(tracks), "scanning": running,
+			"albums": albums, "artists": artists, "genres": music.Genres(tracks), "dirs": music.Folders(tracks),
+			"count": len(tracks), "scanning": running,
 			"folders": nonNil(folders), "tags": mediaplay.Installed(), "speakers": owntoneInstalled() && s.musicAllowed(r),
 		}
 		if !updated.IsZero() {
@@ -353,7 +354,9 @@ func (s *Server) musicRoutes() {
 		}
 		q := r.URL.Query()
 		album, artist, search, fav := q.Get("album"), q.Get("artist"), strings.TrimSpace(q.Get("q")), q.Get("favorites") == "1"
-		if len(search) > 200 {
+		_, byGenre := q["genre"]
+		genre, dir := music.GenreKey(q.Get("genre")), q.Get("dir")
+		if len(search) > 200 || len(genre) > 200 || len(dir) > 4096 {
 			return nil, badRequest("search too long")
 		}
 		favs := favSet(l, w.User)
@@ -364,6 +367,14 @@ func (s *Server) musicRoutes() {
 		case album != "" || artist != "":
 			for _, t := range x.List(allow) {
 				if (album != "" && t.AlbumID() == album) || (artist != "" && t.ArtistID() == artist) {
+					tracks = append(tracks, t)
+				}
+			}
+			music.SortAlbumOrder(tracks)
+		case byGenre || dir != "":
+			// A genre ("" = the songs without one) or a folder (its own songs).
+			for _, t := range x.List(allow) {
+				if (byGenre && music.GenreKey(t.Genre) == genre) || (dir != "" && filepath.Dir(t.Path) == dir) {
 					tracks = append(tracks, t)
 				}
 			}

@@ -2,6 +2,7 @@ package music
 
 import (
 	"cmp"
+	"path/filepath"
 	"slices"
 	"strings"
 	"unicode"
@@ -115,4 +116,78 @@ func Match(t Track, query string) bool {
 		}
 	}
 	return true
+}
+
+// Genre is a genre tag with the number of its songs and albums.
+type Genre struct {
+	Name   string `json:"name"`
+	Tracks int    `json:"tracks"`
+	Albums int    `json:"albums"`
+	Cover  string `json:"cover"`
+}
+
+// GenreKey is how songs are grouped by genre: case and spaces ignored.
+func GenreKey(s string) string { return fold(s) }
+
+// Genres makes the genres of the songs given (songs without a genre are
+// left out), sorted by name.
+func Genres(tracks []Track) []Genre {
+	byKey := map[string]*Genre{}
+	albums := map[string]map[string]bool{}
+	for _, t := range tracks {
+		k := GenreKey(t.Genre)
+		if k == "" {
+			continue
+		}
+		g := byKey[k]
+		if g == nil {
+			g = &Genre{Name: strings.TrimSpace(t.Genre), Cover: t.ID}
+			byKey[k] = g
+			albums[k] = map[string]bool{}
+		}
+		g.Tracks++
+		albums[k][t.AlbumID()] = true
+		if t.Pic {
+			g.Cover = t.ID
+		}
+	}
+	out := make([]Genre, 0, len(byKey))
+	for k, g := range byKey {
+		g.Albums = len(albums[k])
+		out = append(out, *g)
+	}
+	slices.SortFunc(out, func(a, b Genre) int {
+		return cmp.Or(cmp.Compare(Fold(a.Name), Fold(b.Name)), cmp.Compare(a.Name, b.Name))
+	})
+	return out
+}
+
+// Folder is a folder that holds songs directly, with their number.
+type Folder struct {
+	Path   string `json:"path"`
+	Tracks int    `json:"tracks"`
+	Cover  string `json:"cover"`
+}
+
+// Folders lists the folders holding the songs given, sorted by path.
+func Folders(tracks []Track) []Folder {
+	byDir := map[string]*Folder{}
+	for _, t := range tracks {
+		d := filepath.Dir(t.Path)
+		f := byDir[d]
+		if f == nil {
+			f = &Folder{Path: d, Cover: t.ID}
+			byDir[d] = f
+		}
+		f.Tracks++
+		if t.Pic {
+			f.Cover = t.ID
+		}
+	}
+	out := make([]Folder, 0, len(byDir))
+	for _, f := range byDir {
+		out = append(out, *f)
+	}
+	slices.SortFunc(out, func(a, b Folder) int { return cmp.Compare(Fold(a.Path), Fold(b.Path)) })
+	return out
 }
