@@ -7,7 +7,7 @@ vi.mock("./i18n", () => ({
   tr: (s: string, ...a: unknown[]) => s.replace(/\{(\d+)\}/g, (_m, i: string) => String(a[Number(i)])),
 }));
 
-const { labelState, labelsOf, lockText, lockTime } = await import("./filelock");
+const { labelState, labelsOf, lockText, lockTime, syncLock, syncLocks } = await import("./filelock");
 
 const lock = (p: Partial<FileLock>): FileLock => ({ path: "/srv/strata/v/Docs/a.odt", owner: "alice", name: "Alice", since: "2026-12-24T10:02:00", expires: "2026-12-24T18:02:00", source: "web", mine: false, ...p });
 
@@ -35,5 +35,20 @@ describe("labels", () => {
     expect(labelState("a", [{ labels: ["a"] }, { labels: ["a", "b"] }])).toBe("all");
     expect(labelState("b", [{ labels: ["a"] }, { labels: ["a", "b"] }])).toBe("some");
     expect(labelState("b", [{}, { labels: [] }])).toBe("none");
+  });
+});
+
+describe("locks of a followed folder (desktop app)", () => {
+  const base = { owner: "bob", name: "Bob", since: "2026-12-24T10:02:00", expires: "2026-12-24T18:02:00", deep: false, mine: false };
+  it("gives the NAS path", () => {
+    expect(syncLock("/srv/strata/v/Docs", { ...base, path: "Plans/a.dwg" }).path).toBe("/srv/strata/v/Docs/Plans/a.dwg");
+    expect(syncLock("/srv/strata/v/Docs/", { ...base, path: "" }).path).toBe("/srv/strata/v/Docs");
+    expect(syncLock("/srv/strata/v/Docs", { ...base, path: "x", source: "webdav" }).source).toBe("webdav");
+    expect(syncLock("/srv/strata/v/Docs", { ...base, path: "x" }).source).toBe("web");
+  });
+  it("lists the others' locks first", () => {
+    const got = syncLocks("/v/D", [{ ...base, path: "b", mine: true }, { ...base, path: "c" }, { ...base, path: "a" }]);
+    expect(got.map((l) => l.path)).toEqual(["/v/D/a", "/v/D/c", "/v/D/b"]);
+    expect(syncLocks("/v/D", undefined)).toEqual([]);
   });
 });

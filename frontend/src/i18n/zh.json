@@ -92,6 +92,7 @@
  "Backups start in this window only (computer time), for example at night. “Back up now” still works at any time.": "备份仅在此时段内开始（以电脑时间为准），例如夜间。“立即备份”仍可随时使用。",
  "Bring every backed-up folder back to {0}, where it was. Nothing is overwritten: a file still there gets the restored copy next to it.": "将每个已备份的文件夹恢复到 {0} 的原位置。不会覆盖任何内容：仍存在的文件旁边会放置恢复的副本。",
  "Bring every folder of this backup to {0}.": "将此备份的每个文件夹恢复到 {0}。",
+ "By label": "按标签",
  "Ceph cannot turn the two-site mode off again (Ceph 18 of Debian 13). Every pool then keeps 4 copies, and erasure-coded pools are not possible.": "Ceph 无法再关闭双站点模式（Debian 13 的 Ceph 18）。之后每个存储池保留 4 份副本，且无法使用纠删码存储池。",
  "Ceph then moves data so that every site holds its copies: this can take hours on a full cluster, and the cluster stays usable meanwhile. Pools created later follow the sites.": "随后 Ceph 会移动数据，使每个站点都有自己的副本：集群数据较多时可能需要数小时，期间集群仍可使用。之后创建的存储池会自动按站点分布。",
  "Best quality": "最佳质量",

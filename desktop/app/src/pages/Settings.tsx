@@ -15,7 +15,7 @@ import { useApp } from "../lib/state";
 import { useNav } from "../lib/nav";
 import { languages, t, tk, type Lang } from "../lib/i18n";
 import { chosenLang, pref, setChosenLang, setPref, setTheme, theme, type Theme } from "../lib/prefs";
-import { assistantShortcut, setAssistantShortcut } from "../lib/shell";
+import { assistantShortcut, fileMenuLabels, setAssistantShortcut } from "../lib/shell";
 import { setReduceTransparency, setUIStyle, useUIStyle, type UIStyle } from "@nas/lib/uistyle";
 import { PageHeader, Section } from "../components/kit";
 import type { Account } from "../lib/types";
@@ -96,14 +96,14 @@ function AppSettings() {
         {integ.data?.supported && (
           <Switch checked={integ.data.enabled} onChange={async (v) => {
             try {
-              await invoke("integration_set", { on: v, labels: { share: t("Copy a StrataOS share link"), open: t("Open on the NAS"), keep: t("Keep on this device"), free: t("Free up space") } });
+              await invoke("integration_set", { on: v, labels: fileMenuLabels() });
               void integ.refetch();
             } catch (e) {
               toast(String(e), "error");
             }
           }} label={t("File manager menu")} hint={integ.data.how === "explorer"
-            ? t("\"Copy a StrataOS share link\" and \"Open on the NAS\" on files of synchronized folders (Windows 11: under \"Show more options\").")
-            : t("\"Copy a StrataOS share link\" and \"Open on the NAS\" in GNOME Files (Scripts menu) and Dolphin, for files of synchronized folders.")} />
+            ? t("\"Copy a StrataOS share link\", \"Open on the NAS\" and \"Lock or unlock on the NAS\" on files of synchronized folders (Windows 11: under \"Show more options\").")
+            : t("\"Copy a StrataOS share link\", \"Open on the NAS\" and \"Lock or unlock on the NAS\" in GNOME Files (Scripts menu) and Dolphin, for files of synchronized folders.")} />
         )}
       </div>
     </Card>

@@ -1,5 +1,6 @@
-// Finder Sync extension: "Copy a share link" and "Open on the NAS" in the
-// menu of files inside the synchronized folders and the on-demand folders.
+// Finder Sync extension: "Copy a share link", "Open on the NAS" and "Lock or
+// unlock on the NAS" in the menu of files inside the synchronized folders
+// and the on-demand folders.
 // It opens strataos:// links: the app (single instance) does the work, as
 // for the Explorer and Nautilus menus.
 
@@ -34,6 +35,7 @@ final class FinderSync: FIFinderSync {
         let b = Bundle(for: FinderSync.self)
         m.addItem(withTitle: NSLocalizedString("Copy a share link", bundle: b, comment: ""), action: #selector(shareLink(_:)), keyEquivalent: "")
         m.addItem(withTitle: NSLocalizedString("Open on the NAS", bundle: b, comment: ""), action: #selector(openOnNAS(_:)), keyEquivalent: "")
+        m.addItem(withTitle: NSLocalizedString("Lock or unlock on the NAS", bundle: b, comment: ""), action: #selector(lockOnNAS(_:)), keyEquivalent: "")
         return m
     }
 
@@ -46,6 +48,7 @@ final class FinderSync: FIFinderSync {
 
     @objc func shareLink(_ sender: AnyObject?) { open("share-link") }
     @objc func openOnNAS(_ sender: AnyObject?) { open("open-on-nas") }
+    @objc func lockOnNAS(_ sender: AnyObject?) { open("lock-on-nas") }
 
     private func open(_ action: String) {
         guard let p = selected(), let url = DeepLink.url(action, path: p) else { return }
