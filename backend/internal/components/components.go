@@ -182,6 +182,15 @@ var All = []Component{
 		Files:    []string{"/etc/systemd/system/plexmediaserver.service.d/strataos.conf", "/etc/apt/sources.list.d/plexmediaserver.list"},
 		Data:     []string{"/var/lib/plexmediaserver"},
 		Repo:     []string{"/etc/apt/sources.list.d/plex.list", "/etc/apt/keyrings/plexmediaserver.v2.gpg"}},
+	// Syncthing from its own APT repository (internal/syncthing): its
+	// settings, device keys and database are data; the files it syncs are
+	// shared folders and stay.
+	{ID: "syncthing", Name: "Syncthing",
+		Packages: []string{"syncthing"},
+		Services: []string{"syncthing@syncthing.service"},
+		Files:    []string{"/etc/systemd/system/syncthing@syncthing.service.d"},
+		Data:     []string{"/var/lib/syncthing"},
+		Repo:     []string{"/etc/apt/sources.list.d/syncthing.sources", "/etc/apt/keyrings/syncthing.gpg", "/etc/apt/preferences.d/syncthing.pref"}},
 	{ID: "ocr", Name: "Text recognition (OCR)",
 		Packages: []string{"tesseract-ocr", "tesseract-ocr-eng", "tesseract-ocr-fra", "poppler-utils"},
 		Caches:   []string{"/var/lib/strata/fulltext/ocr"}},

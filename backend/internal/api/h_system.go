@@ -535,7 +535,7 @@ func (s *Server) systemRoutes() {
 			s.audit(r, "system", "Installing component stt (fast)")
 			return s.jobs.Start("install", "Install speech to text", userOf(r), s.sttInstallJob(*stt.FindModel("fast"))), nil
 		}
-		script := map[string]string{"zfs": "install-zfs.sh", "docker": "install-docker.sh", "nut": "install-nut.sh", "vms": "install-vms.sh", "lxc": "install-lxc.sh", "rclone": "install-rclone.sh", "ftp": "install-ftp.sh", "directory": "install-directory.sh", "antivirus": "install-antivirus.sh", "ha": "install-ha.sh", "vpn": "install-vpn.sh", "photos": "install-photos.sh", "tailscale": "install-tailscale.sh", "tunnel": "install-cloudflared.sh", "iscsi": "install-iscsi.sh", "dlna": "install-dlna.sh", "nvr": "install-surveillance.sh", "docpreview": "install-docpreview.sh", "ocr": "install-ocr.sh", "tv": "install-tv.sh", "kiosk": "install-kiosk.sh", "wifiap": "install-wifi-ap.sh", "dl": "install-dl.sh", "ytdlp": "install-ytdlp.sh", "kodi": "install-kodi.sh", "retroarch": "install-retroarch.sh", "android": "install-waydroid.sh", "flatpak": "install-flatpak.sh", "photoml": "install-photoml.sh", "detect": "install-detect.sh", "ceph": "install-ceph.sh", "s3": "install-s3.sh", "jellyfin": "install-jellyfin.sh", "plex": "install-plex.sh"}[name]
+		script := map[string]string{"zfs": "install-zfs.sh", "docker": "install-docker.sh", "nut": "install-nut.sh", "vms": "install-vms.sh", "lxc": "install-lxc.sh", "rclone": "install-rclone.sh", "ftp": "install-ftp.sh", "directory": "install-directory.sh", "antivirus": "install-antivirus.sh", "ha": "install-ha.sh", "vpn": "install-vpn.sh", "photos": "install-photos.sh", "tailscale": "install-tailscale.sh", "tunnel": "install-cloudflared.sh", "iscsi": "install-iscsi.sh", "dlna": "install-dlna.sh", "nvr": "install-surveillance.sh", "docpreview": "install-docpreview.sh", "ocr": "install-ocr.sh", "tv": "install-tv.sh", "kiosk": "install-kiosk.sh", "wifiap": "install-wifi-ap.sh", "dl": "install-dl.sh", "ytdlp": "install-ytdlp.sh", "kodi": "install-kodi.sh", "retroarch": "install-retroarch.sh", "android": "install-waydroid.sh", "flatpak": "install-flatpak.sh", "photoml": "install-photoml.sh", "detect": "install-detect.sh", "ceph": "install-ceph.sh", "s3": "install-s3.sh", "jellyfin": "install-jellyfin.sh", "plex": "install-plex.sh", "syncthing": "install-syncthing.sh"}[name]
 		if script == "" {
 			return nil, badRequest("unknown component")
 		}
@@ -568,7 +568,10 @@ func (s *Server) systemRoutes() {
 			if err != nil {
 				return err
 			}
-			// A media server is then set up (folders, libraries, transcoding).
+			// Syncthing and the media servers are then set up (h_syncthing.go, h_mediasrv.go).
+			if name == "syncthing" {
+				return s.syncthingSetup(ctx, j)
+			}
 			return s.mediaAfterComponentInstall(ctx, j, name, user)
 		}), nil
 	})
@@ -624,6 +627,7 @@ func componentsInstalled() map[string]bool {
 		"ceph":       ceph.Installed(),
 		"jellyfin":   mediaNativeInstalled(mediasrv.Find("jellyfin")),
 		"plex":       mediaNativeInstalled(mediasrv.Find("plex")),
+		"syncthing":  syncthingInstalled(),
 	}
 }
 

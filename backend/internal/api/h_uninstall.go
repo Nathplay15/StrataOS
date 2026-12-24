@@ -473,6 +473,10 @@ func (s *Server) componentOff(ctx context.Context, j *jobs.Job, p *componentPlan
 		}
 	case "iscsi":
 		err = update(func(st *store.State) { st.ISCSI.Enabled = false })
+	case "syncthing":
+		// Its integration goes with the package; the web interface port closes.
+		err = update(func(st *store.State) { st.Syncthing = nil })
+		syncthingGUIKick()
 	case "jellyfin", "plex":
 		// The integration of the package goes with it (a container keeps its own).
 		err = update(func(st *store.State) {
@@ -561,6 +565,9 @@ func (s *Server) uninstallComponent(ctx context.Context, j *jobs.Job, id string,
 			j.Logf("Deleting %s", d)
 			_ = os.RemoveAll(d)
 		}
+	}
+	if id == "syncthing" && deleteData {
+		_, _ = sys.RunOpts(ctx, sys.Opts{AllowCodes: []int{-2}}, "userdel", "syncthing")
 	}
 	if id == "docpreview" {
 		_, _ = sys.RunOpts(ctx, sys.Opts{AllowCodes: []int{-2}}, "userdel", "strata-preview")

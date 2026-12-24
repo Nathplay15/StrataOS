@@ -217,6 +217,10 @@ Chaque carte dit d'où vient l'app : **Intégrée à StrataOS** (une partie du N
 
 Suivez le conseil de la page (Centre d'applications → Apps StrataOS → Jellyfin ou Plex) : elle choisit le paquet du dépôt signé de l'éditeur partout où il en existe un pour votre NAS, car il demande moins de mémoire et utilise directement la carte graphique, et l'application (conteneur) sinon. Dans les deux cas StrataOS ne lui donne que vos dossiers de médias, en lecture seule, crée les bibliothèques et active le transcodage matériel. Une application installée avant peut **Passer au paquet** plus tard, en gardant bibliothèques, comptes et visionnages. Plex est propriétaire et demande un compte Plex (gratuit).
 
+### Comment synchroniser un dossier du NAS avec mon téléphone ?
+
+Installez **Syncthing** depuis Centre d'applications → Apps StrataOS → Syncthing, cochez les dossiers partagés à synchroniser, puis installez l'application Syncthing sur le téléphone, ajoutez-y le NAS avec l'identifiant d'appareil affiché sur la page (ou scannez son code QR) et acceptez le téléphone sur la page. Syncthing copie directement entre le NAS et le téléphone, sans nuage. Un Syncthing installé avant en application peut **Passer au paquet** en gardant son identifiant : les appareils associés ne remarquent rien.
+
 ### Puis-je mettre les disques de mon ancien NAS dans celui-ci ?
 
 Pas pour les lire tels quels : chaque marque organise ses disques à sa façon. Copiez par le réseau (Migration, ci-dessus) ou via un disque USB, puis réutilisez les anciens disques ici une fois la copie vérifiée — ils seront effacés quand vous créerez un stockage dessus.

@@ -13,6 +13,7 @@ func TestValidateMediaServers(t *testing.T) {
 		err string
 	}{
 		{store.BackupTask{Name: "a", Kind: "rsync", DestType: "local", DestPath: "/srv/strata/usb/b", MediaServers: []string{"jellyfin", "plex"}, StackMode: "live"}, ""},
+		{store.BackupTask{Name: "a", Kind: "restic", DestType: "local", DestPath: "/srv/strata/usb/b", Password: "x", MediaServers: []string{"syncthing"}}, ""},
 		{store.BackupTask{Name: "a", Kind: "restic", DestType: "local", DestPath: "/srv/strata/usb/b", Password: "x", MediaServers: []string{"emby"}}, "unknown media server"},
 		{store.BackupTask{Name: "a", Kind: "rsync", DestType: "local", DestPath: "/srv/strata/usb/b", MediaServers: []string{"plex", "plex"}}, "twice"},
 		{store.BackupTask{Name: "a", Kind: "zfs", MediaServers: []string{"plex"}}, "cannot include media servers"},

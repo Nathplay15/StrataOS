@@ -1050,6 +1050,8 @@ type State struct {
 	// MediaServers: Jellyfin and Plex as integrated by StrataOS, by id
 	// (store/mediaservers.go).
 	MediaServers map[string]*MediaServer `json:"mediaServers,omitempty"`
+	// Syncthing: the NAS's Syncthing installed as a package (store/syncthing.go).
+	Syncthing *Syncthing `json:"syncthing,omitempty"`
 
 	// DiskReplacements: guided disk replacements, newest last (store/diskreplace.go).
 	DiskReplacements []*DiskReplacement `json:"diskReplacements,omitempty"`

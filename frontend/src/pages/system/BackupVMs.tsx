@@ -12,7 +12,7 @@ type CTList = { installed: boolean; containers: { name: string }[] };
 export function BackupVMPicker({ b, set }: { b: BackupTask; set: (k: Partial<BackupTask>) => void }) {
   const { data } = useQuery({ queryKey: ["vms"], queryFn: () => api.get<VMList>("/api/vms") });
   const cts = useQuery({ queryKey: ["lxc-list"], queryFn: () => api.get<CTList>("/api/lxc") });
-  const ctPicker = <><BackupContainerPicker b={b} set={set} list={cts.data?.installed ? cts.data.containers : []} /><BackupStackPicker b={b} set={set} /><BackupMediaServerPicker b={b} set={set} /></>;
+  const ctPicker = <><BackupContainerPicker b={b} set={set} list={cts.data?.installed ? cts.data.containers : []} /><BackupStackPicker b={b} set={set} /><BackupMediaServerPicker b={b} set={set} /><BackupSyncthingPicker b={b} set={set} /></>;
   if (!data?.installed || data.vms.length === 0) return ctPicker;
   const chosen = b.vms ?? [];
   return (
@@ -101,6 +101,23 @@ function BackupMediaServerPicker({ b, set }: { b: BackupTask; set: (k: Partial<B
         ))}
       </div>
       {chosen.length > 0 && <div className="text-muted mt-2 text-[12px]">{tr("Their settings, accounts and libraries are copied into a \"mediaservers\" folder at the destination, the server stopped for a moment. Your films and music are backed up with their shared folders.")}</div>}
+    </div>
+  );
+}
+
+// Syncthing installed as a package: its settings, device keys and database,
+// in the same "mediaservers" folder at the destination (the folders it
+// syncs are shared folders, backed up as such).
+function BackupSyncthingPicker({ b, set }: { b: BackupTask; set: (k: Partial<BackupTask>) => void }) {
+  const { data } = useQuery({ queryKey: ["syncthing"], queryFn: () => api.get<{ installed: boolean }>("/api/syncthing") });
+  const chosen = b.mediaServers ?? [];
+  const on = chosen.includes("syncthing");
+  if ((!data?.installed && !on) || b.destType === "datastore") return null;
+  return (
+    <div>
+      <div className="mb-2 text-[12.5px] font-medium text-muted">{tr("File sync")}</div>
+      <Checkbox checked={on} onChange={(v) => set({ mediaServers: v ? [...chosen, "syncthing"] : chosen.filter((x) => x !== "syncthing") })} label={<span className="text-[13px]">Syncthing</span>} />
+      {on && <div className="text-muted mt-2 text-[12px]">{tr("Its settings and device ID are copied into a \"mediaservers\" folder at the destination, Syncthing stopped for a moment. The folders it syncs are backed up with their shared folders.")}</div>}
     </div>
   );
 }

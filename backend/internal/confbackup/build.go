@@ -139,6 +139,18 @@ type Secrets struct {
 	// paths of their photos, the ids of their memories, sharing; not the
 	// photos). Private family data: only ever in the encrypted part.
 	FamilyTree []familytree.Tree `json:"familyTree,omitempty"`
+	// Syncthing: the settings and device keys of the NAS's Syncthing
+	// installed as a package (config.xml, cert.pem, key.pem…), the shared
+	// folders it is given. Its private key: only ever in the encrypted part.
+	Syncthing *SyncthingBackup `json:"syncthing,omitempty"`
+}
+
+// SyncthingBackup is the NAS's Syncthing in the encrypted part.
+type SyncthingBackup struct {
+	DeviceID string            `json:"deviceID"`
+	Files    map[string][]byte `json:"files"` // file of its home → content
+	Binds    []store.MediaBind `json:"binds,omitempty"`
+	Folders  map[string]string `json:"folders,omitempty"` // shared folder path → folder ID
 }
 
 // secretNameRe matches the Go field names that hold a secret in an exported
