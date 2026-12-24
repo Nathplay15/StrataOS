@@ -6,6 +6,9 @@ Documentation=https://github.com/Nathplay15/StrataOS
 After=local-fs.target zfs-mount.service
 Before=smbd.service nfs-server.service
 ConditionPathExists=/var/lib/strata/tiering/tierd.json
+# Never give up restarting it: while it is stopped, placeholders read as
+# zeros.
+StartLimitIntervalSec=0
 
 [Service]
 # Ready once every placeholder is protected.
@@ -17,6 +20,13 @@ ExecStart=/usr/bin/strata tierd
 ExecReload=/bin/kill -HUP $MAINPID
 Restart=always
 RestartSec=2
+# The fanotify group is also kept by systemd (file descriptor store), even
+# while the service is stopped: when the daemon dies, is restarted or
+# stopped, the marks stay and an open of a placeholder waits for the next
+# daemon (the main daemon starts it again within 2 minutes) instead of
+# reading zeros. `systemctl clean --what=fdstore strata-tierd` lets go.
+FileDescriptorStoreMax=1
+FileDescriptorStorePreserve=yes
 # A stop cancels the recalls in progress (their opens are refused); a
 # reload lets them finish.
 TimeoutStopSec=2min

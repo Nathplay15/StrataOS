@@ -311,8 +311,12 @@ special:
   every placeholder of the index is marked). SIGHUP (`systemctl reload`,
   done by postinst) re-execs the new binary and passes the fanotify fd
   (`STRATA_TIERD_FD`), so placeholders stay guarded during upgrades;
-  SIGTERM denies the queued opens. While the daemon is stopped,
-  placeholders read as zeros (documented); a placeholder written meanwhile
+  SIGTERM denies the queued opens. The fanotify fd is also kept in
+  systemd's fd store (`FileDescriptorStorePreserve=yes`, `FDPOLL=0`), so
+  while the daemon is stopped, killed or restarting the marks stay and an
+  open waits for it (the main daemon starts it again if it stays down
+  while rules exist). Only without that group (e.g. the system started
+  without the service) do placeholders read as zeros; a placeholder written meanwhile
   is detected at start (size, or mtime with more blocks than the stub) and
   the cloud copy is brought back beside it as `name (cloud copy).ext`.
 - Object format: `STRTIER1`, 32-byte salt; key = HKDF-SHA256(master,

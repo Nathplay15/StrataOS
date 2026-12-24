@@ -125,14 +125,25 @@ func Main() error {
 	if err != nil {
 		return fmt.Errorf("index: %w", err)
 	}
-	inherited := -1
+	inherited, fromStore := -1, false
 	if v := os.Getenv(fdEnv); v != "" {
 		inherited, _ = strconv.Atoi(v)
 		os.Unsetenv(fdEnv)
+	} else if fd := storedFD(); fd >= 0 {
+		// Restarted by systemd (a crash, systemctl restart): the group was
+		// kept in its file descriptor store with its marks, and the opens
+		// made meanwhile waited in its queue instead of reading zeros.
+		inherited, fromStore = fd, true
+		slog.Info("tiering: protection taken back from systemd")
 	}
 	fan, err := OpenFanotify(inherited)
 	if err != nil {
 		return fmt.Errorf("fanotify: %w", err)
+	}
+	if !fromStore {
+		// A new group, or one kept across a reload (an update from a
+		// version that did not store it): systemd keeps this one.
+		sdStoreFD(fan.FD())
 	}
 	if cfg.Key == "" {
 		cfg.Key = strings.Repeat("00", 32) // not configured: nothing to move
@@ -228,6 +239,50 @@ func sdNotify(state string) {
 	}
 	defer c.Close()
 	_, _ = c.Write([]byte(state))
+}
+
+// storedFD is the fanotify group systemd kept for the service (its file
+// descriptor store, FileDescriptorStoreMax= in the unit), -1 when none.
+func storedFD() int {
+	defer func() {
+		os.Unsetenv("LISTEN_PID")
+		os.Unsetenv("LISTEN_FDS")
+		os.Unsetenv("LISTEN_FDNAMES")
+	}()
+	if os.Getenv("LISTEN_PID") != strconv.Itoa(os.Getpid()) {
+		return -1
+	}
+	n, _ := strconv.Atoi(os.Getenv("LISTEN_FDS"))
+	names := strings.Split(os.Getenv("LISTEN_FDNAMES"), ":")
+	for i := 0; i < n; i++ {
+		if i < len(names) && names[i] == "fanotify" {
+			return 3 + i
+		}
+	}
+	return -1
+}
+
+// sdStoreFD gives systemd a copy of the fanotify group: when the daemon
+// dies or is restarted, the group and its marks stay, so an open of a
+// placeholder waits for the next daemon instead of reading zeros.
+func sdStoreFD(fd int) {
+	addr := os.Getenv("NOTIFY_SOCKET")
+	if addr == "" {
+		return
+	}
+	if strings.HasPrefix(addr, "@") {
+		addr = "\x00" + addr[1:]
+	}
+	s, err := unix.Socket(unix.AF_UNIX, unix.SOCK_DGRAM|unix.SOCK_CLOEXEC, 0)
+	if err != nil {
+		return
+	}
+	defer unix.Close(s)
+	to := &unix.SockaddrUnix{Name: addr}
+	_ = unix.Sendmsg(s, []byte("FDSTOREREMOVE=1\nFDNAME=fanotify"), nil, to, 0)
+	if err := unix.Sendmsg(s, []byte("FDSTORE=1\nFDNAME=fanotify\nFDPOLL=0"), unix.UnixRights(fd), to, 0); err != nil {
+		slog.Warn("tiering: protection not kept by systemd", "err", err)
+	}
 }
 
 // onOpen answers an open of a marked file.
