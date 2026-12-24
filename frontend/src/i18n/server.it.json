@@ -5776,5 +5776,13 @@
  "L'application n'a pas pu être installée, mise à jour ou supprimée : {0}": "Non è stato possibile installare, aggiornare o rimuovere l'app: {0}",
  "La vérification des signatures de Flathub n'a pas pu être mise en place ({0})": "Non è stato possibile configurare la verifica delle firme di Flathub ({0})",
  "Ajout de Flathub (clé de signature {0})": "Aggiunta di Flathub (chiave di firma {0})",
- "La liste des applications de Flathub n'a pas encore été téléchargée : {0}": "L'elenco delle app di Flathub non è ancora stato scaricato: {0}"
+ "La liste des applications de Flathub n'a pas encore été téléchargée : {0}": "L'elenco delle app di Flathub non è ancora stato scaricato: {0}",
+ "Téléviseur": "TV",
+ "Un téléviseur est branché au NAS ({0}). Ouvrez Réglages, Téléviseur (sortie HDMI) pour activer le mode TV en un clic.": "Una TV è collegata al NAS ({0}). Apri Impostazioni, TV (uscita HDMI) per configurare la modalità TV con un clic.",
+ "choisissez le compte dont le téléviseur montre les films, photos et musiques": "scegli l'account di cui la TV mostra film, foto e musica",
+ "Mode TV activé pour le compte {0}": "Modalità TV configurata per l'account {0}",
+ "l'appairage depuis le téléviseur est désactivé (Réglages, Accessoires)": "l'associazione dalla TV è disattivata (Impostazioni, Accessori)",
+ "ce n'est pas une image que le téléviseur peut montrer": "non è un'immagine che la TV può mostrare",
+ "résolution invalide": "risoluzione non valida",
+ "Appairage de l'appareil Bluetooth {0} depuis le téléviseur": "Associazione del dispositivo Bluetooth {0} dalla TV"
 }

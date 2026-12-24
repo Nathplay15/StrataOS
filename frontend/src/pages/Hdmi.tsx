@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Clapperboard, Hourglass, Images, LayoutGrid, ListMusic, MonitorSmartphone, Music2, TriangleAlert, Users, Volume2, VolumeX } from "lucide-react";
+import { Bluetooth, Clapperboard, FolderOpen, Hourglass, Images, LayoutGrid, ListMusic, MonitorSmartphone, Music2, TriangleAlert, Users, Volume2, VolumeX } from "lucide-react";
 import { api, setBearerToken, wsURL } from "../lib/api";
 import { cx } from "../lib/format";
 import { locale, srv, tr } from "../lib/i18n";
@@ -9,6 +9,8 @@ import { CinemaTab, type CinemaItem } from "./media/Cinema";
 import { dialogOpen, remoteKeyEvent, tvKey, useGamepadKeys, useTvKeys } from "./tv/keys";
 import { MusicPlayerProvider, NowPlaying, NowPlayingCard, TvMusic, useMusicPlayer } from "./tv/TvMusic";
 import { TvPhotos } from "./tv/TvPhotos";
+import { TvFolders } from "./tv/TvFolders";
+import { TvAccessories, TvWelcome, useTvSetup } from "./tv/TvSetup";
 import { TvFamilyAlbums } from "./tv/TvFamilyAlbums";
 import { TvLists } from "./tv/TvLists";
 import { TvJournal } from "./tv/TvJournal";
@@ -47,7 +49,7 @@ export default function HdmiPage() {
   return <MusicPlayerProvider><TvMenu token={token} /></MusicPlayerProvider>;
 }
 
-type Section = "home" | "cinema" | "photos" | "music" | "store" | "profiles" | "dashboard";
+type Section = "home" | "cinema" | "photos" | "music" | "store" | "profiles" | "dashboard" | "folders" | "accessories";
 type Report = { state: string; now: { kind: string; title: string; artist?: string; album?: string; at: number; duration: number; paused: boolean } | null };
 
 const IDLE_MS = 5 * 60 * 1000;
@@ -73,6 +75,7 @@ function TvMenu({ token }: { token: string }) {
   const ws = useRef<WebSocket | null>(null);
   const lib = useQuery({ queryKey: ["cinema"], queryFn: () => api.get<{ items: CinemaItem[]; positions?: Record<string, { at: number; dur: number; upd: string }> }>("/api/cinema"), staleTime: 60000 });
   const apps = useQuery({ queryKey: ["tv-apps"], queryFn: () => api.get<TvAppsInfo>("/api/tv/apps"), refetchInterval: 60000, retry: false });
+  const setupRefetch = useRef<() => Promise<unknown>>(async () => {});
   const refetchApps = useRef(apps.refetch);
   refetchApps.current = apps.refetch;
   // Family profiles (0.19.1): "who is watching?" first, when there are some.
@@ -89,6 +92,10 @@ function TvMenu({ token }: { token: string }) {
     void qc.invalidateQueries({ queryKey: ["tv-apps"] });
   };
   useGamepadKeys();
+  // A TV just plugged in (0.21): a welcome screen until the TV mode is set up.
+  const setup = useTvSetup();
+  setupRefetch.current = setup.refetch;
+  const welcome = setup.data && !setup.data.setUp ? setup.data : null;
 
   // Remote control: keys and commands from the NAS (phone remote, TV
   // remote through HDMI-CEC) arrive on this channel; the page reports what
@@ -111,7 +118,7 @@ function TvMenu({ token }: { token: string }) {
             if (m.alert) setAlert({ ...m.alert });
             if (m.timeLeft) setTimeLeft(m.timeLeft);
             if (m.timeUp) setTimeUp(m.timeUp);
-            if (m.profiles || m.profile !== undefined) profileChanged.current();
+            if (m.profiles || m.profile !== undefined) { profileChanged.current(); void setupRefetch.current(); }
             if (m.profile === "") { setCast(null); setSection("home"); setNowOpen(false); playerRef.current.stop(); }
             if (m.play) setCast({ path: m.play, start: m.start ?? 0 });
             if (m.apps) void refetchApps.current();
@@ -268,12 +275,12 @@ function TvMenu({ token }: { token: string }) {
   const goHome = useCallback(() => { setSection("home"); setNowOpen(false); setCast(null); setOpening(null); }, []);
   const prof = profiles.data;
   const active = prof?.profiles.find((p) => p.id === prof.active) ?? null;
-  const askProfile = !!prof?.profiles.length && (!active || section === "profiles");
+  const askProfile = !welcome && !!prof?.profiles.length && (!active || section === "profiles");
   // Home: anywhere, back to the menu; Back in the cinema (no dialog open).
   useTvKeys((k) => {
     if (k === "home") { if (dialogOpen()) window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); goHome(); return true; }
     if (section === "cinema" && k === "back" && !cast) { goHome(); return true; }
-  }, !askProfile && !timeUp);
+  }, !askProfile && !timeUp && !welcome);
 
   // Continue watching, first: the videos the TV account stopped.
   const items = lib.data?.items ?? [];
@@ -288,11 +295,13 @@ function TvMenu({ token }: { token: string }) {
     { id: "cinema", label: tr("Films and series"), icon: <Clapperboard size={48} /> },
     { id: "photos", label: tr("Photos"), icon: <Images size={48} /> },
     { id: "music", label: tr("Music"), icon: <Music2 size={48} /> },
+    { id: "folders", label: tr("Folders"), icon: <FolderOpen size={48} /> },
   ];
   // The family dashboard (pages/tv/TvDashboard.tsx), when it is on.
   if (dash.data) tiles.push({ id: "dashboard", label: tr("Family dashboard"), icon: <MonitorSmartphone size={48} /> });
   if (player.queue.length) tiles.push({ id: "now", label: tr("Now playing"), icon: <ListMusic size={48} /> });
   if (prof?.profiles.length) tiles.push({ id: "profiles", label: tr("Change profile"), icon: <Users size={48} /> });
+  tiles.push({ id: "accessories", label: tr("Remotes and gamepads"), icon: <Bluetooth size={48} /> });
   // A kids profile has no store: its apps are chosen by an adult.
   const storeOpen = apps.data?.store !== false;
   const openTile = (id: Section | "now") => { if (id === "now") setNowOpen(true); else setSection(id); };
@@ -315,7 +324,7 @@ function TvMenu({ token }: { token: string }) {
       return true;
     }
     if (k === "ok") { rows[hs.row].ok(hs.col); return true; }
-  }, section === "home" && !famFocus && !nowOpen && !cast && !idle && !askProfile && !timeUp);
+  }, section === "home" && !famFocus && !nowOpen && !cast && !idle && !askProfile && !timeUp && !welcome);
   const sel = rowApps[hs.col];
   const selApp = rows[hs.row]?.key === "apps" && sel ? sel : null;
 
@@ -330,7 +339,7 @@ function TvMenu({ token }: { token: string }) {
       ) : (
         <div className="mx-auto max-w-[1800px] px-16 py-12">
           <header className="mb-12 flex items-center justify-between">
-            <div className="text-[34px] font-semibold">{section === "home" ? "StrataOS" : section === "photos" ? tr("Photos") : section === "store" ? tr("Apps") : tr("Music")}</div>
+            <div className="text-[34px] font-semibold">{section === "home" ? "StrataOS" : section === "photos" ? tr("Photos") : section === "store" ? tr("Apps") : section === "folders" ? tr("Folders") : section === "accessories" ? tr("Remotes and gamepads") : tr("Music")}</div>
             <div className="flex items-center gap-8">
               {active && (
                 <span className="flex items-center gap-4 text-[26px] text-white/80">
@@ -394,6 +403,8 @@ function TvMenu({ token }: { token: string }) {
           )}
           {section === "store" && <TvStore info={apps.data} active={!nowOpen && !idle} onExit={goHome} send={(op, id) => sendWS({ row: { op, id } })} onCheck={() => sendWS({ check: true })} checkResult={checkResult} />}
           {section === "photos" && <TvPhotos active={!nowOpen && !idle} onExit={goHome} onSlideshow={setSlideshow} />}
+          {section === "folders" && <TvFolders active={!nowOpen && !idle && !askProfile && !timeUp && !welcome} onExit={goHome} onSlideshow={setSlideshow} />}
+          {section === "accessories" && <TvAccessories title={false} active={!nowOpen && !idle && !askProfile && !timeUp && !welcome} onExit={goHome} />}
           {section === "music" && <TvMusic active={!nowOpen && !idle} onExit={goHome} onNowPlaying={() => setNowOpen(true)} />}
         </div>
       )}
@@ -428,6 +439,7 @@ function TvMenu({ token }: { token: string }) {
         </div>
       )}
       {alert && <TvAlertCard alert={alert} />}
+      {welcome && <TvWelcome info={welcome} />}
       {idle && <TvScreensaver posters={askProfile ? [] : lib.data?.items ?? []} />}
     </div>
   );

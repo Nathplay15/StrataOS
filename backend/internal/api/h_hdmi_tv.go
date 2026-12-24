@@ -459,25 +459,8 @@ func (s *Server) hdmiTVRoutes() {
 		return s.bluetoothStatus(r.Context()), nil
 	})
 	s.admin("POST /api/system/hdmi/bluetooth/scan", func(r *http.Request) (any, error) {
-		if err := btUsable(); err != nil {
+		if err := btStartScan(); err != nil {
 			return nil, err
-		}
-		btState.mu.Lock()
-		defer btState.mu.Unlock()
-		if !btState.scanning {
-			btState.scanning, btState.scanErr = true, ""
-			go func() {
-				btReady()
-				ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-				err := bluetooth.Scan(ctx, 12*time.Second)
-				cancel()
-				btState.mu.Lock()
-				btState.scanning = false
-				if err != nil {
-					btState.scanErr = err.Error()
-				}
-				btState.mu.Unlock()
-			}()
 		}
 		return map[string]any{"scanning": true}, nil
 	})
@@ -488,35 +471,9 @@ func (s *Server) hdmiTVRoutes() {
 		if err := decode(r, &req); err != nil {
 			return nil, err
 		}
-		mac := strings.ToUpper(strings.TrimSpace(req.MAC))
-		if !bluetooth.ValidMAC(mac) {
-			return nil, badRequest("invalid device address")
-		}
-		if err := btUsable(); err != nil {
+		if err := s.btStartPair(r, req.MAC); err != nil {
 			return nil, err
 		}
-		btState.mu.Lock()
-		if p := btState.pairing; p != nil && (p.State == "pairing" || p.State == "pin") {
-			btState.mu.Unlock()
-			return nil, &Error{Status: http.StatusConflict, Msg: "another device is being paired"}
-		}
-		btState.pairing = &bluetooth.PairState{MAC: mac, State: "pairing"}
-		btState.mu.Unlock()
-		s.audit(r, "system", "Pairing Bluetooth device "+mac)
-		go func() {
-			btReady()
-			err := bluetooth.Pair(context.Background(), mac, func(p bluetooth.PairState) {
-				btState.mu.Lock()
-				cp := p
-				btState.pairing = &cp
-				btState.mu.Unlock()
-			})
-			btState.mu.Lock()
-			if err != nil && (btState.pairing == nil || btState.pairing.State != "failed") {
-				btState.pairing = &bluetooth.PairState{MAC: mac, State: "failed", Error: err.Error()}
-			}
-			btState.mu.Unlock()
-		}()
 		return map[string]any{"pairing": true}, nil
 	})
 	s.admin("POST /api/system/hdmi/bluetooth/remove", func(r *http.Request) (any, error) {
@@ -575,7 +532,8 @@ func shortLang(r *http.Request) string {
 func (s *Server) hdmiExtrasView(c store.HDMIConsole) map[string]any {
 	sv := c.Saver
 	return map[string]any{
-		"cec": map[string]any{"keys": !c.CEC.KeysOff, "wake": c.CEC.Wake, "standbyMinutes": c.CEC.StandbyMinutes},
+		"cec":        map[string]any{"keys": !c.CEC.KeysOff, "wake": c.CEC.Wake, "standbyMinutes": c.CEC.StandbyMinutes},
+		"resolution": c.Resolution, "pairFromTv": !c.NoPairFromTV, "remoteKeys": !c.RemoteKeysOff,
 		"saver": map[string]any{"clock": !sv.ClockOff, "clock12": sv.Clock12, "weather": !sv.WeatherOff, "qr": !sv.QROff, "place": sv.Place,
 			"lat": sv.Lat, "lon": sv.Lon, "fahrenheit": sv.Fahrenheit, "weatherUrl": sv.WeatherURL},
 	}
@@ -599,9 +557,26 @@ type hdmiExtrasUpdate struct {
 		Fahrenheit bool    `json:"fahrenheit"`
 		WeatherURL string  `json:"weatherUrl"`
 	} `json:"saver"`
+	// 0.21: the resolution of the menu, pairing from the TV, the remotes
+	// read by the NAS.
+	Resolution *string `json:"resolution"`
+	PairFromTV *bool   `json:"pairFromTv"`
+	RemoteKeys *bool   `json:"remoteKeys"`
 }
 
 func (u hdmiExtrasUpdate) apply(c *store.HDMIConsole) error {
+	if u.Resolution != nil {
+		if !hdmi.ValidResolution(*u.Resolution) {
+			return badRequest("invalid resolution")
+		}
+		c.Resolution = *u.Resolution
+	}
+	if u.PairFromTV != nil {
+		c.NoPairFromTV = !*u.PairFromTV
+	}
+	if u.RemoteKeys != nil {
+		c.RemoteKeysOff = !*u.RemoteKeys
+	}
 	if u.CEC != nil {
 		if u.CEC.StandbyMinutes < 0 || u.CEC.StandbyMinutes > 24*60 {
 			return badRequest("the standby delay must be between 0 and 1440 minutes")

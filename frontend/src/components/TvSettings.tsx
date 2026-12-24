@@ -18,6 +18,7 @@ export interface HdmiInfo {
   bluetooth: { installed: boolean; adapter: boolean };
   cec: { keys: boolean; wake: boolean; standbyMinutes: number };
   saver: { clock: boolean; clock12: boolean; weather: boolean; qr: boolean; place: string; lat: number; lon: number; fahrenheit: boolean; weatherUrl: string };
+  resolution: string; pairFromTv: boolean; remoteKeys: boolean;
 }
 
 export const useHdmiInfo = () => useQuery({ queryKey: ["hdmi-settings"], queryFn: () => api.get<HdmiInfo>("/api/system/hdmi") });
@@ -131,9 +132,31 @@ export function TvAccessoriesCard() {
           ))}
           {d?.adapter && d.installed && !d.devices.length && !d.scanning && <p className="text-[12.5px] text-muted">{tr("No device yet: put yours in pairing mode, then press Search.")}</p>}
         </div>
+        <TvAccessoryOptions />
         <ErrorBox error={bt.error ?? scan.error ?? pair.error ?? forget.error} />
       </div>
     </Card>
+  );
+}
+
+/** Pairing from the TV and the remotes read by the NAS (0.21). */
+function TvAccessoryOptions() {
+  const ui = useUILevel();
+  const info = useHdmiInfo();
+  const qc = useQueryClient();
+  const save = useAction((v: { pairFromTv?: boolean; remoteKeys?: boolean }) => api.put("/api/system/hdmi", v), { success: tr("Settings saved"), onDone: () => qc.invalidateQueries({ queryKey: ["hdmi-settings"] }) });
+  const d = info.data;
+  if (!d) return null;
+  return (
+    <div className="space-y-3 border-t border-line pt-3">
+      <Switch checked={d.pairFromTv} onChange={(v) => save.mutate({ pairFromTv: v })} label={tr("Pair from the TV too")}
+        hint={tr("On the TV, \"Remotes and gamepads\" searches and pairs with the remote alone. Turn off to pair from here only.")} />
+      {!simpleMode(ui) && (
+        <Switch checked={d.remoteKeys} onChange={(v) => save.mutate({ remoteKeys: v })} label={tr("The NAS reads the remotes itself")}
+          hint={tr("Infrared, USB and Bluetooth remotes are read by the NAS with one key map: OK, Back, Home and the digits work on every remote, and their power key never switches the NAS off. Turn off only if a remote behaves strangely.")} />
+      )}
+      <ErrorBox error={save.error} />
+    </div>
   );
 }
 

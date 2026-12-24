@@ -5776,5 +5776,13 @@
  "L'application n'a pas pu être installée, mise à jour ou supprimée : {0}": "无法安装、更新或删除该应用：{0}",
  "La vérification des signatures de Flathub n'a pas pu être mise en place ({0})": "无法设置 Flathub 的签名验证（{0}）",
  "Ajout de Flathub (clé de signature {0})": "正在添加 Flathub（签名密钥 {0}）",
- "La liste des applications de Flathub n'a pas encore été téléchargée : {0}": "Flathub 的应用列表尚未下载：{0}"
+ "La liste des applications de Flathub n'a pas encore été téléchargée : {0}": "Flathub 的应用列表尚未下载：{0}",
+ "Téléviseur": "电视",
+ "Un téléviseur est branché au NAS ({0}). Ouvrez Réglages, Téléviseur (sortie HDMI) pour activer le mode TV en un clic.": "有一台电视已连接到 NAS（{0}）。打开“设置 → 电视（HDMI 输出）”，一键设置电视模式。",
+ "choisissez le compte dont le téléviseur montre les films, photos et musiques": "请选择电视显示其影片、照片和音乐的账户",
+ "Mode TV activé pour le compte {0}": "已为账户 {0} 设置电视模式",
+ "l'appairage depuis le téléviseur est désactivé (Réglages, Accessoires)": "已关闭从电视配对（设置 → 配件）",
+ "ce n'est pas une image que le téléviseur peut montrer": "这不是电视可以显示的图片",
+ "résolution invalide": "分辨率无效",
+ "Appairage de l'appareil Bluetooth {0} depuis le téléviseur": "正在从电视配对蓝牙设备 {0}"
 }

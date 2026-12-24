@@ -229,6 +229,7 @@ func New(c Config) *Server {
 	go s.journalCapApply()
 	go s.consoleLoop()
 	go s.cecLoop()
+	go s.tvDetectLoop()
 	go s.tvProfilesLoop()
 	go s.tvUpdatesLoop()
 	go s.mobileUploadsLoop()

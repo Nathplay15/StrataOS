@@ -43,7 +43,7 @@ var ControlSocket = "/run/strata-hdmi/control.sock"
 
 // Request is one order of the daemon.
 type Request struct {
-	Op  string         `json:"op"` // launch | key | home | status
+	Op  string         `json:"op"` // launch | key | home | status | display
 	App *tvapps.Launch `json:"app,omitempty"`
 	Key string         `json:"key,omitempty"`
 }
@@ -203,6 +203,16 @@ func (k *kiosk) handle(req Request) Reply {
 		r := cur()
 		k.home()
 		return r
+	case "display":
+		// The resolution setting changed (0.21): the menu starts again
+		// in the new mode at the next turn of the loop.
+		if k.xorg != nil && !k.android {
+			if d, ok := Connected(); ok && PickMode(Modes(d.Connector), ReadResolution(k.dataDir)) != k.mode {
+				k.home()
+				k.stop()
+			}
+		}
+		return cur()
 	case "key":
 		r := cur()
 		if k.appInfo == nil {

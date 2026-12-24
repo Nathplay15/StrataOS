@@ -19,6 +19,19 @@ type HDMIConsole struct {
 	Saver HDMISaver `json:"saver,omitzero"`
 	// Apps: the apps row of the TV home screen (0.17).
 	Apps HDMIApps `json:"apps,omitzero"`
+	// Resolution of the menu (0.21): "" automatic (1920x1080 on a bigger
+	// TV), "native" (the TV's own) or a mode "WxH".
+	Resolution string `json:"resolution,omitempty"`
+	// Announced: the screens (maker, name, connector) the administrators
+	// were already told about, so a TV plugged in again is not announced
+	// twice.
+	Announced []string `json:"announced,omitempty"`
+	// NoPairFromTV: Bluetooth accessories are paired from the web
+	// interface only (from the TV with its remote too, by default).
+	NoPairFromTV bool `json:"noPairFromTv,omitempty"`
+	// RemoteKeysOff: the NAS does not read the infrared, USB and Bluetooth
+	// remotes itself (their keys reach the menu as a keyboard's).
+	RemoteKeysOff bool `json:"remoteKeysOff,omitempty"`
 }
 
 // HDMIApps is the apps row of the TV home screen. Until an administrator
