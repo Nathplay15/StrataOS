@@ -148,10 +148,17 @@ func (s *Server) sttRoutes() {
 		}
 		if isAdmin(r) {
 			set := s.speechSettings()
-			if set.VoiceFolders == nil {
-				set.VoiceFolders = []string{}
+			// The page reads voiceFolders as a list: the stored field is
+			// left out when empty (omitempty), so it is sent explicitly.
+			type settingsOut struct {
+				store.Speech
+				VoiceFolders []string `json:"voiceFolders"`
 			}
-			out["settings"], out["languages"], out["threads"] = set, stt.Languages, threadsOf(set.Limits)
+			folders := set.VoiceFolders
+			if folders == nil {
+				folders = []string{}
+			}
+			out["settings"], out["languages"], out["threads"] = settingsOut{set, folders}, stt.Languages, threadsOf(set.Limits)
 			out["background"] = speechBg.status()
 		}
 		return out, nil
