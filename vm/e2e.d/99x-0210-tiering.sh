@@ -72,6 +72,41 @@ check "after a reload: same process, still protected" "$(vm "systemctl is-active
 vm "sudo touch -d '400 days ago' $T/sub/a.bin"
 c POST "/api/tiering/rules/$RULE/run" >/dev/null; waitjob
 check "moved again" "$(tier | py 'print(d["status"]["totals"]["'"$RULE"'"]["files"])')" "1"
+
+# ---- Harder: SMB, NFS, the service stopped, killed or upgraded, backups ----
+hsum() { yes "STRATA-HARD-$1" | head -c 2000000 | md5sum | cut -d' ' -f1; }
+H=$T/hard
+vm "sudo mkdir -p $H && for f in 1 2 3 4 5 6 7; do yes STRATA-HARD-\$f | head -c 2000000 | sudo tee $H/h\$f.bin >/dev/null; sudo touch -d '400 days ago' $H/h\$f.bin; done; sudo chown -R $USER_NAME $H"
+c POST "/api/tiering/rules/$RULE/run" >/dev/null; waitjob
+check "seven more placeholders" "$(vm "sudo sh -c 'stat -c %b $H/h*.bin'" | awk '$1 < 64' | wc -l)" "7"
+check "SMB: brought back for the client" "$(vm "smbclient //localhost/Photos -U $USER_NAME%$USER_PASS -c 'get tier-e2e/hard/h1.bin /tmp/tier-h1.bin' >/dev/null 2>&1; md5sum /tmp/tier-h1.bin; rm -f /tmp/tier-h1.bin" | cut -d' ' -f1)" "$(hsum 1)"
+check "NFS: brought back for the client" "$(vm "sudo mkdir -p /mnt/e2e-nfs && sudo mount -t nfs \$(hostname -I | awk '{print \$1}'):/srv/strata/main/Photos /mnt/e2e-nfs && sudo -u $USER_NAME md5sum /mnt/e2e-nfs/tier-e2e/hard/h2.bin; sudo umount /mnt/e2e-nfs" | cut -d' ' -f1)" "$(hsum 2)"
+# Service stopped: systemd keeps the protection, an open waits (never zeros).
+check "service stopped: an open waits, no zeros" "$(vm "sudo systemctl stop strata-tierd; sudo timeout 5 head -c 13 $H/h3.bin | od -An -c | head -1; echo rc=\${PIPESTATUS[0]}")" "rc=124"
+check "…the placeholder is untouched" "$(vm "sudo stat -c '%b' $H/h3.bin" | awk '{print ($1 < 64)}')" "1"
+check "…and the main daemon starts it again" "$(for _ in $(seq 1 50); do st=$(vm "systemctl is-active strata-tierd"); [ "$st" = active ] && break; sleep 5; done; echo "$st")" "active"
+check "…then it opens" "$(vm "sudo head -c 13 $H/h3.bin")" "STRATA-HARD-3"
+# Killed: restarted by systemd with the group it kept; the open waits.
+check "service killed: the open waits for the restart" "$(vm "sudo systemctl kill -s KILL strata-tierd; sleep 0.3; sudo timeout 30 head -c 13 $H/h4.bin")" "STRATA-HARD-4"
+# The package installed again (an upgrade): a reload, a read during it.
+if vm "test -f /tmp/strataos.deb"; then
+  PID1=$(vm "systemctl show -p MainPID --value strata-tierd")
+  check "upgrade with placeholders: same protection, a read during it" "$(vm "(sudo -u $USER_NAME md5sum $H/h6.bin > /tmp/tier-h6.sum 2>&1 &) ; sudo DEBIAN_FRONTEND=noninteractive dpkg -i /tmp/strataos.deb >/dev/null 2>&1; sleep 3; systemctl is-active strata-tierd; systemctl show -p MainPID --value strata-tierd; sudo head -c 13 $H/h5.bin; echo; cat /tmp/tier-h6.sum" | tr '\n' ' ')" "active $PID1 STRATA-HARD-5 $(hsum 6)"
+else
+  echo "  (no /tmp/strataos.deb on the VM: the upgrade check is skipped)"
+fi
+# Backups leave the placeholders out and bring nothing back.
+TB=/srv/strata/fast/e2e-tier-bk  # another volume (a copy on the same disks is refused)
+BKT=$(c POST /api/backups -d "{\"name\":\"e2e tier copy\",\"kind\":\"rsync\",\"sources\":[\"$H\"],\"destType\":\"local\",\"destPath\":\"$TB\",\"cron\":\"\",\"enabled\":true}" | py 'print(d["id"])')
+check "rsync backup with placeholders" "$(job "$(c POST "/api/backups/$BKT/run")")" "success"
+check "…copies the files on the NAS, not the placeholder" "$(vm "sudo ls $TB/hard/ | tr '\n' ' '")" "h1.bin h2.bin h3.bin h4.bin h5.bin h6.bin "
+check "…and h7 stays in the cloud" "$(vm "sudo stat -c '%b' $H/h7.bin" | awk '{print ($1 < 64)}')" "1"
+RBT=$(c POST /api/backups -d "{\"name\":\"e2e tier restic\",\"kind\":\"restic\",\"sources\":[\"$H\"],\"destType\":\"local\",\"destPath\":\"$TB-restic\",\"password\":\"Restic-Tier-2026\",\"cron\":\"\",\"enabled\":true}" | py 'print(d["id"])')
+check "restic backup with placeholders" "$(job "$(c POST "/api/backups/$RBT/run")")" "success"
+check "…h7 still in the cloud, nothing refused" "$(vm "sudo stat -c '%b' $H/h7.bin" | awk '{print ($1 < 64)}') $(tier | py 'print(sum(1 for e in d["status"]["events"] if e["kind"]=="refused" and "/hard/" in e["path"]))')" "1 0"
+c DELETE "/api/backups/$BKT" >/dev/null; c DELETE "/api/backups/$RBT" >/dev/null
+vm "sudo rm -rf $TB $TB-restic"
+
 check "rule with files kept" "$(c DELETE "/api/tiering/rules/$RULE")" "bring them back first"
 c POST "/api/tiering/rules/$RULE/recall" >/dev/null; waitjob
 check "brought everything back" "$(tier | py 'print(d["status"]["totals"].get("'"$RULE"'", {}).get("files", 0))') $(vm "sudo md5sum $T/sub/a.bin" | cut -d' ' -f1)" "0 $SUM_A"

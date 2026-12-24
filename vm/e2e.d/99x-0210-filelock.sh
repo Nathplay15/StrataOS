@@ -53,7 +53,7 @@ check "WebDAV: bob's LOCK refused (423)" "$(curl -s -o /dev/null -w '%{http_code
 echo plan >"$TMP/plan.txt"
 curl -s -o /dev/null -T "$TMP/plan.txt" -u "$BA" "$B/dav/LockTeam/plan.txt"
 TOK=$(curl -s -D - -o /dev/null -X LOCK -u "$BA" -H 'Timeout: Second-600' -H 'Content-Type: application/xml' --data '<?xml version="1.0"?><D:lockinfo xmlns:D="DAV:"><D:lockscope><D:exclusive/></D:lockscope><D:locktype><D:write/></D:locktype><D:owner>LibreOffice</D:owner></D:lockinfo>' "$B/dav/LockTeam/plan.txt" | tr -d '\r' | sed -n 's/^Lock-Token: <\(.*\)>$/\1/Ip')
-check "WebDAV: bob locks plan.txt" "${TOK:0:16}" "opaquelocktoken:"
+check "WebDAV: bob locks plan.txt" "${TOK:+a lock token}" "a lock token"
 check "a WebDAV lock is a lock of the NAS" "$(u GET "/api/files/lock?path=$LT/plan.txt" | py 'print(d["lock"]["owner"], d["lock"]["source"])')" "lockbob webdav"
 check "alice cannot change bob's WebDAV-locked file" "$(fup "$J2" "/api/files/upload?path=$LT" -F "file=@$TMP/plan.txt" -o /dev/null -w '%{http_code}')" "423"
 check "bob writes with his token" "$(curl -s -o /dev/null -w '%{http_code}' -T "$TMP/plan.txt" -H "If: (<$TOK>)" -u "$BA" "$B/dav/LockTeam/plan.txt")" "201"

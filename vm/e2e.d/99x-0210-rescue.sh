@@ -10,7 +10,7 @@
 # cache beforehand: no download from the release.
 section "Rescue 0.21: stick with the system backup, off-site system backups, media server restore"
 SYS=/srv/strata/main/e2e-rescue-sys
-REPO=/srv/strata/main/e2e-rescue-repo
+REPO=/srv/strata/fast/e2e-rescue-repo  # off site: on another volume than the system backup
 vm "sudo rm -rf $SYS $REPO; sudo mkdir -p $SYS/strataos-system-backup"
 
 # ---- A system backup, copied off site by a versioned backup ----
