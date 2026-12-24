@@ -1,16 +1,18 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowDownToLine, ArrowRightLeft, Cpu, ExternalLink, Film, FolderLock, KeyRound, MonitorPlay, RefreshCw, Trash2, Users } from "lucide-react";
+import { ArchiveRestore, ArrowDownToLine, ArrowRightLeft, Cpu, ExternalLink, Film, FolderLock, KeyRound, MonitorPlay, RefreshCw, Trash2, Users } from "lucide-react";
 import { api } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
 import { tr } from "../../lib/i18n";
 import { simpleMode, useUILevel } from "../../lib/uilevel";
-import { Badge, Button, Card, Checkbox, ErrorBox, Input, Modal, Notice, PageHeader, Spinner, Switch } from "../../components/ui";
+import { Badge, Button, Card, Checkbox, ErrorBox, Field, Input, Modal, Notice, PageHeader, Spinner, Switch, useUI } from "../../components/ui";
+import { FolderPicker } from "../../components/FolderPicker";
+import { dateTime } from "../../lib/format";
 import { ComponentUninstallModal, AppUninstallModal } from "../../components/Uninstall";
 import { AppLink } from "../../components/AppLink";
 import type { AppStoreData, User } from "../../lib/types";
 import { KindBadge, LicenseBadge } from "./appKinds";
-import { adviceText, folderChanges, libraryKindLabel, type MediaServer } from "./mediaServers";
+import { adviceText, folderChanges, libraryKindLabel, type MediaBackup, type MediaServer } from "./mediaServers";
 
 // Jellyfin and Plex, integrated with the NAS: installed from their makers'
 // own repositories (package) or as an App Center container, with the shared
@@ -162,6 +164,44 @@ function Claim() {
   );
 }
 
+/** Puts a backup made by a backup task back (settings, libraries, accounts, what was watched). */
+function RestoreModal({ m, onClose }: { m: MediaServer; onClose: () => void }) {
+  const { confirm } = useUI();
+  const simple = simpleMode(useUILevel());
+  const list = useQuery({ queryKey: ["mediaserver-backups", m.id], queryFn: () => api.get<MediaBackup[]>(`/api/mediaservers/${m.id}/backups`) });
+  const [folder, setFolder] = useState("");
+  const restore = useAction((b: { task?: string; point?: string; path: string }) => api.post(`/api/mediaservers/${m.id}/restore`, b), { onDone: onClose });
+  const ask = async (b: { task?: string; point?: string; path: string }, when: string) => {
+    if (await confirm({ title: tr("Restore {0}?", m.name), text: tr("{0} is stopped and its settings, libraries and accounts are replaced by the backup of {1}. Your films and music are not touched. If it does not start again, it is put back as it was.", m.name, when), danger: true, confirm: tr("Restore") })) restore.mutate(b);
+  };
+  return (
+    <Modal open onClose={onClose} title={tr("Restore {0} from a backup", m.name)} footer={<Button onClick={onClose}>{tr("Close")}</Button>}>
+      <div className="space-y-3">
+        {list.isLoading && <Spinner />}
+        {list.data && list.data.length === 0 && <Notice>{tr("No backup of {0} was found. Add it to a backup task (Backup → the task → Media servers), or choose the folder of a backup below.", m.name)}</Notice>}
+        {list.data?.map((b) => (
+          <div key={b.task + b.path} className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-panel-2 px-3 py-2.5">
+            <div className="min-w-0 flex-1 text-[12.5px]">
+              <div className="font-medium">{dateTime(b.date)}</div>
+              <div className="text-muted text-[11.5px]">{tr("In “{0}”", b.taskName)}{!simple ? ` · ${b.path}` : ""}</div>
+            </div>
+            <Button size="sm" icon={<ArchiveRestore size={13} />} loading={restore.isPending && restore.variables?.path === b.path} onClick={() => ask({ task: b.task, point: b.point, path: b.path }, dateTime(b.date))}>{tr("Restore")}</Button>
+          </div>
+        ))}
+        {!simple && (
+          <Field label={tr("Or the folder of a backup on the NAS")} hint={tr("The folder mediaservers/{0} of a backup (restored first with Backup → Restore if needed).", m.id)}>
+            <div className="flex gap-2">
+              <div className="flex-1"><FolderPicker value={folder} onChange={setFolder} label={tr("Folder")} /></div>
+              <Button disabled={!folder} onClick={() => ask({ path: folder }, folder)}>{tr("Restore")}</Button>
+            </div>
+          </Field>
+        )}
+        <ErrorBox error={list.error || restore.error} />
+      </div>
+    </Modal>
+  );
+}
+
 function Installed({ m }: { m: MediaServer }) {
   const simple = simpleMode(useUILevel());
   const setup = useAction(() => api.post(`/api/mediaservers/${m.id}/setup`));
@@ -170,6 +210,7 @@ function Installed({ m }: { m: MediaServer }) {
   const ldap = useAction(() => api.post("/api/mediaservers/jellyfin/ldap"));
   const [removing, setRemoving] = useState(false);
   const [accounts, setAccounts] = useState(false);
+  const [restoring, setRestoring] = useState(false);
   const native = m.mode === "native";
   return (
     <div className="space-y-4">
@@ -220,11 +261,13 @@ function Installed({ m }: { m: MediaServer }) {
         <a href={openURL(m)} target="_blank" rel="noreferrer"><Button variant="primary" icon={<ExternalLink size={14} />}>{tr("Open")}</Button></a>
         <Button icon={<RefreshCw size={14} />} loading={setup.isPending} onClick={() => setup.mutate()}>{tr("Set up again")}</Button>
         {native && <Button icon={<ArrowDownToLine size={14} />} loading={update.isPending} onClick={() => update.mutate()}>{tr("Update now")}</Button>}
+        {native && <Button icon={<ArchiveRestore size={14} />} onClick={() => setRestoring(true)}>{tr("Restore a backup")}</Button>}
         {!simple && !native && <AppLink to="/docker/stacks"><Button variant="ghost">{tr("Manage")}</Button></AppLink>}
         <Button variant="ghost" className="ml-auto text-danger" icon={<Trash2 size={14} />} onClick={() => setRemoving(true)}>{tr("Uninstall")}</Button>
       </div>
       {removing && (native ? <ComponentUninstallModal id={m.id} label={m.name} onClose={() => setRemoving(false)} /> : <AppUninstallModal stack={m.stack!} name={m.name} onClose={() => setRemoving(false)} />)}
       {accounts && <AccountsModal m={m} onClose={() => setAccounts(false)} />}
+      {restoring && <RestoreModal m={m} onClose={() => setRestoring(false)} />}
     </div>
   );
 }
