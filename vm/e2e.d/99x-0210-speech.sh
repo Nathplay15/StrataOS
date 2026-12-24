@@ -30,7 +30,13 @@ else
   check "a .vtt file next to the video" "$(vm 'sudo head -1 /srv/strata/main/Photos/e2e-0210/clip.en.vtt')" "WEBVTT"
   check "no second .srt track" "$(vm 'test -e /srv/strata/main/Photos/e2e-0210/clip.en.srt && echo there || echo none')" "none"
   check "transcript with timed lines" "$(c GET '/api/stt/transcript?path=/srv/strata/main/Photos/e2e-0210/clip.mp4' | py 'print("lighthouse" in d["text"].lower(), len(d["cues"]) > 0, d["source"])')" "True True clip.en.vtt"
-  check "member outside her shares gets no transcript" "$(u GET '/api/stt/transcript?path=/srv/strata/main/Photos/e2e-0210/clip.mp4' -o /dev/null -w 'code %{http_code}')" "code 40"
+  # alice is in @famille, which may open Photos: an account without shares.
+  c POST /api/users -d '{"username":"sttnobody","password":"Stt-Nobody-Pass-1","role":"user","groups":[]}' >/dev/null
+  SJ=$(mktemp)
+  curl -s -c "$SJ" -H 'X-Strata: 1' -H 'Content-Type: application/json' -X POST "$B/api/login" -d '{"username":"sttnobody","password":"Stt-Nobody-Pass-1"}' >/dev/null
+  check "member outside her shares gets no transcript" "$(curl -s -b "$SJ" -H 'X-Strata: 1' "$B/api/stt/transcript?path=/srv/strata/main/Photos/e2e-0210/clip.mp4" -o /dev/null -w 'code %{http_code}')" "code 40"
+  check "alice, who may open Photos, gets it" "$(u GET '/api/stt/transcript?path=/srv/strata/main/Photos/e2e-0210/clip.mp4' -o /dev/null -w 'code %{http_code}')" "code 200"
+  rm -f "$SJ"; c DELETE /api/users/sttnobody >/dev/null
   # The background work transcribes a voice note of a chosen folder by itself.
   vm 'sudo ffmpeg -loglevel error -y -i /tmp/e2e-0210.wav /srv/strata/main/Photos/e2e-0210/Voice/memo.m4a'
   check "voice-note folder saved" "$(c PUT /api/stt/settings -d '{"language":"en","format":"vtt","voiceFolders":["/srv/strata/main/Photos/e2e-0210/Voice"],"limits":{"threads":1}}' -o /dev/null -w 'code %{http_code}')" "code 200"

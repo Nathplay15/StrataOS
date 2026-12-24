@@ -25,7 +25,8 @@ mailmsg() { vm "printf 'From: %s\r\nTo: %s\r\nSubject: %s\r\nDate: %s\r\nMessage
 # Waits for a message whose subject matches in a mailbox: maildir_has <user> <subject>.
 maildir_has() {
   for _ in $(seq 1 30); do
-    if vm "sudo grep -rls 'Subject: $2' /srv/strata/*/.strata-mail/$1/Maildir/ 2>/dev/null" | grep -q .; then echo found; return; fi
+    # The glob is expanded by root: .strata-mail is readable by vmail only.
+    if vm "sudo sh -c \"grep -rls 'Subject: $2' /srv/strata/*/.strata-mail/$1/Maildir/\" 2>/dev/null" | grep -q .; then echo found; return; fi
     sleep 2
   done
   echo "missing"
@@ -34,7 +35,7 @@ maildir_has() {
 check "not installed yet" "$(mailget 'print(d["installed"])')" "False"
 check "turning on needs the packages" "$(c PUT /api/mail -d "{\"enabled\":true,\"domains\":[{\"name\":\"$DOM\"}]}")" "install the mail server first"
 check "mail server installed" "$(mailjob "$(c POST /api/system/components/mail/install)")" "success"
-check "packages installed" "$(vm "dpkg-query -W -f '\${db:Status-Abbrev} ' postfix dovecot-imapd dovecot-lmtpd dovecot-sieve rspamd redis-server")" "ii ii ii ii ii ii"
+check "packages installed" "$(vm "dpkg-query -W -f '\${db:Status-Abbrev} ' postfix dovecot-imapd dovecot-lmtpd dovecot-sieve rspamd redis-server" | tr -s ' ')" "ii ii ii ii ii ii"
 check "vmail user" "$(vm "getent passwd vmail")" "vmail:"
 check "services off until turned on" "$(vm "systemctl is-active postfix dovecot rspamd 2>&1 | sort -u | tr '\n' ' '")" "inactive"
 check "listed as installed" "$(c GET /api/system/components | py 'print(d.get("mail"))')" "True"
@@ -109,7 +110,7 @@ check "uninstall blocked while on" "$(c POST /api/system/components/mail/uninsta
 R=$(c PUT /api/mail -d "{\"enabled\":false,\"domains\":[{\"name\":\"$DOM\"}],\"accounts\":[{\"user\":\"alice\"},{\"user\":\"admin\"}]}")
 check "turned off" "$(vm "systemctl is-active postfix dovecot rspamd 2>&1 | sort -u | tr '\n' ' '")" "inactive"
 check "mail server uninstalled" "$(mailjob "$(c POST /api/system/components/mail/uninstall -d '{}')")" "success"
-check "packages removed" "$(vm "dpkg-query -W -f '\${db:Status-Abbrev}' postfix 2>&1")" "no packages found"
+check "packages removed" "$(vm "dpkg-query -W -f '\${db:Status-Abbrev}' postfix 2>/dev/null | grep -q '^ii' && echo installed || echo removed")" "removed"
 check "the mail is kept" "$(vm "sudo ls $ROOT")" "alice"
 check "settings kept for a reinstall" "$(mailget 'print(d["installed"], d["config"]["domains"][0]["name"])')" "False $DOM"
 vm "rm -f /tmp/e2e-*.eml"

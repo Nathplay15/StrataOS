@@ -44,7 +44,7 @@ check "moved to the package" "$(jobw "$(c POST /api/syncthing/migrate)")" "succe
 check "now a package, migrated from the stack, running" "$(stv 'print(d["installed"], d.get("migratedFrom"), d["running"])')" "True syncthing True"
 check "the same device ID" "$(stv 'print(d.get("deviceID"))')" "$CID"
 check "the folder kept, at its path on the NAS" "$(stv 'print([(f["id"], f["path"]) for f in d["folders"]])')" "('e2e-fold', '$STDATA/data/e2e')"
-check "package installed" "$(vm "dpkg-query -W -f '\${db:Status-Abbrev} \${Version}' syncthing")" "ii 2."
+check "package installed" "$(vm "dpkg-query -W -f '\${db:Status-Abbrev} \${Version}' syncthing" | tr -s ' ')" "ii 2."
 check "repository apt.syncthing.net, stable-v2" "$(vm "cat /etc/apt/sources.list.d/syncthing.sources")" "Components: stable-v2"
 check "signed by the pinned key" "$(vm "gpg --show-keys --with-colons /etc/apt/keyrings/syncthing.gpg | grep ^fpr")" "FBA2E162F2F44657B38F0309E5665F9BD5970C47"
 check "preferred to Debian's package" "$(vm "apt-cache policy syncthing | sed -n 's/ *Candidate: *//p;s/ *Candidat : *//p'")" "2."
@@ -74,7 +74,7 @@ FOLD=$(echo "$KEEP" | python3 -c "import sys,json; l=json.load(sys.stdin); l.app
 check "Media read-only" "$(jobw "$(c PUT /api/syncthing/folders -d "$FOLD")")" "success"
 check "Media sent only" "$(stv 'print([f["type"] for f in d["folders"] if f["path"]=="'"$MEDIA"'"])')" "sendonly"
 check "sandbox: Media read-only" "$(vm "cat /etc/systemd/system/syncthing@syncthing.service.d/strataos.conf")" "BindReadOnlyPaths=$MEDIA:$MEDIA"
-check "the service cannot write to Media" "$(vm "sudo nsenter -t \$(systemctl show -p MainPID --value syncthing@syncthing) -m touch '$MEDIA/e2e-st' 2>&1; ls '$MEDIA/e2e-st' 2>&1")" "No such file"
+check "the service cannot write to Media" "$(vm "sudo nsenter -t \$(systemctl show -p MainPID --value syncthing@syncthing) -m touch '$MEDIA/e2e-st' 2>&1; sudo ls '$MEDIA/e2e-st' 2>&1")" "No such file"
 
 # ---- A device ----
 DEV=MFZWI3D-BONSGYC-YLTMRWG-C43ENR5-QXGZCMT-2LMQK3S-SWA5QFS-TXMKTAE

@@ -8,6 +8,8 @@
 section "File locking and shared labels"
 F5=$(mktemp)
 f5() { local m=$1 p=$2; shift 2; curl -s -b "$F5" -c "$F5" -X "$m" -H 'X-Strata: 1' -H 'Content-Type: application/json' "$B$p" "$@"; }
+# Uploads are multipart: without the JSON content type of c, u and f5.
+fup() { local jar=$1 p=$2; shift 2; curl -s -b "$jar" -c "$jar" -X POST -H 'X-Strata: 1' "$B$p" "$@"; }
 c POST /api/users -d '{"username":"lockbob","password":"Lock-Bob-Pass-1","role":"user","groups":[]}' >/dev/null
 c POST /api/users -d '{"username":"lockcarol","password":"Lock-Carol-Pass-1","role":"user","groups":[]}' >/dev/null
 f5 POST /api/login -d '{"username":"lockbob","password":"Lock-Bob-Pass-1"}' >/dev/null
@@ -15,22 +17,22 @@ check "team share" "$(c POST /api/shares -d "{\"name\":\"LockTeam\",\"path\":\"/
 LT=/srv/strata/main/LockTeam
 u POST /api/files/mkdir -d "{\"path\":\"$LT/Plans\"}" >/dev/null
 echo v1 >"$TMP/budget.ods"
-u POST "/api/files/upload?path=$LT" -F "file=@$TMP/budget.ods" >/dev/null
-u POST "/api/files/upload?path=$LT/Plans" -F "file=@$TMP/budget.ods;filename=house.pdf" >/dev/null
+fup "$J2" "/api/files/upload?path=$LT" -F "file=@$TMP/budget.ods" >/dev/null
+fup "$J2" "/api/files/upload?path=$LT/Plans" -F "file=@$TMP/budget.ods;filename=house.pdf" >/dev/null
 F=$LT/budget.ods
 
 # Locks in the file manager.
 check "alice locks the file" "$(u POST /api/files/lock -d "{\"path\":\"$F\",\"hours\":2,\"note\":\"prices\"}" | py 'print(d["lock"]["owner"], d["lock"]["mine"], d["lock"]["note"])')" "alice True prices"
 check "bob sees who locked it" "$(f5 GET "/api/files?path=$LT" | py 'print([(e["lock"]["owner"], e["lock"]["mine"]) for e in d["entries"] if e["name"]=="budget.ods"])')" "[('alice', False)]"
-check "bob cannot replace it (423)" "$(f5 POST "/api/files/upload?path=$LT" -F "file=@$TMP/budget.ods" -o /dev/null -w '%{http_code}')" "423"
+check "bob cannot replace it (423)" "$(fup "$F5" "/api/files/upload?path=$LT" -F "file=@$TMP/budget.ods" -o /dev/null -w '%{http_code}')" "423"
 check "bob cannot rename it" "$(f5 POST /api/files/rename -d "{\"from\":\"$F\",\"to\":\"$LT/x.ods\"}" | py 'print(d["error"])')" "locked by alice"
 check "bob cannot delete it" "$(f5 POST /api/files/trash -d "{\"paths\":[\"$F\"]}" -o /dev/null -w '%{http_code}')" "423"
 check "bob cannot save it in the editor" "$(f5 GET "/api/files/content?path=$F" | py 'print(d.get("readOnlyReason",""))' 2>/dev/null)" "locked by alice"
 check "bob can still read it" "$(f5 GET "/api/files/download?path=$F")" "v1"
 check "bob cannot unlock it" "$(f5 POST /api/files/unlock -d "{\"path\":\"$F\",\"force\":true}" -o /dev/null -w '%{http_code}')" "403"
-check "the administrator cannot write it either" "$(c POST "/api/files/upload?path=$LT" -F "file=@$TMP/budget.ods" -o /dev/null -w '%{http_code}')" "423"
+check "the administrator cannot write it either" "$(fup "$J" "/api/files/upload?path=$LT" -F "file=@$TMP/budget.ods" -o /dev/null -w '%{http_code}')" "423"
 check "nor delete the share's folder holding it" "$(c POST /api/files/trash -d "{\"paths\":[\"$LT/Plans\",\"$F\"]}" -o /dev/null -w '%{http_code}')" "423"
-check "alice keeps full access" "$(echo v2 >"$TMP/budget.ods"; u POST "/api/files/upload?path=$LT" -F "file=@$TMP/budget.ods" -o /dev/null -w '%{http_code}')" "200"
+check "alice keeps full access" "$(echo v2 >"$TMP/budget.ods"; fup "$J2" "/api/files/upload?path=$LT" -F "file=@$TMP/budget.ods" -o /dev/null -w '%{http_code}')" "200"
 check "the lock follows alice's rename" "$(u POST /api/files/rename -d "{\"from\":\"$F\",\"to\":\"$LT/budget-2027.ods\"}" >/dev/null; f5 GET "/api/files/lock?path=$LT/budget-2027.ods" | py 'print(d["lock"]["owner"])')" "alice"
 F=$LT/budget-2027.ods
 check "own locks listed" "$(u GET /api/files/locks | py 'print([l["path"] for l in d["locks"]])')" "budget-2027.ods"
@@ -53,7 +55,7 @@ curl -s -o /dev/null -T "$TMP/plan.txt" -u "$BA" "$B/dav/LockTeam/plan.txt"
 TOK=$(curl -s -D - -o /dev/null -X LOCK -u "$BA" -H 'Timeout: Second-600' -H 'Content-Type: application/xml' --data '<?xml version="1.0"?><D:lockinfo xmlns:D="DAV:"><D:lockscope><D:exclusive/></D:lockscope><D:locktype><D:write/></D:locktype><D:owner>LibreOffice</D:owner></D:lockinfo>' "$B/dav/LockTeam/plan.txt" | tr -d '\r' | sed -n 's/^Lock-Token: <\(.*\)>$/\1/Ip')
 check "WebDAV: bob locks plan.txt" "${TOK:0:16}" "opaquelocktoken:"
 check "a WebDAV lock is a lock of the NAS" "$(u GET "/api/files/lock?path=$LT/plan.txt" | py 'print(d["lock"]["owner"], d["lock"]["source"])')" "lockbob webdav"
-check "alice cannot change bob's WebDAV-locked file" "$(u POST "/api/files/upload?path=$LT" -F "file=@$TMP/plan.txt" -o /dev/null -w '%{http_code}')" "423"
+check "alice cannot change bob's WebDAV-locked file" "$(fup "$J2" "/api/files/upload?path=$LT" -F "file=@$TMP/plan.txt" -o /dev/null -w '%{http_code}')" "423"
 check "bob writes with his token" "$(curl -s -o /dev/null -w '%{http_code}' -T "$TMP/plan.txt" -H "If: (<$TOK>)" -u "$BA" "$B/dav/LockTeam/plan.txt")" "201"
 check "WebDAV UNLOCK frees it" "$(curl -s -o /dev/null -w '%{http_code}' -X UNLOCK -H "Lock-Token: <$TOK>" -u "$BA" "$B/dav/LockTeam/plan.txt"; u GET "/api/files/lock?path=$LT/plan.txt" | py 'print(d["lock"])')" "204None"
 c PUT /api/fileservices -d "$FS0" >/dev/null
