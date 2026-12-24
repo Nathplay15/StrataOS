@@ -10598,6 +10598,8 @@
  "Web": "Web",
  "What it can access": "Ce à quoi elle peut accéder",
  "see Flathub": "voir Flathub",
+ "On that page: sign in, create a key, copy it and paste it here. The API is often billed separately from a chat subscription.": "Sur cette page : connectez-vous, créez une clé, copiez-la et collez-la ici. L'API est souvent facturée à part d'un abonnement de chat.",
+ "{0} offers no account sign-in for apps like StrataOS: an API key is the way it documents.": "{0} ne propose pas de connexion par compte pour des applications comme StrataOS : une clé d'API est le moyen qu'il documente.",
  "Albums, favorites, descriptions and places are kept. Google no longer lets other apps read a whole Google Photos library, so the Takeout archive is the way to get everything.": "Les albums, les favoris, les descriptions et les lieux sont gardés. Google ne laisse plus les autres applications lire toute une photothèque Google Photos : l'archive Takeout est le moyen de tout récupérer.",
  "An import into this folder is running.": "Un import vers ce dossier est en cours.",
  "An import into this folder stopped before the end ({0} photos sorted). Start it again with the same files: it goes on where it stopped.": "Un import vers ce dossier s'est arrêté avant la fin ({0} photos classées). Relancez-le avec les mêmes fichiers : il reprend là où il s'était arrêté.",

@@ -32,18 +32,24 @@ type assistantPreset struct {
 	// Native: the provider is not OpenAI-compatible and is spoken to with
 	// its own API (Anthropic's Messages API).
 	Native string `json:"native,omitempty"`
+	// NoSignIn: the provider documents no sign-in that an app installed on
+	// a NAS can use with the person's account (checked for 0.21): the
+	// interface says so, so nobody looks for one.
+	NoSignIn bool `json:"noSignIn,omitempty"`
 }
 
 // assistantPresets: base URLs and key pages from each provider's
-// documentation (see the release notes of 0.16 for the sources).
+// documentation (see the release notes of 0.16 for the sources; Mistral's
+// key page as its documentation gives it since 2026: docs.mistral.ai
+// /admin/identity-access/api-keys).
 var assistantPresets = []assistantPreset{
-	{ID: "mistral", Name: "Mistral", URL: "https://api.mistral.ai/v1", KeyURL: "https://console.mistral.ai/api-keys", NeedsKey: true,
+	{ID: "mistral", Name: "Mistral", URL: "https://api.mistral.ai/v1", KeyURL: "https://console.mistral.ai/home?profile_dialog=api-keys", NeedsKey: true, NoSignIn: true,
 		Prefer: []string{"mistral-medium-latest", "mistral-large-latest", "mistral-small-latest"}},
-	{ID: "deepseek", Name: "DeepSeek", URL: "https://api.deepseek.com", KeyURL: "https://platform.deepseek.com/api_keys", NeedsKey: true,
+	{ID: "deepseek", Name: "DeepSeek", URL: "https://api.deepseek.com", KeyURL: "https://platform.deepseek.com/api_keys", NeedsKey: true, NoSignIn: true,
 		Prefer: []string{"deepseek-flash", "deepseek-v4-pro", "deepseek-chat"}},
-	{ID: "kimi", Name: "Kimi (Moonshot)", URL: "https://api.moonshot.ai/v1", KeyURL: "https://platform.kimi.ai/console/api-keys", NeedsKey: true,
+	{ID: "kimi", Name: "Kimi (Moonshot)", URL: "https://api.moonshot.ai/v1", KeyURL: "https://platform.kimi.ai/console/api-keys", NeedsKey: true, NoSignIn: true,
 		Prefer: []string{"kimi-k3", "kimi-k3.1-pro", "kimi-latest"}},
-	{ID: "anthropic", Name: "Anthropic Claude", URL: "https://api.anthropic.com/v1", KeyURL: "https://platform.claude.com/keys/api-keys", NeedsKey: true,
+	{ID: "anthropic", Name: "Anthropic Claude", URL: "https://api.anthropic.com/v1", KeyURL: "https://platform.claude.com/keys/api-keys", NeedsKey: true, NoSignIn: true,
 		Prefer: []string{"claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"}, Native: "anthropic"},
 	{ID: "openai", Name: "OpenAI", URL: "https://api.openai.com/v1", KeyURL: "https://platform.openai.com/api-keys", NeedsKey: true,
 		Prefer: []string{"gpt-6.2-astra", "gpt-6.2-sol", "gpt-6-luna"}},
@@ -102,11 +108,12 @@ func (s *Server) assistantPresetRoutes() {
 		if p == nil {
 			return nil, badRequest("unknown provider")
 		}
-		req.Key = strings.TrimSpace(req.Key)
-		if p.NeedsKey && req.Key == "" {
-			return nil, badRequest("paste the API key of the provider first")
-		}
-		if strings.ContainsAny(req.Key, "\n\r") || len(req.Key) > 512 {
+		req.Key = cleanAPIKey(req.Key)
+		if p.NeedsKey {
+			if msg := apiKeyProblem(req.Key); msg != "" {
+				return nil, badRequest(msg)
+			}
+		} else if len(req.Key) > 512 {
 			return nil, badRequest("invalid characters")
 		}
 		u := p.URL
@@ -121,7 +128,7 @@ func (s *Server) assistantPresetRoutes() {
 		prov := store.AssistantProvider{ID: "edit", Kind: "endpoint", URL: u, Key: req.Key}
 		models, _, err := s.providerModels(r.Context(), set.ProjectAssistant(&prov))
 		if err != nil {
-			return nil, err
+			return nil, keyCheckError(p, req.Key, err)
 		}
 		if models == nil {
 			models = []providerModel{}

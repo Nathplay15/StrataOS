@@ -87,10 +87,11 @@ func getJSON(ctx context.Context, endpoint string, header http.Header, out any) 
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
 	if resp.StatusCode/100 != 2 {
-		if m := providerMessage(raw); m != "" {
-			return badRequest(fmt.Sprintf("the assistant endpoint %s answered %d: %s", req.URL, resp.StatusCode, m))
+		pe := &providerHTTPError{Status: resp.StatusCode, Msg: providerMessage(raw)}
+		if pe.Msg != "" {
+			return &Error{Status: http.StatusBadRequest, Msg: fmt.Sprintf("the assistant endpoint %s answered %d: %s", req.URL, resp.StatusCode, pe.Msg), Err: pe}
 		}
-		return badRequest(fmt.Sprintf("the assistant endpoint %s answered %d", req.URL, resp.StatusCode))
+		return &Error{Status: http.StatusBadRequest, Msg: fmt.Sprintf("the assistant endpoint %s answered %d", req.URL, resp.StatusCode), Err: pe}
 	}
 	if json.Unmarshal(raw, out) != nil {
 		return badRequest(fmt.Sprintf("the assistant endpoint %s answered %d with an invalid body", req.URL, resp.StatusCode))

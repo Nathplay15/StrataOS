@@ -12,7 +12,7 @@ check "local preset tested without a key" "$(c POST /api/assistant/presets/check
 check "members cannot use the presets" "$(u GET /api/assistant/presets -o /dev/null -w '%{http_code}')" "403"
 # A wrong key is reported by the provider (only when the VM reaches it).
 if vm 'curl -s -o /dev/null -m 15 -w "%{http_code}" https://api.mistral.ai/v1/models' | grep -q 401; then
-  check "a wrong key is refused by the provider" "$(c POST /api/assistant/presets/check -d '{"preset":"mistral","key":"wrong-key-e2e"}')" "answered 401"
+  check "a wrong key is refused by the provider" "$(c POST /api/assistant/presets/check -d '{"preset":"mistral","key":"wrong-key-e2e-0123456789"}')" "Mistral refused the key"
 fi
 
 section "App icon badge"

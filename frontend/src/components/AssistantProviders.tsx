@@ -118,7 +118,7 @@ export function AssistantProvidersCard() {
   );
 }
 
-type Preset = { id: string; name: string; url: string; keyUrl?: string; needsKey: boolean; prefer: string[]; native?: string };
+type Preset = { id: string; name: string; url: string; keyUrl?: string; needsKey: boolean; prefer: string[]; native?: string; noSignIn?: boolean };
 type PresetCheck = { ok: boolean; url: string; models: ModelInfo[]; model: string };
 
 /** One click: choose the provider, paste its key; the NAS fills in the
@@ -152,6 +152,8 @@ function PresetSetup({ onAdd }: { onAdd: (p: Omit<AssistantProvider, "id">) => v
                 <Input type="password" autoComplete="off" value={key} onChange={(e) => { setKey(e.target.value); setChecked(null); }} placeholder={tr("Paste the key here")} />
               </Field>
               {sel.keyUrl && <div><a className="inline-flex items-center gap-1 text-[12.5px] text-accent hover:underline" href={sel.keyUrl} target="_blank" rel="noreferrer noopener"><ExternalLink size={13} />{tr("Where do I get a key?")}</a></div>}
+              <p className="text-[12.5px] text-muted">{tr("On that page: sign in, create a key, copy it and paste it here. The API is often billed separately from a chat subscription.")}</p>
+              {sel.noSignIn && <p className="text-[12.5px] text-muted">{tr("{0} offers no account sign-in for apps like StrataOS: an API key is the way it documents.", sel.name)}</p>}
             </>
           ) : <p className="text-[12.5px] text-muted">{tr("A local model needs no key: Ollama must run on the NAS (install it from the App Center, then download a model below).")}</p>}
           <ErrorBox error={check.error} />

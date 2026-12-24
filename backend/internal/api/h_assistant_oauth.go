@@ -39,6 +39,13 @@ type oauthProvider struct {
 // oauthProviders: none is offered. The Mistral device sign-in of 0.15.0
 // used endpoints that could not be confirmed and was removed in 0.15.2
 // (API keys work); the flow stays for a provider that documents one.
+// Checked again for 0.21 (December 2026) in the official documentation of
+// Mistral, DeepSeek, Kimi and Anthropic: none documents a device flow or a
+// sign-in that an app installed on a NAS can use to call its models with the
+// person's account (Anthropic's "Sign in with Claude" only identifies a
+// person; its "Linked billing" needs the app maker's back end, a client
+// assertion from its identity provider and pushed authorization requests).
+// The API-key setup is made easy instead (h_assistant_keycheck.go).
 var oauthProviders = map[string]*oauthProvider{}
 
 // oauthFormPost posts a form to one provider endpoint and decodes the JSON

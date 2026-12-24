@@ -10598,6 +10598,8 @@
  "Web": "网页",
  "What it can access": "它可以访问的内容",
  "see Flathub": "见 Flathub",
+ "On that page: sign in, create a key, copy it and paste it here. The API is often billed separately from a chat subscription.": "在该页面上：登录、创建密钥、复制后粘贴到这里。API 通常与聊天订阅分开计费。",
+ "{0} offers no account sign-in for apps like StrataOS: an API key is the way it documents.": "{0} 不为 StrataOS 这类应用提供账户登录：API 密钥是其文档中说明的方式。",
  "Albums, favorites, descriptions and places are kept. Google no longer lets other apps read a whole Google Photos library, so the Takeout archive is the way to get everything.": "相册、收藏、描述和地点都会保留。Google 已不再允许其他应用读取整个 Google 相册图库，因此 Takeout 归档是获取全部内容的方式。",
  "An import into this folder is running.": "正在向此文件夹导入。",
  "An import into this folder stopped before the end ({0} photos sorted). Start it again with the same files: it goes on where it stopped.": "向此文件夹的导入在完成前停止了（已整理 {0} 张照片）。用相同的文件再次开始：它会从停止的地方继续。",

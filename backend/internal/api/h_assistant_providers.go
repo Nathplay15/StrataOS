@@ -112,6 +112,9 @@ func mergeAssistantProviders(req *store.Settings, cur store.Settings) error {
 			if known {
 				p.Key = prev.Key
 			}
+		} else {
+			// What is often copied with a key (spaces, quotes, "Bearer ").
+			p.Key = cleanAPIKey(p.Key)
 		}
 		if strings.ContainsAny(p.Key, "\n\r") {
 			return badRequest("invalid characters")
