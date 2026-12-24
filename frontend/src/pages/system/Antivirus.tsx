@@ -1,53 +1,192 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Bug, CalendarClock, Plug, RotateCcw, ShieldAlert, ShieldCheck, Trash2, Unlock } from "lucide-react";
+import { Bug, CalendarClock, ExternalLink, LayoutGrid, Play, Plug, Plus, RotateCcw, ShieldAlert, ShieldCheck, Trash2, Unlock } from "lucide-react";
 import { api } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
-import { bytes, dateTime } from "../../lib/format";
+import { ago, bytes, dateTime } from "../../lib/format";
+import type { Schedule } from "../../lib/types";
 import { AppLink } from "../../components/AppLink";
-import { Button, Card, Empty, ErrorBox, Field, IconButton, Input, Notice, PageHeader, Spinner, Switch, useUI } from "../../components/ui";
-import { tr } from "../../lib/i18n";
+import { Badge, Button, Card, Checkbox, Empty, ErrorBox, Field, IconButton, Input, Modal, Notice, PageHeader, Select, Spinner, Switch, useUI } from "../../components/ui";
+import { srv, tr } from "../../lib/i18n";
+import { describeCron, fromCron, ScheduleEditor, toCron, type Plan } from "./Schedules";
+import { SideMenuApp, Tile } from "./module";
 
 type Item = { id: string; path: string; virus: string; size: number; date: string };
 type Data = { status: { installed: boolean; version: string }; quarantine: Item[] };
 
+const useAV = () => useQuery({ queryKey: ["antivirus"], queryFn: () => api.get<Data>("/api/antivirus"), refetchInterval: 15000 });
+const useScans = () => useQuery({ queryKey: ["schedules"], queryFn: () => api.get<Schedule[]>("/api/schedules"), refetchInterval: 10000, select: (l) => l.filter((s) => s.type === "antivirus") });
+
+/** Antivirus app: overview, scheduled scans, quarantine, ransomware protection.
+ *  Also the Control Panel's antivirus entry (route /system/antivirus). */
 export default function Antivirus() {
-  const { confirm } = useUI();
-  const { data, isLoading, error } = useQuery({ queryKey: ["antivirus"], queryFn: () => api.get<Data>("/api/antivirus"), refetchInterval: 15000 });
+  const { data, isLoading, error } = useAV();
   const install = useAction(() => api.post("/api/system/components/antivirus/install"));
+  const head = { title: tr("Antivirus"), subtitle: tr("Scan shared folders with ClamAV and protect them from ransomware"), icon: <ShieldCheck size={20} /> };
+  if (isLoading || !data) return <div><PageHeader {...head} /><ErrorBox error={error} /><Spinner /></div>;
+  if (!data.status.installed) {
+    return (
+      <div>
+        <PageHeader {...head} />
+        <Card><Empty icon={<Plug />} title={tr("ClamAV is not installed")} text={tr("Virus signatures are then updated automatically several times a day.")} action={<Button variant="primary" loading={install.isPending} onClick={() => install.mutate()}>{tr("Install")}</Button>} /></Card>
+        <div className="mt-5"><RansomwareCard /></div>
+      </div>
+    );
+  }
+  return (
+    <SideMenuApp label={tr("Antivirus")} {...head} items={[
+      { id: "overview", label: tr("Overview"), icon: <LayoutGrid size={16} />, render: (go) => <AVOverview data={data} go={go} /> },
+      { id: "scans", label: tr("Scheduled scans"), icon: <CalendarClock size={16} />, render: () => <Scans /> },
+      { id: "quarantine", label: tr("Quarantine"), icon: <Bug size={16} />, render: () => <Quarantine data={data} /> },
+      { id: "ransomware", label: tr("Ransomware protection"), icon: <ShieldAlert size={16} />, render: () => <RansomwareCard /> },
+    ]} />
+  );
+}
+
+function lastRun(scans: Schedule[]) {
+  return scans.flatMap((s) => s.history.map((h) => ({ ...h, name: s.name }))).sort((x, y) => y.started.localeCompare(x.started))[0];
+}
+
+function AVOverview({ data, go }: { data: Data; go: (id: string) => void }) {
+  const scans = useScans().data ?? [];
+  const rw = useQuery({ queryKey: ["ransomware"], queryFn: () => api.get<Ransom>("/api/ransomware"), refetchInterval: 10000 }).data;
+  const [version, db, dbDate] = data.status.version.split("/");
+  const run = lastRun(scans);
+  const q = data.quarantine.length;
+  return (
+    <div className="space-y-5">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Tile label={tr("Ransomware protection")} icon={<ShieldAlert size={13} />} value={rw ? (rw.enabled ? tr("On") : tr("Off")) : "—"} tone={rw ? (rw.enabled ? "ok" : "warn") : undefined} />
+        <Tile label={tr("Scheduled scans")} icon={<CalendarClock size={13} />} value={scans.filter((s) => s.enabled).length} tone={scans.some((s) => s.enabled) ? "ok" : "warn"} />
+        <Tile label={tr("Last scan")} value={run ? ago(run.started) : tr("Never")} sub={run ? (run.status === "success" ? tr("Completed") : srv(run.message)) : undefined} tone={run && run.status !== "success" ? "warn" : undefined} />
+        <Tile label={tr("Files in quarantine")} icon={<Bug size={13} />} value={q} tone={q ? "danger" : "ok"} />
+      </div>
+      {!scans.some((s) => s.enabled) && <Notice tone="warn">{tr("No scan is scheduled: files are only checked when you run a scan. Schedule one at night.")}</Notice>}
+      <Card title={tr("Quick access")}>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="primary" icon={<CalendarClock size={15} />} onClick={() => go("scans")}>{tr("Scheduled scans")}</Button>
+          <Button icon={<Bug size={15} />} onClick={() => go("quarantine")}>{tr("Quarantine")}</Button>
+          <Button icon={<ShieldAlert size={15} />} onClick={() => go("ransomware")}>{tr("Ransomware protection")}</Button>
+        </div>
+      </Card>
+      <Card title={tr("Engine")}>
+        <div className="grid gap-4 text-[13px] sm:grid-cols-3">
+          <div><div className="text-muted text-[12px]">{tr("Version")}</div><div>{version}</div></div>
+          <div><div className="text-muted text-[12px]">{tr("Signature database")}</div><div>{db ?? "—"}</div></div>
+          <div><div className="text-muted text-[12px]">{tr("Updated")}</div><div>{dbDate ?? "—"}</div></div>
+        </div>
+        <p className="mt-3 text-[12px] text-muted">{tr("Virus signatures are then updated automatically several times a day.")}</p>
+      </Card>
+    </div>
+  );
+}
+
+/** Scheduled antivirus scans (scheduled tasks of type "Antivirus scan"). */
+function Scans() {
+  const { confirm } = useUI();
+  const { data, isLoading, error } = useScans();
+  const [create, setCreate] = useState(false);
+  const runNow = useAction((id: string) => api.post(`/api/schedules/${id}/run`), { success: tr("Scan started") });
+  const toggle = useAction((s: Schedule) => api.put(`/api/schedules/${s.id}`, { ...s, enabled: !s.enabled }));
+  const del = useAction((id: string) => api.del(`/api/schedules/${id}`), { success: tr("Deleted") });
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-[12.5px] text-muted">{tr("Scans run at low priority so the NAS stays responsive. Avoid running them during big backups.")}</p>
+        <div className="flex flex-wrap gap-2">
+          <AppLink to="/system/schedules"><Button icon={<ExternalLink size={14} />}>{tr("Scheduled tasks")}</Button></AppLink>
+          <Button variant="primary" icon={<Plus size={15} />} onClick={() => setCreate(true)}>{tr("Create")}</Button>
+        </div>
+      </div>
+      <ErrorBox error={error || runNow.error || toggle.error || del.error} />
+      <Card pad={false}>
+        {isLoading ? <Spinner /> : !data?.length ? <Empty icon={<CalendarClock />} title={tr("No scheduled scan")} text={tr("Create a scan to check your files regularly, for example every night.")} action={<Button variant="primary" icon={<Plus size={15} />} onClick={() => setCreate(true)}>{tr("Create")}</Button>} /> : (
+          <div className="overflow-x-auto">
+            <table className="table">
+              <thead><tr><th>{tr("Name")}</th><th>{tr("What")}</th><th>{tr("When")}</th><th>{tr("Last scan")}</th><th>{tr("Enabled")}</th><th /></tr></thead>
+              <tbody>
+                {data.map((s) => {
+                  const h = s.history[s.history.length - 1];
+                  return (
+                    <tr key={s.id}>
+                      <td className="font-medium">{s.name}</td>
+                      <td>{s.target === "all" ? tr("All storage") : <span className="mono text-[12px]">{s.target}</span>}</td>
+                      <td className="text-[12.5px]">{describeCron(s.cron)}</td>
+                      <td>{h ? <Badge tone={h.status === "success" ? "ok" : "danger"} title={srv(h.message)}>{ago(h.started)}</Badge> : <span className="text-muted">—</span>}</td>
+                      <td><Switch aria-label={tr("Enabled")} checked={s.enabled} onChange={() => toggle.mutate(s)} /></td>
+                      <td className="whitespace-nowrap text-right">
+                        <IconButton title={tr("Scan now")} onClick={() => runNow.mutate(s.id)}><Play size={15} /></IconButton>
+                        <IconButton title={tr("Delete")} className="hover:!text-danger" onClick={async () => { if (await confirm({ title: tr("Delete this scan?"), text: s.name, danger: true })) del.mutate(s.id); }}><Trash2 size={15} /></IconButton>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+      {create && <ScanModal onClose={() => setCreate(false)} />}
+    </div>
+  );
+}
+
+function ScanModal({ onClose }: { onClose: () => void }) {
+  const shares = useQuery({ queryKey: ["shares"], queryFn: () => api.get<{ name: string; path: string }[]>("/api/shares") });
+  const [name, setName] = useState(tr("Nightly virus scan"));
+  const [target, setTarget] = useState("all");
+  const [avAction, setAction] = useState<"quarantine" | "report">("quarantine");
+  const [plan, setPlan] = useState<Plan>(fromCron("0 3 * * *"));
+  const [now, setNow] = useState(false);
+  const save = useAction(async () => {
+    const s = await api.post<Schedule>("/api/schedules", { name, type: "antivirus", cron: toCron(plan), enabled: true, targetKind: "path", target, avAction, history: [] });
+    if (now && s?.id) await api.post(`/api/schedules/${s.id}/run`);
+  }, { success: tr("Scan scheduled"), onDone: onClose });
+  return (
+    <Modal open onClose={onClose} wide title={tr("Create a scheduled scan")} footer={<><Button onClick={onClose}>{tr("Cancel")}</Button><Button variant="primary" disabled={!name.trim()} loading={save.isPending} onClick={() => save.mutate()}>{tr("Create")}</Button></>}>
+      <div className="space-y-4">
+        <ErrorBox error={save.error} />
+        <Field label={tr("Name")}><Input value={name} onChange={(e) => setName(e.target.value)} /></Field>
+        <Field label={tr("What to scan")}>
+          <Select value={target} onChange={(e) => setTarget(e.target.value)}>
+            <option value="all">{tr("All storage")}</option>
+            {(shares.data ?? []).map((x) => <option key={x.path} value={x.path}>{tr("Share {0}", x.name)}</option>)}
+          </Select>
+        </Field>
+        <Field label={tr("Infected files")}>
+          <Select value={avAction} onChange={(e) => setAction(e.target.value as "report" | "quarantine")}>
+            <option value="quarantine">{tr("Move to quarantine (recommended)")}</option>
+            <option value="report">{tr("Report only")}</option>
+          </Select>
+        </Field>
+        <ScheduleEditor plan={plan} onChange={setPlan} />
+        <Checkbox checked={now} onChange={setNow} label={tr("Run a first scan right after creating it")} />
+      </div>
+    </Modal>
+  );
+}
+
+function Quarantine({ data }: { data: Data }) {
+  const { confirm } = useUI();
   const restore = useAction((id: string) => api.post<{ path: string }>(`/api/antivirus/quarantine/${id}/restore`), { success: (r) => tr("File restored: {0}", r.path) });
   const del = useAction((id: string) => api.del(`/api/antivirus/quarantine/${id}`), { success: tr("File deleted permanently") });
-  const header = <PageHeader title={tr("Antivirus")} subtitle={tr("Scan shared folders with ClamAV")} icon={<ShieldCheck size={20} />} />;
-  if (isLoading || !data) return <div>{header}<ErrorBox error={error} /><Spinner /></div>;
-  if (!data.status.installed) {
-    return <div>{header}<Card><Empty icon={<Plug />} title={tr("ClamAV is not installed")} text={tr("Virus signatures are then updated automatically several times a day.")} action={<Button variant="primary" loading={install.isPending} onClick={() => install.mutate()}>{tr("Install")}</Button>} /></Card></div>;
-  }
-  const [version, db, dbDate] = data.status.version.split("/");
   return (
-    <div>
-      {header}
-      <div className="space-y-5">
-        <Card title={tr("Engine")}>
-          <div className="grid gap-4 text-[13px] sm:grid-cols-3">
-            <div><div className="text-muted text-[12px]">{tr("Version")}</div><div>{version}</div></div>
-            <div><div className="text-muted text-[12px]">{tr("Signature database")}</div><div>{db ?? "—"}</div></div>
-            <div><div className="text-muted text-[12px]">{tr("Updated")}</div><div>{dbDate ?? "—"}</div></div>
-          </div>
-          <div className="mt-4"><Notice><span className="flex flex-wrap items-center gap-2">{tr("Scans are scheduled in Scheduled tasks (type \"Antivirus scan\"). They run at low priority so the NAS stays responsive.")} <AppLink to="/system/schedules"><Button size="sm" icon={<CalendarClock size={14} />}>{tr("Scheduled tasks")}</Button></AppLink></span></Notice></div>
-        </Card>
-        <RansomwareCard />
-        <Card title={tr("Quarantine")} pad={false}>
-          {data.quarantine.length === 0 ? <Empty icon={<Bug />} title={tr("No file in quarantine")} /> : (
-            <table className="w-full text-[13px]">
-              <thead><tr className="text-left text-muted text-[12px]"><th className="px-5 py-2">{tr("File")}</th><th>{tr("Threat")}</th><th>{tr("Size")}</th><th>{tr("Date")}</th><th /></tr></thead>
+    <div className="space-y-4">
+      <p className="text-[12.5px] text-muted">{tr("Files found infected are moved here, out of reach. Restore a file only if you are sure it is safe (a false positive).")}</p>
+      <ErrorBox error={restore.error || del.error} />
+      <Card pad={false}>
+        {data.quarantine.length === 0 ? <Empty icon={<Bug />} title={tr("No file in quarantine")} /> : (
+          <div className="overflow-x-auto">
+            <table className="table">
+              <thead><tr><th>{tr("File")}</th><th>{tr("Threat")}</th><th>{tr("Size")}</th><th>{tr("Date")}</th><th /></tr></thead>
               <tbody>
                 {data.quarantine.map((it) => (
-                  <tr key={it.id} className="border-t border-line">
-                    <td className="mono max-w-[340px] truncate px-5 py-2.5" title={it.path}>{it.path}</td>
+                  <tr key={it.id}>
+                    <td className="mono max-w-[340px] truncate" title={it.path}>{it.path}</td>
                     <td className="text-danger">{it.virus}</td>
-                    <td>{bytes(it.size)}</td>
-                    <td>{dateTime(it.date)}</td>
-                    <td className="whitespace-nowrap pr-3 text-right">
+                    <td className="whitespace-nowrap">{bytes(it.size)}</td>
+                    <td className="whitespace-nowrap">{dateTime(it.date)}</td>
+                    <td className="whitespace-nowrap text-right">
                       <IconButton title={tr("Restore")} onClick={async () => { if (await confirm({ title: tr("Restore this file?"), text: tr("It was detected as {0}. Only restore it if this is a false positive.", it.virus), confirm: tr("Restore") })) restore.mutate(it.id); }}><RotateCcw size={15} /></IconButton>
                       <IconButton title={tr("Delete")} className="hover:!text-danger" onClick={async () => { if (await confirm({ title: tr("Delete permanently?"), text: it.path, danger: true })) del.mutate(it.id); }}><Trash2 size={15} /></IconButton>
                     </td>
@@ -55,9 +194,9 @@ export default function Antivirus() {
                 ))}
               </tbody>
             </table>
-          )}
-        </Card>
-      </div>
+          </div>
+        )}
+      </Card>
     </div>
   );
 }

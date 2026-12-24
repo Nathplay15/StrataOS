@@ -1,10 +1,13 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Download, FileText } from "lucide-react";
+import { Bell, Download, FileText, ListChecks, ScrollText } from "lucide-react";
 import { api, q } from "../../lib/api";
 import type { LogEntry, StrataEvent } from "../../lib/types";
 import { dateTime } from "../../lib/format";
-import { Badge, Button, Card, Empty, ErrorBox, Input, PageHeader, Select, Spinner, Tabs } from "../../components/ui";
+import { Badge, Button, Card, Empty, ErrorBox, Input, Select, Spinner } from "../../components/ui";
+import { AppLink } from "../../components/AppLink";
+import { revealElement } from "../../lib/intent";
+import { SideMenuApp } from "./module";
 import { tr, locale, srv } from "../../lib/i18n";
 
 const prio = ["emerg", "alert", "crit", "err", "warning", "notice", "info", "debug"];
@@ -121,13 +124,26 @@ function Events() {
   );
 }
 
+/** Logs app: StrataOS events (who did what), the system log, and where the
+ *  alerts are set. */
 export default function Logs() {
-  const [tab, setTab] = useState<"events" | "journal">("events");
   return (
-    <div>
-      <PageHeader title={tr("Logs")} subtitle={tr("Action audit and system log")} icon={<FileText size={20} />} />
-      <Tabs value={tab} onChange={setTab} tabs={[{ id: "events", label: tr("StrataOS events") }, { id: "journal", label: tr("System log") }]} />
-      {tab === "events" ? <Events /> : <Journal />}
-    </div>
+    <SideMenuApp label={tr("Logs")} title={tr("Logs")} subtitle={tr("Action audit and system log")} icon={<FileText size={20} />} items={[
+      { id: "events", label: tr("StrataOS events"), icon: <ListChecks size={16} />, render: () => <Events /> },
+      { id: "journal", label: tr("System log"), icon: <ScrollText size={16} />, render: () => <Journal /> },
+      { id: "alerts", label: tr("Alerts"), icon: <Bell size={16} />, render: () => <Alerts /> },
+    ]} />
+  );
+}
+
+/** Where notifications are set: links to the settings (no rules of their own here). */
+function Alerts() {
+  return (
+    <Card title={tr("Alerts")}>
+      <p className="text-[13px] text-muted">{tr("Important events (disk failing, backup failed, blocked address…) are sent as notifications. Choose how you receive them: in the web interface, by email or on your phone.")}</p>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <span onClick={() => revealElement("settings-email")}><AppLink to="/system/settings"><Button variant="primary" icon={<Bell size={15} />}>{tr("Notification settings")}</Button></AppLink></span>
+      </div>
+    </Card>
   );
 }
