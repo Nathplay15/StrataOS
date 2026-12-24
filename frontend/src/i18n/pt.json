@@ -11056,5 +11056,10 @@
  "{0} ({1}) is deleted for good. The mail in use is not touched.": "{0} ({1}) é excluído definitivamente. O correio em uso não é tocado.",
  "Standard": "Padrão",
  "Light surfaces, filled fields and soft shadows": "Superfícies claras, campos preenchidos e sombras suaves",
- "For your safety, type the password of your account again.": "Por segurança, digite novamente a senha da sua conta."
+ "For your safety, type the password of your account again.": "Por segurança, digite novamente a senha da sua conta.",
+ "Help about this window": "Ajuda sobre esta janela",
+ "Desktop windows": "Janelas do ambiente de trabalho",
+ "Maximised windows join the top bar": "As janelas maximizadas juntam-se à barra superior",
+ "In the desktop mode, a maximised window drops its title bar: its name and buttons go to the right of the top bar. Kept by this browser.": "No modo ambiente de trabalho, uma janela maximizada perde a barra de título: o nome e os botões passam para a direita da barra superior. Guardado por este navegador.",
+ "Opaque window frames instead of frosted ones: easier to read, and lighter for older computers. Kept by this browser.": "Molduras de janela opacas em vez de foscas: mais fáceis de ler e mais leves para computadores antigos. Guardado por este navegador."
 }

@@ -11,6 +11,7 @@ import { WALLPAPERS, DEFAULT_WALLPAPER, legacyWallpaper, wallpaperCSS } from "..
 import { errorDetail } from "../lib/api";
 import { StyleChoice, type Style } from "./StyleChoice";
 import { currentUIMode, defaultUIMode, setUIMode } from "../desktop/mode";
+import { setMergeMaximized, useMergeMaximized } from "../desktop/windowPrefs";
 
 const MAX_UPLOAD = 5 << 20;
 
@@ -104,6 +105,20 @@ function StylePicker() {
   );
 }
 
+/** Desktop mode: maximised windows can join the top bar (this browser). */
+function WindowOptions() {
+  const merge = useMergeMaximized();
+  const { style, solid } = useUIStyle();
+  return (
+    <section className="space-y-3">
+      <h3 className="mb-1 font-medium">{tr("Desktop windows")}</h3>
+      <Switch checked={merge} onChange={setMergeMaximized} label={tr("Maximised windows join the top bar")} hint={tr("In the desktop mode, a maximised window drops its title bar: its name and buttons go to the right of the top bar. Kept by this browser.")} />
+      {/* The Glass style shows the same switch above. */}
+      {style !== "glass" && <Switch checked={solid} onChange={setReduceTransparency} label={tr("Reduce transparency")} hint={tr("Opaque window frames instead of frosted ones: easier to read, and lighter for older computers. Kept by this browser.")} />}
+    </section>
+  );
+}
+
 /** Account menu → Appearance: style of the phone layout (this browser), wallpaper of the desktop mode and accent colour, kept on the NAS. */
 export function AppearanceModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const prefs = usePrefs();
@@ -179,6 +194,7 @@ export function AppearanceModal({ open, onClose }: { open: boolean; onClose: () 
           </div>
         </section>
 
+        <WindowOptions />
         <section>
           <h3 className="mb-1 font-medium">{tr("Accent colour")}</h3>
           <p className="mb-3 text-muted text-[12.5px]">{tr("Buttons, links and selections, in the light and dark themes. It is adjusted a little in each theme so text stays readable.")}</p>

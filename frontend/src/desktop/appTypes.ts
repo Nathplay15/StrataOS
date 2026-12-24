@@ -49,4 +49,7 @@ export interface AppDef extends Leveled {
    *  entry of the side menu, labelled homeLabel or "Overview"). */
   home?: PageComponent;
   homeLabel?: string;
+  /** Buttons pinned at the bottom of a suite's side menu, above Refresh
+   *  (e.g. the suite's settings). Use side-item buttons, like SideNav's. */
+  sideFooter?: PageComponent;
 }

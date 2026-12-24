@@ -11056,5 +11056,10 @@
  "{0} ({1}) is deleted for good. The mail in use is not touched.": "{0} ({1}) wird endgültig gelöscht. Die verwendeten E-Mails bleiben unberührt.",
  "Standard": "Standard",
  "Light surfaces, filled fields and soft shadows": "Helle Flächen, gefüllte Felder und weiche Schatten",
- "For your safety, type the password of your account again.": "Geben Sie zur Sicherheit das Passwort Ihres Kontos erneut ein."
+ "For your safety, type the password of your account again.": "Geben Sie zur Sicherheit das Passwort Ihres Kontos erneut ein.",
+ "Help about this window": "Hilfe zu diesem Fenster",
+ "Desktop windows": "Desktop-Fenster",
+ "Maximised windows join the top bar": "Maximierte Fenster gehen in die obere Leiste über",
+ "In the desktop mode, a maximised window drops its title bar: its name and buttons go to the right of the top bar. Kept by this browser.": "Im Desktop-Modus verliert ein maximiertes Fenster seine Titelleiste: Name und Schaltflächen erscheinen rechts in der oberen Leiste. Wird in diesem Browser gespeichert.",
+ "Opaque window frames instead of frosted ones: easier to read, and lighter for older computers. Kept by this browser.": "Undurchsichtige statt milchglasartige Fensterrahmen: besser lesbar und leichter für ältere Computer. Wird in diesem Browser gespeichert."
 }

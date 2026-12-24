@@ -1,10 +1,14 @@
 import { Suspense, useEffect, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode } from "react";
-import { Maximize2, Minimize2, Minus, X } from "lucide-react";
+import { createPortal } from "react-dom";
+import { CircleHelp, Maximize2, Minimize2, Minus, X } from "lucide-react";
 import { cx } from "../lib/format";
 import { Spinner } from "../components/ui";
 import { AppIcon, type AppDef } from "./apps";
 import { InWindow, TASKBAR, useWM, type Geometry, type Win } from "./wm";
-import { tr } from "../lib/i18n";
+import { lang, tr } from "../lib/i18n";
+import { postIntent } from "../lib/intent";
+import { helpAnchor } from "./helpTopics";
+import { useMergeMaximized, useSolidFrames } from "./windowPrefs";
 
 type Edge = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
 const edges: { e: Edge; cls: string; cursor: string }[] = [
@@ -20,7 +24,12 @@ const edges: { e: Edge; cls: string; cursor: string }[] = [
 
 const GUARD_MS = 400;
 
-/** A desktop window: drag by the title bar, resize from any edge, double-click to maximize. */
+/** A desktop window: drag by the title bar, resize from any edge, double-click to maximize.
+ *  The title bar: the app's icon and title in the middle, then help ("?")
+ *  and the window buttons on the right. The frame is frosted (the wallpaper
+ *  shows through the title bar and a suite's side menu), opaque when
+ *  transparency is reduced. With "maximised windows join the top bar", a
+ *  maximised window has no title bar: its buttons go to the top bar. */
 export function Window({ win, app, children }: { win: Win; app: AppDef; children: ReactNode }) {
   const wm = useWM()!;
   const [live, setLive] = useState<Geometry | null>(null); // geometry while dragging/resizing
@@ -29,6 +38,8 @@ export function Window({ win, app, children }: { win: Win; app: AppDef; children
   const focused = wm.focused === win.app;
   const g = live ?? win;
   const box = useRef<HTMLDivElement>(null);
+  const solid = useSolidFrames();
+  const merged = useMergeMaximized() && win.maximized;
 
   // The window brought to the front (taskbar, Ctrl+`, a link) takes the
   // keyboard focus, unless the focus is already inside it.
@@ -95,6 +106,8 @@ export function Window({ win, app, children }: { win: Win; app: AppDef; children
   };
 
   const style = win.maximized ? { left: 0, top: 0, width: "100%", height: "100%", zIndex: win.z } : { left: g.x, top: g.y, width: g.w, height: g.h, zIndex: win.z };
+  const help = app.id === "help" ? undefined : () => openHelp(wm, win);
+  const controls = <WindowControls win={win} help={help} />;
 
   return (
     <>
@@ -110,9 +123,11 @@ export function Window({ win, app, children }: { win: Win; app: AppDef; children
       aria-labelledby={`win-title-${win.app}`}
       inert={win.minimized}
       tabIndex={-1}
+      data-window={win.app}
       className={cx(
-        "absolute flex flex-col overflow-hidden border bg-bg text-fg outline-none transition-[box-shadow,opacity,transform] duration-150",
-        win.maximized ? "rounded-none border-transparent" : "rounded-xl",
+        "win-frame absolute flex flex-col overflow-hidden border text-fg outline-none transition-[box-shadow,opacity,transform] duration-150",
+        solid ? "bg-bg-soft dark:bg-panel" : "bg-bg-soft/[0.88] backdrop-blur-2xl backdrop-saturate-150 dark:bg-panel/[0.88]",
+        win.maximized ? "rounded-none border-transparent" : "rounded-[12px]",
         focused ? "border-dk-line-strong shadow-[var(--dk-win-shadow)]" : "border-dk-line shadow-[var(--dk-win-shadow-idle)]",
         win.minimized && "pointer-events-none scale-95 opacity-0",
       )}
@@ -121,19 +136,22 @@ export function Window({ win, app, children }: { win: Win; app: AppDef; children
       onPointerMove={move}
       onPointerUp={end}
     >
-      <header
-        className={cx("flex h-11 shrink-0 select-none items-center gap-2.5 border-b border-line px-3", focused ? "bg-panel" : "bg-panel-2")}
-        onPointerDown={start("move")}
-        onDoubleClick={() => wm.toggleMaximize(win.app)}
-      >
-        <span aria-hidden><AppIcon app={app} size={22} /></span>
-        <span id={`win-title-${win.app}`} className={cx("flex-1 truncate text-[13px] font-medium", !focused && "text-muted")}>{app.title}</span>
-        <div role="group" aria-label={tr("Window controls")} className="flex items-center gap-0.5" onPointerDown={(e) => e.stopPropagation()}>
-          <WinBtn title={tr("Collapse")} onClick={() => wm.minimize(win.app)}><Minus size={14} /></WinBtn>
-          <WinBtn title={win.maximized ? tr("Restore") : tr("Expand")} onClick={() => wm.toggleMaximize(win.app)}>{win.maximized ? <Minimize2 size={13} /> : <Maximize2 size={13} />}</WinBtn>
-          <WinBtn title={tr("Close")} danger onClick={() => wm.close(win.app)}><X size={15} /></WinBtn>
-        </div>
-      </header>
+      {merged ? (
+        <span id={`win-title-${win.app}`} className="sr-only">{app.title}</span>
+      ) : (
+        <header
+          className="grid h-10 shrink-0 select-none grid-cols-[1fr_auto_1fr] items-center gap-2 px-2"
+          onPointerDown={start("move")}
+          onDoubleClick={() => wm.toggleMaximize(win.app)}
+        >
+          <span />
+          <span className={cx("flex min-w-0 items-center justify-center gap-2", !focused && "opacity-60")}>
+            <span aria-hidden className="shrink-0"><AppIcon app={app} size={18} /></span>
+            <span id={`win-title-${win.app}`} className="truncate text-[13px] font-semibold">{app.title}</span>
+          </span>
+          <span className="flex justify-end">{controls}</span>
+        </header>
+      )}
       <div className="relative min-h-0 flex-1">
         <InWindow.Provider value={true}>
           <Suspense fallback={<Spinner />}>{children}</Suspense>
@@ -144,13 +162,59 @@ export function Window({ win, app, children }: { win: Win; app: AppDef; children
       {guard && <div className="absolute inset-0 z-20 select-none" onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }} onDoubleClick={(e) => e.preventDefault()} />}
       {!win.maximized && edges.map((x) => <div key={x.e} className={cx("absolute z-10", x.cls)} style={{ cursor: x.cursor }} onPointerDown={start(x.e)} />)}
     </div>
+    {merged && focused && <TopBarControls app={app} win={win}>{controls}</TopBarControls>}
     </>
+  );
+}
+
+/** Opens Help at the part of the guide about this window (its app, or the
+ *  section of a suite shown). */
+function openHelp(wm: NonNullable<ReturnType<typeof useWM>>, win: Win) {
+  const anchor = helpAnchor(win.app, win.section, lang);
+  wm.open("help");
+  if (anchor) postIntent({ page: "help", anchor });
+}
+
+/** Help, a divider, then minimise, maximise/restore and close. */
+function WindowControls({ win, help }: { win: Win; help?: () => void }) {
+  const wm = useWM()!;
+  return (
+    <div role="group" aria-label={tr("Window controls")} className="flex items-center gap-0.5" onPointerDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+      {help && (
+        <>
+          <WinBtn title={tr("Help about this window")} onClick={help}><CircleHelp size={15} /></WinBtn>
+          <span aria-hidden className="mx-1 h-4 w-px bg-dk-line-strong" />
+        </>
+      )}
+      <WinBtn title={tr("Collapse")} onClick={() => wm.minimize(win.app)}><Minus size={14} /></WinBtn>
+      <WinBtn title={win.maximized ? tr("Restore") : tr("Expand")} onClick={() => wm.toggleMaximize(win.app)}>{win.maximized ? <Minimize2 size={13} /> : <Maximize2 size={13} />}</WinBtn>
+      <WinBtn title={tr("Close")} danger onClick={() => wm.close(win.app)}><X size={15} /></WinBtn>
+    </div>
+  );
+}
+
+/** The maximised window in front, at the right end of the top bar: its icon
+ *  and title (double-click restores it) and its buttons. */
+function TopBarControls({ app, win, children }: { app: AppDef; win: Win; children: ReactNode }) {
+  const wm = useWM()!;
+  const [bar, setBar] = useState<HTMLElement | null>(null);
+  useEffect(() => setBar(document.getElementById("strata-taskbar")), []);
+  if (!bar) return null;
+  return createPortal(
+    <div data-merged-window={win.app} className="ml-1 flex min-w-0 shrink-0 items-center gap-1.5 border-l border-dk-line pl-2">
+      <span className="flex min-w-0 select-none items-center gap-1.5" onDoubleClick={() => wm.toggleMaximize(win.app)}>
+        <span aria-hidden className="shrink-0"><AppIcon app={app} size={18} /></span>
+        <span className="max-w-[12rem] truncate text-[13px] font-semibold">{app.title}</span>
+      </span>
+      {children}
+    </div>,
+    bar,
   );
 }
 
 function WinBtn({ title, onClick, danger, children }: { title: string; onClick: () => void; danger?: boolean; children: ReactNode }) {
   return (
-    <button type="button" title={title} aria-label={title} onClick={onClick} className={cx("flex h-7 w-7 items-center justify-center rounded-md text-muted outline-none transition focus-visible:ring-2 focus-visible:ring-accent", danger ? "hover:bg-danger hover:text-white" : "hover:bg-dk-hover hover:text-fg")}>
+    <button type="button" title={title} aria-label={title} onClick={onClick} className={cx("flex h-7 w-7 items-center justify-center rounded-[var(--radius-ctl)] text-muted outline-none transition focus-visible:ring-2 focus-visible:ring-accent", danger ? "hover:bg-danger hover:text-white" : "hover:bg-dk-hover hover:text-fg")}>
       {children}
     </button>
   );
