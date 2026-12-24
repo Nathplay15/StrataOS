@@ -668,15 +668,18 @@ func (s *Server) computerRoutes() {
 		}
 		what := rel
 		if what == "" {
-			what = "all its files"
+			what = "/"
 		}
-		if from != "" {
-			what += " of the backup of " + from
+		switch day := at.Local().Format("2006-01-02 15:04"); {
+		case from != "" && !at.IsZero():
+			s.audit(r, "backup", fmt.Sprintf("Computers: asked %s to restore %s from the backup of %s, as on %s", c.Name, what, from, day))
+		case from != "":
+			s.audit(r, "backup", fmt.Sprintf("Computers: asked %s to restore %s from the backup of %s", c.Name, what, from))
+		case !at.IsZero():
+			s.audit(r, "backup", fmt.Sprintf("Computers: asked %s to restore %s as on %s", c.Name, what, day))
+		default:
+			s.audit(r, "backup", fmt.Sprintf("Computers: asked %s to restore %s", c.Name, what))
 		}
-		if !at.IsZero() {
-			what += " as on " + at.Format("2006-01-02 15:04")
-		}
-		s.audit(r, "backup", fmt.Sprintf("Computers: asked %s to restore %s", c.Name, what))
 		return q, nil
 	})
 
