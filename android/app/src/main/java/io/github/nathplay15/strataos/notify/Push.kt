@@ -47,6 +47,8 @@ class StrataPushService : PushService() {
             o["action"]?.jsonPrimitive?.contentOrNull ?: "",
             o["link"]?.jsonPrimitive?.contentOrNull ?: "",
         )
+        // Something happened on the NAS: the number on the app icon may have changed.
+        thread { runCatching { AppBadge.refresh(applicationContext) } }
     }
 
     override fun onRegistrationFailed(reason: FailedReason, instance: String) {

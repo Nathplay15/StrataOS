@@ -326,7 +326,7 @@ func (s *Server) mobileNotify(level, subject, msg string, k notifKind, use func(
 	}
 	for _, t := range targets {
 		if t.dev.Browser {
-			n := len(s.badgeList())
+			n := s.badge(true).Count
 			e.Badge = &n
 			break
 		}

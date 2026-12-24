@@ -151,17 +151,52 @@ pub fn tray_icon_key(state: &str, count: u32) -> &'static str {
     }
 }
 
-/// Tooltip of the tray icon: the sync status, then the problems of the NAS
-/// and the last backup when there are.
-pub fn tray_tooltip(status: &str, attention: &str, backup: &str) -> String {
+/// Tooltip of the tray icon: the sync status, then the things to look at
+/// on the NAS, the NAS in a line (free space, RAID, last backup) and the
+/// backup of this computer, when there are.
+pub fn tray_tooltip(status: &str, attention: &str, nas: &str, backup: &str) -> String {
     let mut s = format!("StrataOS · {status}");
-    for line in [attention, backup] {
+    for line in [attention, nas, backup] {
         if !line.is_empty() {
             s.push('\n');
             s.push_str(line);
         }
     }
     s
+}
+
+/// A tooltip cut to max UTF-16 units (Windows keeps 127 in the tray):
+/// whole lines first, then the last line with "…".
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+pub fn tooltip_fit(s: &str, max: usize) -> String {
+    let len = |x: &str| x.encode_utf16().count();
+    if len(s) <= max {
+        return s.to_string();
+    }
+    let mut out = String::new();
+    for line in s.split('\n') {
+        let sep = if out.is_empty() { "" } else { "\n" };
+        if len(&out) + len(sep) + len(line) <= max {
+            out.push_str(sep);
+            out.push_str(line);
+            continue;
+        }
+        let room = max.saturating_sub(len(&out) + len(sep) + 1);
+        if room >= 8 {
+            out.push_str(sep);
+            let mut used = 0;
+            for c in line.chars() {
+                if used + c.len_utf16() > room {
+                    break;
+                }
+                used += c.len_utf16();
+                out.push(c);
+            }
+            out.push('…');
+        }
+        break;
+    }
+    out
 }
 
 /// The badge of the app icon (macOS dock, Linux launchers): none at zero.
@@ -331,15 +366,35 @@ mod tests {
         assert_eq!(tray_icon_key("error", 0), "error");
         assert_eq!(badge_count(0), None);
         assert_eq!(badge_count(3), Some(3));
-        assert_eq!(tray_tooltip("Up to date", "", ""), "StrataOS · Up to date");
         assert_eq!(
-            tray_tooltip("Up to date", "2 problems", "Last backup: 10 min ago"),
-            "StrataOS · Up to date\n2 problems\nLast backup: 10 min ago"
+            tray_tooltip("Up to date", "", "", ""),
+            "StrataOS · Up to date"
         );
         assert_eq!(
-            tray_tooltip("Paused", "", "Last backup: today"),
+            tray_tooltip(
+                "Up to date",
+                "2 things to look at",
+                "1.2 TB free · RAID degraded · NAS backed up 3 h ago",
+                "Last backup: 10 min ago"
+            ),
+            "StrataOS · Up to date\n2 things to look at\n1.2 TB free · RAID degraded · NAS backed up 3 h ago\nLast backup: 10 min ago"
+        );
+        assert_eq!(
+            tray_tooltip("Paused", "", "", "Last backup: today"),
             "StrataOS · Paused\nLast backup: today"
         );
+    }
+
+    #[test]
+    fn tooltip_fits() {
+        assert_eq!(tooltip_fit("short", 127), "short");
+        let long = format!("StrataOS · Up to date\n2 things\n{}", "x".repeat(200));
+        let got = tooltip_fit(&long, 127);
+        assert!(got.encode_utf16().count() <= 127, "{got}");
+        assert!(got.starts_with("StrataOS · Up to date\n2 things\nxxx"));
+        assert!(got.ends_with('…'));
+        // A line that cannot show a useful part is left out.
+        assert_eq!(tooltip_fit("abcdef\nghijklmnopqrstuvwxyz", 10), "abcdef");
     }
 
     #[test]

@@ -5776,5 +5776,6 @@
  "L'application n'a pas pu être installée, mise à jour ou supprimée : {0}": "无法安装、更新或删除该应用：{0}",
  "La vérification des signatures de Flathub n'a pas pu être mise en place ({0})": "无法设置 Flathub 的签名验证（{0}）",
  "Ajout de Flathub (clé de signature {0})": "正在添加 Flathub（签名密钥 {0}）",
- "La liste des applications de Flathub n'a pas encore été téléchargée : {0}": "Flathub 的应用列表尚未下载：{0}"
+ "La liste des applications de Flathub n'a pas encore été téléchargée : {0}": "Flathub 的应用列表尚未下载：{0}",
+ "Presque plus de place, ou un volume est indisponible": "空间几乎用完，或某个卷不可用"
 }

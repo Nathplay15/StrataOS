@@ -2,11 +2,15 @@ import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "./api";
 
-export type BadgeState = { enabled: boolean; count: number; problems: { kind: string; message: string }[] };
+export type BadgeSummary = { free: number; total: number; raid?: "ok" | "rebuilding" | "degraded" | "failed" | "none"; lastBackup?: string; backups: number };
+export type BadgeState = { enabled: boolean; count: number; level: "ok" | "warning" | "error"; problems: { kind: string; message: string }[]; summary: BadgeSummary };
 
 // The number on the icon of the installed web app (Badging API): how many
-// problems need attention (disks, RAID, space, backups), refreshed while the
-// app is open; the service worker updates it from push notifications.
+// things need attention, the same number as the status of the Overview ("2
+// things to look at"), refreshed while the app is open; the service worker
+// updates it from push notifications. The Badging API shows only a number
+// (or a dot): the summary of the answer (free space, RAID, last backup) is
+// for the desktop and Android apps.
 // Support: installed web apps on Chrome and Edge for desktop, Chrome on
 // Android, and iOS/iPadOS 16.4+ for an app added to the Home Screen with
 // notifications allowed. Elsewhere setAppBadge does not exist: nothing

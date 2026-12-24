@@ -140,6 +140,8 @@ class MainActivity : FragmentActivity() {
         if (signedIn) io.github.nathplay15.strataos.sync.SyncLive.start(this)
         // The storage widget shows stale data when the NAS was off: refresh it.
         io.github.nathplay15.strataos.widget.StorageWidget.refresh(this)
+        // The app icon badge follows the NAS while the app is open too.
+        if (signedIn) kotlin.concurrent.thread { runCatching { io.github.nathplay15.strataos.notify.AppBadge.refresh(applicationContext) } }
     }
 
     override fun onStop() {

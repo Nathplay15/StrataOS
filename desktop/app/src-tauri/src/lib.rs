@@ -273,6 +273,9 @@ struct TrayTexts {
     /// Problems of the NAS (the badge): count and its line ("" when none).
     count: u32,
     attention: String,
+    /// The NAS in one line per NAS: free space, RAID, last backup ("" with
+    /// a NAS before 0.21).
+    nas: String,
     /// Last backup line ("" without a backup), and the backup's actions.
     backup: String,
     backup_toggle: String,
@@ -296,6 +299,9 @@ fn build_menu(app: &AppHandle, t: &TrayTexts) -> tauri::Result<Menu<tauri::Wry>>
     menu.append(&item("status", status, false)?)?;
     if !t.attention.is_empty() {
         menu.append(&item("problems", &format!("⚠ {}", t.attention), true)?)?;
+    }
+    for (i, line) in t.nas.lines().filter(|l| !l.is_empty()).enumerate() {
+        menu.append(&item(&format!("nas-{i}"), line, false)?)?;
     }
     if !t.backup.is_empty() {
         menu.append(&item("backup-status", &t.backup, false)?)?;
@@ -372,11 +378,10 @@ fn tray_update(
     let _ = tr
         .icon
         .set_icon(Some(tray_png(logic::tray_icon_key(&t.state, t.count))));
-    let _ = tr.icon.set_tooltip(Some(logic::tray_tooltip(
-        &t.status,
-        &t.attention,
-        &t.backup,
-    )));
+    let tip = logic::tray_tooltip(&t.status, &t.attention, &t.nas, &t.backup);
+    #[cfg(target_os = "windows")]
+    let tip = logic::tooltip_fit(&tip, 127);
+    let _ = tr.icon.set_tooltip(Some(tip));
     if let Ok(menu) = build_menu(&app, &t) {
         let _ = tr.icon.set_menu(Some(menu));
     }

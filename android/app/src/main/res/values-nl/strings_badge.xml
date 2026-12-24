@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- App icon badge (0.21): the "NAS status" notification behind the launcher's dot -->
+    <string name="channel_status">NAS-status (app-pictogram)</string>
+    <string name="channel_status_desc">Een stip of een getal op het app-pictogram wanneer iets op de NAS aandacht nodig heeft, met de vrije ruimte, de RAID-status en de laatste back-up.</string>
+    <plurals name="badge_things">
+        <item quantity="one">%d punt om te bekijken</item>
+        <item quantity="other">%d punten om te bekijken</item>
+    </plurals>
+    <string name="badge_free">%1$s vrij</string>
+    <string name="badge_raid_ok">RAID in orde</string>
+    <string name="badge_raid_rebuilding">RAID wordt hersteld</string>
+    <string name="badge_raid_degraded">RAID aangetast</string>
+    <string name="badge_raid_failed">RAID defect</string>
+    <string name="badge_last_backup">Laatste back-up %1$s</string>
+    <string name="badge_no_backup">Nog geen back-up</string>
+</resources>

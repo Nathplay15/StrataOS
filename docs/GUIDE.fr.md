@@ -986,6 +986,14 @@ Avec deux NAS ou plus sur le même réseau, l'un (le principal) sert les partage
 
 Sur la page de vos appareils (menu du compte), **Notifications sur ce navigateur** active les notifications push pour ce navigateur (acceptez quand le navigateur le demande ; sur iPhone, seulement une fois l'application web ajoutée à l'écran d'accueil). Le NAS affiche alors ses alertes (disques, sauvegardes, caméras avec leur image, rapports de l'assistant) sur l'écran verrouillé, comme l'application Android. Chaque navigateur est inscrit séparément ; retirez-le au même endroit.
 
+### Le nombre sur l'icône de l'app
+
+Quand quelque chose demande votre attention sur le NAS, l'icône de chaque app StrataOS le dit, avec le même nombre que la Vue d'ensemble (« 2 choses à regarder ») ; les alertes dont vous avez demandé à ne plus être prévenu ne comptent pas, et rien ne s'affiche quand tout va bien. Seuls les administrateurs ont le nombre (les membres ne peuvent pas agir sur ces problèmes).
+
+- **Application web** (installée depuis Chrome ou Edge, ou ajoutée à l'écran d'accueil d'un iPhone avec les notifications autorisées) : le nombre sur son icône. Pour l'enlever : page de vos appareils → **Nombre de problèmes sur l'icône de l'app**.
+- **Application de bureau** : un point rouge sur l'icône de la zone de notification et le nombre sur l'icône de l'app (le Dock sur macOS, un point dans la barre des tâches sur Windows, les lanceurs compatibles sur Linux). L'info-bulle et le menu de l'icône donnent aussi l'**espace libre**, l'**état du RAID** et la **dernière sauvegarde du NAS**. Pour l'enlever : Réglages de l'app → **Afficher les problèmes du NAS sur l'icône**.
+- **Application Android** : un point sur l'icône de l'app (ou le nombre, selon le lanceur), avec une notification discrète **État du NAS** : un appui long sur l'icône l'affiche — les choses à regarder, l'espace libre, l'état du RAID et la dernière sauvegarde. Touchez-la pour ouvrir l'app. Elle est mise à jour toutes les 15 minutes, à chaque notification du NAS et quand vous ouvrez l'app. Pour la cacher, coupez les notifications « État du NAS (icône de l'app) » de l'app dans les réglages du téléphone.
+
 ## 20. Mises à jour et retour en arrière
 
 Mises à jour → « Mettre à jour ». Avant chaque mise à jour, un **point de restauration** est créé ; si quelque chose ne va plus, « Restaurer » ramène le système et ses programmes à cet état (redémarrage), sans toucher à vos données ni aux réglages de StrataOS.

@@ -55,9 +55,18 @@ class AppPrefs(context: Context) {
         get() = p.getString("wakeInfo", null)?.let { runCatching { json.decodeFromString<io.github.nathplay15.strataos.net.WakeInfo>(it) }.getOrNull() }
         set(v) = p.edit { if (v == null) remove("wakeInfo") else putString("wakeInfo", json.encodeToString(io.github.nathplay15.strataos.net.WakeInfo.serializer(), v)) }
 
+    /** The app icon badge last posted (notify/AppBadge.kt): its signature and when. */
+    var badgeShown: String
+        get() = p.getString("badgeShown", "") ?: ""
+        set(v) = p.edit { putString("badgeShown", v) }
+
+    var badgeShownAt: Long
+        get() = p.getLong("badgeShownAt", 0)
+        set(v) = p.edit { putLong("badgeShownAt", v) }
+
     fun signOut() {
         vault.save(null)
         server = null
-        p.edit { remove("lastEventId"); remove("pushEndpoint"); remove("wakeInfo") }
+        p.edit { remove("lastEventId"); remove("pushEndpoint"); remove("wakeInfo"); remove("badgeShown"); remove("badgeShownAt") }
     }
 }

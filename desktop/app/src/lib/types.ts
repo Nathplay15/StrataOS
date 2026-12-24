@@ -62,9 +62,22 @@ export interface BadgeState {
   /** false: the NAS is older than 0.16.1 (no badge for the app). */
   supported: boolean;
   enabled: boolean;
+  /** The things to look at, as the NAS status counts them (NAS 0.21). */
   count: number;
-  problems?: { kind: "storage" | "backup" | string; message: string }[];
+  level?: "ok" | "warning" | "error";
+  problems?: { kind: "storage" | "backup" | "update" | string; message: string }[];
+  /** Free space, RAID state and last backup of the NAS (NAS 0.21). */
+  summary?: BadgeSummary;
   checked?: string;
+}
+
+export interface BadgeSummary {
+  free: number;
+  total: number;
+  /** "" or absent for members. */
+  raid?: "ok" | "rebuilding" | "degraded" | "failed" | "none" | "";
+  lastBackup?: string;
+  backups: number;
 }
 
 /** The backup of this computer (agent: internal/backup). */

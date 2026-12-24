@@ -17,7 +17,7 @@ func TestBadgeKeyAndPage(t *testing.T) {
 	if badgeKey(a) == badgeKey(BadgeProblem{Kind: "backup", Message: a.Message}) {
 		t.Fatal("kinds mixed")
 	}
-	if badgePage(BadgeProblem{Kind: "backup"}) != "backups" || badgePage(a) != "storage" {
+	if badgePage(BadgeProblem{Kind: "backup"}) != "backups" || badgePage(a) != "storage" || badgePage(BadgeProblem{Kind: "update"}) != "updates" {
 		t.Fatal("pages")
 	}
 }
@@ -162,5 +162,45 @@ func TestBadgePolling(t *testing.T) {
 	}
 	if s := a.badges.get(MainAccount); s.Count != 1 {
 		t.Fatalf("count with notifications off: %+v", s)
+	}
+}
+
+// The summary of a NAS 0.21 reaches the window; a small move of the free
+// space does not count as a change, a new backup or RAID state does.
+func TestBadgeSummary(t *testing.T) {
+	accountLoops = false
+	defer func() { accountLoops = true }()
+	nas := newFakeNAS(t)
+	a, _ := newTestAgent(t, nas, nil)
+	x, _ := a.account(MainAccount)
+	nas.mu.Lock()
+	nas.badge = `{"enabled":true,"count":0,"level":"ok","problems":[],"summary":{"free":400,"total":1000,"raid":"ok","lastBackup":"2026-12-20T03:00:00Z","backups":1}}`
+	nas.mu.Unlock()
+	a.badgeOnce(context.Background(), x, &badgeTracker{})
+	s := a.badges.get(MainAccount)
+	if s == nil || s.Level != "ok" || s.Summary == nil || s.Summary.Free != 400 || s.Summary.Raid != "ok" || s.Summary.LastBackup == nil || s.Summary.Backups != 1 {
+		t.Fatalf("%+v", s)
+	}
+
+	last := time.Date(2026, 12, 20, 3, 0, 0, 0, time.UTC)
+	later := last.Add(24 * time.Hour)
+	base := BadgeSummary{Free: 400, Total: 1000, Raid: "ok", LastBackup: &last, Backups: 1}
+	for _, c := range []struct {
+		b    *BadgeSummary
+		same bool
+	}{
+		{&BadgeSummary{Free: 405, Total: 1000, Raid: "ok", LastBackup: &last, Backups: 1}, true},
+		{&BadgeSummary{Free: 300, Total: 1000, Raid: "ok", LastBackup: &last, Backups: 1}, false},
+		{&BadgeSummary{Free: 400, Total: 1000, Raid: "degraded", LastBackup: &last, Backups: 1}, false},
+		{&BadgeSummary{Free: 400, Total: 1000, Raid: "ok", LastBackup: &later, Backups: 1}, false},
+		{&BadgeSummary{Free: 400, Total: 1000, Raid: "ok", Backups: 1}, false},
+		{nil, false},
+	} {
+		if got := sameSummary(&base, c.b); got != c.same {
+			t.Errorf("%+v: same %v", c.b, got)
+		}
+	}
+	if !sameSummary(nil, nil) {
+		t.Fatal("nil")
 	}
 }

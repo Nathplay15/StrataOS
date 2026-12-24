@@ -89,7 +89,7 @@ function AppSettings() {
           }
         }} label={tk("settings.autostart")} hint={t("The app starts in the notification area and synchronizes in the background.")} />
         <Switch checked={badge} onChange={(v) => { setBadge(v); setPref("badge", v ? null : "off"); refresh(); }}
-          label={t("Show the problems of the NAS on the icon")} hint={t("A red dot on the tray icon and the number on the app icon when a disk, a volume or a backup needs attention.")} />
+          label={t("Show the problems of the NAS on the icon")} hint={t("A red dot on the tray icon and the number on the app icon when something on the NAS needs attention (the same count as its status). The tooltip of the tray icon tells the free space, the RAID state and the last backup of the NAS.")} />
         <Switch checked={pref("notify") !== "off"} onChange={(v) => { setPref("notify", v ? null : "off"); refresh(); }}
           label={t("Notifications on this computer")} hint={t("Problems of the NAS, sync and backup errors, cameras plugged in. Each NAS can also be silenced below.")} />
         <ShortcutField />

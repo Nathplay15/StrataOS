@@ -5904,4 +5904,5 @@ export const serverTexts: [string, string][] = [
   ["Attente du démarrage de Jellyfin…", "Waiting for Jellyfin to start..."],
   ["Attente du démarrage de Plex…", "Waiting for Plex to start..."],
   ["{0} tourne maintenant depuis son paquet ; le conteneur {1} reste arrêté avec ses données", "{0} now runs from its package; the container {1} stays stopped with its data"],
+  ["Presque plus de place, ou un volume est indisponible", "Almost no space left, or a volume is unavailable"],
 ];
