@@ -2096,6 +2096,7 @@ export const serverTexts: [string, string][] = [
   ["le widget {0} figure deux fois", "widget {0} listed twice"],
   ["fond d'écran inconnu {0}", "unknown wallpaper {0}"],
   ["couleur d'accent invalide {0}", "invalid accent colour {0}"],
+  ["groupes d'icônes invalides", "invalid icon groups"],
   ["{0} est déjà un pont", "{0} is already a bridge"],
   ["{0} est déjà un port du pont {1}", "{0} is already a port of bridge {1}"],
   ["{0} fait partie de {1} : créez le pont sur {2}", "{0} is a member of {1}: create the bridge on {2}"],
