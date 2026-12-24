@@ -167,14 +167,14 @@ func TestMigration(t *testing.T) {
 }
 
 func TestDeviceID(t *testing.T) {
-	id, err := NormalizeDeviceID(" mfzwi3d-bonsgyc-yltmrwg-c43enr5-qxgzcmt-2lmqk3s-swa5qfs-txmktae \n")
-	if err != nil || id != "MFZWI3D-BONSGYC-YLTMRWG-C43ENR5-QXGZCMT-2LMQK3S-SWA5QFS-TXMKTAE" {
+	id, err := NormalizeDeviceID(" mfzwi3d-bonsgyc-yltmrwg-c43enr5-qxgzcmt-2lmqk3e-swa5qfs-txmktat \n")
+	if err != nil || id != "MFZWI3D-BONSGYC-YLTMRWG-C43ENR5-QXGZCMT-2LMQK3E-SWA5QFS-TXMKTAT" {
 		t.Error(id, err)
 	}
-	if _, err := NormalizeDeviceID("MFZWI3DBONSGYCYLTMRWGC43ENR5QXGZCMT2LMQK3SSWA5QFSTXMKTAE"); err != nil {
+	if _, err := NormalizeDeviceID("MFZWI3DBONSGYCYLTMRWGC43ENR5QXGZCMT2LMQK3ESWA5QFSTXMKTAT"); err != nil {
 		t.Error(err)
 	}
-	for _, bad := range []string{"", "ABC", strings.Repeat("A", 55), strings.Repeat("1", 56)} {
+	for _, bad := range []string{"", "ABC", strings.Repeat("A", 55), strings.Repeat("1", 56), "MFZWI3D-BONSGYC-YLTMRWG-C43ENR5-QXGZCMT-2LMQK3S-SWA5QFS-TXMKTAE", "P56IOI7-MZJNU2Y-IQGDREY-DM2MGTI-MGL3BXN-PQ6W5BM-TBBZ4TJ-XZWICQ3"} {
 		if _, err := NormalizeDeviceID(bad); err == nil {
 			t.Errorf("%q accepted", bad)
 		}

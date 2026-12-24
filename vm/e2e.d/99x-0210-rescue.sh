@@ -15,7 +15,7 @@ vm "sudo rm -rf $SYS $REPO; sudo mkdir -p $SYS/strataos-system-backup"
 
 # ---- A system backup, copied off site by a versioned backup ----
 OT=$(c POST /api/backups -d "{\"name\":\"e2e rescue off-site\",\"kind\":\"restic\",\"sources\":[\"$SYS/strataos-system-backup\"],\"destType\":\"local\",\"destPath\":\"$REPO\",\"offsite\":true,\"password\":\"Restic-Rescue-2026\",\"cron\":\"\",\"enabled\":true}" | py 'print(d["id"])')
-check "off-site task created" "${OT:-none}" "[a-z0-9]"
+check "off-site task created" "$([ -n "$OT" ] && echo created)" "created"
 c PUT /api/system/rescue/plan -d "{\"enabled\":false,\"folder\":\"$SYS\",\"keep\":2,\"offsite\":\"$OT\"}" >/dev/null
 check "plan with the off-site copy" "$(c GET /api/system/rescue | py 'print(d["plan"].get("offsite"), d["plan"].get("folder"))')" "$OT $SYS"
 check "system backup now" "$(job "$(c POST /api/system/rescue/backup)")" "success"

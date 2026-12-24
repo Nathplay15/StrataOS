@@ -265,5 +265,30 @@ func NormalizeDeviceID(s string) (string, error) {
 	if !deviceIDRe.MatchString(b.String()) {
 		return "", errors.New("a device ID has only letters A to Z and digits 2 to 7")
 	}
+	// Each group of 14 ends with a check character (Luhn mod 32, as
+	// Syncthing writes it): a typo is caught here, not refused later by
+	// Syncthing with its own message.
+	for g := 0; g < 56; g += 14 {
+		if luhn32(s[g:g+13]) != s[g+13] {
+			return "", errors.New("this device ID has a typo: check it letter by letter")
+		}
+	}
 	return b.String(), nil
+}
+
+// luhn32 is the check character of Syncthing's device IDs (Luhn mod N over
+// the base32 alphabet).
+func luhn32(s string) byte {
+	const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
+	factor, sum := 1, 0
+	for i := 0; i < len(s); i++ {
+		add := factor * strings.IndexByte(alphabet, s[i])
+		if factor == 2 {
+			factor = 1
+		} else {
+			factor = 2
+		}
+		sum += add/32 + add%32
+	}
+	return alphabet[(32-sum%32)%32]
 }

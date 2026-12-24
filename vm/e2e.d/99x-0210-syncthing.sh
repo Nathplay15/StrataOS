@@ -77,7 +77,7 @@ check "sandbox: Media read-only" "$(vm "cat /etc/systemd/system/syncthing@syncth
 check "the service cannot write to Media" "$(vm "sudo nsenter -t \$(systemctl show -p MainPID --value syncthing@syncthing) -m touch '$MEDIA/e2e-st' 2>&1; sudo ls '$MEDIA/e2e-st' 2>&1")" "No such file"
 
 # ---- A device ----
-DEV=MFZWI3D-BONSGYC-YLTMRWG-C43ENR5-QXGZCMT-2LMQK3S-SWA5QFS-TXMKTAE
+DEV=MFZWI3D-BONSGYC-YLTMRWG-C43ENR5-QXGZCMT-2LMQK3E-SWA5QFS-TXMKTAT
 check "a bad device ID is refused" "$(c POST /api/syncthing/devices -d '{"id":"nope","name":"x"}')" "device ID"
 MID=$(stv 'print([f["id"] for f in d["folders"] if f["path"]=="'"$MEDIA"'"][0])')
 c POST /api/syncthing/devices -d "{\"id\":\"$(echo "$DEV" | tr '[:upper:]' '[:lower:]')\",\"name\":\"e2e phone\",\"folders\":[\"$MID\"]}" >/dev/null
