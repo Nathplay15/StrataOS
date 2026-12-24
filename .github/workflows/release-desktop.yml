@@ -31,7 +31,9 @@ jobs:
       contents: read
       actions: read
     steps:
-      - name: Wait for the ci-desktop.yml run of this commit
+      - name: Wait for a successful ci-desktop.yml run of this commit
+        # The run of the tag or the run of main for the same commit: both check
+        # the same code, and GitHub sometimes gives one of them no macOS runner.
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
@@ -39,14 +41,19 @@ jobs:
         run: |
           deadline=$(( $(date +%s) + 9000 ))
           while :; do
-            run=$(gh api "repos/${{ github.repository }}/actions/workflows/ci-desktop.yml/runs?event=push&head_sha=$SHA&per_page=100" | jq -r --arg tag "$TAG" '[.workflow_runs[] | select(.head_branch == $tag)] | first // empty | "\(.status) \(.conclusion // "-") \(.html_url)"')
-            if [ -n "$run" ]; then
-              set -- $run
-              echo "ci-desktop.yml run: status=$1 conclusion=$2 $3"
-              if [ "$1" = completed ]; then
-                if [ "$2" = success ]; then exit 0; fi
-                echo "::error::CI for this commit concluded '$2'; not releasing."
-                exit 1
+            runs=$(gh api "repos/${{ github.repository }}/actions/workflows/ci-desktop.yml/runs?event=push&head_sha=$SHA&per_page=100" | jq -r --arg tag "$TAG" '[.workflow_runs[] | select(.head_branch == $tag or .head_branch == "main")] | .[] | "\(.head_branch) \(.status) \(.conclusion // "-") \(.html_url)"')
+            if [ -n "$runs" ]; then
+              echo "$runs" | sed 's/^/ci-desktop.yml run: /'
+              if echo "$runs" | awk '$2 == "completed" && $3 == "success" { ok = 1 } END { exit !ok }'; then exit 0; fi
+              if ! echo "$runs" | awk '$2 != "completed" { busy = 1 } END { exit !busy }'; then
+                # Leave 30 minutes for rerun-macos.yml to run a macOS job that got no runner again.
+                grace=${grace:-$(( $(date +%s) + 1800 ))}
+                if [ "$(date +%s)" -ge "$grace" ]; then
+                  echo "::error::No ci-desktop.yml run of this commit succeeded; not releasing."
+                  exit 1
+                fi
+              else
+                unset grace
               fi
             else
               echo "No ci-desktop.yml run for this commit yet."

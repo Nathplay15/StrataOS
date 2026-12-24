@@ -1,0 +1,37 @@
+# GitHub sometimes gives a macOS job no runner: it is cancelled after about
+# 15 minutes without running a single step ("The job was not acquired by
+# Runner of type hosted"). When that is the only reason a desktop check or
+# release failed, run the failed jobs again, once.
+name: Re-run macOS jobs that got no runner
+
+on:
+  workflow_run:
+    workflows: ["CI Desktop", "Release desktop"]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  rerun:
+    if: github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: write
+    steps:
+      - name: Re-run when a macOS job never started
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN: ${{ github.event.workflow_run.id }}
+        run: |
+          jobs=$(gh api "repos/$REPO/actions/runs/$RUN/jobs?per_page=100")
+          # A macOS job cancelled before any step started, and nothing else
+          # failed for a real reason (a job waiting on another one is skipped).
+          unstarted=$(echo "$jobs" | jq '[.jobs[] | select((.labels | map(startswith("macos")) | any) and .conclusion == "cancelled" and ([.steps[]? | select(.conclusion != null and .conclusion != "skipped")] | length) == 0)] | length')
+          failed=$(echo "$jobs" | jq '[.jobs[] | select(.conclusion == "failure" or .conclusion == "timed_out")] | length')
+          echo "macOS jobs that never started: $unstarted; failed jobs: $failed"
+          if [ "$unstarted" -gt 0 ] && [ "$failed" -eq 0 ]; then
+            gh run rerun "$RUN" --repo "$REPO" --failed
+          fi
