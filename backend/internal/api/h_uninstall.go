@@ -384,7 +384,7 @@ func componentEffects(id string, f components.Facts) []string {
 	case "ftp":
 		return []string{"The FTP server is turned off"}
 	case "mail":
-		return []string{"The mail server is turned off (its settings, domains and DKIM keys are kept)"}
+		return []string{"The mail server is turned off (its settings, domains and DKIM keys are kept)", "The mail ports opened in the NAS firewall from the mail page are closed again"}
 	case "dlna":
 		return []string{"The DLNA server is turned off"}
 	case "nut":
@@ -451,6 +451,10 @@ func (s *Server) componentOff(ctx context.Context, j *jobs.Job, p *componentPlan
 	case "mail":
 		if err = update(func(st *store.State) { st.Mail.Enabled = false }); err == nil {
 			mail.Stop()
+			// The mail ports opened from the mail page close again.
+			if ferr := s.mailFirewall(context.Background(), false); ferr != nil {
+				s.store.Log("warning", "mail", "", "Mail server: the mail ports stay open in the firewall: "+ferr.Error())
+			}
 		}
 	case "ftp":
 		if err = update(func(st *store.State) { st.Files.FTP = false }); err == nil {

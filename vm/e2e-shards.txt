@@ -162,6 +162,7 @@
 99x-0210-filelock.sh            11  # restarts the daemon once (expired lock); turns WebDAV on and back
 99x-0210-tiering.sh            143  # fake S3 on the host (vm/test-s3.py); share Media of 002
 99x-0210-mail.sh               164  # installs Postfix, Dovecot, rspamd and Redis
+99x-0220-mail-extras.sh        240  with:99x-0210-mail.sh  # installs the mail server again; moves the mail (not measured yet)
 99x-0210-search.sh               8  # reindex of the full-text index, Spotlight through mdsearch
 99x-0210-detection.sh           42  # detection model, face models (~37 MB), sample photos
 99x-0210-cloud-import.sh         5  # two small Takeout imports, Dropbox sign-in refusals

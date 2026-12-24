@@ -2,7 +2,7 @@ import { useNavigate } from "react-router-dom";
 import { AdvancedSwitchItem } from "../components/AdvancedFeatures";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Database, FingerprintPattern, History, KeyRound, KeySquare, Link2, LogOut, Palette, RefreshCcw,
+  Database, FingerprintPattern, History, KeyRound, KeySquare, Link2, LogOut, Mail, Palette, RefreshCcw,
   ScrollText, Settings, ShieldCheck, Smartphone, TabletSmartphone,
 } from "lucide-react";
 import { api } from "../lib/api";
@@ -11,6 +11,7 @@ import { openAccountDialog, type AccountDialog } from "../lib/intent";
 import { tr } from "../lib/i18n";
 import { bytes, cx, pct } from "../lib/format";
 import { PageHeader, Progress } from "../components/ui";
+import { useMyMail } from "../components/MyMail";
 
 // The Me page of the phone app: who is signed in on which NAS, the account
 // and security dialogs, and the way out. The phone tab bar points here.
@@ -33,6 +34,7 @@ export default function MePage({ me }: { me: Me }) {
   const qc = useQueryClient();
   const { data: info } = useQuery({ queryKey: ["setup"], queryFn: () => api.get<{ hostname: string; version: string }>("/api/setup"), staleTime: 60000 });
   const quotas = useQuery({ queryKey: ["my-quotas"], queryFn: () => api.get<UserQuota[]>("/api/me/quotas"), staleTime: 60000 });
+  const mailbox = useMyMail().data?.enabled;
   const admin = me.role === "admin";
   const name = me.fullName || me.username;
   const initials = name.split(/[ ._-]/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("") || "?";
@@ -71,6 +73,7 @@ export default function MePage({ me }: { me: Me }) {
           <button className={row} onClick={() => nav("/links")}><Link2 size={16} /> {tr("Shared links")}</button>
           <button className={row} onClick={() => nav("/activity")}><ScrollText size={16} /> {tr("My activity")}</button>
           <button className={row} onClick={() => nav("/vpn")}><Smartphone size={16} /> {tr("My VPN devices")}</button>
+          {mailbox && <button className={row} onClick={() => openAccountDialog("mail")}><Mail size={16} /> {tr("My mail")}</button>}
         </>
       ))}
       {group(tr("Account"), ACCOUNT.map((a) => (

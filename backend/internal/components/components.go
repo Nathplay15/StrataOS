@@ -200,7 +200,7 @@ var All = []Component{
 	{ID: "mail", Name: "Mail server",
 		Packages: []string{"postfix", "dovecot-core", "dovecot-imapd", "dovecot-lmtpd", "dovecot-pop3d", "dovecot-sieve", "rspamd", "redis-server"},
 		Services: []string{"postfix.service", "dovecot.service", "rspamd.service", "redis-server.service"},
-		Files: []string{"/etc/postfix/strata", "/etc/dovecot/strata", "/etc/pam.d/strata-mail", "/etc/strata/mail-users",
+		Files: []string{"/etc/postfix/strata", "/etc/dovecot/strata", "/etc/pam.d/strata-mail", "/etc/strata/mail-users", "/etc/strata/mail-tls",
 			"/etc/rspamd/local.d/actions.conf", "/etc/rspamd/local.d/dkim_signing.conf", "/etc/rspamd/local.d/arc.conf", "/etc/rspamd/local.d/milter_headers.conf",
 			"/etc/rspamd/local.d/greylist.conf", "/etc/rspamd/local.d/redis.conf", "/etc/rspamd/local.d/classifier-bayes.conf"},
 		Data: []string{"/srv/strata/*/.strata-mail", "/var/lib/rspamd", "/var/lib/redis"}},
