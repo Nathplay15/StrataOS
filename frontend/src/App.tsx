@@ -29,6 +29,7 @@ const Duplicates = lazy(() => import("./pages/storage/Duplicates"));
 const Trends = lazy(() => import("./pages/storage/Trends"));
 const MediaOptimizer = lazy(() => import("./pages/storage/MediaOptimizer"));
 const Ceph = lazy(() => import("./pages/storage/Ceph"));
+const ExternalStorage = lazy(() => import("./pages/storage/External"));
 const Shares = lazy(() => import("./pages/Shares"));
 const Users = lazy(() => import("./pages/Users"));
 const Files = lazy(() => import("./pages/Files"));
@@ -208,6 +209,8 @@ function Root() {
             <Route path="storage/trends" element={A(<Trends />)} />
             <Route path="storage/media" element={A(<MediaOptimizer />)} />
             <Route path="storage/ceph" element={A(<Ceph />)} />
+            <Route path="storage/external" element={A(<ExternalStorage />)} />
+            <Route path="storage/tiering" element={A(<Tiering />)} />
             <Route path="files" element={<Files />} />
             <Route path="photos" element={<PhotosPage me={me} />} />
             <Route path="albums" element={<FamilyAlbumsPage me={me} />} />
