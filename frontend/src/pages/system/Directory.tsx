@@ -43,7 +43,7 @@ export default function Directory() {
             {c.type === "ldap" && <LdapTLS config={c} />}
             <Notice>{tr("Directory accounts sign in to the web interface and WebDAV with their usual username and password (for example marie, or DOMAIN\\marie for Active Directory). Their StrataOS profile is created at the first sign-in.")}</Notice>
             {c.type === "ad" ? (
-              <Notice>{tr("Domain users and groups are added to shared folder permissions (Control Panel → Shared Folders), in the form")}{" "}<span className="mono">{c.workgroup}\{tr("user")}</span>. {tr("They connect over SMB with their domain account.")}</Notice>
+              <Notice>{tr("Domain users and groups are added in the permissions of a shared folder (Files or Control Panel → Shared folders), in the form")}{" "}<span className="mono">{c.workgroup}\{tr("user")}</span>. {tr("They connect over SMB with their domain account.")}</Notice>
             ) : (
               <Notice>{tr("LDAP (POSIX) accounts are recognized by the system: they can be granted folder permissions (ACLs, NFS with consistent UIDs). SMB access requires a directory with the Samba schema; prefer Active Directory for Windows clients.")}</Notice>
             )}
