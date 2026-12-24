@@ -7,6 +7,9 @@ export interface MediaBind { share?: string; src: string; dst: string; rw?: bool
 export interface MediaLibrary { name: string; kind: "movies" | "tvshows" | "music" | "photos" | "mixed"; paths: string[]; share: string }
 export interface MediaAdvice { mode: "" | "native" | "container"; reason: "installed" | "native" | "unsupported" | "none" }
 
+/** A backup of a media server made by a backup task (GET /api/mediaservers/{id}/backups). */
+export interface MediaBackup { task: string; taskName: string; kind: "folder" | "versioned"; point?: string; date: string; path: string }
+
 export interface MediaServer {
   id: string;
   name: string;

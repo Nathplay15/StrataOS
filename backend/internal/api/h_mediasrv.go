@@ -720,6 +720,7 @@ func (s *Server) mediaAdminName(user string) string {
 }
 
 func (s *Server) mediaServerRoutes() {
+	s.mediaRestoreRoutes()
 	find := func(r *http.Request) (*mediasrv.Def, error) {
 		d := mediasrv.Find(r.PathValue("id"))
 		if d == nil {

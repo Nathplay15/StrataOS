@@ -1,0 +1,16 @@
+Template: strata/rescue-passphrase
+Type: password
+Description: Passphrase of the system backup on this rescue stick
+ This rescue stick carries a system backup of your NAS, encrypted. Type the
+ passphrase chosen when the stick was made to restore it.
+ .
+ The newest system backup is restored: the one of the stick, or a newer
+ one found on the data disks. Leave the field empty to use only the data
+ disks.
+
+Template: strata/rescue-wrong
+Type: error
+Description: Wrong passphrase
+ This passphrase does not open the system backup of the stick. Check the
+ keyboard layout (the installer uses the one of the installation) and try
+ again.

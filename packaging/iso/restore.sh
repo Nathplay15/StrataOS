@@ -23,25 +23,62 @@
 #   strata_restore_unsigned=yes
 #       allow a legacy backup without a signature (with strata_restore=);
 #   strata_restore_no_snapshot=yes
-#       proceed even if the rollback snapshot of the fresh system fails.
+#       proceed even if the rollback snapshot of the fresh system fails;
+#   strata_restore_stick=no
+#       ignore the system backup carried by the rescue stick.
+# A rescue stick made by the NAS may carry the newest system backup itself,
+# encrypted after the installer image (the image is unchanged). When it
+# does, the passphrase chosen when the stick was made is asked; the backup
+# is decrypted on the new disk by `strata rescue-open` (every block is
+# authenticated) and becomes one more candidate ("rescue-stick"), checked
+# like the others (signature, checksum). An empty passphrase skips it.
 # Every candidate found is logged with its identity (host, date, version,
 # device, checksum, fingerprint) and the restored one is named in
 # /etc/issue, so the choice is never invisible.
-sel="" pin="" unsigned=no nosnap=no
+sel="" pin="" unsigned=no nosnap=no usestick=yes
 for w in $(cat /proc/cmdline); do
   case "$w" in
     strata_restore=*) sel=${w#*=} ;;
     strata_restore_fingerprint=*) pin=${w#*=} ;;
     strata_restore_unsigned=yes) unsigned=yes ;;
     strata_restore_no_snapshot=yes) nosnap=yes ;;
+    strata_restore_stick=no) usestick=no ;;
   esac
 done
 # Values are embedded in the generated script: a strict charset only.
 case "$sel" in *[!A-Za-z0-9._-]*) sel="" ;; esac
 case "$pin" in *[!0-9a-fA-F]*) pin="" ;; esac
+# The installation medium, and whether it carries a system backup.
+media=$(sed -n 's|^\(/dev/[^ ]*\) /cdrom .*|\1|p' /proc/mounts | head -1)
+case "$media" in /dev/*) ;; *) media="" ;; esac
+case "$media" in *[!A-Za-z0-9/_-]*) media="" ;; esac
+stick=no
+passfile=/target/root/.strata-rescue-pass
+if [ "$usestick" = yes ] && [ -n "$media" ] && in-target /usr/bin/strata rescue-open probe "$media" >/dev/null 2>&1; then
+  . /usr/share/debconf/confmodule
+  debconf-loadtemplate strata /cdrom/strata/rescue.templates
+  tries=0
+  while [ "$tries" -lt 3 ]; do
+    tries=$((tries + 1))
+    db_input critical strata/rescue-passphrase || true
+    db_go || break
+    db_get strata/rescue-passphrase
+    [ -n "$RET" ] || break
+    (umask 077; printf '%s\n' "$RET" > "$passfile")
+    if in-target /usr/bin/strata rescue-open check "$media" /root/.strata-rescue-pass >/dev/null 2>&1; then
+      stick=yes; break
+    fi
+    rm -f "$passfile"
+    db_set strata/rescue-passphrase ""
+    db_fset strata/rescue-passphrase seen false
+    db_input critical strata/rescue-wrong || true
+    db_go || true
+  done
+  db_set strata/rescue-passphrase ""
+fi
 {
   echo '#!/bin/bash'
-  echo "SEL='$sel' PIN='$pin' UNSIGNED='$unsigned' NOSNAP='$nosnap'"
+  echo "SEL='$sel' PIN='$pin' UNSIGNED='$unsigned' NOSNAP='$nosnap' STICK='$stick' MEDIA='$media'"
   cat <<'SCRIPT'
 set -uo pipefail
 # in-target sends the output of commands to the installer's syslog: log here.
@@ -80,6 +117,21 @@ verify_sig() {
 }
 now=$(date +%s)
 cands="" n=0 mounted=""
+# add_cand <manifest> <device>: one candidate, with its identity logged.
+add_cand() {
+  local man=$1 dev=$2 created host ver sum fp signed
+  [ -f "$man" ] && [ ! -L "$man" ] || return 0
+  created=$(field "$man" created); host=$(field "$man" hostname)
+  ver=$(field "$man" version); sum=$(field "$man" sha256)
+  case "$created" in *[!0-9TZ:.-]*|"") created="" ;; esac
+  case "$host" in *[!A-Za-z0-9._-]*) host="?" ;; esac
+  fp=$(verify_sig "$man") && signed=yes || { signed=no; fp=$(field "$man" keyFingerprint); }
+  log "candidate: host=$host created=$created version=$ver device=$dev path=$man sha256=$sum signed=$signed fingerprint=${fp:-none}"
+  # Tab-separated record; paths with tabs/newlines are not supported
+  # (the backup writer never makes them).
+  cands="$cands$created	$man	$host	$sum	$signed	$fp	$dev
+"
+}
 while read -r dev fs; do
   case "$fs" in ext2|ext3|ext4|xfs|btrfs|vfat|exfat) ;; *) continue ;; esac
   # Never the disk just installed.
@@ -92,21 +144,24 @@ while read -r dev fs; do
   mounted="$mounted $M/$n"
   # -print0: backup paths may contain spaces.
   while IFS= read -r -d '' man; do
-    [ -f "$man" ] && [ ! -L "$man" ] || continue
-    created=$(field "$man" created); host=$(field "$man" hostname)
-    ver=$(field "$man" version); sum=$(field "$man" sha256)
-    case "$created" in *[!0-9TZ:.-]*|"") created="" ;; esac
-    case "$host" in *[!A-Za-z0-9._-]*) host="?" ;; esac
-    fp=$(verify_sig "$man") && signed=yes || { signed=no; fp=$(field "$man" keyFingerprint); }
-    log "candidate: host=$host created=$created version=$ver device=$dev path=$man sha256=$sum signed=$signed fingerprint=${fp:-none}"
-    # Tab-separated record; paths with tabs/newlines are not supported
-    # (the backup writer never makes them).
-    cands="$cands$created	$man	$host	$sum	$signed	$fp	$dev
-"
+    add_cand "$man" "$dev"
   done < <(find "$M/$n" -maxdepth 5 -path '*/strataos-system-backup/*/manifest.json' -print0 2>/dev/null)
 done < <(lsblk -nrpo PATH,FSTYPE)
-cleanup() { for d in $mounted; do umount "$d" 2>/dev/null; done; }
+R=/var/tmp/strata-rescue
+cleanup() { for d in $mounted; do umount "$d" 2>/dev/null; done; rm -rf "$R" /root/.strata-rescue-pass; }
 trap cleanup EXIT
+# The system backup carried by the rescue stick (passphrase checked by the
+# installer): decrypted onto the new disk, then a candidate like the others.
+if [ "$STICK" = yes ] && [ -f /root/.strata-rescue-pass ]; then
+  rm -rf "$R"; mkdir -p "$R/strataos-system-backup/rescue-stick"; chmod 700 "$R"
+  log "decrypting the system backup carried by the rescue stick ($MEDIA)"
+  if /usr/bin/strata rescue-open extract "$MEDIA" /root/.strata-rescue-pass "$R/strataos-system-backup/rescue-stick"; then
+    add_cand "$R/strataos-system-backup/rescue-stick/manifest.json" rescue-stick
+  else
+    log "the system backup of the rescue stick could not be read (see above): the data disks only"
+  fi
+  rm -f /root/.strata-rescue-pass
+fi
 [ -n "$cands" ] || fail "no system backup found on the connected disks"
 # Selection. Explicit strata_restore= wins; otherwise only signed,
 # non-future backups of a single signing key are eligible, newest first.
@@ -161,6 +216,8 @@ if tar -t $comp -f "$archive" 2>/dev/null | grep -qE '^(/|\.\./|.*/\.\./|.*/\.\.
 fi
 log "extracting"
 tar -x $comp -f "$archive" --numeric-owner --acls --xattrs --xattrs-include='*' --no-overwrite-dir -C "$S" || fail "extraction failed"
+# The decrypted copy of the stick's backup is no longer needed: room for the copy.
+rm -rf "$R"
 [ -f "$S/etc/fstab" ] && [ -d "$S/usr/bin" ] || fail "the archive holds no system"
 # A backup is data from another machine. Neutralise what must not come back
 # verbatim, then repair the legitimate system bits:
@@ -250,7 +307,7 @@ fi
 log "copying the backup onto the new system"
 rsync -aHAX --numeric-ids --delete --exclude=/.strata-restore --exclude=/proc --exclude=/sys --exclude=/dev --exclude=/run \
   --exclude=/tmp --exclude=/boot/efi --exclude=/mnt/strata-restore --exclude=/mnt/strata-top --exclude=/etc/fstab --exclude=/root/fstab.fresh --exclude=/root/fstab.restored \
-  --exclude=/root/strata-restore.sh --exclude=/root/strata-restore-rollback.txt --exclude=/var/log/strataos-restore.log \
+  --exclude=/root/strata-restore.sh --exclude=/root/strata-restore-rollback.txt --exclude=/var/tmp/strata-rescue --exclude=/var/log/strataos-restore.log \
   --exclude='/.strata-fresh-*' "$S/" / || fail "copy failed"
 cp /root/fstab.restored /etc/fstab
 rm -f /etc/default/grub.d/strataos-sysdisk-test.cfg
@@ -278,5 +335,5 @@ log "done"
 SCRIPT
 } > /target/root/strata-restore.sh
 in-target bash /root/strata-restore.sh || true
-rm -f /target/root/strata-restore.sh
+rm -f /target/root/strata-restore.sh "$passfile"
 exit 0

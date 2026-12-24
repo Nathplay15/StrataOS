@@ -115,7 +115,7 @@ Oui : Sauvegarde → **Ordinateurs** liste tous les ordinateurs qui se sauvegard
 
 ### Et si le disque système du NAS lâche ?
 
-Vos fichiers sur les disques de données sont saufs. Préparez dès maintenant la carte **Secours du NAS** dans Sauvegarde : une sauvegarde du système chaque semaine sur un disque de données (et hors site), et une clé USB de secours créée depuis l'interface. Le jour venu, remplacez le disque, démarrez sur la clé et choisissez « Restore a StrataOS system backup » : le NAS revient comme avant.
+Vos fichiers sur les disques de données sont saufs. Préparez dès maintenant la carte **Secours du NAS** dans Sauvegarde : une sauvegarde du système chaque semaine sur un disque de données (et hors site), et une clé USB de secours créée depuis l'interface. Le jour venu, remplacez le disque, démarrez sur la clé et choisissez « Restore a StrataOS system backup » : le NAS revient comme avant. Si les disques de données peuvent être perdus aussi (incendie, vol), cochez **Mettre aussi la sauvegarde système sur la clé** en la créant : la clé porte alors la sauvegarde système, chiffrée avec une phrase de passe de votre choix, et restaure le NAS à elle seule.
 
 ### Mes notes sont-elles sauvegardées ?
 

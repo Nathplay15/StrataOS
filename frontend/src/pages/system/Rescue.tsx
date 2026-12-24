@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArchiveRestore, Download, ExternalLink, HardDrive, LifeBuoy, RefreshCw, Usb } from "lucide-react";
+import { ArchiveRestore, CloudDownload, Download, ExternalLink, HardDrive, LifeBuoy, RefreshCw, Usb } from "lucide-react";
 import { api } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
 import { ago, bytes, dateTime } from "../../lib/format";
-import { Badge, Button, Card, ErrorBox, Field, Notice, Select, Switch, useUI } from "../../components/ui";
+import { Badge, Button, Card, ErrorBox, Field, Input, Notice, Select, Switch, useUI } from "../../components/ui";
 import { FolderPicker } from "../../components/FolderPicker";
 import { tr, srv } from "../../lib/i18n";
 import { simpleMode, useUILevel } from "../../lib/uilevel";
@@ -15,7 +15,10 @@ type Disk = { device: string; model: string; size: number; serial?: string; why?
 type RescueState = {
   supported: boolean; raspberryPi: boolean; arch: string; version: string; isoName: string; isoUrl: string; cached?: number;
   disks: Disk[]; plan: Plan; keep: number; backups: SysBackup[]; offsiteTasks: { id: string; name: string }[];
+  minPassphrase: number; stickBackup?: SysBackup; stickNeed?: number;
 };
+type OffsiteBackup = { task: string; taskName: string; point: string; pointAt: string; path: string; name: string; hostname: string; created: string; version: string; size: number; keyFingerprint: string; here?: boolean };
+type OffsiteList = { backups: OffsiteBackup[]; failed: { task: string; taskName: string; error: string }[]; tasks: number };
 
 function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
   return (
@@ -35,12 +38,26 @@ export function RescueCard({ volumes }: { volumes: { path: string; label: string
   useEffect(() => { if (data) setPlan({ ...data.plan, keep: data.plan.keep || data.keep }); }, [data]);
   const save = useAction((p: Plan) => api.put("/api/system/rescue/plan", p), { success: tr("Saved") });
   const now = useAction(() => api.post("/api/system/rescue/backup"));
-  const write = useAction((d: string) => api.post("/api/system/rescue/usb", { device: d }));
+  const [withBackup, setWithBackup] = useState(false);
+  const [pass, setPass] = useState("");
+  const [pass2, setPass2] = useState("");
+  const write = useAction((d: string) => api.post("/api/system/rescue/usb", withBackup ? { device: d, withBackup: true, passphrase: pass } : { device: d }));
+  const [lookOffsite, setLookOffsite] = useState(false);
+  const offsite = useQuery({ queryKey: ["rescue-offsite"], queryFn: () => api.get<OffsiteList>("/api/system/rescue/offsite"), enabled: lookOffsite });
+  const [fetchFolder, setFetchFolder] = useState("");
+  const fetchBack = useAction((b: OffsiteBackup) => api.post("/api/system/rescue/offsite/fetch", { task: b.task, point: b.point, path: b.path, folder: fetchFolder || data?.plan.folder || "" }));
   if (!data) return error ? <ErrorBox error={error} /> : null;
   const last = data.backups[0];
   const changed = JSON.stringify({ ...data.plan, keep: data.plan.keep || data.keep }) !== JSON.stringify(plan);
+  const passOK = !withBackup || (pass.length >= data.minPassphrase && pass === pass2);
+  const tooSmall = (d: Disk) => withBackup && !!data.stickNeed && d.size < data.stickNeed;
   const askWrite = async (d: Disk) => {
-    if (await confirm({ title: tr("Make the rescue stick on this USB disk?"), text: tr("{0} ({1}) will be erased: everything on it is lost. The NAS downloads the StrataOS installer (about 1 GB) if it does not have it yet, writes it, then checks it.", d.model || d.device, bytes(d.size)), danger: true, confirm: tr("Erase and write") })) write.mutate(d.device);
+    const text = tr("{0} ({1}) will be erased: everything on it is lost. The NAS downloads the StrataOS installer (about 1 GB) if it does not have it yet, writes it, then checks it.", d.model || d.device, bytes(d.size))
+      + (withBackup ? " " + tr("The system backup goes on it too, encrypted with your passphrase: without the passphrase it cannot be restored.") : "");
+    if (await confirm({ title: tr("Make the rescue stick on this USB disk?"), text, danger: true, confirm: tr("Erase and write") })) write.mutate(d.device);
+  };
+  const askFetch = async (b: OffsiteBackup) => {
+    if (await confirm({ title: tr("Bring this system backup back?"), text: tr("The system backup of {0} ({1}, {2}) is copied from “{3}” to {4}, then checked. Then start the NAS from the rescue stick and choose the restore, or make a stick that carries it.", b.hostname, dateTime(b.created), bytes(b.size), b.taskName, fetchFolder || data.plan.folder || ""), confirm: tr("Bring it back") })) fetchBack.mutate(b);
   };
   return (
     <Card className="mt-6" title={<span className="flex items-center gap-2"><LifeBuoy size={16} />{tr("Rescue of the NAS")}{last ? <Badge tone="ok">{tr("System backed up {0}", ago(last.created))}</Badge> : <Badge tone="warn">{tr("No system backup")}</Badge>}</span>}>
@@ -67,14 +84,24 @@ export function RescueCard({ volumes }: { volumes: { path: string; label: string
         </Step>
         <Step n={2} title={tr("Make the rescue USB stick")}>
           <p className="text-muted text-[12.5px]">{tr("The StrataOS installer, on a USB stick of 2 GB or more. Make it now and keep it with the NAS: the day you need it, the NAS may not start any more.")}</p>
+          <Switch checked={withBackup} disabled={!data.stickBackup} onChange={setWithBackup} label={tr("Put the system backup on the stick too")}
+            hint={data.stickBackup ? tr("The stick then restores the NAS even if the data disks are lost too. The backup of {0} is encrypted with a passphrase you choose; it holds every secret of the NAS. A new stick is needed to carry a newer backup.", dateTime(data.stickBackup.created)) : tr("Back up the system first (step 1).")} />
+          {withBackup && (<>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <Field label={tr("Passphrase of the stick")} hint={tr("At least {0} characters. Write it down and keep it away from the stick: it is asked when restoring.", data.minPassphrase)}><Input type="password" autoComplete="new-password" value={pass} onChange={(e) => setPass(e.target.value)} /></Field>
+              <Field label={tr("Passphrase again")}><Input type="password" autoComplete="new-password" value={pass2} onChange={(e) => setPass2(e.target.value)} /></Field>
+            </div>
+            {pass2 !== "" && pass !== pass2 && <Notice tone="warn">{tr("The two passphrases differ.")}</Notice>}
+            {data.stickNeed !== undefined && <div className="text-muted text-[12px]">{tr("Needs a stick of {0} or more.", bytes(data.stickNeed))}</div>}
+          </>)}
           {data.disks.map((d) => (
             <div key={d.device} className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-panel-2 px-3 py-2.5">
               <Usb size={18} className="shrink-0 text-accent" />
               <div className="min-w-0 flex-1">
                 <div className="truncate text-[13px] font-medium">{d.model || tr("USB disk")}{!simple ? ` · ${d.device}` : ""}</div>
-                <div className="text-[11.5px] text-muted">{bytes(d.size)}{d.why ? ` · ${srv(d.why)}` : ""}</div>
+                <div className="text-[11.5px] text-muted">{bytes(d.size)}{d.why ? ` · ${srv(d.why)}` : tooSmall(d) ? ` · ${tr("too small for the system backup")}` : ""}</div>
               </div>
-              <Button size="sm" disabled={!!d.why} loading={write.isPending && write.variables === d.device} onClick={() => askWrite(d)}>{tr("Make the stick")}</Button>
+              <Button size="sm" disabled={!!d.why || tooSmall(d) || !passOK} loading={write.isPending && write.variables === d.device} onClick={() => askWrite(d)}>{tr("Make the stick")}</Button>
             </div>
           ))}
           {!data.disks.length && <Notice>{tr("Plug a USB stick into the NAS, then click “Search again”.")}</Notice>}
@@ -96,8 +123,31 @@ export function RescueCard({ volumes }: { volumes: { path: string; label: string
             <li>{tr("Replace the system disk. Leave the data disks in place: the system backup is on them.")}</li>
             <li>{tr("Plug the rescue stick and start the NAS from it (boot menu key: often F11, F12 or Esc).")}</li>
             <li>{tr("Choose “Restore a StrataOS system backup”. The newest backup is found and put back; the NAS restarts as it was.")}</li>
-            <li>{tr("If the data disks were lost too: install StrataOS from the stick on new disks, restore your files and the system backup from the off-site copy (Backup → Restore, with its password), then start from the stick again and choose the restore.")}</li>
+            <li>{tr("If the stick carries the system backup, the installer asks for its passphrase: the NAS comes back even without its data disks.")}</li>
+            <li>{tr("If the data disks were lost too and the stick carries no backup: install StrataOS from the stick, import your configuration backup (it brings back your backup tasks), bring the system backup back from the off-site copy below, then start from the stick again and choose the restore.")}</li>
           </ol>
+          <div className="space-y-2 rounded-xl border border-line bg-panel-2 px-3 py-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <CloudDownload size={16} className="text-accent" />
+              <div className="flex-1 text-[13px] font-medium">{tr("Bring back a system backup from an off-site copy")}</div>
+              <Button size="sm" loading={offsite.isFetching} onClick={() => { if (lookOffsite) offsite.refetch(); else setLookOffsite(true); }}>{tr("Look in the backups")}</Button>
+            </div>
+            {lookOffsite && offsite.data && (<>
+              {!offsite.data.backups.length && <Notice>{offsite.data.tasks ? tr("No system backup was found in the newest version of your versioned backups.") : tr("This NAS has no versioned backup: import your configuration backup first, or create the backup again with the same destination and password.")}</Notice>}
+              {offsite.data.backups.length > 0 && <Field label={tr("Bring it back to")} hint={tr("A folder of a data volume. The rescue stick finds it there.")}><FolderPicker value={fetchFolder || data.plan.folder || ""} onChange={setFetchFolder} quick={volumes} suffix="system-backups" label={tr("Folder")} /></Field>}
+              {offsite.data.backups.map((b) => (
+                <div key={b.task + b.path} className="flex flex-wrap items-center gap-3">
+                  <div className="min-w-0 flex-1 text-[12.5px]">
+                    <div className="font-medium">{b.hostname}, {dateTime(b.created)} · {bytes(b.size)}</div>
+                    <div className="text-muted text-[11.5px]">{tr("In “{0}”", b.taskName)}{!simple ? ` · StrataOS ${b.version} · ${tr("Signing key: {0}…", b.keyFingerprint.slice(0, 16))}` : ""}</div>
+                  </div>
+                  {b.here ? <Badge tone="ok">{tr("Already on this NAS")}</Badge> : <Button size="sm" disabled={!(fetchFolder || data.plan.folder)} loading={fetchBack.isPending && fetchBack.variables === b} onClick={() => askFetch(b)}>{tr("Bring it back")}</Button>}
+                </div>
+              ))}
+              {offsite.data.failed.map((f) => <div key={f.task} className="text-[11.5px] text-muted">{tr("“{0}” could not be read: {1}", f.taskName, srv(f.error))}</div>)}
+            </>)}
+            <ErrorBox error={offsite.error || fetchBack.error} />
+          </div>
           <div className="flex items-center gap-2 text-muted text-[11.5px]"><HardDrive size={13} />{tr("Details: Help → Guide, “Rescue of the NAS”.")}</div>
         </Step>
       </>)}
