@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"strataos/internal/accounts"
+	"strataos/internal/console"
 	"strataos/internal/gate"
 	"strataos/internal/store"
 	"strataos/internal/sys"
@@ -137,7 +138,14 @@ var (
 func (s *Server) authRoutes() {
 	s.public("GET /api/setup", func(r *http.Request) (any, error) {
 		host, _ := hostname()
-		return map[string]any{"needed": s.setupNeeded(), "hostname": host, "version": s.version}, nil
+		res := map[string]any{"needed": s.setupNeeded(), "hostname": host, "version": s.version}
+		// The language chosen in the installer: the first setup starts in it.
+		if res["needed"] == true {
+			if l := console.InstallLang(); l != "" {
+				res["lang"] = l
+			}
+		}
+		return res, nil
 	})
 
 	// First-run wizard: creates the initial administrator. The setup is

@@ -14,7 +14,7 @@ import { MusicPlayerProvider } from "./components/music/MusicPlayer";
 import { Splash } from "./components/Splash";
 import { useAccountUIMode, useDesktopMode } from "./desktop/mode";
 import { useUIStyleRoot } from "./lib/uistyle";
-import { lang, tr } from "./lib/i18n";
+import { installLangToAdopt, lang, setLang, tr } from "./lib/i18n";
 import { passToken } from "./lib/guests";
 
 const Dashboard = lazy(() => import("./pages/Dashboard"));
@@ -126,7 +126,12 @@ const qc = new QueryClient({
 });
 
 function Root() {
-  const setup = useQuery({ queryKey: ["setup"], queryFn: () => api.get<{ needed: boolean; hostname: string; version: string }>("/api/setup") });
+  const setup = useQuery({ queryKey: ["setup"], queryFn: () => api.get<{ needed: boolean; hostname: string; version: string; lang?: string }>("/api/setup") });
+  // The first setup starts in the language chosen in the installer.
+  const installLang = setup.data?.needed ? installLangToAdopt(setup.data.lang) : null;
+  useEffect(() => {
+    if (installLang) setLang(installLang);
+  }, [installLang]);
   const meQ = useQuery({ queryKey: ["me"], queryFn: () => api.get<Me>("/api/me"), retry: false, enabled: setup.data?.needed === false });
   const [me, setMe] = useState<Me | null>(null);
   const desktop = useDesktopMode();
@@ -157,7 +162,7 @@ function Root() {
     return () => window.removeEventListener("strata:setup", h);
   }, []);
 
-  if (setup.isLoading || (setup.data?.needed === false && meQ.isLoading)) return <Splash label={tr("Connecting to the NAS…")} />;
+  if (setup.isLoading || installLang || (setup.data?.needed === false && meQ.isLoading)) return <Splash label={tr("Connecting to the NAS…")} />;
   if (setup.error) return <div className="p-10 text-center text-danger">{tr("Unable to reach the StrataOS server.")}</div>;
   const hostname = setup.data?.hostname ?? "NAS";
   // Clear the query cache before the new account lands: nothing cached

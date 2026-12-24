@@ -15,6 +15,21 @@ var LocaleFile = "/etc/default/locale"
 // can show it: the Linux console has no Chinese characters (its fonts hold
 // 512 at most), so Chinese stays in English there, like /etc/issue.
 func systemLang(path string) string {
+	if l := localeLang(path); l != "zh" {
+		return l
+	}
+	return ""
+}
+
+// InstallLang is the language chosen in the installer's boot menu (the
+// system locale), Chinese included, for the first web setup; "" for
+// English, the default, which says nothing about the person (the browser's
+// language is used then).
+func InstallLang() string { return localeLang(LocaleFile) }
+
+// localeLang is the interface language of the locale file, "" for English,
+// C/POSIX or a language the interface does not have.
+func localeLang(path string) string {
 	vars := map[string]string{}
 	if f, err := os.Open(path); err == nil {
 		sc := bufio.NewScanner(f)
@@ -38,7 +53,7 @@ func systemLang(path string) string {
 		if len(l) >= 2 {
 			l = l[:2]
 		}
-		if l == "en" || l == "zh" || l == "c." || l == "c" || l == "po" || !i18n.Valid(l) {
+		if l == "en" || !i18n.Valid(l) {
 			return ""
 		}
 		return l

@@ -7,10 +7,103 @@ Description: Passphrase of the system backup on this rescue stick
  The newest system backup is restored: the one of the stick, or a newer
  one found on the data disks. Leave the field empty to use only the data
  disks.
+Description-fr.UTF-8: Phrase secrète de la sauvegarde du système sur cette clé
+ Cette clé de secours porte une sauvegarde du système de votre NAS,
+ chiffrée. Tapez la phrase secrète choisie quand la clé a été faite pour la
+ restaurer.
+ .
+ La sauvegarde du système la plus récente est restaurée : celle de la clé,
+ ou une plus récente trouvée sur les disques de données. Laissez le champ
+ vide pour n'utiliser que les disques de données.
+Description-de.UTF-8: Passphrase der Systemsicherung auf diesem Rettungsstick
+ Dieser Rettungsstick trägt eine verschlüsselte Systemsicherung Ihres NAS.
+ Geben Sie die Passphrase ein, die beim Erstellen des Sticks gewählt wurde,
+ um sie wiederherzustellen.
+ .
+ Die neueste Systemsicherung wird wiederhergestellt: die des Sticks oder
+ eine neuere auf den Datenplatten. Lassen Sie das Feld leer, um nur die
+ Datenplatten zu verwenden.
+Description-es.UTF-8: Frase de contraseña de la copia del sistema de esta memoria
+ Esta memoria USB de rescate lleva una copia del sistema de su NAS,
+ cifrada. Escriba la frase de contraseña elegida al crear la memoria para
+ restaurarla.
+ .
+ Se restaura la copia del sistema más reciente: la de la memoria, o una más
+ reciente encontrada en los discos de datos. Deje el campo vacío para usar
+ solo los discos de datos.
+Description-it.UTF-8: Passphrase del backup di sistema su questa chiavetta
+ Questa chiavetta di soccorso contiene un backup di sistema del tuo NAS,
+ cifrato. Digita la passphrase scelta quando hai creato la chiavetta per
+ ripristinarlo.
+ .
+ Viene ripristinato il backup di sistema più recente: quello della
+ chiavetta, o uno più recente trovato sui dischi dati. Lascia il campo
+ vuoto per usare solo i dischi dati.
+Description-nl.UTF-8: Wachtwoordzin van de systeemback-up op deze reddingsstick
+ Deze reddingsstick bevat een versleutelde systeemback-up van uw NAS. Typ
+ de wachtwoordzin die u bij het maken van de stick koos om hem terug te
+ zetten.
+ .
+ De nieuwste systeemback-up wordt teruggezet: die van de stick, of een
+ nieuwere op de gegevensschijven. Laat het veld leeg om alleen de
+ gegevensschijven te gebruiken.
+Description-pt.UTF-8: Frase secreta do backup do sistema neste pendrive
+ Este pendrive de resgate traz um backup do sistema do seu NAS,
+ criptografado. Digite a frase secreta escolhida ao criar o pendrive para
+ restaurá-lo.
+ .
+ O backup do sistema mais recente é restaurado: o do pendrive, ou um mais
+ recente encontrado nos discos de dados. Deixe o campo vazio para usar só
+ os discos de dados.
+Description-pt_BR.UTF-8: Frase secreta do backup do sistema neste pendrive
+ Este pendrive de resgate traz um backup do sistema do seu NAS,
+ criptografado. Digite a frase secreta escolhida ao criar o pendrive para
+ restaurá-lo.
+ .
+ O backup do sistema mais recente é restaurado: o do pendrive, ou um mais
+ recente encontrado nos discos de dados. Deixe o campo vazio para usar só
+ os discos de dados.
+Description-zh_CN.UTF-8: 此救援 U 盘上系统备份的密码短语
+ 此救援 U 盘带有您 NAS 的加密系统备份。请输入制作 U 盘时选择的密码短语以
+ 恢复它。
+ .
+ 将恢复最新的系统备份：U 盘上的，或数据盘上找到的更新的备份。留空则只使用
+ 数据盘。
 
 Template: strata/rescue-wrong
 Type: error
 Description: Wrong passphrase
  This passphrase does not open the system backup of the stick. Check the
- keyboard layout (the installer uses the one of the installation) and try
+ keyboard layout (the installer uses the one of the chosen language) and try
  again.
+Description-fr.UTF-8: Phrase secrète incorrecte
+ Cette phrase secrète n'ouvre pas la sauvegarde du système de la clé.
+ Vérifiez la disposition du clavier (l'installateur utilise celle de la
+ langue choisie) et réessayez.
+Description-de.UTF-8: Falsche Passphrase
+ Diese Passphrase öffnet die Systemsicherung des Sticks nicht. Prüfen Sie
+ die Tastaturbelegung (das Installationsprogramm nutzt die der gewählten
+ Sprache) und versuchen Sie es erneut.
+Description-es.UTF-8: Frase de contraseña incorrecta
+ Esta frase de contraseña no abre la copia del sistema de la memoria.
+ Compruebe la distribución del teclado (el instalador usa la del idioma
+ elegido) e inténtelo de nuevo.
+Description-it.UTF-8: Passphrase errata
+ Questa passphrase non apre il backup di sistema della chiavetta.
+ Controlla il layout della tastiera (l'installer usa quello della lingua
+ scelta) e riprova.
+Description-nl.UTF-8: Verkeerde wachtwoordzin
+ Deze wachtwoordzin opent de systeemback-up van de stick niet. Controleer
+ de toetsenbordindeling (het installatieprogramma gebruikt die van de
+ gekozen taal) en probeer het opnieuw.
+Description-pt.UTF-8: Frase secreta incorreta
+ Esta frase secreta não abre o backup do sistema do pendrive. Verifique o
+ layout do teclado (o instalador usa o do idioma escolhido) e tente de
+ novo.
+Description-pt_BR.UTF-8: Frase secreta incorreta
+ Esta frase secreta não abre o backup do sistema do pendrive. Verifique o
+ layout do teclado (o instalador usa o do idioma escolhido) e tente de
+ novo.
+Description-zh_CN.UTF-8: 密码短语错误
+ 此密码短语无法打开 U 盘上的系统备份。请检查键盘布局（安装程序使用所选
+ 语言的布局）后重试。

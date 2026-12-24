@@ -9,11 +9,82 @@ Description: The two system disks (mirror)
  Choose exactly two disks, ideally of the same size. Both are completely
  erased. Data disks are added later from the web interface: do not select
  them here.
+Description-fr.UTF-8: Les deux disques du système (miroir)
+ StrataOS s'installe sur les deux disques à la fois (RAID 1) : le NAS
+ continue de démarrer et de fonctionner si l'un d'eux tombe en panne.
+ .
+ Choisissez exactement deux disques, idéalement de la même taille. Les deux
+ sont entièrement effacés. Les disques de données s'ajoutent plus tard
+ depuis l'interface web : ne les cochez pas ici.
+Description-de.UTF-8: Die zwei Systemplatten (Spiegel)
+ StrataOS wird auf beiden Platten zugleich installiert (RAID 1): Das NAS
+ startet und läuft weiter, wenn eine davon ausfällt.
+ .
+ Wählen Sie genau zwei Platten, am besten gleich groß. Beide werden
+ vollständig gelöscht. Datenplatten fügen Sie später über die
+ Weboberfläche hinzu: Wählen Sie sie hier nicht aus.
+Description-es.UTF-8: Los dos discos del sistema (espejo)
+ StrataOS se instala en los dos discos a la vez (RAID 1): el NAS sigue
+ arrancando y funcionando si uno de ellos falla.
+ .
+ Elija exactamente dos discos, mejor del mismo tamaño. Los dos se borran
+ por completo. Los discos de datos se añaden más tarde desde la interfaz
+ web: no los marque aquí.
+Description-it.UTF-8: I due dischi del sistema (mirror)
+ StrataOS si installa su entrambi i dischi insieme (RAID 1): il NAS
+ continua ad avviarsi e a funzionare se uno dei due si guasta.
+ .
+ Scegli esattamente due dischi, meglio se della stessa dimensione.
+ Entrambi vengono cancellati completamente. I dischi dati si aggiungono
+ più tardi dall'interfaccia web: non selezionarli qui.
+Description-nl.UTF-8: De twee systeemschijven (spiegel)
+ StrataOS wordt op beide schijven tegelijk geïnstalleerd (RAID 1): de NAS
+ blijft starten en werken als een ervan kapotgaat.
+ .
+ Kies precies twee schijven, het liefst even groot. Beide worden volledig
+ gewist. Gegevensschijven voegt u later toe via de webinterface: selecteer
+ ze hier niet.
+Description-pt.UTF-8: Os dois discos do sistema (espelho)
+ O StrataOS é instalado nos dois discos ao mesmo tempo (RAID 1): o NAS
+ continua iniciando e funcionando quando um deles falha.
+ .
+ Escolha exatamente dois discos, de preferência do mesmo tamanho. Os dois
+ são completamente apagados. Os discos de dados são adicionados depois,
+ pela interface web: não os marque aqui.
+Description-pt_BR.UTF-8: Os dois discos do sistema (espelho)
+ O StrataOS é instalado nos dois discos ao mesmo tempo (RAID 1): o NAS
+ continua iniciando e funcionando quando um deles falha.
+ .
+ Escolha exatamente dois discos, de preferência do mesmo tamanho. Os dois
+ são completamente apagados. Os discos de dados são adicionados depois,
+ pela interface web: não os marque aqui.
+Description-zh_CN.UTF-8: 两块系统磁盘（镜像）
+ StrataOS 会同时安装到两块磁盘上（RAID 1）：其中一块损坏时，NAS
+ 仍能启动和运行。
+ .
+ 请正好选择两块磁盘，最好容量相同。两块磁盘都会被完全擦除。数据盘稍后在
+ 网页界面中添加：请不要在此处选择。
 
 Template: strata/mirror-wrong
 Type: error
 Description: Choose two disks
  The system mirror needs exactly two disks.
+Description-fr.UTF-8: Choisissez deux disques
+ Le miroir du système demande exactement deux disques.
+Description-de.UTF-8: Wählen Sie zwei Platten
+ Der Systemspiegel braucht genau zwei Platten.
+Description-es.UTF-8: Elija dos discos
+ El espejo del sistema necesita exactamente dos discos.
+Description-it.UTF-8: Scegli due dischi
+ Il mirror del sistema richiede esattamente due dischi.
+Description-nl.UTF-8: Kies twee schijven
+ De systeemspiegel heeft precies twee schijven nodig.
+Description-pt.UTF-8: Escolha dois discos
+ O espelho do sistema precisa de exatamente dois discos.
+Description-pt_BR.UTF-8: Escolha dois discos
+ O espelho do sistema precisa de exatamente dois discos.
+Description-zh_CN.UTF-8: 请选择两块磁盘
+ 系统镜像需要正好两块磁盘。
 
 Template: strata/datadisks-disks
 Type: multiselect
@@ -26,8 +97,84 @@ Description: The data disks (the system goes on each of them)
  volumes from the web interface.
  .
  Choose two disks or more (eight at most). They are completely erased.
+Description-fr.UTF-8: Les disques de données (le système va sur chacun)
+ StrataOS prend environ 22 Go au début de chaque disque choisi : une copie
+ du système sur chacun (RAID 1), pour que le NAS démarre tant qu'il reste
+ un disque. Le reste de chaque disque devient une partition de données, où
+ vous créez vos volumes depuis l'interface web.
+ .
+ Choisissez deux disques ou plus (huit au maximum). Ils sont entièrement
+ effacés.
+Description-de.UTF-8: Die Datenplatten (das System kommt auf jede)
+ StrataOS belegt etwa 22 GB am Anfang jeder gewählten Platte: eine Kopie
+ des Systems auf jeder (RAID 1), damit das NAS startet, solange eine Platte
+ übrig ist. Der Rest jeder Platte wird eine Datenpartition, auf der Sie
+ Ihre Volumes über die Weboberfläche anlegen.
+ .
+ Wählen Sie zwei Platten oder mehr (höchstens acht). Sie werden vollständig
+ gelöscht.
+Description-es.UTF-8: Los discos de datos (el sistema va en cada uno)
+ StrataOS ocupa unos 22 GB al principio de cada disco elegido: una copia
+ del sistema en cada uno (RAID 1), para que el NAS arranque mientras quede
+ un disco. El resto de cada disco se convierte en una partición de datos,
+ donde crea sus volúmenes desde la interfaz web.
+ .
+ Elija dos discos o más (ocho como máximo). Se borran por completo.
+Description-it.UTF-8: I dischi dati (il sistema va su ognuno)
+ StrataOS occupa circa 22 GB all'inizio di ogni disco scelto: una copia del
+ sistema su ognuno (RAID 1), così il NAS si avvia finché resta un disco. Il
+ resto di ogni disco diventa una partizione dati, dove crei i tuoi volumi
+ dall'interfaccia web.
+ .
+ Scegli due dischi o più (otto al massimo). Vengono cancellati
+ completamente.
+Description-nl.UTF-8: De gegevensschijven (het systeem komt op elke schijf)
+ StrataOS neemt ongeveer 22 GB aan het begin van elke gekozen schijf: een
+ kopie van het systeem op elke schijf (RAID 1), zodat de NAS start zolang
+ er een schijf over is. De rest van elke schijf wordt een
+ gegevenspartitie, waarop u uw volumes aanmaakt via de webinterface.
+ .
+ Kies twee schijven of meer (hoogstens acht). Ze worden volledig gewist.
+Description-pt.UTF-8: Os discos de dados (o sistema vai em cada um)
+ O StrataOS ocupa cerca de 22 GB no início de cada disco escolhido: uma
+ cópia do sistema em cada um (RAID 1), para o NAS iniciar enquanto restar
+ um disco. O resto de cada disco vira uma partição de dados, onde você cria
+ os seus volumes pela interface web.
+ .
+ Escolha dois discos ou mais (oito no máximo). Eles são completamente
+ apagados.
+Description-pt_BR.UTF-8: Os discos de dados (o sistema vai em cada um)
+ O StrataOS ocupa cerca de 22 GB no início de cada disco escolhido: uma
+ cópia do sistema em cada um (RAID 1), para o NAS iniciar enquanto restar
+ um disco. O resto de cada disco vira uma partição de dados, onde você cria
+ os seus volumes pela interface web.
+ .
+ Escolha dois discos ou mais (oito no máximo). Eles são completamente
+ apagados.
+Description-zh_CN.UTF-8: 数据盘（每块盘上都放一份系统）
+ StrataOS 在每块所选磁盘的开头占用约 22 GB：每块盘上一份系统副本
+ （RAID 1），只要还剩一块盘，NAS 就能启动。每块盘的其余部分成为数据分区，
+ 您可在网页界面中在其上创建卷。
+ .
+ 请选择两块或更多磁盘（最多八块）。它们会被完全擦除。
 
 Template: strata/datadisks-wrong
 Type: error
 Description: Choose two disks or more
  The system on the data disks needs two to eight disks.
+Description-fr.UTF-8: Choisissez deux disques ou plus
+ Le système sur les disques de données demande de deux à huit disques.
+Description-de.UTF-8: Wählen Sie zwei Platten oder mehr
+ Das System auf den Datenplatten braucht zwei bis acht Platten.
+Description-es.UTF-8: Elija dos discos o más
+ El sistema en los discos de datos necesita de dos a ocho discos.
+Description-it.UTF-8: Scegli due dischi o più
+ Il sistema sui dischi dati richiede da due a otto dischi.
+Description-nl.UTF-8: Kies twee schijven of meer
+ Het systeem op de gegevensschijven heeft twee tot acht schijven nodig.
+Description-pt.UTF-8: Escolha dois discos ou mais
+ O sistema nos discos de dados precisa de dois a oito discos.
+Description-pt_BR.UTF-8: Escolha dois discos ou mais
+ O sistema nos discos de dados precisa de dois a oito discos.
+Description-zh_CN.UTF-8: 请选择两块或更多磁盘
+ 将系统放在数据盘上需要两到八块磁盘。
