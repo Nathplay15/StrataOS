@@ -155,6 +155,7 @@
 99x-0191-native-media.sh        600  # estimate (not run yet): Jellyfin image, two packages; share Media of 002
 99x-0210-tv-media.sh             25  # estimate (not run yet); no TV on the VM: detection checked for its shape only
 99x-0210-syncthing.sh           420  # estimate (not run yet): Syncthing image and package, a move, a backup; share Media of 002
+99x-0210-chat-extras.sh          10  # estimate (not run yet)
 z1-restore-points.sh            119
 z2-reboot.sh                     40  with:019-encrypted-shares.sh  # encrypted share Coffre of 019
 z3-missing-disks.sh             189

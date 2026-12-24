@@ -28,7 +28,9 @@ import (
 // conversation read it, administrators included: any other account gets
 // "not found". Pages that have the chat open receive its events at once
 // (GET /api/chat/events, Server-Sent Events); members who have none open
-// get a web push notification in the browsers where they turned them on.
+// get a web push notification in the browsers where they turned them on,
+// and on their phones with the Android app (chatPushable), unless they
+// turned the notifications of that conversation off.
 // Messages are plain text, stored on the NAS as written (they are not
 // end-to-end encrypted: the NAS can read them).
 
@@ -147,7 +149,8 @@ func chatPushTag(conv string) int64 {
 	return int64(f.Sum32())
 }
 
-// chatPush notifies the browsers of members who turned web push on.
+// chatPush notifies the browsers of members who turned web push on, and
+// their phones with the app.
 func (s *Server) chatPush(h *chatHolder, conv string, m chat.Message, to []string) {
 	db, err := s.chatDB()
 	if err != nil {
@@ -187,9 +190,7 @@ func (s *Server) chatPush(h *chatHolder, conv string, m chat.Message, to []strin
 					lang = us.Lang
 				}
 				for _, d := range us.MobileDevices {
-					// Browsers only: their push is encrypted for them
-					// (RFC 8291), the message text can travel in it.
-					if d.Browser && d.PushURL != "" && d.PushP256DH != "" {
+					if chatPushable(d) {
 						devs = append(devs, d)
 					}
 				}
@@ -198,31 +199,47 @@ func (s *Server) chatPush(h *chatHolder, conv string, m chat.Message, to []strin
 		if len(devs) == 0 {
 			continue
 		}
-		subject := m.From
-		switch view.Kind {
-		case chat.Family:
-			subject = m.From + " · " + i18n.T(lang, "Family")
-		case chat.Group:
-			subject = m.From + " · " + view.Title
-		}
-		body := m.Text
-		if m.File != nil {
-			if strings.HasPrefix(m.File.Type, "image/") {
-				body = i18n.T(lang, "Sent a photo")
-			} else {
-				body = i18n.T(lang, "Sent a file") + ": " + m.File.Name
-			}
-		}
-		if utf8.RuneCountInString(body) > 300 {
-			body = string([]rune(body)[:300]) + "…"
-		}
-		ev := mobileEvent{ID: chatPushTag(conv), Time: m.Time, Level: "info", Subject: subject, Message: body, Kind: "chat", Link: "/chat?c=" + url.QueryEscape(conv)}
 		for _, d := range devs {
+			ev := chatPushEvent(lang, view, m, d)
 			if err := s.pushDevice(u, d, ev); err != nil {
 				slog.Debug("chat push", "user", u, "err", err)
 			}
 		}
 	}
+}
+
+// chatPushEvent is the notification of a message for one device.
+func chatPushEvent(lang string, view chat.View, m chat.Message, d store.MobileDevice) mobileEvent {
+	ev := mobileEvent{ID: chatPushTag(view.ID), Time: m.Time, Level: "info", Kind: "chat", Link: "/chat?c=" + url.QueryEscape(view.ID)}
+	if d.PushP256DH == "" {
+		// A phone whose push distributor does not encrypt: neither the
+		// message nor its author travel through it.
+		ev.Subject, ev.Message = i18n.T(lang, "Chat"), i18n.T(lang, "New message")
+		return ev
+	}
+	subject := m.From
+	switch view.Kind {
+	case chat.Family:
+		subject = m.From + " · " + i18n.T(lang, "Family")
+	case chat.Group:
+		subject = m.From + " · " + view.Title
+	}
+	body := m.Text
+	if m.File != nil {
+		switch {
+		case m.File.Voice:
+			body = i18n.T(lang, "Sent a voice message") + " (" + chat.VoiceLength(m.File.Duration) + ")"
+		case strings.HasPrefix(m.File.Type, "image/"):
+			body = i18n.T(lang, "Sent a photo")
+		default:
+			body = i18n.T(lang, "Sent a file") + ": " + m.File.Name
+		}
+	}
+	if utf8.RuneCountInString(body) > 300 {
+		body = string([]rune(body)[:300]) + "…"
+	}
+	ev.Subject, ev.Message = subject, body
+	return ev
 }
 
 // chatOff tells whether an administrator turned the app off.
@@ -296,6 +313,7 @@ var chatGroupsOf = func() []accounts.Group {
 var chatInlineTypes = map[string]bool{
 	"image/png": true, "image/jpeg": true, "image/gif": true, "image/webp": true,
 	"video/mp4": true, "video/webm": true, "audio/mpeg": true, "audio/ogg": true, "audio/wave": true,
+	"audio/webm": true, "audio/mp4": true, // voice messages
 	"application/pdf": true,
 }
 
@@ -319,10 +337,15 @@ func (s *Server) chatRoutes() {
 		for _, c := range list {
 			unread += c.Unread
 		}
+		var voiceMax int
+		s.store.Read(func(st *store.State) { voiceMax = chatVoiceMax(st) })
 		return map[string]any{
 			"conversations": list, "me": me, "unread": unread,
 			"space":  map[string]int64{"used": db.Usage(me), "limit": quota},
 			"fileMb": file >> 20,
+			// Voice messages: their longest length, and whether a member
+			// can have their words written down (speech to text installed).
+			"voiceMaxSec": voiceMax, "transcribe": chatSTTInstalled(),
 		}, nil
 	})
 
@@ -594,6 +617,8 @@ func (s *Server) chatRoutes() {
 		http.ServeContent(w, r, "", time.Time{}, f)
 	})
 
+	s.chatExtraRoutes()
+
 	// Live updates of the caller's conversations (Server-Sent Events): only
 	// the events of the conversations the caller is a member of.
 	s.record("GET /api/chat/events", "user")
@@ -608,7 +633,8 @@ func (s *Server) chatRoutes() {
 		if err := decode(r, &req); err != nil {
 			return nil, err
 		}
-		if req.FileMB < 0 || req.FileMB > 2048 || req.QuotaMB < 0 || req.QuotaMB > 1<<20 {
+		if req.FileMB < 0 || req.FileMB > 2048 || req.QuotaMB < 0 || req.QuotaMB > 1<<20 || req.VoiceMaxSec < 0 || req.VoiceMaxSec > chatVoiceMaxLimit ||
+			(req.VoiceMaxSec > 0 && req.VoiceMaxSec < chatVoiceMinSetting) {
 			return nil, badRequest("invalid value")
 		}
 		if err := s.store.Update(func(st *store.State) error { st.ChatApp = req; return nil }); err != nil {
@@ -639,7 +665,9 @@ func (s *Server) chatSettings() map[string]any {
 	if set.QuotaMB <= 0 {
 		set.QuotaMB = chatDefaultQuotaMB
 	}
-	return map[string]any{"off": set.Off, "fileMb": set.FileMB, "quotaMb": set.QuotaMB, "conversations": convs, "used": used}
+	voiceMax := 0
+	s.store.Read(func(st *store.State) { voiceMax = chatVoiceMax(st) })
+	return map[string]any{"off": set.Off, "fileMb": set.FileMB, "quotaMb": set.QuotaMB, "voiceMaxSec": voiceMax, "conversations": convs, "used": used}
 }
 
 // chatCloseStreams ends every live stream (the app was turned off).

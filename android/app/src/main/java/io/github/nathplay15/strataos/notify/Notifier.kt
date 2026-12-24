@@ -20,6 +20,7 @@ object Notifier {
     const val UPLOADS = "uploads"
     const val SYNC = "sync"
     const val UPDATES = "updates"
+    const val CHAT = "chat"
     const val BACKUP_ID = 1
     const val SIGNED_OUT_ID = 2
 
@@ -32,6 +33,7 @@ object Notifier {
             NotificationChannel(UPLOADS, ctx.getString(R.string.channel_uploads), NotificationManager.IMPORTANCE_LOW),
             NotificationChannel(SYNC, ctx.getString(R.string.sync_title), NotificationManager.IMPORTANCE_LOW),
             NotificationChannel(UPDATES, ctx.getString(R.string.channel_updates), NotificationManager.IMPORTANCE_DEFAULT),
+            NotificationChannel(CHAT, ctx.getString(R.string.channel_chat), NotificationManager.IMPORTANCE_HIGH),
         ))
     }
 
@@ -74,6 +76,31 @@ object Notifier {
         "vm" -> "manage" to "vms"
         "surveillance" -> "manage" to "surveillance"
         else -> "status" to null
+    }
+
+    /** Opens a page of the web interface in the app (a chat conversation). */
+    fun openWeb(ctx: Context, path: String): PendingIntent {
+        val i = Intent(ctx, MainActivity::class.java).putExtra("web", path).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        return PendingIntent.getActivity(ctx, ("web\u0000" + path).hashCode(), i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    }
+
+    /** New messages in a chat conversation: one notification per conversation, replaced by the next one. */
+    fun chatMessage(ctx: Context, subject: String, message: String, host: String, link: String) {
+        if (!canPost(ctx)) return
+        val path = ChatNotify.webPath(link) ?: "/chat"
+        val n = NotificationCompat.Builder(ctx, CHAT)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(subject.ifEmpty { ctx.getString(R.string.chat_title) })
+            .setContentText(message)
+            .setSubText(host.ifEmpty { null })
+            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setContentIntent(openWeb(ctx, path))
+            .setAutoCancel(true)
+            .build()
+        @Suppress("MissingPermission")
+        NotificationManagerCompat.from(ctx).notify("chat", path.hashCode(), n)
     }
 
     fun signedOut(ctx: Context) {

@@ -2,11 +2,12 @@
 // the NAS — the whole family, groups, one to one — with photos and files.
 // The list of conversations beside the open one; on a phone they take the
 // whole screen in turn. New messages arrive at once (Server-Sent Events,
-// /api/chat/events); messages are plain text, shown as text.
+// /api/chat/events); messages are plain text, shown as text. Voice messages
+// and the search of messages: ChatExtras.tsx.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  ArrowLeft, Bell, BellOff, Download, FileText, Info, LogOut, MessageCircle, MessagesSquare, Paperclip, Pencil, Plus, Send, Settings, Trash2, Users,
+  ArrowLeft, Bell, BellOff, Download, FileText, Info, LogOut, MessageCircle, MessagesSquare, Paperclip, Pencil, Plus, Search, Send, Settings, Trash2, Users, X,
 } from "lucide-react";
 import { api, ApiError } from "../lib/api";
 import { useAction } from "../lib/hooks";
@@ -16,9 +17,10 @@ import { lang, locale, srv, tr, trn } from "../lib/i18n";
 import { chatDay, chatParts, hue, initials, onlyEmoji } from "../lib/chatText";
 import { Badge, Button, Checkbox, Empty, ErrorBox, Field, IconButton, Input, Modal, PageHeader, Popover, Spinner, Switch, Tabs, useUI } from "../components/ui";
 import { BrowserPush } from "../components/BrowserPush";
+import { MicButton, RecordingBar, SearchResults, uploadVoice, useDebounced, useVoiceRecorder, VoiceMessage } from "./ChatExtras";
 
-interface ChatFile { id: string; name: string; type: string; size: number }
-interface Message { seq: number; from?: string; time: string; text?: string; file?: ChatFile; deleted?: boolean }
+interface ChatFile { id: string; name: string; type: string; size: number; voice?: boolean; duration?: number }
+interface Message { seq: number; from?: string; time: string; text?: string; file?: ChatFile; transcript?: string; deleted?: boolean }
 interface Conversation {
   id: string;
   kind: "family" | "group" | "direct";
@@ -34,10 +36,13 @@ interface Conversation {
   muted: boolean;
   readBy: Record<string, number>;
 }
-interface ChatList { conversations: Conversation[]; me: string; unread: number; space: { used: number; limit: number }; fileMb: number }
+interface ChatList {
+  conversations: Conversation[]; me: string; unread: number; space: { used: number; limit: number }; fileMb: number;
+  voiceMaxSec?: number; transcribe?: boolean;
+}
 interface People { users: string[]; groups: { name: string; members: string[] }[] }
-interface ChatSettings { off: boolean; fileMb: number; quotaMb: number; conversations: number; used: number }
-interface ChatEvent { type: "message" | "deleted" | "read" | "conversation" | "removed"; conv: string; message?: Message; user?: string; seq?: number }
+interface ChatSettings { off: boolean; fileMb: number; quotaMb: number; voiceMaxSec: number; conversations: number; used: number }
+interface ChatEvent { type: "message" | "updated" | "deleted" | "read" | "conversation" | "removed"; conv: string; message?: Message; user?: string; seq?: number }
 
 const fileURL = (conv: string, fid: string, download = false) => `/api/chat/conversations/${encodeURIComponent(conv)}/files/${fid}${download ? "?download=1" : ""}`;
 
@@ -147,7 +152,10 @@ function Text({ text }: { text: string }) {
   );
 }
 
-function Bubble({ m, conv, mine, showName, onDelete }: { m: Message; conv: string; mine: boolean; showName: boolean; onDelete: () => void }) {
+function Bubble({ m, conv, mine, showName, onDelete, canTranscribe, onUpdated, found }: {
+  m: Message; conv: string; mine: boolean; showName: boolean; onDelete: () => void;
+  canTranscribe: boolean; onUpdated: (m: Message) => void; found?: boolean;
+}) {
   const [menu, setMenu] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
   if (m.deleted) {
@@ -162,8 +170,9 @@ function Bubble({ m, conv, mine, showName, onDelete }: { m: Message; conv: strin
       {!mine && (showName ? <Avatar name={m.from ?? "?"} size={28} /> : <span className="w-7 shrink-0" />)}
       <div className={cx("max-w-[78%] sm:max-w-[65%]", mine && "order-2")}>
         {showName && !mine && <div className="mb-0.5 ml-1 text-[11.5px] font-medium text-muted">{m.from}</div>}
-        <div className={cx("rounded-2xl px-3 py-2 text-[14px] leading-snug shadow-sm", mine ? "rounded-br-md bg-accent text-white" : "rounded-bl-md bg-panel-2 text-fg")}>
-          {m.file && <FileView conv={conv} f={m.file} mine={mine} />}
+        <div className={cx("rounded-2xl px-3 py-2 text-[14px] leading-snug shadow-sm transition-shadow", mine ? "rounded-br-md bg-accent text-white" : "rounded-bl-md bg-panel-2 text-fg", found && "ring-2 ring-warn ring-offset-2 ring-offset-panel")}>
+          {m.file?.voice ? <VoiceMessage conv={conv} m={m} mine={mine} canTranscribe={canTranscribe} onUpdated={onUpdated} />
+            : m.file && <FileView conv={conv} f={m.file} mine={mine} />}
           {m.text && <Text text={m.text} />}
           <span className={cx("mt-0.5 block text-right text-[10.5px]", mine ? "text-white/75" : "text-muted")} title={dateTime(m.time)}>{time(m.time)}</span>
         </div>
@@ -190,8 +199,11 @@ function Bubble({ m, conv, mine, showName, onDelete }: { m: Message; conv: strin
 
 /* ---------- The open conversation ---------- */
 
-function ConversationView({ conv, me, fileMb, onBack, onGone, incoming }: {
-  conv: Conversation; me: string; fileMb: number; onBack: () => void; onGone: () => void;
+function ConversationView({ conv, me, fileMb, voiceMaxSec, canTranscribe, focus, onBack, onGone, incoming, convName: nameOf }: {
+  conv: Conversation; me: string; fileMb: number; voiceMaxSec: number; canTranscribe: boolean;
+  // focus: a message to show (a search result), n changes at each request.
+  focus: { seq: number; n: number } | null;
+  onBack: () => void; onGone: () => void; convName: (id: string) => string;
   incoming: { seq: number; e: ChatEvent | null; reconnect: number };
 }) {
   const qc = useQueryClient();
@@ -212,6 +224,13 @@ function ConversationView({ conv, me, fileMb, onBack, onGone, incoming }: {
   const textRef = useRef<HTMLTextAreaElement>(null);
   const stick = useRef(true); // keep the view at the bottom while it is there
   const keepFrom = useRef<number | null>(null); // scroll height before older messages came in
+  const [searching, setSearching] = useState(false);
+  const [query, setQuery] = useState("");
+  const q = useDebounced(query);
+  // The message to bring into view (a search result) and the one lit up.
+  const [want, setWant] = useState<number | null>(focus?.seq ?? null);
+  const [found, setFound] = useState<number | null>(null);
+  useEffect(() => { if (focus) setWant(focus.seq); }, [focus]);
 
   const lastSeq = msgs.length ? msgs[msgs.length - 1].seq : 0;
   const last = useRef(0);
@@ -227,7 +246,7 @@ function ConversationView({ conv, me, fileMb, onBack, onGone, incoming }: {
     let off = false;
     setLoading(true);
     setMsgs([]);
-    stick.current = true;
+    stick.current = want === null;
     api.get<{ messages: Message[]; more: boolean }>(`/api/chat/conversations/${encodeURIComponent(conv.id)}/messages`)
       .then((r) => { if (!off) { setMsgs(r.messages); setMore(r.more); setLoadErr(null); } })
       .catch((e) => { if (!off) { setLoadErr(e); if (e instanceof ApiError && e.status === 404) onGone(); } })
@@ -251,6 +270,9 @@ function ConversationView({ conv, me, fileMb, onBack, onGone, incoming }: {
     if (e.type === "message" && e.message) {
       const m = e.message;
       setMsgs((cur) => cur.some((x) => x.seq === m.seq) ? cur : [...cur, m].sort((a, b) => a.seq - b.seq));
+    } else if (e.type === "updated" && e.message) {
+      const m = e.message;
+      setMsgs((cur) => cur.map((x) => x.seq === m.seq ? m : x));
     } else if (e.type === "deleted" && e.seq) {
       setMsgs((cur) => cur.map((x) => x.seq === e.seq ? { seq: x.seq, from: x.from, time: x.time, deleted: true } : x));
     } else if (e.type === "removed") {
@@ -284,17 +306,60 @@ function ConversationView({ conv, me, fileMb, onBack, onGone, incoming }: {
     }
   }, [msgs]);
 
-  const older = async () => {
+  const older = async (limit?: number) => {
     if (!msgs.length) return;
     try {
-      const r = await api.get<{ messages: Message[]; more: boolean }>(`/api/chat/conversations/${encodeURIComponent(conv.id)}/messages?before=${msgs[0].seq}`);
+      const r = await api.get<{ messages: Message[]; more: boolean }>(`/api/chat/conversations/${encodeURIComponent(conv.id)}/messages?before=${msgs[0].seq}${limit ? `&limit=${limit}` : ""}`);
       keepFrom.current = scroller.current ? scroller.current.scrollHeight - scroller.current.scrollTop : null;
       setMsgs((cur) => [...r.messages.filter((x) => !cur.some((c) => c.seq === x.seq)), ...cur]);
       setMore(r.more);
     } catch (e) {
+      setWant(null);
       toast(srv((e as Error).message), "error");
     }
   };
+
+  // A message to show: earlier pages are loaded until it is there, then it
+  // is scrolled to and lit up for a moment.
+  const fetching = useRef(false);
+  useEffect(() => {
+    if (want === null || loading) return;
+    if (msgs.some((m) => m.seq === want)) {
+      stick.current = false;
+      const id = window.requestAnimationFrame(() => {
+        document.getElementById(`chat-msg-${want}`)?.scrollIntoView({ block: "center" });
+        setFound(want);
+        setWant(null);
+      });
+      return () => window.cancelAnimationFrame(id);
+    }
+    if (more && msgs.length && msgs[0].seq > want && !fetching.current) {
+      fetching.current = true;
+      void older(200).finally(() => { fetching.current = false; });
+    } else if (!more || !msgs.length || msgs[0].seq <= want) {
+      setWant(null); // deleted meanwhile
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [want, msgs, loading, more]);
+  useEffect(() => {
+    if (found === null) return;
+    const id = window.setTimeout(() => setFound(null), 2500);
+    return () => window.clearTimeout(id);
+  }, [found]);
+
+  const updated = (m: Message) => setMsgs((cur) => cur.map((x) => x.seq === m.seq ? m : x));
+
+  const voice = useVoiceRecorder(voiceMaxSec, (blob, seconds) => {
+    setUploads((n) => n + 1);
+    void uploadVoice(conv.id, blob, seconds)
+      .then((m) => {
+        stick.current = true;
+        setMsgs((cur) => cur.some((x) => x.seq === m.seq) ? cur : [...cur, m as Message].sort((a, b) => a.seq - b.seq));
+        void qc.invalidateQueries({ queryKey: ["chat"] });
+      })
+      .catch((e) => toast(srv((e as Error).message), "error"))
+      .finally(() => setUploads((n) => n - 1));
+  }, (msg) => toast(msg, "error"));
 
   const send = async () => {
     const t = text.trim();
@@ -394,7 +459,7 @@ function ConversationView({ conv, me, fileMb, onBack, onGone, incoming }: {
     }
     const prev = msgs[i - 1];
     const showName = conv.kind !== "direct" && (!prev || prev.from !== m.from || chatDay(prev.time) !== d || prev.deleted === true);
-    items.push(<div key={m.seq} className={cx(prev && prev.from === m.from ? "mt-0.5" : "mt-2.5")}><Bubble m={m} conv={conv.id} mine={m.from === me} showName={showName} onDelete={() => del(m.seq)} /></div>);
+    items.push(<div key={m.seq} id={`chat-msg-${m.seq}`} className={cx(prev && prev.from === m.from ? "mt-0.5" : "mt-2.5")}><Bubble m={m} conv={conv.id} mine={m.from === me} showName={showName} onDelete={() => del(m.seq)} canTranscribe={canTranscribe} onUpdated={updated} found={found === m.seq} /></div>);
     if (myLast && m.seq === myLast.seq && seenBy.length > 0) {
       items.push(<div key="seen" className="mt-0.5 text-right text-[11px] text-muted">{conv.kind === "direct" ? tr("Seen") : tr("Seen by {0}", seenBy.join(", "))}</div>);
     }
@@ -411,6 +476,7 @@ function ConversationView({ conv, me, fileMb, onBack, onGone, incoming }: {
           <div className="flex items-center gap-1.5 truncate text-[14.5px] font-semibold">{name}{conv.muted && <BellOff size={13} className="text-muted" aria-label={tr("Notifications off")} />}</div>
           <div className="truncate text-[12px] text-muted">{conv.kind === "direct" ? tr("Private conversation") : trn(conv.members.length, "{0} person", "{0} people", conv.members.length) + " · " + conv.members.join(", ")}</div>
         </div>
+        <IconButton title={tr("Search in this conversation")} aria-pressed={searching} onClick={() => { setSearching((v) => !v); setQuery(""); }}><Search size={18} /></IconButton>
         <span ref={menuRef} className="inline-flex"><IconButton title={tr("Conversation options")} onClick={() => setMenu(true)}><Info size={18} /></IconButton></span>
         {menu && (
           <Popover anchor={menuRef} onClose={() => setMenu(false)} align="right" label={tr("Conversation options")}>
@@ -427,11 +493,28 @@ function ConversationView({ conv, me, fileMb, onBack, onGone, incoming }: {
         )}
       </div>
 
+      {searching && (
+        <div className="border-b border-line">
+          <div className="flex items-center gap-2 px-2 py-2 sm:px-3">
+            <Search size={16} className="shrink-0 text-muted" aria-hidden />
+            <input autoFocus type="search" value={query} maxLength={200} aria-label={tr("Search in this conversation")} placeholder={tr("Search in this conversation")}
+              className="min-w-0 flex-1 bg-transparent text-[14px] outline-none" onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Escape") { setSearching(false); setQuery(""); } }} />
+            <IconButton title={tr("Close the search")} onClick={() => { setSearching(false); setQuery(""); }}><X size={16} /></IconButton>
+          </div>
+          {q.trim() && (
+            <div className="max-h-[40vh] overflow-y-auto border-t border-line/60">
+              <SearchResults q={q} conv={conv.id} me={me} convName={nameOf} onOpen={(_, seq) => { setSearching(false); setQuery(""); setWant(seq); }} />
+            </div>
+          )}
+        </div>
+      )}
+
       <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-2 py-2 sm:px-4" role="log" aria-live="polite" aria-label={tr("Messages")}
         onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; }}>
         {loading ? <Spinner /> : loadErr ? <ErrorBox error={loadErr} /> : (
           <>
-            {more && <div className="my-2 flex justify-center"><Button size="sm" onClick={older}>{tr("Earlier messages")}</Button></div>}
+            {more && <div className="my-2 flex justify-center"><Button size="sm" onClick={() => void older()}>{tr("Earlier messages")}</Button></div>}
             {msgs.length === 0 && (
               <Empty icon={<MessageCircle />} title={tr("No message yet")} text={conv.kind === "family" ? tr("Everyone with an account on the NAS reads this conversation. Say hello!") : tr("Write the first message below.")} />
             )}
@@ -442,6 +525,9 @@ function ConversationView({ conv, me, fileMb, onBack, onGone, incoming }: {
 
       <div className="border-t border-line p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
         {uploads > 0 && <div className="mb-1.5 flex items-center gap-2 px-1 text-[12px] text-muted"><Spinner />{trn(uploads, "Sending {0} file…", "Sending {0} files…", uploads)}</div>}
+        {voice.recording ? (
+          <RecordingBar elapsed={voice.elapsed} maxSec={voiceMaxSec} onCancel={() => voice.stop(false)} onSend={() => voice.stop(true)} />
+        ) : (
         <div className="flex items-end gap-1.5">
           <input ref={fileInput} type="file" multiple hidden onChange={(e) => { const fs = [...(e.target.files ?? [])]; e.target.value = ""; void sendFiles(fs); }} />
           <IconButton title={tr("Send a photo or file")} onClick={() => fileInput.current?.click()}><Paperclip size={18} /></IconButton>
@@ -451,8 +537,11 @@ function ConversationView({ conv, me, fileMb, onBack, onGone, incoming }: {
             onChange={(e) => setText(e.target.value)}
             onPaste={(e) => { const fs = [...e.clipboardData.files]; if (fs.length) { e.preventDefault(); void sendFiles(fs); } }}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !coarse && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); } }} />
-          <Button variant="primary" className="h-10 rounded-full px-3" aria-label={tr("Send")} title={tr("Send")} loading={sending} disabled={!text.trim()} onClick={send}><Send size={17} /></Button>
+          {text.trim() || sending
+            ? <Button variant="primary" className="h-10 rounded-full px-3" aria-label={tr("Send")} title={tr("Send")} loading={sending} disabled={!text.trim()} onClick={send}><Send size={17} /></Button>
+            : <MicButton onClick={() => void voice.start()} />}
         </div>
+        )}
       </div>
 
       {edit && <GroupModal me={me} conv={conv} onClose={() => setEdit(false)} onDone={() => { setEdit(false); void qc.invalidateQueries({ queryKey: ["chat"] }); }} />}
@@ -537,7 +626,7 @@ function SettingsModal({ onClose }: { onClose: () => void }) {
   const s = useQuery({ queryKey: ["chat-settings"], queryFn: () => api.get<ChatSettings>("/api/chat/settings") });
   const [f, setF] = useState<ChatSettings | null>(null);
   useEffect(() => { if (s.data && !f) setF(s.data); }, [s.data, f]);
-  const save = useAction(() => api.put("/api/chat/settings", { off: f!.off, fileMb: f!.fileMb, quotaMb: f!.quotaMb }), { success: tr("Saved"), onDone: onClose });
+  const save = useAction(() => api.put("/api/chat/settings", { off: f!.off, fileMb: f!.fileMb, quotaMb: f!.quotaMb, voiceMaxSec: f!.voiceMaxSec }), { success: tr("Saved"), onDone: onClose });
   return (
     <Modal open onClose={onClose} title={<span className="flex items-center gap-2"><Settings size={16} />{tr("Chat settings")}</span>} footer={<>
       <Button onClick={onClose}>{tr("Cancel")}</Button>
@@ -551,6 +640,9 @@ function SettingsModal({ onClose }: { onClose: () => void }) {
           </Field>
           <Field label={tr("Space for the photos and files each account sends (MB)")}>
             <Input type="number" min={1} value={f.quotaMb} onChange={(e) => setF({ ...f, quotaMb: Number(e.target.value) })} />
+          </Field>
+          <Field label={tr("Longest voice message (minutes)")} hint={tr("Voice messages count in the space of the person who sends them.")}>
+            <Input type="number" min={1} max={30} step={1} value={Math.max(1, Math.round(f.voiceMaxSec / 60))} onChange={(e) => setF({ ...f, voiceMaxSec: Math.min(30, Math.max(1, Math.round(Number(e.target.value) || 1))) * 60 })} />
           </Field>
           <p className="text-[12px] text-muted">
             {trn(f.conversations, "{0} conversation on this NAS", "{0} conversations on this NAS", f.conversations)} · {tr("{0} of photos and files", bytes(f.used))}.{" "}
@@ -573,12 +665,16 @@ export default function ChatPage({ me }: { me: Me }) {
   const [creating, setCreating] = useState(false);
   const [settings, setSettings] = useState(false);
   const [incoming, setIncoming] = useState<{ seq: number; e: ChatEvent | null; reconnect: number }>({ seq: 0, e: null, reconnect: 0 });
+  const [query, setQuery] = useState("");
+  const q = useDebounced(query);
+  const [focus, setFocus] = useState<{ seq: number; n: number } | null>(null);
   const list = useQuery({ queryKey: ["chat"], queryFn: () => api.get<ChatList>("/api/chat"), refetchInterval: 60_000 });
   const off = list.error instanceof ApiError && list.error.status === 403;
 
   const live = useChatEvents((e) => {
     setIncoming((cur) => ({ ...cur, seq: cur.seq + 1, e }));
     if (e.type === "read" || e.type === "message" || e.type === "conversation" || e.type === "removed" || e.type === "deleted") void qc.invalidateQueries({ queryKey: ["chat"] });
+    if (e.type === "message" || e.type === "updated" || e.type === "deleted") void qc.invalidateQueries({ queryKey: ["chat-search"] });
     if (e.type === "removed" && e.conv === open) setOpen(null);
   }, () => {
     setIncoming((cur) => ({ ...cur, reconnect: cur.reconnect + 1 }));
@@ -603,6 +699,10 @@ export default function ChatPage({ me }: { me: Me }) {
   const data = list.data;
   const meName = data?.me ?? me.username;
   const conv = useMemo(() => data?.conversations.find((c) => c.id === open), [data, open]);
+  const nameOf = (id: string) => {
+    const c = data?.conversations.find((x) => x.id === id);
+    return c ? convName(c, meName) : tr("Conversation");
+  };
 
   if (off) {
     return (
@@ -624,15 +724,26 @@ export default function ChatPage({ me }: { me: Me }) {
       </div>
       <div className="card flex min-h-0 flex-1 overflow-hidden">
         <div className={cx("flex min-h-0 w-full flex-col border-line lg:w-[320px] lg:shrink-0 lg:border-r", open ? "hidden lg:flex" : "flex")}>
+          {data && (
+            <div className="flex items-center gap-2 border-b border-line px-3 py-2">
+              <Search size={15} className="shrink-0 text-muted" aria-hidden />
+              <input type="search" value={query} maxLength={200} aria-label={tr("Search the messages")} placeholder={tr("Search the messages")}
+                className="min-w-0 flex-1 bg-transparent text-[13.5px] outline-none" onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Escape") setQuery(""); }} />
+              {query && <IconButton title={tr("Close the search")} onClick={() => setQuery("")}><X size={15} /></IconButton>}
+            </div>
+          )}
           <div className="min-h-0 flex-1 overflow-y-auto">
-            {list.isLoading ? <Spinner /> : list.error ? <div className="p-3"><ErrorBox error={list.error} /></div> : (
+            {q.trim() && query.trim() && data ? (
+              <SearchResults q={q} me={meName} convName={nameOf} onOpen={(c, seq) => { setFocus((f) => ({ seq, n: (f?.n ?? 0) + 1 })); setOpen(c); setQuery(""); }} />
+            ) : list.isLoading ? <Spinner /> : list.error ? <div className="p-3"><ErrorBox error={list.error} /></div> : (
               <ul>
                 {data!.conversations.map((c) => {
                   const name = convName(c, meName);
                   const prev = c.preview ? (c.lastFrom && c.kind !== "direct" ? `${c.lastFrom === meName ? tr("You") : c.lastFrom}: ` : c.lastFrom === meName ? `${tr("You")}: ` : "") + c.preview : c.lastSeq > 0 ? tr("Message deleted") : c.kind === "family" ? tr("Everyone with an account on the NAS") : tr("No message yet");
                   return (
                     <li key={c.id}>
-                      <button type="button" onClick={() => setOpen(c.id)} aria-current={c.id === open ? "true" : undefined}
+                      <button type="button" onClick={() => { setFocus(null); setOpen(c.id); }} aria-current={c.id === open ? "true" : undefined}
                         className={cx("flex w-full items-center gap-3 border-b border-line/60 px-3 py-2.5 text-left", c.id === open ? "bg-accent-soft" : "hover:bg-panel-2")}>
                         <Avatar name={name} size={40} group={c.kind === "direct" ? undefined : c.kind} />
                         <span className="min-w-0 flex-1">
@@ -663,6 +774,7 @@ export default function ChatPage({ me }: { me: Me }) {
         <div className={cx("min-h-0 flex-1 flex-col", open ? "flex" : "hidden lg:flex")}>
           {conv && data ? (
             <ConversationView key={conv.id} conv={conv} me={meName} fileMb={data.fileMb} incoming={incoming}
+              voiceMaxSec={data.voiceMaxSec || 300} canTranscribe={!!data.transcribe} focus={focus} convName={nameOf}
               onBack={() => setOpen(null)} onGone={() => { setOpen(null); void qc.invalidateQueries({ queryKey: ["chat"] }); }} />
           ) : open && list.isSuccess ? (
             <Empty icon={<MessageCircle />} title={tr("Conversation not found")} text={tr("It was deleted, or you are no longer part of it.")} action={<Button icon={<ArrowLeft size={16} />} onClick={() => setOpen(null)}>{tr("Back to the conversations")}</Button>} />

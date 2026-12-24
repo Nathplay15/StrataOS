@@ -90,23 +90,30 @@ type File struct {
 	Name string `json:"name"`
 	Type string `json:"type"` // detected from the content
 	Size int64  `json:"size"`
+	// Voice: a voice message recorded in the conversation (an audio
+	// file), Duration its length in seconds as the recorder measured it.
+	Voice    bool    `json:"voice,omitempty"`
+	Duration float64 `json:"duration,omitempty"`
 }
 
 // Message is one message. A deleted message keeps its place, without its
 // text or file.
 type Message struct {
-	Seq     int64     `json:"seq"`
-	From    string    `json:"from,omitempty"`
-	Time    time.Time `json:"time"`
-	Text    string    `json:"text,omitempty"`
-	File    *File     `json:"file,omitempty"`
-	Deleted bool      `json:"deleted,omitempty"`
+	Seq  int64     `json:"seq"`
+	From string    `json:"from,omitempty"`
+	Time time.Time `json:"time"`
+	Text string    `json:"text,omitempty"`
+	File *File     `json:"file,omitempty"`
+	// Transcript: the words of a voice message, written by the local
+	// speech-to-text when a member asked for them.
+	Transcript string `json:"transcript,omitempty"`
+	Deleted    bool   `json:"deleted,omitempty"`
 }
 
 // Event is what the members of a conversation are told at once (live
 // updates, notifications). To lists who may receive it.
 type Event struct {
-	Type    string   `json:"type"` // message, deleted, read, conversation, removed
+	Type    string   `json:"type"` // message, updated, deleted, read, conversation, removed
 	Conv    string   `json:"conv"`
 	Message *Message `json:"message,omitempty"`
 	User    string   `json:"user,omitempty"` // read: who; message: author
@@ -682,6 +689,9 @@ func (s *Store) Since(who, id string, after int64) ([]Message, error) {
 }
 
 func preview(m Message) string {
+	if m.Text == "" && m.File != nil && m.File.Voice {
+		return "🎤 " + VoiceLength(m.File.Duration)
+	}
 	if m.Text == "" && m.File != nil {
 		return "📎 " + m.File.Name
 	}
@@ -764,13 +774,16 @@ func CleanFileName(name string) string {
 // PostFile sends a photo or file: r is read up to max bytes; quota checks
 // the space left to the sender. ctype is the type detected from the content.
 func (s *Store) PostFile(who, id, name, ctype string, r io.Reader, maxSize int64, quota func(int64) error) (Message, error) {
+	return s.postFile(who, id, &File{ID: newID(), Name: CleanFileName(name), Type: ctype}, r, maxSize, quota)
+}
+
+func (s *Store) postFile(who, id string, f *File, r io.Reader, maxSize int64, quota func(int64) error) (Message, error) {
 	s.mu.Lock()
 	if _, err := s.conv(who, id); err != nil {
 		s.mu.Unlock()
 		return Message{}, err
 	}
 	s.mu.Unlock()
-	f := &File{ID: newID(), Name: CleanFileName(name), Type: ctype}
 	dir := filepath.Join(s.dir, "files", id)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return Message{}, err

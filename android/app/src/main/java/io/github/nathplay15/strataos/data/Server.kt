@@ -50,6 +50,11 @@ class AppPrefs(context: Context) {
         get() = p.getString("pushEndpoint", "") ?: ""
         set(v) = p.edit { putString("pushEndpoint", v) }
 
+    /** Chat conversations already told as unread (conversation → last message number), when polling. */
+    var chatTold: Map<String, Long>
+        get() = p.getString("chatTold", null)?.let { runCatching { json.decodeFromString<Map<String, Long>>(it) }.getOrNull() } ?: emptyMap()
+        set(v) = p.edit { putString("chatTold", json.encodeToString<Map<String, Long>>(v)) }
+
     /** How to wake the NAS (its cards with Wake-on-LAN on), kept from the last time it answered. */
     var wakeInfo: io.github.nathplay15.strataos.net.WakeInfo?
         get() = p.getString("wakeInfo", null)?.let { runCatching { json.decodeFromString<io.github.nathplay15.strataos.net.WakeInfo>(it) }.getOrNull() }
@@ -58,6 +63,6 @@ class AppPrefs(context: Context) {
     fun signOut() {
         vault.save(null)
         server = null
-        p.edit { remove("lastEventId"); remove("pushEndpoint"); remove("wakeInfo") }
+        p.edit { remove("lastEventId"); remove("pushEndpoint"); remove("wakeInfo"); remove("chatTold") }
     }
 }

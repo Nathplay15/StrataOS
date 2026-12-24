@@ -5602,6 +5602,16 @@ export const serverTexts: [string, string][] = [
   ["le message est vide", "the message is empty"],
   ["A envoyé une photo", "Sent a photo"],
   ["A envoyé un fichier", "Sent a file"],
+  // Chat extras (0.21): voice messages, search, phone notifications
+  ["Messagerie", "Chat"],
+  ["Nouveau message", "New message"],
+  ["A envoyé un message vocal", "Sent a voice message"],
+  ["l'enregistrement est vide", "the recording is empty"],
+  ["le message vocal est trop long ({0} au maximum)", "the voice message is too long ({0} at most)"],
+  ["le message vocal est trop volumineux", "the voice message is too large"],
+  ["Le texte de ce message vocal est en cours de transcription : il s'affichera dans un instant.", "The words of this voice message are being written down: they will show in a moment."],
+  ["ce n'est pas un enregistrement vocal que la messagerie peut lire", "this is not a voice recording the chat can play"],
+  ["aucune parole n'a été entendue dans cet enregistrement", "no words were heard in this recording"],
   // News app (0.19.1)
   ["L'app Actualités est désactivée par l'administrateur.", "The News app is turned off by the administrator."],
   ["flux introuvable", "feed not found"],

@@ -1,8 +1,10 @@
 package io.github.nathplay15.strataos.ui.web
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.net.http.SslCertificate
 import android.net.http.SslError
@@ -11,6 +13,7 @@ import android.util.Base64
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
+import android.webkit.PermissionRequest
 import android.webkit.SslErrorHandler
 import android.webkit.URLUtil
 import android.webkit.ValueCallback
@@ -45,6 +48,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
 import io.github.nathplay15.strataos.Graph
 import io.github.nathplay15.strataos.R
 import io.github.nathplay15.strataos.net.fingerprint
@@ -77,6 +81,15 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 /** Whether an SSL error of the WebView may be overridden: the pinned certificate of the NAS itself. */
 fun sslOverride(presented: String?, pin: String, caOnly: Boolean, pageHost: String?, nasHost: String): Boolean =
     !caOnly && pin.isNotEmpty() && presented != null && presented == pin && pageHost != null && pageHost.equals(nasHost, ignoreCase = true)
+
+/**
+ * Whether a page may use the microphone: only the NAS's own interface (voice
+ * messages of the chat), and only the microphone (never the camera or
+ * anything else). The phone's own permission is asked on first use.
+ */
+fun micAllowed(origin: String?, resources: Array<String>, base: HttpUrl): Boolean =
+    resources.isNotEmpty() && resources.all { it == PermissionRequest.RESOURCE_AUDIO_CAPTURE } &&
+        sameOrigin(origin?.toHttpUrlOrNull(), base)
 
 /** Same NAS: same scheme, host and port as the paired address (other ports are its apps: opened outside). */
 fun sameOrigin(u: HttpUrl?, base: HttpUrl): Boolean = u != null && u.scheme == base.scheme && u.host.equals(base.host, true) && u.port == base.port
@@ -178,6 +191,12 @@ fun WebArea(back: () -> Unit, path: String = "/", title: String? = null) {
         }
     }
     LaunchedEffect(pending) { pending?.let { saveAs.launch(it.name) } }
+    // The microphone (chat voice messages): the page's request waits for the phone's permission.
+    var micRequest by remember { mutableStateOf<PermissionRequest?>(null) }
+    val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        micRequest?.let { r -> if (ok) r.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) else r.deny() }
+        micRequest = null
+    }
 
     // System back goes back in the pages first; the arrow leaves.
     val pageBack: () -> Unit = { val w = web; if (w != null && w.canGoBack()) w.goBack() else back() }
@@ -256,6 +275,24 @@ fun WebArea(back: () -> Unit, path: String = "/", title: String? = null) {
                         }
                         webChromeClient = object : WebChromeClient() {
                             override fun onProgressChanged(view: WebView, p: Int) { progress = p }
+                            override fun onPermissionRequest(request: PermissionRequest) {
+                                if (!micAllowed(request.origin?.toString(), request.resources, base)) {
+                                    request.deny()
+                                    return
+                                }
+                                post {
+                                    if (ContextCompat.checkSelfPermission(c, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                                        request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+                                    } else {
+                                        micRequest?.deny()
+                                        micRequest = request
+                                        askMic.launch(Manifest.permission.RECORD_AUDIO)
+                                    }
+                                }
+                            }
+                            override fun onPermissionRequestCanceled(request: PermissionRequest) {
+                                if (micRequest == request) micRequest = null
+                            }
                             override fun onShowFileChooser(view: WebView, cb: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
                                 fileCallback?.onReceiveValue(null)
                                 fileCallback = cb
