@@ -15,6 +15,7 @@ import (
 	"strataos/internal/chat"
 	"strataos/internal/emergency"
 	"strataos/internal/familytree"
+	"strataos/internal/filelock"
 	"strataos/internal/firewall"
 	"strataos/internal/garden"
 	"strataos/internal/guard"
@@ -149,6 +150,10 @@ type Secrets struct {
 	// account keys), in clear inside this encrypted part only: the NAS
 	// that imports them seals them again under its own key.
 	SaaS []SaaSAccount `json:"saasAccounts,omitempty"`
+	// FileLabels: the shared labels of the shared folders (by share path:
+	// the labels and the paths that carry them; file names are private
+	// data, so only in the encrypted part). Locks are not kept.
+	FileLabels map[string]filelock.ShareLabels `json:"fileLabels,omitempty"`
 }
 
 // SyncthingBackup is the NAS's Syncthing in the encrypted part.

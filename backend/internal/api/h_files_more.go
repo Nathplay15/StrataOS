@@ -219,6 +219,11 @@ func (s *Server) fileMoreRoutes() {
 			if err != nil {
 				return nil, err
 			}
+			if req.Move {
+				if err := s.lockedUnder(userOf(r), t); err != nil {
+					return nil, err
+				}
+			}
 			if !t.acc.read || t.acc.ancestor || (req.Move && (!t.removable() || t.protected())) {
 				return nil, &Error{Status: http.StatusForbidden, Msg: "cannot move " + p}
 			}
@@ -275,6 +280,7 @@ func (s *Server) fileMoreRoutes() {
 					err = srt.Rename(t.rel, to)
 					if err == nil {
 						moved = true
+						s.fileMetaMoved(t.abs, filepath.Join(dst.abs, name))
 						s.shareUsedDelta(dstQ, size)
 						s.shareUsedDelta(srcQ, -size)
 					} else if !errors.Is(err, syscall.EXDEV) {
@@ -315,6 +321,7 @@ func (s *Server) fileMoreRoutes() {
 							srt.Close()
 							return err
 						}
+						s.fileMetaMoved(t.abs, filepath.Join(dst.abs, name))
 						// The source shares lose what the destination gained
 						// (skipped or linked entries are left to the scan).
 						s.shareUsedDeltaAt(t.abs, -budget.written)
@@ -342,6 +349,9 @@ func (s *Server) fileMoreRoutes() {
 			if err != nil {
 				return nil, err
 			}
+			if err := s.lockedUnder(userOf(r), t); err != nil {
+				return nil, err
+			}
 			if !t.removable() || t.protected() {
 				return nil, &Error{Status: http.StatusForbidden, Msg: "cannot delete " + p}
 			}
@@ -356,6 +366,7 @@ func (s *Server) fileMoreRoutes() {
 				if _, err := s.trashFile(userOf(r), t.abs); err != nil {
 					return nil, err
 				}
+				s.fileMetaGone(t.abs)
 				recycled++
 				continue
 			}
@@ -368,6 +379,7 @@ func (s *Server) fileMoreRoutes() {
 			if err != nil {
 				return nil, err
 			}
+			s.fileMetaGone(t.abs)
 			deleted++
 		}
 		s.audit(r, "files", fmt.Sprintf(i18n.Plural(deleted+recycled, "Deleted %d item, %d to the recycle bin", "Deleted %d items, %d to the recycle bin"), deleted+recycled, recycled))

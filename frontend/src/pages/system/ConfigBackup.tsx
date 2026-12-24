@@ -75,6 +75,7 @@ const sectionNames: Record<string, string> = {
   meals: tr("Meal plans (added when missing)"),
   familytree: tr("Family trees (added when missing)"),
   syncthing: tr("Syncthing: its settings and device ID (when installed as a package)"),
+  filelabels: tr("Shared labels of the files (for shared folders without labels)"),
   ha: tr("High availability (reported only)"),
   directory: tr("Directory (reported only)"),
 };

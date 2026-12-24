@@ -193,6 +193,8 @@ func (s *Server) syncWritable(r *http.Request, f syncFolder, t target) error {
 		return &Error{Status: http.StatusForbidden, Msg: "this shared folder is frozen by the ransomware protection (read-only)"}
 	case f.share.QuotaFull:
 		return &Error{Status: http.StatusInsufficientStorage, Msg: "this shared folder is full (quota): read-only until space is freed"}
+	case t.acc.lock != nil:
+		return lockedErr(t)
 	case !t.acc.write || t.acc.ancestor:
 		return &Error{Status: http.StatusForbidden, Msg: "read-only: you cannot change this shared folder"}
 	}
@@ -255,7 +257,7 @@ func (s *Server) syncRoutes() {
 	s.user("GET /api/sync/info", func(r *http.Request) (any, error) {
 		host, _ := hostname()
 		return map[string]any{"hostname": host, "version": s.version, "time": time.Now().UnixMilli(), "api": 1,
-			"features": []string{"changes", "longpoll", "hashes", "conditional-upload", "recycle", "e2e", "e2e-mark", "range"}, "maxUpload": maxUploadSize}, nil
+			"features": []string{"changes", "longpoll", "hashes", "conditional-upload", "recycle", "e2e", "e2e-mark", "range", "locks"}, "maxUpload": maxUploadSize}, nil
 	})
 
 	// The shared folders the user may follow.
@@ -527,6 +529,7 @@ func (s *Server) syncRoutes() {
 			return nil, badErr(err)
 		}
 		s.ransomObserve(userOf(r), clientIP(r), f.share.Name, f.shareRel(strings.Trim(req.To, "/")))
+		s.fileMetaMoved(from.abs, to.abs)
 		s.syncRefresh(f, strings.Trim(req.From, "/"))
 		s.syncRefresh(f, strings.Trim(req.To, "/"))
 		ni, err := rt.Lstat(to.rel)
@@ -600,8 +603,34 @@ func (s *Server) syncRoutes() {
 				return nil, err
 			}
 		}
+		s.fileMetaGone(t.abs)
 		s.syncRefresh(f, rel)
 		return map[string]any{"recycled": recycled}, nil
+	})
+
+	// The locks inside a followed folder (feature "locks"): the desktop app
+	// makes the files locked by someone else read-only on the computer.
+	s.user("GET /api/sync/locks", func(r *http.Request) (any, error) {
+		f, err := s.syncFolderOf(r, r.URL.Query().Get("folder"))
+		if err != nil {
+			return nil, err
+		}
+		me := userOf(r)
+		name := s.displayNames()
+		out := []map[string]any{}
+		for _, l := range s.fileLocks().Under(f.abs) {
+			// The folder itself, or a folder above it locked with its
+			// content: the whole followed folder ("" and deep).
+			rel, deep := "", true
+			if strings.HasPrefix(l.Path, f.abs+"/") {
+				rel, deep = strings.TrimPrefix(l.Path, f.abs+"/"), l.Deep
+			} else if l.Path == f.abs {
+				deep = l.Deep
+			}
+			out = append(out, map[string]any{"path": rel, "owner": l.Owner, "name": name(l.Owner), "since": l.Since,
+				"expires": l.Expires, "deep": deep, "mine": l.Owner == me, "source": l.Source})
+		}
+		return map[string]any{"locks": out}, nil
 	})
 
 	s.syncDeviceRoutes()
@@ -653,6 +682,11 @@ func (s *Server) syncReplace(u *mobileUpload, t target, rt *os.Root) (any, error
 			s.dropUpload(u.ID)
 			return nil, &Error{Status: http.StatusUnprocessableEntity, Msg: "checksum mismatch: the file was damaged in transit, upload it again"}
 		}
+	}
+	// Locked meanwhile by someone else: the finished upload stays for a
+	// later commit (or a conflict copy).
+	if l, ok := s.fileLocks().BlockedFor(filepath.Join(t.abs, u.Name), u.User); ok {
+		return nil, lockedError(l)
 	}
 	dst := path.Join(t.rel, u.Name)
 	cur, err := rt.Lstat(dst)

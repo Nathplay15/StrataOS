@@ -34,6 +34,27 @@ type Entry struct {
 	E2E     bool   `json:"e2e,omitempty"` // an end-to-end encrypted folder (NAS 0.12)
 }
 
+// Lock is a lock of the NAS inside a followed folder (NAS 0.21, feature
+// "locks"): Path is relative to the folder ("" for the folder itself).
+type Lock struct {
+	Path    string    `json:"path"`
+	Owner   string    `json:"owner"`
+	Name    string    `json:"name"`
+	Since   time.Time `json:"since"`
+	Expires time.Time `json:"expires"`
+	Deep    bool      `json:"deep"`
+	Mine    bool      `json:"mine"`
+}
+
+// Locks lists the locks inside a followed folder.
+func (c *Client) Locks(ctx context.Context, folder string) ([]Lock, error) {
+	var out struct {
+		Locks []Lock `json:"locks"`
+	}
+	err := c.call(ctx, "GET", "/api/sync/locks", url.Values{"folder": {folder}}, nil, &out)
+	return out.Locks, err
+}
+
 // Changes is a page of changes.
 type Changes struct {
 	Cursor  string  `json:"cursor"`

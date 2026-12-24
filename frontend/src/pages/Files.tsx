@@ -1,7 +1,7 @@
 import { createPortal } from "react-dom";
 import { useContext, useEffect, useRef, useState, type DragEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArchiveRestore, ChevronRight, Download, Eye, EyeOff, File, FileArchive, FileAudio, FileImage, FileSpreadsheet, FileText, FilePlus, FileVideo, Folder, FolderOpen, FolderPlus, FolderUp, HardDrive, History, Info, Link2, Lock, Monitor, PackageOpen, Pencil, Share2, Trash2, Upload } from "lucide-react";
+import { ArchiveRestore, ChevronRight, Download, Eye, EyeOff, File, FileArchive, FileAudio, FileImage, FileSpreadsheet, FileText, FilePlus, FileVideo, Folder, FolderOpen, FolderPlus, FolderUp, HardDrive, History, Info, Link2, Lock, Monitor, PackageOpen, Pencil, Share2, Tag, Trash2, Upload } from "lucide-react";
 import { api, q } from "../lib/api";
 import { useAction } from "../lib/hooks";
 import type { FileEntry, Me, Share, UserQuota } from "../lib/types";
@@ -23,6 +23,8 @@ import { modeWords } from "../lib/shares";
 import { useIntent } from "../lib/intent";
 import { simpleMode, useUILevel } from "../lib/uilevel";
 import { ConnectShare } from "../components/ConnectShare";
+import { LabelChips, LabelFilter, LabelsModal, LockBadge, LockModal, OpenBadge } from "../components/files/LockLabels";
+import type { FileLabel, FileLock } from "../lib/filelock";
 
 const ROOT = "/srv/strata";
 
@@ -56,6 +58,11 @@ export default function Files() {
   const [snapshots, setSnapshots] = useState<{ path: string; name: string } | null>(null);
   const [restoreAt, setRestoreAt] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; e: FileEntry } | null>(null);
+  // File locking and shared labels (components/files/LockLabels.tsx).
+  const [lockFor, setLockFor] = useState<{ path: string; name: string } | null>(null);
+  const [labelsFor, setLabelsFor] = useState<string[] | null>(null);
+  const [labelFilter, setLabelFilter] = useState("");
+  const [everywhere, setEverywhere] = useState(false);
   const me = useQuery({ queryKey: ["me"], queryFn: () => api.get<Me>("/api/me"), staleTime: 60000 });
   const admin = me.data?.role === "admin";
   const [tabs, setTabs] = useState<OpenTab[]>([]);
@@ -83,7 +90,7 @@ export default function Files() {
   const atShares = sharesRoot && path === ROOT;
   const listing = useQuery({
     queryKey: ["files", path, hidden],
-    queryFn: () => api.get<{ path: string; entries: FileEntry[]; writable: boolean; encrypted?: boolean }>(`/api/files${q({ path, hidden: hidden ? 1 : undefined })}`),
+    queryFn: () => api.get<{ path: string; entries: FileEntry[]; writable: boolean; encrypted?: boolean; labels?: FileLabel[]; labelShare?: string; canLabel?: boolean; lock?: FileLock }>(`/api/files${q({ path, hidden: hidden ? 1 : undefined })}`),
     enabled: !atShares,
   });
   const sharesList = (shares.data ?? []).filter((s) => !s.locked || admin);
@@ -93,6 +100,16 @@ export default function Files() {
   const isLoading = atShares ? shares.isLoading : listing.isLoading;
   const error = atShares ? shares.error : listing.error;
   const office = useQuery({ queryKey: ["office-status"], queryFn: () => api.get<OfficeStatus>("/api/office/status"), staleTime: 60000 });
+  const labelList = atShares ? [] : listing.data?.labels ?? [];
+  // A label filter applies to one shared folder: dropped when leaving it.
+  const labelShare = atShares ? undefined : listing.data?.labelShare;
+  const [filterShare, setFilterShare] = useState<string | undefined>(undefined);
+  const activeFilter = labelFilter && filterShare === labelShare && labelList.some((l) => l.id === labelFilter) ? labelFilter : "";
+  const found = useQuery({
+    queryKey: ["files-labeled", path, activeFilter],
+    queryFn: () => api.get<{ entries: FileEntry[]; truncated: boolean }>(`/api/files/labels/find${q({ path, label: activeFilter })}`),
+    enabled: !!activeFilter && everywhere,
+  });
   const go = (p: string) => { setPath(p); setSel([]); setActive(null); };
 
   // Tabs: one per open file; reopening a file shows its tab.
@@ -212,7 +229,12 @@ export default function Files() {
   const crumbBase = sharesRoot && here ? here.path.slice(0, here.path.length - here.name.length - 1) : ROOT;
   const crumbs = path === ROOT ? [] : sharesRoot && here ? [here.name, ...path.slice(here.path.length + 1).split("/").filter(Boolean)] : path.slice(ROOT.length + 1).split("/");
   const crumbPath = (i: number) => (sharesRoot && here ? [here.path, ...crumbs.slice(1, i + 1)].join("/") : `${crumbBase}/${crumbs.slice(0, i + 1).join("/")}`);
-  const entries = data?.entries ?? [];
+  const entries = activeFilter
+    ? everywhere ? found.data?.entries ?? [] : (data?.entries ?? []).filter((e) => e.labels?.includes(activeFilter))
+    : data?.entries ?? [];
+  // Search results sit in subfolders: their path from here.
+  const shownName = (e: FileEntry) => (activeFilter && everywhere && e.path.startsWith(path + "/") ? e.path.slice(path.length + 1) : e.name);
+  const lockedByOther = (e: FileEntry) => !!e.lock && !e.lock.mine;
   const allSel = entries.length > 0 && sel.length === entries.length;
   const download = (p: string) => { window.location.href = `/api/files/download${q({ path: p })}`; };
 
@@ -261,6 +283,13 @@ export default function Files() {
         ))}
       </div>
 
+      {!atShares && labelList.length > 0 && (
+        <div className="mb-3 flex flex-wrap items-center gap-3 text-[13px]">
+          <LabelFilter labels={labelList} value={activeFilter} onChange={(id) => { setLabelFilter(id); setFilterShare(labelShare); setSel([]); }} />
+          {activeFilter && <Checkbox checked={everywhere} onChange={setEverywhere} label={tr("Also in the subfolders")} />}
+          {activeFilter && everywhere && found.data?.truncated && <span className="text-muted">{tr("Only the first 500 are shown.")}</span>}
+        </div>
+      )}
       {data?.encrypted && (
         <div className="mb-4"><Notice>{tr("End-to-end encrypted folder: names and contents are encrypted by the StrataOS Sync desktop app and can only be read there, with the folder's passphrase. It is read-only here and has no previews.")}</Notice></div>
       )}
@@ -277,8 +306,9 @@ export default function Files() {
           <div className="flex-1" />
           {sel.length === 1 && <Button size="sm" variant="ghost" icon={<Download size={14} />} onClick={() => download(sel[0])}>{tr("Download")}</Button>}
           {sel.length === 1 && <Button size="sm" variant="ghost" icon={<Info size={14} />} onClick={() => setProps(entries.find((e) => e.path === sel[0]) ?? null)}>{tr("Properties")}</Button>}
+          {labelShare && !data?.encrypted && <Button size="sm" variant="ghost" icon={<Tag size={14} />} onClick={() => setLabelsFor(sel)}>{tr("Labels")}</Button>}
           {data?.writable && !data?.encrypted && <Button size="sm" variant="ghost" icon={<FileArchive size={14} />} onClick={() => setZip({ name: zipName(sel), paths: sel })}>{tr("Compress to ZIP")}</Button>}
-          {data?.writable && <Button size="sm" variant="danger" icon={<Trash2 size={14} />} onClick={() => askDelete(sel)}>{tr("Delete")}</Button>}
+          {data?.writable && !entries.some((e) => sel.includes(e.path) && lockedByOther(e)) && <Button size="sm" variant="danger" icon={<Trash2 size={14} />} onClick={() => askDelete(sel)}>{tr("Delete")}</Button>}
         </div>
       )}
 
@@ -287,6 +317,7 @@ export default function Files() {
       <ErrorBox error={error} />
       <Card pad={false} className={cx(drag && "ring-2 ring-accent")}>
         {isLoading ? <Spinner /> : entries.length === 0 ? (
+          activeFilter ? <Empty icon={<Tag />} title={tr("Nothing with this label here")} text={everywhere ? undefined : tr("Tick « Also in the subfolders » to look further.")} /> :
           <Empty icon={<Folder />} title={atShares ? tr("No shared folder for you yet") : path === ROOT ? tr("No volumes") : tr("Empty folder")} text={data?.writable ? tr("Drag and drop files here to upload them.") : undefined} />
         ) : (
           <div className="overflow-x-auto">
@@ -303,10 +334,17 @@ export default function Files() {
                     <td><Checkbox checked={sel.includes(e.path)} onChange={(v) => setSel(v ? [...sel, e.path] : sel.filter((x) => x !== e.path))} /></td>
                     <td>
                       <button className="flex items-center gap-2.5 text-left" onClick={() => open(e)}>
-                        {icon(e)}<span className={cx("hover:text-accent", data?.encrypted && "mono text-[12px] text-muted")}>{e.name}</span>
+                        {icon(e)}<span className={cx("hover:text-accent", data?.encrypted && "mono text-[12px] text-muted")}>{shownName(e)}</span>
                         {atShares && sharesList.find((x) => x.path === e.path)?.description && <span className="text-muted text-[12px]">{sharesList.find((x) => x.path === e.path)!.description}</span>}
                         {e.encrypted && <span className="rounded-full bg-ok/10 px-2 py-0.5 text-[11px] text-ok">{tr("End-to-end encrypted")}</span>}
                       </button>
+                      {(e.lock || e.openBy?.length || e.labels?.length) && (
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5 pl-7">
+                          {e.lock && <LockBadge lock={e.lock} onClick={() => setLockFor({ path: e.path, name: e.name })} />}
+                          {e.openBy && <OpenBadge who={e.openBy} />}
+                          <LabelChips ids={e.labels} labels={labelList} />
+                        </div>
+                      )}
                     </td>
                     <td className="text-muted">{e.dir ? "—" : bytes(e.size)}</td>
                     <td className="text-muted text-[12.5px]">{e.modTime ? dateTime(e.modTime) : ""}</td>
@@ -317,7 +355,7 @@ export default function Files() {
                       {!e.dir && !data?.encrypted && <CastButton path={e.path} name={e.name} />}
                       {path !== ROOT && <Button size="sm" variant="ghost" icon={<History size={14} />} onClick={() => { const v = { path: e.path, name: e.name }; if (e.dir) setSnapshots(v); else setVersions(v); }} title={tr("Previous versions")} />}
                       {path !== ROOT && <Button size="sm" variant="ghost" icon={<Link2 size={14} />} onClick={() => setShare({ path: e.path, name: e.name, dir: e.dir })} title={tr("Share a link")} />}
-                      {data?.writable && path !== ROOT && <Button size="sm" variant="ghost" icon={<Pencil size={14} />} onClick={() => setRename({ from: e.path, name: e.name })} title={tr("Rename")} />}
+                      {data?.writable && path !== ROOT && !lockedByOther(e) && <Button size="sm" variant="ghost" icon={<Pencil size={14} />} onClick={() => setRename({ from: e.path, name: e.name })} title={tr("Rename")} />}
                     </td>
                   </tr>
                 ))}
@@ -339,10 +377,15 @@ export default function Files() {
             {admin && <button className="flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-left hover:bg-panel-2" onClick={() => { setRestoreAt(menu.e.path); setMenu(null); }}><ArchiveRestore size={14} />{tr("Previous versions / Restore…")}</button>}
             {!menu.e.dir && fileKind(menu.e.name) === "archive" && data?.writable && !data?.encrypted && <button className="flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-left hover:bg-panel-2" onClick={() => { extract.mutate(menu.e.path); setMenu(null); }}><PackageOpen size={14} />{tr("Extract here")}</button>}
             {data?.writable && !data?.encrypted && <button className="flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-left hover:bg-panel-2" onClick={() => { setZip({ name: zipName([menu.e.path]), paths: [menu.e.path] }); setMenu(null); }}><FileArchive size={14} />{tr("Compress to ZIP")}</button>}
+            {!data?.encrypted && (menu.e.lock || data?.writable) && <button className="flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-left hover:bg-panel-2" onClick={() => { setLockFor({ path: menu.e.path, name: menu.e.name }); setMenu(null); }}><Lock size={14} />{menu.e.lock ? (menu.e.lock.mine ? tr("Unlock…") : tr("Who has locked it?")) : tr("Lock…")}</button>}
+            {labelShare && !data?.encrypted && <button className="flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-left hover:bg-panel-2" onClick={() => { setLabelsFor([menu.e.path]); setMenu(null); }}><Tag size={14} />{tr("Labels…")}</button>}
             <button className="flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-left hover:bg-panel-2" onClick={() => { setProps(menu.e); setMenu(null); }}><Info size={14} />{tr("Properties")}</button>
           </div>
         </div>, document.body,
       )}
+      {lockFor && <LockModal path={lockFor.path} name={lockFor.name} admin={admin} onClose={() => setLockFor(null)} />}
+      {labelsFor && labelShare && <LabelsModal folder={path} labels={labelList} canEdit={!!listing.data?.canLabel}
+        items={labelsFor.map((p) => entries.find((e) => e.path === p) ?? { path: p })} onClose={() => setLabelsFor(null)} />}
       {share && <ShareLinkModal path={share.path} name={share.name} dir={share.dir} onClose={() => setShare(null)} />}
       {props && <PropertiesModal path={props.path} writable={!!data?.writable && !data?.encrypted} onClose={() => setProps(null)} />}
       <Modal open={!!zip} onClose={() => setZip(null)} title={tr("Compress to ZIP")} footer={<>

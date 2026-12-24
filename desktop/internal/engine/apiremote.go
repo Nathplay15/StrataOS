@@ -36,6 +36,8 @@ func mapErr(err error, rel string) error {
 	switch api.StatusOf(err) {
 	case http.StatusUnauthorized:
 		return ErrUnauthorized
+	case http.StatusLocked:
+		return &LockedError{Msg: err.Error()}
 	case http.StatusNotFound:
 		return fmt.Errorf("%w: %v", ErrNotFound, err)
 	}
@@ -119,4 +121,18 @@ func (a APIRemote) Move(ctx context.Context, folder, from, to, ifMatch string) (
 func (a APIRemote) Delete(ctx context.Context, folder, rel, ifMatch string) error {
 	_, err := a.C.Delete(ctx, folder, rel, ifMatch)
 	return mapErr(err, rel)
+}
+
+// Locks lists the locks of the NAS in a followed folder (NAS 0.21; an older
+// NAS answers an error and nothing changes).
+func (a APIRemote) Locks(ctx context.Context, folder string) ([]RemoteLock, error) {
+	ls, err := a.C.Locks(ctx, folder)
+	if err != nil {
+		return nil, mapErr(err, "")
+	}
+	out := make([]RemoteLock, 0, len(ls))
+	for _, l := range ls {
+		out = append(out, RemoteLock{Path: l.Path, Owner: l.Owner, Name: l.Name, Deep: l.Deep, Mine: l.Mine})
+	}
+	return out, nil
 }
