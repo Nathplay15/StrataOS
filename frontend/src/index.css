@@ -487,10 +487,10 @@ body {
 }
 /* Room for the tab bar under the page. */
 .shell-tab-space {
-  height: 64px;
+  height: calc(64px + env(safe-area-inset-bottom));
 }
 :root[data-style="glass"] .shell-tab-space {
-  height: 96px;
+  height: calc(96px + env(safe-area-inset-bottom));
 }
 :root[data-style="glass"] .shell-drawer {
   inset: 8px auto 8px 8px;

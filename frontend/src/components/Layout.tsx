@@ -38,6 +38,7 @@ import { InstallBanner } from "./InstallBanner";
 import { MiniPlayer, useMusicActive } from "./music/MusicPlayer";
 import { nav, type NavItem } from "./navItems";
 import { useAppTabsShown, useIsPhone } from "./mobile/phone";
+import { MobileHome } from "./mobile/MobileHome";
 
 const navItem = (path: string) => nav.flatMap((g) => g.items).find((i) => i.to === path);
 
@@ -256,6 +257,10 @@ export function Layout({ me }: { me: Me }) {
     else if (d === "sessions") setSessions(true);
   });
   const loc = useLocation();
+  const phone = useIsPhone();
+  // Phones open on the app-like home (device card, apps, cards); larger screens on the Overview.
+  const phoneHome = phone && loc.pathname === "/";
+  const initial = (me.fullName || me.username)[0]?.toUpperCase() ?? "?";
   // The music goes on between pages: a small player everywhere but in Music (which has the full one).
   const miniPlayer = useMusicActive() && loc.pathname !== "/music";
   const nav_ = useNavigate();
@@ -322,21 +327,35 @@ export function Layout({ me }: { me: Me }) {
       {mobileNav && (
         <div className="fixed inset-0 z-40 lg:hidden">
           <div className="absolute inset-0 bg-black/50 backdrop-blur-[2px]" onClick={() => setMobileNav(false)} />
-          <aside className="shell-drawer shell-bar absolute inset-y-0 left-0 w-[260px] overflow-hidden border-r border-line bg-panel">{sidebar}</aside>
+          <aside className="shell-drawer shell-bar absolute inset-y-0 left-0 flex w-[260px] flex-col overflow-hidden border-r border-line bg-panel pt-[env(safe-area-inset-top)]">
+            {/* Who is signed in, and the way to the account (the Me page). */}
+            <button type="button" onClick={() => nav_("/me")} className="mx-3 mt-3 flex items-center gap-3 rounded-[var(--radius-ctl)] bg-field px-3 py-2.5 text-left hover:bg-field-hover" data-drawer-account>
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-accent to-accent-2 text-[14px] font-semibold text-white">{initial}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[13.5px] font-medium">{me.fullName || me.username}</span>
+                <span className="block truncate text-[11.5px] text-muted">{me.role === "admin" ? tr("Administrator") : tr("User")} · {tr("My account")}</span>
+              </span>
+            </button>
+            <div className="min-h-0 flex-1">{sidebar}</div>
+          </aside>
         </div>
       )}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="shell-bar relative z-20 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-line bg-panel/80 px-4 backdrop-blur">
-          <button className="rounded-lg p-2 text-muted hover:bg-panel-2 lg:hidden" onClick={() => setMobileNav(true)} aria-label={tr("Menu")}>
-            {mobileNav ? <X size={18} /> : <Menu size={18} />}
+        {/* Phones: the avatar opens the menu, then a search pill, tasks and notifications
+            and the theme (language and account are in the menu and on the Me page). The notch and
+            the rounded corners of an installed app are left free (safe areas). */}
+        <header className="shell-bar relative z-20 flex h-[calc(3.5rem+env(safe-area-inset-top))] shrink-0 items-center justify-between gap-2 border-b border-line bg-panel/80 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-[env(safe-area-inset-top)] backdrop-blur">
+          <button className="shrink-0 rounded-lg text-muted hover:bg-panel-2 md:p-2 lg:hidden" onClick={() => setMobileNav(true)} aria-label={tr("Menu")} aria-expanded={mobileNav}>
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-accent to-accent-2 text-[13px] font-semibold text-white md:hidden" aria-hidden>{initial}</span>
+            <span className="hidden md:block">{mobileNav ? <X size={18} /> : <Menu size={18} />}</span>
           </button>
-          <div className="flex flex-1 justify-start lg:justify-center"><GlobalSearch me={me} openPage={(p) => nav_(p)} /></div>
+          <div className="flex min-w-0 flex-1 justify-start lg:justify-center max-md:[&>button]:w-full max-md:[&>button]:rounded-full max-md:[&>button>span]:inline"><GlobalSearch me={me} openPage={(p) => nav_(p)} /></div>
           <JobsMenu />
           <NotificationCenter me={me} ov={overview} openPage={(p) => nav_(p)} />
-          <button onClick={() => setTheme(theme === "dark" ? "light" : "dark")} className="flex h-9 w-9 items-center justify-center rounded-lg text-muted hover:bg-panel-2 hover:text-fg" title={tr("Theme")}>
+          <button onClick={() => setTheme(theme === "dark" ? "light" : "dark")} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-panel-2 hover:text-fg" title={tr("Theme")} aria-label={tr("Theme")}>
             {theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}
           </button>
-          <div className="relative" ref={userMenuRef}>
+          <div className="relative hidden md:block" ref={userMenuRef}>
             <button onClick={() => setUserMenu(!userMenu)} className="flex items-center gap-2 rounded-lg py-1.5 pl-1.5 pr-2 hover:bg-panel-2">
               <span className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-accent to-accent-2 text-[12px] font-semibold text-white">{me.username[0]?.toUpperCase()}</span>
               <span className="hidden text-[13px] sm:inline">{me.fullName || me.username}</span>
@@ -378,8 +397,8 @@ export function Layout({ me }: { me: Me }) {
         <main className="flex-1 overflow-y-auto">
           <div className="mx-auto max-w-[1400px] px-4 py-6 sm:px-6 lg:px-8">
             <InstallBanner />
-            {place && place.group.paths.length > 1 && <PageTabs paths={place.group.paths} />}
-            <div key={loc.pathname} className="shell-page">{hiddenPage && <AdvancedBanner me={me} />}<PageBoundary><Outlet /></PageBoundary></div>
+            {place && place.group.paths.length > 1 && !phoneHome && <PageTabs paths={place.group.paths} />}
+            <div key={loc.pathname} className="shell-page">{hiddenPage && <AdvancedBanner me={me} />}<PageBoundary>{phoneHome ? <MobileHome me={me} ov={overview} /> : <Outlet />}</PageBoundary></div>
             <div className="shell-tab-space lg:hidden" aria-hidden />
             {miniPlayer && <div className="h-20" aria-hidden />}
           </div>

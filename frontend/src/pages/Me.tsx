@@ -12,6 +12,7 @@ import { tr } from "../lib/i18n";
 import { bytes, cx, pct } from "../lib/format";
 import { PageHeader, Progress } from "../components/ui";
 import { useMyMail } from "../components/MyMail";
+import { LangSwitch } from "../components/LangSwitch";
 
 // The Me page of the phone app: who is signed in on which NAS, the account
 // and security dialogs, and the way out. The phone tab bar points here.
@@ -76,11 +77,17 @@ export default function MePage({ me }: { me: Me }) {
           {mailbox && <button className={row} onClick={() => openAccountDialog("mail")}><Mail size={16} /> {tr("My mail")}</button>}
         </>
       ))}
-      {group(tr("Account"), ACCOUNT.map((a) => (
-        <button key={a.d} className={row} onClick={() => openAccountDialog(a.d)}>
-          {a.icon} {tr(a.label)}
-        </button>
-      )))}
+      {group(tr("Account"), (
+        <>
+          {ACCOUNT.map((a) => (
+            <button key={a.d} className={row} onClick={() => openAccountDialog(a.d)}>
+              {a.icon} {tr(a.label)}
+            </button>
+          ))}
+          {/* The language: on phones the account menu of the top bar is this page. */}
+          <LangSwitch className={cx(row, "[&>svg]:h-4 [&>svg]:w-4")} />
+        </>
+      ))}
       {admin && group(tr("System"), (
         <>
           <button className={row} onClick={() => nav("/system/settings")}><Settings size={16} /> {tr("Settings")}</button>
