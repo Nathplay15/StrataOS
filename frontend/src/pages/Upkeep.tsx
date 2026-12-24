@@ -19,6 +19,7 @@ import {
   type Asset, type AssetSummary, type Due, type Kind, type UpkeepEvent, type UpkeepFile, type UpkeepList, type UpkeepSettings, type UpkeepTask,
 } from "../lib/upkeep";
 import { Badge, Button, Checkbox, Details, Empty, ErrorBox, Field, IconButton, Input, Modal, PageHeader, Select, Spinner, Switch, Tabs, useUI } from "../components/ui";
+import { useItemIntent } from "../lib/intent";
 
 const KIND_ICON: Record<Kind, typeof Car> = {
   car: Car, motorbike: Bike, home: House, boiler: Thermometer, heating: Heater, chimney: Flame, appliance: WashingMachine, garden: Flower, pool: Waves, other: Wrench,
@@ -573,6 +574,8 @@ function AssetCard({ a, currency, onOpen }: { a: AssetSummary; currency: string;
 export default function UpkeepPage({ me }: { me: Me }) {
   const qc = useQueryClient();
   const [open, setOpen] = useState<string | null>(() => new URLSearchParams(location.search).get("a"));
+  // Opened from the global search.
+  useItemIntent("upkeep", setOpen);
   const [adding, setAdding] = useState(false);
   const [settings, setSettings] = useState(false);
   const list = useQuery({ queryKey: ["upkeep"], queryFn: () => api.get<UpkeepList>("/api/upkeep"), refetchInterval: 60_000 });

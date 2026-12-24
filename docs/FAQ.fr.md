@@ -292,6 +292,10 @@ Non. L'application est un APK de la page des versions et se met à jour toute se
 
 Dossiers partagés → **Ouvrir sur mon ordinateur** (aussi dans Fichiers et sur la page d'accueil) : l'adresse du dossier s'affiche (`\\nas\Photos` sous Windows, `smb://nas/Photos` sur Mac ou Linux), avec un bouton Copier et les étapes pour votre système. Si le nom du NAS ne marche pas, utilisez l'adresse IP indiquée sous *Si cela ne fonctionne pas*.
 
+### Puis-je chercher sur le NAS depuis le Finder de mon Mac (Spotlight) ?
+
+Oui. Ouvrez un dossier partagé du NAS dans le Finder et tapez dans son champ de recherche : les fichiers apparaissent par leur nom et par les mots qu'ils contiennent (texte, Office, PDF… une fois indexés). Vous ne voyez que les fichiers que votre compte a le droit d'ouvrir. Rien à installer sur le Mac ni sur le NAS ; un administrateur peut la désactiver dans Paramètres → Avancé → Partage de fichiers (SMB). Depuis l'interface web, la recherche en haut (Ctrl+K) trouve les mêmes fichiers et aussi ce que vous rangez dans les applications (notes, recettes, papiers…).
+
 ### J'ai supprimé un fichier dans Fichiers. Où est-il ?
 
 Dans la corbeille de son dossier partagé : **Corbeille** dans Fichiers, depuis n'importe quel dossier de ce partage. Il y reste jusqu'à ce qu'il soit restauré ou supprimé depuis la corbeille. Seul un dossier sans corbeille supprime pour de bon, et il demande d'abord.

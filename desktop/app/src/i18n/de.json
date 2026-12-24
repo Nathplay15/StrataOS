@@ -311,5 +311,7 @@
   "Wake-up packet sent: the NAS should answer within a minute": "Weckpaket gesendet: Das NAS sollte innerhalb einer Minute antworten",
   "The NAS may be asleep or off": "Das NAS ist möglicherweise im Ruhezustand oder ausgeschaltet",
   "Waking it works when this computer is on the same network as the NAS.": "Das Aufwecken funktioniert, wenn dieser Computer im selben Netzwerk wie das NAS ist.",
-  "Wake the NAS": "NAS aufwecken"
+  "Wake the NAS": "NAS aufwecken",
+  "Found inside files": "In Dateien gefunden",
+  "Show in its folder": "In seinem Ordner anzeigen"
 }

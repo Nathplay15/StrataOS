@@ -13,13 +13,16 @@ import { AppIcon, appForPath, appsFor, hiddenBySimpleMode } from "../desktop/app
 import { otherNames } from "../lib/otherNas";
 import { simpleMode, useUILevel } from "../lib/uilevel";
 import { crumb } from "../lib/simpleMenu";
+import { highlight } from "../lib/highlight";
 
 // Global search (top bar, Ctrl+K / ⌘K, "/"): pages and settings are matched
-// in the browser; shared folders, files, machines, containers and users come
-// from the NAS, each request on its own with a timeout so a slow one never
-// holds the others back. Only what the user may open is listed.
+// in the browser; shared folders, files, file contents, the items of the apps
+// (notes, recipes, papers…), machines, containers and users come from the
+// NAS, each request on its own with a timeout so a slow one never holds the
+// others back. Only what the user may open is listed; the words found are
+// highlighted in the extracts.
 
-type Group = "apps" | "settings" | "shares" | "files" | "content" | "vms" | "docker" | "users";
+type Group = "apps" | "settings" | "shares" | "files" | "content" | "appdata" | "vms" | "docker" | "users";
 
 /** One match inside the text of an indexed document. */
 interface ContentHit {
@@ -30,12 +33,28 @@ interface ContentHit {
   snippet: string;
 }
 
+/** An item found in one of the apps of the NAS. */
+interface AppItemHit {
+  app: string;
+  id: string;
+  title: string;
+  snippet: string;
+}
+
+/** Where each app searched by the NAS opens (GET /api/search/apps). */
+const APP_PAGES: Record<string, string> = {
+  notes: "/notes", recipes: "/recipes", papers: "/papers", library: "/library", loans: "/loans", journal: "/journal",
+  warranty: "/warranty", upkeep: "/upkeep", subscriptions: "/subscriptions", lists: "/lists", pets: "/pets",
+};
+
 interface Hit extends Searchable {
   key: string;
   /** Shown instead of the first name (the names still find it). */
   title?: string;
   icon: ReactNode;
   sub?: string;
+  /** An extract of the text found, the words searched highlighted. */
+  snippet?: string;
   run: () => void;
 }
 
@@ -45,6 +64,7 @@ const GROUPS: { id: Group; label: string; max: number }[] = [
   { id: "shares", label: tr("Shared folders"), max: 4 },
   { id: "files", label: tr("Files"), max: 8 },
   { id: "content", label: tr("In file contents"), max: 5 },
+  { id: "appdata", label: tr("In your apps"), max: 6 },
   { id: "vms", label: tr("Virtual machines and containers"), max: 5 },
   { id: "docker", label: tr("Docker containers"), max: 5 },
   { id: "users", label: tr("Users"), max: 5 },
@@ -296,10 +316,28 @@ function SearchPalette({ me, openPage, onClose, desktop }: { me: Me; openPage: (
     return () => { clearTimeout(t); ctl.abort(); };
   }, [q]);
 
+  // The items of the apps (notes, recipes, papers…), searched by the NAS.
+  const [items, setItems] = useState<{ q: string; hits: AppItemHit[]; busy: boolean }>({ q: "", hits: [], busy: false });
+  useEffect(() => {
+    const term = q.trim();
+    if (term.length < 2) {
+      setItems({ q: term, hits: [], busy: false });
+      return;
+    }
+    const ctl = new AbortController();
+    setItems((c) => ({ ...c, busy: true }));
+    const t = setTimeout(() => {
+      getWithin<{ hits: AppItemHit[] }>(`/api/search/apps?q=${encodeURIComponent(term)}&limit=3`, 5000, ctl.signal)
+        .then((r) => setItems({ q: term, hits: r.hits ?? [], busy: false }))
+        .catch(() => !ctl.signal.aborted && setItems({ q: term, hits: [], busy: false }));
+    }, 250);
+    return () => { clearTimeout(t); ctl.abort(); };
+  }, [q]);
+
   const groups = useMemo(() => {
     const term = q.trim();
     if (!term) return [];
-    const by: Record<Group, Hit[]> = { apps: [], settings: [], shares: [], files: [], content: [], vms: [], docker: [], users: [] };
+    const by: Record<Group, Hit[]> = { apps: [], settings: [], shares: [], files: [], content: [], appdata: [], vms: [], docker: [], users: [] };
     for (const h of rank(term, statics)) by[h.group].push(h);
     by.shares = rank(term, (shares.data ?? []).map((s): Hit => ({
       key: "share-" + s.name, labels: [s.name], keywords: s.description ? [s.description] : [], sub: s.path, icon: <Share2 size={18} />,
@@ -315,9 +353,19 @@ function SearchPalette({ me, openPage, onClose, desktop }: { me: Me; openPage: (
     by.content = content.q === term ? content.hits.map((h): Hit => {
       const dir = h.path.slice(0, h.path.lastIndexOf("/")) || "/";
       return {
-        key: "content-" + h.path, labels: [h.name], sub: h.snippet || h.path.replace(/^\/srv\/strata\//, ""), icon: <FileText size={18} />,
+        key: "content-" + h.path, labels: [h.name], sub: h.path.replace(/^\/srv\/strata\//, ""), snippet: h.snippet || undefined, icon: <FileText size={18} />,
         run: done(() => { openPage("/files"); postIntent({ page: "files", dir, file: { name: h.name, path: h.path, dir: false, size: h.size, mode: "", modTime: h.modTime, link: false } }); }),
       };
+    }) : [];
+    by.appdata = items.q === term ? items.hits.flatMap((h): Hit[] => {
+      const path = APP_PAGES[h.app];
+      const found = path ? appForPath(path) : undefined;
+      if (!path || !found) return [];
+      return [{
+        key: `item-${h.app}-${h.id}`, labels: [h.title || found.app.title], sub: found.app.title, snippet: h.snippet || undefined,
+        icon: <AppIcon app={found.app} size={26} />,
+        run: done(() => { openPage(path); postIntent({ page: "item", app: h.app, id: h.id }); }),
+      }];
     }) : [];
     if (admin) {
       by.vms = rank(term, [
@@ -331,14 +379,14 @@ function SearchPalette({ me, openPage, onClose, desktop }: { me: Me; openPage: (
       by.users = rank(term, (users.data ?? []).map((u): Hit => ({ key: "user-" + u.username, labels: [u.username, u.fullName], keywords: u.email ? [u.email] : [], sub: u.fullName || u.email, icon: <UserIcon size={18} />, run: done(() => { openPage("/users"); postIntent({ page: "users", name: u.username }); }) })));
     }
     return GROUPS.map((g) => ({ ...g, hits: by[g.id].slice(0, g.max) })).filter((g) => g.hits.length > 0);
-  }, [q, statics, shares.data, files, content, vms.data, lxc.data, docker.data, users.data, admin]);
+  }, [q, statics, shares.data, files, content, items, vms.data, lxc.data, docker.data, users.data, admin]);
 
   const flat = groups.flatMap((g) => g.hits);
   useEffect(() => setSel(0), [q]);
   useEffect(() => {
     listRef.current?.querySelector(`[data-i="${sel}"]`)?.scrollIntoView({ block: "nearest" });
   }, [sel]);
-  const loading = files.busy || content.busy || (q.trim().length > 0 && (shares.isLoading || (admin && (vms.isLoading || users.isLoading))));
+  const loading = files.busy || content.busy || items.busy || (q.trim().length > 0 && (shares.isLoading || (admin && (vms.isLoading || users.isLoading))));
 
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key === "ArrowDown") { e.preventDefault(); setSel((s) => Math.min(flat.length - 1, s + 1)); }
@@ -360,7 +408,7 @@ function SearchPalette({ me, openPage, onClose, desktop }: { me: Me; openPage: (
             value={q}
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={onKey}
-            placeholder={tr("Search apps, settings, shared folders, files…")}
+            placeholder={tr("Search files, their contents, apps, settings…")}
             aria-label={tr("Search")}
             role="combobox"
             aria-expanded={flat.length > 0}
@@ -393,8 +441,9 @@ function SearchPalette({ me, openPage, onClose, desktop }: { me: Me; openPage: (
                   >
                     <span className="flex w-[26px] shrink-0 justify-center text-muted">{h.icon}</span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13.5px]">{h.title ?? h.labels[0]}</span>
+                      <span className="block truncate text-[13.5px]">{/^(file|content|item)-/.test(h.key) ? <Marked text={h.title ?? h.labels[0]} q={q} /> : (h.title ?? h.labels[0])}</span>
                       {h.sub && <span className={cx("block text-muted text-[11.5px]", !h.key.startsWith("other-") && "truncate")}>{h.sub}</span>}
+                      {h.snippet && <span className="mt-0.5 line-clamp-2 block text-[12px] text-fg/80"><Marked text={h.snippet} q={q} /></span>}
                     </span>
                   </button>
                 );
@@ -405,5 +454,14 @@ function SearchPalette({ me, openPage, onClose, desktop }: { me: Me; openPage: (
       </div>
     </div>,
     document.body,
+  );
+}
+
+/** text with the words of q highlighted. */
+function Marked({ text, q }: { text: string; q: string }) {
+  return (
+    <>
+      {highlight(text, q).map((p, i) => (p.hit ? <mark key={i} className="rounded-sm bg-accent/25 px-0 text-inherit">{p.text}</mark> : <span key={i}>{p.text}</span>))}
+    </>
   );
 }

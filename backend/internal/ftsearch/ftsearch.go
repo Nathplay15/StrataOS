@@ -747,3 +747,80 @@ func (x *Index) Snippet(h Hit, terms []string) string {
 	}
 	return snippet
 }
+
+// DocInfo is an indexed document as the Spotlight bridge sees it: its name,
+// size and date, never its text.
+type DocInfo struct {
+	Path  string
+	Name  string
+	Size  int64
+	Mtime int64
+}
+
+// DocsUnder returns at most max documents whose path is below the folder dir.
+func (x *Index) DocsUnder(dir string, max int) []DocInfo {
+	prefix := strings.TrimSuffix(dir, "/") + "/"
+	x.mu.RLock()
+	defer x.mu.RUnlock()
+	var out []DocInfo
+	for p, d := range x.docs {
+		if len(out) >= max {
+			break
+		}
+		if strings.HasPrefix(p, prefix) {
+			out = append(out, DocInfo{Path: d.Path, Name: d.Name, Size: d.Size, Mtime: d.Mtime})
+		}
+	}
+	return out
+}
+
+// TermMode tells how a term of a query is compared with the indexed terms.
+type TermMode int
+
+const (
+	// TermExact: the indexed term is the query term.
+	TermExact TermMode = iota
+	// TermPrefix: the indexed term starts with it ("invoi*").
+	TermPrefix
+	// TermSubstring: the indexed term contains it ("*voic*").
+	TermSubstring
+)
+
+// maxExpand bounds the indexed terms a prefix or substring term stands for.
+const maxExpand = 5000
+
+// Containing returns the paths of the documents holding a term matching t.
+// A prefix or substring term stands for at most maxExpand indexed terms.
+func (x *Index) Containing(t string, mode TermMode) map[string]bool {
+	t = strings.ToLower(t)
+	out := map[string]bool{}
+	if t == "" {
+		return out
+	}
+	x.mu.RLock()
+	defer x.mu.RUnlock()
+	collect := func(tid uint32) {
+		for _, p := range x.inv[tid] {
+			if d := x.byID[p.doc]; d != nil {
+				out[d.Path] = true
+			}
+		}
+	}
+	if mode == TermExact {
+		if tid, ok := x.terms[t]; ok {
+			collect(tid)
+		}
+		return out
+	}
+	n := 0
+	for term, tid := range x.terms {
+		if mode == TermPrefix && !strings.HasPrefix(term, t) || mode == TermSubstring && !strings.Contains(term, t) {
+			continue
+		}
+		collect(tid)
+		if n++; n >= maxExpand {
+			break
+		}
+	}
+	return out
+}

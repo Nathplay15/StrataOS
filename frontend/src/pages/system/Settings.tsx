@@ -345,6 +345,9 @@ export default function SettingsPage({ me }: { me?: Me }) {
             </div>
             <div className="mt-4">
               <Switch checked={!s.noNetbios} onChange={(v) => set("noNetbios", !v)} label={tr("NetBIOS name service")} hint={tr("Lets Windows 7 and older find the NAS by its name. Windows 10 and later, macOS and Linux find it without it.")} />
+              <div className="mt-3">
+                <Switch checked={!s.spotlightOff} onChange={(v) => set("spotlightOff", !v)} label={tr("Spotlight search from a Mac")} hint={tr("The Finder's search box finds files on the shared folders by their name and their contents (from the full-text index). Each person only finds what they may open.")} />
+              </div>
             </div>
           </Card>
           <PerformanceCard s={s} set={set} />

@@ -20,6 +20,7 @@ import type { Me } from "../lib/types";
 import { BrowserPush } from "../components/BrowserPush";
 import { Badge, Button, Details, Empty, ErrorBox, Field, IconButton, Input, Modal, PageHeader, Select, Spinner, Switch, Tabs, useUI } from "../components/ui";
 import { SheetView } from "./PetSheet";
+import { useItemIntent } from "../lib/intent";
 
 // Pets: the family's animals with their health book (vaccines, vet visits,
 // treatments), food, weight curve, reminders and a pet-sitter sheet shared
@@ -67,6 +68,8 @@ export default function Pets({ me }: { me: Me }) {
   const [params, setParams] = useSearchParams();
   const selected = params.get("pet");
   const select = (id: string | null) => setParams(id ? { pet: id } : {}, { replace: false });
+  // Opened from the global search.
+  useItemIntent("pets", select);
   const [creating, setCreating] = useState(false);
   const [settings, setSettings] = useState(false);
 

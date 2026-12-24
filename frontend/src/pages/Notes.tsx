@@ -15,6 +15,7 @@ import { ago, bytes, cx, dateTime } from "../lib/format";
 import { lang, srv, tr, trn } from "../lib/i18n";
 import { parse, toHTML, toggleTask, type Block, type Inline } from "../lib/notesMd";
 import { Badge, Button, Checkbox, Empty, ErrorBox, Field, IconButton, Input, Modal, PageHeader, Select, Spinner, Switch, useUI } from "../components/ui";
+import { useItemIntent } from "../lib/intent";
 
 interface NoteSummary {
   id: string;
@@ -547,6 +548,8 @@ export default function NotesPage({ me }: { me: Me }) {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>({ kind: "all" });
   const [open, setOpen] = useState<string | null>(() => new URLSearchParams(location.search).get("n"));
+  // Opened from the global search.
+  useItemIntent("notes", setOpen);
   const [fresh, setFresh] = useState<string | null>(null);
   const [settings, setSettings] = useState(false);
   const [debounced, setDebounced] = useState("");

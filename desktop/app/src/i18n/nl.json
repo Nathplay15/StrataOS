@@ -311,5 +311,7 @@
   "Wake-up packet sent: the NAS should answer within a minute": "Wekpakket verstuurd: de NAS zou binnen een minuut moeten antwoorden",
   "The NAS may be asleep or off": "De NAS slaapt misschien of staat uit",
   "Waking it works when this computer is on the same network as the NAS.": "Wekken werkt als deze computer op hetzelfde netwerk zit als de NAS.",
-  "Wake the NAS": "NAS wekken"
+  "Wake the NAS": "NAS wekken",
+  "Found inside files": "Gevonden in bestanden",
+  "Show in its folder": "In de map tonen"
 }

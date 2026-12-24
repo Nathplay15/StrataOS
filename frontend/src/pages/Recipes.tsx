@@ -17,6 +17,7 @@ import { bytes, cx } from "../lib/format";
 import { lang, locale, srv, tr, trn } from "../lib/i18n";
 import { minutes, parseIngredient, safeLink, scaleLine, shoppingItem, splitTags } from "../lib/recipes";
 import { Badge, Button, Checkbox, Empty, ErrorBox, Field, IconButton, Input, Modal, PageHeader, Select, Spinner, Switch, useUI } from "../components/ui";
+import { useItemIntent } from "../lib/intent";
 
 interface RecipeSummary {
   id: string;
@@ -572,6 +573,8 @@ export default function RecipesPage({ me }: { me: Me }) {
   const [debounced, setDebounced] = useState("");
   const [filter, setFilter] = useState<Filter>({ kind: "all" });
   const [open, setOpen] = useState<string | null>(() => new URLSearchParams(location.search).get("r"));
+  // Opened from the global search.
+  useItemIntent("recipes", setOpen);
   const [modal, setModal] = useState<null | "new" | "import" | "settings">(null);
   useEffect(() => { const t = setTimeout(() => setDebounced(search.trim()), 250); return () => clearTimeout(t); }, [search]);
   const tag = filter.kind === "tag" ? filter.value : "";

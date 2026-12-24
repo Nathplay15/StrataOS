@@ -311,5 +311,7 @@
   "Wake-up packet sent: the NAS should answer within a minute": "唤醒数据包已发送：NAS 应在一分钟内响应",
   "The NAS may be asleep or off": "NAS 可能处于睡眠或关机状态",
   "Waking it works when this computer is on the same network as the NAS.": "当这台电脑与 NAS 在同一网络时才能唤醒。",
-  "Wake the NAS": "唤醒 NAS"
+  "Wake the NAS": "唤醒 NAS",
+  "Found inside files": "在文件内容中找到",
+  "Show in its folder": "在所在文件夹中显示"
 }

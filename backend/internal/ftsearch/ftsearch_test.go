@@ -257,3 +257,42 @@ func TestScanSavesOnlyChanges(t *testing.T) {
 		t.Fatal("removal not saved")
 	}
 }
+
+func TestContainingAndDocsUnder(t *testing.T) {
+	x := newIndex()
+	for p, text := range map[string]string{
+		"/srv/a/invoice.txt": "Electricity invoice for March",
+		"/srv/a/sub/note.md": "Shopping list: milk, invoices to pay",
+		"/srv/b/other.txt":   "Nothing to see",
+	} {
+		x.add(indexText(p, filepath.Base(p), text, 10, 1))
+	}
+	if got := x.Containing("invoice", TermExact); len(got) != 1 || !got["/srv/a/invoice.txt"] {
+		t.Fatalf("exact: %v", got)
+	}
+	if got := x.Containing("INVOI", TermPrefix); len(got) != 2 {
+		t.Fatalf("prefix: %v", got)
+	}
+	if got := x.Containing("lectri", TermSubstring); len(got) != 1 {
+		t.Fatalf("substring: %v", got)
+	}
+	if got := x.Containing("", TermPrefix); len(got) != 0 {
+		t.Fatalf("empty: %v", got)
+	}
+	x.remove("/srv/a/invoice.txt")
+	if got := x.Containing("invoice", TermPrefix); len(got) != 1 || !got["/srv/a/sub/note.md"] {
+		t.Fatalf("after removal: %v", got)
+	}
+	if got := x.DocsUnder("/srv/a", 10); len(got) != 1 || got[0].Name != "note.md" {
+		t.Fatalf("under: %v", got)
+	}
+	if got := x.DocsUnder("/srv/a/", 10); len(got) != 1 {
+		t.Fatalf("under with slash: %v", got)
+	}
+	if got := x.DocsUnder("/srv", 10); len(got) != 2 {
+		t.Fatalf("under all: %v", got)
+	}
+	if got := x.DocsUnder("/sr", 10); len(got) != 0 {
+		t.Fatalf("prefix of a name is not a folder: %v", got)
+	}
+}

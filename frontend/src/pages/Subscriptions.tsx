@@ -19,6 +19,7 @@ import {
   CATEGORIES, COMMIT_SOON_DAYS, costs, CURRENCIES, defaultRemind, formatPrice, parsePrice, PERIODS, priceInput, safeURL, subState, sumCosts, type Category, type Period,
 } from "../lib/subscriptions";
 import { Badge, Button, Checkbox, Details, Empty, ErrorBox, Field, IconButton, Input, Modal, Notice, PageHeader, Select, Spinner, Stat, Switch, Tabs, useUI } from "../components/ui";
+import { useItemIntent } from "../lib/intent";
 
 interface Sub {
   id: string;
@@ -330,6 +331,8 @@ export default function SubscriptionsPage({ me }: { me: Me }) {
   const [search, setSearch] = useState("");
   const [view, setView] = useState<View>("running");
   const [open, setOpen] = useState<string | "new" | null>(null);
+  // Opened from the global search.
+  useItemIntent("subscriptions", setOpen);
   const [settings, setSettings] = useState(false);
   const admin = me.role === "admin";
 
