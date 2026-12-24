@@ -9,7 +9,8 @@ import { cx } from "../lib/format";
 import { english, tr } from "../lib/i18n";
 import { rank, type Searchable } from "../lib/searchRank";
 import { openAccountDialog, postIntent, revealElement, type AccountDialog } from "../lib/intent";
-import { AppIcon, appForPath, appsFor, hiddenBySimpleMode } from "../desktop/apps";
+import { AppIcon, appById, appForPath, appsFor, hiddenBySimpleMode } from "../desktop/apps";
+import { placeOfCard } from "../pages/system/cp/places";
 import { otherNames } from "../lib/otherNas";
 import { simpleMode, useUILevel } from "../lib/uilevel";
 import { crumb } from "../lib/simpleMenu";
@@ -260,8 +261,13 @@ function SearchPalette({ me, openPage, onClose, desktop }: { me: Me; openPage: (
         run: done(() => { openPage(path); if (anchor) postIntent({ page: "help", anchor }); }),
       });
     });
+    // On the desktop a setting is in a module of the Control Panel (the
+    // link /system/settings#card opens it there); the classic interface
+    // keeps the Settings page.
+    const cpModule = (id: string) => appById("control")?.sections?.find((s) => s.id === placeOfCard(id)?.module)?.label;
+    const settingWhere = (id: string) => (desktop ? (cpModule(id) ? tr("Control Panel → {0}", cpModule(id)!) : tr("Control Panel")) : tr("Control Panel → Settings"));
     const setting = (id: string, label: string, kw: string, icon: ReactNode = <Settings size={18} />) => {
-      if (admin) out.push({ group: "settings", key: id, labels: both(label), keywords: [...kw.split(" "), ...english(kw).split(" ")], sub: where("/system/settings", tr("Control Panel → Settings")), icon, run: done(() => { openPage("/system/settings"); revealElement(id); }) });
+      if (admin) out.push({ group: "settings", key: id, labels: both(label), keywords: [...kw.split(" "), ...english(kw).split(" ")], sub: where("/system/settings", settingWhere(id)), icon, run: done(() => { openPage("/system/settings"); revealElement(id); }) });
     };
     setting("settings-advanced-features", tr("Show advanced features"), tr("simple mode advanced expert interface getting started"));
     setting("settings-email", tr("Alerts by e-mail"), tr("email smtp gmail mail alerts"));

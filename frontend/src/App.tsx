@@ -47,6 +47,15 @@ const Updates = lazy(() => import("./pages/system/Updates"));
 const Logs = lazy(() => import("./pages/system/Logs"));
 const TerminalPage = lazy(() => import("./pages/system/TerminalPage"));
 const SettingsPage = lazy(() => import("./pages/system/Settings"));
+// Control Panel modules made of Settings cards (desktop): their addresses also open in the classic interface.
+const cpModule = (name: "TimeModule" | "IndexingModule" | "NotificationsModule" | "TvModule" | "AppSettingsModule" | "AboutModule") =>
+  lazy(() => import("./pages/system/cp/modules").then((m) => ({ default: m[name] })));
+const CpTime = cpModule("TimeModule");
+const CpIndexing = cpModule("IndexingModule");
+const CpNotifications = cpModule("NotificationsModule");
+const CpTv = cpModule("TvModule");
+const CpAppSettings = cpModule("AppSettingsModule");
+const CpAbout = cpModule("AboutModule");
 const Schedules = lazy(() => import("./pages/system/Schedules"));
 const Routines = lazy(() => import("./pages/system/Routines"));
 const Backups = lazy(() => import("./pages/system/Backups"));
@@ -261,6 +270,12 @@ function Root() {
             <Route path="system/logs" element={A(<Logs />)} />
             <Route path="system/terminal" element={A(<TerminalPage />)} />
             <Route path="system/settings" element={A(<SettingsPage me={me} />)} />
+            <Route path="system/time" element={A(<CpTime me={me} />)} />
+            <Route path="system/indexing" element={A(<CpIndexing me={me} />)} />
+            <Route path="system/notifications" element={A(<CpNotifications me={me} />)} />
+            <Route path="system/tv" element={A(<CpTv me={me} />)} />
+            <Route path="system/app-settings" element={A(<CpAppSettings me={me} />)} />
+            <Route path="system/about" element={A(<CpAbout me={me} />)} />
             <Route path="system/schedules" element={A(<Schedules />)} />
             <Route path="system/routines" element={A(<Routines />)} />
             <Route path="backup" element={A(<Backups />)} />

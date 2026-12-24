@@ -33,7 +33,7 @@ export function AppContent({ app, win, me }: { app: AppDef; win: Win; me: Me }) 
   const current = home ? undefined : sections.find((s) => s.id === win.section) ?? sections.find((s) => shown(ui, s)) ?? sections[0];
   // Simple mode keeps the advanced sections out of the side menu, but the
   // one opened from a link stays (with a banner saying why).
-  const listed = sections.filter((s) => s.id === current?.id || shown(ui, s));
+  const listed = sections.filter((s) => !s.hidden && (s.id === current?.id || shown(ui, s)));
   const items: SideNavItem[] = [
     ...(app.home ? [{ id: HOME_SECTION, label: app.homeLabel ?? tr("Overview"), icon: <LayoutGrid size={16} /> }] : []),
     ...listed.map((s) => ({ id: s.id, label: s.label, icon: s.icon, group: s.group })),
