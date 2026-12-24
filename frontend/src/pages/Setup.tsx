@@ -38,12 +38,12 @@ function Steps({ step, labels }: { step: number; labels: string[] }) {
         {labels.map((l, i) => (
           <li key={l} className="flex flex-1 flex-col items-center gap-1.5" aria-current={i === step ? "step" : undefined}>
             <div className="flex w-full items-center">
-              <span className={cx("h-0.5 flex-1 rounded-full", i === 0 ? "invisible" : i <= step ? "bg-accent" : "bg-line")} />
+              <span className={cx("h-0.5 flex-1 rounded-full", i === 0 ? "invisible" : i <= step ? "bg-accent" : "bg-fg/15")} />
               <span className={cx("flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[12px] font-semibold transition",
                 i < step ? "bg-accent-fill text-white" : i === step ? "bg-accent-fill text-white ring-4 ring-accent/20" : "bg-field text-muted")}>
                 {i < step ? <Check size={14} strokeWidth={3} /> : i + 1}
               </span>
-              <span className={cx("h-0.5 flex-1 rounded-full", i === labels.length - 1 ? "invisible" : i < step ? "bg-accent" : "bg-line")} />
+              <span className={cx("h-0.5 flex-1 rounded-full", i === labels.length - 1 ? "invisible" : i < step ? "bg-accent" : "bg-fg/15")} />
             </div>
             <span className={cx("hidden px-1 text-center text-[11.5px] leading-tight sm:block", i === step ? "font-semibold text-fg" : "text-muted")}>{l}</span>
           </li>

@@ -29,7 +29,7 @@ export function AuthScreen({ children, title, subtitle, wide, top }: { children:
   return (
     <div data-auth-screen className="relative flex min-h-[100dvh] items-center justify-center overflow-x-hidden px-3 py-8 sm:px-4 sm:py-10" style={{ background }}>
       <div className={cx("relative w-full", wide ? "max-w-[680px]" : "max-w-[400px]")}>
-        <div className="rounded-[var(--radius-card)] border border-white/15 bg-panel/90 p-6 text-fg backdrop-blur-xl sm:p-8" style={{ boxShadow: "var(--shadow-raised)" }}>
+        <div className="rounded-[var(--radius-card)] border border-white/15 bg-panel/[0.97] p-6 text-fg backdrop-blur-xl sm:p-8" style={{ boxShadow: "var(--shadow-raised)" }}>
           {top}
           {title && (
             <div className="mb-6 flex flex-col items-center text-center">
@@ -181,7 +181,7 @@ export function Login({ hostname, onLogin }: { hostname: string; onLogin: (m: Me
         {!methods && <Checkbox checked={remember} onChange={setRemember} label={<span className="text-[13px] text-muted">{tr("Stay signed in for 30 days")}</span>} />}
         {methods && <button type="button" className="text-muted text-[12.5px] hover:text-fg" onClick={back}>{tr("← Back")}</button>}
         {others && (
-          <div className="flex items-center gap-3 pt-1 text-[12px] text-muted" aria-hidden><span className="h-px flex-1 bg-line" />{tr("or")}<span className="h-px flex-1 bg-line" /></div>
+          <div className="flex items-center gap-3 pt-1 text-[12px] text-muted" aria-hidden><span className="h-px flex-1 bg-fg/15" />{tr("or")}<span className="h-px flex-1 bg-fg/15" /></div>
         )}
         {!needCode && providers.map((p) => (
           <Button key={p.id} type="button" className="w-full" icon={<LogIn size={15} />} onClick={() => { window.location.href = `/api/login/oidc/${encodeURIComponent(p.id)}${location.pathname.startsWith("/sso/") ? "?next=" + encodeURIComponent(location.pathname) : ""}`; }}>{tr("Sign in with {0}", p.name)}</Button>
