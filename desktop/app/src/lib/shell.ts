@@ -13,7 +13,8 @@ import { notify, useApp } from "./state";
 import { usePlayer } from "./player";
 import { backupLine, useBackup } from "../pages/Computer";
 import { t, tk } from "./i18n";
-import type { Account, AgentState } from "./types";
+import type { Account, AgentState, BadgeSummary } from "./types";
+import { ago, bytes } from "@nas/lib/format";
 import type { PageId } from "../pages";
 import type { ShareLink } from "@nas/lib/types";
 import { inDays, expiresISO } from "@nas/components/ShareLinkModal";
@@ -48,6 +49,38 @@ export function badgeCount(st: AgentState | undefined): number {
   return (st?.accounts ?? []).filter((a) => a.paired && a.badge?.enabled).reduce((n, a) => n + (a.badge?.count ?? 0), 0);
 }
 
+/** The NAS in one line for the tray (NAS 0.21): "2.1 TB free · RAID OK ·
+ *  NAS backed up 3 h ago". RAID and backup only for administrators (the
+ *  NAS sends them to them only); "" without a summary. */
+export function nasLine(s: BadgeSummary | undefined): string {
+  if (!s) return "";
+  const parts: string[] = [];
+  if (s.total > 0) parts.push(t("{0} free", bytes(s.free)));
+  const raid: Record<string, string> = { ok: t("RAID OK"), rebuilding: t("RAID rebuilding"), degraded: t("RAID degraded"), failed: t("RAID failed") };
+  if (s.raid && raid[s.raid]) parts.push(raid[s.raid]);
+  if (s.raid) parts.push(s.lastBackup ? t("NAS backed up {0}", ago(s.lastBackup)) : t("No NAS backup yet"));
+  return parts.join(" · ");
+}
+
+/** The lines of the tray for every paired NAS (its name first when there
+ *  are several). */
+export function nasLines(st: AgentState | undefined): string {
+  const accs = (st?.accounts ?? []).filter((a) => a.paired && a.badge?.summary);
+  return accs
+    .map((a) => {
+      const line = nasLine(a.badge?.summary);
+      return line && accs.length > 1 ? `${a.config.nasName || a.config.server || "NAS"}: ${line}` : line;
+    })
+    .filter(Boolean)
+    .join("\n");
+}
+
+/** "2 things to look at", the words of the NAS status ("" at zero). */
+export function attentionText(count: number): string {
+  if (!count) return "";
+  return count === 1 ? t("{0} thing to look at", 1) : t("{0} things to look at", count);
+}
+
 /** The global shortcut of the assistant window ("" = none, the default). */
 export const assistantShortcut = () => pref("assistant-shortcut") ?? "";
 export async function setAssistantShortcut(accel: string) {
@@ -77,6 +110,7 @@ export function useShellBridge(b: Bridge) {
   const accs = (state?.accounts ?? []).filter((a) => a.paired);
   const paused = allPaused(accs);
   const count = badgeCount(state);
+  const nasText = nasLines(state);
   const bline = backupLine(backup);
   const bpaused = !!backup?.config.paused;
   const song = player.current ? [player.current.title, player.current.artist].filter(Boolean).join(" · ") : "";
@@ -86,12 +120,12 @@ export function useShellBridge(b: Bridge) {
         state: sum.state, status: sum.text, paused, paired: accs.length > 0,
         pause: tk("action.pauseall"), resume: tk("action.resumeall"), sync: tk("action.syncnow"),
         web: tk("action.openweb"), open: t("Open StrataOS"), quit: t("Quit"),
-        count, attention: count ? (count === 1 ? t("1 problem on the NAS") : t("{0} problems on the NAS", count)) : "",
+        count, attention: attentionText(count), nas: nasText,
         backup: bline, backupNow: bline ? t("Back up now") : "", backupToggle: bline ? (bpaused ? t("Resume the backup") : t("Pause the backup")) : "",
         music: song, musicToggle: player.playing ? t("Pause") : t("Play"), musicNext: t("Next"),
       },
     }).catch(() => {});
-  }, [sum.state, sum.text, paused, accs.length, count, bline, bpaused, song, player.playing]);
+  }, [sum.state, sum.text, paused, accs.length, count, nasText, bline, bpaused, song, player.playing]);
 
   useEffect(() => {
     const un = [
@@ -103,7 +137,8 @@ export function useShellBridge(b: Bridge) {
             // The page of the first problem, on its NAS.
             const a = paired.find((x) => (x.badge?.count ?? 0) > 0);
             if (a) setAcc(a.id);
-            br.go(a?.badge?.problems?.[0]?.kind === "backup" ? "backups" : "storage");
+            const kind = a?.badge?.problems?.[0]?.kind;
+            br.go(kind === "backup" ? "backups" : kind === "update" ? "updates" : "storage");
           }
           if (e.payload === "backup-now") await agent.post("/v1/backup/run", {});
           if (e.payload === "backup-toggle") await agent.post("/v1/backup/pause", { on: !bk?.config.paused });

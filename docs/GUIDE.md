@@ -1111,6 +1111,14 @@ With two or more NAS on the same network, one of them (the primary) serves the s
 
 On the page of your devices (account menu), **Notifications on this browser** turns on web push for that browser (allow it when the browser asks; on iPhone, only once the web app is added to the Home Screen). The NAS then shows its alerts (disks, backups, cameras with their picture, assistant reports) on the lock screen, like the Android app. Each browser is registered separately; remove it from the same place.
 
+### The number on the app icon
+
+When something on the NAS needs attention, the icon of each StrataOS app says so, with the same number as the Overview ("2 things to look at"); alerts you chose not to be reminded of are not counted, and nothing shows when everything is fine. Only administrators get the number (members cannot act on these problems).
+
+- **Web app** (installed from Chrome or Edge, or added to the Home Screen of an iPhone with notifications allowed): the number on its icon. Turn it off on the page of your devices → **Number of problems on the app icon**.
+- **Desktop app**: a red dot on the tray icon and the number on the app icon (the dock on macOS, a dot on the taskbar on Windows, supported launchers on Linux). The tooltip and the menu of the tray icon also give the **free space**, the **state of the RAID** and the **last backup of the NAS**. Turn it off in the app's Settings → **Show the problems of the NAS on the icon**.
+- **Android app**: a dot on the app icon (or the number, depending on the launcher), with a quiet **NAS status** notification: long-press the icon to read it — the things to look at, the free space, the state of the RAID and the last backup. Touch it to open the app. It is refreshed every 15 minutes, with each notification of the NAS and when you open the app. To hide it, turn off the "NAS status (app icon)" notifications of the app in the phone settings.
+
 ## 20. Updates and rolling back
 
 Updates → "Update StrataOS". Before each update, a **restore point** is created; if something goes wrong, "Restore" brings the system and its programs back to that state (with a restart), without touching your data or your StrataOS settings.

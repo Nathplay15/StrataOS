@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- App icon badge (0.21): the "NAS status" notification behind the launcher's dot -->
+    <string name="channel_status">NAS 状态（应用图标）</string>
+    <string name="channel_status_desc">当 NAS 上有需要注意的事项时，在应用图标上显示圆点或数字，并附带可用空间、RAID 状态和最近一次备份。</string>
+    <plurals name="badge_things">
+        <item quantity="other">%d 项需要查看</item>
+    </plurals>
+    <string name="badge_free">可用 %1$s</string>
+    <string name="badge_raid_ok">RAID 正常</string>
+    <string name="badge_raid_rebuilding">RAID 正在重建</string>
+    <string name="badge_raid_degraded">RAID 已降级</string>
+    <string name="badge_raid_failed">RAID 故障</string>
+    <string name="badge_last_backup">最近一次备份：%1$s</string>
+    <string name="badge_no_backup">尚未备份</string>
+</resources>

@@ -6,7 +6,10 @@ package agent
 // was not there before becomes one notification (event "problem"), not one
 // per poll. What was already notified is kept in the account's folder
 // (badge-seen.json), so a restart does not repeat it; a problem that went
-// away for more than badgeForget and comes back is notified again.
+// away for more than badgeForget and comes back is notified again. Since
+// NAS 0.21 the number is the one of the NAS status ("2 things to look at")
+// and the answer carries a summary (free space, RAID state, last backup)
+// that the window writes in the tooltip and the menu of the tray.
 
 import (
 	"context"
@@ -23,20 +26,36 @@ import (
 	"strataos-sync/internal/api"
 )
 
-// BadgeProblem is one thing the NAS counts (kind: storage, backup).
+// BadgeProblem is one thing the NAS counts (kind: storage, backup, update).
 type BadgeProblem struct {
 	Kind    string `json:"kind"`
 	Message string `json:"message"`
 }
 
+// BadgeSummary is the NAS in a few values, for the tooltip of the tray
+// (NAS 0.21; nil from older NAS): free space of the data volumes, the
+// RAID state (ok, rebuilding, degraded, failed, none; "" for members) and
+// the last successful backup of the NAS.
+type BadgeSummary struct {
+	Free       int64      `json:"free"`
+	Total      int64      `json:"total"`
+	Raid       string     `json:"raid,omitempty"`
+	LastBackup *time.Time `json:"lastBackup,omitempty"`
+	Backups    int        `json:"backups"`
+}
+
 // BadgeState is what the window shows for an account.
 type BadgeState struct {
 	// Supported: the NAS answers the badge to this device (0.16.1 and later).
-	Supported bool           `json:"supported"`
-	Enabled   bool           `json:"enabled"` // the user's own setting on the NAS
-	Count     int            `json:"count"`
-	Problems  []BadgeProblem `json:"problems"`
-	Checked   time.Time      `json:"checked,omitzero"`
+	Supported bool `json:"supported"`
+	Enabled   bool `json:"enabled"` // the user's own setting on the NAS
+	// Count: the number of things to look at, the one of the NAS status
+	// ("2 things to look at", NAS 0.21); Level: ok, warning, error.
+	Count    int            `json:"count"`
+	Level    string         `json:"level,omitempty"`
+	Problems []BadgeProblem `json:"problems"`
+	Summary  *BadgeSummary  `json:"summary,omitempty"`
+	Checked  time.Time      `json:"checked,omitzero"`
 }
 
 const (
@@ -60,8 +79,11 @@ func badgeKey(p BadgeProblem) string {
 
 // badgePage is the page of the window that deals with a problem.
 func badgePage(p BadgeProblem) string {
-	if p.Kind == "backup" {
+	switch p.Kind {
+	case "backup":
 		return "backups"
+	case "update":
+		return "updates"
 	}
 	return "storage"
 }
@@ -137,7 +159,23 @@ func (b *badges) set(id string, s BadgeState) (changed bool) {
 	}
 	old, ok := b.state[id]
 	b.state[id] = s
-	return !ok || old.Count != s.Count || old.Supported != s.Supported || old.Enabled != s.Enabled
+	return !ok || old.Count != s.Count || old.Supported != s.Supported || old.Enabled != s.Enabled || old.Level != s.Level || !sameSummary(old.Summary, s.Summary)
+}
+
+// sameSummary: the line of the tray would not change.
+func sameSummary(a, b *BadgeSummary) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	if (a.LastBackup == nil) != (b.LastBackup == nil) || (a.LastBackup != nil && !a.LastBackup.Equal(*b.LastBackup)) {
+		return false
+	}
+	// The free space moves all the time: a change of more than 1 % of the total.
+	diff := a.Free - b.Free
+	if diff < 0 {
+		diff = -diff
+	}
+	return a.Raid == b.Raid && a.Backups == b.Backups && a.Total == b.Total && diff*100 <= a.Total
 }
 
 // fetchBadge reads the badge of the NAS. errBadgeUnsupported: the NAS
@@ -146,7 +184,9 @@ func fetchBadge(ctx context.Context, c *api.Client) (BadgeState, error) {
 	var r struct {
 		Enabled  bool           `json:"enabled"`
 		Count    int            `json:"count"`
+		Level    string         `json:"level"`
 		Problems []BadgeProblem `json:"problems"`
+		Summary  *BadgeSummary  `json:"summary"`
 	}
 	if err := c.Call(ctx, "GET", "/api/me/badge", nil, nil, &r); err != nil {
 		if s := api.StatusOf(err); s == http.StatusForbidden || s == http.StatusNotFound || s == http.StatusMethodNotAllowed {
@@ -157,7 +197,7 @@ func fetchBadge(ctx context.Context, c *api.Client) (BadgeState, error) {
 	if r.Problems == nil {
 		r.Problems = []BadgeProblem{}
 	}
-	return BadgeState{Supported: true, Enabled: r.Enabled, Count: r.Count, Problems: r.Problems, Checked: time.Now()}, nil
+	return BadgeState{Supported: true, Enabled: r.Enabled, Count: r.Count, Level: r.Level, Problems: r.Problems, Summary: r.Summary, Checked: time.Now()}, nil
 }
 
 var errBadgeUnsupported = errors.New("the NAS does not give its badge to this device")

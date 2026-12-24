@@ -20,7 +20,7 @@ check "badge state" "$(c GET /api/me/badge | py 'print(type(d["count"]).__name__
 BASE=$(c GET /api/me/badge | py 'print(d["count"])')
 BID=$(c POST /api/backups -d '{"name":"e2e badge","kind":"rsync","sources":["/srv/strata/main/Photos"],"destType":"ssh","host":"127.0.0.1","port":1,"user":"nobody","destPath":"/tmp/e2e-badge","cron":"","enabled":true}' | py 'print(d.get("id",""))')
 check "failing backup run" "$(job "$(c POST "/api/backups/$BID/run")")" "failed"
-check "a failed backup counts" "$(c GET /api/me/badge | py "print(d['count'] == $BASE + 1, any(p['message'].startswith('e2e badge') for p in d['problems']))")" "True True"
+check "a failed backup counts" "$(c GET /api/me/badge | py "print(d['count'] == $BASE + 1, any('e2e badge' in p['message'] for p in d['problems']))")" "True True"
 check "badge turned off" "$(c PUT /api/me/badge -d '{"enabled":false}' >/dev/null; c GET /api/me/badge | py 'print(d["enabled"], d["count"])')" "False 0"
 c PUT /api/me/badge -d '{"enabled":true}' >/dev/null
 check "members get no number" "$(u GET /api/me/badge | py 'print(d["count"], d["problems"])')" "0 []"

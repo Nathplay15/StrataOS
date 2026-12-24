@@ -5834,6 +5834,7 @@
  "La vérification des signatures de Flathub n'a pas pu être mise en place ({0})": "Non è stato possibile configurare la verifica delle firme di Flathub ({0})",
  "Ajout de Flathub (clé de signature {0})": "Aggiunta di Flathub (chiave di firma {0})",
  "La liste des applications de Flathub n'a pas encore été téléchargée : {0}": "L'elenco delle app di Flathub non è ancora stato scaricato: {0}",
+ "Presque plus de place, ou un volume est indisponible": "Quasi niente spazio libero, oppure un volume non è disponibile",
  "Cette clé ressemble à une clé d'Anthropic Claude, pas de {0} : choisissez Anthropic Claude dans la liste, ou collez une clé de {1}.": "Sembra una chiave di Anthropic Claude, non di {0}: scegli Anthropic Claude nell'elenco oppure incolla una chiave di {1}.",
  "{0} a refusé la clé : vérifiez qu'elle a été copiée en entier et qu'elle n'a pas été supprimée ou n'a pas expiré. Sinon, créez une nouvelle clé sur sa page.": "{0} ha rifiutato la chiave: controlla che sia stata copiata per intero e che non sia stata eliminata o scaduta. Altrimenti crea una nuova chiave sulla sua pagina.",
  "La clé est bonne, mais le compte {0} n'a plus de crédit ou a atteint sa limite de dépenses : ajoutez du crédit sur le site du fournisseur, puis testez à nouveau.": "La chiave è corretta, ma l'account {0} non ha più credito o ha raggiunto il limite di spesa: aggiungi credito sul sito del fornitore, poi riprova.",

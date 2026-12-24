@@ -21,6 +21,8 @@ object Notifier {
     const val SYNC = "sync"
     const val UPDATES = "updates"
     const val CHAT = "chat"
+    /** The app icon badge: things to look at on the NAS (AppBadge). */
+    const val STATUS = "nas_status"
     const val BACKUP_ID = 1
     const val SIGNED_OUT_ID = 2
 
@@ -34,6 +36,10 @@ object Notifier {
             NotificationChannel(SYNC, ctx.getString(R.string.sync_title), NotificationManager.IMPORTANCE_LOW),
             NotificationChannel(UPDATES, ctx.getString(R.string.channel_updates), NotificationManager.IMPORTANCE_DEFAULT),
             NotificationChannel(CHAT, ctx.getString(R.string.channel_chat), NotificationManager.IMPORTANCE_HIGH),
+            NotificationChannel(STATUS, ctx.getString(R.string.channel_status), NotificationManager.IMPORTANCE_LOW).apply {
+                description = ctx.getString(R.string.channel_status_desc)
+                setShowBadge(true)
+            },
         ))
     }
 

@@ -5,34 +5,62 @@ import (
 	"testing"
 	"time"
 
-	"strataos/internal/protect"
+	"strataos/internal/storage"
 )
 
-// The badge counts disk, storage and backup problems; not CPU or memory
-// peaks, operations in progress, notes, healthy or disabled copies.
-func TestBadgeProblems(t *testing.T) {
-	alerts := []alert{
-		{Level: "error", Message: "RAID array data (md0) is degraded"},
-		{Level: "warning", Message: "Volume data is 95% full", Key: "volume-full:data"},
-		{Level: "warning", Message: "CPU usage is high", Key: "resource:cpu"},
-		{Level: "warning", Message: "RAID array data is rebuilding (10%)", Key: "progress:md0"},
-		{Level: "info", Message: "a note"},
+// The badge counts what the status counts ("2 things to look at"): not the
+// alerts the administrators chose not to be reminded of; backup and update
+// items keep their kind; the summary carries space and last backup.
+func TestBadgeOf(t *testing.T) {
+	last := time.Date(2026, 12, 20, 3, 0, 0, 0, time.UTC)
+	h := homeStatus{Level: "warning", Items: []statusItem{
+		{Level: "error", Key: "RAID array data (md0) is degraded", Area: "storage"},
+		{Level: "warning", Key: "The backup “{0}” failed", Args: []string{"Weekly"}, Area: "backup"},
+		{Level: "warning", Key: "Updates are ready to install", Area: "update"},
+		{Level: "warning", Key: "Volume data is 95% full", Area: "storage", Known: true},
+	}}
+	h.Space.Free, h.Space.Total = 100, 1000
+	h.Protection = &statusProtection{LastSuccess: &last, Tasks: 2}
+	b := badgeOf(h)
+	if b.Count != 3 || len(b.Problems) != 3 {
+		t.Fatalf("count %d: %+v", b.Count, b.Problems)
 	}
-	copies := []protect.Copy{
-		{Name: "USB", Healthy: true},
-		{Name: "Old", Why: "disabled"},
-		{Name: "Cloud", Why: "last run failed"},
-		{Name: "Weekly", Why: "no recent success", LastOK: time.Now().Add(-30 * 24 * time.Hour)},
+	if b.Problems[0].Kind != "storage" || b.Problems[1].Kind != "backup" || b.Problems[1].Message != "The backup “Weekly” failed" || b.Problems[2].Kind != "update" {
+		t.Fatalf("%+v", b.Problems)
 	}
-	got := badgeProblems(alerts, copies)
-	if len(got) != 4 {
-		t.Fatalf("count %d: %+v", len(got), got)
+	if b.Summary.Free != 100 || b.Summary.Total != 1000 || b.Summary.LastBackup == nil || !b.Summary.LastBackup.Equal(last) || b.Summary.Backups != 2 {
+		t.Fatalf("%+v", b.Summary)
 	}
-	if got[0].Kind != "storage" || got[2].Kind != "backup" || got[2].Message != "Cloud: last run failed" {
-		t.Fatalf("%+v", got)
+	// All fine: no number.
+	if b := badgeOf(homeStatus{Level: "ok", Items: []statusItem{}}); b.Count != 0 || b.Problems == nil || b.Summary.LastBackup != nil {
+		t.Fatalf("%+v", b)
 	}
-	if n := len(badgeProblems(nil, nil)); n != 0 {
-		t.Fatal("all fine: no badge")
+	// Red with only known alerts: still one thing to look at, as the Overview says.
+	if b := badgeOf(homeStatus{Level: "error", Items: []statusItem{{Level: "error", Key: "x", Known: true}}}); b.Count != 1 || b.Problems[0].Kind != "storage" {
+		t.Fatalf("%+v", b)
+	}
+}
+
+// The RAID state is the worst of the arrays, pools and Btrfs volumes.
+func TestRaidState(t *testing.T) {
+	for _, c := range []struct {
+		raids []storage.RaidArray
+		pools []storage.ZPool
+		vols  []volumeSummary
+		want  string
+	}{
+		{nil, nil, []volumeSummary{{Kind: "ext4", Health: "healthy"}}, "none"},
+		{[]storage.RaidArray{{Health: "healthy"}}, nil, nil, "ok"},
+		{[]storage.RaidArray{{Health: "healthy"}, {Health: "rebuilding"}}, nil, nil, "rebuilding"},
+		{[]storage.RaidArray{{Health: "rebuilding"}}, []storage.ZPool{{Health: "DEGRADED"}}, nil, "degraded"},
+		{[]storage.RaidArray{{Health: "inactive"}}, []storage.ZPool{{Health: "ONLINE"}}, nil, "failed"},
+		{nil, []storage.ZPool{{Health: "ONLINE"}}, nil, "ok"},
+		{nil, []storage.ZPool{{Health: "FAULTED"}}, nil, "failed"},
+		{nil, nil, []volumeSummary{{Kind: "btrfs", Health: "degraded"}}, "degraded"},
+	} {
+		if got := raidState(c.raids, c.pools, c.vols); got != c.want {
+			t.Errorf("%+v %+v %+v: %s, want %s", c.raids, c.pools, c.vols, got, c.want)
+		}
 	}
 }
 

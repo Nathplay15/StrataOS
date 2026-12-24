@@ -40,9 +40,11 @@ object EventSync {
     }
 }
 
-/** Fallback without a UnifiedPush distributor: checks the NAS every 15 minutes. */
+/** Fallback without a UnifiedPush distributor: checks the NAS every 15 minutes (and the app icon badge). */
 class EventsWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        // The app icon badge first: a refused events feed (a member) must not stop it.
+        runCatching { AppBadge.refresh(applicationContext) }
         try {
             EventSync.poll(applicationContext)
             ChatNotify.poll(applicationContext)

@@ -5834,6 +5834,7 @@
  "La vérification des signatures de Flathub n'a pas pu être mise en place ({0})": "无法设置 Flathub 的签名验证（{0}）",
  "Ajout de Flathub (clé de signature {0})": "正在添加 Flathub（签名密钥 {0}）",
  "La liste des applications de Flathub n'a pas encore été téléchargée : {0}": "Flathub 的应用列表尚未下载：{0}",
+ "Presque plus de place, ou un volume est indisponible": "空间几乎用完，或某个卷不可用",
  "Cette clé ressemble à une clé d'Anthropic Claude, pas de {0} : choisissez Anthropic Claude dans la liste, ou collez une clé de {1}.": "这看起来是 Anthropic Claude 的密钥，而不是 {0} 的：请在列表中选择 Anthropic Claude，或粘贴 {1} 的密钥。",
  "{0} a refusé la clé : vérifiez qu'elle a été copiée en entier et qu'elle n'a pas été supprimée ou n'a pas expiré. Sinon, créez une nouvelle clé sur sa page.": "{0} 拒绝了该密钥：请检查密钥是否完整复制，且未被删除或过期。否则请在其页面上创建新密钥。",
  "La clé est bonne, mais le compte {0} n'a plus de crédit ou a atteint sa limite de dépenses : ajoutez du crédit sur le site du fournisseur, puis testez à nouveau.": "密钥正确，但 {0} 账户已没有余额或达到了支出上限：请在服务商网站上充值，然后重新测试。",

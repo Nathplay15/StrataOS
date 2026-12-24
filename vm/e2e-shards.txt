@@ -166,6 +166,7 @@
 99x-0210-detection.sh           150  # estimate (not run yet): detection model, face models (~37 MB), sample photos
 99x-0210-cloud-import.sh         30  # estimate (not run yet): two small Takeout imports, Dropbox sign-in refusals
 99x-0210-ai-signin.sh            10  # estimate (not run yet); reaches api.deepseek.com when the VM can
+99x-0210-badge.sh                 3  # estimate (not run yet): reads the badge and the Overview
 z1-restore-points.sh            119
 z2-reboot.sh                     40  with:019-encrypted-shares.sh  # encrypted share Coffre of 019
 z3-missing-disks.sh             189

@@ -5834,6 +5834,7 @@
  "La vérification des signatures de Flathub n'a pas pu être mise en place ({0})": "De handtekeningcontrole van Flathub kon niet worden ingesteld ({0})",
  "Ajout de Flathub (clé de signature {0})": "Flathub wordt toegevoegd (ondertekeningssleutel {0})",
  "La liste des applications de Flathub n'a pas encore été téléchargée : {0}": "De lijst met apps van Flathub is nog niet gedownload: {0}",
+ "Presque plus de place, ou un volume est indisponible": "Bijna geen ruimte meer, of een volume is niet beschikbaar",
  "Cette clé ressemble à une clé d'Anthropic Claude, pas de {0} : choisissez Anthropic Claude dans la liste, ou collez une clé de {1}.": "Dit lijkt een sleutel van Anthropic Claude, niet van {0}: kies Anthropic Claude in de lijst of plak een sleutel van {1}.",
  "{0} a refusé la clé : vérifiez qu'elle a été copiée en entier et qu'elle n'a pas été supprimée ou n'a pas expiré. Sinon, créez une nouvelle clé sur sa page.": "{0} heeft de sleutel geweigerd: controleer of hij volledig is gekopieerd en niet is verwijderd of verlopen. Maak anders een nieuwe sleutel aan op de pagina van de aanbieder.",
  "La clé est bonne, mais le compte {0} n'a plus de crédit ou a atteint sa limite de dépenses : ajoutez du crédit sur le site du fournisseur, puis testez à nouveau.": "De sleutel klopt, maar het account bij {0} heeft geen tegoed meer of heeft zijn bestedingslimiet bereikt: voeg tegoed toe op de site van de aanbieder en test opnieuw.",

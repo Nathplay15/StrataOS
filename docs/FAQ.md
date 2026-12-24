@@ -296,6 +296,10 @@ The new StrataOS desktop app replaces it and keeps the same settings folder, so 
 
 No. The app is an APK from the Releases page and updates itself from the signed GitHub releases; instant notifications use UnifiedPush (for example the ntfy app), otherwise the app checks the NAS every 15 minutes.
 
+### What does the number on the app icon mean?
+
+How many things on the NAS need a look: the same number as "2 things to look at" on the Overview. The desktop app's tray tooltip and the Android app's notification (long-press the icon) add the free space, the state of the RAID and the last backup. See [the number on the app icon](GUIDE.md#the-number-on-the-app-icon).
+
 ### How do I open a shared folder on my computer?
 
 Shared folders → **Open on my computer** (also in Files and on the home page): it shows the address of the folder (`\\nas\Photos` on Windows, `smb://nas/Photos` on a Mac or Linux), a copy button and the steps for your system. If the name of the NAS does not work, use the IP address listed under *If it does not work*.

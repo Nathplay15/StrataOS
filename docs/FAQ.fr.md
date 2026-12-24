@@ -296,6 +296,10 @@ La nouvelle application StrataOS pour ordinateur la remplace et garde le même d
 
 Non. L'application est un APK de la page des versions et se met à jour toute seule depuis les versions signées publiées sur GitHub ; les notifications instantanées passent par UnifiedPush (par exemple l'application ntfy), sinon l'application interroge le NAS toutes les 15 minutes.
 
+### Que veut dire le nombre sur l'icône de l'app ?
+
+Combien de choses sont à regarder sur le NAS : le même nombre que « 2 choses à regarder » dans la Vue d'ensemble. L'info-bulle de l'icône de l'application de bureau et la notification de l'application Android (appui long sur l'icône) ajoutent l'espace libre, l'état du RAID et la dernière sauvegarde. Voir [le nombre sur l'icône de l'app](GUIDE.fr.md#le-nombre-sur-licône-de-lapp).
+
 ### Comment ouvrir un dossier partagé sur mon ordinateur ?
 
 Dossiers partagés → **Ouvrir sur mon ordinateur** (aussi dans Fichiers et sur la page d'accueil) : l'adresse du dossier s'affiche (`\\nas\Photos` sous Windows, `smb://nas/Photos` sur Mac ou Linux), avec un bouton Copier et les étapes pour votre système. Si le nom du NAS ne marche pas, utilisez l'adresse IP indiquée sous *Si cela ne fonctionne pas*.

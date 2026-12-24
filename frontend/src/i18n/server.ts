@@ -6273,4 +6273,5 @@ export const serverTexts: [string, string][] = [
   ["{0} n'est pas disponible pour le moment : réessayez dans quelques minutes.", "{0} is not available right now: try again in a few minutes."],
   ["La clé contient des espaces : copiez-la de nouveau depuis la page du fournisseur, d'un seul tenant.", "The key contains spaces: copy it again from the provider's page, in one piece."],
   ["La clé est trop courte : copiez-la de nouveau depuis la page du fournisseur, d'un seul tenant.", "The key is too short: copy it again from the provider's page, in one piece."],
+  ["Presque plus de place, ou un volume est indisponible", "Almost no space left, or a volume is unavailable"],
 ];

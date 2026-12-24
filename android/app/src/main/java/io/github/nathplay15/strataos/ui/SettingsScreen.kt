@@ -142,6 +142,7 @@ suspend fun signOut(ctx: android.content.Context) {
     BackupScheduler.cancelAll(ctx)
     withContext(Dispatchers.IO) { io.github.nathplay15.strataos.sync.SyncScheduler.forgetAll(ctx) }
     EventsWorker.cancel(ctx)
+    io.github.nathplay15.strataos.notify.AppBadge.clear(ctx)
     Graph.backupDb.reset()
     io.github.nathplay15.strataos.ui.player.Playback.release()
     io.github.nathplay15.strataos.data.OfflineSyncWorker.cancel(ctx)
