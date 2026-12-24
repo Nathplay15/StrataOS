@@ -11,7 +11,7 @@ export type Style = "desktop" | "classic";
 function DesktopPicture() {
   return (
     <div className="relative h-28 overflow-hidden rounded-t-[14px] p-2" style={{ background: "linear-gradient(140deg, #3b4cca, #7c3aed 55%, #db2777)" }} aria-hidden>
-      <div className="absolute inset-x-0 top-0 h-3 bg-black/35" />
+      <div className="absolute inset-x-0 top-0 h-3 bg-white/60" />
       <div className="absolute left-2 top-5 grid gap-1.5">
         {["#f59e0b", "#14b8a6", "#ec4899"].map((c) => <span key={c} className="block h-3.5 w-3.5 rounded" style={{ background: c }} />)}
       </div>

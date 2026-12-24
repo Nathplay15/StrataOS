@@ -39,13 +39,14 @@ async function prepareImage(file: File): Promise<Blob> {
   throw new Error(tr("The image is too large"));
 }
 
-// Small pictures of the two styles, drawn with their own colours.
-const STYLE_PREVIEW: Record<UIStyle, { bg: string; panel: string; edge: string; bar: string; blur: boolean }> = {
+// Small pictures of the styles, drawn with their own colours.
+const STYLE_PREVIEW: Record<UIStyle, { bg: string; panel: string; edge: string; bar: string; blur: boolean; pill: string }> = {
+  nas: { bg: "#f3f5f9", panel: "#ffffff", edge: "#e6e9ef", bar: "#ffffff", blur: false, pill: "#3d5af1" },
   glass: {
     bg: "radial-gradient(70% 60% at 0% 0%, #8ea4ff, transparent 70%), radial-gradient(60% 60% at 100% 100%, #c39bff, transparent 70%), linear-gradient(160deg, #e6ecff, #f1e9ff)",
-    panel: "rgba(255,255,255,0.6)", edge: "rgba(255,255,255,0.85)", bar: "rgba(255,255,255,0.7)", blur: true,
+    panel: "rgba(255,255,255,0.6)", edge: "rgba(255,255,255,0.85)", bar: "rgba(255,255,255,0.7)", blur: true, pill: "#4f6bff",
   },
-  modern: { bg: "#f2f4f8", panel: "#ffffff", edge: "#e3e7ef", bar: "#ffffff", blur: false },
+  modern: { bg: "#f2f4f8", panel: "#ffffff", edge: "#e3e7ef", bar: "#ffffff", blur: false, pill: "#1f6bff" },
 };
 
 /** Desktop or simple: the style chosen at setup, for the account. */
@@ -63,6 +64,7 @@ function ChangeStyle() {
 function StylePicker() {
   const { style, solid } = useUIStyle();
   const opts: { id: UIStyle; label: string; text: string }[] = [
+    { id: "nas", label: tr("Standard"), text: tr("Light surfaces, filled fields and soft shadows") },
     { id: "glass", label: tr("Glass"), text: tr("Translucent panels over a soft gradient") },
     { id: "modern", label: tr("Modern"), text: tr("Opaque surfaces and a vivid blue") },
   ];
@@ -70,7 +72,7 @@ function StylePicker() {
     <section>
       <h3 className="mb-1 font-medium">{tr("Look of the pages")}</h3>
       <p className="mb-3 text-muted text-[12.5px]">{tr("The look of the phone layout, kept by this browser. The desktop mode keeps its own look.")}</p>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {opts.map((o) => {
           const v = STYLE_PREVIEW[o.id];
           const on = style === o.id;
@@ -79,7 +81,7 @@ function StylePicker() {
               <div className="relative h-24 p-2.5" style={{ background: v.bg }} aria-hidden>
                 <div className="h-9 rounded-xl border" style={{ background: v.panel, borderColor: v.edge, backdropFilter: v.blur ? "blur(8px)" : undefined }} />
                 <div className="absolute inset-x-5 bottom-2 h-6 rounded-full border" style={{ background: v.bar, borderColor: v.edge }}>
-                  <span className="absolute left-1 top-1 h-4 w-8 rounded-full" style={{ background: o.id === "modern" ? "#1f6bff" : "#4f6bff", opacity: 0.85 }} />
+                  <span className="absolute left-1 top-1 h-4 w-8 rounded-full" style={{ background: v.pill, opacity: 0.85 }} />
                 </div>
               </div>
               <div className="flex items-start gap-2 px-3 py-2">

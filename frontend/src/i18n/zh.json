@@ -11053,5 +11053,8 @@
  "Write the message to send back.": "请填写要回复的内容。",
  "You have no mailbox on this NAS. An administrator can give you one in App Center → Mail server.": "您在此 NAS 上没有邮箱。管理员可以在 应用中心 → 邮件服务器 中为您开通。",
  "out of office vacation auto reply away email": "外出 休假 自动回复 不在 邮件",
- "{0} ({1}) is deleted for good. The mail in use is not touched.": "{0}（{1}）将被永久删除。正在使用的邮件不受影响。"
+ "{0} ({1}) is deleted for good. The mail in use is not touched.": "{0}（{1}）将被永久删除。正在使用的邮件不受影响。",
+ "Standard": "标准",
+ "Light surfaces, filled fields and soft shadows": "明亮的界面、填充式输入框和柔和的阴影",
+ "For your safety, type the password of your account again.": "为了安全，请再次输入您账户的密码。"
 }

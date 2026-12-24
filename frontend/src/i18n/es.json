@@ -11053,5 +11053,8 @@
  "Write the message to send back.": "Escriba el mensaje que se devolverá.",
  "You have no mailbox on this NAS. An administrator can give you one in App Center → Mail server.": "No tiene buzón en este NAS. Un administrador puede darle uno en Centro de aplicaciones → Servidor de correo.",
  "out of office vacation auto reply away email": "ausencia vacaciones respuesta automática fuera correo",
- "{0} ({1}) is deleted for good. The mail in use is not touched.": "{0} ({1}) se elimina definitivamente. El correo en uso no se toca."
+ "{0} ({1}) is deleted for good. The mail in use is not touched.": "{0} ({1}) se elimina definitivamente. El correo en uso no se toca.",
+ "Standard": "Estándar",
+ "Light surfaces, filled fields and soft shadows": "Superficies claras, campos rellenos y sombras suaves",
+ "For your safety, type the password of your account again.": "Por seguridad, escriba de nuevo la contraseña de su cuenta."
 }

@@ -11053,5 +11053,8 @@
  "Write the message to send back.": "Schrijf het bericht dat wordt teruggestuurd.",
  "You have no mailbox on this NAS. An administrator can give you one in App Center → Mail server.": "U hebt geen mailbox op deze NAS. Een beheerder kan er een voor u maken in App Center → Mailserver.",
  "out of office vacation auto reply away email": "afwezig vakantie automatisch antwoord weg e-mail",
- "{0} ({1}) is deleted for good. The mail in use is not touched.": "{0} ({1}) wordt definitief verwijderd. De mail die in gebruik is, blijft onaangeroerd."
+ "{0} ({1}) is deleted for good. The mail in use is not touched.": "{0} ({1}) wordt definitief verwijderd. De mail die in gebruik is, blijft onaangeroerd.",
+ "Standard": "Standaard",
+ "Light surfaces, filled fields and soft shadows": "Lichte vlakken, gevulde velden en zachte schaduwen",
+ "For your safety, type the password of your account again.": "Typ voor de veiligheid het wachtwoord van uw account opnieuw."
 }

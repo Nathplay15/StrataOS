@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 
 // Look of the phone layout and of the desktop app (index.css, [data-style]):
-// "glass" (translucent, blurred panels over a soft gradient) or "modern"
-// (opaque surfaces). Kept by this browser. The desktop mode of the web
-// interface keeps its own look: it clears the attribute.
+// "nas" (standard: light surfaces, filled fields, soft shadows; the default
+// of new browsers), "glass" (translucent, blurred panels over a soft
+// gradient) or "modern" (opaque surfaces). Kept by this browser. The desktop
+// mode of the web interface clears the attribute: it uses the standard
+// tokens of :root.
 
-export type UIStyle = "glass" | "modern";
+export type UIStyle = "nas" | "glass" | "modern";
 
 const STYLE_KEY = "strata-style";
 const SOLID_KEY = "strata-reduce-transparency"; // "1" on, "0" off, none: automatic
@@ -27,7 +29,28 @@ const set = (k: string, v: string | null) => {
   }
 };
 
-export const uiStyle = (): UIStyle => (get(STYLE_KEY) === "modern" ? "modern" : "glass");
+const THEME_KEY = "strata-theme";
+
+/** Theme of a browser that never chose one. */
+export const DEFAULT_THEME = "light";
+
+export const uiStyle = (): UIStyle => {
+  const v = get(STYLE_KEY);
+  return v === "modern" || v === "nas" ? v : "glass";
+};
+
+/** A browser that never ran the interface (no saved theme nor style) gets
+ *  the defaults of new installs: light theme, standard style. One that ran
+ *  an earlier version keeps what it had (no style saved = glass). Call once
+ *  before the first paint. */
+export function adoptFirstRunDefaults() {
+  if (get(THEME_KEY) !== null || get(STYLE_KEY) !== null) return;
+  set(STYLE_KEY, "nas");
+  set(THEME_KEY, DEFAULT_THEME);
+}
+
+/** The saved theme, else the default one. */
+export const savedTheme = () => get(THEME_KEY) ?? DEFAULT_THEME;
 /** A modest device: few cores, little memory, or frames measured slow
  * (the blur of the glass style costs most there). */
 export function modestDevice(): boolean {

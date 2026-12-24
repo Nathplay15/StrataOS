@@ -11053,5 +11053,8 @@
  "Write the message to send back.": "Scrivi il messaggio da inviare in risposta.",
  "You have no mailbox on this NAS. An administrator can give you one in App Center → Mail server.": "Non hai una casella di posta su questo NAS. Un amministratore può crearne una in Centro applicazioni → Server di posta.",
  "out of office vacation auto reply away email": "assenza ferie risposta automatica fuori email posta",
- "{0} ({1}) is deleted for good. The mail in use is not touched.": "{0} ({1}) viene eliminato definitivamente. La posta in uso non viene toccata."
+ "{0} ({1}) is deleted for good. The mail in use is not touched.": "{0} ({1}) viene eliminato definitivamente. La posta in uso non viene toccata.",
+ "Standard": "Standard",
+ "Light surfaces, filled fields and soft shadows": "Superfici chiare, campi pieni e ombre morbide",
+ "For your safety, type the password of your account again.": "Per sicurezza, digita di nuovo la password del tuo account."
 }
