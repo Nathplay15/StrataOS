@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { folderAction } from "./TvFolders";
+import { folderAction } from "./folders";
 
 const e = (name: string, kind: "folder" | "video" | "audio" | "image") => ({ name, path: `/srv/strata/main/x/${name}`, kind });
 

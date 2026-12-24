@@ -8,23 +8,13 @@ import { ProbedVideo } from "../../components/media/SeekVideo";
 import { gridMove, useTvKeys } from "./keys";
 import { Slideshow } from "./TvPhotos";
 import { TvMessage, useMusicPlayer, type TvTrack } from "./TvMusic";
+import { folderAction, type Entry } from "./folders";
 
-type Entry = { name: string; path: string; kind: "folder" | "video" | "audio" | "image"; size?: number };
 type Listing = { path: string; parent: string; entries: Entry[]; locked?: boolean };
 
 const COLS = 5;
 
 const icon = (k: Entry["kind"]) => k === "folder" ? <Folder size={56} /> : k === "video" ? <FileVideo size={56} /> : k === "audio" ? <FileAudio size={56} /> : <FileImage size={56} />;
-
-/** What OK does on an entry of a folder: open it, or play from it (the
- * songs and pictures of the folder follow each other). */
-export function folderAction(entries: Entry[], i: number): { kind: "open" | "video" | "music" | "pictures"; index: number; list: Entry[] } {
-  const e = entries[i];
-  if (!e || e.kind === "folder") return { kind: "open", index: i, list: [] };
-  if (e.kind === "video") return { kind: "video", index: 0, list: [e] };
-  const list = entries.filter((x) => x.kind === e.kind);
-  return { kind: e.kind === "audio" ? "music" : "pictures", index: list.indexOf(e), list };
-}
 
 /** Folders on the TV: every film, song and picture of the NAS the TV
  * account may read, even outside the libraries. */
