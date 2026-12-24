@@ -126,6 +126,10 @@ var All = []Component{
 	{ID: "detect", Name: "Person and vehicle detection (local)",
 		Packages: []string{"python3-onnxruntime", "python3-numpy", "python3-pil"},
 		Caches:   []string{"/usr/local/lib/strata/detect"}},
+	// The faces learned go with the models: nothing of them is kept.
+	{ID: "faces", Name: "Face recognition for the cameras (local)",
+		Packages: []string{"python3-onnxruntime", "python3-numpy", "python3-pil"},
+		Caches:   []string{"/usr/local/lib/strata/detect/faces", "/var/lib/strata/faces"}},
 	{ID: "docpreview", Name: "Document previews",
 		Packages: []string{"libreoffice-core-nogui", "libreoffice-writer-nogui", "libreoffice-calc-nogui", "libreoffice-impress-nogui", "libreoffice-draw-nogui", "fonts-crosextra-carlito", "fonts-crosextra-caladea"},
 		Caches:   []string{"/var/cache/strata/previews"}},

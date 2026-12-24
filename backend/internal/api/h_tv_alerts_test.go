@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"strataos/internal/detect"
 	"strataos/internal/nvr"
 	"strataos/internal/store"
 )
@@ -20,8 +21,8 @@ func TestDetectionCheckAndTVAlert(t *testing.T) {
 		st.Users = append(st.Users, &store.User{Username: "root", Role: "admin"}, &store.User{Username: "bob", Role: "user"})
 		return nil
 	})
-	oldI, oldC := nvr.ClassifierInstalled, nvr.Classify
-	t.Cleanup(func() { nvr.ClassifierInstalled, nvr.Classify = oldI, oldC })
+	oldI, oldC := nvr.ClassifierInstalled, nvr.Detect
+	t.Cleanup(func() { nvr.ClassifierInstalled, nvr.Detect = oldI, oldC })
 	nvr.ClassifierInstalled = func() bool { return false }
 	admin := albumClient(t, s, "root", "admin")
 	post := func(body string) *httptest.ResponseRecorder {
@@ -38,11 +39,11 @@ func TestDetectionCheckAndTVAlert(t *testing.T) {
 		t.Fatalf("not installed: %d %s", w.Code, w.Body)
 	}
 	nvr.ClassifierInstalled = func() bool { return true }
-	nvr.Classify = func(ctx context.Context, b []byte) ([]string, error) {
+	nvr.Detect = func(ctx context.Context, b []byte, _ detect.Options) (detect.Result, error) {
 		if strings.Contains(string(b), "car") {
-			return []string{"car"}, nil
+			return detect.Result{Objects: []detect.Object{{Label: "car"}}}, nil
 		}
-		return []string{}, nil
+		return detect.Result{}, nil
 	}
 	if w := post("not a picture"); w.Code != http.StatusBadRequest {
 		t.Fatalf("not a JPEG: %d", w.Code)

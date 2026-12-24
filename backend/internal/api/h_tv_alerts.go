@@ -6,17 +6,11 @@ package api
 // minutes, for the TV only; nothing leaves the NAS.
 
 import (
-	"context"
-	"io"
 	"net/http"
 	"slices"
 	"strconv"
 	"sync"
 	"time"
-
-	"strataos/internal/detect"
-	"strataos/internal/nvr"
-	"strataos/internal/store"
 )
 
 const (
@@ -78,69 +72,4 @@ func (s *Server) tvAlertPicture(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "image/jpeg")
 	w.Header().Set("Cache-Control", "no-store")
 	_, _ = w.Write(img)
-}
-
-// detectionView is the local detection of the Surveillance settings.
-func (s *Server) detectionView() map[string]any {
-	builtin := detect.Installed()
-	return map[string]any{
-		"installed": nvr.ClassifierInstalled(),
-		"builtin":   builtin,
-		"hook":      !builtin && nvr.ClassifierInstalled(),
-		"modelSize": detect.ModelBytes(),
-		"tvAlerts":  s.nvrState().TVAlerts,
-	}
-}
-
-func (s *Server) detectionRoutes() {
-	s.admin("PUT /api/nvr/detection", func(r *http.Request) (any, error) {
-		var req struct {
-			TVAlerts bool `json:"tvAlerts"`
-		}
-		if err := decode(r, &req); err != nil {
-			return nil, err
-		}
-		if err := s.store.Update(func(st *store.State) error {
-			st.NVR.TVAlerts = req.TVAlerts
-			return nil
-		}); err != nil {
-			return nil, err
-		}
-		s.audit(r, "nvr", map[bool]string{true: "Camera alerts shown on the TV", false: "Camera alerts no longer shown on the TV"}[req.TVAlerts])
-		return s.detectionView(), nil
-	})
-	// Try the detection on a picture (the JPEG is the body): what the model
-	// sees, and whether such an event would notify.
-	s.admin("POST /api/nvr/detection/check", func(r *http.Request) (any, error) {
-		if !nvr.ClassifierInstalled() {
-			return nil, &Error{Status: http.StatusConflict, Msg: "the person and vehicle detection is not installed"}
-		}
-		b, err := io.ReadAll(http.MaxBytesReader(nil, r.Body, 16<<20))
-		if err != nil {
-			return nil, badRequest("the picture is too big (16 MB at most)")
-		}
-		if len(b) < 4 || b[0] != 0xff || b[1] != 0xd8 {
-			return nil, badRequest("send a JPEG picture")
-		}
-		ctx, cancel := context.WithTimeout(r.Context(), time.Minute)
-		defer cancel()
-		labels, err := nvr.Classify(ctx, b)
-		if err != nil {
-			return nil, &Error{Status: http.StatusBadGateway, Msg: "the detection failed: " + err.Error(), Err: err}
-		}
-		if labels == nil {
-			labels = []string{}
-		}
-		label, filtered := nvr.Verdict(labels)
-		return map[string]any{"labels": labels, "label": label, "notify": !filtered}, nil
-	})
-	// A test alert on the TV, with the newest movement picture of a camera
-	// (or none): checks that the TV shows it.
-	s.admin("POST /api/nvr/detection/test", func(r *http.Request) (any, error) {
-		if hdmiRemoteHub.kioskStatus()["connected"] != true {
-			return nil, &Error{Status: http.StatusConflict, Msg: "the TV menu is not running"}
-		}
-		tvAlert("Test", "person", time.Now(), nil)
-		return map[string]any{"sent": true}, nil
-	})
 }

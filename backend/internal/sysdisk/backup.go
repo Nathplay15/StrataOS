@@ -204,7 +204,9 @@ func Backup(ctx context.Context, logf func(string, ...any), l Layout, folder, ve
 	m.Archive = "system." + ext
 	archive := filepath.Join(dir, m.Archive)
 	args := []string{"--create", "--file", archive, comp, "--one-file-system", "--numeric-owner", "--acls", "--xattrs", "--xattrs-include=*", "--sparse",
-		"-C", backupRoot, "--exclude=./var/cache/apt/archives/*.deb", "--exclude=./run/*", "--exclude=./tmp/*", "--exclude=." + SigningKeyPath}
+		"-C", backupRoot, "--exclude=./var/cache/apt/archives/*.deb", "--exclude=./run/*", "--exclude=./tmp/*", "--exclude=." + SigningKeyPath,
+		// The faces of the cameras never leave the NAS (internal/camfaces).
+		"--exclude=./var/lib/strata/faces"}
 	for _, f := range l.SwapFiles {
 		args = append(args, "--exclude=."+f)
 	}
