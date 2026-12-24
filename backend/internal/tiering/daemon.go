@@ -164,8 +164,11 @@ func Main() error {
 	sig := make(chan os.Signal, 2)
 	signal.Notify(sig, syscall.SIGTERM, syscall.SIGINT, syscall.SIGHUP)
 	s := <-sig
-	sdNotify("STOPPING=1")
 	if s != syscall.SIGHUP {
+		// Not on a reload: systemd would take the service for stopping
+		// and stop it for good after the re-execution (the placeholders
+		// then lose their protection until it starts again).
+		sdNotify("STOPPING=1")
 		cancelRecalls()
 	}
 	d.mu.Lock()

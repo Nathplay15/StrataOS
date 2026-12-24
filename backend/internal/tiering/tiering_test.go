@@ -324,6 +324,9 @@ func TestUnreachable(t *testing.T) {
 	if !bytes.Equal(got, data) || meta(t, p) != nil {
 		t.Fatal("file changed although the bucket was unreachable")
 	}
+	// Reading it above was a use (its access time): cold again.
+	old := r.clock.Add(-90 * 24 * time.Hour)
+	_ = os.Chtimes(p, old, old)
 	// A pass stops at once and says why.
 	run := r.e.Scan(context.Background(), r.rule, true)
 	if !strings.Contains(run.Err, "unreachable") || run.Moved != 0 {
@@ -642,5 +645,29 @@ func TestFilesystemNotMountedKeepsPlaceholders(t *testing.T) {
 	r.e.Scan(ctx, r.rule, false)
 	if st, _ := r.e.Idx.Stubs("r1"); len(st) != 0 || r.e.Idx.PendingPurges() != 1 {
 		t.Fatalf("deleted placeholder kept: %+v, purges %d", st, r.e.Idx.PendingPurges())
+	}
+}
+
+// A file brought back was just opened: it does not go back to the cloud at
+// the next pass, even on a volume without access times (basis "changed").
+func TestRecalledFileStays(t *testing.T) {
+	r := newRig(t)
+	ctx := context.Background()
+	p, data := r.file(t, "back.bin", 5000, 90*24*time.Hour)
+	if _, err := r.e.Offload(ctx, r.rule, p); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.e.RecallPath(ctx, p); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(p); !bytes.Equal(got, data) {
+		t.Fatal("content after the recall")
+	}
+	st := statOf(t, p)
+	if r.e.Eligible(r.rule, st) {
+		t.Error("a file just brought back would move to the cloud again")
+	}
+	if time.Unix(0, nsOf(st.Mtim)).After(r.clock.Add(-89 * 24 * time.Hour)) {
+		t.Error("the recall changed the modification date")
 	}
 }

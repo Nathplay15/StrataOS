@@ -531,7 +531,9 @@ func (e *Engine) HandleOpen(ctx context.Context, f *os.File, refuse func() bool)
 		e.Idx.AddEvent("recall-failed", path, err.Error())
 		return err
 	}
-	_ = setTimes(f, m.ATime, m.MTime)
+	// Opened now: the access time says so (volumes without access times
+	// count it too), so the file does not go back to the cloud next night.
+	_ = setTimes(f, e.Now().UnixNano(), m.MTime)
 	if err := unix.Fremovexattr(int(f.Fd()), XattrName); err != nil && !errors.Is(err, unix.ENODATA) {
 		return err
 	}

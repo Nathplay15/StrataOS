@@ -30,7 +30,7 @@ check "a folder outside the volumes refused" "$(c POST /api/tiering/rules -d '{"
 RULE=$(c POST /api/tiering/rules -d "{\"folder\":\"$T\",\"days\":30,\"minSize\":1048576}" | py 'print([r["id"] for r in d["config"]["rules"] if r["folder"]=="'"$T"'"][0])')
 check "rule on ext4 (noatime): last change counts" "$(tier | py 'print([r["basis"] for r in d["config"]["rules"]])')" "['changed']"
 check "a folder inside a rule refused" "$(c POST /api/tiering/rules -d "{\"folder\":\"$T/sub\",\"days\":30}")" "already in a cloud tiering rule"
-check "rule on ZFS: access times switched on" "$(c POST /api/tiering/rules -d '{"folder":"/srv/strata/tank/media","days":30}' | py 'print(sorted(r["basis"] for r in d["config"]["rules"]))'; vm "sudo zfs get -H -o value atime,relatime tank/media | tr '\n' ' '")" "['changed', 'opened'] on on"
+check "rule on ZFS: access times switched on" "$(c POST /api/tiering/rules -d '{"folder":"/srv/strata/tank/media","days":30}' | py 'print(sorted(r["basis"] for r in d["config"]["rules"]), end=" ")'; vm "sudo zfs get -H -o value atime,relatime tank/media | tr '\n' ' '")" "['changed', 'opened'] on on"
 ZRULE=$(tier | py 'print([r["id"] for r in d["config"]["rules"] if r["folder"]=="/srv/strata/tank/media"][0])')
 c DELETE "/api/tiering/rules/$ZRULE" >/dev/null
 

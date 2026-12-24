@@ -36,10 +36,10 @@ func skipFile(name string) bool {
 // access times mean nothing, so no file counts as unused before that.
 func lastUse(r Rule, st *unix.Stat_t) time.Time {
 	t := time.Unix(0, nsOf(st.Mtim))
-	if r.Basis == "opened" {
-		if a := time.Unix(0, nsOf(st.Atim)); a.After(t) {
-			t = a
-		}
+	// With "changed" (a volume without access times) the access time only
+	// moves when a file comes back from the cloud: it counts as a use.
+	if a := time.Unix(0, nsOf(st.Atim)); a.After(t) {
+		t = a
 	}
 	if r.Since.After(t) {
 		t = r.Since
