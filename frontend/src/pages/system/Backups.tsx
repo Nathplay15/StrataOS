@@ -19,6 +19,7 @@ import { BackupVMPicker } from "./BackupVMs";
 import { ProtectionCard, RestoreTestBadge } from "./Protection";
 import { RestoreWizard } from "../../components/RestoreWizard";
 import { DatastoresCard, useDatastores } from "./Datastores";
+import { SaaSBackupCard } from "./SaaSBackup";
 import { RunIcon, runTone, StopJobButton } from "../../components/StopJob";
 import { FolderPicker } from "../../components/FolderPicker";
 import { AdvancedOptions } from "../../components/AdvancedOptions";
@@ -685,6 +686,7 @@ export default function Backups() {
           })}
         </div></div>
       )}
+      <SaaSBackupCard volumes={sources.data?.folders.filter((f) => f.label.startsWith("Volume") || f.label.startsWith("ZFS")) ?? []} />
       {(!simple || !!stores.data?.length) && <DatastoresCard volumes={sources.data?.folders.filter((f) => f.label.startsWith("Volume") || f.label.startsWith("ZFS")) ?? []} />}
       <TimeMachineCard volumes={sources.data?.folders.filter((f) => f.label.startsWith("Volume") || f.label.startsWith("ZFS")) ?? []} />
       <RescueCard volumes={sources.data?.folders.filter((f) => f.label.startsWith("Volume") || f.label.startsWith("ZFS")) ?? []} />

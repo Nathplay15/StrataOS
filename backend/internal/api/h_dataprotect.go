@@ -94,6 +94,11 @@ func (s *Server) restoreSources(forPath string) []restore.Source {
 			}
 			out = append(out, src)
 		}
+		for _, a := range st.SaaSAccounts {
+			if covers(a.Folder) {
+				out = append(out, restore.SaaSSource(*a, saasRepo(st, a)))
+			}
+		}
 	})
 	return out
 }
@@ -132,6 +137,10 @@ func (s *Server) restoreSource(id string) (restore.Source, error) {
 		}
 	case "image":
 		return s.imageSourceOf(rest)
+	case "saas":
+		if src, _ := s.saasSource(rest); src != nil {
+			return src, nil
+		}
 	case "cloud":
 		var t *store.CloudSync
 		s.store.Read(func(st *store.State) {

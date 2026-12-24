@@ -113,6 +113,14 @@ In Backup, click **Reach 3-2-1** on the 3-2-1 card. The assistant tells you whic
 
 Yes: Backup → **Computers** lists every computer that backs up here (StrataOS app or Time Machine) with its last backup and its health, and you are notified when one has not backed up for 7 days. From there you can also send a file back to a computer, or download it.
 
+### Can the NAS back up my Gmail, Outlook or OneDrive, or a whole Microsoft 365 / Google Workspace company?
+
+Yes: Backup → **Microsoft 365 and Google accounts**. The NAS reads the mail, contacts, calendars and files through Microsoft's and Google's official interfaces, read-only, and keeps them as ordinary files with earlier versions. You first register a free app in your own Microsoft or Google account (about ten minutes, the wizard shows each step): StrataOS cannot ship one for everybody. See the guide, section 9.
+
+### Why must I register an app at Microsoft or Google myself?
+
+Microsoft and Google only let an app read a mailbox when that app is registered with them. A shared StrataOS app would need a secret that anyone could read in the program, and one decision of Microsoft or Google could cut it for every NAS at once. Your own app belongs to you: only your NAS uses it, and you can withdraw it whenever you like.
+
 ### What if the system disk of the NAS dies?
 
 Your files on the data disks are safe. Prepare now the **Rescue of the NAS** card in Backup: a weekly system backup on a data disk (and off site), and a rescue USB stick made from the interface. On the day, replace the disk, start from the stick and choose "Restore a StrataOS system backup": the NAS comes back as it was.

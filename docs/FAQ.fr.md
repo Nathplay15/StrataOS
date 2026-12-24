@@ -113,6 +113,14 @@ Dans Sauvegarde, cliquez sur **Atteindre le 3-2-1** sur la carte 3-2-1. L'assist
 
 Oui : Sauvegarde → **Ordinateurs** liste tous les ordinateurs qui se sauvegardent ici (application StrataOS ou Time Machine) avec leur dernière sauvegarde et leur état, et vous êtes prévenu quand l'un d'eux n'a pas été sauvegardé depuis 7 jours. De là, vous pouvez aussi renvoyer un fichier vers un ordinateur, ou le télécharger.
 
+### Le NAS peut-il sauvegarder mon Gmail, Outlook ou OneDrive, ou toute une entreprise Microsoft 365 / Google Workspace ?
+
+Oui : Sauvegarde → **Comptes Microsoft 365 et Google**. Le NAS lit les mails, contacts, agendas et fichiers par les interfaces officielles de Microsoft et Google, en lecture seule, et les garde en fichiers ordinaires avec leurs versions précédentes. Il faut d'abord enregistrer une appli gratuite dans votre propre compte Microsoft ou Google (une dizaine de minutes, l'assistant montre chaque étape) : StrataOS ne peut pas en livrer une pour tout le monde. Voir le guide, section 9.
+
+### Pourquoi dois-je enregistrer moi-même une appli chez Microsoft ou Google ?
+
+Microsoft et Google ne laissent une appli lire une boîte mail que si elle est enregistrée chez eux. Une appli StrataOS commune aurait besoin d'un secret que n'importe qui pourrait lire dans le programme, et une seule décision de Microsoft ou Google pourrait la couper pour tous les NAS d'un coup. Votre propre appli vous appartient : seul votre NAS l'utilise, et vous pouvez la retirer quand vous voulez.
+
 ### Et si le disque système du NAS lâche ?
 
 Vos fichiers sur les disques de données sont saufs. Préparez dès maintenant la carte **Secours du NAS** dans Sauvegarde : une sauvegarde du système chaque semaine sur un disque de données (et hors site), et une clé USB de secours créée depuis l'interface. Le jour venu, remplacez le disque, démarrez sur la clé et choisissez « Restore a StrataOS system backup » : le NAS revient comme avant.

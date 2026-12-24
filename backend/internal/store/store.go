@@ -1050,6 +1050,9 @@ type State struct {
 	// MediaServers: Jellyfin and Plex as integrated by StrataOS, by id
 	// (store/mediaservers.go).
 	MediaServers map[string]*MediaServer `json:"mediaServers,omitempty"`
+	// SaaSAccounts: Microsoft 365 and Google accounts backed up by the NAS
+	// (store/saasbackup.go).
+	SaaSAccounts []*SaaSAccount `json:"saasAccounts,omitempty"`
 
 	// DiskReplacements: guided disk replacements, newest last (store/diskreplace.go).
 	DiskReplacements []*DiskReplacement `json:"diskReplacements,omitempty"`
