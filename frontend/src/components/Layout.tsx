@@ -37,6 +37,7 @@ import { AdvancedBanner, AdvancedSwitchItem } from "./AdvancedFeatures";
 import { InstallBanner } from "./InstallBanner";
 import { MiniPlayer, useMusicActive } from "./music/MusicPlayer";
 import { nav, type NavItem } from "./navItems";
+import { useAppTabsShown, useIsPhone } from "./mobile/phone";
 
 const navItem = (path: string) => nav.flatMap((g) => g.items).find((i) => i.to === path);
 
@@ -197,14 +198,18 @@ export function PasswordModal({ open, onClose }: { open: boolean; onClose: () =>
 
 // The phone app's four tabs, shown at the bottom of small screens (the
 // installed app then feels like its Android app) and hidden beside the
-// sidebar on large ones.
-function MobileTabs() {
+// sidebar on large ones. An app with its own bottom tabs on phones
+// (components/mobile/MobileTabs) takes their place while it is shown.
+function MainTabs() {
+  const appTabs = useAppTabsShown();
+  const phone = useIsPhone();
   const tabs = [
     { to: "/", label: "Home", icon: <LayoutDashboard size={21} /> },
     { to: "/files", label: "Files", icon: <FolderOpen size={21} /> },
     { to: "/photos", label: "Photos", icon: <Images size={21} /> },
     { to: "/me", label: "Me", icon: <User size={21} /> },
   ];
+  if (appTabs && phone) return null;
   return (
     <nav className="shell-tabbar shell-bar lg:hidden" aria-label={tr("Main navigation")}>
       <div className="mx-auto flex max-w-[560px]">
@@ -380,7 +385,7 @@ export function Layout({ me }: { me: Me }) {
           </div>
         </main>
       </div>
-      <MobileTabs />
+      <MainTabs />
       {miniPlayer && <MiniPlayer />}
       <PasswordModal open={pwModal} onClose={() => setPwModal(false)} />
       <TwoFactorModal open={tfa} onClose={() => setTfa(false)} />
