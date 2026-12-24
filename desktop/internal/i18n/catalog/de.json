@@ -32,6 +32,7 @@
   "backup.oldnas": "Dieses NAS kann den Ordner noch nicht erstellen: Aktualisieren Sie es auf StrataOS 0.16.1 oder erstellen Sie unter Freigegebene Ordner des NAS einen eigenen freigegebenen Ordner.",
   "backup.policy": "Diese Einstellungen stammen aus dem Sicherungsplan {0} des NAS.",
   "backup.readonly": "Sie können nicht in den freigegebenen Ordner {0} schreiben: Wählen Sie ein anderes Ziel.",
+  "backup.restoredfrom": "Wiederhergestellt von {0}",
   "brake.apply": "Löschen",
   "brake.local": "{0} auf dem NAS gelöschte Datei(en) würden in den Papierkorb dieses Computers gelangen.",
   "brake.remote": "{0} auf diesem Computer gelöschte Datei(en) würden in den Papierkorb des NAS gelangen.",

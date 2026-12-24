@@ -32,6 +32,7 @@
   "backup.oldnas": "Questo NAS non può ancora creare la cartella: aggiornalo a StrataOS 0.16.1 oppure crea una cartella condivisa tutta tua in Cartelle condivise del NAS.",
   "backup.policy": "Queste impostazioni vengono dal piano di backup {0} del NAS.",
   "backup.readonly": "Non puoi scrivere nella cartella condivisa {0}: scegli un'altra destinazione.",
+  "backup.restoredfrom": "Ripristinato da {0}",
   "brake.apply": "Eliminali",
   "brake.local": "{0} file eliminati sul NAS andrebbero nel cestino di questo computer.",
   "brake.remote": "{0} file eliminati su questo computer andrebbero nel cestino del NAS.",

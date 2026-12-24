@@ -32,6 +32,7 @@
   "backup.oldnas": "This NAS cannot create the folder yet: update it to StrataOS 0.16.1, or create a shared folder of your own in Shared folders of the NAS.",
   "backup.policy": "These settings come from the backup plan {0} of the NAS.",
   "backup.readonly": "You cannot write to the shared folder {0}: choose another destination.",
+  "backup.restoredfrom": "Restored from {0}",
   "brake.apply": "Delete them",
   "brake.local": "{0} file(s) deleted on the NAS would go to the trash of this computer.",
   "brake.remote": "{0} file(s) deleted on this computer would go to the recycle bin of the NAS.",

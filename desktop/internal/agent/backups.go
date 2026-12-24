@@ -568,7 +568,7 @@ func (a *Agent) sourceOf(ctx context.Context, x *account, source, folder string)
 	if !slices.Contains(backupFolders(l), folder) {
 		return out, &httpError{http.StatusNotFound, a.T("backup.none")}
 	}
-	out.folder = backup.Folder{Name: folder, Local: otherLocal(folder, path.Base(src))}
+	out.folder = backup.Folder{Name: folder, Local: otherLocal(folder, a.T("backup.restoredfrom", computerName(config.Config{DeviceName: path.Base(src)})))}
 	return out, nil
 }
 
@@ -617,15 +617,15 @@ func backupFolders(l backup.Listing) []string {
 
 // otherLocal is where a folder of another computer's backup goes back
 // here: the folder of the same name (Documents, Desktop, Pictures…), else
-// "Restored from <computer>/<folder>" in the home.
-var otherLocal = func(name, computer string) string {
+// <restored>/<folder> in the home ("Restored from <computer>").
+func otherLocal(name, restored string) string {
 	for _, k := range platform.KnownFolders {
 		if p := platform.KnownFolder(k); p != "" && strings.EqualFold(filepath.Base(p), name) {
 			return p
 		}
 	}
 	home, _ := os.UserHomeDir()
-	return filepath.Join(home, "Restored from "+computerName(config.Config{DeviceName: computer}), name)
+	return filepath.Join(home, restored, name)
 }
 
 // BackupSource is a backup of this account on the NAS: this computer's

@@ -32,6 +32,7 @@
   "backup.oldnas": "此 NAS 还无法创建该文件夹：请将其更新到 StrataOS 0.16.1，或在 NAS 的“共享文件夹”中创建一个属于您自己的共享文件夹。",
   "backup.policy": "这些设置来自 NAS 的备份计划 {0}。",
   "backup.readonly": "您无法写入共享文件夹 {0}：请选择其他目标位置。",
+  "backup.restoredfrom": "从 {0} 恢复",
   "brake.apply": "删除",
   "brake.local": "在 NAS 上删除的 {0} 个文件将移入此电脑的回收站。",
   "brake.remote": "在此电脑上删除的 {0} 个文件将移入 NAS 的回收站。",

@@ -32,6 +32,7 @@
   "backup.oldnas": "Deze NAS kan de map nog niet aanmaken: werk hem bij naar StrataOS 0.16.1, of maak een eigen gedeelde map aan in Gedeelde mappen van de NAS.",
   "backup.policy": "Deze instellingen komen uit het back-upplan {0} van de NAS.",
   "backup.readonly": "U kunt niet schrijven in de gedeelde map {0}: kies een andere bestemming.",
+  "backup.restoredfrom": "Teruggezet van {0}",
   "brake.apply": "Verwijderen",
   "brake.local": "{0} bestand(en) die op de NAS zijn verwijderd, gaan naar de prullenbak van deze computer.",
   "brake.remote": "{0} bestand(en) die op deze computer zijn verwijderd, gaan naar de prullenbak van de NAS.",

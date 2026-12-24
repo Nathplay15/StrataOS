@@ -113,6 +113,14 @@ Dans Sauvegarde, cliquez sur **Atteindre le 3-2-1** sur la carte 3-2-1. L'assist
 
 Oui : Sauvegarde → **Ordinateurs** liste tous les ordinateurs qui se sauvegardent ici (application StrataOS ou Time Machine) avec leur dernière sauvegarde et leur état, et vous êtes prévenu quand l'un d'eux n'a pas été sauvegardé depuis 7 jours. De là, vous pouvez aussi renvoyer un fichier vers un ordinateur, ou le télécharger.
 
+### Puis-je décider depuis le NAS de ce que les ordinateurs sauvegardent, sans toucher à chacun ?
+
+Oui : Sauvegarde → **Ordinateurs** → **Nouveau plan de sauvegarde**. Choisissez les dossiers (Documents, Bureau, Images… : trouvés aussi bien sous Windows que sur Mac et Linux), la fréquence, les heures, la durée de conservation des versions précédentes et ce qu'il faut exclure, et pour quels comptes. Chaque ordinateur dont l'application StrataOS est à jour suit son plan en quelques minutes, et la sauvegarde s'active d'elle-même, même là où personne ne l'avait réglée. Verrouillez le plan si ses utilisateurs ne doivent pas la désactiver.
+
+### Un ordinateur est mort : comment récupérer ses fichiers sur le nouveau ?
+
+Associez le nouvel ordinateur au NAS. Puis, sur lui : « Cet ordinateur » → **Restaurer** → **Fichiers de** → la sauvegarde de l'ancien ordinateur → **Tout restaurer** ; ou depuis le NAS : Sauvegarde → Ordinateurs → le nouvel ordinateur → **Restaurer** → **Fichiers de** l'ancien → **Tout restaurer**. Les Documents vont dans Documents, le Bureau dans le Bureau ; rien de ce qui est déjà sur le nouvel ordinateur n'est écrasé.
+
 ### Et si le disque système du NAS lâche ?
 
 Vos fichiers sur les disques de données sont saufs. Préparez dès maintenant la carte **Secours du NAS** dans Sauvegarde : une sauvegarde du système chaque semaine sur un disque de données (et hors site), et une clé USB de secours créée depuis l'interface. Le jour venu, remplacez le disque, démarrez sur la clé et choisissez « Restore a StrataOS system backup » : le NAS revient comme avant.
