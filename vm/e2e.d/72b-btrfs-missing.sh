@@ -53,8 +53,8 @@ else
   vm "for h in /sys/class/scsi_host/host*/scan; do echo '- - -' | sudo tee \$h >/dev/null; done; echo 1 | sudo tee /sys/bus/pci/rescan >/dev/null; sleep 3"
   B2=$(sdev STRATA-VD-11)
   check "old disk detected again" "$([ -n "$B2" ] && echo yes)" "yes"
-  c DELETE "/api/storage/volumes/$VID?wipe=1" >/dev/null
-  for d in "$B1" "$B2" "$B3"; do [ -n "$d" ] && c POST /api/storage/disks/wipe -d "{\"device\":\"$d\"}" >/dev/null; done
+  c DELETE "/api/storage/volumes/$VID?wipe=1" -d "{\"password\":\"$ADMIN_PASS\"}" >/dev/null
+  for d in "$B1" "$B2" "$B3"; do [ -n "$d" ] && c POST /api/storage/disks/wipe -d "{\"device\":\"$d\",\"password\":\"$ADMIN_PASS\"}" >/dev/null; done
   for id in $(c GET /api/storage/replace | py 'print(" ".join(i["id"] for i in d["items"] if not i["running"]))'); do c DELETE "/api/storage/replace/$id" >/dev/null; done
   check "extra disks free again" "$(for _ in $(seq 1 30); do f=$(c GET /api/storage/disks | py "print(sorted(set(x['usage'] for x in d if x['serial'] in ('STRATA-VD-10','STRATA-VD-11','STRATA-VD-12'))))"); [ "$f" = "['free']" ] && break; sleep 2; done; echo "$f")" "['free']"
 fi

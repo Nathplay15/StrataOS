@@ -59,7 +59,7 @@ check "storage job finished" "$(job "{\"id\":\"$SJ\"}")" "success"
 check "its volume is mounted" "$(c GET /api/storage/volumes | py 'print([v["mounted"] for v in d if v["name"]=="e2eresume"])')" "[True]"
 c PUT /api/setup/progress -d '{"step":5,"done":true}' >/dev/null
 RV=$(c GET /api/storage/volumes | py 'print([v["id"] for v in d if v["name"]=="e2eresume"][0])')
-check "wizard test volume removed" "$(c DELETE "/api/storage/volumes/$RV?wipe=1")" '"ok":true'
+check "wizard test volume removed" "$(c DELETE "/api/storage/volumes/$RV?wipe=1" -d "{\"password\":\"$ADMIN_PASS\"}")" '"ok":true'
 for _ in $(seq 1 15); do [ "$(c GET /api/storage/disks | py "print([x['usage'] for x in d if x['path']=='$FD'])")" = "['free']" ] && break; sleep 2; done
 check "its disk is free again" "$(c GET /api/storage/disks | py "print([x['usage'] for x in d if x['path']=='$FD'])")" "['free']"
 check "setup finished again" "$(c GET /api/me | py 'print("setup" in d)')" "False"
