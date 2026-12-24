@@ -93,10 +93,13 @@ export function shortYear(d: FTDate | undefined): string {
   return ({ "": "", about: "~", before: "<", after: ">" } as const)[d.q ?? ""] + d.y;
 }
 
-export const isDeceased = (p: FTPerson) => !!(p.dead || p.death?.date?.y || p.death?.date?.text || p.death?.place);
+/** What a life span is written from (a person, or a box of the chart). */
+export type Life = Pick<FTPerson, "birth" | "death" | "dead">;
+
+export const isDeceased = (p: Life) => !!(p.dead || p.death?.date?.y || p.death?.date?.text || p.death?.place);
 
 /** "1850 – 1912", "1990", "† 1912", "" */
-export function lifeSpan(p: FTPerson): string {
+export function lifeSpan(p: Life): string {
   const b = shortYear(p.birth?.date), d = shortYear(p.death?.date);
   if (b && d) return `${b} – ${d}`;
   if (b) return isDeceased(p) ? `${b} – †` : b;

@@ -79,7 +79,7 @@ func TestFamilyTreeAccess(t *testing.T) {
 
 	// Nobody else sees a private tree; an administrator neither.
 	routes := []struct{ m, p string }{
-		{"GET", base}, {"PUT", base}, {"DELETE", base}, {"PUT", base + "/share"}, {"GET", base + "/export"},
+		{"GET", base}, {"PUT", base}, {"DELETE", base}, {"PUT", base + "/share"}, {"GET", base + "/export"}, {"GET", base + "/chart"},
 		{"POST", base + "/people"}, {"PUT", base + "/people/" + lea}, {"DELETE", base + "/people/" + lea},
 		{"POST", base + "/people/" + lea + "/links"}, {"DELETE", base + "/people/" + lea + "/links?as=parent&other=" + paul},
 		{"GET", base + "/people/" + paul + "/photo?path=" + url.QueryEscape(jPhoto)},
@@ -169,6 +169,54 @@ func TestFamilyTreeAccess(t *testing.T) {
 	}
 	if code, _ := alice.do("DELETE", base, nil); code != http.StatusOK {
 		t.Fatal("owner deletes")
+	}
+}
+
+func TestFamilyTreeChart(t *testing.T) {
+	_, c := familyTreeServer(t)
+	alice, bob := c["alice"], c["bob"]
+	_, out := alice.do("POST", "/api/familytree/trees", map[string]any{"name": "Famille Martin"})
+	base := "/api/familytree/trees/" + out["id"].(string)
+	_, out = alice.do("POST", base+"/people", map[string]any{"given": "Léa", "surname": "Martin", "birth": map[string]any{"date": map[string]any{"y": 1990}, "place": "Lyon"}})
+	lea := out["person"].(string)
+	_, out = alice.do("POST", base+"/people", map[string]any{"given": "Paul", "surname": "Martin", "sex": "M", "to": lea, "as": "parent", "photos": []string{jPhoto}, "dead": true})
+	paul := out["person"].(string)
+	_, out = alice.do("POST", base+"/people", map[string]any{"given": "Jean", "surname": "Martin", "sex": "M", "to": paul, "as": "parent", "birth": map[string]any{"date": map[string]any{"y": 1900}}})
+	jean := out["person"].(string)
+
+	nodes := func(out map[string]any) map[string]map[string]any {
+		m := map[string]map[string]any{}
+		for _, n := range out["chart"].(map[string]any)["nodes"].([]any) {
+			m[n.(map[string]any)["id"].(string)] = n.(map[string]any)
+		}
+		return m
+	}
+	code, out := alice.do("GET", base+"/chart?up=1", nil)
+	if code != http.StatusOK {
+		t.Fatalf("chart: %d %v", code, out)
+	}
+	ns := nodes(out)
+	if len(ns) != 2 || ns[lea]["given"] != "Léa" || ns[paul]["more"] != true || ns[jean] != nil {
+		t.Fatalf("one generation up: %v", ns)
+	}
+	if out["photos"].(map[string]any)[paul] != jPhoto {
+		t.Fatalf("photos: %v", out["photos"])
+	}
+	// From Jean, two generations down; to share, Léa (born 1990) keeps only her surname.
+	_, out = alice.do("GET", base+"/chart?root="+jean+"&down=5&living=hide", nil)
+	ns = nodes(out)
+	if l := ns[lea]; l["given"] != "" || l["living"] != true || l["surname"] != "Martin" || l["birth"] != nil {
+		t.Fatalf("hidden: %v", l)
+	}
+	if ns[jean]["given"] != "Jean" || ns[paul]["given"] != "Paul" || out["chart"].(map[string]any)["hidden"].(float64) != 1 {
+		t.Fatalf("shown: %v", ns)
+	}
+	// Bad numbers fall back to the default; another account gets 404.
+	if code, _ := alice.do("GET", base+"/chart?up=x&down=-3", nil); code != http.StatusOK {
+		t.Fatalf("bad numbers: %d", code)
+	}
+	if code, _ := bob.do("GET", base+"/chart", nil); code != http.StatusNotFound {
+		t.Fatalf("bob: %d", code)
 	}
 }
 

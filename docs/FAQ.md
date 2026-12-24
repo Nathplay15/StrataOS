@@ -390,6 +390,14 @@ No. The model runs on the NAS itself, in a sandboxed process; it only says "pers
 
 Music reads the shared folder named **Music** (or the folders an administrator chose in its ⚙ settings), and each account only sees the songs of the folders it may open in Files: check that the folder exists and that the account has access to it. New songs appear within a few hours, or at once with **Scan the library now**. Without the media tools the titles come from the file and folder names ("Artist/Album/01 - Title.mp3"): install them from the same settings to read the real titles and covers.
 
+### Can I print my family tree over many generations?
+
+Yes. In **Family tree**, open the tree, then the **Generations** tab: choose how many generations above and below, then **Print**. Pick A4 or A3 and landscape or portrait; "Save as PDF" in the print window makes a file. Keep **To share (recommended)** ticked for a chart given to others: the people who may still be alive then show only their surname.
+
+### Does the music stop when I open another page?
+
+No. Once a song plays, a small player stays at the bottom of every page (in the desktop mode, in the taskbar) until you press **×**. On a phone the lock screen controls it too; a video that starts with sound pauses it.
+
 ## Security
 
 ### How do I protect the NAS?

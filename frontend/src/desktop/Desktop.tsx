@@ -37,6 +37,7 @@ import { useAccent, usePrefs, useSavePrefs } from "../lib/appearance";
 import { WidgetPanel, WidgetsModal } from "./widgets";
 import { shownWidgets } from "./widgetList";
 import { DEFAULT_WALLPAPER, WALLPAPERS, legacyWallpaper, wallpaperCSS } from "./wallpapers";
+import { TaskbarPlayer } from "../components/music/MusicPlayer";
 
 function useClock() {
   const [now, setNow] = useState(new Date());
@@ -235,6 +236,7 @@ function Taskbar({ me, apps, ov, simple }: { me: Me; apps: AppDef[]; ov?: Overvi
           );
         })}
       </div>
+      <TaskbarPlayer onOpen={() => wm.open("music")} />
       <GlobalSearch me={me} dark openPage={openPage} />
       {/* Only the trigger takes the taskbar colours: its list is a themed card. */}
       <div className="[&>div>button:first-child]:text-dk-fg/80 [&>div>button:first-child:hover]:bg-dk-hover [&>div>button:first-child:hover]:text-dk-fg"><JobsMenu /></div>

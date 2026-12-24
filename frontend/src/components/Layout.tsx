@@ -33,6 +33,7 @@ import { appOff, assistantShown, shown, simpleMode, useUILevel } from "../lib/ui
 import { placeOf, visibleMenu, type MenuSection } from "../lib/simpleMenu";
 import { AdvancedBanner, AdvancedSwitchItem } from "./AdvancedFeatures";
 import { InstallBanner } from "./InstallBanner";
+import { MiniPlayer, useMusicActive } from "./music/MusicPlayer";
 import { nav, type NavItem } from "./navItems";
 
 const navItem = (path: string) => nav.flatMap((g) => g.items).find((i) => i.to === path);
@@ -251,6 +252,8 @@ export function Layout({ me }: { me: Me }) {
     else if (d === "sessions") setSessions(true);
   });
   const loc = useLocation();
+  // The music goes on between pages: a small player everywhere but in Music (which has the full one).
+  const miniPlayer = useMusicActive() && loc.pathname !== "/music";
   const nav_ = useNavigate();
   const ui = useUILevel(me);
   // An advanced page opened from a link in simple mode says why it is not in the menu.
@@ -373,10 +376,12 @@ export function Layout({ me }: { me: Me }) {
             {place && place.group.paths.length > 1 && <PageTabs paths={place.group.paths} />}
             <div key={loc.pathname} className="shell-page">{hiddenPage && <AdvancedBanner me={me} />}<PageBoundary><Outlet /></PageBoundary></div>
             <div className="shell-tab-space lg:hidden" aria-hidden />
+            {miniPlayer && <div className="h-20" aria-hidden />}
           </div>
         </main>
       </div>
       <MobileTabs />
+      {miniPlayer && <MiniPlayer />}
       <PasswordModal open={pwModal} onClose={() => setPwModal(false)} />
       <TwoFactorModal open={tfa} onClose={() => setTfa(false)} />
       <PasskeysModal open={passkeys} onClose={() => setPasskeys(false)} />

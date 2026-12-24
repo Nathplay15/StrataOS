@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -451,6 +452,48 @@ func (s *Server) familyTreeRoutes() {
 		}
 		s.audit(r, "familytree", "Family tree deleted: "+cur.Name)
 		return nil, nil
+	})
+
+	// The chart of many generations around ?root= (the tree's own when
+	// left out): ?up= generations of ancestors and ?down= of descendants
+	// (12 at most each), laid out by the server; ?living=hide is the chart
+	// "to share" (printed for others): people who may be alive keep only
+	// their surname, as in the GEDCOM export, and lose their photo.
+	s.user("GET /api/familytree/trees/{id}/chart", func(r *http.Request) (any, error) {
+		db, w, err := s.familyTreeCtx(r)
+		if err != nil {
+			return nil, err
+		}
+		t, err := db.Get(w, r.PathValue("id"))
+		if err != nil {
+			return nil, familyTreeErr(err)
+		}
+		q := r.URL.Query()
+		gens := func(k string, def int) int {
+			n, err := strconv.Atoi(q.Get(k))
+			if err != nil {
+				return def
+			}
+			return n
+		}
+		c := familytree.MakeChart(&t, familytree.ChartOptions{Root: q.Get("root"), Up: gens("up", 4), Down: gens("down", 2), HideLiving: q.Get("living") == "hide"})
+		// The first photo each shown person still has, for the boxes.
+		photos := map[string]string{}
+		v := s.familyTreeViewer(w)
+		for _, n := range c.Nodes {
+			if _, done := photos[n.ID]; done || n.Living {
+				continue
+			}
+			if p := t.Person(n.ID); p != nil {
+				for _, ph := range p.Photos {
+					if _, ok := v.photoVisible(ph); ok {
+						photos[n.ID] = ph.Path
+						break
+					}
+				}
+			}
+		}
+		return map[string]any{"name": t.Name, "chart": c, "photos": photos}, nil
 	})
 
 	// The tree as a GEDCOM file; ?living=hide leaves out the details of the

@@ -586,6 +586,21 @@ body {
   background: linear-gradient(135deg, rgba(131, 150, 255, 0.3), rgba(92, 200, 255, 0.14));
 }
 
+/* Family tree: printing the chart prints the chart only (page size set by the page). */
+.familytree-print-root {
+  display: none;
+}
+@media print {
+  html.familytree-printing body > * {
+    display: none !important;
+  }
+  html.familytree-printing body > .familytree-print-root {
+    display: block !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
+
 /* Pets: printing the pet-sitter sheet from its preview prints the sheet only. */
 .pets-print-root {
   display: none;

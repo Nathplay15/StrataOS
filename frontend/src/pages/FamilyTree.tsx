@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  ArrowLeft, BookHeart, Download, Heart, Home, ImagePlus, Link2, List, Lock, MapPin, Network, Pencil, Plus, Search, Settings, Share2, Trash2, TreeDeciduous, Unlink, Upload, UserPlus, Users, X,
+  ArrowLeft, BookHeart, Download, GitFork, Heart, Home, ImagePlus, Link2, List, Lock, MapPin, Network, Pencil, Plus, Search, Settings, Share2, Trash2, TreeDeciduous, Unlink, Upload, UserPlus, Users, X,
 } from "lucide-react";
 import { api, ApiError, q } from "../lib/api";
 import { useAction } from "../lib/hooks";
@@ -20,6 +20,7 @@ import {
   emptyInput, formatDate, fullName, generationsAbove, indexTree, initials, inputOf, isDeceased, lifeSpan, nameOfFile, photoURL, relativesOf, searchPeople,
   type FTDate, type FTEvent, type FTMemory, type FTPerson, type FTSummary, type FTTree, type ImportReport, type PersonInput, type Qualifier, type Relation, type TreeIndex,
 } from "../lib/familytree";
+import { ChartView } from "./familytree/FamilyChart";
 import { Badge, Button, Checkbox, Empty, ErrorBox, Field, IconButton, Input, Modal, PageHeader, Select, Spinner, Switch, Tabs, useUI } from "../components/ui";
 
 const MAX_IMPORT = 16 << 20;
@@ -194,7 +195,7 @@ function TreeView({ id, me, onBack }: { id: string; me: Me; onBack: () => void }
   const admin = me.role === "admin";
   const { confirm } = useUI();
   const t = useQuery({ queryKey: ["familytree-tree", id], queryFn: () => api.get<FTTree>(`/api/familytree/trees/${id}`) });
-  const [view, setView] = useState<"tree" | "people">("tree");
+  const [view, setView] = useState<"tree" | "chart" | "people">("tree");
   const [focus, setFocus] = useState("");
   const [sheet, setSheet] = useState<string | null>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
@@ -241,15 +242,17 @@ function TreeView({ id, me, onBack }: { id: string; me: Me; onBack: () => void }
       ) : <>
         <Tabs value={view} onChange={setView} tabs={[
           { id: "tree", label: <span className="inline-flex items-center gap-1.5"><Network size={14} />{tr("Tree")}</span> },
+          { id: "chart", label: <span className="inline-flex items-center gap-1.5"><GitFork size={14} />{tr("Generations")}</span> },
           { id: "people", label: <span className="inline-flex items-center gap-1.5"><List size={14} />{tr("Everyone")}</span> },
         ]} />
         {view === "tree" && <FocusView tree={tree} ix={ix} person={current} onFocus={setFocus} onOpen={setSheet} onAdd={add} />}
+        {view === "chart" && <ChartView tree={tree} root={current.id} onOpen={setSheet} onFocus={setFocus} />}
         {view === "people" && <PeopleList tree={tree} ix={ix} onOpen={setSheet} />}
       </>}
 
       {sheet && ix.people.get(sheet) && (
         <PersonSheet tree={tree} ix={ix} person={ix.people.get(sheet)!} onClose={() => setSheet(null)}
-          onFocus={(p) => { setFocus(p); setSheet(null); setView("tree"); }} onOpen={setSheet}
+          onFocus={(p) => { setFocus(p); setSheet(null); if (view === "people") setView("tree"); }} onOpen={setSheet}
           onEdit={(p) => setEditing({ person: p, title: tr("Edit {0}", fullName(p)) })} onAdd={add} onLink={(pid, as) => setLinking({ pid, as })} />
       )}
       {editing && <PersonEditor tree={tree} editing={editing} onClose={() => setEditing(null)} onSaved={(pid) => { const linked = !!editing.to; setEditing(null); if (pid && !linked) setFocus(pid); }} />}

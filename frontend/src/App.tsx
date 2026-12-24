@@ -10,6 +10,7 @@ import { AppBadge } from "./lib/badge";
 import { Login } from "./pages/Auth";
 import { Setup } from "./pages/Setup";
 import { Desktop } from "./desktop/Desktop";
+import { MusicPlayerProvider } from "./components/music/MusicPlayer";
 import { Splash } from "./components/Splash";
 import { useAccountUIMode, useDesktopMode } from "./desktop/mode";
 import { useUIStyleRoot } from "./lib/uistyle";
@@ -170,8 +171,11 @@ function Root() {
   if (desktop) {
     return (
       <JobsProvider>
-        <Desktop me={me} />
         <AppBadge />
+        {/* Same place as in the classic interface: the music goes on when the mode changes. */}
+        <MusicPlayerProvider>
+          <Desktop me={me} />
+        </MusicPlayerProvider>
       </JobsProvider>
     );
   }
@@ -181,6 +185,7 @@ function Root() {
   return (
     <JobsProvider>
       <AppBadge />
+      <MusicPlayerProvider>
       <Suspense fallback={<Spinner />}>
         <Routes>
           <Route element={<Layout me={me} />}>
@@ -277,6 +282,7 @@ function Root() {
           </Route>
         </Routes>
       </Suspense>
+      </MusicPlayerProvider>
     </JobsProvider>
   );
 }
