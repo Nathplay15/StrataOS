@@ -10234,5 +10234,7 @@
  "Uses the Internet": "使用互联网",
  "Web": "网页",
  "What it can access": "它可以访问的内容",
- "see Flathub": "见 Flathub"
+ "see Flathub": "见 Flathub",
+ "On that page: sign in, create a key, copy it and paste it here. The API is often billed separately from a chat subscription.": "在该页面上：登录、创建密钥、复制后粘贴到这里。API 通常与聊天订阅分开计费。",
+ "{0} offers no account sign-in for apps like StrataOS: an API key is the way it documents.": "{0} 不为 StrataOS 这类应用提供账户登录：API 密钥是其文档中说明的方式。"
 }

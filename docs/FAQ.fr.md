@@ -413,6 +413,12 @@ Pas dans l'interface : le coffre d'urgence n'a pas de vue administrateur, et il 
 
 N'ouvrez pas de ticket public : signalez-la en privé (voir [Contribuer et sécurité](../SECURITY.md)).
 
+## Assistant (IA)
+
+### Puis-je connecter l'assistant avec mon compte Mistral, DeepSeek, Kimi ou Claude ?
+
+Non : aucun d'eux ne propose de connexion qu'une application sur votre propre NAS puisse utiliser avec votre compte, donc StrataOS utilise une clé d'API. Paramètres → **Assistant (IA)** → *Ajouter un fournisseur en un clic* : choisissez le fournisseur, ouvrez *Où obtenir une clé ?*, créez une clé, collez-la et cliquez sur **Tester la clé**. Si elle est refusée, le message dit pourquoi (clé incomplète ou expirée, plus de crédit…). L'API est souvent payée à part d'un abonnement de chat. Seul un compte ChatGPT peut être connecté, et seulement à titre expérimental (voir le [guide d'utilisation](GUIDE.fr.md)).
+
 ## Signaler un bug
 
 ### Comment signaler un bug ?

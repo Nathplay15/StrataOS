@@ -10234,5 +10234,7 @@
  "Uses the Internet": "Usa a Internet",
  "Web": "Web",
  "What it can access": "A que pode aceder",
- "see Flathub": "ver o Flathub"
+ "see Flathub": "ver o Flathub",
+ "On that page: sign in, create a key, copy it and paste it here. The API is often billed separately from a chat subscription.": "Nessa página: inicie sessão, crie uma chave, copie-a e cole-a aqui. A API é muitas vezes faturada à parte de uma subscrição de chat.",
+ "{0} offers no account sign-in for apps like StrataOS: an API key is the way it documents.": "{0} não oferece início de sessão com conta para aplicações como o StrataOS: uma chave de API é o método que documenta."
 }

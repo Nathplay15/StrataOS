@@ -5904,4 +5904,13 @@ export const serverTexts: [string, string][] = [
   ["Attente du démarrage de Jellyfin…", "Waiting for Jellyfin to start..."],
   ["Attente du démarrage de Plex…", "Waiting for Plex to start..."],
   ["{0} tourne maintenant depuis son paquet ; le conteneur {1} reste arrêté avec ses données", "{0} now runs from its package; the container {1} stays stopped with its data"],
+  // 0.21: API-key setup (no documented sign-in at Mistral, DeepSeek, Kimi, Anthropic)
+  ["Cette clé ressemble à une clé d'Anthropic Claude, pas de {0} : choisissez Anthropic Claude dans la liste, ou collez une clé de {1}.", "This looks like a key of Anthropic Claude, not of {0}: choose Anthropic Claude in the list, or paste a key of {1}."],
+  ["{0} a refusé la clé : vérifiez qu'elle a été copiée en entier et qu'elle n'a pas été supprimée ou n'a pas expiré. Sinon, créez une nouvelle clé sur sa page.", "{0} refused the key: check that it was copied whole, and that it was not deleted or did not expire. Otherwise create a new key on its page."],
+  ["La clé est bonne, mais le compte {0} n'a plus de crédit ou a atteint sa limite de dépenses : ajoutez du crédit sur le site du fournisseur, puis testez à nouveau.", "The key is right, but the {0} account has no credit left or reached its spending limit: add credit on the provider's site, then test again."],
+  ["{0} connaît la clé mais ne l'autorise pas ici : vérifiez ses autorisations ou son espace de travail dans la console du fournisseur, ou créez une nouvelle clé.", "{0} knows the key but does not allow it here: check its permissions or workspace in the provider's console, or create a new key."],
+  ["{0} reçoit trop de demandes en ce moment : attendez une minute, puis testez à nouveau.", "{0} receives too many requests right now: wait a minute, then test again."],
+  ["{0} n'est pas disponible pour le moment : réessayez dans quelques minutes.", "{0} is not available right now: try again in a few minutes."],
+  ["La clé contient des espaces : copiez-la de nouveau depuis la page du fournisseur, d'un seul tenant.", "The key contains spaces: copy it again from the provider's page, in one piece."],
+  ["La clé est trop courte : copiez-la de nouveau depuis la page du fournisseur, d'un seul tenant.", "The key is too short: copy it again from the provider's page, in one piece."],
 ];

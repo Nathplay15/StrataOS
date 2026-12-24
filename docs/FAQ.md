@@ -413,6 +413,12 @@ Not in the interface: the emergency vault has no administrator view, and it is e
 
 Please don't open a public issue: report it privately (see [Contributing and security](../SECURITY.md)).
 
+## Assistant (AI)
+
+### Can I sign in to the assistant with my Mistral, DeepSeek, Kimi or Claude account?
+
+No: none of them offers a sign-in that an app on your own NAS can use with your account, so StrataOS uses an API key. Settings → **Assistant (AI)** → *Add a provider in one click*: choose the provider, open *Where do I get a key?*, create a key, paste it and click **Test the key**. If it is refused, the message says why (incomplete or expired key, no credit left…). The API is often paid separately from a chat subscription. Only a ChatGPT account can be connected, and only experimentally (see the [user guide](GUIDE.md)).
+
 ## Reporting bugs
 
 ### How do I report a bug?

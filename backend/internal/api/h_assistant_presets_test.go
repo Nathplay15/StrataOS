@@ -223,7 +223,7 @@ func TestAssistantPresetCheck(t *testing.T) {
 		_ = json.NewDecoder(resp.Body).Decode(&out)
 		return resp.StatusCode, out
 	}
-	if code, out := call(`{"preset":"mistral","key":"sk-1"}`); code != 200 || out["model"] != "mistral-medium-latest" || auth != "Bearer sk-1" {
+	if code, out := call(`{"preset":"mistral","key":" \"Bearer sk-1234567890abcdef\"\n"}`); code != 200 || out["model"] != "mistral-medium-latest" || auth != "Bearer sk-1234567890abcdef" {
 		t.Fatalf("check: %d %v %q", code, out, auth)
 	}
 	if code, _ := call(`{"preset":"mistral","key":""}`); code != 400 {
