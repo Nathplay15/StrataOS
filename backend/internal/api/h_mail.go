@@ -241,13 +241,14 @@ type mailCertView struct {
 // mailCert reads the certificate the mail server uses.
 func (s *Server) mailCert(c store.Mail) mailCertView {
 	v := mailCertView{Names: []string{}}
-	certFile, _, le, _ := s.mailCertFiles(c)
-	if certFile == "" {
-		return v
-	}
-	b, err := os.ReadFile(certFile)
-	if err != nil {
-		return v
+	// Read only: the files are written when the configuration is applied.
+	var b []byte
+	le, ok := s.mailLECert(c)
+	if ok {
+		b = le.Cert
+	} else if s.certs != nil {
+		certFile, _ := s.certs.Files()
+		b, _ = os.ReadFile(certFile)
 	}
 	blk, _ := pem.Decode(b)
 	if blk == nil {
@@ -260,7 +261,7 @@ func (s *Server) mailCert(c store.Mail) mailCertView {
 	v.Names = append(v.Names, x.DNSNames...)
 	v.SelfSigned = x.Issuer.String() == x.Subject.String()
 	v.Covers = c.Hostname != "" && x.VerifyHostname(c.Hostname) == nil
-	v.LetsEncrypt = le
+	v.LetsEncrypt = ok
 	v.NotAfter = x.NotAfter
 	return v
 }
