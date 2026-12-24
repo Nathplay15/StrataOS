@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"os"
 	"strconv"
 	"strings"
 	"testing"
@@ -250,5 +251,32 @@ func TestSocketOwner(t *testing.T) {
 	}
 	if RootOnly("192.0.2.5:5555") || RootOnly("garbage") {
 		t.Fatal("a remote address is never root")
+	}
+}
+
+// Samba's Spotlight server queries with the effective uid of the connected
+// account: its socket is accepted when the process is rpcd_mdssvc started
+// by root, not when an account runs a copy of it, nor for another program.
+func TestSambaSocket(t *testing.T) {
+	dir := t.TempDir()
+	oldProc, oldExe := ProcDir, MdssvcExe
+	ProcDir, MdssvcExe = dir, "/usr/libexec/samba/rpcd_mdssvc"
+	t.Cleanup(func() { ProcDir, MdssvcExe = oldProc, oldExe })
+	proc := func(pid, exe, uids, sock string) {
+		p := dir + "/" + pid
+		if err := os.MkdirAll(p+"/fd", 0o755); err != nil {
+			t.Fatal(err)
+		}
+		_ = os.Symlink(exe, p+"/exe")
+		_ = os.WriteFile(p+"/status", []byte("Name:\trpcd_mdssvc\nUid:\t"+uids+"\nGid:\t0\t0\t0\t0\n"), 0o644)
+		_ = os.Symlink("socket:["+sock+"]", p+"/fd/12")
+	}
+	proc("100", MdssvcExe, "0\t1000\t0\t1000", "555")       // root's worker, as alice now
+	proc("200", MdssvcExe, "1000\t1000\t1000\t1000", "666") // alice's own copy
+	proc("300", "/usr/bin/curl", "0\t0\t0\t0", "777")       // another program
+	for inode, want := range map[string]bool{"555": true, "666": false, "777": false, "888": false, "0": false} {
+		if got := sambaSocket(inode); got != want {
+			t.Errorf("socket %s: %v, want %v", inode, got, want)
+		}
 	}
 }
