@@ -14,6 +14,7 @@ import { S3KeysModal } from "../components/S3Keys";
 import { MyMailModal, useMyMail } from "../components/MyMail";
 import { MyAppsModal } from "../components/MyApps";
 import { TwoFactorPrompt } from "../components/TwoFactorPrompt";
+import { DesktopTour } from "../components/DesktopTour";
 import { MobileDevicesModal } from "../components/MobileDevices";
 import { AppIcon, appById, appForPath, appsFor, type AppDef } from "./apps";
 import { simpleMode, useUILevel } from "../lib/uilevel";
@@ -523,6 +524,7 @@ function DesktopInner({ me }: { me: Me }) {
       )}
       <WidgetsModal me={me} open={widgetsOpen} onClose={() => setWidgetsOpen(false)} />
       <WindowSwitcher />
+      <DesktopTour />
       {prefs.isLoading && <Splash />}
     </div>
   );
