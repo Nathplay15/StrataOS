@@ -260,6 +260,10 @@ No. The app is an APK from the Releases page and updates itself from the signed 
 
 Shared folders → **Open on my computer** (also in Files and on the home page): it shows the address of the folder (`\\nas\Photos` on Windows, `smb://nas/Photos` on a Mac or Linux), a copy button and the steps for your system. If the name of the NAS does not work, use the IP address listed under *If it does not work*.
 
+### Can I search the NAS from my Mac's Finder (Spotlight)?
+
+Yes. Open a shared folder of the NAS in the Finder and type in its search box: files come up by their name and by the words inside them (text, Office, PDF… once indexed). You only see the files your account may open. Nothing to install on the Mac or on the NAS; an administrator can turn it off in Settings → Advanced → File sharing (SMB). From the web interface, the search at the top (Ctrl+K) finds the same files and also what you keep in the apps (notes, recipes, papers…).
+
 ### I deleted a file in Files. Where is it?
 
 In the recycle bin of its shared folder: **Recycle bin** in Files, from any folder of that share. It stays there until it is restored or deleted from the bin. Only a folder without a recycle bin deletes for good, and it asks first.
