@@ -101,6 +101,14 @@ La synchronisation bidirectionnelle et la synchronisation cloud gardent des doss
 
 La sauvegarde ne peut pas être restaurée : personne, StrataOS compris, ne peut la déchiffrer. Gardez le mot de passe en lieu sûr, hors du NAS. StrataOS teste aussi chaque mois la restauration de quelques fichiers de chaque sauvegarde, et **Restaurer…** dans Sauvegarde vous permet de vérifier vous-même.
 
+### La hiérarchisation a mis mes fichiers dans le cloud : sont-ils encore sauvegardés ?
+
+Les sauvegardes du NAS laissent de côté les fichiers gardés dans le cloud : les copies faites avant le départ d'un fichier restent, mais aucune nouvelle version n'est faite tant qu'il est dans le cloud, donc la copie du cloud est sa seule copie récente. Choisissez un stockage fiable, avec versions s'il les propose, et gardez une sauvegarde de configuration avec ses secrets : elle contient la clé de chiffrement, sans laquelle les fichiers du cloud ne peuvent pas être relus. Pour tout remettre sur le NAS : **Tout rapatrier** (Hiérarchisation vers le cloud).
+
+### Un fichier gardé dans le cloud affiche « permission refusée ».
+
+Le stockage cloud est injoignable (réseau, clés, service en panne), ou un programme qui lit des dossiers entiers (rsync, restic, rclone, un antivirus) a voulu l'ouvrir : ces programmes sont refusés au lieu de tout rapatrier. Rien n'est perdu : le fichier s'ouvre de nouveau dès que le cloud répond. La page Hiérarchisation vers le cloud montre l'état du stockage et les événements récents.
+
 ### Les sauvegardes contiennent-elles mes réglages ?
 
 Pas par défaut. Paramètres → **Sauvegarde de la configuration** exporte les réglages, comptes, dossiers partagés, tâches et applications (pas vos fichiers), et peut en faire une copie chaque jour. Choisissez un dossier partagé qui est lui-même sauvegardé.

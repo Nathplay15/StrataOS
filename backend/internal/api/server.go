@@ -203,6 +203,7 @@ func New(c Config) *Server {
 	go s.smartLoop()
 	go s.shareQuotaLoop()
 	go s.energyLoop()
+	go s.tieringLoop()
 	go s.warrantyLoop()
 	go s.loansLoop()
 	go s.upkeepLoop()

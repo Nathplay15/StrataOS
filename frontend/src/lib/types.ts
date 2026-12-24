@@ -504,6 +504,8 @@ export interface FileEntry {
   lock?: FileLock;
   openBy?: string[];
   labels?: string[];
+  /** Kept in the cloud by cloud tiering: brought back when opened. */
+  offline?: boolean;
 }
 
 export interface Service {

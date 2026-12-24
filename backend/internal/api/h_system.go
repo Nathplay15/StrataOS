@@ -56,6 +56,7 @@ const scriptsDir = "/usr/lib/strata/scripts"
 
 func (s *Server) systemRoutes() {
 	s.cloudmountRoutes()
+	s.tieringRoutes()
 	s.user("GET /api/system/info", func(r *http.Request) (any, error) {
 		return system.GetInfo(s.version), nil
 	})

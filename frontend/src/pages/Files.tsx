@@ -337,6 +337,7 @@ export default function Files() {
                         {icon(e)}<span className={cx("hover:text-accent", data?.encrypted && "mono text-[12px] text-muted")}>{shownName(e)}</span>
                         {atShares && sharesList.find((x) => x.path === e.path)?.description && <span className="text-muted text-[12px]">{sharesList.find((x) => x.path === e.path)!.description}</span>}
                         {e.encrypted && <span className="rounded-full bg-ok/10 px-2 py-0.5 text-[11px] text-ok">{tr("End-to-end encrypted")}</span>}
+                        {e.offline && <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] text-accent" title={tr("Kept in the cloud (cloud tiering): opening it brings it back to the NAS first.")}>{tr("In the cloud")}</span>}
                       </button>
                       {(e.lock || e.openBy?.length || e.labels?.length) && (
                         <div className="mt-1 flex flex-wrap items-center gap-1.5 pl-7">

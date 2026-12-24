@@ -55,6 +55,7 @@ const UPSPage = lazy(() => import("./pages/system/UPS"));
 const VirtualMachines = lazy(() => import("./pages/vms/VirtualMachines"));
 const CloudSync = lazy(() => import("./pages/system/CloudSync"));
 const CloudMounts = lazy(() => import("./pages/system/CloudMounts"));
+const Tiering = lazy(() => import("./pages/system/Tiering"));
 const FileServicesPage = lazy(() => import("./pages/system/FileServices"));
 const DirectoryPage = lazy(() => import("./pages/system/Directory"));
 const AntivirusPage = lazy(() => import("./pages/system/Antivirus"));
@@ -272,6 +273,7 @@ function Root() {
             <Route path="surveillance" element={A(<SurveillancePage />)} />
             <Route path="cloudsync" element={A(<CloudSync />)} />
             <Route path="cloudmounts" element={A(<CloudMounts />)} />
+            <Route path="tiering" element={A(<Tiering />)} />
             <Route path="system/fileservices" element={A(<FileServicesPage />)} />
             <Route path="system/directory" element={A(<DirectoryPage />)} />
             <Route path="system/antivirus" element={A(<AntivirusPage />)} />

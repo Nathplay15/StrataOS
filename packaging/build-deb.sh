@@ -17,6 +17,8 @@ install -Dm644 packaging/systemd/strataos-hdmi.service "$ROOT/usr/lib/systemd/sy
 install -Dm644 packaging/systemd/strata-hostapd@.service "$ROOT/usr/lib/systemd/system/strata-hostapd@.service"
 install -Dm644 packaging/systemd/strata-portal@.service "$ROOT/usr/lib/systemd/system/strata-portal@.service"
 install -Dm644 packaging/systemd/strata-dl.service "$ROOT/usr/lib/systemd/system/strata-dl.service"
+# Cloud tiering service (enabled by the daemon when cloud tiering is set up).
+install -Dm644 packaging/systemd/strata-tierd.service "$ROOT/usr/lib/systemd/system/strata-tierd.service"
 # Persistent post-update check/rollback units: enabled before an update
 # installs, so a reboot during the check window cannot lose the rollback.
 install -Dm644 packaging/systemd/strata-update-check.service "$ROOT/usr/lib/systemd/system/strata-update-check.service"

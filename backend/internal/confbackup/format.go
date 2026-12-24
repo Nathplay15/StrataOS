@@ -128,6 +128,18 @@ type Config struct {
 	// Since 0.19.1: the network parental control (devices, time slots,
 	// filters; not the pauses running).
 	Parental *parental.Config `json:"parental,omitempty"`
+	// Since 0.21: cloud tiering (the bucket and the folders; the secret key
+	// and the encryption key are secrets: without that key the files kept
+	// in the cloud cannot be read back).
+	Tiering *Tiering `json:"tiering,omitempty"`
+}
+
+// Tiering is cloud tiering (store.Tiering without its keys).
+type Tiering struct {
+	Target  store.TieringTarget `json:"target"`
+	Rules   []store.TieringRule `json:"rules"`
+	RunHour int                 `json:"runHour"`
+	Paused  bool                `json:"paused,omitempty"`
 }
 
 // SSO is the single sign-on of the apps (store.SSO): the address of the

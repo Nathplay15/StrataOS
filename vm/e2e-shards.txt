@@ -159,6 +159,7 @@
 99x-0210-familytree-music.sh     10  # estimate (not run yet): family tree chart API, music player in the bundle
 99x-0210-saas-backup.sh            5  # estimate (not run yet); no outside service
 99x-0210-filelock.sh             40  # estimate (not run yet): restarts the daemon once (expired lock); turns WebDAV on and back
+99x-0210-tiering.sh              90  # estimate (not run yet); fake S3 on the host (vm/test-s3.py); share Media of 002
 z1-restore-points.sh            119
 z2-reboot.sh                     40  with:019-encrypted-shares.sh  # encrypted share Coffre of 019
 z3-missing-disks.sh             189
