@@ -276,7 +276,9 @@ func Fetch(ctx context.Context, l Location) (*Fetched, error) {
 		// error fetching it matters only when a key was given (fetchVerified).
 		sig, code, err := get(ctx, index+".sig", 4096)
 		switch {
-		case err == nil && !looksHTML(sig):
+		// A raw signature is 64 random bytes: it may well start with "<",
+		// so only a longer answer (base64 or a web page) is checked for HTML.
+		case err == nil && (len(sig) == ed25519.SignatureSize || !looksHTML(sig)):
 			f.Sig = sig
 		case err == nil, code == 404 || code == 403 || code == 410 || code == 400:
 		default:

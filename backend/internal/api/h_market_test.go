@@ -380,3 +380,23 @@ func TestRevalidateCommunityStack(t *testing.T) {
 		t.Errorf("non-community stack second-guessed: %v", err)
 	}
 }
+
+// A raw signature is 64 random bytes; one that starts with "<" (1 in 256)
+// was taken for a web page and dropped, so the signed store was refused.
+func TestCatalogRawSignatureStartingWithLT(t *testing.T) {
+	_, call := marketTestServer(t)
+	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
+	var idx, sig []byte
+	for i := 0; ; i++ {
+		idx = catalogJSON(fmt.Sprintf("1.%d", i))
+		if sig = ed25519.Sign(priv, idx); sig[0] == '<' {
+			break
+		}
+	}
+	srv := httptest.NewServer(&catalogServer{index: idx, sig: sig})
+	defer srv.Close()
+	code, res := call("POST", "/api/apps/sources", `{"url":"`+srv.URL+`/catalog.json","publicKey":"`+market.FormatPublicKey(pub)+`"}`)
+	if code != 200 || res["trust"] != "signed" {
+		t.Fatalf("signed add: %d %v", code, res)
+	}
+}
