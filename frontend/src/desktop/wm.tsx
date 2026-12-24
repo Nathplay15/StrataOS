@@ -36,7 +36,7 @@ export const useWM = () => useContext(Ctx);
 
 export { InWindow } from "./context";
 
-export const TASKBAR = 48;
+export const TASKBAR = 40;
 const SESSION_KEY = "strata-open-windows";
 
 const store = {

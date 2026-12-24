@@ -23,7 +23,7 @@ async function login(page, { mode = "desktop", windows = [], geometry = {}, them
     localStorage.setItem("strata-lang", "en");
     localStorage.setItem("strata-theme", theme);
     if (style !== "glass") localStorage.setItem("strata-style", style);
-    for (const [app, g] of Object.entries(geometry)) localStorage.setItem(`strata-win-${app}`, JSON.stringify({ ...g, sw: window.innerWidth, sh: window.innerHeight - 48 }));
+    for (const [app, g] of Object.entries(geometry)) localStorage.setItem(`strata-win-${app}`, JSON.stringify({ ...g, sw: window.innerWidth, sh: window.innerHeight - 40 }));
     localStorage.setItem("strata-ui-mode", mode);
     sessionStorage.setItem("strata-open-windows", JSON.stringify(windows));
     await fetch("/api/login", { method: "POST", headers: { "X-Strata": "1", "Content-Type": "application/json" }, body: JSON.stringify({ username: "admin", password: "Strata-Test-2026" }) });

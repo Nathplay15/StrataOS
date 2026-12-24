@@ -131,7 +131,9 @@ func TestValidDesktopExtras(t *testing.T) {
 		func() error { return validDesktopExtras([]string{"files", "files"}, nil, nil, "") },
 		func() error { return validDesktopExtras([]string{"a b"}, nil, nil, "") },
 		func() error { return validDesktopExtras(nil, map[string]store.WidgetOpt{"nope": {}}, nil, "") },
-		func() error { return validDesktopExtras(nil, map[string]store.WidgetOpt{"device": {Size: "xl"}}, nil, "") },
+		func() error {
+			return validDesktopExtras(nil, map[string]store.WidgetOpt{"device": {Size: "xl"}}, nil, "")
+		},
 		func() error { return validDesktopExtras(nil, nil, map[string]bool{"weather": true}, "") },
 		func() error { return validDesktopExtras(nil, nil, nil, "stretch") },
 	}
