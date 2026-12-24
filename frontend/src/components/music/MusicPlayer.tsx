@@ -3,7 +3,7 @@
 // element for the whole signed-in session (classic interface and desktop
 // mode alike), the queue, shuffle and repeat, the phone's lock-screen and
 // the media keys (Media Session API), and playback on a TV or a speaker of
-// the home through the casting of the Media app. The Music page shows the
+// the home through casting. The Music page shows the
 // full bar; elsewhere a small bar (classic interface) or the taskbar
 // (desktop mode) keeps the controls at hand.
 //
@@ -20,6 +20,7 @@ import { cx } from "../../lib/format";
 import { tr } from "../../lib/i18n";
 import { castEnded, clock, current, emptyQueue, enqueue, makeQueue, nextPos, prevPos, setShuffle, upcoming, type Queue, type Repeat as RepeatMode } from "../../lib/music";
 import { AppLink } from "../AppLink";
+import { requestPlace } from "../media/MediaShell";
 import { ReceiverIcon, useReceivers, type CastSession } from "../Cast";
 import { Badge, Button, ErrorBox, IconButton, Modal, Spinner, useUI } from "../ui";
 
@@ -294,10 +295,10 @@ function OutputMenu({ p, speakers, onClose }: { p: Player; speakers: boolean; on
         {speakers && (
           <div className="space-y-2 border-t border-line pt-3">
             <div className="flex items-center gap-2 font-medium"><Speaker size={15} className="text-muted" />{tr("Multi-room speakers (OwnTone)")}</div>
-            <p className="text-[12.5px] text-muted">{tr("Sends the queue to the music server of the speakers (AirPlay and Chromecast, several rooms in sync). Choose the speakers and the volume in Media → Music & speakers.")}</p>
+            <p className="text-[12.5px] text-muted">{tr("Sends the queue to the music server of the speakers (AirPlay and Chromecast, several rooms in sync). Choose the speakers and the volume in Music → Multi-room speakers.")}</p>
             <div className="flex flex-wrap gap-2">
               <Button size="sm" variant="primary" icon={<Speaker size={14} />} disabled={!current(p.queue)} loading={send.isPending} onClick={() => send.mutate()}>{tr("Send to the speakers")}</Button>
-              <span onClick={onClose}><AppLink to="/media" className="inline-flex items-center rounded-lg px-3 py-1.5 text-[12.5px] text-accent hover:underline">{tr("Choose the speakers")}</AppLink></span>
+              <span onClick={() => { requestPlace("music", "speakers"); onClose(); }}><AppLink to="/music" className="inline-flex items-center rounded-lg px-3 py-1.5 text-[12.5px] text-accent hover:underline">{tr("Choose the speakers")}</AppLink></span>
             </div>
           </div>
         )}
