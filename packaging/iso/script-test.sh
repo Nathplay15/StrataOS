@@ -55,7 +55,31 @@ rm "$T/backup/manifest.sig"
 verify_sig "$T/backup/manifest.json" >/dev/null 2>&1
 check "unsigned manifest refused" "$?" "1"
 
+# --- restore.sh add_cand(): the stick's backup is a candidate like the others
+sed -n '/^add_cand()/,/^}/p' packaging/iso/restore.sh > "$T/addcand.sh"
+log() { :; }
+# shellcheck disable=SC1091
+. "$T/addcand.sh"
+cands=""
+mkdir -p "$T/stick/strataos-system-backup/rescue-stick"
+cp "$T/backup/manifest.json" "$T/stick/strataos-system-backup/rescue-stick/manifest.json"
+sed -i 's/"evil"/"nas"/' "$T/stick/strataos-system-backup/rescue-stick/manifest.json"
+openssl pkeyutl -sign -inkey "$T/key.pem" -rawin -in "$T/stick/strataos-system-backup/rescue-stick/manifest.json" | base64 -w0 > "$T/stick/strataos-system-backup/rescue-stick/manifest.sig"
+add_cand "$T/stick/strataos-system-backup/rescue-stick/manifest.json" rescue-stick
+check "stick backup is a signed candidate" "$(printf '%s' "$cands" | awk -F'\t' '{print $3, $5, $7}')" "nas yes rescue-stick"
+ln -s "$T/stick/strataos-system-backup/rescue-stick/manifest.json" "$T/link.json"
+add_cand "$T/link.json" rescue-stick
+check "symlinked manifest is not a candidate" "$(printf '%s' "$cands" | grep -c .)" "1"
+
 # --- static guards ---------------------------------------------------------
+grep -q 'strata_restore_stick=no' packaging/iso/restore.sh
+check "the stick's backup can be ignored" "$?" "0"
+grep -q 'packaging/iso/rescue.templates' packaging/iso/build-iso.sh
+check "rescue templates are on the image" "$?" "0"
+grep -q '^Type: password' packaging/iso/rescue.templates
+check "the stick passphrase is a password question" "$?" "0"
+grep -q 'rm -f /target/root/strata-restore.sh "$passfile"' packaging/iso/restore.sh
+check "the passphrase file is removed" "$?" "0"
 grep -q 'flock -w 120' packaging/scripts/esp-sync
 check "esp-sync waits on the lock" "$?" "0"
 grep -q 'no Debian loader on /boot/efi, not copying' packaging/scripts/esp-sync

@@ -29,7 +29,7 @@ esac
 STAGE=$(mktemp -d)
 trap 'rm -rf "$STAGE"' EXIT
 mkdir -p "$STAGE/strata"
-cp packaging/iso/install.sh packaging/iso/mirror-disks.sh packaging/iso/mirror.templates packaging/iso/system-disk.sh packaging/iso/system-disk.templates packaging/iso/restore.sh "$DEB" "$STAGE/strata/"
+cp packaging/iso/install.sh packaging/iso/mirror-disks.sh packaging/iso/mirror.templates packaging/iso/system-disk.sh packaging/iso/system-disk.templates packaging/iso/restore.sh packaging/iso/rescue.templates "$DEB" "$STAGE/strata/"
 # Random root password, never stored: only its hash goes in the preseed.
 ROOT_HASH=$(head -c 32 /dev/urandom | base64 | openssl passwd -6 -stdin)
 sed -e "s|@ROOT_HASH@|$ROOT_HASH|" -e "s|@LANGUAGE@|$LANGUAGE|" -e "s|@COUNTRY@|$COUNTRY|" -e "s|@LOCALE@|$LOCALE|" \

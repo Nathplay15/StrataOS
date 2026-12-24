@@ -20,6 +20,7 @@ import (
 	"strataos/internal/docker"
 	"strataos/internal/ftsearch"
 	"strataos/internal/hdmi"
+	"strataos/internal/rescue"
 	"strataos/internal/store"
 	"strataos/web"
 )
@@ -39,6 +40,11 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == ftsearch.HelperArg {
 		ftsearch.HelperMain()
 		return
+	}
+	// strata rescue-open: the installer's restore entry reads the system
+	// backup carried by the rescue stick (packaging/iso/restore.sh).
+	if len(os.Args) > 1 && os.Args[1] == rescue.CLIArg {
+		os.Exit(rescue.CLI(os.Args[2:], os.Stdout, os.Stderr))
 	}
 	// strata console: the appliance screen on tty1 (strata-console.service).
 	if len(os.Args) > 1 && os.Args[1] == "console" {

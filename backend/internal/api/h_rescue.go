@@ -37,7 +37,8 @@ type rescueDisk struct {
 	Why string `json:"why,omitempty"`
 }
 
-// minStick: the installer image is about 1 GB.
+// minStick: the installer image is about 1 GB (more with the system
+// backup on it: checked against its size).
 const minStick = 2 << 30
 
 // blockInUse tells whether a disk or one of its partitions is mounted or
@@ -209,6 +210,27 @@ func (s *Server) systemBackupTick(tick time.Time) {
 	}
 }
 
+// isoEstimate: the size of the installer image before it is downloaded.
+const isoEstimate = 1200 << 20
+
+// stickBackup is the newest system backup that can go on the rescue stick:
+// still in its folder, with its signed manifest.
+func (s *Server) stickBackup() (store.SysBackup, bool) {
+	var list []store.SysBackup
+	s.store.Read(func(st *store.State) {
+		for _, b := range st.SysBackups {
+			list = append(list, *b)
+		}
+	})
+	slices.SortStableFunc(list, func(a, b store.SysBackup) int { return b.Created.Compare(a.Created) })
+	for _, b := range list {
+		if _, _, err := rescue.BackupFiles(b.Path); err == nil {
+			return b, true
+		}
+	}
+	return store.SysBackup{}, false
+}
+
 func keepOf(p store.SystemBackupPlan) int {
 	if p.Keep <= 0 {
 		return 2
@@ -237,8 +259,15 @@ func (s *Server) rescueRoutes() {
 			"isoName": rescue.ISOName(s.version, arch), "isoUrl": rescue.ISOURL(s.version, arch),
 			"disks": s.rescueDisks(), "plan": plan, "keep": keepOf(plan), "backups": backups, "offsiteTasks": tasks,
 		}
+		isoSize := int64(isoEstimate)
 		if _, size, ok := rescue.Cached(s.version, arch); ok {
 			out["cached"] = size
+			isoSize = size
+		}
+		out["minPassphrase"] = rescue.MinPassphrase
+		if b, ok := s.stickBackup(); ok {
+			out["stickBackup"] = b
+			out["stickNeed"] = rescue.PayloadOffset(isoSize) + rescue.PayloadSize(b.Size+64<<10)
 		}
 		return out, nil
 	})
@@ -319,9 +348,24 @@ func (s *Server) rescueRoutes() {
 	s.admin("POST /api/system/rescue/usb", func(r *http.Request) (any, error) {
 		var req struct {
 			Device string `json:"device"`
+			// WithBackup: the newest system backup goes on the stick too,
+			// encrypted with Passphrase (0.21).
+			WithBackup bool   `json:"withBackup"`
+			Passphrase string `json:"passphrase"`
 		}
 		if err := decode(r, &req); err != nil {
 			return nil, err
+		}
+		var withBackup *store.SysBackup
+		if req.WithBackup {
+			if len(req.Passphrase) < rescue.MinPassphrase {
+				return nil, badRequest(fmt.Sprintf("the passphrase must be at least %d characters", rescue.MinPassphrase))
+			}
+			b, ok := s.stickBackup()
+			if !ok {
+				return nil, badRequest("there is no system backup to put on the stick: back up the system first")
+			}
+			withBackup = &b
 		}
 		arch, pi := rescueArch()
 		if !rescue.Supported(arch, pi) {
@@ -347,32 +391,63 @@ func (s *Server) rescueRoutes() {
 		user, version := userOf(r), s.version
 		j := trackJob(key, s.jobs.Start("rescue", "Rescue USB stick", user, func(ctx context.Context, j *jobs.Job) error {
 			defer running.Delete(key)
+			// Progress: download 0-40 (0-25 with a backup), image 40-100 (25-50).
+			fetchEnd, writeEnd := 40.0, 100.0
+			if withBackup != nil {
+				fetchEnd, writeEnd = 25, 50
+			}
 			iso, err := rescue.Fetch(ctx, version, arch, j.Logf, func(d, total int64) {
 				if total > 0 {
-					j.SetProgress(float64(d) / float64(total) * 40)
+					j.SetProgress(float64(d) / float64(total) * fetchEnd)
 				}
 			})
 			if err != nil {
 				return err
 			}
-			if fi, err := os.Stat(iso); err == nil && fi.Size() > disk.Size {
+			fi, err := os.Stat(iso)
+			if err != nil {
+				return err
+			}
+			if fi.Size() > disk.Size {
 				return fmt.Errorf("the image (%d MB) does not fit on this USB disk", fi.Size()>>20)
+			}
+			if withBackup != nil {
+				if need := rescue.PayloadOffset(fi.Size()) + rescue.PayloadSize(withBackup.Size+64<<10); need > disk.Size {
+					return fmt.Errorf("the image and the system backup (%s) do not fit on this USB disk: use a stick of %d GB or more", rescue.HumanSize(need), (need+(1<<30)-1)>>30)
+				}
 			}
 			err = rescue.Write(ctx, iso, disk.Device, j.Logf, func(d, total int64) {
 				if total > 0 {
-					j.SetProgress(40 + float64(d)/float64(total)*60)
+					j.SetProgress(fetchEnd + float64(d)/float64(total)*(writeEnd-fetchEnd))
 				}
 			})
+			if err == nil && withBackup != nil {
+				err = rescue.WriteBackup(ctx, disk.Device, fi.Size(), withBackup.Path, req.Passphrase, j.Logf, func(d, total int64) {
+					if total > 0 {
+						j.SetProgress(writeEnd + float64(d)/float64(total)*(100-writeEnd))
+					}
+				})
+			}
 			if err != nil {
 				s.store.Log("error", "system", user, "Rescue USB stick failed: "+err.Error())
 				return err
 			}
+			if withBackup != nil {
+				s.store.Log("info", "system", user, fmt.Sprintf("Rescue USB stick written to %s, with the system backup of %s", disk.Model, withBackup.Created.Local().Format("2006-01-02 15:04")))
+				return nil
+			}
 			s.store.Log("info", "system", user, "Rescue USB stick written to "+disk.Model)
 			return nil
 		}))
-		s.audit(r, "system", "Rescue USB stick written to "+disk.Device+" ("+disk.Model+")")
+		what := "Rescue USB stick written to " + disk.Device + " (" + disk.Model + ")"
+		if withBackup != nil {
+			what += ", with the encrypted system backup " + withBackup.Path
+		}
+		s.audit(r, "system", what)
 		return j, nil
 	})
+
+	s.rescueOffsiteRoutes()
 
 	// The checked installer image, once the NAS has it (offline download).
 	s.adminRaw("GET /api/system/rescue/iso", func(w http.ResponseWriter, r *http.Request) {
