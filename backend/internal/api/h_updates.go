@@ -477,6 +477,7 @@ func (s *Server) updateRoutes() {
 			"channel": system.Channel(), "repository": err == nil,
 			"installed": installed, "beta": release.Prerelease(installed),
 			"early": c.Early, "waitDays": int(stagedWait(c).Hours() / 24),
+			"mirror": mirrorView(c),
 		}
 		// Staged rollout: what the next automatic update would install.
 		now := time.Now()
@@ -528,6 +529,7 @@ func (s *Server) updateRoutes() {
 		}
 		_ = s.store.Update(func(st *store.State) error {
 			req.Channel, req.Notified, req.Last, req.Seen = st.Updates.Channel, st.Updates.Notified, st.Updates.Last, st.Updates.Seen
+			req.MirrorOff = st.Updates.MirrorOff
 			st.Updates = req
 			return nil
 		})
@@ -594,7 +596,7 @@ func (s *Server) updateRoutes() {
 		return s.jobs.Start("apt", fmt.Sprintf("Downgrade to StrataOS %s", v), userOf(r), func(ctx context.Context, j *jobs.Job) error {
 			defer fleetInfoReset()
 			s.restorePointBeforeUpdate(j)
-			if err := aptRun(ctx, j, "apt-get", "update"); err != nil {
+			if err := s.aptUpdate(ctx, j); err != nil {
 				return err
 			}
 			return aptRun(ctx, j, "apt-get", "-y", "-o", "Dpkg::Options::=--force-confdef", "-o", "Dpkg::Options::=--force-confold",

@@ -219,6 +219,10 @@ Un **point de restauration** est créé avant chaque mise à jour. Mises à jour
 
 Les mises à jour automatiques installent une nouvelle version de StrataOS 7 jours après sa sortie (vous pouvez changer ce délai, ou rejoindre le groupe précoce, dans Mises à jour → Avancé), pour qu'un problème trouvé par les premiers NAS soit corrigé avant. Les correctifs de sécurité sont installés tout de suite. Mises à jour indique quelle version attend et à partir de quand elle sera installée ; « Mettre à jour StrataOS » l'installe tout de suite si vous préférez.
 
+### Et si le serveur de mises à jour est en panne ?
+
+Quand votre version de StrataOS a une **source de mises à jour de secours** (Mises à jour → Canal de mise à jour, réglages avancés), le NAS récupère les mêmes mises à jour sur un second serveur (Cloudsmith) jusqu'au retour du serveur principal. Rien à faire ; vous pouvez la désactiver à cet endroit.
+
 ### Combien consomme mon NAS ?
 
 Panneau de configuration → Alimentation → **Rapport énergie** montre l'énergie consommée chaque mois et, une fois le prix du kWh saisi, ce qu'elle coûte. Sans capteur de puissance ni onduleur qui indique la charge, c'est une estimation d'après les disques ; saisissez la puissance mesurée avec un wattmètre de prise pour un chiffre plus juste. Pour consommer moins, laissez les disques durs se mettre en veille, ou programmez une mise en veille ou un arrêt la nuit : les applications pour téléphone et ordinateur peuvent réveiller le NAS (Wake-on-LAN).

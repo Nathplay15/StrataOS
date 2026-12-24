@@ -15,7 +15,8 @@
 # (as pages.yml). The packages point to the APT repository on GitHub Pages,
 # from which installed systems update: pages.yml is started at the end, on
 # main (the github-pages environment only accepts deployments from the
-# default branch).
+# default branch). cloudsmith.yml then copies the packages to the backup APT
+# source on Cloudsmith (skipped while it is not set up).
 name: Release
 
 on:
@@ -329,3 +330,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run pages.yml --ref "${{ github.event.repository.default_branch }}"
+
+      # The backup APT source (cloudsmith.yml; skipped there while Cloudsmith
+      # is not set up). Never fatal: the release is already published.
+      - name: Copy the packages to the backup APT source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run cloudsmith.yml --ref "${{ github.event.repository.default_branch }}" -f tag="$GITHUB_REF_NAME" ||
+            echo "::warning title=Cloudsmith mirror not started::Start cloudsmith.yml by hand with tag $GITHUB_REF_NAME."

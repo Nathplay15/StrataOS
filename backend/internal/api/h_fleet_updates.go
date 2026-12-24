@@ -172,7 +172,7 @@ func (s *Server) runUpdate(ctx context.Context, j *jobs.Job, kind string, dryRun
 	}
 	switch kind {
 	case "check":
-		return aptRun(ctx, j, "apt-get", "update")
+		return s.aptUpdate(ctx, j)
 	case "strata":
 		return s.installStrata(ctx, j, do, dryRun, version)
 	case "system":
@@ -212,7 +212,7 @@ func (s *Server) runUpdate(ctx context.Context, j *jobs.Job, kind string, dryRun
 // automatic update held back by the staged rollout installs an older one).
 func (s *Server) installStrata(ctx context.Context, j *jobs.Job, do []string, dryRun bool, version string) error {
 	if !dryRun {
-		if err := aptRun(ctx, j, "apt-get", "update"); err != nil {
+		if err := s.aptUpdate(ctx, j); err != nil {
 			return err
 		}
 	}

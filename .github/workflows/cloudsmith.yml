@@ -1,0 +1,113 @@
+# Copies the Debian packages of an OS release (amd64 and arm64) to the backup
+# APT source on Cloudsmith. Installed systems use it only behind the signed
+# APT repository on GitHub Pages (pages.yml): see docs/DEVELOPMENT.md,
+# "Backup APT source (Cloudsmith)". Started by release.yml once the release
+# is published, or by hand for an earlier release (tag v1.2.3 or
+# v1.2.3-beta.1).
+#
+# Channels, as in packaging/make-repo.sh: a final release goes to the
+# component "main" of the distribution debian/trixie (the stable channel), a
+# pre-release (version with "~") to the component "testing" (beta channel
+# only); a NAS on the beta channel reads both components.
+#
+# Needs the repository secret CLOUDSMITH_API_KEY (API key of a Cloudsmith
+# service account allowed to write to that repository only) and the
+# repository variable CLOUDSMITH_REPO ("workspace/repository"). Without
+# them, nothing is uploaded and the run ends with a notice, never an error.
+# The packages are uploaded with --republish: running it again for the same
+# release replaces them instead of failing.
+name: Cloudsmith mirror
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "OS release tag (v1.2.3 or v1.2.3-beta.1)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudsmith
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    name: Upload to Cloudsmith
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - name: Settings
+        id: cfg
+        env:
+          CLOUDSMITH_API_KEY: ${{ secrets.CLOUDSMITH_API_KEY }}
+          CLOUDSMITH_REPO: ${{ vars.CLOUDSMITH_REPO }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)\.[0-9]+)?$'; then
+            echo "::error::'$TAG' is not an OS release tag (v1.2.3 or v1.2.3-beta.1)"
+            exit 1
+          fi
+          if [ -z "$CLOUDSMITH_API_KEY" ] || [ -z "$CLOUDSMITH_REPO" ]; then
+            echo "::notice title=Cloudsmith mirror skipped::The CLOUDSMITH_API_KEY secret or the CLOUDSMITH_REPO variable is not set: nothing uploaded (see docs/DEVELOPMENT.md)."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! printf '%s' "$CLOUDSMITH_REPO" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*$'; then
+            echo "::error::CLOUDSMITH_REPO must be 'workspace/repository'"
+            exit 1
+          fi
+          echo "enabled=true" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.cfg.outputs.enabled == 'true'
+        with:
+          persist-credentials: false
+
+      # The release's own files, checked against its signed checksums.
+      - name: Packages of the release
+        if: steps.cfg.outputs.enabled == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/debs"
+          cd "$RUNNER_TEMP/debs"
+          gh release download "$TAG" --pattern 'strataos_*.deb' --pattern SHA256SUMS --pattern SHA256SUMS.asc
+          gpg --batch --quiet --no-default-keyring --keyring "$RUNNER_TEMP/archive.gpg" --import "$GITHUB_WORKSPACE/packaging/keys/strataos-archive.gpg"
+          gpg --batch --no-default-keyring --keyring "$RUNNER_TEMP/archive.gpg" --verify SHA256SUMS.asc SHA256SUMS
+          sha256sum -c --ignore-missing SHA256SUMS
+          for a in amd64 arm64; do
+            n=$(find . -maxdepth 1 -name "strataos_*_${a}.deb" | wc -l)
+            [ "$n" = 1 ] || { echo "::error::expected one $a package in $TAG, found $n"; exit 1; }
+          done
+          ls -l
+
+      - name: Cloudsmith CLI (pinned)
+        if: steps.cfg.outputs.enabled == 'true'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/cloudsmith"
+          "$RUNNER_TEMP/cloudsmith/bin/pip" install --quiet --no-cache-dir --require-hashes -r .github/cloudsmith/requirements.txt
+          "$RUNNER_TEMP/cloudsmith/bin/cloudsmith" --version
+
+      - name: Upload
+        if: steps.cfg.outputs.enabled == 'true'
+        env:
+          # Read by the CLI from the environment (never on a command line).
+          CLOUDSMITH_API_KEY: ${{ secrets.CLOUDSMITH_API_KEY }}
+          CLOUDSMITH_REPO: ${{ vars.CLOUDSMITH_REPO }}
+        run: |
+          for f in "$RUNNER_TEMP"/debs/strataos_*.deb; do
+            v=$(dpkg-deb -f "$f" Version)
+            component=main
+            case "$v" in *~*) component=testing ;; esac
+            echo "::group::$(basename "$f") ($v) -> $CLOUDSMITH_REPO debian/trixie $component"
+            "$RUNNER_TEMP/cloudsmith/bin/cloudsmith" push deb "$CLOUDSMITH_REPO/debian/trixie" "$f" \
+              --component "$component" --republish
+            echo "::endgroup::"
+          done

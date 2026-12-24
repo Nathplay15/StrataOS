@@ -59,8 +59,9 @@ func distSourceFiles() map[string]bool {
 	for _, pat := range []string{"/etc/apt/sources.list.d/*.list", "/etc/apt/sources.list.d/*.sources"} {
 		m, _ := filepath.Glob(pat)
 		for _, p := range m {
-			// StrataOS's own channels name no Debian release.
-			if b := filepath.Base(p); b == filepath.Base(system.StrataSources) || b == filepath.Base(system.BetaSources) {
+			// StrataOS's own channels name no Debian release (the backup
+			// source's "trixie" is a fixed Cloudsmith distribution).
+			if b := filepath.Base(p); b == filepath.Base(system.StrataSources) || b == filepath.Base(system.BetaSources) || b == filepath.Base(system.MirrorSources) {
 				continue
 			}
 			out[p] = strings.HasSuffix(p, ".sources")

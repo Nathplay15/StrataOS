@@ -184,6 +184,7 @@ func New(c Config) *Server {
 		}
 	}()
 	go s.applyServiceDefaults()
+	go s.syncMirror()
 	go s.healthWatcher()
 	go s.dockerHealthLoop()
 	go s.schedulerLoop()
@@ -562,6 +563,7 @@ func (s *Server) routes() {
 	s.computerPlanRoutes()
 	s.rescueRoutes()
 	s.updateRoutes()
+	s.mirrorRoutes()
 	s.reportRoutes()
 	s.healthRoutes()
 	s.trendsRoutes()
