@@ -1,5 +1,6 @@
-import type { ReactNode } from "react";
-import { Badge, Modal } from "../../components/ui";
+import { useEffect, type ReactNode } from "react";
+import { ArrowLeft } from "lucide-react";
+import { Badge, Button, Card } from "../../components/ui";
 import { tr } from "../../lib/i18n";
 import { simpleMode, useUILevel } from "../../lib/uilevel";
 
@@ -42,35 +43,55 @@ export function LicenseBadge({ license }: { license?: string }) {
   return proprietary(license) ? <Badge tone="warn" title={tr("Closed source: some features may need a paid account.")}>{tr("Proprietary")}</Badge> : null;
 }
 
-/** The details of an app: what it is, how it is installed, its license, what to know first. */
-export function AppDetails({ open, onClose, title, icon, description, kind, license, before, footer, children }: {
-  open: boolean; onClose: () => void; title: string; icon: ReactNode; description: string; kind: AppKind; license?: string; before?: string; footer?: ReactNode; children?: ReactNode;
+/** The details page of an app (replaces the grid): back, icon, name,
+ *  badges, its buttons (install, open, update, uninstall…), then what it
+ *  is, how it is installed, its license and what to know first.
+ *  Escape goes back to the list, unless a dialog is open. */
+export function AppDetailsPage({ onBack, title, icon, badges, description, kind, license, before, actions, children }: {
+  onBack: () => void; title: string; icon: ReactNode; badges?: ReactNode; description: string; kind: AppKind; license?: string; before?: string; actions?: ReactNode; children?: ReactNode;
 }) {
   const simple = simpleMode(useUILevel());
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape" && !document.querySelector("[role=dialog][aria-modal]")) onBack(); };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [onBack]);
   return (
-    <Modal open={open} onClose={onClose} wide title={<span className="flex items-center gap-3">{icon}{title}</span>} footer={footer}>
-      <div className="space-y-4 text-[13.5px]" data-app-details>
-        <div className="flex flex-wrap gap-1.5"><KindBadge kind={kind} /><LicenseBadge license={license} /></div>
-        <p>{description}</p>
-        <div>
-          <h3 className="mb-1 text-[13px] font-semibold">{tr("How it is installed")}{simple && kind !== "builtin" ? ` (${kind === "package" ? tr("Debian package") : "Docker"})` : ""}</h3>
-          <p className="text-muted">{kindText(kind)}</p>
+    <div className="space-y-5 text-[13.5px]" data-app-details>
+      <Button size="sm" variant="ghost" icon={<ArrowLeft size={15} />} onClick={onBack}>{tr("Back")}</Button>
+      <Card>
+        <div className="flex flex-wrap items-start gap-4">
+          {icon}
+          <div className="min-w-0 flex-1">
+            <h2 className="text-[18px] font-semibold tracking-tight">{title}</h2>
+            <div className="mt-1 flex flex-wrap gap-1.5">{badges}<KindBadge kind={kind} /><LicenseBadge license={license} /></div>
+          </div>
+          {actions && <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto" data-app-actions>{actions}</div>}
         </div>
-        {license && (
+      </Card>
+      <Card>
+        <div className="space-y-4">
+          <p>{description}</p>
           <div>
-            <h3 className="mb-1 text-[13px] font-semibold">{tr("License")}</h3>
-            <p className="text-muted">{proprietary(license) ? tr("Proprietary software: its code is closed; some features may need a paid account.") : tr("Open source ({0}).", license)}</p>
+            <h3 className="mb-1 text-[13px] font-semibold">{tr("How it is installed")}{simple && kind !== "builtin" ? ` (${kind === "package" ? tr("Debian package") : "Docker"})` : ""}</h3>
+            <p className="text-muted">{kindText(kind)}</p>
           </div>
-        )}
-        {before && (
-          <div>
-            <h3 className="mb-1 text-[13px] font-semibold">{tr("Before installing")}</h3>
-            <p className="text-muted">{before}</p>
-          </div>
-        )}
-        {children}
-      </div>
-    </Modal>
+          {license && (
+            <div>
+              <h3 className="mb-1 text-[13px] font-semibold">{tr("License")}</h3>
+              <p className="text-muted">{proprietary(license) ? tr("Proprietary software: its code is closed; some features may need a paid account.") : tr("Open source ({0}).", license)}</p>
+            </div>
+          )}
+          {before && (
+            <div>
+              <h3 className="mb-1 text-[13px] font-semibold">{tr("Before installing")}</h3>
+              <p className="text-muted">{before}</p>
+            </div>
+          )}
+          {children}
+        </div>
+      </Card>
+    </div>
   );
 }
 
