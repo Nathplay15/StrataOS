@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import {
-  Activity, AppWindow, BatteryCharging, Bot, CalendarClock, DatabaseBackup, Boxes, Container, Cpu, Database, FileText, FolderOpen, HardDrive, HardDriveUpload, Layers, LayoutDashboard, Network, Package, RefreshCcw, ScrollText, Server, Settings, Share2, ShieldCheck, SquareTerminal, Users, Monitor, CloudCog, FolderInput, FolderTree, BookUser, ServerCog, Waypoints, Images, Link2, Leaf, ShieldBan, LifeBuoy, PieChart, Copy, Fan, Clapperboard, Cctv, Smartphone, Film, Workflow, TrendingUp, KeySquare, Download, Heart, KeyRound, CalendarDays, NotebookPen, ListChecks, ChefHat, Wallet, ReceiptText, BookHeart, FileStack, HandHelping, Wrench, PiggyBank, Siren, PawPrint, DoorOpen, HeartPulse, PackageSearch, Sprout, Repeat, MessagesSquare, Newspaper, Library, Baby, Music, UtensilsCrossed, MonitorSmartphone, GraduationCap, TreeDeciduous,
+  Activity, AppWindow, BatteryCharging, Bot, CalendarClock, DatabaseBackup, Boxes, Container, Cpu, Database, FileText, FolderOpen, HardDrive, HardDriveUpload, Layers, LayoutDashboard, Network, Package, RefreshCcw, ScrollText, Settings2, Server, Settings, Share2, ShieldCheck, SquareTerminal, Users, Monitor, CloudCog, FolderInput, FolderTree, BookUser, ServerCog, Waypoints, Images, Link2, Leaf, ShieldBan, LifeBuoy, PieChart, Copy, Fan, Clapperboard, Cctv, Smartphone, Film, Workflow, TrendingUp, KeySquare, Download, Heart, KeyRound, CalendarDays, NotebookPen, ListChecks, ChefHat, Wallet, ReceiptText, BookHeart, FileStack, HandHelping, Wrench, PiggyBank, Siren, PawPrint, DoorOpen, HeartPulse, PackageSearch, Sprout, Repeat, MessagesSquare, Newspaper, Library, Baby, Music, UtensilsCrossed, MonitorSmartphone, GraduationCap, TreeDeciduous,
 } from "lucide-react";
 import { tr } from "../lib/i18n";
 import type { Leveled } from "../lib/uilevel";
@@ -83,9 +83,13 @@ export const nav: { title: string; items: NavItem[] }[] = [
     title: tr("Applications"),
     items: [
       { to: "/apps", label: tr("App Center"), icon: <AppWindow size={17} />, admin: true },
-      { to: "/docker/containers", label: tr("Containers"), icon: <Container size={17} />, admin: true, level: "advanced", feature: "docker" },
+      { to: "/docker/overview", label: tr("Docker overview"), icon: <LayoutDashboard size={17} />, admin: true, level: "advanced", feature: "docker" },
       { to: "/docker/stacks", label: tr("Compose stacks"), icon: <Package size={17} />, admin: true, level: "advanced", feature: "docker" },
-      { to: "/docker/images", label: tr("Images & networks"), icon: <Layers size={17} />, admin: true, level: "advanced", feature: "docker" },
+      { to: "/docker/containers", label: tr("Containers"), icon: <Container size={17} />, admin: true, level: "advanced", feature: "docker" },
+      { to: "/docker/images", label: tr("Images"), icon: <Layers size={17} />, admin: true, level: "advanced", feature: "docker" },
+      { to: "/docker/networks", label: tr("Docker networks"), icon: <Network size={17} />, admin: true, level: "advanced", feature: "docker" },
+      { to: "/docker/log", label: tr("Docker log"), icon: <ScrollText size={17} />, admin: true, level: "advanced", feature: "docker" },
+      { to: "/docker/settings", label: tr("Docker settings"), icon: <Settings2 size={17} />, admin: true, level: "advanced", feature: "docker" },
       { to: "/vms", label: tr("Virtual machines"), icon: <Monitor size={17} />, admin: true, level: "advanced", feature: "vms" },
       { to: "/surveillance", label: tr("Surveillance"), icon: <Cctv size={17} />, admin: true, level: "advanced", feature: "surveillance" },
     ],
