@@ -5776,5 +5776,18 @@
  "L'application n'a pas pu être installée, mise à jour ou supprimée : {0}": "Die App konnte nicht installiert, aktualisiert oder entfernt werden: {0}",
  "La vérification des signatures de Flathub n'a pas pu être mise en place ({0})": "Die Signaturprüfung von Flathub konnte nicht eingerichtet werden ({0})",
  "Ajout de Flathub (clé de signature {0})": "Flathub wird hinzugefügt (Signaturschlüssel {0})",
- "La liste des applications de Flathub n'a pas encore été téléchargée : {0}": "Die App-Liste von Flathub wurde noch nicht heruntergeladen: {0}"
+ "La liste des applications de Flathub n'a pas encore été téléchargée : {0}": "Die App-Liste von Flathub wurde noch nicht heruntergeladen: {0}",
+ "langue inconnue": "unbekannte Sprache",
+ "le format des sous-titres doit être srt ou vtt": "das Untertitelformat muss srt oder vtt sein",
+ "Réglages de la transcription de la parole modifiés": "Einstellungen der Spracherkennung geändert",
+ "Transcription de la parole : modèle {0} retiré": "Spracherkennung: Modell {0} entfernt",
+ "trop de dossiers de notes vocales": "zu viele Sprachnotiz-Ordner",
+ "un dossier de notes vocales doit être un dossier du stockage du NAS": "ein Sprachnotiz-Ordner muss ein Ordner des NAS-Speichers sein",
+ "dossier de notes vocales introuvable : {0}": "Sprachnotiz-Ordner nicht gefunden: {0}",
+ "ce modèle est utilisé : choisissez-en d'abord un autre": "dieses Modell wird verwendet: wählen Sie zuerst ein anderes",
+ "Sous-titres écrits en arrière-plan : {0}": "Untertitel im Hintergrund geschrieben: {0}",
+ "Transcription écrite en arrière-plan : {0}": "Transkript im Hintergrund geschrieben: {0}",
+ "Les dossiers de notes vocales sur un volume absent ici sont laissés de côté": "Sprachnotiz-Ordner auf einem hier fehlenden Volume werden ausgelassen",
+ "speech : dossier de notes vocales {0} introuvable ici : laissé de côté": "speech: Sprachnotiz-Ordner {0} hier nicht gefunden: ausgelassen",
+ "speech : la transcription de la parole n'est pas installée ici : réglages importés, travail en arrière-plan laissé désactivé": "speech: Spracherkennung ist hier nicht installiert: Einstellungen importiert, Hintergrundarbeit bleibt aus"
 }

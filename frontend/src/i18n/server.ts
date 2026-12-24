@@ -5904,4 +5904,18 @@ export const serverTexts: [string, string][] = [
   ["Attente du démarrage de Jellyfin…", "Waiting for Jellyfin to start..."],
   ["Attente du démarrage de Plex…", "Waiting for Plex to start..."],
   ["{0} tourne maintenant depuis son paquet ; le conteneur {1} reste arrêté avec ses données", "{0} now runs from its package; the container {1} stays stopped with its data"],
+  // 0.21: speech to text (models, settings, background work)
+  ["langue inconnue", "unknown language"],
+  ["le format des sous-titres doit être srt ou vtt", "the subtitle format must be srt or vtt"],
+  ["Réglages de la transcription de la parole modifiés", "Speech to text settings changed"],
+  ["Transcription de la parole : modèle {0} retiré", "Speech to text: model {0} removed"],
+  ["trop de dossiers de notes vocales", "too many voice-note folders"],
+  ["un dossier de notes vocales doit être un dossier du stockage du NAS", "a voice-note folder must be a folder of the NAS storage"],
+  ["dossier de notes vocales introuvable : {0}", "voice-note folder not found: {0}"],
+  ["ce modèle est utilisé : choisissez-en d'abord un autre", "this model is in use: choose another one first"],
+  ["Sous-titres écrits en arrière-plan : {0}", "Subtitles written in the background: {0}"],
+  ["Transcription écrite en arrière-plan : {0}", "Transcript written in the background: {0}"],
+  ["Les dossiers de notes vocales sur un volume absent ici sont laissés de côté", "Voice-note folders on a volume missing here are left out"],
+  ["speech : dossier de notes vocales {0} introuvable ici : laissé de côté", "speech: voice-note folder {0} not found here: left out"],
+  ["speech : la transcription de la parole n'est pas installée ici : réglages importés, travail en arrière-plan laissé désactivé", "speech: speech to text is not installed here: settings imported, background work left off"],
 ];

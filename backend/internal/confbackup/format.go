@@ -128,6 +128,10 @@ type Config struct {
 	// Since 0.19.1: the network parental control (devices, time slots,
 	// filters; not the pauses running).
 	Parental *parental.Config `json:"parental,omitempty"`
+	// Since 0.21: speech to text (language, subtitle format, background
+	// work and its limits; the voice-note folders are paths, remapped like
+	// the photo folders). The model itself is downloaded again.
+	Speech *store.Speech `json:"speech,omitempty"`
 }
 
 // SSO is the single sign-on of the apps (store.SSO): the address of the

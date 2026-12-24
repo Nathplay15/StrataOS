@@ -5776,5 +5776,18 @@
  "L'application n'a pas pu être installée, mise à jour ou supprimée : {0}": "De app kon niet worden geïnstalleerd, bijgewerkt of verwijderd: {0}",
  "La vérification des signatures de Flathub n'a pas pu être mise en place ({0})": "De handtekeningcontrole van Flathub kon niet worden ingesteld ({0})",
  "Ajout de Flathub (clé de signature {0})": "Flathub wordt toegevoegd (ondertekeningssleutel {0})",
- "La liste des applications de Flathub n'a pas encore été téléchargée : {0}": "De lijst met apps van Flathub is nog niet gedownload: {0}"
+ "La liste des applications de Flathub n'a pas encore été téléchargée : {0}": "De lijst met apps van Flathub is nog niet gedownload: {0}",
+ "langue inconnue": "onbekende taal",
+ "le format des sous-titres doit être srt ou vtt": "het ondertitelformaat moet srt of vtt zijn",
+ "Réglages de la transcription de la parole modifiés": "Instellingen van spraak naar tekst gewijzigd",
+ "Transcription de la parole : modèle {0} retiré": "Spraak naar tekst: model {0} verwijderd",
+ "trop de dossiers de notes vocales": "te veel mappen met spraakmemo's",
+ "un dossier de notes vocales doit être un dossier du stockage du NAS": "een map met spraakmemo's moet een map van de NAS-opslag zijn",
+ "dossier de notes vocales introuvable : {0}": "map met spraakmemo's niet gevonden: {0}",
+ "ce modèle est utilisé : choisissez-en d'abord un autre": "dit model is in gebruik: kies eerst een ander",
+ "Sous-titres écrits en arrière-plan : {0}": "Ondertitels op de achtergrond geschreven: {0}",
+ "Transcription écrite en arrière-plan : {0}": "Transcriptie op de achtergrond geschreven: {0}",
+ "Les dossiers de notes vocales sur un volume absent ici sont laissés de côté": "Mappen met spraakmemo's op een hier ontbrekend volume worden overgeslagen",
+ "speech : dossier de notes vocales {0} introuvable ici : laissé de côté": "speech: map met spraakmemo's {0} hier niet gevonden: overgeslagen",
+ "speech : la transcription de la parole n'est pas installée ici : réglages importés, travail en arrière-plan laissé désactivé": "speech: spraak naar tekst is hier niet geïnstalleerd: instellingen geïmporteerd, achtergrondwerk blijft uit"
 }

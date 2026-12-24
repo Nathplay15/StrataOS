@@ -2,7 +2,7 @@ import { tr } from "../lib/i18n";
 import { Field, Input, Switch } from "./ui";
 
 // Limits of background work (threads, hours, busy NAS), used by the smart
-// photos analysis.
+// photos analysis and speech to text (which always pauses while busy).
 
 export type Limits = { threads?: number; hours?: string; anyLoad?: boolean };
 
@@ -13,7 +13,7 @@ export const PAUSE_REASONS: Record<string, string> = {
 };
 
 /** Limits of background work (threads, hours, busy NAS). */
-export function LimitsFields({ value, onChange }: { value: Limits; onChange: (l: Limits) => void }) {
+export function LimitsFields({ value, onChange, busyAlways }: { value: Limits; onChange: (l: Limits) => void; busyAlways?: boolean }) {
   const [from, to] = (value.hours ?? "").split("-");
   const setHours = (f: string, t: string) => onChange({ ...value, hours: f && t ? `${f}-${t}` : "" });
   return (
@@ -28,7 +28,7 @@ export function LimitsFields({ value, onChange }: { value: Limits; onChange: (l:
           <Input type="time" value={to ?? ""} onChange={(e) => setHours(from ?? "", e.target.value)} />
         </div>
       </Field>
-      <Switch checked={!value.anyLoad} onChange={(v) => onChange({ ...value, anyLoad: !v })} label={tr("Pause while the NAS is busy")} />
+      {!busyAlways && <Switch checked={!value.anyLoad} onChange={(v) => onChange({ ...value, anyLoad: !v })} label={tr("Pause while the NAS is busy")} />}
     </div>
   );
 }

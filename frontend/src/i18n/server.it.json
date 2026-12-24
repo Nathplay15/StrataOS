@@ -5776,5 +5776,18 @@
  "L'application n'a pas pu être installée, mise à jour ou supprimée : {0}": "Non è stato possibile installare, aggiornare o rimuovere l'app: {0}",
  "La vérification des signatures de Flathub n'a pas pu être mise en place ({0})": "Non è stato possibile configurare la verifica delle firme di Flathub ({0})",
  "Ajout de Flathub (clé de signature {0})": "Aggiunta di Flathub (chiave di firma {0})",
- "La liste des applications de Flathub n'a pas encore été téléchargée : {0}": "L'elenco delle app di Flathub non è ancora stato scaricato: {0}"
+ "La liste des applications de Flathub n'a pas encore été téléchargée : {0}": "L'elenco delle app di Flathub non è ancora stato scaricato: {0}",
+ "langue inconnue": "lingua sconosciuta",
+ "le format des sous-titres doit être srt ou vtt": "il formato dei sottotitoli deve essere srt o vtt",
+ "Réglages de la transcription de la parole modifiés": "Impostazioni della trascrizione vocale modificate",
+ "Transcription de la parole : modèle {0} retiré": "Trascrizione vocale: modello {0} rimosso",
+ "trop de dossiers de notes vocales": "troppe cartelle di note vocali",
+ "un dossier de notes vocales doit être un dossier du stockage du NAS": "una cartella di note vocali deve essere una cartella dello spazio del NAS",
+ "dossier de notes vocales introuvable : {0}": "cartella di note vocali non trovata: {0}",
+ "ce modèle est utilisé : choisissez-en d'abord un autre": "questo modello è in uso: scegline prima un altro",
+ "Sous-titres écrits en arrière-plan : {0}": "Sottotitoli scritti in background: {0}",
+ "Transcription écrite en arrière-plan : {0}": "Trascrizione scritta in background: {0}",
+ "Les dossiers de notes vocales sur un volume absent ici sont laissés de côté": "Le cartelle di note vocali su un volume assente qui vengono escluse",
+ "speech : dossier de notes vocales {0} introuvable ici : laissé de côté": "speech: cartella di note vocali {0} non trovata qui: esclusa",
+ "speech : la transcription de la parole n'est pas installée ici : réglages importés, travail en arrière-plan laissé désactivé": "speech: la trascrizione vocale non è installata qui: impostazioni importate, lavoro in background lasciato disattivato"
 }

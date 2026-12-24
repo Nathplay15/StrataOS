@@ -348,6 +348,10 @@ Some sites put only the title, or a few lines, in their news feed, to bring read
 
 Sharing a meal plan does not share its recipes. When a meal is a recipe that person cannot read, they see its name but not the recipe, and its ingredients are not counted in their shopping list. Share the recipe with them (or with the family's group) from the Recipes app.
 
+### Will automatic subtitles slow my NAS down?
+
+No. The subtitles and transcripts made in the background (Settings → General → Speech to text) are done one file at a time at the lowest priority, and only when the NAS is idle: the work pauses while someone watches a converted film, during a backup or another task, when the processor is busy and while the NAS runs on battery, then continues where it stopped. Everything stays on the NAS: no audio is sent to the Internet. In advanced mode you can also limit it to night hours and to a number of processor threads.
+
 ## TV box
 
 ### Why does Netflix not play in 4K (or HD) on the TV of the NAS?

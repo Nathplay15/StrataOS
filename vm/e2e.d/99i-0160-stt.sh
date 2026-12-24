@@ -6,7 +6,7 @@
 # (the program and the model are downloaded).
 
 section "Speech to text"
-check "state before install" "$(c GET /api/stt | py 'print(d["installed"], [m["id"] for m in d["models"]], d["model"] in ("", "custom"))')" "False ['fast', 'better'] True"
+check "state before install" "$(c GET /api/stt | py 'print(d["installed"], [m["id"] for m in d["models"]][:2], d["model"] in ("", "custom"))')" "False ['fast', 'better'] True"
 check "subtitles refused while not installed" "$(c POST /api/stt/subtitles -d '{"path":"/srv/strata/main/Media/none.mkv"}')" "not installed"
 if ! vm 'curl -sfI -m 20 https://huggingface.co/ >/dev/null && curl -sfI -m 20 https://github.com/ >/dev/null && echo up' | grep -q up; then
   echo "  (no Internet access from the VM: speech-to-text checks skipped)"

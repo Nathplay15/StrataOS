@@ -348,6 +348,10 @@ Certains sites ne mettent que le titre, ou quelques lignes, dans leur flux d'act
 
 Partager un planning des repas ne partage pas ses recettes. Quand un repas est une recette que cette personne ne peut pas lire, elle voit son nom mais pas la recette, et ses ingrédients ne sont pas comptés dans sa liste de courses. Partagez la recette avec elle (ou avec le groupe de la famille) depuis l'application Recettes.
 
+### Les sous-titres automatiques vont-ils ralentir mon NAS ?
+
+Non. Les sous-titres et transcriptions faits en arrière-plan (Paramètres → Général → Transcription de la parole) sont traités un fichier à la fois, en priorité minimale, et seulement quand le NAS est au repos : le travail se met en pause pendant qu'on regarde un film converti, pendant une sauvegarde ou une autre tâche, quand le processeur est occupé et tant que le NAS est sur batterie, puis reprend là où il s'était arrêté. Tout reste sur le NAS : aucun son n'est envoyé sur Internet. En mode avancé, vous pouvez aussi le limiter aux heures de nuit et à un nombre de fils de calcul.
+
 ## Box TV
 
 ### Pourquoi Netflix ne passe-t-il pas en 4K (ni en HD) sur la TV du NAS ?
