@@ -16,6 +16,9 @@ type Env struct {
 	Cert, Key string // the NAS certificate (PEM files)
 	VmailUID  int
 	VmailGID  int
+	// Vacations: the out-of-office script of each mailbox (RenderVacation;
+	// none = no reply).
+	Vacations map[string]string
 }
 
 // Files written by StrataOS.
@@ -25,6 +28,8 @@ var (
 	PostfixDir     = "/etc/postfix/strata"
 	DovecotConf    = "/etc/dovecot/dovecot.conf"
 	DovecotDir     = "/etc/dovecot/strata"
+	LearnDir       = "/etc/dovecot/strata/learn"
+	MailTLSDir     = "/etc/strata/mail-tls"
 	PAMFile        = "/etc/pam.d/strata-mail"
 	UsersList      = "/etc/strata/mail-users"
 	RspamdLocal    = "/etc/rspamd/local.d"
@@ -351,6 +356,38 @@ func RenderDovecot(e Env) string {
 	if PrimaryDomain(c) == "" {
 		postmaster = "postmaster@" + c.Hostname
 	}
+	// Spam learning: moving a message into Junk or out of it teaches
+	// rspamd (imapsieve, IMAP only).
+	imapPlugins, learn := "", ""
+	if !c.Spam.Off {
+		imapPlugins = "    imap_sieve = yes\n"
+		learn = fmt.Sprintf(`
+# Spam learning: a message moved into Junk is spam, out of Junk is not.
+sieve_plugins {
+  sieve_imapsieve = yes
+  sieve_extprograms = yes
+}
+sieve_global_extensions {
+  vnd.dovecot.pipe = yes
+  vnd.dovecot.environment = yes
+}
+sieve_pipe_bin_dir = %[1]s
+mailbox Junk {
+  sieve_script report-spam {
+    type = before
+    cause = copy
+    path = %[2]s/report-spam.sieve
+  }
+}
+imapsieve_from Junk {
+  sieve_script report-ham {
+    type = before
+    cause = copy
+    path = %[2]s/report-ham.sieve
+  }
+}
+`, LearnDir, DovecotDir)
+	}
 	var b strings.Builder
 	b.WriteString(managed)
 	fmt.Fprintf(&b, `dovecot_config_version = 2.4.0
@@ -434,7 +471,7 @@ protocol !indexer-worker {
 protocol imap {
   mail_plugins {
     imap_quota = yes
-  }
+%s  }
 }
 
 protocol lmtp {
@@ -449,6 +486,12 @@ sieve_script spam {
   path = %s/spam.sieve
 }
 
+# Each mailbox's own script: its out-of-office reply, written by StrataOS.
+sieve_script personal {
+  driver = file
+  path = ~/%s
+}
+%s
 service lmtp {
   unix_listener %s/dovecot-lmtp {
     mode = 0600
@@ -478,7 +521,7 @@ service imap-login {
     ssl = yes
   }
 }
-`, protocols, e.Cert, e.Key, e.VmailUID, e.VmailUID, e.VmailGID, e.VmailGID, DovecotDir, e.Root, postmaster, DovecotDir, DovecotSockets, DovecotSockets, imap)
+`, protocols, e.Cert, e.Key, e.VmailUID, e.VmailUID, e.VmailGID, e.VmailGID, DovecotDir, e.Root, imapPlugins, postmaster, DovecotDir, VacationScript, learn, DovecotSockets, DovecotSockets, imap)
 	if c.POP3 {
 		b.WriteString(`
 service pop3-login {

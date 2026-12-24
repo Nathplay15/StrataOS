@@ -30,6 +30,22 @@ type Mail struct {
 	POP3    bool   `json:"pop3,omitempty"`
 	IMAP143 bool   `json:"imap143,omitempty"`
 	Webmail string `json:"webmail,omitempty"` // App Center stack of the webmail
+	// Vacations: the out-of-office reply of each account, set by the
+	// account itself (never sent to the administrators' page).
+	Vacations map[string]MailVacation `json:"vacations,omitempty"`
+	// OldCopy: the mail folder left on the previous volume by a move, kept
+	// until it is deleted from the page.
+	OldCopy string `json:"oldCopy,omitempty"`
+}
+
+// MailVacation is an out-of-office reply (Sieve vacation). Start and End
+// are dates (YYYY-MM-DD, both days included); "" means no limit.
+type MailVacation struct {
+	Enabled bool   `json:"enabled"`
+	Start   string `json:"start,omitempty"`
+	End     string `json:"end,omitempty"`
+	Subject string `json:"subject,omitempty"`
+	Message string `json:"message"`
 }
 
 // MailDomain is a domain the NAS receives mail for. DKIMKey is the private

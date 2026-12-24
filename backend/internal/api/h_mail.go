@@ -102,10 +102,11 @@ func (s *Server) applyMail() error {
 		mail.Stop()
 		return nil
 	}
-	e := mail.Env{Cfg: c, Boxes: mail.Mailboxes(c, accts), Root: s.mailRoot(c)}
-	if s.certs != nil {
-		e.Cert, e.Key = s.certs.Files()
+	if mailMoving.Load() {
+		return errMailMoving
 	}
+	e := mail.Env{Cfg: c, Boxes: mail.Mailboxes(c, accts), Root: s.mailRoot(c), Vacations: mailVacationScripts(c, time.Now())}
+	e.Cert, e.Key, _ = s.mailCertFiles(c)
 	var err error
 	if e.VmailUID, e.VmailGID, err = mail.Vmail(); err == nil {
 		err = mail.Apply(e)
@@ -121,7 +122,7 @@ func (s *Server) applyMail() error {
 func (s *Server) applyMailLogged() {
 	var on bool
 	s.store.Read(func(st *store.State) { on = st.Mail.Enabled })
-	if !on {
+	if !on || mailMoving.Load() {
 		return
 	}
 	if err := s.applyMail(); err != nil {
@@ -179,31 +180,30 @@ func (s *Server) mailAfterAppInstall(app, stack string) {
 	s.mailWebmailWrite(stack, c)
 }
 
-// mailLoop applies the configuration after start and every 6 hours, and
-// reloads the services when the certificate changed.
+// mailLoop applies the configuration after start, then every hour picks
+// up a renewed certificate (reloading the services) and every day writes
+// the out-of-office scripts again (a reply whose end date passed is
+// removed; Sieve itself checks the dates in between).
 func (s *Server) mailLoop() {
 	time.Sleep(45 * time.Second)
-	var last time.Time
-	first := true
+	var last string
+	var lastApply time.Time
 	for {
-		var on bool
-		s.store.Read(func(st *store.State) { on = st.Mail.Enabled })
-		if on && mail.Installed() {
-			if first {
+		var c store.Mail
+		s.store.Read(func(st *store.State) { c = st.Mail })
+		if c.Enabled && mail.Installed() && !mailMoving.Load() {
+			if time.Since(lastApply) > 24*time.Hour {
 				s.applyMailLogged()
+				lastApply = time.Now()
 			}
-			if s.certs != nil {
-				cert, _ := s.certs.Files()
-				if fi, err := os.Stat(cert); err == nil {
-					if !first && !fi.ModTime().Equal(last) {
-						mail.Reload()
-					}
-					last = fi.ModTime()
-				}
+			cert, key, _ := s.mailCertFiles(c)
+			id := mailCertID(cert, key)
+			if last != "" && id != last {
+				mail.Reload()
 			}
-			first = false
+			last = id
 		}
-		time.Sleep(6 * time.Hour)
+		time.Sleep(time.Hour)
 	}
 }
 
@@ -227,18 +227,20 @@ type mailVolumeView struct {
 }
 
 type mailCertView struct {
-	Names      []string `json:"names"`
-	Covers     bool     `json:"covers"`
-	SelfSigned bool     `json:"selfSigned"`
+	Names       []string  `json:"names"`
+	Covers      bool      `json:"covers"`
+	SelfSigned  bool      `json:"selfSigned"`
+	LetsEncrypt bool      `json:"letsEncrypt"`
+	NotAfter    time.Time `json:"notAfter,omitzero"`
 }
 
-// mailCert reads the NAS certificate the mail server uses.
-func (s *Server) mailCert(host string) mailCertView {
+// mailCert reads the certificate the mail server uses.
+func (s *Server) mailCert(c store.Mail) mailCertView {
 	v := mailCertView{Names: []string{}}
-	if s.certs == nil {
+	certFile, _, le := s.mailCertFiles(c)
+	if certFile == "" {
 		return v
 	}
-	certFile, _ := s.certs.Files()
 	b, err := os.ReadFile(certFile)
 	if err != nil {
 		return v
@@ -247,13 +249,15 @@ func (s *Server) mailCert(host string) mailCertView {
 	if blk == nil {
 		return v
 	}
-	c, err := x509.ParseCertificate(blk.Bytes)
+	x, err := x509.ParseCertificate(blk.Bytes)
 	if err != nil {
 		return v
 	}
-	v.Names = append(v.Names, c.DNSNames...)
-	v.SelfSigned = c.Issuer.String() == c.Subject.String()
-	v.Covers = host != "" && c.VerifyHostname(host) == nil
+	v.Names = append(v.Names, x.DNSNames...)
+	v.SelfSigned = x.Issuer.String() == x.Subject.String()
+	v.Covers = c.Hostname != "" && x.VerifyHostname(c.Hostname) == nil
+	v.LetsEncrypt = le
+	v.NotAfter = x.NotAfter
 	return v
 }
 
@@ -264,6 +268,7 @@ func mailMasked(c store.Mail) store.Mail {
 	for i := range c.Domains {
 		c.Domains[i].DKIMKey = ""
 	}
+	c.Vacations = nil // each account's own
 	if c.Relay.Password != "" {
 		c.Relay.Password = mailMask
 	}
@@ -323,6 +328,7 @@ func (s *Server) mailRoutes() {
 			}
 			firewallOn = st.Firewall != nil && st.Firewall.Host.Enabled
 		})
+		fw := s.fwConfig()
 		if eligible == nil {
 			eligible = []mailAccountView{}
 		}
@@ -343,21 +349,27 @@ func (s *Server) mailRoutes() {
 			webmail = map[string]any{"installed": true, "stack": stack, "port": docker.EnvValue(stack, "WEB_PORT")}
 		}
 		return map[string]any{
-			"installed":  installed,
-			"config":     mailMasked(c),
-			"mailboxes":  views,
-			"accounts":   eligible,
-			"volumes":    s.mailVolumes(),
-			"root":       root,
-			"hasMail":    mailHasMail(root),
-			"services":   services,
-			"postmaster": mail.Postmaster(c, boxes),
-			"records":    mail.Records(c, ""),
-			"cert":       s.mailCert(c.Hostname),
-			"firewall":   firewallOn,
-			"webmail":    webmail,
-			"docker":     sys.Has("docker"),
-			"relaySPF":   mail.RelaySPF(c.Relay.Host),
+			"installed":       installed,
+			"config":          mailMasked(c),
+			"mailboxes":       views,
+			"accounts":        eligible,
+			"volumes":         s.mailVolumes(),
+			"root":            root,
+			"hasMail":         mailHasMail(root),
+			"services":        services,
+			"postmaster":      mail.Postmaster(c, boxes),
+			"records":         mail.Records(c, ""),
+			"cert":            s.mailCert(c),
+			"firewall":        firewallOn,
+			"firewallOpen":    mail.HasFirewallRule(fw.Host.Rules),
+			"firewallCurrent": mail.FirewallRuleCurrent(fw.Host.Rules, c),
+			"firewallPorts":   mail.FirewallPorts(c),
+			"moving":          mailMoving.Load(),
+			"oldCopy":         c.OldCopy,
+			"oldCopySize":     mailOldCopySize(c.OldCopy),
+			"webmail":         webmail,
+			"docker":          sys.Has("docker"),
+			"relaySPF":        mail.RelaySPF(c.Relay.Host),
 		}, nil
 	})
 
@@ -368,6 +380,9 @@ func (s *Server) mailRoutes() {
 		}
 		if c.Enabled && !mail.Installed() {
 			return nil, badRequest("install the mail server first")
+		}
+		if mailMoving.Load() {
+			return nil, errMailMoving
 		}
 		if c.Volume != "" {
 			c.Volume = filepath.Clean(c.Volume)
@@ -381,6 +396,9 @@ func (s *Server) mailRoutes() {
 			eligible = mailEligible(st)
 			old = st.Mail
 		})
+		// Kept by the NAS, not by the page: the accounts' out-of-office
+		// replies and the copy left by a move.
+		c.Vacations, c.OldCopy = old.Vacations, old.OldCopy
 		// Secrets stay on the NAS: the relay password unless typed again
 		// (for the same server), the DKIM keys always.
 		if c.Relay.Password == mailMask {
@@ -411,7 +429,7 @@ func (s *Server) mailRoutes() {
 		}
 		// The mail is never left behind on another volume.
 		if oldRoot, newRoot := s.mailRoot(old), s.mailRoot(c); oldRoot != "" && newRoot != oldRoot && mailHasMail(oldRoot) {
-			return nil, &Error{Status: http.StatusConflict, Msg: "the mail is kept in " + oldRoot + ": it cannot move to another volume from here"}
+			return nil, &Error{Status: http.StatusConflict, Msg: "the mail is kept in " + oldRoot + ": use \"Move the mail\" to take it to another volume"}
 		}
 		if c.Enabled && s.mailRoot(c) == "" {
 			return nil, badRequest("create a storage volume first: the mail is kept on it")
@@ -420,6 +438,12 @@ func (s *Server) mailRoutes() {
 			return nil, err
 		}
 		s.audit(r, "mail", "Changed the mail server settings")
+		// Turned off: the mail ports opened from this page close again.
+		if old.Enabled && !c.Enabled {
+			if err := s.mailFirewall(r.Context(), false); err != nil {
+				s.store.Log("warning", "mail", "", "Mail server: the mail ports stay open in the firewall: "+err.Error())
+			}
+		}
 		if err := s.applyMail(); err != nil {
 			return nil, &Error{Status: http.StatusUnprocessableEntity, Msg: err.Error()}
 		}
@@ -486,6 +510,8 @@ func (s *Server) mailRoutes() {
 	})
 
 	// The account's own mail: its addresses and how to set up a mail app.
+	s.mailExtraRoutes()
+
 	s.user("GET /api/me/mail", func(r *http.Request) (any, error) {
 		me := userOf(r)
 		var c store.Mail
@@ -518,6 +544,7 @@ func (s *Server) mailRoutes() {
 				"quotaMB":   b.QuotaMB,
 				"used":      used,
 				"pop3":      c.POP3,
+				"vacation":  mailVacationView(c.Vacations[me]),
 			}
 			if stack := s.mailWebmailStack(); stack != "" {
 				out["webmailPort"] = docker.EnvValue(stack, "WEB_PORT")

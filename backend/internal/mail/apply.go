@@ -2,8 +2,10 @@ package mail
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"fmt"
+	"log/slog"
 	"net"
 	"os"
 	"os/user"
@@ -123,17 +125,48 @@ func Apply(e Env) error {
 		return err
 	}
 	chownGroup(filepath.Join(DovecotDir, "users"), "dovecot")
+	sieveCh := map[string]bool{}
 	ch, err = write(filepath.Join(DovecotDir, "spam.sieve"), SieveSpam, 0o644)
+	sieveCh["spam"] = ch
 	if err := note("dovecot.service", ch, err); err != nil {
 		return err
 	}
-	if ch || !exists(filepath.Join(DovecotDir, "spam.svbin")) {
-		if out, err := sys.Run("sievec", filepath.Join(DovecotDir, "spam.sieve")); err != nil {
-			return fmt.Errorf("sievec: %s %v", out, err)
+	// Spam learning: the imapsieve scripts and the programs they run.
+	for name, content := range map[string]string{"report-spam": SieveReportSpam, "report-ham": SieveReportHam} {
+		ch, err := write(filepath.Join(DovecotDir, name+".sieve"), content, 0o644)
+		sieveCh[name] = ch
+		if err := note("dovecot.service", ch, err); err != nil {
+			return err
+		}
+	}
+	for _, kind := range []string{"spam", "ham"} {
+		if _, err := write(filepath.Join(LearnDir, "learn-"+kind+".sh"), LearnScript(kind), 0o755); err != nil {
+			return err
 		}
 	}
 	ch, err = write(DovecotConf, RenderDovecot(e), 0o644)
 	if err := note("dovecot.service", ch, err); err != nil {
+		return err
+	}
+	// Compiled after dovecot.conf: sievec reads it for the extensions the
+	// scripts need. The spam filing script is required; the learning
+	// scripts are compiled at first use when sievec cannot.
+	for _, name := range []string{"spam", "report-spam", "report-ham"} {
+		if name != "spam" && e.Cfg.Spam.Off {
+			continue
+		}
+		if !sieveCh[name] && !ch && exists(filepath.Join(DovecotDir, name+".svbin")) {
+			continue
+		}
+		if out, err := sys.Run("sievec", filepath.Join(DovecotDir, name+".sieve")); err != nil {
+			if name == "spam" {
+				return fmt.Errorf("sievec: %s %v", out, err)
+			}
+			slog.Warn("mail: sievec", "script", name, "out", strings.TrimSpace(out), "err", err)
+		}
+	}
+	// Out-of-office replies: each mailbox's own script.
+	if err := writeVacations(e); err != nil {
 		return err
 	}
 	// Postfix.
@@ -287,4 +320,146 @@ func Port25Open(ctx context.Context) (bool, string) {
 		}
 	}
 	return false, last
+}
+
+// writeVacations writes the out-of-office script of each mailbox that has
+// one and removes the others' (with their compiled copy). The folder of a
+// mailbox belongs to vmail, which compiles the script at delivery.
+func writeVacations(e Env) error {
+	for _, b := range e.Boxes {
+		home := filepath.Join(e.Root, b.User)
+		p := filepath.Join(home, VacationScript)
+		script := e.Vacations[b.User]
+		if script == "" {
+			for _, f := range []string{p, strings.TrimSuffix(p, ".sieve") + ".svbin"} {
+				if err := os.Remove(f); err != nil && !os.IsNotExist(err) {
+					return err
+				}
+			}
+			continue
+		}
+		if !exists(home) {
+			if err := os.MkdirAll(home, 0o700); err != nil {
+				return err
+			}
+			_ = os.Chown(home, e.VmailUID, e.VmailGID)
+		}
+		if _, err := write(p, script, 0o600); err != nil {
+			return err
+		}
+		_ = os.Chown(p, e.VmailUID, e.VmailGID)
+	}
+	return nil
+}
+
+// ExportCert writes the Let's Encrypt certificate the mail server uses
+// (root only, outside StrataOS's data folder); changed tells whether the
+// files are new.
+func ExportCert(b CertBundle) (cert, key string, changed bool, err error) {
+	cert, key = filepath.Join(MailTLSDir, "fullchain.pem"), filepath.Join(MailTLSDir, "privkey.pem")
+	if err = os.MkdirAll(MailTLSDir, 0o700); err != nil {
+		return
+	}
+	c1, err := write(key, string(b.Key), 0o600)
+	if err != nil {
+		return
+	}
+	c2, err := write(cert, string(b.Cert), 0o644)
+	return cert, key, c1 || c2, err
+}
+
+// RemoveExportedCert removes the exported certificate (none fits any more,
+// or the component is removed).
+func RemoveExportedCert() {
+	_ = os.RemoveAll(MailTLSDir)
+}
+
+// ReadBundleFiles reads Let's Encrypt certificates from folders StrataOS
+// keeps them in: <name>.crt with <name>.key, and Let's Encrypt cache files
+// holding both (no extension). Self-signed stand-ins (.self.crt) and
+// unreadable files are skipped.
+func ReadBundleFiles(dirs ...string) []CertBundle {
+	var out []CertBundle
+	for _, dir := range dirs {
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			continue
+		}
+		for _, en := range entries {
+			n := en.Name()
+			if en.IsDir() || strings.HasSuffix(n, ".self.crt") || strings.HasSuffix(n, ".self.key") || strings.HasSuffix(n, ".key") {
+				continue
+			}
+			p := filepath.Join(dir, n)
+			certPEM, err := os.ReadFile(p)
+			if err != nil || !bytes.Contains(certPEM, []byte("CERTIFICATE")) {
+				continue
+			}
+			keyPEM := certPEM
+			if base, ok := strings.CutSuffix(n, ".crt"); ok {
+				if keyPEM, err = os.ReadFile(filepath.Join(dir, base+".key")); err != nil {
+					continue
+				}
+			}
+			if b, err := ParseBundle(p, certPEM, keyPEM); err == nil {
+				out = append(out, b)
+			}
+		}
+	}
+	return out
+}
+
+// Copy copies the mail folder from to the new folder to (made, must not
+// exist) and checks every file against the original by its content: an
+// error leaves to removed. The services must be stopped.
+func Copy(ctx context.Context, from, to string, logf func(string, ...any)) error {
+	if exists(to) {
+		return fmt.Errorf("%s already exists", to)
+	}
+	if err := os.MkdirAll(to, 0o700); err != nil {
+		return err
+	}
+	fail := func(err error) error {
+		_ = os.RemoveAll(to)
+		return err
+	}
+	logf("copying %s to %s", from, to)
+	if out, err := sys.RunOpts(ctx, sys.Opts{Timeout: 48 * time.Hour}, "rsync", "-aH", "--numeric-ids", "--", from+"/", to+"/"); err != nil {
+		return fail(fmt.Errorf("copy: %s %v", strings.TrimSpace(out), err))
+	}
+	logf("checking the copy")
+	out, err := sys.RunOpts(ctx, sys.Opts{Timeout: 48 * time.Hour}, "rsync", "-aHc", "--numeric-ids", "--delete", "--dry-run", "--out-format=%n", "--", from+"/", to+"/")
+	if err != nil {
+		return fail(fmt.Errorf("check: %s %v", strings.TrimSpace(out), err))
+	}
+	if !VerifyClean(out) {
+		return fail(fmt.Errorf("the copy differs from the original: %s", firstLines(out, 5)))
+	}
+	return nil
+}
+
+func firstLines(s string, n int) string {
+	l := strings.Split(strings.TrimSpace(s), "\n")
+	if len(l) > n {
+		l = append(l[:n], "…")
+	}
+	return strings.Join(l, ", ")
+}
+
+// StopForMove stops the services reading and writing the mailboxes
+// (Postfix too: senders keep the mail and try again later).
+func StopForMove() error {
+	for _, svc := range []string{"postfix.service", "dovecot.service"} {
+		if out, err := sys.Run("systemctl", "stop", svc); err != nil {
+			return fmt.Errorf("stop %s: %s %v", svc, strings.TrimSpace(out), err)
+		}
+	}
+	return nil
+}
+
+// StartAfterMove starts them again (when the move failed: nothing changed).
+func StartAfterMove() {
+	for _, svc := range []string{"dovecot.service", "postfix.service"} {
+		_, _ = sys.Run("systemctl", "start", svc)
+	}
 }
