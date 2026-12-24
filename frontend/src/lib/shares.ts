@@ -63,7 +63,7 @@ export const GUEST = "guest";
  *  right names them, a guest share lets everyone read and write, and a share
  *  without any right lets all users read. A share made read-only (quota
  *  reached, trap file touched) never lets anyone write: capped tells it. */
-export function accessOf(sh: Pick<Share, "permissions" | "guest" | "quotaFull" | "frozen">, user: string, groups: string[]): { perm: Perm; via?: string; capped?: boolean } {
+export function accessOf(sh: { permissions: Share["permissions"]; guest?: boolean; quotaFull?: boolean; frozen?: boolean }, user: string, groups: string[]): { perm: Perm; via?: string; capped?: boolean } {
   const perms = sh.permissions ?? {};
   let a: { perm: Perm; via?: string; capped?: boolean } = effectivePerm(perms, user, groups);
   const named = perms[user] !== undefined || perms[ALL_USERS] !== undefined || groups.some((g) => perms["@" + g] !== undefined);
