@@ -587,6 +587,7 @@ func (s *Server) routes() {
 	s.musicRoutes()
 	s.mealsRoutes()
 	s.familyTreeRoutes()
+	s.saasRoutes()
 	s.smartRoutes()
 	s.energyRoutes()
 	s.versionRoutes()

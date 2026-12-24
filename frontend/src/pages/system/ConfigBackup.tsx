@@ -28,6 +28,7 @@ const sectionNames: Record<string, string> = {
   shares: tr("Shared folders"),
   schedules: tr("Scheduled tasks"),
   backups: tr("Backup tasks"),
+  saasBackups: tr("Microsoft 365 and Google account backups"),
   cloudSyncs: tr("Cloud sync"),
   stacks: tr("Docker apps and stacks"),
   network: tr("Network"),

@@ -32,6 +32,7 @@ import (
 	"strataos/internal/parcels"
 	"strataos/internal/parental"
 	"strataos/internal/recipes"
+	"strataos/internal/saasbackup"
 	"strataos/internal/school"
 	"strataos/internal/store"
 	"strataos/internal/subscriptions"
@@ -143,6 +144,11 @@ type Secrets struct {
 	// installed as a package (config.xml, cert.pem, key.pem…), the shared
 	// folders it is given. Its private key: only ever in the encrypted part.
 	Syncthing *SyncthingBackup `json:"syncthing,omitempty"`
+	// SaaS: the Microsoft 365 and Google account backups with what lets
+	// the NAS read the accounts (refresh tokens, app secrets, service
+	// account keys), in clear inside this encrypted part only: the NAS
+	// that imports them seals them again under its own key.
+	SaaS []SaaSAccount `json:"saasAccounts,omitempty"`
 }
 
 // SyncthingBackup is the NAS's Syncthing in the encrypted part.
@@ -151,6 +157,12 @@ type SyncthingBackup struct {
 	Files    map[string][]byte `json:"files"` // file of its home → content
 	Binds    []store.MediaBind `json:"binds,omitempty"`
 	Folders  map[string]string `json:"folders,omitempty"` // shared folder path → folder ID
+}
+
+// SaaSAccount is an account backup and its secrets.
+type SaaSAccount struct {
+	Account store.SaaSAccount  `json:"account"`
+	Secrets saasbackup.Secrets `json:"secrets"`
 }
 
 // secretNameRe matches the Go field names that hold a secret in an exported

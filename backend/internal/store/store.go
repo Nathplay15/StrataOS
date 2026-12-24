@@ -1052,6 +1052,9 @@ type State struct {
 	MediaServers map[string]*MediaServer `json:"mediaServers,omitempty"`
 	// Syncthing: the NAS's Syncthing installed as a package (store/syncthing.go).
 	Syncthing *Syncthing `json:"syncthing,omitempty"`
+	// SaaSAccounts: Microsoft 365 and Google accounts backed up by the NAS
+	// (store/saasbackup.go).
+	SaaSAccounts []*SaaSAccount `json:"saasAccounts,omitempty"`
 
 	// DiskReplacements: guided disk replacements, newest last (store/diskreplace.go).
 	DiskReplacements []*DiskReplacement `json:"diskReplacements,omitempty"`

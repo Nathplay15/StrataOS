@@ -580,6 +580,37 @@ Keep your restic backup password somewhere safe: without it, nothing can be rest
 
 The assistant then creates an encrypted versioned backup of every shared folder, every night (USB at 1 AM, off-site copies at 2 or 3 AM), keeping one version a day for a week, one a week for a month and one a month for a year, and starts a first copy at once. It makes the repository password for you and shows it once: **write it down** (Copy, or **Download the recovery sheet**, a small text file with the NAS, the place and the password) and tick "I have written down the password" to close. Without this password nobody can read the backup, not even you. "Set everything myself" opens the backup editor prefilled as before.
 
+### Microsoft 365 and Google accounts
+
+**Backup → Microsoft 365 and Google accounts** keeps a copy of online accounts on the NAS: the mail, contacts, calendars and files (OneDrive, Google Drive) of an Outlook.com, Hotmail or Gmail account, of one work account, or of every user of a Microsoft 365 or Google Workspace organisation. The NAS only reads the accounts; each run downloads only what changed since the last one.
+
+**Before you start: register a free app.** StrataOS has no app of its own at Microsoft or Google (a secret shipped inside a public program would be anybody's), so you register one for yourself, once, in your own account. The wizard shows the steps and the exact permissions to give, with copy buttons. It takes about ten minutes:
+
+- **A Microsoft account** (Outlook.com, Hotmail, or one Microsoft 365 account): at entra.microsoft.com → App registrations → New registration, for "Accounts in any organizational directory and personal Microsoft accounts"; in Authentication, turn on "Allow public client flows"; add the read-only permissions the wizard lists (Mail.Read, Contacts.Read, Calendars.Read, Files.Read); paste the Application (client) ID. You then sign in with a code: the NAS shows it, you type it at microsoft.com/devicelogin and approve. With a personal account, Microsoft may first ask you to create a free Azure account, which gives you the place where the app lives.
+- **A Google account** (Gmail, or one Google Workspace account): at console.cloud.google.com, create a project, turn on the APIs the wizard lists (Gmail, People, Calendar, Drive), set up the consent screen with yourself as a test user and **publish it** ("In production": otherwise Google withdraws the access after 7 days), then create a client of type "Desktop app" and paste its client ID and secret. Signing in: open Google's page, accept the warning "Google hasn't verified this app" (Advanced → Go to …: it is your own app), approve. The browser then shows an error page at an address starting with `http://127.0.0.1:53682/`: that is expected. Copy that whole address and paste it into the wizard.
+- **A Microsoft 365 organisation** (administrator): register an app for "this organizational directory only", give it the **application** permissions listed (User.Read.All, Mail.Read, Contacts.Read, Calendars.Read, Files.Read.All) and click "Grant admin consent", create a client secret, and paste the client ID, the directory (tenant) ID and the secret. The secret has an end date: when it expires the backup fails and asks for a new one (Sign in again).
+- **A Google Workspace organisation** (administrator): create a service account with a JSON key, allow its client ID in admin.google.com → Security → API controls → Domain-wide delegation with the scopes listed, and paste the key file with an administrator's address. Keep the key safe: it opens every mailbox of the domain.
+
+Then choose the users (organisations: every user, new ones too, or some of them), the folder of the copy, how versions are kept and the schedule (every night at 2 AM by default).
+
+**What is kept, and where.** In the chosen folder, one folder per account: `Mail` (one `.eml` file per message, in folders named like the mailbox's folders or Gmail labels), `Contacts` (`.vcf`), `Calendars` (`.ics`) and `Files` (the drive's folders; Google Docs, Sheets and Slides are saved as Word, Excel and PowerPoint files, drawings as PDF; Google Forms and Sites cannot be downloaded). These are ordinary files: you can open them from the shared folder. Only the owner's own Drive files are copied, not the files others shared with the account.
+
+**Versions.** With a **datastore** (Backup → Backup repositories), each run ends with a snapshot of the copy in it: deduplicated (only what changed takes space), encrypted, and one version a day is kept for the number of days you choose, plus one a month for a year. Without a datastore, the mail and files replaced or deleted in the account are moved to a `.versions/<date>` folder of the copy and kept for the number of days you choose (30 by default).
+
+**Restore.** **Restore** on the account opens its versions: the current copy, and the datastore snapshots or the dated folders. Go through the folders and:
+
+- **Download** a file, or a folder as a .zip;
+- **Download the mailbox (.mbox)**: a mail folder (or the whole `Mail` folder) as one file that Thunderbird or Apple Mail open;
+- import contacts (`.vcf`) and calendars (`.ics`) into Outlook, Gmail, a phone or the NAS's Agenda;
+- **Restore to a folder of the NAS…**: the usual restore wizard;
+- **Put back into the account**, if you ticked "Allow putting files back into the account" when connecting it (this adds the narrowest write permission: Files.ReadWrite at Microsoft; at Google, only the files the NAS creates and inserting mail). Files go into a new "Restored by StrataOS <date>" folder of the OneDrive or Google Drive (nothing is overwritten), and Gmail messages back into the inbox. Microsoft does not let an app put messages back into a mailbox: download them as .mbox instead.
+
+**When the access stops.** If the account withdraws the access (password changed, app removed, Google test access expired, organisation secret expired), the run fails, you are notified, and the account shows **Sign-in needed**: **Connect again** repeats the sign-in without losing the copy. **Sign in again** also changes what is backed up or allows putting files back.
+
+**Security.** The sign-in tokens, app secrets and service-account keys are stored encrypted on the NAS, never shown again, and travel only in the encrypted part of the configuration backup. Deleting a backup makes the NAS forget the access; the copy stays in its folder. To withdraw the access at the provider too, remove the app (Microsoft: myapps / Enterprise applications; Google: your account → Security → Third-party access).
+
+Limits: this was built from the providers' public documentation and tested against simulated services, not against real Microsoft or Google accounts; Teams chats, SharePoint sites, shared drives, OneNote notebooks and Google Photos are not copied.
+
 ### Computers backed up to the NAS
 
 **Backup → Computers** (the line under the 3-2-1 card) lists every computer that backs up to this NAS: PCs and Macs with the StrataOS app and "Back up this computer" turned on, and Macs using Time Machine. For each one: its last backup, its size, the folders backed up, whether it is online, and its health — **Backed up**, **Last backup failed** (with the reason the app gave), **No backup for more than N days**, **Backup turned off on the computer** or **Never backed up**. The ones needing attention come first.

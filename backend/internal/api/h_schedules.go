@@ -71,6 +71,9 @@ func (s *Server) schedulerLoop() {
 		for _, id := range s.dueClouds(tick) {
 			s.runCloud(id, "", false, 0)
 		}
+		for _, id := range s.dueSaaS(tick) {
+			s.runSaaS(id, "", false)
+		}
 		if p := s.reportDue(tick); p != "" {
 			go func() {
 				subject, body := s.healthReport(p)
