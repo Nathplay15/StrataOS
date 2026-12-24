@@ -150,6 +150,7 @@ func Main() error {
 
 	ctx, stop := context.WithCancel(context.Background())
 	go fan.Run(ctx, d.onOpen)
+	go d.watchMounts(ctx)
 	ln, err := listen()
 	if err != nil {
 		stop()
@@ -249,6 +250,55 @@ func (d *Daemon) onOpen(f *os.File, pid int) bool {
 		d.setReach(false, err.Error())
 	}
 	return false
+}
+
+// watchMounts protects the placeholders of the filesystems mounted after
+// the start (volumes are mounted "nofail", without the boot waiting for
+// them; an encrypted folder is unlocked later; a dataset is mounted again):
+// a fanotify mark belongs to a mounted inode, so every change of the
+// mounts marks the placeholders again, and so does a check every 15
+// minutes.
+func (d *Daemon) watchMounts(ctx context.Context) {
+	f, err := os.Open("/proc/self/mountinfo")
+	if err != nil {
+		slog.Warn("tiering: mounts not watched", "err", err)
+		return
+	}
+	defer f.Close()
+	buf := make([]byte, 64<<10)
+	drain := func() {
+		_, _ = f.Seek(0, 0)
+		for {
+			if n, err := f.Read(buf); n == 0 || err != nil {
+				return
+			}
+		}
+	}
+	drain()
+	last := time.Now()
+	for ctx.Err() == nil {
+		fds := []unix.PollFd{{Fd: int32(f.Fd()), Events: unix.POLLPRI}}
+		n, err := unix.Poll(fds, 5000)
+		changed := err == nil && n > 0 && fds[0].Revents&(unix.POLLPRI|unix.POLLERR) != 0
+		if changed {
+			drain()
+			// Mounts often come in groups (a pool and its datasets).
+			time.Sleep(500 * time.Millisecond)
+			drain()
+		}
+		if !changed && time.Since(last) < 15*time.Minute {
+			continue
+		}
+		last = time.Now()
+		p := d.eng.Protect()
+		d.mu.Lock()
+		before := d.prot
+		d.prot = p
+		d.mu.Unlock()
+		if p != before {
+			slog.Info("tiering: placeholders protected", "count", p)
+		}
+	}
 }
 
 func (d *Daemon) setReach(ok bool, msg string) {
@@ -380,7 +430,7 @@ var errBusy = errors.New("an operation is already running")
 
 func (d *Daemon) status() Status {
 	cfg := d.eng.Config()
-	st := Status{Running: true, Protected: d.prot, Configured: cfg.Target.Bucket != ""}
+	st := Status{Running: true, Configured: cfg.Target.Bucket != ""}
 	st.Totals, _ = d.eng.Idx.Totals()
 	st.Runs = d.eng.Idx.Runs()
 	st.PendingDel = d.eng.Idx.PendingPurges()
@@ -389,6 +439,7 @@ func (d *Daemon) status() Status {
 		st.Events = []Event{}
 	}
 	d.mu.Lock()
+	st.Protected = d.prot
 	if d.job != nil {
 		j := *d.job
 		st.Job = &j

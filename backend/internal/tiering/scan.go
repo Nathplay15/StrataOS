@@ -3,6 +3,7 @@ package tiering
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"log/slog"
 	"os"
@@ -134,6 +135,9 @@ func (e *Engine) Scan(ctx context.Context, r Rule, offload bool) Run {
 			_ = e.Guard.Watch(p)
 			continue
 		}
+		if !homePresent(s) {
+			continue // its filesystem is not mounted there: not deleted
+		}
 		// Deleted: its cloud copy goes after the grace period.
 		_ = e.Idx.Remove(s.Key, e.Now().Add(time.Duration(e.Config().GraceDays)*24*time.Hour))
 	}
@@ -166,6 +170,7 @@ func (e *Engine) adopt(ctx context.Context, r Rule, p string, m *Meta) {
 			st2 = s
 			st2.Path = p
 		}
+		st2.FSID = fsidOf(p)
 		if st2.Rule == "" {
 			st2.Rule = r.ID
 		}
@@ -267,6 +272,14 @@ func (e *Engine) RecallAll(ctx context.Context, rule string) (int, error) {
 		}
 		p := e.locate(r, s)
 		if p == "" {
+			if !homePresent(s) {
+				// Its volume (or dataset, or encrypted folder) is not
+				// mounted: it stays in the cloud and in the index.
+				if firstErr == nil {
+					firstErr = fmt.Errorf("%s: its volume is not available", s.Path)
+				}
+				continue
+			}
 			_ = e.Idx.Remove(s.Key, e.Now().Add(time.Duration(cfg.GraceDays)*24*time.Hour))
 			continue
 		}

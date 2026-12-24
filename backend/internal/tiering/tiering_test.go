@@ -602,3 +602,45 @@ func TestProtectAtStart(t *testing.T) {
 		t.Fatalf("protected %d %v", n, r.g.watched)
 	}
 }
+
+// A placeholder whose filesystem is not mounted where it was (a volume not
+// mounted yet, a locked encrypted folder, a dataset not mounted) is not
+// taken as deleted: neither a pass nor "bring everything back" forget it,
+// so its cloud copy is never deleted for that.
+func TestFilesystemNotMountedKeepsPlaceholders(t *testing.T) {
+	r := newRig(t)
+	ctx := context.Background()
+	p, _ := r.file(t, "vol/a.bin", 5000, 60*24*time.Hour)
+	if _, err := r.e.Offload(ctx, r.rule, p); err != nil {
+		t.Fatal(err)
+	}
+	stubs, _ := r.e.Idx.Stubs("r1")
+	if len(stubs) != 1 || stubs[0].FSID == "" || !homePresent(stubs[0]) {
+		t.Fatalf("filesystem not recorded: %+v", stubs)
+	}
+	// As if the volume was not mounted: the file is not there and the
+	// folder that is there belongs to another filesystem.
+	s := stubs[0]
+	s.FSID = "another-filesystem"
+	_ = r.e.Idx.Put(s)
+	hidden := p + ".away"
+	if err := os.Rename(p, hidden); err != nil {
+		t.Fatal(err)
+	}
+	_ = unix.Removexattr(hidden, XattrName) // not found by its handle either
+	r.e.Scan(ctx, r.rule, false)
+	if _, err := r.e.RecallAll(ctx, "r1"); err == nil {
+		t.Error("bring everything back did not say a volume is missing")
+	}
+	if st, _ := r.e.Idx.Stubs("r1"); len(st) != 1 || r.e.Idx.PendingPurges() != 0 {
+		t.Fatalf("placeholder forgotten while its filesystem was away: %+v, purges %d", st, r.e.Idx.PendingPurges())
+	}
+	// Its filesystem back and the file really gone: forgotten, cloud copy
+	// deleted after the grace period.
+	s.FSID = fsidOf(r.dir)
+	_ = r.e.Idx.Put(s)
+	r.e.Scan(ctx, r.rule, false)
+	if st, _ := r.e.Idx.Stubs("r1"); len(st) != 0 || r.e.Idx.PendingPurges() != 1 {
+		t.Fatalf("deleted placeholder kept: %+v, purges %d", st, r.e.Idx.PendingPurges())
+	}
+}

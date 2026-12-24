@@ -383,7 +383,7 @@ func (e *Engine) Offload(ctx context.Context, r Rule, path string) (int64, error
 	if freed < 0 {
 		freed = 0
 	}
-	st := Stub{Key: key, Rule: r.ID, Path: path, Size: s1.Size, Freed: freed, At: e.Now()}
+	st := Stub{Key: key, Rule: r.ID, Path: path, Size: s1.Size, Freed: freed, At: e.Now(), FSID: fsidOf(fdPath(w))}
 	if h, mnt, err := unix.NameToHandleAt(unix.AT_FDCWD, fdPath(w), 0); err == nil {
 		_ = mnt
 		st.Handle, st.HType = h.Bytes(), h.Type()
@@ -406,6 +406,34 @@ func (e *Engine) restoreAfterFailedStub(ctx context.Context, w *os.File, m *Meta
 	_, _, b := e.state()
 	_ = b.Delete(context.WithoutCancel(ctx), m.Key)
 	return cause
+}
+
+// fsidOf is the identity of the filesystem holding path ("" when unknown).
+func fsidOf(path string) string {
+	var st unix.Statfs_t
+	if err := unix.Statfs(path, &st); err != nil {
+		return ""
+	}
+	return fmt.Sprintf("%x.%x.%x", uint32(st.Fsid.Val[0]), uint32(st.Fsid.Val[1]), st.Type)
+}
+
+// homePresent tells whether the filesystem that held a placeholder is
+// mounted where it was: only then can a placeholder that is not found be
+// taken as deleted. A volume not mounted (yet), a locked encrypted folder
+// or a dataset not mounted leave its placeholders in the index, so their
+// cloud copies are never deleted for that.
+func homePresent(s Stub) bool {
+	if s.FSID == "" {
+		return true // indexed before the filesystem was recorded
+	}
+	for d := filepath.Dir(s.Path); ; d = filepath.Dir(d) {
+		if _, err := os.Lstat(d); err == nil {
+			return fsidOf(d) == s.FSID
+		}
+		if d == "/" || d == "." {
+			return false
+		}
+	}
 }
 
 func fdTarget(f *os.File) string {

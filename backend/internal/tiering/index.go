@@ -30,6 +30,10 @@ type Stub struct {
 	At     time.Time
 	Handle []byte
 	HType  int32
+	// FSID is the identity of the filesystem holding the placeholder
+	// (statfs f_fsid): a placeholder is only forgotten when its own
+	// filesystem is mounted and it is not found there.
+	FSID string
 }
 
 // Event is something the administrator should see (a file that could not
@@ -53,7 +57,7 @@ func OpenIndex(file string) (*Index, error) {
 	}
 	db.SetMaxOpenConns(1)
 	for _, q := range []string{
-		`CREATE TABLE IF NOT EXISTS stubs (key TEXT PRIMARY KEY, rule TEXT NOT NULL, path TEXT NOT NULL, size INTEGER NOT NULL, freed INTEGER NOT NULL, at INTEGER NOT NULL, handle BLOB, htype INTEGER NOT NULL DEFAULT 0)`,
+		`CREATE TABLE IF NOT EXISTS stubs (key TEXT PRIMARY KEY, rule TEXT NOT NULL, path TEXT NOT NULL, size INTEGER NOT NULL, freed INTEGER NOT NULL, at INTEGER NOT NULL, handle BLOB, htype INTEGER NOT NULL DEFAULT 0, fsid TEXT NOT NULL DEFAULT '')`,
 		`CREATE INDEX IF NOT EXISTS stubs_rule ON stubs(rule)`,
 		`CREATE INDEX IF NOT EXISTS stubs_path ON stubs(path)`,
 		`CREATE TABLE IF NOT EXISTS purge (key TEXT PRIMARY KEY, after INTEGER NOT NULL)`,
@@ -65,6 +69,11 @@ func OpenIndex(file string) (*Index, error) {
 			return nil, err
 		}
 	}
+	// Indexes made before the fsid column (development builds of 0.21).
+	if _, err := db.Exec(`ALTER TABLE stubs ADD COLUMN fsid TEXT NOT NULL DEFAULT ''`); err != nil && !strings.Contains(err.Error(), "duplicate column") {
+		db.Close()
+		return nil, err
+	}
 	_ = os.Chmod(file, 0o600)
 	return &Index{db: db}, nil
 }
@@ -74,8 +83,8 @@ func (x *Index) Close() error { return x.db.Close() }
 
 // Put adds or replaces a placeholder.
 func (x *Index) Put(s Stub) error {
-	_, err := x.db.Exec(`INSERT OR REPLACE INTO stubs (key, rule, path, size, freed, at, handle, htype) VALUES (?,?,?,?,?,?,?,?)`,
-		s.Key, s.Rule, s.Path, s.Size, s.Freed, s.At.Unix(), s.Handle, s.HType)
+	_, err := x.db.Exec(`INSERT OR REPLACE INTO stubs (key, rule, path, size, freed, at, handle, htype, fsid) VALUES (?,?,?,?,?,?,?,?,?)`,
+		s.Key, s.Rule, s.Path, s.Size, s.Freed, s.At.Unix(), s.Handle, s.HType, s.FSID)
 	return err
 }
 
@@ -89,8 +98,8 @@ func (x *Index) SetPath(key, path string) error {
 func (x *Index) Get(key string) (Stub, bool) {
 	var s Stub
 	var at int64
-	err := x.db.QueryRow(`SELECT key, rule, path, size, freed, at, handle, htype FROM stubs WHERE key = ?`, key).
-		Scan(&s.Key, &s.Rule, &s.Path, &s.Size, &s.Freed, &at, &s.Handle, &s.HType)
+	err := x.db.QueryRow(`SELECT key, rule, path, size, freed, at, handle, htype, fsid FROM stubs WHERE key = ?`, key).
+		Scan(&s.Key, &s.Rule, &s.Path, &s.Size, &s.Freed, &at, &s.Handle, &s.HType, &s.FSID)
 	if err != nil {
 		return s, false
 	}
@@ -126,7 +135,7 @@ func (x *Index) Unpurge(key string) error {
 
 // Stubs lists the placeholders of a rule ("" = all).
 func (x *Index) Stubs(rule string) ([]Stub, error) {
-	q := `SELECT key, rule, path, size, freed, at, handle, htype FROM stubs`
+	q := `SELECT key, rule, path, size, freed, at, handle, htype, fsid FROM stubs`
 	var args []any
 	if rule != "" {
 		q += ` WHERE rule = ?`
@@ -141,7 +150,7 @@ func (x *Index) Stubs(rule string) ([]Stub, error) {
 	for rows.Next() {
 		var s Stub
 		var at int64
-		if err := rows.Scan(&s.Key, &s.Rule, &s.Path, &s.Size, &s.Freed, &at, &s.Handle, &s.HType); err != nil {
+		if err := rows.Scan(&s.Key, &s.Rule, &s.Path, &s.Size, &s.Freed, &at, &s.Handle, &s.HType, &s.FSID); err != nil {
 			return nil, err
 		}
 		s.At = time.Unix(at, 0)
