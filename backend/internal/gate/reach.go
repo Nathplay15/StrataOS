@@ -217,7 +217,9 @@ func Diagnose(p Probe) (string, []Finding) {
 		switch {
 		case x.Code == "dns-local-only" || x.Code == "dns-private" || x.Code == "nat-cgnat":
 			verdict = Unreachable
-		case x.Code == "dns-public-unchecked" && verdict == Reachable:
+		case x.Code == "dns-public-unchecked" && (verdict == Reachable || verdict == Partial):
+			// Reached from inside, but whether the Internet knows the name
+			// could not be checked: no claim about the outside.
 			verdict = Unknown
 		}
 	}
