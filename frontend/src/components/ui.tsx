@@ -262,6 +262,48 @@ export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { id: 
   );
 }
 
+/* ---------- Side menu ---------- */
+
+export interface SideNavItem {
+  id: string;
+  label: ReactNode;
+  icon?: ReactNode;
+  /** Heading of the group (consecutive items with the same group share one). */
+  group?: string;
+}
+
+/** The side menu of a suite window or an app with sections: icon + label
+ *  items, the current one highlighted, optional group headings, and an
+ *  optional footer pinned at the bottom (settings, refresh…). */
+export function SideNav({ items, value, onChange, footer, className, label }: { items: SideNavItem[]; value: string; onChange: (id: string) => void; footer?: ReactNode; className?: string; label?: string }) {
+  let group: string | undefined;
+  return (
+    <nav aria-label={label} className={cx("side-nav flex flex-col", className)}>
+      <div className="space-y-0.5">
+        {items.map((s) => {
+          const heading = s.group && s.group !== group ? s.group : null;
+          group = s.group;
+          return (
+            <div key={s.id}>
+              {heading && <div className="side-nav-group px-3 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-muted">{heading}</div>}
+              <button
+                type="button"
+                onClick={() => onChange(s.id)}
+                aria-current={s.id === value ? "page" : undefined}
+                className={cx("side-item flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] transition", s.id === value ? "bg-accent-soft font-medium text-accent" : "text-muted hover:bg-panel-2 hover:text-fg")}
+              >
+                {s.icon}
+                {s.label}
+              </button>
+            </div>
+          );
+        })}
+      </div>
+      {footer && <div className="mt-auto space-y-0.5 pt-2">{footer}</div>}
+    </nav>
+  );
+}
+
 /* ---------- Forms ---------- */
 
 // The label and hint of the enclosing Field, so that its Input / Select get
