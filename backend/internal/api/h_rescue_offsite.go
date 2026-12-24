@@ -326,6 +326,7 @@ func (s *Server) rescueOffsiteRoutes() {
 				return err
 			}
 			_ = s.store.Update(func(st *store.State) error {
+				st.SysBackups = slices.DeleteFunc(st.SysBackups, func(b *store.SysBackup) bool { return b.Path == dest })
 				st.SysBackups = append(st.SysBackups, &store.SysBackup{ID: shortID(), Path: dest, Size: m.Size, Created: m.Created, Hostname: m.Hostname, Version: m.Version, SHA256: m.SHA256, KeyFingerprint: m.KeyFingerprint})
 				slices.SortStableFunc(st.SysBackups, func(a, b *store.SysBackup) int { return a.Created.Compare(b.Created) })
 				if n := len(st.SysBackups); n > 20 {
