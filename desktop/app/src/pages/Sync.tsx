@@ -1,13 +1,17 @@
 // Folders of this computer synchronized with the NAS shown: their state,
-// the deletion brake, conflicts and skipped items, adding and changing them
-// (end-to-end encrypted folders included).
+// the deletion brake, conflicts and skipped items, the files locked on the
+// NAS (NAS 0.21: lock one of its files, unlock, an administrator breaks),
+// adding and changing them (end-to-end encrypted folders included).
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { open } from "@tauri-apps/plugin-dialog";
 import { invoke } from "@tauri-apps/api/core";
 import { AlertTriangle, ArrowLeftRight, FolderOpen, FolderPlus, KeyRound, Lock, Pause, Play, RefreshCw, Trash2 } from "lucide-react";
 import { Badge, Button, Card, Empty, ErrorBox, Field, Input, Modal, Notice, Progress, Switch, useUI } from "@nas/components/ui";
 import { dateTime } from "@nas/lib/format";
-import { agent } from "../lib/agent";
+import { lockExpiry, lockText, syncLocks, type SyncLock } from "@nas/lib/filelock";
+import { LockModal } from "@nas/components/files/LockLabels";
+import { agent, nas } from "../lib/agent";
 import { useApp } from "../lib/state";
 import { t, tk } from "../lib/i18n";
 import { PageHeader } from "../components/kit";
@@ -66,6 +70,30 @@ function StateBadge({ s, paused }: { s?: PairStatus; paused?: boolean }) {
 type Confirm = ReturnType<typeof useUI>["confirm"];
 
 function PairCard({ pair: p, status: s, base, act, confirm }: { pair: SyncPair; status?: PairStatus; base: string; act: (f: () => Promise<unknown>) => Promise<void>; confirm: Confirm }) {
+  const { accountId, info, isAdmin } = useApp();
+  const { toast } = useUI();
+  // File locks of the NAS (0.21); the names of an encrypted folder mean nothing there.
+  const locking = !!info?.features?.includes("locks") && !p.encrypted;
+  const locks = useQuery({
+    queryKey: ["sync-locks", accountId, p.id],
+    queryFn: () => nas(accountId).get<{ locks: SyncLock[] }>(`/api/sync/locks?folder=${encodeURIComponent(p.remote)}`),
+    enabled: locking,
+    refetchInterval: 60_000,
+    retry: false,
+  });
+  const locked = syncLocks(p.remote, locks.data?.locks);
+  const [lockFor, setLockFor] = useState<{ path: string; name: string } | null>(null);
+  // A file of this folder, picked on this computer, locked on the NAS.
+  const pickLock = async () => {
+    const f = await open({ title: t("Lock a file on the NAS"), defaultPath: p.local });
+    if (typeof f !== "string") return;
+    try {
+      const r = await agent.post<{ remote: string }>("/v1/resolve", { path: f });
+      setLockFor({ path: r.remote, name: r.remote.slice(r.remote.lastIndexOf("/") + 1) });
+    } catch (e) {
+      toast(String((e as Error).message ?? e), "error");
+    }
+  };
   const [exclude, setExclude] = useState<string | null>(null);
   const [recovery, setRecovery] = useState("");
   const [pass, setPass] = useState(false);
@@ -107,10 +135,27 @@ function PairCard({ pair: p, status: s, base, act, confirm }: { pair: SyncPair; 
           </ul>
         </details>
       )}
+      {locked.length > 0 && (
+        <details className="mt-2 text-[12.5px]">
+          <summary className="cursor-pointer text-muted"><Lock size={12} className="mr-1 inline" />{t("{0} locked file(s) on the NAS", locked.length)}</summary>
+          <ul className="mt-1.5 space-y-1 pl-4">
+            {locked.map((l) => (
+              <li key={l.path} className="flex flex-wrap items-center gap-x-2">
+                <span className="mono">{l.path === p.remote ? "/" : l.path.slice(p.remote.replace(/\/+$/, "").length + 1)}</span>
+                <span className={l.mine ? "text-accent" : "text-warn"}>{lockText(l)}</span>
+                <span className="text-muted">· {lockExpiry(l)}</span>
+                {(l.mine || isAdmin) && <button type="button" className="text-accent hover:underline" onClick={() => setLockFor({ path: l.path, name: l.path.slice(l.path.lastIndexOf("/") + 1) })}>{l.mine ? t("Unlock") : t("Break the lock")}</button>}
+              </li>
+            ))}
+          </ul>
+          {locked.some((l) => !l.mine) && <p className="mt-1.5 pl-4 text-muted">{t("Files locked by someone else are read-only on this computer until they are unlocked.")}</p>}
+        </details>
+      )}
       <div className="mt-3 flex flex-wrap gap-2 border-t border-line pt-3">
         <Button size="sm" icon={<FolderOpen size={14} />} onClick={() => act(() => agent.post("/v1/open", { account: base.split("/")[3], pair: p.id }))}>{tk("action.openfolder")}</Button>
         <Button size="sm" icon={p.paused ? <Play size={14} /> : <Pause size={14} />} onClick={() => act(() => agent.put(pb, { paused: !p.paused }))}>{tk(p.paused ? "action.resume" : "action.pause")}</Button>
         <Button size="sm" onClick={() => setExclude((p.exclude ?? []).join("\n"))}>{t("Excluded subfolders")}</Button>
+        {locking && <Button size="sm" icon={<Lock size={14} />} onClick={() => void pickLock()}>{t("Lock a file…")}</Button>}
         {p.encrypted && <Button size="sm" icon={<KeyRound size={14} />} onClick={() => act(async () => setRecovery((await agent.get<{ recoveryKey: string }>(`${pb}/recovery`)).recoveryKey))}>{tk("folders.recovery")}</Button>}
         {p.encrypted && <Button size="sm" onClick={() => setPass(true)}>{tk("folders.changepass")}</Button>}
         <Button size="sm" variant="ghost" className="ml-auto text-danger" icon={<Trash2 size={14} />} onClick={async () => {
@@ -125,6 +170,7 @@ function PairCard({ pair: p, status: s, base, act, confirm }: { pair: SyncPair; 
           <Field label={tk("folders.exclude")}><textarea className="input mono h-40" spellCheck={false} value={exclude} onChange={(e) => setExclude(e.target.value)} /></Field>
         </Modal>
       )}
+      {lockFor && <LockModal path={lockFor.path} name={lockFor.name} admin={isAdmin} onClose={() => { setLockFor(null); void locks.refetch(); void agent.post(`${base}/sync-now`, {}).catch(() => {}); }} />}
       {recovery && <RecoveryModal keyText={recovery} folder={p.local} onClose={() => setRecovery("")} />}
       {pass && <PassphraseModal url={`${pb}/passphrase`} onClose={() => setPass(false)} />}
     </Card>

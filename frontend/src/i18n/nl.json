@@ -92,6 +92,7 @@
  "Backups start in this window only (computer time), for example at night. “Back up now” still works at any time.": "Back-ups starten alleen binnen dit venster (tijd van de computer), bijvoorbeeld 's nachts. ‘Nu back-up maken’ werkt nog steeds op elk moment.",
  "Bring every backed-up folder back to {0}, where it was. Nothing is overwritten: a file still there gets the restored copy next to it.": "Elke geback-upte map terugzetten op {0}, waar die was. Er wordt niets overschreven: naast een bestand dat er nog staat komt de teruggezette kopie.",
  "Bring every folder of this backup to {0}.": "Elke map van deze back-up naar {0} zetten.",
+ "By label": "Op label",
  "Ceph cannot turn the two-site mode off again (Ceph 18 of Debian 13). Every pool then keeps 4 copies, and erasure-coded pools are not possible.": "Ceph kan de modus met twee locaties niet meer uitzetten (Ceph 18 van Debian 13). Elke pool bewaart dan 4 kopieën, en pools met erasure coding zijn niet mogelijk.",
  "Ceph then moves data so that every site holds its copies: this can take hours on a full cluster, and the cluster stays usable meanwhile. Pools created later follow the sites.": "Ceph verplaatst daarna gegevens zodat elke locatie haar kopieën heeft: dat kan uren duren op een vol cluster, en het cluster blijft intussen bruikbaar. Later aangemaakte pools volgen de locaties.",
  "Best quality": "Beste kwaliteit",

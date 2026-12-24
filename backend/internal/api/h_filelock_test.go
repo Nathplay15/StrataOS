@@ -2,6 +2,7 @@ package api
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -105,9 +106,69 @@ func TestDavLocksAreNASLocks(t *testing.T) {
 	if err != nil || brk.Token != token {
 		t.Fatalf("break: %+v %v", brk, err)
 	}
-	_ = s.fileLockH().dav.Unlock(time.Now(), brk.Token)
+	s.fileLockH().davUnlock(brk.Token)
 	if rec := serve(bob, "PUT", "Docs/a.txt", "bob", nil); rec.Code >= 300 {
 		t.Errorf("bob PUT after the break: %d", rec.Code)
+	}
+}
+
+// WebDAV locks outlive a restart of the NAS (0.22): the client goes on
+// writing with its token, the others are still refused, UNLOCK works.
+func TestDavLocksSurviveRestart(t *testing.T) {
+	alice, root := davTestFS(t, "alice", false,
+		&store.Share{Name: "Docs", Path: "Docs", Permissions: map[string]string{"alice": "rw", "bob": "rw"}})
+	s := alice.s
+	bob := &davFS{s: s, user: "bob"}
+	docs := filepath.Join(root, "Docs")
+	if err := os.WriteFile(filepath.Join(docs, "a.odt"), []byte("x"), 0o660); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { fileLockStores.Delete(s.dataDir) })
+	serve := func(f *davFS, method, p, body string, hdr map[string]string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, "/dav/"+p, strings.NewReader(body))
+		for k, v := range hdr {
+			req.Header.Set(k, v)
+		}
+		h := &webdav.Handler{Prefix: "/dav", FileSystem: f, LockSystem: &davLocks{mem: s.fileLockH().dav, s: s, fs: f, method: method}}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec
+	}
+	rec := serve(alice, "LOCK", "Docs/a.odt", davLockBody, map[string]string{"Timeout": "Second-3600"})
+	token := strings.Trim(rec.Header().Get("Lock-Token"), "<>")
+	if rec.Code != http.StatusOK || !strings.HasPrefix(token, "urn:uuid:") {
+		t.Fatalf("LOCK: %d %q", rec.Code, token)
+	}
+	before, _ := s.fileLocks().Holder(filepath.Join(docs, "a.odt"))
+	// The daemon restarts: everything in memory is gone.
+	fileLockStores.Delete(s.dataDir)
+	l, ok := s.fileLocks().Holder(filepath.Join(docs, "a.odt"))
+	if !ok || l.Owner != "alice" || l.Source != filelock.SourceWebDAV || !l.Expires.Equal(before.Expires) {
+		t.Fatalf("lock after restart: %+v %v", l, ok)
+	}
+	if rec := serve(bob, "PUT", "Docs/a.odt", "bob", nil); rec.Code != http.StatusLocked {
+		t.Errorf("bob PUT after restart: %d", rec.Code)
+	}
+	if rec := serve(alice, "PUT", "Docs/a.odt", "alice", map[string]string{"If": "(<" + token + ">)"}); rec.Code >= 300 {
+		t.Errorf("alice PUT with her token after restart: %d %s", rec.Code, rec.Body.String())
+	}
+	// A refresh (LOCK without a body) keeps it, saved again.
+	if rec := serve(alice, "LOCK", "Docs/a.odt", "", map[string]string{"If": "(<" + token + ">)", "Timeout": "Second-7200"}); rec.Code != http.StatusOK {
+		t.Errorf("refresh after restart: %d %s", rec.Code, rec.Body.String())
+	}
+	fileLockStores.Delete(s.dataDir)
+	if l, ok := s.fileLocks().ByToken(token); !ok || time.Until(l.Expires) < 100*time.Minute {
+		t.Errorf("refresh not saved: %+v %v", l, ok)
+	}
+	if rec := serve(alice, "UNLOCK", "Docs/a.odt", "", map[string]string{"Lock-Token": "<" + token + ">"}); rec.Code != http.StatusNoContent {
+		t.Fatalf("UNLOCK after restart: %d", rec.Code)
+	}
+	fileLockStores.Delete(s.dataDir)
+	if _, ok := s.fileLocks().Holder(filepath.Join(docs, "a.odt")); ok {
+		t.Error("lock back after UNLOCK and a restart")
+	}
+	if rec := serve(bob, "PUT", "Docs/a.odt", "bob", nil); rec.Code >= 300 {
+		t.Errorf("bob PUT after unlock: %d", rec.Code)
 	}
 }
 
@@ -225,5 +286,83 @@ func TestFileLockAPI(t *testing.T) {
 	code, out = call("carol", "user", "GET", "/api/files?path="+filepath.Join(docs, "Plans"), nil)
 	if code != 200 || len(out["labels"].([]any)) != 1 {
 		t.Errorf("listing labels: %v", out)
+	}
+}
+
+// The global search finds files by the name of their label, only among
+// what the caller may open.
+func TestFilesByLabel(t *testing.T) {
+	s := newTestServer(t)
+	s.fileLockRoutes()
+	t.Cleanup(func() { fileLockStores.Delete(s.dataDir) })
+	root := t.TempDir()
+	docs, team := filepath.Join(root, "Docs"), filepath.Join(root, "Team")
+	for _, f := range []string{filepath.Join(docs, "plan.odt"), filepath.Join(team, "Prices", "list.ods"), filepath.Join(team, ".hidden", "x.txt"), filepath.Join(team, "gone.txt")} {
+		_ = os.MkdirAll(filepath.Dir(f), 0o777)
+		_ = os.WriteFile(f, []byte("x"), 0o666)
+	}
+	_ = s.store.Update(func(st *store.State) error {
+		st.Users = append(st.Users, &store.User{Username: "alice", Role: "user"}, &store.User{Username: "bob", Role: "user"})
+		st.Shares = append(st.Shares,
+			&store.Share{Name: "Docs", Path: docs, Permissions: map[string]string{"alice": "rw"}},
+			&store.Share{Name: "Team", Path: team, Permissions: map[string]string{"alice": "rw", "bob": "ro"}})
+		return nil
+	})
+	lb := s.fileLabels()
+	a, _ := lb.Create(docs, "To check", "red")
+	b, _ := lb.Create(team, "To check", "blue")
+	c, _ := lb.Create(team, "Done", "green")
+	_ = lb.Set(docs, a.ID, []string{"plan.odt"}, true)
+	_ = lb.Set(team, b.ID, []string{"Prices", "Prices/list.ods", ".hidden/x.txt", "gone.txt"}, true)
+	_ = lb.Set(team, c.ID, []string{"Prices/list.ods"}, true)
+	_ = os.Remove(filepath.Join(team, "gone.txt"))
+	search := func(user, q string) (int, []string) {
+		tok := s.sessions.create(user, "user", "127.0.0.1", time.Hour)
+		req := httptest.NewRequest("GET", "/api/files/labeled?q="+q, nil)
+		req.AddCookie(&http.Cookie{Name: cookieName, Value: tok})
+		rec := httptest.NewRecorder()
+		s.mux.ServeHTTP(rec, req)
+		var out struct {
+			Hits []labelledHit `json:"hits"`
+		}
+		_ = json.Unmarshal(rec.Body.Bytes(), &out)
+		var got []string
+		for _, h := range out.Hits {
+			got = append(got, strings.TrimPrefix(h.Path, root)+":"+h.Label.Color)
+		}
+		return rec.Code, got
+	}
+	if code, got := search("alice", "chéck"); code != 200 || strings.Join(got, ",") != "/Docs/plan.odt:red,/Team/Prices:blue,/Team/Prices/list.ods:blue" {
+		t.Errorf("alice: %d %v", code, got)
+	}
+	if code, got := search("bob", "CHECK"); code != 200 || strings.Join(got, ",") != "/Team/Prices:blue,/Team/Prices/list.ods:blue" {
+		t.Errorf("bob sees another share's files: %d %v", code, got)
+	}
+	if _, got := search("bob", "done"); strings.Join(got, ",") != "/Team/Prices/list.ods:green" {
+		t.Errorf("done: %v", got)
+	}
+	if _, got := search("bob", "to+chec+zz"); len(got) != 0 {
+		t.Errorf("every word must match: %v", got)
+	}
+	if code, _ := search("bob", "a"); code != http.StatusBadRequest {
+		t.Errorf("one letter: %d", code)
+	}
+}
+
+// A lock taken through the desktop app's device token says so.
+func TestLockSourceDesktop(t *testing.T) {
+	s := newTestServer(t)
+	_ = s.store.Update(func(st *store.State) error {
+		st.Users = append(st.Users, &store.User{Username: "alice", Role: "user", MobileDevices: []store.MobileDevice{{ID: "pc", Kind: "desktop"}, {ID: "phone"}}})
+		return nil
+	})
+	for dev, want := range map[string]string{"": filelock.SourceWeb, "pc": filelock.SourceDesktop, "phone": filelock.SourceWeb} {
+		r := httptest.NewRequest("POST", "/api/files/lock", nil)
+		if dev != "" {
+			r = r.WithContext(context.WithValue(r.Context(), deviceCtxKey{}, &deviceRef{user: "alice", id: dev}))
+		}
+		if got := s.lockSource(r); got != want {
+			t.Errorf("device %q: %s, want %s", dev, got, want)
+		}
 	}
 }

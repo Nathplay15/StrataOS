@@ -513,7 +513,7 @@ func (s *Server) mobileRoutes() {
 	s.user("GET /api/mobile/info", func(r *http.Request) (any, error) {
 		host, _ := hostname()
 		out := map[string]any{"hostname": host, "version": s.version, "vapidKey": s.vapidPublicKey(),
-			"features": []string{"uploads", "exists", "events", "push", "sync", "websession", "livevideo"}}
+			"features": []string{"uploads", "exists", "events", "push", "sync", "websession", "livevideo", "locks", "labels"}}
 		s.store.Read(func(st *store.State) {
 			if u := st.User(userOf(r)); u != nil {
 				out["user"] = meResp{Username: u.Username, FullName: u.FullName, Role: u.Role, TwoFactor: hasSecondFactor(u)}

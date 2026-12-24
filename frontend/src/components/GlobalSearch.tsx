@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Box, Container as ContainerIcon, Mail as MailIcon, File, FileText, Folder, Loader2, Monitor, Palette, Search, Settings, Share2, User as UserIcon, LayoutPanelLeft, KeyRound, ShieldCheck, FingerprintPattern, TabletSmartphone } from "lucide-react";
+import { Box, Container as ContainerIcon, Mail as MailIcon, File, FileText, Folder, Loader2, Monitor, Palette, Search, Settings, Share2, Tag, User as UserIcon, LayoutPanelLeft, KeyRound, ShieldCheck, FingerprintPattern, TabletSmartphone } from "lucide-react";
 import type { Container, FileEntry, Me, Share, User } from "../lib/types";
 import type { VMData } from "../pages/vms/types";
 import type { LXCData } from "../pages/vms/containers/types";
@@ -14,15 +14,16 @@ import { otherNames } from "../lib/otherNas";
 import { simpleMode, useUILevel } from "../lib/uilevel";
 import { crumb } from "../lib/simpleMenu";
 import { highlight } from "../lib/highlight";
+import { labelHex, type FileLabel } from "../lib/filelock";
 
 // Global search (top bar, Ctrl+K / ⌘K, "/"): pages and settings are matched
 // in the browser; shared folders, files, file contents, the items of the apps
 // (notes, recipes, papers…), machines, containers and users come from the
 // NAS, each request on its own with a timeout so a slow one never holds the
-// others back. Only what the user may open is listed; the words found are
+// others back. Files are also found by the name of their shared label. Only what the user may open is listed; the words found are
 // highlighted in the extracts.
 
-type Group = "apps" | "settings" | "shares" | "files" | "content" | "appdata" | "vms" | "docker" | "users";
+type Group = "apps" | "settings" | "shares" | "files" | "labeled" | "content" | "appdata" | "vms" | "docker" | "users";
 
 /** One match inside the text of an indexed document. */
 interface ContentHit {
@@ -31,6 +32,16 @@ interface ContentHit {
   size: number;
   modTime: string;
   snippet: string;
+}
+
+/** A file or folder carrying a label whose name matches (GET /api/files/labeled). */
+interface LabeledHit {
+  path: string;
+  name: string;
+  dir: boolean;
+  size: number;
+  modTime: string;
+  label: FileLabel;
 }
 
 /** An item found in one of the apps of the NAS. */
@@ -63,6 +74,7 @@ const GROUPS: { id: Group; label: string; max: number }[] = [
   { id: "settings", label: tr("Settings"), max: 4 },
   { id: "shares", label: tr("Shared folders"), max: 4 },
   { id: "files", label: tr("Files"), max: 8 },
+  { id: "labeled", label: tr("By label"), max: 6 },
   { id: "content", label: tr("In file contents"), max: 5 },
   { id: "appdata", label: tr("In your apps"), max: 6 },
   { id: "vms", label: tr("Virtual machines and containers"), max: 5 },
@@ -317,6 +329,24 @@ function SearchPalette({ me, openPage, onClose, desktop }: { me: Me; openPage: (
     return () => { clearTimeout(t); ctl.abort(); };
   }, [q]);
 
+  // Files by the name of their shared label ("To check"…).
+  const [labeled, setLabeled] = useState<{ q: string; hits: LabeledHit[]; busy: boolean }>({ q: "", hits: [], busy: false });
+  useEffect(() => {
+    const term = q.trim();
+    if (term.length < 2) {
+      setLabeled({ q: term, hits: [], busy: false });
+      return;
+    }
+    const ctl = new AbortController();
+    setLabeled((c) => ({ ...c, busy: true }));
+    const t = setTimeout(() => {
+      getWithin<{ hits: LabeledHit[] }>(`/api/files/labeled?q=${encodeURIComponent(term)}&limit=6`, 5000, ctl.signal)
+        .then((r) => setLabeled({ q: term, hits: r.hits ?? [], busy: false }))
+        .catch(() => !ctl.signal.aborted && setLabeled({ q: term, hits: [], busy: false }));
+    }, 250);
+    return () => { clearTimeout(t); ctl.abort(); };
+  }, [q]);
+
   // The items of the apps (notes, recipes, papers…), searched by the NAS.
   const [items, setItems] = useState<{ q: string; hits: AppItemHit[]; busy: boolean }>({ q: "", hits: [], busy: false });
   useEffect(() => {
@@ -338,7 +368,7 @@ function SearchPalette({ me, openPage, onClose, desktop }: { me: Me; openPage: (
   const groups = useMemo(() => {
     const term = q.trim();
     if (!term) return [];
-    const by: Record<Group, Hit[]> = { apps: [], settings: [], shares: [], files: [], content: [], appdata: [], vms: [], docker: [], users: [] };
+    const by: Record<Group, Hit[]> = { apps: [], settings: [], shares: [], files: [], labeled: [], content: [], appdata: [], vms: [], docker: [], users: [] };
     for (const h of rank(term, statics)) by[h.group].push(h);
     by.shares = rank(term, (shares.data ?? []).map((s): Hit => ({
       key: "share-" + s.name, labels: [s.name], keywords: s.description ? [s.description] : [], sub: s.path, icon: <Share2 size={18} />,
@@ -349,6 +379,17 @@ function SearchPalette({ me, openPage, onClose, desktop }: { me: Me; openPage: (
       return {
         key: "file-" + e.path, labels: [e.name], sub: e.path.replace(/^\/srv\/strata\//, ""), icon: e.dir ? <Folder size={18} className="text-accent" /> : <File size={18} />,
         run: done(() => { openPage("/files"); postIntent({ page: "files", dir, file: e.dir ? undefined : e }); }),
+      };
+    }) : [];
+    by.labeled = labeled.q === term ? labeled.hits.map((h): Hit => {
+      const dir = h.dir ? h.path : h.path.slice(0, h.path.lastIndexOf("/")) || "/";
+      return {
+        key: "labeled-" + h.path, labels: [h.name], sub: `${h.label.name} · ${h.path.replace(/^\/srv\/strata\//, "")}`,
+        icon: <Tag size={18} style={{ color: labelHex[h.label.color] ?? labelHex.gray }} />,
+        run: done(() => {
+          openPage("/files");
+          postIntent({ page: "files", dir, file: h.dir ? undefined : { name: h.name, path: h.path, dir: false, size: h.size, mode: "", modTime: h.modTime, link: false } });
+        }),
       };
     }) : [];
     by.content = content.q === term ? content.hits.map((h): Hit => {
@@ -380,14 +421,14 @@ function SearchPalette({ me, openPage, onClose, desktop }: { me: Me; openPage: (
       by.users = rank(term, (users.data ?? []).map((u): Hit => ({ key: "user-" + u.username, labels: [u.username, u.fullName], keywords: u.email ? [u.email] : [], sub: u.fullName || u.email, icon: <UserIcon size={18} />, run: done(() => { openPage("/users"); postIntent({ page: "users", name: u.username }); }) })));
     }
     return GROUPS.map((g) => ({ ...g, hits: by[g.id].slice(0, g.max) })).filter((g) => g.hits.length > 0);
-  }, [q, statics, shares.data, files, content, items, vms.data, lxc.data, docker.data, users.data, admin]);
+  }, [q, statics, shares.data, files, labeled, content, items, vms.data, lxc.data, docker.data, users.data, admin]);
 
   const flat = groups.flatMap((g) => g.hits);
   useEffect(() => setSel(0), [q]);
   useEffect(() => {
     listRef.current?.querySelector(`[data-i="${sel}"]`)?.scrollIntoView({ block: "nearest" });
   }, [sel]);
-  const loading = files.busy || content.busy || items.busy || (q.trim().length > 0 && (shares.isLoading || (admin && (vms.isLoading || users.isLoading))));
+  const loading = files.busy || labeled.busy || content.busy || items.busy || (q.trim().length > 0 && (shares.isLoading || (admin && (vms.isLoading || users.isLoading))));
 
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key === "ArrowDown") { e.preventDefault(); setSel((s) => Math.min(flat.length - 1, s + 1)); }

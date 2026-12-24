@@ -92,6 +92,7 @@
  "Backups start in this window only (computer time), for example at night. “Back up now” still works at any time.": "Les sauvegardes ne démarrent que dans cette plage (heure de l'ordinateur), la nuit par exemple. « Sauvegarder maintenant » marche toujours à toute heure.",
  "Bring every backed-up folder back to {0}, where it was. Nothing is overwritten: a file still there gets the restored copy next to it.": "Remettre chaque dossier sauvegardé sur {0}, là où il était. Rien n'est écrasé : un fichier encore présent reçoit la copie restaurée à côté de lui.",
  "Bring every folder of this backup to {0}.": "Mettre chaque dossier de cette sauvegarde sur {0}.",
+ "By label": "Par étiquette",
  "Ceph cannot turn the two-site mode off again (Ceph 18 of Debian 13). Every pool then keeps 4 copies, and erasure-coded pools are not possible.": "Ceph ne peut plus désactiver le mode à deux sites (Ceph 18 de Debian 13). Chaque pool garde alors 4 copies, et les pools à code d'effacement ne sont pas possibles.",
  "Ceph then moves data so that every site holds its copies: this can take hours on a full cluster, and the cluster stays usable meanwhile. Pools created later follow the sites.": "Ceph déplace ensuite des données pour que chaque site ait ses copies : cela peut prendre des heures sur un cluster plein, et le cluster reste utilisable pendant ce temps. Les pools créés ensuite suivent les sites.",
  "Best quality": "Qualité maximale",

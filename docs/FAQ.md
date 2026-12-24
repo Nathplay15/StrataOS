@@ -334,11 +334,11 @@ In the recycle bin of its shared folder: **Recycle bin** in Files, from any fold
 
 ### Two of us edit the same file. How do we avoid overwriting each other?
 
-Lock it: in Files, right-click the file → **Lock…**. The others then see "Locked by Alice since 10:02" and cannot change, move or delete it from Files, network drives (WebDAV) or the desktop app (it becomes read-only on their computer) until you unlock it, or until it unlocks by itself. Office programs that open the file over a network drive lock it on their own. Over SMB, Windows already stops two people writing at once, and Files shows who has the file open. An administrator can break a forgotten lock ([guide section 6](GUIDE.md#6-access-your-files)).
+Lock it: in Files, right-click the file → **Lock…**. The others then see "Locked by Alice since 10:02" and cannot change, move or delete it from Files, network drives (WebDAV) or the desktop app (it becomes read-only on their computer) until you unlock it, or until it unlocks by itself. Office programs that open the file over a network drive lock it on their own (and keep the lock if the NAS restarts). In the desktop app, select the file in Files → **Lock…**, or right-click it in a synchronized folder → **Lock or unlock on the NAS**. Over SMB, Windows already stops two people writing at once, and Files shows who has the file open. An administrator can break a forgotten lock ([guide section 6](GUIDE.md#6-access-your-files)).
 
 ### Can we tag files with colours, like "To check"?
 
-Yes, with **labels**: select files in Files → **Labels**. They are shared by everyone who can open the shared folder, and the filter above the list shows only the files with a label, in the folder or in all its subfolders.
+Yes, with **labels**: select files in Files → **Labels**. They are shared by everyone who can open the shared folder, and the filter above the list shows only the files with a label, in the folder or in all its subfolders. The search at the top (Ctrl+K) finds them by their label too.
 
 ### Can my family see all my photos if I share an album with them?
 

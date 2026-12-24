@@ -1,24 +1,29 @@
 // File browser of the NAS: browse and search, upload files and folders of
 // this computer (picked, or dropped on the window), download, rename, copy
 // and move, delete, share links and file requests, previous versions,
-// previews of pictures and playback of audio and video. Transfers run in
-// the agent (Transfers page), so they go on with the window closed.
+// file locks (NAS 0.21: lock, unlock, an administrator breaks; the dialog
+// is the web interface's), previews of pictures and playback of audio and
+// video. Transfers run in the agent (Transfers page), so they go on with
+// the window closed.
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
-import { ArrowUp, ChevronRight, Copy, Download, File, FileImage, FileText, FileVideo, Folder, FolderInput, FolderPlus, FolderUp, History, Link2, Lock, Pencil, RefreshCw, Search, Trash2, Upload, X } from "lucide-react";
+import { ArrowUp, ChevronRight, Copy, Download, File, FileImage, FileText, FileVideo, Folder, FolderInput, FolderPlus, FolderUp, History, Link2, Lock, Pencil, RefreshCw, Search, Trash2, Unlock, Upload, X } from "lucide-react";
 import { Badge, Button, Card, Empty, ErrorBox, Field, IconButton, Input, Modal, Spinner, useUI } from "@nas/components/ui";
 import { useAction } from "@nas/lib/hooks";
 import { bytes, cx, dateTime } from "@nas/lib/format";
 import type { FileEntry } from "@nas/lib/types";
 import { fileKind } from "@nas/lib/filetypes";
 import { highlight } from "@nas/lib/highlight";
+import { lockExpiry, lockText } from "@nas/lib/filelock";
+import { LockBadge, LockModal } from "@nas/components/files/LockLabels";
 import { agent, nasURL } from "../lib/agent";
 import { api, currentAccount, q } from "../lib/nasapi";
 import { t } from "../lib/i18n";
 import { useNav, type PageProps } from "../lib/nav";
+import { useApp } from "../lib/state";
 import { PageHeader, downloadToComputer } from "../components/kit";
 import { ShareDialog } from "./Links";
 
@@ -36,10 +41,15 @@ function Marked({ text, q: words }: { text: string; q: string }) {
 }
 
 const viewable = (name: string) => ["image", "video", "audio"].includes(fileKind(name));
+/** Locked by someone else: it can be read, not changed. */
+const lockedByOther = (e: FileEntry) => !!e.lock && !e.lock.mine;
 
 export function FilesPage({ params }: PageProps) {
   const { toast, confirm } = useUI();
   const { go } = useNav();
+  const { info, isAdmin } = useApp();
+  // File locks: NAS 0.21 and later.
+  const locking = !!info?.features?.includes("locks");
   const [path, setPath] = useState(params.path || ROOT);
   const [sel, setSel] = useState<string[]>(params.select ? [params.select] : []);
   const [search, setSearch] = useState("");
@@ -51,10 +61,13 @@ export function FilesPage({ params }: PageProps) {
   const [versions, setVersions] = useState<FileEntry | null>(null);
   const [preview, setPreview] = useState<FileEntry | null>(null);
   const [drop, setDrop] = useState(false);
+  const [lockFor, setLockFor] = useState<{ path: string; name: string } | null>(null);
   useEffect(() => {
     if (params.path) setPath(params.path);
     if (params.select) setSel([params.select]);
-  }, [params.path, params.select]);
+    // "Lock or unlock on the NAS" from the file manager of this computer.
+    if (params.lock && params.select) setLockFor({ path: params.select, name: baseName(params.select) });
+  }, [params.path, params.select, params.lock]);
 
   const list = useQuery({ queryKey: ["files", path], queryFn: () => api.get<Listing>(`/api/files${q({ path })}`) });
   const results = useQuery({ queryKey: ["files-search", path, found], queryFn: () => api.get<Listing & { truncated: boolean }>(`/api/files/search${q({ path, q: found })}`), enabled: found.length >= 2 });
@@ -71,6 +84,8 @@ export function FilesPage({ params }: PageProps) {
   const writable = !!list.data?.writable && !list.data.encrypted && path !== ROOT;
   const chosen = entries.filter((e) => sel.includes(e.path));
   const one = chosen.length === 1 ? chosen[0] : null;
+  // Someone else's lock: no rename, move or delete (the NAS refuses them too).
+  const free = !chosen.some(lockedByOther);
 
   const del = useAction((paths: string[]) => api.post("/api/files/delete", { paths }), { success: t("Deleted"), onDone: () => setSel([]) });
   const mk = useAction((p: string) => api.post("/api/files/mkdir", { path: p }), { success: t("Folder created"), onDone: () => setMkdir(null) });
@@ -119,6 +134,14 @@ export function FilesPage({ params }: PageProps) {
     return () => { gone = true; off?.(); };
   });
 
+  // Asked from the file manager menu of a NAS without locks.
+  useEffect(() => {
+    if (lockFor && info && !locking) {
+      toast(t("This NAS cannot lock files yet: update it to StrataOS 0.21 or later."), "error");
+      setLockFor(null);
+    }
+  }, [lockFor, info, locking, toast]);
+
   const crumbs = path === ROOT ? [] : path.slice(ROOT.length + 1).split("/");
   return (
     <div className={cx(drop && writable && "rounded-xl outline-2 outline-dashed outline-accent")}>
@@ -157,16 +180,28 @@ export function FilesPage({ params }: PageProps) {
           <Button size="sm" icon={<Download size={14} />} onClick={() => void download(chosen)}>{t("Download")}</Button>
           {one && !one.encrypted && <Button size="sm" icon={<Link2 size={14} />} onClick={() => setShare(one)}>{t("Share")}</Button>}
           {one && !one.dir && <Button size="sm" icon={<History size={14} />} onClick={() => setVersions(one)}>{t("Versions")}</Button>}
-          {one && writable && <Button size="sm" icon={<Pencil size={14} />} onClick={() => setRename(one)}>{t("Rename")}</Button>}
+          {one && locking && !one.encrypted && !list.data?.encrypted && (
+            <Button size="sm" icon={one.lock?.mine ? <Unlock size={14} /> : <Lock size={14} />} onClick={() => setLockFor(one)}>
+              {one.lock ? (one.lock.mine ? t("Unlock") : t("Lock…")) : t("Lock…")}
+            </Button>
+          )}
+          {one && writable && free && <Button size="sm" icon={<Pencil size={14} />} onClick={() => setRename(one)}>{t("Rename")}</Button>}
           <Button size="sm" icon={<Copy size={14} />} onClick={() => setMoving({ paths: sel, move: false })}>{t("Copy to…")}</Button>
-          {writable && <Button size="sm" icon={<FolderInput size={14} />} onClick={() => setMoving({ paths: sel, move: true })}>{t("Move to…")}</Button>}
-          {writable && <Button size="sm" variant="ghost" className="text-danger" icon={<Trash2 size={14} />} onClick={async () => {
+          {writable && free && <Button size="sm" icon={<FolderInput size={14} />} onClick={() => setMoving({ paths: sel, move: true })}>{t("Move to…")}</Button>}
+          {writable && free && <Button size="sm" variant="ghost" className="text-danger" icon={<Trash2 size={14} />} onClick={async () => {
             if (await confirm({ title: t("Delete?"), text: t("{0} item(s) go to the recycle bin of the shared folder when it has one, otherwise they are deleted.", chosen.length), danger: true })) del.mutate(sel);
           }}>{t("Delete")}</Button>}
           <IconButton title={t("Clear selection")} onClick={() => setSel([])}><X size={15} /></IconButton>
         </>}
       </div>
 
+      {one?.lock && (
+        <p className="mb-3 flex flex-wrap items-center gap-1.5 text-[12.5px] text-muted">
+          <Lock size={13} className={one.lock.mine ? "text-accent" : "text-warn"} />
+          <span className="text-fg">{lockText(one.lock)}</span>· {lockExpiry(one.lock)}
+          {lockedByOther(one) && <span>· {t("You can open and copy it, but not change, rename, move or delete it until it is unlocked.")}</span>}
+        </p>
+      )}
       <ErrorBox error={list.error || results.error} />
       <Card pad={false}>
         {(found ? results.isLoading : list.isLoading) ? <Spinner /> : !entries.length ? (
@@ -188,6 +223,7 @@ export function FilesPage({ params }: PageProps) {
                       <div className="flex items-center gap-2.5">
                         {e.encrypted ? <Lock size={16} className="text-ok" /> : <Icon size={16} className={e.dir ? "text-accent" : "text-muted"} />}
                         <span className="truncate">{e.name}</span>
+                        {e.lock && <LockBadge lock={e.lock} onClick={() => setLockFor(e)} />}
                         {found && <span className="truncate text-[11.5px] text-muted">{parent(e.path).slice(ROOT.length)}</span>}
                       </div>
                     </td>
@@ -231,6 +267,7 @@ export function FilesPage({ params }: PageProps) {
       {moving && <FolderChooser start={path} title={moving.move ? t("Move to…") : t("Copy to…")} pending={cp.isPending} onClose={() => setMoving(null)} onChoose={(to) => cp.mutate({ paths: moving.paths, to, move: moving.move })} />}
       {share && <ShareDialog path={share.path} dir={share.dir} name={share.name} onClose={() => setShare(null)} />}
       {versions && <VersionsModal entry={versions} onClose={() => setVersions(null)} />}
+      {lockFor && locking && <LockModal path={lockFor.path} name={lockFor.name} admin={isAdmin} onClose={() => { setLockFor(null); void list.refetch(); }} />}
       {preview && <Preview entry={preview} all={entries.filter((e) => !e.dir && !e.encrypted && viewable(e.name))} onClose={() => setPreview(null)} />}
     </div>
   );

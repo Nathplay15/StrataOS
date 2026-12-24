@@ -96,7 +96,20 @@ export async function openWeb(account: string, path = "/", title = "StrataOS") {
 
 type Bridge = { go: (page: PageId, params?: Record<string, string>) => void; pair: (link: string) => void };
 
-type Action = { kind: "shareLink"; path: string } | { kind: "openOnNas"; path: string } | { kind: "pin"; path: string; pinned: boolean } | { kind: "deepLink"; url: string };
+type Action = { kind: "shareLink"; path: string } | { kind: "openOnNas"; path: string } | { kind: "lockOnNas"; path: string } | { kind: "pin"; path: string; pinned: boolean } | { kind: "deepLink"; url: string };
+
+/** The items of the file manager menu, in the user's language (src-tauri integration.rs). */
+export function fileMenuLabels() {
+  return { share: t("Copy a StrataOS share link"), open: t("Open on the NAS"), lock: t("Lock or unlock on the NAS"), keep: t("Keep on this device"), free: t("Free up space") };
+}
+
+/** Where "Lock or unlock on the NAS" opens: the folder of the item in
+ *  Files, the item chosen, its lock dialog open (lock changes each time,
+ *  so asking again for the same file opens the dialog again). */
+export function lockTarget(remote: string, now = Date.now()): Record<string, string> {
+  const folder = remote.slice(0, remote.lastIndexOf("/")) || remote;
+  return { path: folder, select: remote, lock: String(now) };
+}
 
 export function useShellBridge(b: Bridge) {
   const { state, setAccountId, accountId } = useApp();
@@ -162,6 +175,11 @@ export function useShellBridge(b: Bridge) {
       }),
     ];
     void takeActions();
+    // The file manager menu, when on, is written again in the current
+    // language and with the items of this version (Lock or unlock, 0.22).
+    void invoke<{ enabled: boolean }>("integration_status")
+      .then((st) => (st.enabled ? invoke("integration_set", { on: true, labels: fileMenuLabels() }) : undefined))
+      .catch(() => {});
     // The assistant's global shortcut, when the user chose one.
     if (assistantShortcut()) void invoke("set_assistant_shortcut", { accel: assistantShortcut() }).catch(() => {});
     // Start at login is on after the first launch, like the former tray app
@@ -191,6 +209,11 @@ export function useShellBridge(b: Bridge) {
         return;
       }
       const r = await agent.post<{ account: string; remote: string; dir: boolean }>("/v1/resolve", { path: a.path });
+      if (a.kind === "lockOnNas") {
+        setAccountId(r.account);
+        b.go("files", lockTarget(r.remote));
+        return;
+      }
       if (a.kind === "openOnNas") {
         setAccountId(r.account);
         const folder = r.dir ? r.remote : r.remote.slice(0, r.remote.lastIndexOf("/"));

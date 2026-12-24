@@ -170,6 +170,7 @@
 99x-0210-badge.sh                1  # reads the badge and the Overview
 99x-0210-ceph.sh                 1  # API only, no Ceph cluster
 99x-0210-client-backup.sh        2  # API only, no VM image or download
+99x-0220-filelock-desktop.sh    25  # restarts the daemon twice (WebDAV locks kept, expired one dropped); turns WebDAV on and back
 z1-restore-points.sh            119
 z2-reboot.sh                     40  with:019-encrypted-shares.sh  # encrypted share Coffre of 019
 z3-missing-disks.sh             189

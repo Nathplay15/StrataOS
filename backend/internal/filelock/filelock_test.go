@@ -1,8 +1,11 @@
 package filelock
 
 import (
+	"encoding/json"
 	"errors"
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -78,24 +81,56 @@ func TestExpiryAndPersistence(t *testing.T) {
 	if l, _ := m.Holder("/srv/strata/v/c"); !l.Expires.Equal(c.t.Add(MaxDuration)) {
 		t.Fatalf("not capped: %v", l.Expires)
 	}
-	// Reloaded: WebDAV locks are memory only (like the WebDAV server's).
-	m2, err := Open(f)
+	// A WebDAV lock with its details (0.22) is saved with its token.
+	dav := &DAVLock{Root: "/Docs/d.odt", OwnerXML: "<D:owner>office</D:owner>"}
+	if _, err := m.Acquire(Request{Path: "/srv/strata/v/d", Owner: "alice", Source: SourceWebDAV, Token: "opaquelocktoken:2", DAV: dav, Duration: 10 * time.Minute}); err != nil {
+		t.Fatal(err)
+	}
+	m.RefreshToken("opaquelocktoken:2", 20*time.Minute)
+	if b, _ := os.ReadFile(f); !strings.Contains(string(b), "opaquelocktoken:2") {
+		t.Fatalf("token not saved: %s", b)
+	}
+	// Reloaded: the WebDAV lock without details (as an older version kept
+	// them, memory only) is gone; the other one is back with its token.
+	m2, err := OpenWith(f, c.now)
 	if err != nil {
 		t.Fatal(err)
 	}
-	m2.Now = c.now
-	if len(m2.List(nil)) != 2 {
+	if len(m2.List(nil)) != 3 {
 		t.Fatalf("reloaded %v", m2.List(nil))
 	}
 	if _, ok := m2.Holder("/srv/strata/v/b"); ok {
-		t.Fatal("a WebDAV lock survived")
+		t.Fatal("a WebDAV lock without details survived")
 	}
+	if l, ok := m2.ByToken("opaquelocktoken:2"); !ok || l.DAV == nil || l.DAV.Root != "/Docs/d.odt" || !l.Expires.Equal(c.t.Add(20*time.Minute)) {
+		t.Fatalf("WebDAV lock after restart: %+v %v", l, ok)
+	}
+	if w := m2.WebDAVLocks(); len(w) != 1 || w[0].Token != "opaquelocktoken:2" {
+		t.Fatalf("WebDAVLocks: %v", w)
+	}
+	// The views never carry the token.
+	if b, _ := json.Marshal(m2.List(nil)); strings.Contains(string(b), "opaquelocktoken") {
+		t.Fatalf("token in a view: %s", b)
+	}
+	// Expired while the NAS was off: dropped at the next start, and from the file.
+	c.t = c.t.Add(30 * time.Minute)
+	m3, err := OpenWith(f, c.now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := m3.ByToken("opaquelocktoken:2"); ok {
+		t.Fatal("expired WebDAV lock reloaded")
+	}
+	if b, _ := os.ReadFile(f); strings.Contains(string(b), "opaquelocktoken:2") {
+		t.Fatalf("expired lock left in the file: %s", b)
+	}
+	c.t = c.t.Add(-30 * time.Minute)
 	c.t = c.t.Add(2 * time.Hour)
 	if _, ok := m2.Holder("/srv/strata/v/a"); ok {
 		t.Fatal("expired lock still held")
 	}
 	exp := m2.Prune(func(p string) bool { return p != "/srv/strata/v/c" })
-	if len(exp) != 1 || exp[0].Path != "/srv/strata/v/a" {
+	if len(exp) != 2 || exp[0].Path != "/srv/strata/v/a" || exp[1].Path != "/srv/strata/v/d" {
 		t.Fatalf("expired: %v", exp)
 	}
 	if len(m2.List(nil)) != 0 {
@@ -333,5 +368,41 @@ func TestParseSMBStatus(t *testing.T) {
 	}
 	if ParseSMBStatus([]byte("not json"), nil) != nil {
 		t.Fatal("garbage")
+	}
+}
+
+func TestLabelled(t *testing.T) {
+	s, err := OpenLabels("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	check, _ := s.Create("/srv/strata/v/Docs", "To check", "red")
+	urgent, _ := s.Create("/srv/strata/v/Docs", "Urgent", "orange")
+	other, _ := s.Create("/srv/strata/v/Photos", "To check", "blue")
+	if err := s.Set("/srv/strata/v/Docs", check.ID, []string{"b.odt", "a.odt"}, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Set("/srv/strata/v/Docs", urgent.ID, []string{"a.odt", "c.odt"}, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Set("/srv/strata/v/Photos", other.ID, []string{"x.jpg"}, true); err != nil {
+		t.Fatal(err)
+	}
+	byName := func(n string) func(Label) bool {
+		return func(l Label) bool { return strings.Contains(strings.ToLower(l.Name), n) }
+	}
+	got := s.Labelled(byName("check"), 10)
+	if len(got) != 3 || got[0].Rel != "a.odt" || got[1].Rel != "b.odt" || got[2].Share != "/srv/strata/v/Photos" || got[2].Label.Color != "blue" {
+		t.Fatalf("Labelled: %+v", got)
+	}
+	// One entry per item, even with two matching labels.
+	if got := s.Labelled(func(Label) bool { return true }, 10); len(got) != 4 {
+		t.Fatalf("all: %+v", got)
+	}
+	if got := s.Labelled(byName("check"), 2); len(got) != 2 {
+		t.Fatalf("max: %+v", got)
+	}
+	if got := s.Labelled(byName("nothing"), 10); len(got) != 0 {
+		t.Fatalf("none: %+v", got)
 	}
 }

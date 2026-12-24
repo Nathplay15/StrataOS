@@ -62,8 +62,27 @@ type Lock struct {
 	Deep bool `json:"deep,omitempty"`
 	// Note: an optional word from the owner ("editing the budget").
 	Note string `json:"note,omitempty"`
-	// Token: the WebDAV lock token (memory only, like the WebDAV locks).
-	Token string `json:"-"`
+	// Token: the lock token given to the WebDAV client, and DAV what the
+	// WebDAV server needs to take the lock again after a restart. Saved in
+	// the locks file, never shown (lockView).
+	Token string   `json:"-"`
+	DAV   *DAVLock `json:"-"`
+}
+
+// DAVLock is what a WebDAV lock asked for (golang.org/x/net/webdav
+// LockDetails): its name in the WebDAV tree, the client's owner XML and
+// its depth.
+type DAVLock struct {
+	Root      string `json:"root"`
+	OwnerXML  string `json:"ownerXml,omitempty"`
+	ZeroDepth bool   `json:"zeroDepth,omitempty"`
+}
+
+// record is a lock as saved, with its WebDAV token and details.
+type record struct {
+	Lock
+	Token string   `json:"token,omitempty"`
+	DAV   *DAVLock `json:"dav,omitempty"`
 }
 
 // Covers reports whether the lock applies to p.
@@ -85,7 +104,9 @@ var (
 	ErrTooMany = errors.New("too many locked files")
 )
 
-// Manager holds the locks, saved in a JSON file (WebDAV locks excepted).
+// Manager holds the locks, saved in a JSON file. WebDAV locks are saved
+// with their token (0.22), so a restart or an upgrade of the NAS keeps them:
+// the program holding the file open goes on saving with the same token.
 type Manager struct {
 	mu    sync.RWMutex
 	file  string
@@ -95,7 +116,12 @@ type Manager struct {
 
 // Open loads the locks saved in file ("" keeps them in memory only).
 func Open(file string) (*Manager, error) {
-	m := &Manager{file: file, locks: map[string]*Lock{}, Now: time.Now}
+	return OpenWith(file, time.Now)
+}
+
+// OpenWith is Open with a clock (tests).
+func OpenWith(file string, clock func() time.Time) (*Manager, error) {
+	m := &Manager{file: file, locks: map[string]*Lock{}, Now: clock}
 	if file == "" {
 		return m, nil
 	}
@@ -106,17 +132,25 @@ func Open(file string) (*Manager, error) {
 	if err != nil {
 		return m, err
 	}
-	var list []Lock
+	var list []record
 	if err := json.Unmarshal(b, &list); err != nil {
 		return m, err
 	}
 	now := m.Now()
+	dropped := false
 	for i := range list {
-		l := list[i]
-		if l.Path == "" || l.Owner == "" || !now.Before(l.Expires) || l.Source == SourceWebDAV {
+		l := list[i].Lock
+		l.Token, l.DAV = list[i].Token, list[i].DAV
+		// Expired while the NAS was off, or a WebDAV lock saved by an
+		// older version (no token: its client cannot use it again).
+		if l.Path == "" || l.Owner == "" || !now.Before(l.Expires) || (l.Source == SourceWebDAV && (l.Token == "" || l.DAV == nil)) {
+			dropped = true
 			continue
 		}
 		m.locks[l.Path] = &l
+	}
+	if dropped {
+		m.save()
 	}
 	return m, nil
 }
@@ -125,11 +159,9 @@ func (m *Manager) save() {
 	if m.file == "" {
 		return
 	}
-	list := make([]Lock, 0, len(m.locks))
+	list := make([]record, 0, len(m.locks))
 	for _, l := range m.locks {
-		if l.Source != SourceWebDAV {
-			list = append(list, *l)
-		}
+		list = append(list, record{Lock: *l, Token: l.Token, DAV: l.DAV})
 	}
 	sort.Slice(list, func(i, j int) bool { return list[i].Path < list[j].Path })
 	b, err := json.Marshal(list)
@@ -218,6 +250,7 @@ type Request struct {
 	Deep     bool
 	Note     string
 	Token    string
+	DAV      *DAVLock // with Token: the WebDAV details to take it again after a restart
 }
 
 // Acquire locks a path. Locking again what one already holds extends it
@@ -265,7 +298,7 @@ func (m *Manager) Acquire(r Request) (Lock, error) {
 			cur.Note = r.Note
 		}
 		if r.Token != "" && cur.Token == "" && cur.Source == SourceWebDAV {
-			cur.Token = r.Token
+			cur.Token, cur.DAV = r.Token, r.DAV
 		}
 		m.save()
 		return *cur, nil
@@ -280,7 +313,7 @@ func (m *Manager) Acquire(r Request) (Lock, error) {
 	if len(m.locks) >= MaxLocks || mine >= MaxLocksPerUser {
 		return Lock{}, ErrTooMany
 	}
-	l := &Lock{Path: p, Owner: r.Owner, Since: now, Expires: now.Add(d), Source: r.Source, Deep: r.Deep, Note: r.Note, Token: r.Token}
+	l := &Lock{Path: p, Owner: r.Owner, Since: now, Expires: now.Add(d), Source: r.Source, Deep: r.Deep, Note: r.Note, Token: r.Token, DAV: r.DAV}
 	m.locks[p] = l
 	m.save()
 	return *l, nil
@@ -331,11 +364,22 @@ func (m *Manager) RefreshToken(token string, d time.Duration) {
 	now := m.Now()
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	changed := false
 	for _, l := range m.locks {
 		if l.Token == token {
 			l.Expires = now.Add(d)
+			changed = true
 		}
 	}
+	if changed {
+		m.save()
+	}
+}
+
+// WebDAVLocks returns the live locks taken by WebDAV clients, with their
+// token and details (the WebDAV server takes them again at start).
+func (m *Manager) WebDAVLocks() []Lock {
+	return m.List(func(l Lock) bool { return l.Token != "" && l.DAV != nil })
 }
 
 // ReleaseToken removes the lock a WebDAV token created (UNLOCK).

@@ -91,3 +91,27 @@ export function labelState(id: string, items: { labels?: string[] }[]): "all" | 
   const n = items.filter((e) => e.labels?.includes(id)).length;
   return n === 0 ? "none" : n === items.length ? "all" : "some";
 }
+
+/** A lock as GET /api/sync/locks lists it for a followed folder (the
+ *  desktop app): its path relative to the folder, "" for the folder itself. */
+export interface SyncLock {
+  path: string;
+  owner: string;
+  name: string;
+  since: string;
+  expires: string;
+  deep: boolean;
+  mine: boolean;
+  source?: string;
+}
+
+/** A lock of a followed folder as a FileLock with its NAS path. */
+export function syncLock(folder: string, l: SyncLock): FileLock {
+  const base = folder.replace(/\/+$/, "");
+  return { ...l, source: l.source ?? "web", path: l.path ? `${base}/${l.path.replace(/^\/+/, "")}` : base };
+}
+
+/** The locks of a followed folder, others' first, then by path. */
+export function syncLocks(folder: string, list: SyncLock[] | undefined): FileLock[] {
+  return (list ?? []).map((l) => syncLock(folder, l)).sort((a, b) => (a.mine === b.mine ? a.path.localeCompare(b.path) : a.mine ? 1 : -1));
+}

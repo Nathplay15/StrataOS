@@ -41,6 +41,10 @@ pub enum Action {
     OpenOnNas {
         path: String,
     },
+    /// Lock or unlock the file on the NAS (its lock dialog in Files).
+    LockOnNas {
+        path: String,
+    },
     /// Files on demand (Linux menus): keep on this device / free up space.
     Pin {
         path: String,
@@ -57,16 +61,12 @@ pub fn actions_from_args<I: IntoIterator<Item = String>>(args: I) -> Vec<Action>
     let mut it = args.into_iter().skip(1);
     while let Some(a) = it.next() {
         match a.as_str() {
-            "--share-link" | "--open-on-nas" => {
+            "--share-link" | "--open-on-nas" | "--lock-on-nas" => {
                 if let Some(p) = it.next() {
                     if p.is_empty() {
                         continue;
                     }
-                    out.push(if a == "--share-link" {
-                        Action::ShareLink { path: p }
-                    } else {
-                        Action::OpenOnNas { path: p }
-                    });
+                    out.push(path_action(&a, p));
                 }
             }
             "--keep-here" | "--free-up" => {
@@ -84,24 +84,30 @@ pub fn actions_from_args<I: IntoIterator<Item = String>>(args: I) -> Vec<Action>
     out
 }
 
+/// The action of a file manager menu, by its flag or link name.
+fn path_action(kind: &str, path: String) -> Action {
+    match kind.trim_start_matches("--") {
+        "share-link" => Action::ShareLink { path },
+        "lock-on-nas" => Action::LockOnNas { path },
+        _ => Action::OpenOnNas { path },
+    }
+}
+
 /// Reads a strataos:// link: the Finder menu (macOS Finder Sync extension)
-/// opens strataos://share-link?path=… and strataos://open-on-nas?path=…;
-/// any other link goes to the window as it is (pairing links).
+/// opens strataos://share-link?path=…, strataos://open-on-nas?path=… and
+/// strataos://lock-on-nas?path=…; any other link goes to the window as it
+/// is (pairing links).
 pub fn action_from_url(u: &str) -> Action {
     if let Ok(url) = url::Url::parse(u) {
         let kind = url.host_str().unwrap_or_default();
-        if kind == "share-link" || kind == "open-on-nas" {
+        if kind == "share-link" || kind == "open-on-nas" || kind == "lock-on-nas" {
             let path = url
                 .query_pairs()
                 .find(|(k, _)| k == "path")
                 .map(|(_, v)| v.into_owned())
                 .unwrap_or_default();
             if !path.is_empty() {
-                return if kind == "share-link" {
-                    Action::ShareLink { path }
-                } else {
-                    Action::OpenOnNas { path }
-                };
+                return path_action(kind, path);
             }
         }
     }
@@ -286,6 +292,8 @@ mod tests {
             "--open-on-nas",
             "C:\\Users\\a\\Docs",
             "strataos://pair?url=https%3A%2F%2Fnas&code=1",
+            "--lock-on-nas",
+            "/home/a/Docs/budget.ods",
             "--share-link",
         ]));
         assert_eq!(
@@ -299,6 +307,9 @@ mod tests {
                 },
                 Action::DeepLink {
                     url: "strataos://pair?url=https%3A%2F%2Fnas&code=1".into()
+                },
+                Action::LockOnNas {
+                    path: "/home/a/Docs/budget.ods".into()
                 },
             ]
         );
@@ -322,7 +333,14 @@ mod tests {
                 path: "/Users/a/Sync".into()
             }
         );
+        assert_eq!(
+            action_from_url("strataos://lock-on-nas?path=/Users/a/Sync/budget.ods"),
+            Action::LockOnNas {
+                path: "/Users/a/Sync/budget.ods".into()
+            }
+        );
         for u in [
+            "strataos://lock-on-nas?path=",
             "strataos://share-link",
             "strataos://share-link?path=",
             "strataos://pair?code=1",
@@ -335,6 +353,8 @@ mod tests {
     fn json_of_actions() {
         let v = serde_json::to_string(&Action::OpenOnNas { path: "/a".into() }).unwrap();
         assert_eq!(v, "{\"kind\":\"openOnNas\",\"path\":\"/a\"}");
+        let v = serde_json::to_string(&Action::LockOnNas { path: "/a".into() }).unwrap();
+        assert_eq!(v, "{\"kind\":\"lockOnNas\",\"path\":\"/a\"}");
     }
 
     #[test]
