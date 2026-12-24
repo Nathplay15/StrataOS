@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel_chat">Mensagens do chat</string>
+    <string name="chat_title">Chat</string>
+    <string name="chat_family">Família</string>
+    <plurals name="chat_unread">
+        <item quantity="one">%1$d nova mensagem</item>
+        <item quantity="many">%1$d novas mensagens</item>
+        <item quantity="other">%1$d novas mensagens</item>
+    </plurals>
+</resources>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The family chat: notifications of new messages (notify/Chat.kt); the chat opens in the web interface. -->
+<resources>
+    <string name="channel_chat">Chat messages</string>
+    <string name="chat_title">Chat</string>
+    <string name="chat_family">Family</string>
+    <plurals name="chat_unread">
+        <item quantity="one">%1$d new message</item>
+        <item quantity="other">%1$d new messages</item>
+    </plurals>
+</resources>

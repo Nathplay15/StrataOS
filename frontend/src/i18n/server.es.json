@@ -5776,5 +5776,14 @@
  "L'application n'a pas pu être installée, mise à jour ou supprimée : {0}": "No se pudo instalar, actualizar o eliminar la aplicación: {0}",
  "La vérification des signatures de Flathub n'a pas pu être mise en place ({0})": "No se pudo configurar la verificación de firmas de Flathub ({0})",
  "Ajout de Flathub (clé de signature {0})": "Añadiendo Flathub (clave de firma {0})",
- "La liste des applications de Flathub n'a pas encore été téléchargée : {0}": "La lista de aplicaciones de Flathub aún no se ha descargado: {0}"
+ "La liste des applications de Flathub n'a pas encore été téléchargée : {0}": "La lista de aplicaciones de Flathub aún no se ha descargado: {0}",
+ "Messagerie": "Chat",
+ "Nouveau message": "Nuevo mensaje",
+ "A envoyé un message vocal": "Envió un mensaje de voz",
+ "l'enregistrement est vide": "la grabación está vacía",
+ "le message vocal est trop long ({0} au maximum)": "el mensaje de voz es demasiado largo ({0} como máximo)",
+ "le message vocal est trop volumineux": "el mensaje de voz es demasiado grande",
+ "Le texte de ce message vocal est en cours de transcription : il s'affichera dans un instant.": "El texto de este mensaje de voz se está transcribiendo: aparecerá en un momento.",
+ "ce n'est pas un enregistrement vocal que la messagerie peut lire": "no es una grabación de voz que el chat pueda reproducir",
+ "aucune parole n'a été entendue dans cet enregistrement": "no se oyeron palabras en esta grabación"
 }

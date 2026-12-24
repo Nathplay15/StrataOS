@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel_chat">聊天消息</string>
+    <string name="chat_title">聊天</string>
+    <string name="chat_family">家庭</string>
+    <plurals name="chat_unread">
+        <item quantity="other">%1$d 条新消息</item>
+    </plurals>
+</resources>

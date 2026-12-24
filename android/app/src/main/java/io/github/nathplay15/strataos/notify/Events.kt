@@ -45,6 +45,7 @@ class EventsWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         try {
             EventSync.poll(applicationContext)
+            ChatNotify.poll(applicationContext)
             Result.success()
         } catch (e: ApiException) {
             if (e.status == 401) Result.failure() else Result.retry()

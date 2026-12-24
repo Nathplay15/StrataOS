@@ -63,6 +63,7 @@ import io.github.nathplay15.strataos.Graph
 import io.github.nathplay15.strataos.R
 import io.github.nathplay15.strataos.data.PairLink
 import io.github.nathplay15.strataos.data.parsePairLink
+import io.github.nathplay15.strataos.notify.ChatNotify
 import io.github.nathplay15.strataos.notify.EventSync
 import kotlin.concurrent.thread
 
@@ -72,6 +73,8 @@ class MainActivity : FragmentActivity() {
     private var tab by mutableStateOf("home")
     private var overlay by mutableStateOf<String?>(null)
     private var section by mutableStateOf<String?>(null)
+    // The page of the web interface a notification opens (a chat conversation).
+    private var webPath by mutableStateOf<String?>(null)
     private var pairLink by mutableStateOf<PairLink?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -85,6 +88,7 @@ class MainActivity : FragmentActivity() {
             st.getString("tab")?.let { tab = it }
             overlay = st.getString("overlay")
             section = st.getString("section")
+            webPath = st.getString("webPath")
         }
         setContent {
             StrataTheme {
@@ -99,7 +103,7 @@ class MainActivity : FragmentActivity() {
                         // The app stays composed under the lock screen, so unlocking returns
                         // to the screen the user was on (a film, a folder…), not to Home.
                         else -> Box(Modifier.fillMaxSize()) {
-                            Home(tab, { tab = it; section = null }, overlay, { overlay = it }, onSignedOut = { signedIn = false; overlay = null }, section)
+                            Home(tab, { tab = it; section = null }, overlay, { overlay = it }, onSignedOut = { signedIn = false; overlay = null }, section, webPath)
                             // unlocked first: the setting is not observable state, and read alone
                             // it would leave unlocked unobserved, so the lock screen would not come
                             // back after the lock was turned on until something else recomposes.
@@ -127,6 +131,7 @@ class MainActivity : FragmentActivity() {
         outState.putString("tab", tab)
         outState.putString("overlay", overlay)
         outState.putString("section", section)
+        outState.putString("webPath", webPath)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -158,6 +163,7 @@ class MainActivity : FragmentActivity() {
     private fun handle(intent: Intent?) {
         intent?.getStringExtra("tab")?.let { destinationOf(it).let { (t, o) -> tab = t; overlay = o } }
         section = intent?.getStringExtra("section")
+        intent?.getStringExtra("web")?.let { ChatNotify.webPath(it) }?.let { webPath = it; overlay = "web" }
         intent?.data?.toString()?.let { parsePairLink(it) }?.let { if (!signedIn) pairLink = it }
     }
 
@@ -226,7 +232,7 @@ fun navTabOf(tab: String): String = when (tab) {
 }
 
 @Composable
-private fun Home(tab: String, setTab: (String) -> Unit, overlay: String?, setOverlay: (String?) -> Unit, onSignedOut: () -> Unit, section: String?) {
+private fun Home(tab: String, setTab: (String) -> Unit, overlay: String?, setOverlay: (String?) -> Unit, onSignedOut: () -> Unit, section: String?, webPath: String? = null) {
     var filesPath by rememberSaveable { mutableStateOf("") }
     var filesSearch by remember { mutableStateOf(false) }
     // A section opened from the Home grid (Storage, Status…): Manage opens on it.
@@ -240,6 +246,7 @@ private fun Home(tab: String, setTab: (String) -> Unit, overlay: String?, setOve
                 "backup" -> BackupScreen(onBack = { setOverlay(null) })
                 "sync" -> io.github.nathplay15.strataos.ui.sync.SyncScreen(onBack = { setOverlay(null) })
                 "update" -> UpdateScreen(onBack = { setOverlay(null) })
+                "web" -> io.github.nathplay15.strataos.ui.web.WebArea({ setOverlay(null) }, webPath ?: "/chat", stringResource(R.string.chat_title))
                 else -> SettingsScreen(onSignedOut, onBack = { setOverlay(null) }, onOpenUpdates = { setOverlay("update") })
             }
         }

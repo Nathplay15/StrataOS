@@ -36,6 +36,17 @@ class StrataPushService : PushService() {
     override fun onMessage(message: PushMessage, instance: String) {
         val o = runCatching { json.decodeFromString(JsonObject.serializer(), String(message.content)) }.getOrNull() ?: return
         if (o["type"]?.jsonPrimitive?.contentOrNull != "notification") return
+        // A chat message: its own notification, outside the NAS events (their numbers differ).
+        if (o["kind"]?.jsonPrimitive?.contentOrNull == "chat") {
+            Notifier.chatMessage(
+                applicationContext,
+                o["subject"]?.jsonPrimitive?.contentOrNull ?: "",
+                o["message"]?.jsonPrimitive?.contentOrNull ?: "",
+                o["host"]?.jsonPrimitive?.contentOrNull ?: "",
+                o["link"]?.jsonPrimitive?.contentOrNull ?: "/chat",
+            )
+            return
+        }
         EventSync.show(
             applicationContext,
             o["id"]?.jsonPrimitive?.longOrNull ?: return,

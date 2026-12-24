@@ -10,4 +10,6 @@ type ChatApp struct {
 	FileMB int `json:"fileMb,omitempty"`
 	// QuotaMB: space for the files each account sends (0: the default, 2048).
 	QuotaMB int `json:"quotaMb,omitempty"`
+	// VoiceMaxSec: longest voice message in seconds (0: the default, 300).
+	VoiceMaxSec int `json:"voiceMaxSec,omitempty"`
 }

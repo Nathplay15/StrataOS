@@ -157,6 +157,10 @@ Yes: **Subscriptions** adds up the streaming, phone, internet, insurance and oth
 
 Only the people in a conversation can read it, administrators included. The messages are kept on the NAS, but they are **not end-to-end encrypted**: whoever manages the NAS's disks or system could read them. The messages (not the photos and files) are in the configuration backup made with the secrets, encrypted with its passphrase.
 
+### Can I send a voice message in the chat, or find an old message?
+
+Yes. When the message box is empty, the microphone button records a voice message (5 minutes at most by default; it needs **https://** or the Android app). If speech to text is installed on the NAS, **Show the words** writes down what was said. The search box above the conversations finds messages in all your conversations, the magnifying glass in a conversation searches only that one. See the guide, section "Family chat".
+
 ### Is my home library backed up?
 
 The list (titles, shelves, sharing) is in the **configuration backup** when it includes the secrets (encrypted with its passphrase), without the covers. Turn on the daily configuration backup with secrets, into a shared folder that is itself backed up.

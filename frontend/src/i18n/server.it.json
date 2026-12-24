@@ -5776,5 +5776,14 @@
  "L'application n'a pas pu être installée, mise à jour ou supprimée : {0}": "Non è stato possibile installare, aggiornare o rimuovere l'app: {0}",
  "La vérification des signatures de Flathub n'a pas pu être mise en place ({0})": "Non è stato possibile configurare la verifica delle firme di Flathub ({0})",
  "Ajout de Flathub (clé de signature {0})": "Aggiunta di Flathub (chiave di firma {0})",
- "La liste des applications de Flathub n'a pas encore été téléchargée : {0}": "L'elenco delle app di Flathub non è ancora stato scaricato: {0}"
+ "La liste des applications de Flathub n'a pas encore été téléchargée : {0}": "L'elenco delle app di Flathub non è ancora stato scaricato: {0}",
+ "Messagerie": "Chat",
+ "Nouveau message": "Nuovo messaggio",
+ "A envoyé un message vocal": "Ha inviato un messaggio vocale",
+ "l'enregistrement est vide": "la registrazione è vuota",
+ "le message vocal est trop long ({0} au maximum)": "il messaggio vocale è troppo lungo ({0} al massimo)",
+ "le message vocal est trop volumineux": "il messaggio vocale è troppo grande",
+ "Le texte de ce message vocal est en cours de transcription : il s'affichera dans un instant.": "Il testo di questo messaggio vocale è in corso di trascrizione: apparirà tra un momento.",
+ "ce n'est pas un enregistrement vocal que la messagerie peut lire": "non è una registrazione vocale che la chat può riprodurre",
+ "aucune parole n'a été entendue dans cet enregistrement": "in questa registrazione non sono state sentite parole"
 }

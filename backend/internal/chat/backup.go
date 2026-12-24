@@ -63,6 +63,7 @@ func (s *Store) Import(b Backup) error {
 		} else {
 			m.Text = ""
 		}
+		m.Transcript = CleanTranscript(m.Transcript)
 		if m.File != nil {
 			m.File.Name = CleanFileName(m.File.Name)
 		}
