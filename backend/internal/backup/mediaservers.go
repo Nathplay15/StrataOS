@@ -11,10 +11,11 @@ import (
 
 	"strataos/internal/mediasrv"
 	"strataos/internal/store"
+	"strataos/internal/syncthing"
 	"strataos/internal/sys"
 )
 
-// Media servers installed as packages (Jellyfin, Plex) in backup tasks:
+// Media servers installed as packages (Jellyfin, Plex), and Syncthing, in backup tasks:
 // each one listed in t.MediaServers is written as mediaservers/<id>/ at the
 // destination (local rsync), or into the staging folder sent with the
 // other folders (rsync over SSH, restic): one folder per data folder of the
@@ -45,7 +46,7 @@ func validateMediaServers(t *store.BackupTask) error {
 	}
 	seen := map[string]bool{}
 	for _, id := range t.MediaServers {
-		if mediasrv.Find(id) == nil {
+		if _, ok := packagedServer(id); !ok {
 			return fmt.Errorf("unknown media server %q", id)
 		}
 		if seen[id] {
@@ -62,6 +63,19 @@ func validateMediaServers(t *store.BackupTask) error {
 		}
 	}
 	return nil
+}
+
+// packagedServer is a server of t.MediaServers: Jellyfin, Plex, or
+// Syncthing (its settings, device keys and database; the folders it syncs
+// are shared folders, backed up as such).
+func packagedServer(id string) (mediasrv.Def, bool) {
+	if id == "syncthing" {
+		return mediasrv.Def{ID: id, Name: "Syncthing", Service: syncthing.Service, Data: []string{syncthing.Home}}, true
+	}
+	if d := mediasrv.Find(id); d != nil {
+		return *d, true
+	}
+	return mediasrv.Def{}, false
 }
 
 // mediaServerRun stops and starts a service (a variable for tests).
@@ -86,8 +100,8 @@ func exportMediaServers(ctx context.Context, t *store.BackupTask, parent string,
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		d := mediasrv.Find(id)
-		if d == nil {
+		d, ok := packagedServer(id)
+		if !ok {
 			continue
 		}
 		dir := filepath.Join(root, id)

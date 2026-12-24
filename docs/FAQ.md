@@ -217,6 +217,10 @@ Each card says where the app comes from: **Built into StrataOS** (part of the NA
 
 Follow the page's advice (App Center → StrataOS apps → Jellyfin or Plex): it picks the package from the maker's own signed repository wherever there is one for your NAS, since it needs less memory and uses the graphics card directly, and the app (container) otherwise. Either way StrataOS gives it only your media folders, read-only, makes the libraries and turns hardware transcoding on. An app installed earlier can **Move to the package** later, keeping libraries, accounts and what was watched. Plex is proprietary and needs a (free) Plex account.
 
+### How do I sync a folder of the NAS with my phone?
+
+Install **Syncthing** from App Center → StrataOS apps → Syncthing, tick the shared folders to sync, then install the Syncthing app on the phone, add the NAS with the device ID shown on the page (or scan its QR code) and accept the phone on the page. Syncthing copies directly between the NAS and the phone, without a cloud. A Syncthing installed earlier as an app can **Move to the package**, keeping its device ID: the paired devices notice nothing.
+
 ### Can I put the disks of my old NAS into this one?
 
 Not to read them as they are: each brand lays its disks out its own way. Copy over the network (Migration, above) or through a USB disk, then reuse the old disks here once the copy is checked — they will be erased when you create storage on them.
