@@ -115,7 +115,7 @@ Yes: Backup → **Computers** lists every computer that backs up here (StrataOS 
 
 ### What if the system disk of the NAS dies?
 
-Your files on the data disks are safe. Prepare now the **Rescue of the NAS** card in Backup: a weekly system backup on a data disk (and off site), and a rescue USB stick made from the interface. On the day, replace the disk, start from the stick and choose "Restore a StrataOS system backup": the NAS comes back as it was.
+Your files on the data disks are safe. Prepare now the **Rescue of the NAS** card in Backup: a weekly system backup on a data disk (and off site), and a rescue USB stick made from the interface. On the day, replace the disk, start from the stick and choose "Restore a StrataOS system backup": the NAS comes back as it was. If the data disks could be lost too (fire, theft), tick **Put the system backup on the stick too** when you make it: the stick then carries the system backup, encrypted with a passphrase you choose, and restores the NAS on its own.
 
 ### Are my notes backed up?
 
