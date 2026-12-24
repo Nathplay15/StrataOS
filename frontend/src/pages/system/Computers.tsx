@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
 import { Apple, ArrowLeft, ChevronRight, Download, File, Folder, Laptop, MonitorSmartphone, RotateCcw, Trash2, UploadCloud } from "lucide-react";
 import { api, q } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
@@ -180,8 +179,7 @@ export default function Computers() {
   const names = new Map((data?.computers ?? []).map((c) => [c.id.replace(/^app-/, ""), c.name]));
   return (
     <div>
-      <PageHeader title={tr("Computers")} subtitle={tr("The computers that back up to this NAS: last backup, size, health, and files brought back to them")} icon={<MonitorSmartphone size={20} />}
-        actions={<Link to="/backup"><Button icon={<ArrowLeft size={15} />}>{tr("Backup")}</Button></Link>} />
+      <PageHeader title={tr("Computers")} subtitle={tr("The computers that back up to this NAS: last backup, size, health, and files brought back to them")} icon={<MonitorSmartphone size={20} />} />
       <ErrorBox error={error} />
       {isLoading ? <Spinner /> : data && (<>
         <Card className="mb-4">
@@ -230,23 +228,5 @@ export default function Computers() {
       </>)}
       {open && <RestoreModal c={open} others={data?.computers ?? []} onClose={() => setOpen(null)} />}
     </div>
-  );
-}
-
-/** The Computers line of the Backup page. */
-export function ComputersSummary() {
-  const { data } = useComputers();
-  if (!data) return null;
-  const late = data.computers.filter((c) => c.health === "late" || c.health === "failing").length;
-  return (
-    <Link to="/backup/computers" className="mb-6 flex items-center gap-3 rounded-2xl border border-line bg-panel px-5 py-3.5 transition hover:border-accent/50">
-      <MonitorSmartphone size={18} className="shrink-0 text-accent" />
-      <span className="min-w-0 flex-1 text-[13px]">
-        <span className="font-medium">{tr("Computers")}</span>{" · "}
-        <span className="text-muted">{data.computers.length ? trn(data.computers.length, "{0} computer backs up to this NAS", "{0} computers back up to this NAS") : tr("No computer backs up here yet")}</span>
-      </span>
-      {late > 0 && <Badge tone="warn">{trn(late, "{0} needs attention", "{0} need attention")}</Badge>}
-      <ChevronRight size={16} className="text-muted" />
-    </Link>
   );
 }

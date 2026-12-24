@@ -14,7 +14,7 @@ import { tr, srv } from "../../lib/i18n";
 import { simpleMode, useUILevel } from "../../lib/uilevel";
 import type { SourceFolder } from "../../lib/shares";
 import { ScheduleEditor, describeCron, fromCron, toCron, type Plan } from "./Schedules";
-import { HistoryModal, runText } from "./Backups";
+import { HistoryModal, runText } from "../backup/shared";
 import { useDatastores } from "./Datastores";
 import { dataLabel, defaultName, googleApis, kindOf, type Kind, type SaaSData } from "./saasBackup";
 

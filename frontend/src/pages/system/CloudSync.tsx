@@ -7,7 +7,7 @@ import type { ScheduleRun } from "../../lib/types";
 import { ago, cx, dateTime } from "../../lib/format";
 import { Badge, Button, Card, Empty, ErrorBox, Field, IconButton, Input, Modal, Notice, PageHeader, Select, Spinner, Switch, useUI } from "../../components/ui";
 import { ScheduleEditor, describeCron, fromCron, toCron, type Plan } from "./Schedules";
-import { HistoryModal } from "./Backups";
+import { HistoryModal } from "../backup/shared";
 import { RunIcon, runTone, StopJobButton } from "../../components/StopJob";
 import { FolderPicker } from "../../components/FolderPicker";
 import { tr, srv } from "../../lib/i18n";

@@ -113,13 +113,16 @@ export function visibleMenu(visible: (path: string) => boolean): MenuSection[] {
   })).filter((s) => s.groups.length > 0);
 }
 
-/** The place of a page in the menu ("/" also holds the paths below no other entry). */
+/** The place of a page in the menu ("/" also holds the paths below no other entry).
+ *  A sub-page is placed with its parent (/backup/sync with /backup). */
 export function placeOf(menu: MenuSection[], path: string): { section: MenuSection; group: MenuGroup } | undefined {
   path = path.split("#")[0].split("?")[0];
-  for (const section of menu) {
-    for (const group of section.groups) if (group.paths.includes(path)) return { section, group };
+  for (let p = path; ; p = p.slice(0, p.lastIndexOf("/"))) {
+    for (const section of menu) {
+      for (const group of section.groups) if (group.paths.includes(p)) return { section, group };
+    }
+    if (p.lastIndexOf("/") <= 0) return undefined;
   }
-  return undefined;
 }
 
 /** "NAS settings › Storage": where a page is in the menu, for the search. */
