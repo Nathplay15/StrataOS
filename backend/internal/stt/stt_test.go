@@ -22,15 +22,22 @@ func TestArgs(t *testing.T) {
 			t.Errorf("extract args missing %q: %s", want, joined)
 		}
 	}
-	w := WhisperArgs("/m/ggml-base.bin", "/w/audio.wav", "/v/movie", false)
+	w := WhisperArgs("/m/ggml-base.bin", "/w/audio.wav", "/v/movie", Options{})
 	joined = strings.Join(w, " ")
-	for _, want := range []string{"-m /m/ggml-base.bin", "-f /w/audio.wav", "-osrt", "-otxt", "-of /v/movie", "-l auto", "-pp"} {
+	for _, want := range []string{"-m /m/ggml-base.bin", "-f /w/audio.wav", "-osrt", "-ovtt", "-otxt", "-of /v/movie", "-l auto", "-pp"} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("whisper args missing %q: %s", want, joined)
 		}
 	}
-	if slices.Contains(w, "-tr") || !slices.Contains(WhisperArgs("m", "a", "p", true), "-tr") {
+	if slices.Contains(w, "-tr") || !slices.Contains(WhisperArgs("m", "a", "p", Options{Translate: true}), "-tr") {
 		t.Error("translation flag")
+	}
+	// A chosen language and thread count; an unknown language is detected.
+	if j := strings.Join(WhisperArgs("m", "a", "p", Options{Language: "fr", Threads: 1}), " "); !strings.Contains(j, "-l fr") || !strings.Contains(j, "-t 1") {
+		t.Errorf("language/threads: %s", j)
+	}
+	if j := strings.Join(WhisperArgs("m", "a", "p", Options{Language: "fr; rm"}), " "); !strings.Contains(j, "-l auto") {
+		t.Errorf("unknown language passed: %s", j)
 	}
 }
 

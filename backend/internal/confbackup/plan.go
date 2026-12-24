@@ -40,7 +40,7 @@ type Section struct {
 }
 
 // Sections lists the section IDs in the order they are applied.
-var Sections = []string{"system", "settings", "groups", "users", "quotas", "volumes", "shares", "schedules", "datastores", "backups", "saasBackups", "cloudSyncs", "tiering", "stacks", "network", "firewall", "fileServices", "ransomware", "vpn", "ddns", "energy", "guard", "ups", "parental", "photos", "vaults", "fleet", "configBackup", "oidc", "sso", "twoFactor", "s3", "photoSmart", "albums", "desktop", "notes", "recipes", "budget", "warranty", "journal", "loans", "upkeep", "kitty", "emergency", "guests", "health", "parcels", "garden", "subscriptions", "chat", "news", "library", "music", "meals", "school", "familytree", "mail", "filelabels", "syncthing", "ha", "directory"}
+var Sections = []string{"system", "settings", "groups", "users", "quotas", "volumes", "shares", "schedules", "datastores", "backups", "saasBackups", "cloudSyncs", "tiering", "stacks", "network", "firewall", "fileServices", "ransomware", "vpn", "ddns", "energy", "guard", "ups", "parental", "photos", "vaults", "fleet", "configBackup", "oidc", "sso", "twoFactor", "s3", "photoSmart", "speech", "albums", "desktop", "notes", "recipes", "budget", "warranty", "journal", "loans", "upkeep", "kitty", "emergency", "guests", "health", "parcels", "garden", "subscriptions", "chat", "news", "library", "music", "meals", "school", "familytree", "mail", "filelabels", "syncthing", "ha", "directory"}
 
 // Env is what the plan needs to know about this NAS.
 type Env struct {
@@ -748,6 +748,17 @@ func Plan(file, cur *Config, env Env) []Section {
 			c = &store.PhotoSmart{}
 		}
 		add("photoSmart", []Item{diff("photoSmart", "photoSmart", p, c, true)})
+	}
+	if p := file.Speech; p != nil {
+		c := cur.Speech
+		if c == nil {
+			c = &store.Speech{}
+		}
+		it := diff("speech", "speech", p, c, true)
+		if m := missingPath(true, p.VoiceFolders, env); m != "" {
+			it.Detail = "Voice-note folders on a volume missing here are left out"
+		}
+		add("speech", []Item{it})
 	}
 	// Photo albums: created when missing (by ID), never changed here; the
 	// owner must be an account, photos on a volume missing here are left out.

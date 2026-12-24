@@ -6192,4 +6192,18 @@ export const serverTexts: [string, string][] = [
   ["Serveur de messagerie ({0})", "Mail server ({0})"],
   ["le serveur de messagerie n'est pas installé ici : ses réglages sont restaurés, désactivés", "the mail server is not installed here: its settings are restored, turned off"],
   ["{0} boîte(s), {1} alias", "{0} mailbox(es), {1} alias(es)"],
+  // 0.21: speech to text (models, settings, background work)
+  ["langue inconnue", "unknown language"],
+  ["le format des sous-titres doit être srt ou vtt", "the subtitle format must be srt or vtt"],
+  ["Réglages de la transcription de la parole modifiés", "Speech to text settings changed"],
+  ["Transcription de la parole : modèle {0} retiré", "Speech to text: model {0} removed"],
+  ["trop de dossiers de notes vocales", "too many voice-note folders"],
+  ["un dossier de notes vocales doit être un dossier du stockage du NAS", "a voice-note folder must be a folder of the NAS storage"],
+  ["dossier de notes vocales introuvable : {0}", "voice-note folder not found: {0}"],
+  ["ce modèle est utilisé : choisissez-en d'abord un autre", "this model is in use: choose another one first"],
+  ["Sous-titres écrits en arrière-plan : {0}", "Subtitles written in the background: {0}"],
+  ["Transcription écrite en arrière-plan : {0}", "Transcript written in the background: {0}"],
+  ["Les dossiers de notes vocales sur un volume absent ici sont laissés de côté", "Voice-note folders on a volume missing here are left out"],
+  ["speech : dossier de notes vocales {0} introuvable ici : laissé de côté", "speech: voice-note folder {0} not found here: left out"],
+  ["speech : la transcription de la parole n'est pas installée ici : réglages importés, travail en arrière-plan laissé désactivé", "speech: speech to text is not installed here: settings imported, background work left off"],
 ];

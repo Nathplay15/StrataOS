@@ -132,6 +132,10 @@ type Config struct {
 	// and the encryption key are secrets: without that key the files kept
 	// in the cloud cannot be read back).
 	Tiering *Tiering `json:"tiering,omitempty"`
+	// Since 0.21: speech to text (language, subtitle format, background
+	// work and its limits; the voice-note folders are paths, remapped like
+	// the photo folders). The model itself is downloaded again.
+	Speech *store.Speech `json:"speech,omitempty"`
 }
 
 // Tiering is cloud tiering (store.Tiering without its keys).

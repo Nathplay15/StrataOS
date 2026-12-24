@@ -10,7 +10,7 @@ import { lang, locale, tr, trn } from "../../lib/i18n";
 import { caps } from "../../components/files/MediaPlayer";
 import { SeekVideo, type VideoProbe } from "../../components/media/SeekVideo";
 import { TvRemoteModal } from "../../components/ApplianceConsole";
-import { GenerateSubtitles } from "../../components/SpeechToText";
+import { GenerateSubtitles, TranscriptPanel } from "../../components/SpeechToText";
 
 export type CinemaItem = {
   path: string; title: string; year?: number; kind: string; season?: number; episode?: number; size: number; mod?: string;
@@ -628,12 +628,13 @@ function CinemaPlayer({ item, start, admin, onTime, onEnded }: { item: CinemaIte
   const subs = probe.data?.subtitles ?? [];
   const mine = subs.find((t) => inLanguage(t.lang, lang));
   const [sub, setSub] = useState<number | null>(null);
+  const [at, setAt] = useState(0);
   useEffect(() => { if (sub === null && mine) setSub(mine.index); }, [mine, sub]);
   return (
     <div className="space-y-2">
       {probe.isLoading ? <div className="flex aspect-video items-center justify-center rounded-lg bg-black"><Spinner /></div> : (
         <SeekVideo path={item.path} start={start} probe={probe.data} subtitle={sub} title={item.title} className="aspect-video w-full rounded-lg"
-          onTime={onTime} onEnded={onEnded} />
+          onTime={(at, d) => { setAt(at); onTime(at, d); }} onEnded={onEnded} />
       )}
       {subs.length > 0 && (
         <div className="flex items-center gap-2 text-[12.5px]">
@@ -645,6 +646,7 @@ function CinemaPlayer({ item, start, admin, onTime, onEnded }: { item: CinemaIte
         </div>
       )}
       {probe.isSuccess && !mine && <GenerateSubtitles path={item.path} admin={admin} />}
+      <TranscriptPanel path={item.path} time={at} className="rounded-lg" />
     </div>
   );
 }

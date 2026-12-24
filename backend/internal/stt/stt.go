@@ -24,6 +24,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -71,6 +72,10 @@ var Run = func(ctx context.Context, onLine func(string), dir string, input *os.F
 	}()
 	err := cmd.Start()
 	if err == nil {
+		if p := pauserOf(ctx); p != nil {
+			p.add(cmd.Process.Pid)
+			defer p.remove(cmd.Process.Pid)
+		}
 		err = cmd.Wait()
 	}
 	pw.Close()
@@ -101,8 +106,10 @@ type Model struct {
 	ID     string `json:"id"`
 	File   string `json:"file"`
 	URL    string `json:"-"`
-	SHA256 string `json:"-"`
+	SHA256 string `json:"sha256"` // shown to administrators (advanced mode)
 	Size   int64  `json:"size"`
+	// RAM is the memory the model needs while it works (bytes, rounded up).
+	RAM int64 `json:"ram"`
 }
 
 // hfBase: the whisper.cpp models of ggerganov on Hugging Face, at a fixed
@@ -111,12 +118,31 @@ const hfBase = "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739
 
 // Models: "fast" (base, the default and the only sensible one on a
 // Raspberry Pi) and "better" (small: clearly better words, about three
-// times slower).
+// times slower); since 0.21 also "tiny" (the quickest, for small boards
+// and clear voice notes) and "best" (large-v3-turbo: the fewest mistakes,
+// needs a strong processor and 2 GB of free memory). All of them are
+// multilingual (about a hundred languages, detected or chosen). The order
+// is kept (older settings and tests rely on fast and better coming first);
+// the interface sorts them by size.
 var Models = []Model{
-	{ID: "fast", File: "ggml-base-q5_1.bin", URL: hfBase + "ggml-base-q5_1.bin", Size: 59707625,
+	{ID: "fast", File: "ggml-base-q5_1.bin", URL: hfBase + "ggml-base-q5_1.bin", Size: 59707625, RAM: 400 << 20,
 		SHA256: "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898"},
-	{ID: "better", File: "ggml-small-q5_1.bin", URL: hfBase + "ggml-small-q5_1.bin", Size: 190085487,
+	{ID: "better", File: "ggml-small-q5_1.bin", URL: hfBase + "ggml-small-q5_1.bin", Size: 190085487, RAM: 800 << 20,
 		SHA256: "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb"},
+	{ID: "tiny", File: "ggml-tiny-q5_1.bin", URL: hfBase + "ggml-tiny-q5_1.bin", Size: 32152673, RAM: 250 << 20,
+		SHA256: "818710568da3ca15689e31a743197b520007872ff9576237bda97bd1b469c3d7"},
+	{ID: "best", File: "ggml-large-v3-turbo-q5_0.bin", URL: hfBase + "ggml-large-v3-turbo-q5_0.bin", Size: 574041195, RAM: 2 << 30,
+		SHA256: "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2"},
+}
+
+// Languages the interface offers to force (whisper.cpp codes); "" lets the
+// model detect the spoken language.
+var Languages = []string{"ar", "ca", "cs", "da", "de", "el", "en", "es", "fi", "fr", "he", "hi", "hu", "id", "it", "ja",
+	"ko", "nl", "no", "pl", "pt", "ro", "ru", "sv", "th", "tr", "uk", "vi", "zh"}
+
+// ValidLanguage reports whether lang is "" (automatic) or one of Languages.
+func ValidLanguage(lang string) bool {
+	return lang == "" || slices.Contains(Languages, lang)
 }
 
 // legacyModel: the model an administrator could put by hand before 0.16.
@@ -302,6 +328,22 @@ func Downloaded() map[string]bool {
 	return out
 }
 
+// RemoveModel deletes a downloaded model (to free space). The model in use
+// is refused: choose another one first.
+func RemoveModel(id string) error {
+	m := FindModel(id)
+	if m == nil {
+		return fmt.Errorf("unknown model %q", id)
+	}
+	if InUse() == id {
+		return &Error{"this model is in use: choose another one first"}
+	}
+	if err := os.Remove(filepath.Join(ModelDir, m.File)); err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	return nil
+}
+
 // Installed reports whether ffmpeg, whisper.cpp and a model are present.
 var Installed = func() bool {
 	return sys.Has("ffmpeg") && Binary() != "" && ModelPath() != ""
@@ -414,20 +456,32 @@ type Options struct {
 	// Translate: English subtitles whatever the spoken language (the only
 	// translation whisper does).
 	Translate bool
+	// Language spoken in the media ("" = detected by the model).
+	Language string
+	// Threads of whisper.cpp (0 = all cores but one, 4 at most).
+	Threads int
 	// Progress receives the fraction done (0..1).
 	Progress func(float64)
 }
 
 // threads: whisper.cpp threads, leaving a core to the rest of the NAS.
-func threads() int {
+func threads(n int) int {
+	if n > 0 {
+		return min(n, runtime.NumCPU())
+	}
 	return max(1, min(4, runtime.NumCPU()-1))
 }
 
-// WhisperArgs builds the whisper.cpp command: it writes <prefix>.srt and
-// <prefix>.txt, detects the spoken language and prints its progress.
-func WhisperArgs(model, audio, prefix string, translate bool) []string {
-	a := []string{"-m", model, "-f", audio, "-osrt", "-otxt", "-of", prefix, "-l", "auto", "-pp", "-t", strconv.Itoa(threads())}
-	if translate {
+// WhisperArgs builds the whisper.cpp command: it writes <prefix>.srt,
+// <prefix>.vtt and <prefix>.txt, detects the spoken language (unless
+// o.Language names it) and prints its progress.
+func WhisperArgs(model, audio, prefix string, o Options) []string {
+	lang := "auto"
+	if o.Language != "" && ValidLanguage(o.Language) {
+		lang = o.Language
+	}
+	a := []string{"-m", model, "-f", audio, "-osrt", "-ovtt", "-otxt", "-of", prefix, "-l", lang, "-pp", "-t", strconv.Itoa(threads(o.Threads))}
+	if o.Translate {
 		a = append(a, "-tr")
 	}
 	return a
@@ -472,6 +526,7 @@ func ParseLanguage(out []byte) string {
 // Result of a transcription.
 type Result struct {
 	SRT  []byte
+	VTT  []byte // the same cues as WebVTT ("" with an older whisper.cpp)
 	Text []byte
 	Lang string // spoken language (or "en" when translated), "" if unknown
 }
@@ -512,7 +567,7 @@ func Transcribe(ctx context.Context, mediaPath, workDir string, o Options) (*Res
 		return nil, &Error{"audio extraction failed: " + tail(out)}
 	}
 	prefix := filepath.Join(dir, "out")
-	name, args = lowPriority(bin, WhisperArgs(model, audio, prefix, o.Translate)...)
+	name, args = lowPriority(bin, WhisperArgs(model, audio, prefix, o)...)
 	out, err := Run(ctx, func(line string) {
 		if p, ok := ParseProgress(line); ok && o.Progress != nil {
 			o.Progress(p)
@@ -525,13 +580,17 @@ func Transcribe(ctx context.Context, mediaPath, workDir string, o Options) (*Res
 		return nil, &Error{"transcription failed: " + tail(out)}
 	}
 	res := &Result{Lang: ParseLanguage(out)}
-	if o.Translate {
+	switch {
+	case o.Translate:
 		res.Lang = "en"
+	case res.Lang == "" && o.Language != "":
+		res.Lang = o.Language
 	}
 	if res.SRT, err = os.ReadFile(prefix + ".srt"); err != nil {
 		return nil, &Error{"transcription failed: no subtitles written"}
 	}
 	res.Text, _ = os.ReadFile(prefix + ".txt")
+	res.VTT, _ = os.ReadFile(prefix + ".vtt")
 	return res, nil
 }
 
@@ -551,11 +610,20 @@ func TranscriptName(mediaPath string) string {
 
 // SubtitleName is the subtitle file for a language ("" = no language part).
 func SubtitleName(mediaPath, lang string) string {
+	return SubtitleFile(mediaPath, lang, "srt")
+}
+
+// SubtitleFile is the subtitle file for a language in a format ("srt" or
+// "vtt").
+func SubtitleFile(mediaPath, lang, format string) string {
 	base := strings.TrimSuffix(mediaPath, filepath.Ext(mediaPath))
-	if lang == "" {
-		return base + ".srt"
+	if format != "vtt" {
+		format = "srt"
 	}
-	return base + "." + lang + ".srt"
+	if lang == "" {
+		return base + "." + format
+	}
+	return base + "." + lang + "." + format
 }
 
 // Error is a user-readable transcription failure.

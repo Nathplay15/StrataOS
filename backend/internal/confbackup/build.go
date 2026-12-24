@@ -654,6 +654,10 @@ func Build(src Source) (Config, Secrets) {
 	if ps := st.Photos.Smart; ps != (store.PhotoSmart{}) {
 		c.PhotoSmart = &ps
 	}
+	if sp := st.Speech; sp.Language != "" || sp.Format != "" || sp.Auto || len(sp.VoiceFolders) > 0 || sp.Limits != (store.BackgroundLimits{}) {
+		sp.VoiceFolders = slices.Clone(sp.VoiceFolders)
+		c.Speech = &sp
+	}
 	if x := st.SSO; x.Enabled || x.Issuer != "" || len(x.Clients) > 0 {
 		sec.SSO = map[string]string{}
 		o := SSO{Enabled: x.Enabled, Issuer: x.Issuer, Subjects: map[string]string{}}

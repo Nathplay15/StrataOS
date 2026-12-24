@@ -202,6 +202,7 @@ func New(c Config) *Server {
 	go s.spotlightLoop()
 	go s.certLoop()
 	go s.smartLoop()
+	go s.speechLoop()
 	go s.shareQuotaLoop()
 	go s.energyLoop()
 	go s.tieringLoop()

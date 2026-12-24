@@ -372,13 +372,16 @@ func (s *Server) viewerRoutes() {
 			return nil, &Error{Status: http.StatusConflict, Msg: "another transcription is in progress: try again in a moment"}
 		}
 		defer sttMu.Unlock()
+		sttDemand.Add(1) // the background work pauses meanwhile
+		defer sttDemand.Add(-1)
 		ctx, cancel := context.WithTimeout(r.Context(), 30*time.Minute)
 		defer cancel()
-		res, err := stt.Transcribe(ctx, t.abs, stt.WorkDir, stt.Options{})
+		set := s.speechSettings()
+		res, err := stt.Transcribe(ctx, t.abs, stt.WorkDir, stt.Options{Language: set.Language})
 		if err != nil {
 			return nil, &Error{Status: http.StatusBadGateway, Msg: err.Error()}
 		}
-		out, err := s.sttWrite(r, t, res)
+		out, err := s.sttWrite(t, s.ownerFor(r), res, set.Format)
 		if err != nil {
 			return nil, err
 		}

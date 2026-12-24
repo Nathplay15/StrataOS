@@ -119,6 +119,7 @@ func (s *Server) applyImport(ctx context.Context, j *jobs.Job, p *importPlan, se
 		"twoFactor":     func() { im.put("twoFactor", "/api/security/2fa-policy", f.TwoFactor) },
 		"s3":            im.s3,
 		"photoSmart":    im.photoSmart,
+		"speech":        im.speech,
 		"albums":        im.albums,
 		"desktop":       im.desktop,
 		"notes":         im.notes,

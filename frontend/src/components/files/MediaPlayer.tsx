@@ -12,7 +12,7 @@ import { srv, tr } from "../../lib/i18n";
 import { Badge, Button, ErrorBox, Notice, Select, Spinner, Switch } from "../ui";
 import { Toolbar, ViewerCard, getPos, inlineURL, setPos, useViewerCaps } from "./common";
 import { useAction } from "../../lib/hooks";
-import { useSTT } from "../SpeechToText";
+import { TranscriptPanel, useSTT } from "../SpeechToText";
 
 interface Track { index: number; codec: string; lang?: string; title?: string; channels?: number; default?: boolean }
 interface Probe {
@@ -61,11 +61,12 @@ function Native({ entry, audioOnly, missingTools, probeError }: { entry: FileEnt
   const [failed, setFailed] = useState(false);
   const key = `media:${entry.path}`;
   const restore = () => { const t = getPos(key); if (t && ref.current && t < (ref.current.duration || Infinity) - 3) ref.current.currentTime = t; };
-  const save = () => { if (ref.current) setPos(key, ref.current.currentTime); };
+  const [time, setTime] = useState(0);
+  const save = () => { if (ref.current) { setPos(key, ref.current.currentTime); setTime(ref.current.currentTime); } };
   const El = audioOnly ? "audio" : "video";
   return (
     <>
-      <Toolbar entry={entry}>{audioOnly && <NativeTranscribe entry={entry} />}</Toolbar>
+      <Toolbar entry={entry}><NativeTranscribe entry={entry} /></Toolbar>
       {failed ? <CannotPlay missingTools={missingTools} error={probeError} /> : (
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 bg-panel-2 p-3">
           {audioOnly && <AudioArt name={entry.name} />}
@@ -73,27 +74,22 @@ function Native({ entry, audioOnly, missingTools, probeError }: { entry: FileEnt
             className={audioOnly ? "w-full max-w-xl" : "max-h-full max-w-full rounded-lg bg-black"} />
         </div>
       )}
+      {!failed && <TranscriptPanel path={entry.path} time={time} onSeek={(t) => { if (ref.current) { ref.current.currentTime = t; void ref.current.play(); } }} />}
     </>
   );
 }
 
-/** Transcribe a voice note the browser plays itself: the transcript is
- * written next to it and the search finds the note by its words. */
+/** Transcribe a voice note or video the browser plays itself: the
+ * transcript is written next to it (shown under the player) and the search
+ * finds the file by its words. */
 function NativeTranscribe({ entry }: { entry: FileEntry }) {
   const st = useSTT();
-  const [text, setText] = useState<string | null>(null);
   const transcribe = useAction(() => api.post<{ text: string }>("/api/files/transcribe", { path: entry.path }), {
     success: tr("Transcript written next to the file: the search now finds it by its words."),
-    onDone: (r) => setText(r.text),
   });
   if (!st.data) return null;
   if (!st.data.installed) return <Button size="sm" variant="ghost" icon={<Mic size={14} />} disabled title={tr("Not available: speech to text is not installed (Settings → Speech to text).")}>{tr("Transcribe")}</Button>;
-  return (
-    <>
-      <Button size="sm" variant="ghost" icon={<Mic size={14} />} loading={transcribe.isPending} onClick={() => { setText(null); transcribe.mutate(); }}>{tr("Transcribe")}</Button>
-      {text !== null && <span className="max-w-[40ch] truncate text-[12px] text-muted" title={text}>{text}</span>}
-    </>
-  );
+  return <Button size="sm" variant="ghost" icon={<Mic size={14} />} loading={transcribe.isPending} onClick={() => transcribe.mutate()}>{tr("Transcribe")}</Button>;
 }
 
 function AudioArt({ name }: { name: string }) {
@@ -137,10 +133,9 @@ function Streamed({ entry, probe, audio, setAudio }: { entry: FileEntry; probe: 
   // Local transcription (whisper.cpp on the NAS): writes .srt + transcript
   // next to the file; the sidecar then appears in the subtitle list.
   const qcProbe = useQueryClient();
-  const [trText, setTrText] = useState<string | null>(null);
   const transcribe = useAction(() => api.post<{ text: string; subtitles?: string; kept?: string }>("/api/files/transcribe", { path: entry.path }), {
     success: (r) => (r.subtitles ? tr("Transcript generated: the subtitles were added next to the video ({0}).", r.subtitles) : tr("Transcript generated. The subtitle file {0} was already there and was kept.", r.kept ?? "")),
-    onDone: (r) => { setTrText(r.text); qcProbe.invalidateQueries({ queryKey: ["probe", entry.path] }); },
+    onDone: () => { qcProbe.invalidateQueries({ queryKey: ["probe", entry.path] }); },
   });
   // Subtitles from OpenSubtitles (account in Settings): writes <name>.<lang>.srt
   // next to the file; the sidecar then appears in the subtitle list.
@@ -210,7 +205,7 @@ function Streamed({ entry, probe, audio, setAudio }: { entry: FileEntry; probe: 
           <Button size="sm" variant="ghost" icon={<Download size={14} />} loading={fetchSubs.isPending} title={tr("Download subtitles from OpenSubtitles")} onClick={() => fetchSubs.mutate()}>{tr("Fetch subtitles")}</Button>
         )}
         {probe.stt ? (
-          <Button size="sm" variant="ghost" icon={<Mic size={14} />} loading={transcribe.isPending} title={tr("Generate subtitles from the audio")} onClick={() => { setTrText(null); transcribe.mutate(); }}>{tr("Transcribe")}</Button>
+          <Button size="sm" variant="ghost" icon={<Mic size={14} />} loading={transcribe.isPending} title={tr("Generate subtitles from the audio")} onClick={() => transcribe.mutate()}>{tr("Transcribe")}</Button>
         ) : (
           <Button size="sm" variant="ghost" icon={<Mic size={14} />} disabled title={tr("Not available: speech to text is not installed (Settings → Speech to text).")}>{tr("Transcribe")}</Button>
         )}
@@ -268,7 +263,7 @@ function Streamed({ entry, probe, audio, setAudio }: { entry: FileEntry; probe: 
         </div>
       </div>
       {error instanceof ApiError && error.status === 503 && <Notice tone="warn">{srv(error.message)}</Notice>}
-      {trText && <div className="border-t border-line bg-panel p-3"><div className="mb-1 text-[12px] font-medium text-muted">{tr("Transcript")}</div><pre className="max-h-48 overflow-auto whitespace-pre-wrap text-[12.5px]">{trText}</pre></div>}
+      <TranscriptPanel path={entry.path} time={pos} onSeek={seek} />
       {transcribe.error && <div className="border-t border-line bg-panel p-3"><ErrorBox error={transcribe.error} /></div>}
       {fetchSubs.error && <div className="border-t border-line bg-panel p-3"><ErrorBox error={fetchSubs.error} /></div>}
     </>
