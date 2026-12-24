@@ -301,6 +301,9 @@ type Settings struct {
 	// NoNetBIOS turns the NetBIOS name service (nmbd) off: Windows 10 and
 	// later find the NAS by WS-Discovery and mDNS, older clients need it.
 	NoNetBIOS bool `json:"noNetbios,omitempty"`
+	// SpotlightOff turns off the Spotlight search of macOS on the SMB
+	// shares (on by default: Samba asks internal/spotlight).
+	SpotlightOff bool `json:"spotlightOff,omitempty"`
 	// Downloads: the optional download manager (aria2, component "dl").
 	Downloads DLSettings `json:"downloads,omitempty"`
 }

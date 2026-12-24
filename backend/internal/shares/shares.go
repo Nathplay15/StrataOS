@@ -470,8 +470,29 @@ func smbGlobal(set store.Settings, dir store.Directory) string {
    fruit:veto_appledouble = no
    fruit:wipe_intentionally_left_blank_rfork = yes
    fruit:delete_empty_adfiles = yes
-   include = %s
-`, wg, ss, role, netbios, proto, smbSharesConf)
+%s   include = %s
+`, wg, ss, role, netbios, proto, spotlightGlobal(set), smbSharesConf)
+}
+
+// SpotlightPort is the port of the Spotlight endpoint of the daemon on the
+// loopback interface (internal/spotlight.Addr).
+const SpotlightPort = 9230
+
+// spotlightGlobal points Samba's Spotlight server at the daemon's
+// Elasticsearch-compatible endpoint (internal/spotlight), which answers from
+// the full-text index; Samba checks every result against the user's rights.
+func spotlightGlobal(set store.Settings) string {
+	if set.SpotlightOff {
+		return ""
+	}
+	return fmt.Sprintf(`   spotlight backend = elasticsearch
+   elasticsearch:address = 127.0.0.1
+   elasticsearch:port = %d
+   elasticsearch:index = strataos
+   elasticsearch:ignore unknown attribute = yes
+   elasticsearch:ignore unknown type = yes
+   elasticsearch:max results = 500
+`, SpotlightPort)
 }
 
 // clean makes a value safe on a single smb.conf line: no line break, no section
@@ -527,6 +548,9 @@ func Apply(st *store.State) error {
 			}
 		}
 		b.WriteString("   create mask = 0664\n   directory mask = 2775\n   inherit acls = yes\n   map acl inherit = yes\n")
+		if !st.Settings.SpotlightOff {
+			b.WriteString("   spotlight = yes\n")
+		}
 		vfs := []string{"catia", "fruit", "streams_xattr"}
 		// Previous versions (Windows) from the snapshots of the volume.
 		shadow := storage.ShadowMount(sh.Path)
