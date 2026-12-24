@@ -181,7 +181,10 @@ func (s *Server) tvDetectLoop() {
 
 func (s *Server) tvDetectTick() {
 	c := s.hdmiSettings()
-	tvWatch.sync(!c.Off && !c.RemoteKeysOff && hdmiInstalled(), tvInputs())
+	// Only while a screen shows the menu: without one, the keys stay the
+	// system's (a keyboard's media keys on the console screen).
+	_, screen := hdmi.Connected()
+	tvWatch.sync(screen && !c.Off && !c.RemoteKeysOff && hdmiInstalled(), tvInputs())
 	s.tvAnnounce(c)
 }
 
