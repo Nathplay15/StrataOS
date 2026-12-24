@@ -136,6 +136,8 @@ type Config struct {
 	// work and its limits; the voice-note folders are paths, remapped like
 	// the photo folders). The model itself is downloaded again.
 	Speech *store.Speech `json:"speech,omitempty"`
+	// Since 0.21: the backup plans of the computers (Backup → Computers).
+	ComputerPlans []store.ComputerPlan `json:"computerPlans,omitempty"`
 }
 
 // Tiering is cloud tiering (store.Tiering without its keys).

@@ -133,6 +133,14 @@ Yes: Backup → **Microsoft 365 and Google accounts**. The NAS reads the mail, c
 
 Microsoft and Google only let an app read a mailbox when that app is registered with them. A shared StrataOS app would need a secret that anyone could read in the program, and one decision of Microsoft or Google could cut it for every NAS at once. Your own app belongs to you: only your NAS uses it, and you can withdraw it whenever you like.
 
+### Can I decide from the NAS what the computers back up, without touching each one?
+
+Yes: Backup → **Computers** → **New backup plan**. Choose the folders (Documents, Desktop, Pictures…: found on Windows, Mac and Linux alike), how often, at what hours, how long earlier versions stay and what to leave out, and for which accounts. Every computer with an up-to-date StrataOS app follows its plan within minutes, and the backup turns on by itself, even where nobody had set it up. Lock the plan if its users must not turn it off.
+
+### A computer died: how do I get its files onto the new one?
+
+Pair the new computer with the NAS. Then, on it: "This computer" → **Restore** → **Files of** → the backup of the old computer → **Restore all**; or, from the NAS: Backup → Computers → the new computer → **Restore** → **Files of** the old one → **Restore everything**. Documents go to Documents, Desktop to Desktop; nothing already on the new computer is overwritten.
+
 ### What if the system disk of the NAS dies?
 
 Your files on the data disks are safe. Prepare now the **Rescue of the NAS** card in Backup: a weekly system backup on a data disk (and off site), and a rescue USB stick made from the interface. On the day, replace the disk, start from the stick and choose "Restore a StrataOS system backup": the NAS comes back as it was. If the data disks could be lost too (fire, theft), tick **Put the system backup on the stick too** when you make it: the stick then carries the system backup, encrypted with a passphrase you choose, and restores the NAS on its own.

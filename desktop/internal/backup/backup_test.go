@@ -26,6 +26,7 @@ type memNAS struct {
 	n        int
 	recycled []string
 	uploads  int
+	onUpload func(rel string) // after the content is read
 }
 
 type memFile struct {
@@ -96,6 +97,9 @@ func (m *memNAS) Upload(ctx context.Context, folder string, u engine.UploadReq) 
 	b := make([]byte, u.Size)
 	if _, err := u.Body.ReadAt(b, 0); err != nil && err != io.EOF {
 		return engine.RemoteEntry{}, err
+	}
+	if m.onUpload != nil {
+		m.onUpload(u.Rel)
 	}
 	m.n++
 	m.uploads++

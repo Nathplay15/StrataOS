@@ -38,11 +38,14 @@ func TestNASRestoreTarget(t *testing.T) {
 
 func TestMakeReport(t *testing.T) {
 	now := time.Now()
-	r := makeReport("PC", "0.16.0", backup.Config{Enabled: true, Dest: "/srv/strata/x", Folders: []backup.Folder{{Name: "Documents"}}}, backup.Status{LastOK: now, Files: 3, Bytes: 10, Error: "e"})
+	r := makeReport("PC", "0.16.0", "Linux", backup.Config{Enabled: true, Dest: "/srv/strata/x", Folders: []backup.Folder{{Name: "Documents"}}}, backup.Status{LastOK: now, Files: 3, Bytes: 10, Error: "e"})
 	if r.Name != "PC" || r.App != "0.16.0" || !r.Enabled || r.Folders[0] != "Documents" || !r.LastOK.Equal(now) || r.Files != 3 || r.Bytes != 10 || r.Error != "e" || !r.Restore {
 		t.Fatalf("%+v", r)
 	}
-	b, _ := json.Marshal(makeReport("PC", "x", backup.Config{}, backup.Status{}))
+	if r.OS != "Linux" || !r.Plans || !r.Restores || r.EveryMin != 60 || r.KeepDays != 30 {
+		t.Fatalf("0.21 fields: %+v", r)
+	}
+	b, _ := json.Marshal(makeReport("PC", "x", "", backup.Config{}, backup.Status{}))
 	if !strings.Contains(string(b), `"folders":[]`) || strings.Contains(string(b), "lastOk") {
 		t.Errorf("empty report: %s", b)
 	}
@@ -55,8 +58,9 @@ func TestReportOnce(t *testing.T) {
 	nas := newFakeNAS(t)
 	a, base := newTestAgent(t, nas, nil)
 	x, _ := a.account(MainAccount)
-	if d := a.reportOnce(a.ctx, x); d != reportEvery || nas.lastTo("/api/sync/backup-report") != nil {
-		t.Fatalf("reported without a backup: %v", d)
+	// Reported without a backup too (the NAS may have a plan for it).
+	if d := a.reportOnce(a.ctx, x); d != reportEvery || nas.lastTo("/api/sync/backup-report") == nil {
+		t.Fatalf("not reported without a backup: %v", d)
 	}
 	docs := filepath.Join(t.TempDir(), "Documents")
 	_ = os.MkdirAll(docs, 0o755)

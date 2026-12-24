@@ -552,6 +552,11 @@ func Build(src Source) (Config, Secrets) {
 	}
 	c.Guard = &g
 
+	for _, p := range st.Protection.ComputerPlans {
+		x := *p
+		x.Users, x.Groups, x.Folders, x.Exclude = slices.Clone(p.Users), slices.Clone(p.Groups), slices.Clone(p.Folders), slices.Clone(p.Exclude)
+		c.ComputerPlans = append(c.ComputerPlans, x)
+	}
 	if len(st.Parental.Devices) > 0 || st.Parental.Enabled {
 		pc := st.Parental.Clone()
 		pc.KeepRuntime(parental.Config{})

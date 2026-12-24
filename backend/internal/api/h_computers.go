@@ -59,6 +59,23 @@ type computerView struct {
 	LastSeen   time.Time `json:"lastSeen,omitzero"`
 	Restore    bool      `json:"restore,omitempty"` // the app can restore files asked from here
 	Paired     bool      `json:"paired"`            // the app is still paired
+	// Since 0.21.
+	Enabled  bool      `json:"enabled,omitempty"`
+	Paused   bool      `json:"paused,omitempty"`
+	Plans    bool      `json:"plans,omitempty"`    // the app follows backup plans
+	Restores bool      `json:"restores,omitempty"` // whole computer, dates, another computer
+	Plan     string    `json:"plan,omitempty"`     // name of the plan of its account
+	PlanID   string    `json:"planId,omitempty"`
+	Applied  bool      `json:"applied,omitempty"` // the app follows that plan as it is now
+	Running  bool      `json:"running,omitempty"`
+	Waiting  string    `json:"waiting,omitempty"`
+	NextRun  time.Time `json:"nextRun,omitzero"`
+	Failed   int       `json:"failed,omitempty"`
+	Cloud    int       `json:"cloud,omitempty"`
+	InUse    int       `json:"inUse,omitempty"`
+	EveryMin int       `json:"everyMin,omitempty"`
+	KeepDays int       `json:"keepDays,omitempty"`
+	RunNow   bool      `json:"runNow,omitempty"` // "Back up now" asked, not fetched yet
 }
 
 // computerReport is what the app sends (POST /api/sync/backup-report).
@@ -76,6 +93,19 @@ type computerReport struct {
 	Files   int       `json:"files"`
 	Bytes   int64     `json:"bytes"`
 	Restore bool      `json:"restore"`
+	// Since 0.21 (desktop app 0.17).
+	Plans    bool      `json:"plans"`
+	Restores bool      `json:"restores"`
+	Policy   string    `json:"policy"`
+	Rev      string    `json:"rev"`
+	Running  bool      `json:"running"`
+	Waiting  string    `json:"waiting"`
+	NextRun  time.Time `json:"nextRun"`
+	Failed   int       `json:"failed"`
+	Cloud    int       `json:"cloud"`
+	InUse    int       `json:"inUse"`
+	EveryMin int       `json:"everyMin"`
+	KeepDays int       `json:"keepDays"`
 }
 
 func appComputerID(device string) string { return "app-" + device }
@@ -115,8 +145,13 @@ func (s *Server) computers(now time.Time) ([]computerView, []computerView) {
 	devices := map[string]store.MobileDevice{}
 	owners := map[string]string{}
 	days := 0
+	var plans []*store.ComputerPlan
 	s.store.Read(func(st *store.State) {
 		days = st.Protection.AlertDays()
+		for _, p := range st.Protection.ComputerPlans {
+			pc := *p
+			plans = append(plans, &pc)
+		}
 		for _, c := range st.Protection.Computers {
 			reports = append(reports, *c)
 		}
@@ -130,18 +165,41 @@ func (s *Server) computers(now time.Time) ([]computerView, []computerView) {
 	})
 	out := []computerView{}
 	seen := map[string]bool{}
+	groups := map[string][]string{}
+	planOf := func(user string) *store.ComputerPlan {
+		if len(plans) == 0 {
+			return nil
+		}
+		g, ok := groups[user]
+		if !ok {
+			g = userGroups(user)
+			groups[user] = g
+		}
+		return planFor(plans, user, g)
+	}
+	other := []computerView{}
 	for _, c := range reports {
 		v := computerView{ID: appComputerID(c.Device), Kind: "app", Name: c.Name, User: c.User, OS: c.OS, App: c.App, LastBackup: c.LastOK, LastRun: c.LastRun,
-			Size: c.Bytes, Files: c.Files, Folders: c.Folders, Error: c.Error, Dest: c.Dest, Restore: c.Restore}
+			Size: c.Bytes, Files: c.Files, Folders: c.Folders, Error: c.Error, Dest: c.Dest, Restore: c.Restore,
+			Enabled: c.Enabled, Paused: c.Paused, Plans: c.Plans, Restores: c.Restores, Running: c.Running, Waiting: c.Waiting, NextRun: c.NextRun,
+			Failed: c.Failed, Cloud: c.Cloud, InUse: c.InUse, EveryMin: c.EveryMin, KeepDays: c.KeepDays, RunNow: c.RunNow}
+		if p := planOf(c.User); p != nil {
+			v.Plan, v.PlanID, v.Applied = p.Name, p.ID, c.Plans && c.Plan == p.ID && c.PlanRev == p.Rev
+		}
 		v.Health = protect.ComputerHealth(c.LastOK, c.Error, c.Enabled, c.Paused, days, now)
 		if d, ok := devices[c.Device]; ok && owners[c.Device] == c.User {
 			v.Paired, v.LastSeen = true, d.LastSeen
 			v.Online = now.Sub(d.LastSeen) < 15*time.Minute
 			seen[c.Device] = true
 		} else {
-			v.Restore = false // nobody to ask any more: download instead
+			v.Restore, v.Restores = false, false // nobody to ask any more: download instead
 		}
 		v.Share = s.shareOfPath(c.Dest)
+		if c.Dest == "" && c.LastOK.IsZero() && !c.Enabled && v.Paired {
+			// The app reports, its backup is not set up: with the others.
+			other = append(other, v)
+			continue
+		}
 		out = append(out, v)
 	}
 	for _, tm := range s.timeMachineComputers() {
@@ -157,7 +215,6 @@ func (s *Server) computers(now time.Time) ([]computerView, []computerView) {
 	})
 	// Computers with the app but no backup reported: the backup is not
 	// set up there, or the app is older than this page.
-	other := []computerView{}
 	for id, d := range devices {
 		if !seen[id] {
 			other = append(other, computerView{ID: appComputerID(id), Kind: "app", Name: d.Name, User: owners[id], OS: d.OS, App: d.App, LastSeen: d.LastSeen,
@@ -204,6 +261,46 @@ func (s *Server) computerDest(id string) (store.ComputerBackup, error) {
 	return *c, nil
 }
 
+// historyMoments lists the moments of a backup's history (the names of the
+// copies in "StrataOS versions" start with their time), newest first: the
+// dates a restore offers. At most max moments, and a bounded walk.
+func historyMoments(dest string, max int) []time.Time {
+	rt, err := os.OpenRoot(dest)
+	if err != nil {
+		return []time.Time{}
+	}
+	defer rt.Close()
+	seen := map[int64]bool{}
+	out := []time.Time{}
+	n := 0
+	_ = fs.WalkDir(rt.FS(), computerHistoryDir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		if n++; n > 200000 {
+			return fs.SkipAll
+		}
+		if d.IsDir() || d.Type()&fs.ModeSymlink != 0 {
+			return nil
+		}
+		stamp, _, ok := strings.Cut(d.Name(), " ")
+		if !ok {
+			return nil
+		}
+		t, err := time.Parse("20060102T150405Z", stamp)
+		if err == nil && !seen[t.Unix()] {
+			seen[t.Unix()] = true
+			out = append(out, t)
+		}
+		return nil
+	})
+	sort.Slice(out, func(i, j int) bool { return out[i].After(out[j]) })
+	if len(out) > max {
+		out = out[:max]
+	}
+	return out
+}
+
 // computerRel checks a path inside a computer's folder: relative, no
 // "..", not in the history folder.
 func computerRel(p string) (string, error) {
@@ -228,9 +325,11 @@ func (s *Server) computerRoutes() {
 		if err := decode(r, &rep); err != nil {
 			return nil, err
 		}
-		rep.Dest = filepath.Clean("/" + rep.Dest)
-		if !strings.HasPrefix(rep.Dest, computerRoot+"/") {
-			return nil, badRequest("the backup folder must be on the NAS")
+		if rep.Dest != "" || !rep.Plans {
+			rep.Dest = filepath.Clean("/" + rep.Dest)
+			if !strings.HasPrefix(rep.Dest, computerRoot+"/") {
+				return nil, badRequest("the backup folder must be on the NAS")
+			}
 		}
 		if len(rep.Folders) > 64 {
 			rep.Folders = rep.Folders[:64]
@@ -240,6 +339,25 @@ func (s *Server) computerRoutes() {
 		}
 		now := time.Now()
 		var reqs []map[string]string
+		// The plan of the account (the groups are read outside the lock).
+		var plan *store.ComputerPlan
+		if rep.Plans {
+			var plans []*store.ComputerPlan
+			s.store.Read(func(st *store.State) {
+				for _, p := range st.Protection.ComputerPlans {
+					pc := *p
+					plans = append(plans, &pc)
+				}
+			})
+			if len(plans) > 0 {
+				plan = planFor(plans, dev.user, userGroups(dev.user))
+			}
+		}
+		dest := ""
+		if plan != nil && rep.Dest == "" {
+			dest = s.planDest(r, plan, dev.user, firstNonEmpty(rep.Name, dev.id))
+		}
+		run := false
 		err := s.store.Update(func(st *store.State) error {
 			u := st.User(dev.user)
 			if u == nil || u.MobileDevice(dev.id) == nil {
@@ -268,10 +386,21 @@ func (s *Server) computerRoutes() {
 			}
 			c.LastRun, c.LastOK, c.Error = rep.LastRun, rep.LastOK, cleanLabel(rep.Error, 300)
 			c.Files, c.Bytes, c.Restore, c.Reported = rep.Files, rep.Bytes, rep.Restore, now
+			c.Plans, c.Restores, c.Plan, c.PlanRev = rep.Plans, rep.Restores, cleanLabel(rep.Policy, 32), cleanLabel(rep.Rev, 32)
+			c.Running, c.Waiting, c.NextRun, c.Failed, c.Cloud, c.InUse = rep.Running, cleanLabel(rep.Waiting, 16), rep.NextRun, rep.Failed, rep.Cloud, rep.InUse
+			c.EveryMin, c.KeepDays = rep.EveryMin, rep.KeepDays
+			run, c.RunNow = c.RunNow, false
 			for _, q := range p.ComputerRestores {
 				if q.Device == dev.id && q.User == dev.user && (q.Status == "pending" || q.Status == "sent") {
 					q.Status = "sent"
-					reqs = append(reqs, map[string]string{"id": q.ID, "path": q.Path})
+					m := map[string]string{"id": q.ID, "path": q.Path}
+					if q.Source != "" {
+						m["source"] = q.Source
+					}
+					if !q.At.IsZero() {
+						m["at"] = q.At.UTC().Format(time.RFC3339)
+					}
+					reqs = append(reqs, m)
 				}
 			}
 			return nil
@@ -282,7 +411,7 @@ func (s *Server) computerRoutes() {
 		if reqs == nil {
 			reqs = []map[string]string{}
 		}
-		return map[string]any{"restores": reqs}, nil
+		return map[string]any{"restores": reqs, "plans": true, "plan": planPolicyOf(plan), "dest": dest, "run": run}, nil
 	})
 
 	s.syncRaw("POST /api/sync/backup-restores/{id}", func(r *http.Request) (any, error) {
@@ -341,7 +470,13 @@ func (s *Server) computerRoutes() {
 		if restores == nil {
 			restores = []store.ComputerRestore{}
 		}
-		return map[string]any{"computers": list, "other": other, "alertDays": days, "restores": restores}, nil
+		plans := []store.ComputerPlan{}
+		s.store.Read(func(st *store.State) {
+			for _, p := range st.Protection.ComputerPlans {
+				plans = append(plans, *p)
+			}
+		})
+		return map[string]any{"computers": list, "other": other, "alertDays": days, "restores": restores, "plans": plans}, nil
 	})
 
 	s.admin("PUT /api/computers/settings", func(r *http.Request) (any, error) {
@@ -458,27 +593,61 @@ func (s *Server) computerRoutes() {
 		}
 		var req struct {
 			Path string `json:"path"`
+			// At: as it was then (RFC 3339; "": the latest copies).
+			At string `json:"at"`
+			// From: another computer of the same account whose backup
+			// comes to this one ("": this computer's own backup).
+			From string `json:"from"`
 		}
 		if err := decode(r, &req); err != nil {
 			return nil, err
 		}
 		rel, err := computerRel(req.Path)
-		if err != nil || rel == "" {
+		if err != nil {
 			return nil, badRequest("choose a file or a folder")
 		}
 		if !c.Restore {
 			return nil, badRequest("the StrataOS app of this computer cannot restore files asked from the NAS: update it, or download the file")
 		}
-		rt, err := os.OpenRoot(c.Dest)
+		var at time.Time
+		if req.At != "" {
+			if at, err = time.Parse(time.RFC3339, req.At); err != nil {
+				return nil, badRequest("invalid date")
+			}
+		}
+		if (rel == "" || !at.IsZero() || req.From != "") && !c.Restores {
+			return nil, badRequest("the StrataOS app of this computer restores one file or folder at a time, as it is now: update it to restore everything, a date or another computer")
+		}
+		src, from := c, ""
+		if req.From != "" && req.From != r.PathValue("id") {
+			o, err := s.computerDest(req.From)
+			if err != nil {
+				return nil, err
+			}
+			if o.User != c.User {
+				return nil, badRequest("a computer only gets the backups of its own account")
+			}
+			src, from = o, o.Name
+		}
+		rt, err := os.OpenRoot(src.Dest)
 		if err != nil {
 			return nil, notFound("the backup folder of this computer was not found")
 		}
-		_, err = rt.Lstat(rel)
+		if rel != "" {
+			_, err = rt.Lstat(rel)
+		}
 		rt.Close()
 		if err != nil {
 			return nil, notFound("file not found")
 		}
-		q := &store.ComputerRestore{ID: shortID(), User: c.User, Device: c.Device, Path: c.Dest + "/" + rel, By: userOf(r), Created: time.Now(), Status: "pending"}
+		target := src.Dest
+		if rel != "" {
+			target += "/" + rel
+		}
+		q := &store.ComputerRestore{ID: shortID(), User: c.User, Device: c.Device, Path: target, By: userOf(r), Created: time.Now(), Status: "pending", At: at, From: from}
+		if from != "" {
+			q.Source = src.Dest
+		}
 		err = s.store.Update(func(st *store.State) error {
 			p := &st.Protection
 			// Old answers go: the 50 newest stay, and a request the computer
@@ -497,8 +666,51 @@ func (s *Server) computerRoutes() {
 		if err != nil {
 			return nil, err
 		}
-		s.audit(r, "backup", fmt.Sprintf("Computers: asked %s to restore %s", c.Name, rel))
+		what := rel
+		if what == "" {
+			what = "/"
+		}
+		switch day := at.Local().Format("2006-01-02 15:04"); {
+		case from != "" && !at.IsZero():
+			s.audit(r, "backup", fmt.Sprintf("Computers: asked %s to restore %s from the backup of %s, as on %s", c.Name, what, from, day))
+		case from != "":
+			s.audit(r, "backup", fmt.Sprintf("Computers: asked %s to restore %s from the backup of %s", c.Name, what, from))
+		case !at.IsZero():
+			s.audit(r, "backup", fmt.Sprintf("Computers: asked %s to restore %s as on %s", c.Name, what, day))
+		default:
+			s.audit(r, "backup", fmt.Sprintf("Computers: asked %s to restore %s", c.Name, what))
+		}
 		return q, nil
+	})
+
+	// "Back up now": the app gets it at its next report (within minutes).
+	s.admin("POST /api/computers/{id}/run", func(r *http.Request) (any, error) {
+		var name string
+		err := s.store.Update(func(st *store.State) error {
+			for _, c := range st.Protection.Computers {
+				if appComputerID(c.Device) == r.PathValue("id") {
+					if !c.Plans {
+						return badRequest("the StrataOS app of this computer cannot be asked to back up from the NAS: update it")
+					}
+					c.RunNow, name = true, c.Name
+					return nil
+				}
+			}
+			return notFound("computer not found")
+		})
+		if err == nil {
+			s.audit(r, "backup", "Computers: asked "+name+" to back up now")
+		}
+		return nil, err
+	})
+
+	// The dates a restore of a computer's backup can go back to.
+	s.admin("GET /api/computers/{id}/moments", func(r *http.Request) (any, error) {
+		c, err := s.computerDest(r.PathValue("id"))
+		if err != nil {
+			return nil, err
+		}
+		return historyMoments(c.Dest, 200), nil
 	})
 
 	// Download a file of a computer's backup (when the app cannot restore it).

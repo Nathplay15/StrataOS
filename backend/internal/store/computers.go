@@ -8,6 +8,9 @@ import "time"
 type ComputerProtection struct {
 	Computers        []*ComputerBackup  `json:"computers,omitempty"`
 	ComputerRestores []*ComputerRestore `json:"computerRestores,omitempty"`
+	// ComputerPlans: the backup plans the desktop apps follow (0.21), the
+	// first one that names a user (or names nobody: everyone) applies.
+	ComputerPlans []*ComputerPlan `json:"computerPlans,omitempty"`
 	// ComputerAlertDays: alert when a computer has not backed up for that
 	// many days (0: 7; -1: never).
 	ComputerAlertDays int `json:"computerAlertDays,omitempty"`
@@ -52,6 +55,49 @@ type ComputerBackup struct {
 	Restore  bool      `json:"restore,omitempty"` // the app restores files asked from the NAS
 	Reported time.Time `json:"reported"`
 	Alerted  bool      `json:"alerted,omitempty"` // the "not backed up" alert went for this gap
+	// Since 0.21 (apps of desktop 0.17).
+	Plans    bool      `json:"plans,omitempty"`    // the app follows backup plans
+	Restores bool      `json:"restores,omitempty"` // whole computer, dates, another computer's backup
+	Plan     string    `json:"plan,omitempty"`     // ID of the plan the app follows
+	PlanRev  string    `json:"planRev,omitempty"`  // its revision there
+	Running  bool      `json:"running,omitempty"`
+	Waiting  string    `json:"waiting,omitempty"` // paused, battery, window, nodest, signedout
+	NextRun  time.Time `json:"nextRun,omitzero"`
+	Failed   int       `json:"failed,omitempty"` // files not backed up in the last run
+	Cloud    int       `json:"cloud,omitempty"`  // files in the cloud only, left out
+	InUse    int       `json:"inUse,omitempty"`  // files kept open by another program
+	EveryMin int       `json:"everyMin,omitempty"`
+	KeepDays int       `json:"keepDays,omitempty"`
+	// RunNow: "Back up now" asked on the NAS, given at the next report.
+	RunNow bool `json:"runNow,omitempty"`
+}
+
+// ComputerPlan is a backup plan for the computers of some accounts: what
+// to back up, when, how long to keep earlier versions, what to leave out.
+type ComputerPlan struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	// Users and Groups it applies to (both empty: every account).
+	Users  []string `json:"users,omitempty"`
+	Groups []string `json:"groups,omitempty"`
+	// Folders: documents, desktop, pictures, music, videos, downloads, or
+	// "~/rel" (a folder of the home, on every system).
+	Folders      []string `json:"folders"`
+	Exclude      []string `json:"exclude,omitempty"`
+	EveryMin     int      `json:"everyMin"`           // 15 … 1440
+	FromHour     int      `json:"fromHour,omitempty"` // window (equal: any time)
+	ToHour       int      `json:"toHour,omitempty"`
+	KeepDays     int      `json:"keepDays"`               // earlier versions and deleted files
+	KeepVersions int      `json:"keepVersions,omitempty"` // per file at most (0: no limit)
+	OnBattery    bool     `json:"onBattery,omitempty"`
+	// Locked: the computer's user cannot turn the backup off, pause it,
+	// change these settings or remove these folders.
+	Locked bool `json:"locked,omitempty"`
+	// CreateFolder: an account without a private shared folder gets one
+	// for its computers' backups.
+	CreateFolder bool `json:"createFolder,omitempty"`
+	// Rev changes with every change (the computers report the one they follow).
+	Rev string `json:"rev,omitempty"`
 }
 
 // ComputerRestore is a file the NAS asked a computer to restore.
@@ -67,6 +113,11 @@ type ComputerRestore struct {
 	Status  string    `json:"status"`
 	Message string    `json:"message,omitempty"`
 	Done    time.Time `json:"done,omitzero"`
+	// Since 0.21: Source is the folder of another computer's backup Path
+	// is in (its files go to this computer); At: as it was then.
+	Source string    `json:"source,omitempty"`
+	From   string    `json:"from,omitempty"` // name of that computer
+	At     time.Time `json:"at,omitzero"`
 }
 
 // SystemBackupPlan: the system backup made on a schedule, kept on a data

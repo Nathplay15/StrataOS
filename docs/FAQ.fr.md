@@ -133,6 +133,14 @@ Oui : Sauvegarde → **Comptes Microsoft 365 et Google**. Le NAS lit les mails, 
 
 Microsoft et Google ne laissent une appli lire une boîte mail que si elle est enregistrée chez eux. Une appli StrataOS commune aurait besoin d'un secret que n'importe qui pourrait lire dans le programme, et une seule décision de Microsoft ou Google pourrait la couper pour tous les NAS d'un coup. Votre propre appli vous appartient : seul votre NAS l'utilise, et vous pouvez la retirer quand vous voulez.
 
+### Puis-je décider depuis le NAS de ce que les ordinateurs sauvegardent, sans toucher à chacun ?
+
+Oui : Sauvegarde → **Ordinateurs** → **Nouveau plan de sauvegarde**. Choisissez les dossiers (Documents, Bureau, Images… : trouvés aussi bien sous Windows que sur Mac et Linux), la fréquence, les heures, la durée de conservation des versions précédentes et ce qu'il faut exclure, et pour quels comptes. Chaque ordinateur dont l'application StrataOS est à jour suit son plan en quelques minutes, et la sauvegarde s'active d'elle-même, même là où personne ne l'avait réglée. Verrouillez le plan si ses utilisateurs ne doivent pas la désactiver.
+
+### Un ordinateur est mort : comment récupérer ses fichiers sur le nouveau ?
+
+Associez le nouvel ordinateur au NAS. Puis, sur lui : « Cet ordinateur » → **Restaurer** → **Fichiers de** → la sauvegarde de l'ancien ordinateur → **Tout restaurer** ; ou depuis le NAS : Sauvegarde → Ordinateurs → le nouvel ordinateur → **Restaurer** → **Fichiers de** l'ancien → **Tout restaurer**. Les Documents vont dans Documents, le Bureau dans le Bureau ; rien de ce qui est déjà sur le nouvel ordinateur n'est écrasé.
+
 ### Et si le disque système du NAS lâche ?
 
 Vos fichiers sur les disques de données sont saufs. Préparez dès maintenant la carte **Secours du NAS** dans Sauvegarde : une sauvegarde du système chaque semaine sur un disque de données (et hors site), et une clé USB de secours créée depuis l'interface. Le jour venu, remplacez le disque, démarrez sur la clé et choisissez « Restore a StrataOS system backup » : le NAS revient comme avant. Si les disques de données peuvent être perdus aussi (incendie, vol), cochez **Mettre aussi la sauvegarde système sur la clé** en la créant : la clé porte alors la sauvegarde système, chiffrée avec une phrase de passe de votre choix, et restaure le NAS à elle seule.

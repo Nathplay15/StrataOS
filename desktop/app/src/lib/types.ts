@@ -84,11 +84,45 @@ export interface BadgeSummary {
 export interface BackupConfig {
   enabled?: boolean;
   dest?: string;
-  folders?: { id: string; local: string; name: string }[];
+  folders?: { id: string; local: string; name: string; policy?: boolean }[];
   paused?: boolean;
   onBattery?: boolean;
   keepDays?: number;
   everyMin?: number;
+  /** Files and folders left out: names (*.iso) or paths (Projects/build). */
+  exclude?: string[];
+  /** Backups start between these hours only (equal: any time). */
+  fromHour?: number;
+  toHour?: number;
+  /** Earlier copies kept per file at most (0: no limit). */
+  keepVersions?: number;
+  /** The backup plan of the NAS this computer follows. */
+  policy?: BackupPolicy;
+}
+
+/** A backup plan set by an administrator of the NAS. */
+export interface BackupPolicy {
+  id: string;
+  name: string;
+  rev?: string;
+  folders?: string[];
+  exclude?: string[];
+  everyMin?: number;
+  fromHour?: number;
+  toHour?: number;
+  keepDays?: number;
+  keepVersions?: number;
+  onBattery?: boolean;
+  /** The user cannot turn the backup off, pause it or change its settings. */
+  locked?: boolean;
+}
+
+/** A backup of this account's computers on the NAS (restore one here). */
+export interface BackupSource {
+  dest: string;
+  name: string;
+  current?: boolean;
+  folders: string[];
 }
 
 export interface BackupStatus {
@@ -96,7 +130,7 @@ export interface BackupStatus {
   lastRun?: string;
   lastOk?: string;
   error?: string;
-  waiting?: "paused" | "battery" | "signedout" | string;
+  waiting?: "paused" | "battery" | "signedout" | "window" | "nodest" | string;
   files: number;
   bytes: number;
   pending: number;
@@ -105,16 +139,22 @@ export interface BackupStatus {
   failed?: string[];
   nextRun?: string;
   versioned: number;
+  /** Files in the cloud only (OneDrive, iCloud), left out. */
+  cloud?: number;
+  /** Files another program kept open (tried again next time). */
+  inUse?: number;
 }
 
 export interface BackupView {
   config: BackupConfig;
+  /** The settings the backup runs with (the plan of the NAS over these). */
+  effective: BackupConfig;
   status: BackupStatus;
   suggested: string[];
   computer: string;
   share?: string;
   shared: boolean;
-  folders: { id: string; local: string; name: string; missing?: boolean }[];
+  folders: { id: string; local: string; name: string; missing?: boolean; policy?: boolean }[];
 }
 
 export interface BackupItem {

@@ -31,6 +31,7 @@ import (
 
 	"strataos-sync/internal/api"
 	"strataos-sync/internal/app"
+	"strataos-sync/internal/backup"
 	"strataos-sync/internal/config"
 	"strataos-sync/internal/i18n"
 )
@@ -314,6 +315,8 @@ func (a *Agent) message(err error) string {
 		return a.T("err.twofactor")
 	case api.StatusOf(err) == http.StatusUnauthorized:
 		return a.T("err.unauthorized") + " (" + err.Error() + ")"
+	case errors.Is(err, backup.ErrInUse):
+		return a.T("backup.inuse")
 	}
 	return err.Error()
 }

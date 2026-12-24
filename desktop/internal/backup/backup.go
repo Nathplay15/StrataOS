@@ -31,6 +31,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -52,6 +53,8 @@ type Folder struct {
 	ID    string `json:"id"`
 	Local string `json:"local"`
 	Name  string `json:"name"` // its folder on the NAS (unique, never HistoryDir)
+	// Policy: added by the backup plan of the NAS (it goes with the plan).
+	Policy bool `json:"policy,omitempty"`
 }
 
 // Config is the backup of one account (in its config.json).
@@ -63,6 +66,16 @@ type Config struct {
 	OnBattery bool     `json:"onBattery,omitempty"` // also run on battery
 	KeepDays  int      `json:"keepDays,omitempty"`  // 0: DefaultKeepDays
 	EveryMin  int      `json:"everyMin,omitempty"`  // 0: 60
+	// Exclude: files and folders left out (patterns, see matcher).
+	Exclude []string `json:"exclude,omitempty"`
+	// FromHour, ToHour: backups start in that window only (equal: any time).
+	FromHour int `json:"fromHour,omitempty"`
+	ToHour   int `json:"toHour,omitempty"`
+	// KeepVersions: earlier copies kept per file at most (0: no limit,
+	// only KeepDays).
+	KeepVersions int `json:"keepVersions,omitempty"`
+	// Policy: the backup plan of the NAS this computer follows (policy.go).
+	Policy *Policy `json:"policy,omitempty"`
 }
 
 // Keep is the retention of the history.
@@ -146,6 +159,11 @@ type Status struct {
 	Failed    []string  `json:"failed,omitempty"` // files not sent in the last run, and why
 	NextRun   time.Time `json:"nextRun,omitzero"`
 	Versioned int       `json:"versioned"` // copies moved into the history in the last run
+	// Cloud: files left out because their content is in the cloud only
+	// (OneDrive or iCloud files not on this computer).
+	Cloud int `json:"cloud,omitempty"`
+	// InUse: files another program kept open (tried again next time).
+	InUse int `json:"inUse,omitempty"`
 }
 
 // fileState is what was sent of a file.
@@ -158,9 +176,11 @@ type fileState struct {
 // Runner backs up the folders of one account.
 type Runner struct {
 	Remote engine.Remote
-	DB     string // bbolt file of what was sent
-	Ignore []string
+	DB     string   // bbolt file of what was sent
+	Ignore []string // name patterns always left out (defaultIgnore when nil)
 	Now    func() time.Time
+	// ErrText words the error of one file for the user (nil: err.Error()).
+	ErrText func(error) string
 	// Settle: files changed more recently than this are left for the next run.
 	Settle time.Duration
 
@@ -181,6 +201,7 @@ func (r *Runner) loadLocked() {
 	var s Status
 	if b, err := os.ReadFile(r.statusFile()); err == nil && json.Unmarshal(b, &s) == nil {
 		r.status.LastRun, r.status.LastOK, r.status.Files, r.status.Bytes, r.status.Error, r.status.Failed = s.LastRun, s.LastOK, s.Files, s.Bytes, s.Error, s.Failed
+		r.status.Cloud, r.status.InUse = s.Cloud, s.InUse
 	}
 }
 
@@ -213,17 +234,23 @@ func (r *Runner) SetWaiting(why string, next time.Time) {
 	r.set(func(s *Status) { s.Waiting, s.NextRun = why, next })
 }
 
-func (r *Runner) ignored(name string) bool {
+// defaultIgnore: the sync's ignored names, and the iCloud placeholders of
+// older macOS (".name.icloud": the file is in iCloud only).
+var defaultIgnore = append(slices.Clone(engine.DefaultIgnore), ".*.icloud")
+
+func (r *Runner) matcher(c Config) matcher {
 	pats := r.Ignore
 	if pats == nil {
-		pats = engine.DefaultIgnore
+		pats = defaultIgnore
 	}
-	for _, p := range pats {
-		if ok, _ := path.Match(p, name); ok {
-			return true
-		}
+	return newMatcher(pats, c.Exclude)
+}
+
+func (r *Runner) text(err error) string {
+	if r.ErrText != nil {
+		return r.ErrText(err)
 	}
-	return false
+	return err.Error()
 }
 
 type localFile struct {
@@ -232,13 +259,14 @@ type localFile struct {
 }
 
 // scan lists the files of a local folder (slash paths), skipping links,
-// special files and the ignored names.
-func (r *Runner) scan(root string) (map[string]localFile, error) {
+// special files, the files left out and those in the cloud only (counted).
+func (r *Runner) scan(root string, m matcher) (map[string]localFile, int, error) {
 	st, err := os.Stat(root)
 	if err != nil || !st.IsDir() {
-		return nil, engine.ErrLocalMissing
+		return nil, 0, engine.ErrLocalMissing
 	}
 	out := map[string]localFile{}
+	cloud := 0
 	err = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			if p == root {
@@ -249,7 +277,9 @@ func (r *Runner) scan(root string) (map[string]localFile, error) {
 		if p == root {
 			return nil
 		}
-		if r.ignored(d.Name()) {
+		rel, _ := filepath.Rel(root, p)
+		rel = filepath.ToSlash(rel)
+		if m.match(rel) {
 			if d.IsDir() {
 				return filepath.SkipDir
 			}
@@ -266,14 +296,17 @@ func (r *Runner) scan(root string) (map[string]localFile, error) {
 		if err != nil {
 			return nil
 		}
-		rel, _ := filepath.Rel(root, p)
-		out[filepath.ToSlash(rel)] = localFile{fi.Size(), fi.ModTime()}
+		if cloudOnly(fi) {
+			cloud++
+			return nil
+		}
+		out[rel] = localFile{fi.Size(), fi.ModTime()}
 		return nil
 	})
 	if err != nil {
-		return nil, engine.ErrLocalMissing
+		return nil, 0, engine.ErrLocalMissing
 	}
-	return out, nil
+	return out, cloud, nil
 }
 
 // Listing is the destination on the NAS: current files and history.
@@ -315,9 +348,10 @@ func (r *Runner) Run(ctx context.Context, c Config) error {
 	if c.Dest == "" || len(c.Folders) == 0 {
 		return nil
 	}
+	c = c.Effective()
 	start := r.now()
 	r.set(func(s *Status) {
-		s.Running, s.Error, s.Pending, s.Done, s.Current, s.Failed, s.Versioned, s.Waiting = true, "", 0, 0, "", nil, 0, ""
+		s.Running, s.Error, s.Pending, s.Done, s.Current, s.Failed, s.Versioned, s.Waiting, s.Cloud, s.InUse = true, "", 0, 0, "", nil, 0, "", 0, 0
 	})
 	files, bytes, failed, err := r.run(ctx, c)
 	r.set(func(s *Status) {
@@ -375,11 +409,14 @@ func (r *Runner) run(ctx context.Context, c Config) (files int, bytes int64, fai
 		_ = version
 		name := historyName(now, path.Base(rel), deleted)
 		for i := 2; ; i++ {
-			_, err := r.Remote.Move(ctx, c.Dest, from, path.Join(hdir, name), "*")
+			moved, err := r.Remote.Move(ctx, c.Dest, from, path.Join(hdir, name), "*")
 			var cf *engine.Conflict
 			switch {
 			case err == nil:
 				r.set(func(s *Status) { s.Versioned++ })
+				// Counted by the version limit of this run.
+				moved.Path = path.Join(hdir, name)
+				listing.Files[moved.Path] = moved
 				return nil
 			case errors.Is(err, engine.ErrNotFound), errors.As(err, &cf) && cf.Current == nil:
 				return nil // gone on the NAS
@@ -399,12 +436,14 @@ func (r *Runner) run(ctx context.Context, c Config) (files int, bytes int64, fai
 	}
 	var jobs []job
 	var deletions []func() error
+	m := r.matcher(c)
 	for _, f := range c.Folders {
-		local, err := r.scan(f.Local)
+		local, cloud, err := r.scan(f.Local, m)
 		if err != nil {
-			failed = append(failed, f.Local+": "+err.Error())
+			failed = append(failed, f.Local+": "+r.text(err))
 			continue // a missing folder deletes nothing on the NAS
 		}
+		r.set(func(s *Status) { s.Cloud += cloud })
 		var states map[string]fileState
 		states, err = loadStates(db, f.ID)
 		if err != nil {
@@ -467,7 +506,10 @@ func (r *Runner) run(ctx context.Context, c Config) (files int, bytes int64, fai
 			if errors.Is(err, engine.ErrUnauthorized) {
 				return files, bytes, failed, err
 			}
-			failed = append(failed, nasRel+": "+err.Error())
+			if errors.Is(err, ErrInUse) {
+				r.set(func(s *Status) { s.InUse++ })
+			}
+			failed = append(failed, nasRel+": "+r.text(err))
 		}
 	}
 	r.set(func(s *Status) { s.Done, s.Current = len(jobs), "" })
@@ -477,7 +519,7 @@ func (r *Runner) run(ctx context.Context, c Config) (files int, bytes int64, fai
 		}
 	}
 	// The history past its time goes (to the recycle bin of the share).
-	expire(ctx, r.Remote, c.Dest, listing, now.Add(-c.Keep()))
+	expire(ctx, r.Remote, c.Dest, listing, now.Add(-c.Keep()), c.KeepVersions)
 	if len(failed) > 20 {
 		failed = append(failed[:20], fmt.Sprintf("+%d", len(failed)-20))
 	}
@@ -486,7 +528,11 @@ func (r *Runner) run(ctx context.Context, c Config) (files int, bytes int64, fai
 
 // send uploads one file, keeping the copy it replaces.
 func (r *Runner) send(ctx context.Context, dest string, f Folder, rel string, lf localFile, ifm string, keep func(Folder, string, string, bool) error, db *bolt.DB) error {
-	fh, err := os.Open(filepath.Join(f.Local, filepath.FromSlash(rel)))
+	local := filepath.Join(f.Local, filepath.FromSlash(rel))
+	fh, err := os.Open(local)
+	if inUse(err) {
+		return ErrInUse
+	}
 	if err != nil {
 		return err
 	}
@@ -506,17 +552,32 @@ func (r *Runner) send(ctx context.Context, dest string, f Folder, rel string, lf
 	// "*": a copy made on the NAS meanwhile is replaced (it was not this
 	// computer's; the one this computer had sent is in the history).
 	e, err := r.Remote.Upload(ctx, dest, engine.UploadReq{Rel: path.Join(f.Name, rel), Size: lf.size, MTime: lf.mtime.UnixMilli(), IfMatch: "*", Body: fh})
+	if inUse(err) {
+		return ErrInUse // locked part of the file (LockFileEx)
+	}
 	if err != nil {
 		return err
+	}
+	// Written while it was sent: the copy may mix both contents, so it is
+	// not recorded and goes again at the next run (the NAS copy then moves
+	// into the history like any replaced one).
+	if after, err := os.Stat(local); err != nil || after.Size() != lf.size || !after.ModTime().Equal(lf.mtime) {
+		return nil
 	}
 	return saveState(db, f.ID, rel, &fileState{lf.size, lf.mtime.UnixNano(), e.Version})
 }
 
-// expire deletes the copies of the history older than before, and the
-// folders of the history left empty.
-func expire(ctx context.Context, rm engine.Remote, dest string, l Listing, before time.Time) {
+// expire deletes the copies of the history older than before, those past
+// the keep newest of each file (0: no limit), and the folders of the
+// history left empty.
+func expire(ctx context.Context, rm engine.Remote, dest string, l Listing, before time.Time, keep int) {
 	left := map[string]int{} // history folders: copies kept
 	var gone []string
+	type copyAt struct {
+		p string
+		t time.Time
+	}
+	byFile := map[string][]copyAt{}
 	for p := range l.Files {
 		if !strings.HasPrefix(p, HistoryDir+"/") {
 			continue
@@ -525,11 +586,17 @@ func expire(ctx context.Context, rm engine.Remote, dest string, l Listing, befor
 		if !ok {
 			continue
 		}
-		if t.Before(before) {
-			gone = append(gone, p)
-			left[path.Dir(p)] += 0
-		} else {
-			left[path.Dir(p)]++
+		byFile[path.Dir(p)] = append(byFile[path.Dir(p)], copyAt{p, t})
+	}
+	for dir, cs := range byFile {
+		sort.Slice(cs, func(i, j int) bool { return cs[i].t.After(cs[j].t) || cs[i].t.Equal(cs[j].t) && cs[i].p > cs[j].p })
+		left[dir] += 0
+		for i, c := range cs {
+			if c.t.Before(before) || keep > 0 && i >= keep {
+				gone = append(gone, c.p)
+			} else {
+				left[dir]++
+			}
 		}
 	}
 	sort.Strings(gone)

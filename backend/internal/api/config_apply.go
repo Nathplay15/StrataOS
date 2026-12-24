@@ -100,6 +100,7 @@ func (s *Server) applyImport(ctx context.Context, j *jobs.Job, p *importPlan, se
 		"backups":       im.backups,
 		"cloudSyncs":    im.clouds,
 		"tiering":       im.tiering,
+		"computerPlans": func() { im.put("computerPlans", "/api/computers/plans", f.ComputerPlans) },
 		"stacks":        im.stacks,
 		"fileServices":  func() { im.put("fileServices", "/api/fileservices", f.FileServices) },
 		"ransomware":    func() { im.put("ransomware", "/api/ransomware", f.Ransomware) },
