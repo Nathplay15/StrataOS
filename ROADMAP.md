@@ -341,7 +341,7 @@ Not verified for 0.21.0, to do before relying on it:
 - [ ] **Mail, the rest**: spam learned from what is moved to Junk, out-of-office replies, the Let's Encrypt certificate for mail, the firewall ports opened from the mail page, moving the mail to another volume.
 - [ ] **Installer in the 8 languages** of the interface.
 - [ ] **File locking, more**: lock and unlock from the desktop app, labels in the global search, WebDAV locks kept across restarts.
-- [ ] **A new interface layout**, inspired by the layout of UGREEN's UGOS, with StrataOS's own names and icons.
+- [ ] **A new interface layout**, closer to what people who come from other NAS systems already know (desktop, top bar, control panel grid, phone home), with StrataOS's own names, icons and look.
 
 ## Later
 
