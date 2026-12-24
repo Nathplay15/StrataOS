@@ -20,6 +20,19 @@ import (
 	"strataos/internal/ups"
 )
 
+// DesktopGroup is a group of desktop icons (a folder of apps).
+type DesktopGroup struct {
+	ID   string   `json:"id"`
+	Name string   `json:"name"`
+	Apps []string `json:"apps"`
+}
+
+// WidgetOpt is the size ("", "m" or "l") and pin of a desktop widget.
+type WidgetOpt struct {
+	Size   string `json:"size,omitempty"`
+	Pinned bool   `json:"pinned,omitempty"`
+}
+
 type User struct {
 	Username     string `json:"username"`
 	FullName     string `json:"fullName"`
@@ -60,6 +73,19 @@ type User struct {
 	// like DSM or QTS) or "classic" (simple pages, like an app); "" = by
 	// screen size. Kept per account so it follows the user between browsers.
 	UIMode string `json:"uiMode,omitempty"`
+	// DesktopGroups: icon groups of the desktop (nil = the default
+	// "Family" group, an empty list = no group).
+	DesktopGroups *[]DesktopGroup `json:"desktopGroups,omitempty"`
+	// DesktopHidden: icons removed from the desktop (still in the launcher).
+	DesktopHidden []string `json:"desktopHidden,omitempty"`
+	// WidgetOpts: size and pin of the desktop widgets, by widget id.
+	WidgetOpts map[string]WidgetOpt `json:"widgetOpts,omitempty"`
+	// TopBar: optional items of the desktop's top bar shown (true) or
+	// hidden (false); absent items keep their default.
+	TopBar map[string]bool `json:"topBar,omitempty"`
+	// WallpaperFit: how an uploaded wallpaper fills the screen: "" (fill),
+	// "fit" or "center".
+	WallpaperFit string `json:"wallpaperFit,omitempty"`
 	// Lang: language of the interface last used by the user (reported by the
 	// browser); the first administrator's sets the language of the messages
 	// sent by the NAS while Settings.NotifyLang is "" (lang.go).
