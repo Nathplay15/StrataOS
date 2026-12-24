@@ -4,26 +4,21 @@
 // lock-screen controls), and playback on a TV or a speaker of the home
 // through the casting of the Media app, or on the OwnTone speakers. Every
 // account only sees the songs of the shared folders it may read.
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  ArrowDown, ArrowLeft, ArrowUp, Cast as CastIcon, Disc3, Heart, ListMusic, ListPlus, Mic2, Music as MusicIcon, Pause, Pencil, Play, Plus, RefreshCcw,
-  Repeat, Repeat1, Search, Settings, Share2, Shuffle, SkipBack, SkipForward, Speaker, Trash2, Users, Volume2, X,
+  ArrowDown, ArrowLeft, ArrowUp, Disc3, Heart, ListMusic, ListPlus, Mic2, Music as MusicIcon, Pencil, Play, Plus, RefreshCcw,
+  Search, Settings, Share2, Shuffle, Trash2, Users, X,
 } from "lucide-react";
 import { api, q as qs } from "../lib/api";
 import { useAction } from "../lib/hooks";
 import type { Me } from "../lib/types";
 import { cx } from "../lib/format";
 import { tr, trn } from "../lib/i18n";
-import { castEnded, clock, current, emptyQueue, enqueue, hoursMinutes, makeQueue, move, nextPos, prevPos, setShuffle, upcoming, type Queue, type Repeat as RepeatMode } from "../lib/music";
-import { AppLink } from "../components/AppLink";
-import { ReceiverIcon, useReceivers, type CastSession } from "../components/Cast";
+import { clock, current, hoursMinutes, move } from "../lib/music";
+import { Cover, MusicPlayerProvider, PlayerBar, useMusicPlayer, type Player, type Track } from "../components/music/MusicPlayer";
 import { Badge, Button, Checkbox, Empty, ErrorBox, Field, IconButton, Input, Modal, PageHeader, Select, Spinner, Switch, Tabs, useUI } from "../components/ui";
 
-interface Track {
-  id: string; title: string; artist: string; album: string; albumId: string; artistId: string;
-  track: number; disc: number; year: number; genre: string; duration: number; path: string; favorite: boolean;
-}
 interface Album { id: string; name: string; artist: string; artistId: string; year?: number; tracks: number; duration: number; cover: string }
 interface Artist { id: string; name: string; albums: number; tracks: number; cover: string }
 interface Library { albums: Album[]; artists: Artist[]; count: number; scanning: boolean; folders: string[]; tags: boolean; speakers: boolean; updated?: string; total?: number }
@@ -39,316 +34,11 @@ type View =
   | { kind: "album"; album: Album } | { kind: "artist"; artist: Artist } | { kind: "playlist"; id: string };
 type Tab = "albums" | "artists" | "songs" | "playlists" | "favorites";
 
-const coverURL = (trackId: string) => `/api/music/cover/${encodeURIComponent(trackId)}`;
-const playURL = (trackId: string) => `/api/music/play/${encodeURIComponent(trackId)}`;
 const unknown = (s: string, fallback: string) => s || fallback;
 
 function length(sec: number): string {
   const [h, m] = hoursMinutes(sec);
   return h ? tr("{0} h {1} min", h, m) : tr("{0} min", m);
-}
-
-/** A cover, or a disc when the song has none. */
-function Cover({ id, className, round }: { id?: string; className?: string; round?: boolean }) {
-  const [failed, setFailed] = useState(false);
-  useEffect(() => setFailed(false), [id]);
-  return (
-    <div className={cx("flex shrink-0 items-center justify-center overflow-hidden bg-panel-2 text-muted", round ? "rounded-full" : "rounded-lg", className)}>
-      {id && !failed ? <img src={coverURL(id)} alt="" loading="lazy" className="h-full w-full object-cover" onError={() => setFailed(true)} /> : round ? <Mic2 size={22} /> : <Disc3 size={22} />}
-    </div>
-  );
-}
-
-/* ---------- The player ---------- */
-
-type Output = { kind: "local" } | { kind: "cast"; receiver: string; name: string };
-
-interface Player {
-  queue: Queue<Track>;
-  playing: boolean;
-  at: number;
-  duration: number;
-  shuffle: boolean;
-  repeat: RepeatMode;
-  output: Output;
-  play: (tracks: Track[], start?: number, shuffle?: boolean) => void;
-  add: (tracks: Track[], next: boolean) => void;
-  jump: (pos: number) => void;
-  toggle: () => void;
-  next: () => void;
-  prev: () => void;
-  seek: (t: number) => void;
-  setShuffle: (on: boolean) => void;
-  setRepeat: (r: RepeatMode) => void;
-  setOutput: (o: Output) => void;
-  volume: number;
-  setVolume: (v: number, commit?: boolean) => void;
-  error: unknown;
-}
-
-function usePlayer(): [Player, ReactNode] {
-  const audio = useRef<HTMLAudioElement>(null);
-  const [queue, setQueue] = useState<Queue<Track>>(emptyQueue);
-  const [playing, setPlaying] = useState(false);
-  const [at, setAt] = useState(0);
-  const [duration, setDuration] = useState(0);
-  const [shuffle, setShuf] = useState(false);
-  const [repeat, setRepeat] = useState<RepeatMode>("off");
-  const [output, setOut] = useState<Output>({ kind: "local" });
-  const [volume, setVol] = useState(() => Number(localStorage.getItem("strata-music-volume") ?? 80));
-  const [error, setError] = useState<unknown>(null);
-  const [session, setSession] = useState<string | null>(null);
-  const lastStatus = useRef<CastSession["receivers"][number]["status"] | undefined>(undefined);
-  const cur = current(queue);
-
-  const go = useCallback((ended: boolean, back = false) => {
-    setQueue((qq) => {
-      const p = back ? prevPos(qq, repeat) : nextPos(qq, repeat, ended);
-      if (p < 0) { setPlaying(false); return qq; }
-      if (p === qq.pos && audio.current && output.kind === "local") { audio.current.currentTime = 0; void audio.current.play().catch(() => {}); }
-      return { ...qq, pos: p };
-    });
-  }, [repeat, output.kind]);
-
-  // Local playback: the song in the audio element of this page.
-  useEffect(() => {
-    const a = audio.current;
-    if (!a) return;
-    if (!cur || output.kind !== "local") { a.pause(); if (!cur) { a.removeAttribute("src"); a.load(); } return; }
-    if (a.dataset.id !== cur.id) {
-      a.dataset.id = cur.id;
-      a.src = playURL(cur.id);
-      setAt(0);
-      setDuration(cur.duration);
-    }
-    void a.play().catch(() => setPlaying(false));
-  }, [cur, output.kind]);
-  useEffect(() => { if (audio.current) audio.current.volume = volume / 100; localStorage.setItem("strata-music-volume", String(volume)); }, [volume]);
-
-  // Cast playback: the song is sent to the receiver; the next one when it ends.
-  const castStart = useCallback(async (t: Track, receiver: string) => {
-    setError(null);
-    try {
-      if (session) await api.del(`/api/media/cast/sessions/${session}`).catch(() => {});
-      const s = await api.post<CastSession>("/api/media/cast", { path: t.path, receivers: [receiver] });
-      lastStatus.current = undefined;
-      setSession(s.id);
-      setPlaying(true);
-    } catch (e) {
-      setError(e);
-      setPlaying(false);
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session]);
-  const castID = output.kind === "cast" ? output.receiver : "";
-  useEffect(() => {
-    if (castID && cur) void castStart(cur, castID);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cur?.id, queue.pos, castID]);
-  const sessions = useQuery({
-    queryKey: ["cast-sessions"], queryFn: () => api.get<{ sessions: CastSession[] }>("/api/media/cast/sessions"),
-    enabled: !!session && output.kind === "cast", refetchInterval: 2000,
-  });
-  useEffect(() => {
-    if (!session || output.kind !== "cast") return;
-    const s = sessions.data?.sessions.find((x) => x.id === session);
-    const st = s?.receivers[0]?.status;
-    if (!st) return;
-    setAt(st.position);
-    if (st.duration > 0) setDuration(st.duration);
-    setPlaying(st.state === "PLAYING" || st.state === "BUFFERING");
-    if (castEnded(lastStatus.current, st)) { lastStatus.current = undefined; go(true); return; }
-    lastStatus.current = st;
-  }, [sessions.data, session, output.kind, go]);
-  const castCtl = (action: string, value?: number) => session && api.post(`/api/media/cast/sessions/${session}/control`, { action, value }).catch(setError);
-
-  const setOutput = useCallback((o: Output) => {
-    if (o.kind === "local" && session) { void api.del(`/api/media/cast/sessions/${session}`).catch(() => {}); setSession(null); }
-    if (o.kind === "cast") audio.current?.pause();
-    setOut(o);
-  }, [session]);
-
-  // The lock screen and the media keys of the phone or computer.
-  useEffect(() => {
-    if (!("mediaSession" in navigator) || !cur) return;
-    navigator.mediaSession.metadata = new MediaMetadata({ title: cur.title, artist: cur.artist, album: cur.album, artwork: [{ src: coverURL(cur.id), sizes: "600x600", type: "image/jpeg" }] });
-  }, [cur]);
-
-  const p: Player = {
-    queue, playing, at, duration, shuffle, repeat, output, volume, error,
-    play: (tracks, start = 0, sh = shuffle) => { if (!tracks.length) return; setShuf(sh); setQueue(makeQueue(tracks, start, sh)); if (audio.current) audio.current.dataset.id = ""; },
-    add: (tracks, nxt) => setQueue((qq) => enqueue(qq, tracks, nxt)),
-    jump: (pos) => setQueue((qq) => ({ ...qq, pos })),
-    toggle: () => {
-      if (output.kind === "cast") { void castCtl(playing ? "pause" : "play"); setPlaying(!playing); return; }
-      const a = audio.current;
-      if (!a || !cur) return;
-      if (a.paused) void a.play().catch(() => {}); else a.pause();
-    },
-    next: () => go(false),
-    prev: () => {
-      if (output.kind === "local" && audio.current && audio.current.currentTime > 5) { audio.current.currentTime = 0; return; }
-      go(false, true);
-    },
-    seek: (t) => { if (output.kind === "cast") void castCtl("seek", t); else if (audio.current) audio.current.currentTime = t; setAt(t); },
-    setShuffle: (on) => { setShuf(on); setQueue((qq) => setShuffle(qq, on)); },
-    setRepeat, setOutput,
-    setVolume: (v, commit) => { setVol(v); if (commit && output.kind === "cast") void castCtl("volume", v); },
-  };
-  const ref = useRef(p);
-  ref.current = p;
-  useEffect(() => {
-    if (!("mediaSession" in navigator)) return;
-    const ms = navigator.mediaSession;
-    ms.setActionHandler("play", () => ref.current.toggle());
-    ms.setActionHandler("pause", () => ref.current.toggle());
-    ms.setActionHandler("nexttrack", () => ref.current.next());
-    ms.setActionHandler("previoustrack", () => ref.current.prev());
-    return () => { for (const a of ["play", "pause", "nexttrack", "previoustrack"] as const) ms.setActionHandler(a, null); };
-  }, []);
-  // Stop the cast when the page closes.
-  useEffect(() => () => { if (ref.current.output.kind === "cast" && session) void api.del(`/api/media/cast/sessions/${session}`).catch(() => {}); }, [session]);
-
-  const el = (
-    <audio ref={audio} preload="auto" onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
-      onTimeUpdate={(e) => setAt(e.currentTarget.currentTime)} onDurationChange={(e) => isFinite(e.currentTarget.duration) && setDuration(e.currentTarget.duration)}
-      onEnded={() => go(true)} onError={() => { if (cur) setError(new Error(tr("This song cannot be played here."))); }} />
-  );
-  return [p, el];
-}
-
-function OutputMenu({ p, speakers, onClose }: { p: Player; speakers: boolean; onClose: () => void }) {
-  const rec = useReceivers();
-  const { toast } = useUI();
-  const send = useAction(() => api.post<{ queued: number; missing: number }>("/api/music/speakers", { tracks: upcoming(p.queue, 500).map((t) => t.id) }), {
-    onDone: (r) => { toast(r.missing ? tr("{0} songs sent to the speakers ({1} unknown to the speakers' music server).", r.queued, r.missing) : tr("{0} songs sent to the speakers.", r.queued)); if (p.playing) p.toggle(); onClose(); },
-  });
-  const list = rec.data?.receivers ?? [];
-  return (
-    <Modal open onClose={onClose} title={<span className="flex items-center gap-2"><CastIcon size={16} />{tr("Play on")}</span>}>
-      <div className="space-y-3 text-[13.5px]">
-        <button className={cx("flex w-full items-center gap-3 rounded-lg border px-3 py-2.5 text-left", p.output.kind === "local" ? "border-accent" : "border-line")} onClick={() => { p.setOutput({ kind: "local" }); onClose(); }}>
-          <Volume2 size={16} className="text-muted" /><span className="flex-1 font-medium">{tr("This device")}</span>
-        </button>
-        <div className="flex items-center justify-between pt-1">
-          <span className="text-[12.5px] font-medium text-muted">{tr("TVs and speakers of the home")}</span>
-          <Button size="sm" variant="ghost" icon={<RefreshCcw size={14} />} loading={rec.isFetching} onClick={rec.rescan}>{tr("Search again")}</Button>
-        </div>
-        {rec.isLoading ? <Spinner label={tr("Searching for TVs and speakers…")} /> : !list.length ? (
-          <p className="text-[12.5px] text-muted">{tr("No TV or speaker found. Chromecast devices and DLNA TVs must be switched on and on the same network as the NAS.")}</p>
-        ) : list.map((r) => (
-          <button key={r.id} className={cx("flex w-full items-center gap-3 rounded-lg border px-3 py-2.5 text-left", p.output.kind === "cast" && p.output.receiver === r.id ? "border-accent" : "border-line")}
-            onClick={() => { p.setOutput({ kind: "cast", receiver: r.id, name: r.name }); onClose(); }}>
-            <ReceiverIcon r={r} /><span className="min-w-0 flex-1 truncate font-medium">{r.name}</span>
-            <Badge tone="accent">{r.kind === "chromecast" ? "Chromecast" : "DLNA"}</Badge>
-          </button>
-        ))}
-        {speakers && (
-          <div className="space-y-2 border-t border-line pt-3">
-            <div className="flex items-center gap-2 font-medium"><Speaker size={15} className="text-muted" />{tr("Multi-room speakers (OwnTone)")}</div>
-            <p className="text-[12.5px] text-muted">{tr("Sends the queue to the music server of the speakers (AirPlay and Chromecast, several rooms in sync). Choose the speakers and the volume in Media → Music & speakers.")}</p>
-            <div className="flex flex-wrap gap-2">
-              <Button size="sm" variant="primary" icon={<Speaker size={14} />} disabled={!current(p.queue)} loading={send.isPending} onClick={() => send.mutate()}>{tr("Send to the speakers")}</Button>
-              <span onClick={onClose}><AppLink to="/media" className="inline-flex items-center rounded-lg px-3 py-1.5 text-[12.5px] text-accent hover:underline">{tr("Choose the speakers")}</AppLink></span>
-            </div>
-          </div>
-        )}
-        <p className="text-[12px] text-muted">{tr("The TV or the speaker plays the original file: it must know its format.")}</p>
-      </div>
-    </Modal>
-  );
-}
-
-function QueueModal({ p, onClose }: { p: Player; onClose: () => void }) {
-  const items = p.queue.order.map((i, pos) => ({ t: p.queue.tracks[i], pos }));
-  return (
-    <Modal open onClose={onClose} title={<span className="flex items-center gap-2"><ListMusic size={16} />{tr("Queue")}</span>}>
-      {!items.length ? <p className="text-[13px] text-muted">{tr("Nothing is playing.")}</p> : (
-        <div className="space-y-0.5">
-          {items.map(({ t, pos }) => (
-            <button key={pos} className={cx("flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left hover:bg-panel-2", pos === p.queue.pos && "bg-accent/10")} onClick={() => p.jump(pos)}>
-              <Cover id={t.id} className="h-9 w-9" />
-              <div className="min-w-0 flex-1"><div className={cx("truncate text-[13px]", pos === p.queue.pos && "font-semibold text-accent")}>{t.title}</div><div className="truncate text-[11.5px] text-muted">{t.artist}</div></div>
-              <span className="mono text-[11.5px] text-muted">{clock(t.duration)}</span>
-            </button>
-          ))}
-        </div>
-      )}
-    </Modal>
-  );
-}
-
-/** Room left under the player for the phone's tab bar (fixed at the bottom
- *  of the screen; none on a computer or in a desktop window). */
-function useTabbarOffset(): number {
-  const [off, setOff] = useState(0);
-  useEffect(() => {
-    const measure = () => {
-      const bar = document.querySelector<HTMLElement>(".shell-tabbar");
-      const r = bar?.getBoundingClientRect();
-      setOff(r && r.height > 0 && getComputedStyle(bar!).display !== "none" ? Math.max(0, window.innerHeight - r.top) : 0);
-    };
-    measure();
-    window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
-  }, []);
-  return off;
-}
-
-function PlayerBar({ p, speakers }: { p: Player; speakers: boolean }) {
-  const cur = current(p.queue);
-  const bottom = useTabbarOffset();
-  const [seek, setSeek] = useState<number | null>(null);
-  const [out, setOut] = useState(false);
-  const [queue, setQueue] = useState(false);
-  if (!cur) return null;
-  const dur = p.duration || cur.duration;
-  const pos = seek ?? p.at;
-  const nextRepeat: Record<RepeatMode, RepeatMode> = { off: "all", all: "one", one: "off" };
-  const repeatLabel = { off: tr("Repeat: off"), all: tr("Repeat: all"), one: tr("Repeat: this song") }[p.repeat];
-  return (
-    <div className="sticky z-20 mt-4 rounded-xl border border-line bg-panel/95 px-3 py-2.5 shadow-lg backdrop-blur" style={{ bottom: bottom + 8 }}>
-      <ErrorBox error={p.error} />
-      <div className="flex items-center gap-3">
-        <Cover id={cur.id} className="h-12 w-12" />
-        <div className="min-w-0 flex-1 sm:w-56 sm:flex-none">
-          <div className="truncate text-[13.5px] font-semibold">{cur.title}</div>
-          <div className="truncate text-[12px] text-muted">{[cur.artist, cur.album].filter(Boolean).join(" · ")}</div>
-          {p.output.kind === "cast" && <div className="truncate text-[11.5px] text-accent"><CastIcon size={11} className="mr-1 inline" />{p.output.name}</div>}
-        </div>
-        <div className="flex items-center gap-0.5">
-          <IconButton title={tr("Shuffle")} className={cx("hidden sm:inline-flex", p.shuffle && "text-accent")} onClick={() => p.setShuffle(!p.shuffle)}><Shuffle size={16} /></IconButton>
-          <IconButton title={tr("Previous")} onClick={p.prev}><SkipBack size={18} /></IconButton>
-          <button className="flex h-10 w-10 items-center justify-center rounded-full bg-accent text-white" title={p.playing ? tr("Pause") : tr("Play")} aria-label={p.playing ? tr("Pause") : tr("Play")} onClick={p.toggle}>
-            {p.playing ? <Pause size={18} /> : <Play size={18} className="ml-0.5" />}
-          </button>
-          <IconButton title={tr("Next")} onClick={p.next}><SkipForward size={18} /></IconButton>
-          <IconButton title={repeatLabel} className={cx("hidden sm:inline-flex", p.repeat !== "off" && "text-accent")} onClick={() => p.setRepeat(nextRepeat[p.repeat])}>{p.repeat === "one" ? <Repeat1 size={16} /> : <Repeat size={16} />}</IconButton>
-        </div>
-        <div className="hidden flex-1 items-center gap-2 text-[11.5px] text-muted md:flex">
-          <span className="mono w-11 text-right">{clock(pos)}</span>
-          <input type="range" className="flex-1" min={0} max={Math.max(1, Math.ceil(dur))} value={Math.min(pos, dur || pos)} aria-label={tr("Position")}
-            onChange={(e) => setSeek(+e.target.value)} onMouseUp={() => { if (seek !== null) p.seek(seek); setSeek(null); }} onTouchEnd={() => { if (seek !== null) p.seek(seek); setSeek(null); }} onKeyUp={() => { if (seek !== null) p.seek(seek); setSeek(null); }} />
-          <span className="mono w-11">{clock(dur)}</span>
-        </div>
-        <div className="hidden items-center gap-1 lg:flex">
-          <Volume2 size={15} className="text-muted" />
-          <input type="range" className="w-24" min={0} max={100} value={p.volume} aria-label={tr("Volume")} onChange={(e) => p.setVolume(+e.target.value)}
-            onMouseUp={(e) => p.setVolume(+e.currentTarget.value, true)} onTouchEnd={(e) => p.setVolume(+e.currentTarget.value, true)} onKeyUp={(e) => p.setVolume(+e.currentTarget.value, true)} />
-        </div>
-        <IconButton title={tr("Queue")} onClick={() => setQueue(true)}><ListMusic size={17} /></IconButton>
-        <IconButton title={tr("Play on a TV or a speaker")} className={cx(p.output.kind === "cast" && "text-accent")} onClick={() => setOut(true)}><CastIcon size={17} /></IconButton>
-      </div>
-      <div className="mt-1.5 flex items-center gap-2 text-[11px] text-muted md:hidden">
-        <span className="mono">{clock(pos)}</span>
-        <input type="range" className="flex-1" min={0} max={Math.max(1, Math.ceil(dur))} value={Math.min(pos, dur || pos)} aria-label={tr("Position")}
-          onChange={(e) => setSeek(+e.target.value)} onTouchEnd={() => { if (seek !== null) p.seek(seek); setSeek(null); }} onMouseUp={() => { if (seek !== null) p.seek(seek); setSeek(null); }} />
-        <span className="mono">{clock(dur)}</span>
-      </div>
-      {out && <OutputMenu p={p} speakers={speakers} onClose={() => setOut(false)} />}
-      {queue && <QueueModal p={p} onClose={() => setQueue(false)} />}
-    </div>
-  );
 }
 
 /* ---------- Songs ---------- */
@@ -690,14 +380,21 @@ function SettingsModal({ onClose }: { onClose: () => void }) {
 
 /* ---------- The page ---------- */
 
+/** The page uses the player of the session (components/music/MusicPlayer.tsx),
+ *  so the music goes on when it is left; on its own (no session player
+ *  above it) it brings one. */
 export default function MusicPage({ me }: { me: Me }) {
+  return useMusicPlayer() ? <MusicApp me={me} /> : <MusicPlayerProvider><MusicApp me={me} /></MusicPlayerProvider>;
+}
+
+function MusicApp({ me }: { me: Me }) {
   const admin = me.role === "admin";
   const lib = useQuery({ queryKey: ["music-library"], queryFn: () => api.get<Library>("/api/music"), refetchInterval: (qq) => (qq.state.data?.scanning ? 10000 : false) });
   const [view, setView] = useState<View>({ kind: "albums" });
   const [stack, setStack] = useState<View[]>([]);
   const [search, setSearch] = useState("");
   const [settings, setSettings] = useState(false);
-  const [player, audioEl] = usePlayer();
+  const player = useMusicPlayer()!;
   const open = (v: View) => { setStack([...stack, view]); setView(v); };
   const back = () => { setView(stack[stack.length - 1] ?? { kind: "albums" }); setStack(stack.slice(0, -1)); };
   const tab: Tab = (["albums", "artists", "songs", "playlists", "favorites"] as Tab[]).includes(view.kind as Tab) ? (view.kind as Tab) : (stack.find((v) => ["albums", "artists", "songs", "playlists", "favorites"].includes(v.kind))?.kind as Tab) ?? "albums";
@@ -752,7 +449,6 @@ export default function MusicPage({ me }: { me: Me }) {
       <div className="flex-1">{body}</div>
       {d && !d.tags && admin && d.count > 0 && <p className="mt-4 text-[12px] text-muted">{tr("Song names come from the file names: install the media tools in the settings to read the real titles and covers.")}</p>}
       <PlayerBar p={player} speakers={!!d?.speakers} />
-      {audioEl}
       {settings && <SettingsModal onClose={() => setSettings(false)} />}
     </div>
   );

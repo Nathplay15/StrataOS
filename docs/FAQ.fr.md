@@ -378,6 +378,14 @@ Non. Le modèle tourne sur le NAS lui-même, dans un processus isolé ; il dit s
 
 Musique lit le dossier partagé nommé **Musique** (ou les dossiers choisis par un administrateur dans ses réglages ⚙), et chaque compte ne voit que les chansons des dossiers qu'il peut ouvrir dans Fichiers : vérifiez que le dossier existe et que le compte y a accès. Les nouvelles chansons apparaissent en quelques heures, ou tout de suite avec **Analyser la bibliothèque maintenant**. Sans les outils multimédia, les titres viennent des noms de fichiers et de dossiers (« Artiste/Album/01 - Titre.mp3 ») : installez-les depuis ces mêmes réglages pour lire les vrais titres et pochettes.
 
+### Puis-je imprimer mon arbre sur plusieurs générations ?
+
+Oui. Dans **Arbre généalogique**, ouvrez l'arbre puis l'onglet **Générations** : choisissez combien de générations au-dessus et en dessous, puis **Imprimer**. Choisissez A4 ou A3, paysage ou portrait ; « Enregistrer au format PDF » dans la fenêtre d'impression crée un fichier. Gardez **Pour partager (conseillé)** coché pour un arbre donné à d'autres : les personnes peut-être encore en vie n'y montrent que leur nom de famille.
+
+### La musique s'arrête-t-elle quand j'ouvre une autre page ?
+
+Non. Dès qu'une chanson joue, un petit lecteur reste en bas de chaque page (en mode bureau, dans la barre des tâches) jusqu'à ce que vous appuyiez sur **×**. Sur un téléphone, l'écran de verrouillage le pilote aussi ; une vidéo qui démarre avec du son le met en pause.
+
 ## Sécurité
 
 ### Comment protéger le NAS ?
