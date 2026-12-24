@@ -5,7 +5,9 @@ import { api, q } from "../lib/api";
 import { useAction } from "../lib/hooks";
 import { bytes, dateTime } from "../lib/format";
 import { fileKind } from "../lib/filetypes";
-import { Button, ErrorBox, Input, Modal, Select, Spinner, useUI } from "./ui";
+import { Button, ErrorBox, Input, Modal, Select, Spinner, Tabs, useUI } from "./ui";
+import { VersionsView } from "./VersionsModal";
+import { SnapshotsView } from "./files/Snapshots";
 import { tr } from "../lib/i18n";
 
 export type FileProps = {
@@ -55,6 +57,7 @@ export function PropertiesModal({ path, writable, onClose }: { path: string; wri
   const { toast } = useUI();
   const qc = useQueryClient();
   const [hashed, setHashed] = useState(false);
+  const [tab, setTab] = useState<"general" | "permissions" | "versions">("general");
   const [octal, setOctal] = useState<string | null>(null);
   const { data, isLoading, error } = useQuery({
     queryKey: ["file-props", path, hashed],
@@ -76,14 +79,16 @@ export function PropertiesModal({ path, writable, onClose }: { path: string; wri
   });
   const p = data;
   return (
-    <Modal open onClose={onClose} title={<span className="flex items-center gap-2"><Info size={17} />{tr("Properties")}</span>} footer={<Button onClick={onClose}>{tr("Close")}</Button>}>
+    <Modal open onClose={onClose} wide={tab === "versions"} title={<span className="flex items-center gap-2"><Info size={17} />{tr("Properties")}</span>} footer={<Button onClick={onClose}>{tr("Close")}</Button>}>
       <ErrorBox error={error} />
       {isLoading || !p ? <Spinner /> : (
         <>
           <div className="mb-2 flex items-center gap-2.5 text-[15px] font-medium break-all">
             <Info size={18} className="text-accent" />{p.name}
           </div>
-          <div className="divide-y divide-panel-2">
+          <Tabs tabs={[{ id: "general", label: tr("General") }, { id: "permissions", label: tr("Permissions") }, { id: "versions", label: tr("Versions") }]} value={tab} onChange={setTab} />
+          {tab === "versions" && (p.dir ? <SnapshotsView path={p.path} name={p.name} /> : <VersionsView path={p.path} />)}
+          {tab === "general" && <div className="divide-y divide-panel-2">
             <Row label={tr("Type")}>{kindLabel(p.name, p.dir)}{p.link ? ` (${tr("Symlink")})` : ""}</Row>
             <Row label={tr("Size")}>
               {p.dir
@@ -92,6 +97,23 @@ export function PropertiesModal({ path, writable, onClose }: { path: string; wri
             </Row>
             <Row label={tr("Location")}>{p.path.slice(0, p.path.length - p.name.length - 1) || "/"}</Row>
             <Row label={tr("Modified")}>{dateTime(p.modTime)}</Row>
+            <Row label={tr("Owner")}>{p.owner}</Row>
+            <Row label={tr("Group")}>{p.group}</Row>
+            {p.link && <Row label={tr("Symlink target")}>{p.linkTarget || "?"}</Row>}
+            {!p.dir && !p.link && (
+              <Row label={tr("SHA-256 checksum")}>
+                {p.hash ? (
+                  <span className="flex items-center gap-2">
+                    <span className="mono text-[11.5px] break-all">{p.hash}</span>
+                    <Button size="sm" variant="ghost" icon={<Copy size={14} />} title={tr("Copy")} onClick={() => { navigator.clipboard.writeText(p.hash!); toast(tr("Copied")); }} />
+                  </span>
+                ) : p.hashError ? <span className="text-muted">{p.hashError}</span> : (
+                  <Button size="sm" variant="ghost" disabled={hashed} loading={hashed && !p.hash} onClick={() => setHashed(true)}>{tr("Compute")}</Button>
+                )}
+              </Row>
+            )}
+          </div>}
+          {tab === "permissions" && <div className="divide-y divide-panel-2">
             <Row label={tr("Owner")}>{p.owner}</Row>
             <Row label={tr("Group")}>{p.group}</Row>
             <Row label={tr("Permissions")}>
@@ -111,20 +133,7 @@ export function PropertiesModal({ path, writable, onClose }: { path: string; wri
                 loading={aclq.isLoading} error={aclq.error ?? aclSave.error}
                 onSave={(es) => aclSave.mutate(es)} saving={aclSave.isPending} />
             )}
-            {p.link && <Row label={tr("Symlink target")}>{p.linkTarget || "?"}</Row>}
-            {!p.dir && !p.link && (
-              <Row label={tr("SHA-256 checksum")}>
-                {p.hash ? (
-                  <span className="flex items-center gap-2">
-                    <span className="mono text-[11.5px] break-all">{p.hash}</span>
-                    <Button size="sm" variant="ghost" icon={<Copy size={14} />} title={tr("Copy")} onClick={() => { navigator.clipboard.writeText(p.hash!); toast(tr("Copied")); }} />
-                  </span>
-                ) : p.hashError ? <span className="text-muted">{p.hashError}</span> : (
-                  <Button size="sm" variant="ghost" disabled={hashed} loading={hashed && !p.hash} onClick={() => setHashed(true)}>{tr("Compute")}</Button>
-                )}
-              </Row>
-            )}
-          </div>
+          </div>}
         </>
       )}
     </Modal>
