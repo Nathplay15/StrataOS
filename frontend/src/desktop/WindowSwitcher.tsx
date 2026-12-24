@@ -68,11 +68,11 @@ export function WindowSwitcher() {
   const chosen = appById(sel.list[sel.i]);
   return (
     <div className="pointer-events-none fixed inset-0 z-[10001] flex items-center justify-center">
-      <div role="dialog" aria-label={tr("Switch windows")} className="card flex max-w-[90vw] flex-wrap justify-center gap-2 p-3 text-fg">
+      <div role="dialog" aria-label={tr("Switch windows")} className="flex max-w-[90vw] flex-wrap justify-center gap-2 rounded-[var(--radius-card)] border border-dk-line bg-panel p-3 text-fg shadow-[var(--shadow-raised)]">
         {sel.list.map((id, i) => {
           const a = appById(id);
           return a ? (
-            <div key={id} className={cx("flex w-28 flex-col items-center gap-2 rounded-xl px-2 py-3 text-center", i === sel.i ? "bg-accent-soft ring-2 ring-accent" : "opacity-70")}>
+            <div key={id} className={cx("flex w-28 flex-col items-center gap-2 rounded-[var(--radius-ctl)] px-2 py-3 text-center", i === sel.i ? "bg-accent-soft font-semibold text-accent ring-2 ring-accent" : "text-muted")}>
               <AppIcon app={a} size={44} />
               <span className="line-clamp-2 text-[12px] leading-tight">{a.title}</span>
             </div>
