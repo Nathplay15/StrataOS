@@ -65,10 +65,10 @@ Done in 0.15.0 (ticked).
 - [x] **Duplicates and near-duplicates.** Duplicate or similar photos (same scene, bursts) are detected and cleaned up in a review screen.
 - [x] **Light photo editor.** Rotate, crop and fix the light of a picture in the gallery, without leaving the NAS.
 - [x] **Built-in text editor.** Markdown and plain text files are edited right in the file browser, with a preview.
-- [ ] **Transcriptions and subtitles.** Voice notes and videos passing through a local speech-to-text model become searchable text and subtitle tracks. *(0.15.2: transcription works only with whisper.cpp and its model installed by hand; nothing installs them yet, and the text is not searchable yet.)*
+- [x] **Transcriptions and subtitles.** Voice notes and videos passing through a local speech-to-text model become searchable text and subtitle tracks. *(Installed by StrataOS and searchable since 0.16; finished in 0.21.0: four models, subtitles and transcripts written in the background, transcripts in the players.)*
 - [x] **Advanced share links.** A password, an expiry date and a download limit can be set on every share link.
 - [x] **Migration assistant.** Import data from another NAS (SMB, NFS or rsync) with a guided assistant.
-- [ ] **Import from a cloud.** Google Photos and Dropbox in the migration assistant (not delivered in 0.15).
+- [x] **Import from a cloud.** Google Photos and Dropbox in the migration assistant (not delivered in 0.15; delivered in 0.16, and 0.21.0 keeps Google Photos albums, favorites and places and signs in to Dropbox without a computer).
 
 ### Accounts, phones and calendars
 
@@ -79,9 +79,9 @@ Done in 0.15.0 (ticked).
 
 - [x] **Cinema app.** The films and series of the NAS get a real media center: the library fetches posters, synopses, actors and ratings by itself, and everything is watched directly in the desktop interface, the PWA and the mobile app, with the playback position following the viewer from one screen to the next.
 - [x] **Subtitles fetched.** The subtitles of a film or an episode are found automatically on OpenSubtitles.
-- [ ] **Subtitles generated.** A missing track is generated from the audio by a local speech-to-text model installed with StrataOS (today: only with whisper.cpp installed by hand).
+- [x] **Subtitles generated.** A missing track is generated from the audio by a local speech-to-text model installed with StrataOS (0.16; in 0.21.0 for every film of the library without subtitles, in the background).
 - [x] **HDMI out.** Plugged to a TV, the NAS shows its cinema menu (films and series) full-screen, driven with a keyboard, a gamepad, the arrows of a TV remote or the remote of the web app.
-- [ ] **HDMI out, the rest.** Photos and every other media of the NAS on the TV menu; Bluetooth remotes and gamepads paired from the NAS.
+- [x] **HDMI out, the rest.** Photos and every other media of the NAS on the TV menu; Bluetooth remotes and gamepads paired from the NAS (0.16; 0.21.0 adds every shared folder on the TV and pairing from the TV itself).
 - [x] **Cinema interface polish.** A dark "10-foot" look with large cards and zoom/blur hover effects; a permanent "continue watching" row resuming exactly where playback stopped; smart auto-collections (a franchise, "recently watched", "added this week"); the trailer plays on poster hover; subtitle size, color and outline are adjustable; a night mode limits brightness and volume late in the evening; family profiles with kid-only shelves and filtered content; the PWA becomes the remote of the HDMI menu; shared "watch together" lists; a screensaver with a slow wall of posters, clock and weather; instant search as you type; gamepad shortcuts (A = ok, B = back, L/R = shelves).
 
 ### Notifications and mobile
@@ -89,7 +89,7 @@ Done in 0.15.0 (ticked).
 - [x] **Web push notifications.** The PWA receives notifications on the lock screen (camera events, disk alerts, finished backups, assistant reports) through web push in the existing service worker; no app store involved.
 - [x] **Automatic photo upload in the PWA.** New photos of the phone are sent to a chosen shared folder, with a pause and a rule per folder.
 - [x] **Shortcuts.** Long-press shortcuts to Files, Photos and the Assistant.
-- [ ] **App icon badge.** Free space, RAID state and last backup on the app icon badge.
+- [x] **App icon badge.** Free space, RAID state and last backup on the app icon badge (web app in 0.16; desktop and Android apps in 0.21.0).
 
 ### Video surveillance
 
@@ -104,7 +104,7 @@ Done in 0.15.0 (ticked).
 - [x] **Questions about your documents.** The assistant answers about the indexed documents and cites the files it read, with clickable references.
 - [x] **Scheduled actions in plain language.** "Stop the test VM every evening at 11 pm" creates a routine, confirmed in the interface like any modifying action.
 - [x] **Sign in with a ChatGPT account** *(experimental: it uses the client of OpenAI's Codex command-line tool)*: the NAS runs the sign-in flow and refreshes the token itself.
-- [ ] **Sign in with other AI accounts.** Mistral, DeepSeek, Kimi, Claude, where the provider offers a sign-in for third-party apps (the Mistral sign-in of 0.15.0 was removed in 0.15.2: its endpoints could not be confirmed).
+- [x] **Sign in with other AI accounts.** Mistral, DeepSeek, Kimi, Claude, where the provider offers a sign-in for third-party apps (the Mistral sign-in of 0.15.0 was removed in 0.15.2: its endpoints could not be confirmed). *Closed in 0.21.0 without a sign-in: none of these providers documents one that an app installed on your own NAS can use to call its models with your account (Claude's sign-in gives an identity only, and its billing link needs a central server). API keys were made easier instead: steps and key page per provider, pasted keys cleaned, and a plain message when a key is refused.*
 
 ### Sign-in and security
 
@@ -223,7 +223,7 @@ Done in 0.17.0 (ticked); the items left unticked come in a later 0.17.x.
 
 ### Video surveillance
 
-- [ ] **Real local detection.** People and vehicles detected on the NAS with a local model installed from the interface, then alerts such as "someone at the door". Faces only after that, 100 % local.
+- [x] **Real local detection.** People and vehicles detected on the NAS with a local model installed from the interface, then alerts such as "someone at the door". Faces only after that, 100 % local. *(People and vehicles in 0.20; alert rules and opt-in face recognition in 0.21.0.)*
 
 ## 0.17.1
 
@@ -255,15 +255,15 @@ From the comparison with Umbrel, TrueNAS, TerraMaster TOS, Synology DSM and Zima
 ### What the other NAS OSes have and StrataOS does not (yet)
 
 - [x] **Cloud folders mounted as local folders** (rclone): S3, WebDAV, any remote — `/srv/strata/<name>`, shareable (0.18, PR #102).
-- [ ] **Backup agent for client computers** (Windows/macOS/Linux push to the NAS, scheduled, file-level restore), like Synology Active Backup for Business / TOS Centralized Backup.
+- [x] **Backup agent for client computers** (Windows/macOS/Linux push to the NAS, scheduled, file-level restore), like Synology Active Backup for Business / TOS Centralized Backup (0.21.0: backup plans set on the NAS, whole-computer restore, at a date or onto a new computer; no Volume Shadow Copy and no disk image yet).
 - [x] **Integrated download manager** (HTTP/FTP/BitTorrent/magnet/.torrent, optional yt-dlp for video pages; queue with pause/resume/remove, global + night speed limits, watched RSS/Atom feeds with a title filter, scheduled pause/resume/limit actions), like Download Station. aria2 runs on the NAS as a component, its RPC API on the loopback interface only with a 0600 secret (0.18, PR #121); since 0.18.7 under its own account, in a staging folder, files delivered into the chosen shared folder once complete.
-- [ ] **SaaS backup** (Microsoft 365, Google Workspace), like Active Backup for M365.
-- [ ] **Bare-metal restore of the NAS itself** (system image to a vault, restored from a USB stick).
-- [ ] **File locking and advanced collaboration** on shares (Synology Drive file locking, shared labels).
-- [ ] **Cloud tiering**: a dataset folder automatically offloaded to S3 (DSM 7.3 data tiering).
-- [ ] **Mail server** as a first-class component (not only an app-store container).
+- [x] **SaaS backup** (Microsoft 365, Google Workspace), like Active Backup for M365 (0.21.0: mail, contacts, calendars and OneDrive / Google Drive; not Teams, SharePoint, OneNote, Google Photos or shared drives).
+- [x] **Bare-metal restore of the NAS itself** (system image to a vault, restored from a USB stick) (0.20 rescue stick; 0.21.0: the stick carries the encrypted system backup, and a system backup comes back from an off-site copy).
+- [x] **File locking and advanced collaboration** on shares (Synology Drive file locking, shared labels) (0.21.0; Samba itself does not enforce the locks).
+- [x] **Cloud tiering**: a dataset folder automatically offloaded to S3 (DSM 7.3 data tiering) (0.21.0, with its own service strata-tierd).
+- [x] **Mail server** as a first-class component (not only an app-store container) (0.21.0: Postfix, Dovecot and rspamd from Debian; extras planned for 0.22).
 - [x] **Windows ACL editor** in the file manager (getfacl/setfacl, per user/group, validated) (0.18, PR #103).
-- [ ] **Spotlight search from macOS** (SMB spotlight), and universal search of file contents everywhere.
+- [x] **Spotlight search from macOS** (SMB spotlight), and universal search of file contents everywhere (0.21.0: Spotlight from StrataOS's own index, the apps in the global search, inside files in the desktop app).
 - [x] **GPU usage per card and per app** (utilization + VRAM of every render node, and the apps using the NVIDIA card with their video memory, live on the Hardware page), like Umbrel's Live Usage (0.18.1, PR #123). Attaching `/dev/dri` to *any* app (not only Jellyfin/Plex) remains for later.
 
 ### Still promised
@@ -271,8 +271,8 @@ From the comparison with Umbrel, TrueNAS, TerraMaster TOS, Synology DSM and Zima
 - [x] **WiFi access point** (hostapd) on an isolated guest network, optional captive portal (PR #113).
 - [x] **WiFi, more.** Several saved networks with priorities, and WPA3 (PR #113).
 - [x] **Assistant limits per account** (tokens per account and per month, enforced on every chat turn with a 429 when reached; usage shown in the Memory panel of the assistant page; per-account overrides in Settings) and **memory** (visible, editable and erasable by its owner, injected in the system prompt, saved by the model through the `memory_remember` tool after the user's confirmation, also exposed to AI clients over MCP).
-- [ ] **Real local detection** in video surveillance (people and vehicles, model installed from the interface), then faces, 100 % local.
-- [ ] **Desktop app on Tauri 3** once stable: newer GTK bindings, and the patched vendored glib removed.
+- [x] **Real local detection** in video surveillance (people and vehicles, model installed from the interface), then faces, 100 % local (0.20 and 0.21.0).
+- [ ] **Desktop app on Tauri 3** once stable: newer GTK bindings, and the patched vendored glib removed. *(Checked for 0.21: Tauri 3 is still alpha, 3.0.0-alpha.7; the app stays on Tauri 2.)*
 - [ ] **The web app at the level of the Android app** on iPhone and iPad (no native iOS app: it needs a paid Apple developer account). Install banner, iOS home-screen hint and app shortcuts done in 0.18.1 (PR #126); the rest of the parity later.
 - [x] **Fleet orchestration**: routines and backups started on several NAS at once (new "actions" permission on each NAS), one aggregated report for the whole fleet (0.18.1, PR #124).
 - [x] **Migration from Synology DSM and TrueNAS**: guided wizards importing the users and shared folders (with their rights) from a CSV export, with preview, dry run and a job per import (0.18.1, PR #125).
@@ -316,7 +316,35 @@ Done in 0.20.1 (ticked; 0.20.0 was tagged but not published); what was left out 
 - [x] **Jellyfin and Plex integrated**: libraries, accounts, hardware transcoding and backups set up at install; native install option from their official signed Debian repositories.
 - [x] **StrataOS apps** (made in-house, on by default, each can be turned off by an administrator): Agenda and contacts, Notes, Lists, Password vault, Family albums, My papers, Warranties, Recipes, Journal, Budget, TV dashboard, Flathub store on the TV, Emergency vault, Family health record, Home and car upkeep, Family chat, Meal planning, Loans, Family tree, Homework and school, Network parental control, Family music, Shared expenses, Parcel tracking, Plants and garden, Pets, Home library, Babysitter and guests, News reader, Subscriptions.
 
+## 0.21 — mail, cloud tiering, file locking, and the rest of the promises
+
+Done in 0.21.0 (ticked); the older items it delivers are ticked where they were promised.
+
+- [x] **Mail server**: addresses on your domain, DNS records listed and checked, relay for home connections that block port 25, spam filter, DKIM, shared addresses, quotas, Roundcube.
+- [x] **Files**: file locking everywhere the NAS writes, who has a file open over SMB, shared labels; Spotlight from a Mac and the apps in the global search.
+- [x] **Cloud tiering** to S3-compatible storage, encrypted on the NAS, with placeholders recalled on open.
+- [x] **Backups**: Microsoft 365 and Google accounts; backup plans for the computers with whole-computer restore; the rescue stick carrying the system backup and bare-metal restore from an off-site copy; Jellyfin and Plex restored from the interface; Syncthing as a native package.
+- [x] **Speech, cameras and imports**: four speech models, subtitles and transcripts in the background; camera alert rules and opt-in local face recognition; Google Photos albums and places kept, Dropbox without a computer.
+- [x] **TV**: the TV and its remotes found by themselves, one key map for every remote, Folders on the TV, pairing from the TV.
+- [x] **StrataOS apps**: voice messages, search and Android notifications in Chat; a many-generation Family tree chart with printing; music that keeps playing across pages; the app icon badge on Android and the desktop app.
+- [x] **Ceph across sites** (advanced): stretch mode, three sites with erasure coding, mirroring between clusters.
+- [x] **Desktop app 0.17.0** and **Android app 0.15.2**.
+
+Not verified for 0.21.0, to do before relying on it:
+
+- [ ] **Ceph with several NAS.** The three-VM test (`SITES=1 vm/ceph-test.sh`) could not run (the test network between the VMs did not work on the test machine), and no real multi-site setup was tried: only the single-NAS checks passed.
+- [ ] **Booting a rescue stick that carries the system backup.** The installer path (stick booted, passphrase asked, restore) was not run in a VM (it needs the Debian netinst image) nor on a real machine; the checks on the running NAS pass.
+- [ ] **Real outside services**: Microsoft 365 and Google accounts, Amazon S3, Backblaze B2 and Wasabi for cloud tiering, Dropbox and a real Google Takeout, a Mac's Finder, real mail delivery — built from their documentation and tested against local fakes. See [docs/HARDWARE-CHECKS.md](docs/HARDWARE-CHECKS.md).
+
+## 0.22 — planned
+
+- [ ] **Mail, the rest**: spam learned from what is moved to Junk, out-of-office replies, the Let's Encrypt certificate for mail, the firewall ports opened from the mail page, moving the mail to another volume.
+- [ ] **Installer in the 8 languages** of the interface.
+- [ ] **File locking, more**: lock and unlock from the desktop app, labels in the global search, WebDAV locks kept across restarts.
+- [ ] **A new interface layout**, inspired by the layout of UGREEN's UGOS, with StrataOS's own names and icons.
+
 ## Later
 
-- [ ] **Ceph across sites.** Erasure coding and replication between buildings.
-- [ ] **Left out of 0.20.** Automatic detection of the TV screen and remote; a rescue stick that carries the system backup itself; Syncthing as a native package (no signing-key fingerprint published to check); restoring a media-server backup from the interface; voice messages, message search and Android notifications in Chat; a many-generation chart of the Family tree; a music player that keeps playing across pages.
+- [x] **Ceph across sites.** Erasure coding and replication between buildings (0.21.0; not yet tried with several NAS, see 0.21).
+- [x] **Left out of 0.20** (all in 0.21.0). Automatic detection of the TV screen and remote; a rescue stick that carries the system backup itself; Syncthing as a native package (no signing-key fingerprint published to check); restoring a media-server backup from the interface; voice messages, message search and Android notifications in Chat; a many-generation chart of the Family tree; a music player that keeps playing across pages.
+- [ ] **Left out of 0.21.** Volume Shadow Copy for Windows computer backups (needs a privileged helper) and disk-image restore of a computer; locks enforced inside Samba; Teams, SharePoint, OneNote, Google Photos and shared drives in the Microsoft 365 and Google backups; Ceph object storage (RGW) across sites; learning an unknown infrared remote; a StrataOS Dropbox app so nobody has to register their own.

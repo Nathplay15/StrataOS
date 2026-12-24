@@ -293,3 +293,90 @@ on the phone; media plays with sound. Remotes whose protocol the kernel
 does not decode do not work yet (no "learn my remote").
 
 Result: [ ] OK  [ ] Problem: ______________________
+
+## Added in 0.21
+
+### 15. Spotlight from a real Mac
+
+1. On a Mac, connect to a shared folder of the NAS (Finder → Go → Connect
+   to Server, `smb://nas/Documents`).
+2. In the Finder window of that folder, search for a word that is only
+   inside a document (not in its name), with "Documents" (the share)
+   chosen as the place to search, not "This Mac".
+3. Sign in with a second account that cannot open part of the folder and
+   search again.
+
+Expected: the document is found by its name and by the word inside it;
+the second account does not see files it may not open.
+
+Result: [ ] OK  [ ] Problem: ______________________
+
+### 16. Phone: Chat and the app icon (Android app 0.15.2)
+
+1. With the push app of check 12 set up, have someone send you a Chat
+   message while the phone is locked; then mute that conversation and
+   send another.
+2. In Chat in the app, record a voice message (allow the microphone),
+   send it and play it on another device.
+3. Make something to look at on the NAS (for example a backup that
+   fails), then look at the app icon and long-press it.
+
+Expected: the first message arrives as a "Chat messages" notification and
+opens the conversation; the muted one stays silent; the voice message
+plays with sound; the icon shows a dot or a number, and the long-press
+shows the NAS status.
+
+Result: [ ] OK  [ ] Problem: ______________________
+
+### 17. Desktop app 0.17.0 on Windows and macOS
+
+1. Make a backup plan on the NAS (Backup → Computers) and check that a
+   Windows PC and a Mac follow it within minutes.
+2. Keep a file open in Outlook (or another program that locks its file)
+   during a backup; keep a OneDrive or iCloud file that is only in the
+   cloud in a backed-up folder.
+3. Lock a synced file in Files in the web interface as another account.
+4. Look at the tooltip of the tray icon.
+
+Expected: the plan applies; the open file is named and retried, the
+cloud-only file is left out and not downloaded; the locked file becomes
+read-only on the computer and writable after the unlock; the tooltip shows
+the free space, the RAID state and the last backup.
+
+Result: Windows [ ] OK [ ] Problem · macOS [ ] OK [ ] Problem: ______
+
+### 18. Outside services
+
+Needs accounts of your own. Do the ones you can.
+
+1. **Mail server** on a real domain: create the DNS records the page
+   lists, send a message to and from a Gmail or Outlook.com address, with
+   and without the relay.
+2. **Cloud tiering** with a real bucket (Amazon S3, Backblaze B2 or
+   Wasabi): move a folder, open a file over SMB, then **Bring back**.
+3. **Microsoft 365 and Google backup**: register the app as the wizard
+   says, back up one account, restore a file and a mailbox.
+4. **Google Photos import** from a real Takeout, and **Dropbox** sign-in
+   from the import assistant.
+
+Expected: mail arrives in both directions and is not marked as spam; the
+file opens with the right content; the backup copies mail, contacts,
+calendars and files; albums and places are kept; note any menu name of
+the wizards that no longer matches the provider's site.
+
+Result: Mail [ ] OK [ ] Problem · Tiering [ ] OK [ ] Problem · Microsoft/Google [ ] OK [ ] Problem · Import [ ] OK [ ] Problem: ______
+
+### 19. Rescue stick with the system backup, and Ceph across sites
+
+1. Make the rescue stick with **Put the system backup on the stick too**.
+   On a spare machine (or after removing the system disk), start from it,
+   choose "Restore a StrataOS system backup" and type the passphrase.
+2. If you have three NAS (or two plus a small tiebreaker): Ceph →
+   **Sites**, measure the links, set up the sites, then switch off one
+   site.
+
+Expected: the NAS comes back with its settings from the stick alone; with
+Ceph, the data stays readable while one site is off and the site comes
+back when switched on.
+
+Result: Rescue [ ] OK [ ] Problem · Ceph [ ] OK [ ] Problem / not tested: ______
