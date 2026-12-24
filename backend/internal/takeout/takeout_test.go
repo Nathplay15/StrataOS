@@ -5,6 +5,8 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -117,7 +119,7 @@ func TestImportTakeout(t *testing.T) {
 				t.Fatalf("the ../ entry must be refused: %+v", st)
 			}
 		}
-		rep, err := Organize(context.Background(), rt, staging, "Photos", Options{})
+		rep, err := Organize(context.Background(), rt, staging, "Photos", &State{}, Options{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -152,5 +154,140 @@ func TestImportTakeout(t *testing.T) {
 	rep = run()
 	if rep.Imported != 0 || rep.Duplicates != 5 {
 		t.Fatalf("second run: %+v", rep)
+	}
+}
+
+func TestParseSidecarExtras(t *testing.T) {
+	sc, ok := ParseSidecar([]byte(`{"title":"a.jpg","description":" Grand-mère\u0007 à Nice ","photoTakenTime":{"timestamp":"1561975200"},
+		"geoData":{"latitude":43.7,"longitude":7.26,"altitude":10},"people":[{"name":"Léa"},{"name":""}],"favorited":true}`))
+	if !ok || sc.Description != "Grand-mère à Nice" || !sc.HasPlace || sc.Lat != 43.7 || len(sc.People) != 1 || !sc.Favorite || sc.Trashed || !sc.hasCustom {
+		t.Fatalf("%+v %v", sc, ok)
+	}
+	sc, _ = ParseSidecar([]byte(`{"title":"b.jpg","photoTakenTime":{"timestamp":"1561975200"},"geoData":{"latitude":0,"longitude":0},"trashed":true}`))
+	if sc.HasPlace || sc.hasCustom || !sc.Trashed {
+		t.Fatalf("%+v", sc)
+	}
+	if _, _, ok := AlbumMeta([]byte(`{"title":"Photos from 2019"}`)); ok {
+		t.Error("year folder taken for an album")
+	}
+	for _, y := range []string{"Photos de 2020", "Fotos von 2018", "Foto's uit 2011", "2015 年的照片", "2014"} {
+		if _, _, ok := AlbumMeta([]byte(`{"title":"` + y + `"}`)); ok {
+			t.Errorf("%s taken for an album", y)
+		}
+	}
+	if ti, d, ok := AlbumMeta([]byte(`{"title":"Holidays 2019","description":"Brittany","access":"protected"}`)); !ok || ti != "Holidays 2019" || d != "Brittany" {
+		t.Errorf("album: %q %q %v", ti, d, ok)
+	}
+	if _, _, ok := AlbumMeta([]byte(`{"title":"IMG.jpg","photoTakenTime":{"timestamp":"1"}}`)); ok {
+		t.Error("photo sidecar taken for an album")
+	}
+}
+
+func TestXMPCoord(t *testing.T) {
+	for _, v := range []float64{43.7, -33.8688, 0.5, -0.0001, 179.99} {
+		s := xmpCoord(v, 'N', 'S')
+		got, ok := ParseXMPCoord(s)
+		if !ok || got-v > 1e-6 || v-got > 1e-6 {
+			t.Errorf("%v → %s → %v", v, s, got)
+		}
+	}
+	for s, want := range map[string]float64{"48,51,24N": 48.856666, "2.35": 2.35, "-2.35": -2.35, "122,25.2W": -122.42} {
+		if got, ok := ParseXMPCoord(s); !ok || got-want > 1e-5 || want-got > 1e-5 {
+			t.Errorf("%s: %v", s, got)
+		}
+	}
+	for _, bad := range []string{"", "N", "abc", "10,75N"} {
+		if _, ok := ParseXMPCoord(bad); ok {
+			t.Errorf("accepted %q", bad)
+		}
+	}
+	x := string(XMP(Sidecar{Description: "a <b> & c", People: []string{"Léa"}, Lat: 43.7, Lon: -7.5, HasPlace: true, Favorite: true, Taken: time.Unix(1561975200, 0)}, true))
+	for _, want := range []string{"a &lt;b&gt; &amp; c", "<rdf:li>Léa</rdf:li>", "<exif:GPSLatitude>43,42.000000N<", "<exif:GPSLongitude>7,30.000000W<", "<xmp:Rating>5<", "2019-07-01T10:00:00Z"} {
+		if !strings.Contains(x, want) {
+			t.Errorf("XMP lacks %q:\n%s", want, x)
+		}
+	}
+}
+
+// A Takeout in parts, the way 0.21 runs it: each part in its own folder,
+// a photo in part 1 with its sidecar in part 2, an album with its
+// metadata, a favourite, a photo in Google's bin, a photo already in the
+// destination under another name, a description and a place kept in an
+// XMP sidecar, the State saved and read back.
+func TestOrganizePartsAlbumsResume(t *testing.T) {
+	dir := t.TempDir()
+	share := filepath.Join(dir, "share")
+	os.MkdirAll(filepath.Join(share, "Photos", "Phone"), 0o755)
+	os.WriteFile(filepath.Join(share, "Photos", "Phone", "20190701_120000.jpg"), []byte("already here"), 0o644)
+	gp := "Takeout/Google Photos/"
+	parts := []map[string]string{{
+		gp + "Photos from 2019/IMG_1.jpg":      "photo one",
+		gp + "Photos from 2019/IMG_2.jpg":      "already here", // on the NAS as 20190701_120000.jpg
+		gp + "Photos from 2019/IMG_2.jpg.json": `{"title":"IMG_2.jpg","photoTakenTime":{"timestamp":"1561975200"}}`,
+		gp + "Holidays/IMG_1.jpg":              "photo one",
+		gp + "Holidays/metadata.json":          `{"title":"Holidays in Brittany","description":"Summer"}`,
+		gp + "Bin/IMG_9.jpg":                   "deleted",
+		gp + "Bin/IMG_9.jpg.json":              `{"title":"IMG_9.jpg","photoTakenTime":{"timestamp":"1561975200"},"trashed":true}`,
+	}, {
+		gp + "Photos from 2019/IMG_1.jpg.supplemental-metadata.json": `{"title":"IMG_1.jpg","description":"At the beach","photoTakenTime":{"timestamp":"1561975200"},"geoData":{"latitude":48.2,"longitude":-4.5},"favorited":true}`,
+		gp + "Holidays/IMG_1.jpg.json":                               `{"title":"IMG_1.jpg","photoTakenTime":{"timestamp":"1561975200"},"favorited":true}`,
+		gp + "Holidays/VID_3.mp4":                                    "video",
+		gp + "Holidays/VID_3.mp4.json":                               `{"title":"VID_3.mp4","photoTakenTime":{"timestamp":"1609459200"}}`,
+	}}
+	rt, err := os.OpenRoot(share)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rt.Close()
+	staging := "Photos/.strata-takeout"
+	rt.MkdirAll(staging, 0o700)
+	for i, files := range parts {
+		p := filepath.Join(dir, "part.zip")
+		writeZip(t, p, files)
+		f, _ := os.Open(p)
+		sub := filepath.Join(staging, "p"+string(rune('1'+i)))
+		rt.Mkdir(sub, 0o700)
+		if _, err := archive.Extract(context.Background(), f, "part.zip", rt, sub, nil, archive.Limits{MaxFiles: 100, MaxBytes: 1 << 20}, nil); err != nil {
+			t.Fatal(err)
+		}
+		f.Close()
+	}
+	st := LoadState(rt, staging)
+	st.Parts["a"] = true
+	saves := 0
+	rep, err := Organize(context.Background(), rt, staging, "Photos", st, Options{Parts: true, Save: func() {
+		saves++
+		if err := SaveState(rt, staging, st); err != nil {
+			t.Fatal(err)
+		}
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.Imported != 2 || rep.Duplicates != 2 || rep.Trashed != 1 || rep.Dated != 2 || rep.Described != 1 || saves == 0 {
+		t.Fatalf("report: %+v saves %d", rep, saves)
+	}
+	one := "Photos/2019/07/IMG_1.jpg"
+	if fi, err := rt.Stat(one); err != nil || fi.ModTime().Unix() != 1561975200 {
+		t.Fatalf("IMG_1 dated from the sidecar of the other part: %v %v", err, fi)
+	}
+	x, err := rt.ReadFile(one + ".xmp")
+	if err != nil || !strings.Contains(string(x), "At the beach") || !strings.Contains(string(x), "GPSLatitude>48,12") {
+		t.Fatalf("xmp: %v %s", err, x)
+	}
+	if _, err := rt.Stat("Photos/2019/07/IMG_2.jpg"); err == nil {
+		t.Fatal("photo already on the NAS imported again")
+	}
+	if _, err := rt.Stat("Photos/2019/07/IMG_9.jpg"); err == nil {
+		t.Fatal("photo of the bin imported")
+	}
+	back := LoadState(rt, staging)
+	al := back.Albums[gp+"Holidays"]
+	if len(back.Albums) != 1 || al == nil || al.Title != "Holidays in Brittany" || al.Description != "Summer" || len(al.Items) != 2 ||
+		!slices.Contains(al.Items, one) || !slices.Contains(al.Items, "Photos/2021/01/VID_3.mp4") {
+		t.Fatalf("albums: %+v", back.Albums)
+	}
+	if len(back.Favorites) != 1 || back.Favorites[0] != one || !back.Parts["a"] || back.Report.Imported != 2 {
+		t.Fatalf("state: %+v", back)
 	}
 }
