@@ -42,9 +42,16 @@ var CanRead = func() bool { return sys.Has("getfacl") }
 var (
 	Getfacl = func(path string) (string, error) { return sys.Run("getfacl", "-p", "--absolute-names", path) }
 	Setfacl = func(path string, args ...string) (string, error) {
-		return sys.Run("setfacl", append([]string{path}, args...)...)
+		return sys.Run("setfacl", setfaclArgs(path, args...)...)
 	}
 )
+
+// setfaclArgs puts the options first and the file last, after "--":
+// setfacl does not take options after the file name (it only printed its
+// usage, so the rights of a file could never be changed from Files).
+func setfaclArgs(path string, args ...string) []string {
+	return append(append(append([]string{}, args...), "--"), path)
+}
 
 var permsRe = regexp.MustCompile(`^[r-][w-][x-]$`)
 var nameRe = regexp.MustCompile(`^[a-z_][a-z0-9_.-]{0,30}$`)

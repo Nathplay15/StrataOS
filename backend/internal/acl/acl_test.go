@@ -2,9 +2,14 @@ package acl
 
 import (
 	"os"
+	"os/exec"
+	"os/user"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+
+	"strataos/internal/sys"
 )
 
 func TestParse(t *testing.T) {
@@ -211,6 +216,49 @@ func TestParseSkipsDefaultEntries(t *testing.T) {
 	for _, e := range es {
 		if e.Type == "default" {
 			t.Fatalf("default entry kept: %+v", e)
+		}
+	}
+}
+
+func TestSetfaclArgsFileLast(t *testing.T) {
+	got := setfaclArgs("/proc/1/fd/3", "-d", "-m", "u::rwx")
+	want := []string{"-d", "-m", "u::rwx", "--", "/proc/1/fd/3"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("setfaclArgs = %q, want %q", got, want)
+	}
+}
+
+// The real tool, when present: Set and SetDefault change the rights of a
+// folder (setfacl refuses options given after the file name).
+func TestSetWithRealSetfacl(t *testing.T) {
+	if _, err := exec.LookPath("setfacl"); err != nil {
+		t.Skip("no setfacl")
+	}
+	if _, err := exec.LookPath("getfacl"); err != nil {
+		t.Skip("no getfacl")
+	}
+	dir := t.TempDir()
+	if _, err := sys.Run("setfacl", "-m", "o::r-x", "--", dir); err != nil {
+		t.Skipf("no ACL support here: %v", err)
+	}
+	u, err := user.Current()
+	if err != nil {
+		t.Skip(err)
+	}
+	entries := []Entry{{Type: "user", Perms: "rwx"}, {Type: "user", Name: u.Username, Perms: "r-x"}, {Type: "group", Perms: "r-x"}, {Type: "mask", Perms: "r-x"}, {Type: "other", Perms: "---"}}
+	if err := Set(dir, entries); err != nil {
+		t.Fatalf("Set: %v", err)
+	}
+	if err := SetDefault(dir, entries); err != nil {
+		t.Fatalf("SetDefault: %v", err)
+	}
+	out, err := Getfacl(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"user:" + u.Username + ":r-x", "default:user:" + u.Username + ":r-x", "other::---"} {
+		if !strings.Contains(out, want+"\n") {
+			t.Errorf("getfacl lacks %q:\n%s", want, out)
 		}
 	}
 }
