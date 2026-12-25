@@ -318,7 +318,7 @@ Done in 0.20.1 (ticked; 0.20.0 was tagged but not published); what was left out 
 
 ## 0.21 — mail, cloud tiering, file locking, and the rest of the promises
 
-Done in 0.21.0 (ticked); the older items it delivers are ticked where they were promised.
+Done in 0.21.1 (ticked; 0.21.0 was tagged but not published); the older items it delivers are ticked where they were promised.
 
 - [x] **Mail server**: addresses on your domain, DNS records listed and checked, relay for home connections that block port 25, spam filter, DKIM, shared addresses, quotas, Roundcube.
 - [x] **Files**: file locking everywhere the NAS writes, who has a file open over SMB, shared labels; Spotlight from a Mac and the apps in the global search.
@@ -341,6 +341,7 @@ Not verified for 0.21.0, to do before relying on it:
 - [ ] **Mail, the rest**: spam learned from what is moved to Junk, out-of-office replies, the Let's Encrypt certificate for mail, the firewall ports opened from the mail page, moving the mail to another volume.
 - [ ] **Installer in the 8 languages** of the interface.
 - [ ] **File locking, more**: lock and unlock from the desktop app, labels in the global search, WebDAV locks kept across restarts.
+- [ ] **Installs that wait for apt**: a component installed while Debian's daily update runs waits for it instead of failing.
 - [ ] **A new interface layout**, closer to what people who come from other NAS systems already know (desktop, top bar, control panel grid, phone home), with StrataOS's own names, icons and look.
 
 ## Later

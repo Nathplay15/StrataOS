@@ -8,6 +8,17 @@
 # 99i (same shard), else here; skipped without Internet access.
 
 section "Speech to text (0.21)"
+# What the model heard of "The lighthouse keeper rang the bell at noon"
+# (espeak-ng's synthetic voice): letters only, so "light house" counts, and
+# at least three of the four content words. The words vary with the
+# processor: whisper.cpp's portable build picks a CPU backend per
+# instruction set (AVX2, AVX-512…), whose rounding differs, and on CI's
+# processors the small model wrote "light house keeper and vermel at noon".
+heard() { python3 -I -c '
+import re, sys
+t = re.sub("[^a-z]", "", sys.stdin.read().lower())
+n = sum(w in t for w in ("lighthouse", "keeper", "bell", "noon"))
+print("heard" if n >= 3 else "not heard: " + t[:200])'; }
 check "four models with memory and fingerprint" "$(c GET /api/stt | py 'print(sorted(m["id"] for m in d["models"]), all(m["ram"] > 0 and len(m["sha256"]) == 64 for m in d["models"]))')" "['best', 'better', 'fast', 'tiny'] True"
 check "languages offered to administrators" "$(c GET /api/stt | py 'print("fr" in d["languages"], "background" in d)')" "True True"
 check "members do not see the settings" "$(u GET /api/stt | py 'print("settings" in d, "background" in d)')" "False False"
@@ -29,7 +40,10 @@ else
   check "subtitles generated as WebVTT" "$(job "$(c POST /api/stt/subtitles -d '{"path":"/srv/strata/main/Photos/e2e-0210/clip.mp4"}')")" "success"
   check "a .vtt file next to the video" "$(vm 'sudo head -1 /srv/strata/main/Photos/e2e-0210/clip.en.vtt')" "WEBVTT"
   check "no second .srt track" "$(vm 'test -e /srv/strata/main/Photos/e2e-0210/clip.en.srt && echo there || echo none')" "none"
-  check "transcript with timed lines" "$(c GET '/api/stt/transcript?path=/srv/strata/main/Photos/e2e-0210/clip.mp4' | py 'print("lighthouse" in d["text"].lower(), len(d["cues"]) > 0, d["source"])')" "True True clip.en.vtt"
+  TR=$(c GET '/api/stt/transcript?path=/srv/strata/main/Photos/e2e-0210/clip.mp4')
+  check "transcript with timed lines" "$(echo "$TR" | py 'print(len(d["cues"]) > 0, d["source"])')" "True clip.en.vtt"
+  check "transcript: the words spoken" "$(echo "$TR" | py 'print(d["text"])' | heard)" "heard"
+  check "timed lines: the same words" "$(echo "$TR" | py 'print(" ".join(c["text"] for c in d["cues"]))' | heard)" "heard"
   # alice is in @famille, which may open Photos: an account without shares.
   c POST /api/users -d '{"username":"sttnobody","password":"Stt-Nobody-Pass-1","role":"user","groups":[]}' >/dev/null
   SJ=$(mktemp)
@@ -42,7 +56,7 @@ else
   check "voice-note folder saved" "$(c PUT /api/stt/settings -d '{"language":"en","format":"vtt","voiceFolders":["/srv/strata/main/Photos/e2e-0210/Voice"],"limits":{"threads":1}}' -o /dev/null -w 'code %{http_code}')" "code 200"
   c POST /api/stt/background/scan >/dev/null
   for _ in $(seq 1 90); do vm 'sudo test -s /srv/strata/main/Photos/e2e-0210/Voice/memo.transcript.txt' && break; sleep 4; done
-  check "voice note transcribed in the background" "$(vm 'sudo cat /srv/strata/main/Photos/e2e-0210/Voice/memo.transcript.txt' | tr 'A-Z' 'a-z')" "lighthouse"
+  check "voice note transcribed in the background" "$(vm 'sudo cat /srv/strata/main/Photos/e2e-0210/Voice/memo.transcript.txt' | heard)" "heard"
   check "background state reported" "$(c GET /api/stt | py 'b = d["background"]; print(b["error"] == "", b["paused"] in ("", "busy", "hours", "battery", "shutdown"))')" "True True"
   check "settings in the configuration backup" "$(c POST /api/config/export -d '{}' | py 'print(d["config"]["speech"]["voiceFolders"])')" "e2e-0210/Voice"
   c PUT /api/stt/settings -d '{}' >/dev/null

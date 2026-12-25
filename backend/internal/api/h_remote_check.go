@@ -24,11 +24,15 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"syscall"
 	"time"
+
+	"golang.org/x/net/dns/dnsmessage"
 
 	"strataos/internal/gate"
 	"strataos/internal/proxy"
@@ -107,24 +111,176 @@ func natFacts(ctx context.Context, fresh bool) (public, router netip.Addr, metho
 	return
 }
 
+// publicLookup asks the public resolvers directly for the name's IPv4
+// addresses. It sends its own DNS query: Go's resolver, even pointed at
+// another server, answers from /etc/hosts first, and a name only the NAS
+// knows must not count as resolvable from the Internet. The second result
+// is true when no public resolver could be asked.
 func publicLookup(ctx context.Context, host string) ([]netip.Addr, bool) {
 	for _, srv := range publicResolvers {
-		r := &net.Resolver{PreferGo: true, Dial: func(ctx context.Context, network, _ string) (net.Conn, error) {
-			var d net.Dialer
-			return d.DialContext(ctx, network, srv)
-		}}
 		c, cancel := context.WithTimeout(ctx, 4*time.Second)
-		addrs, err := r.LookupNetIP(c, "ip4", host)
+		addrs, found, err := dnsQueryA(c, srv, host)
 		cancel()
 		if err == nil {
-			return unmapAll(addrs), false
-		}
-		var de *net.DNSError
-		if errors.As(err, &de) && de.IsNotFound {
-			return nil, false // the resolver answered: no such name
+			if !found {
+				return nil, false // the resolver answered: no such name
+			}
+			return addrs, false
 		}
 	}
 	return nil, true
+}
+
+// dnsQueryA sends one recursive A query to srv (UDP, then TCP when the
+// answer is truncated). found is false when the resolver says that the name
+// does not exist or has no IPv4 address.
+func dnsQueryA(ctx context.Context, srv, host string) (addrs []netip.Addr, found bool, err error) {
+	name, err := dnsmessage.NewName(strings.TrimSuffix(host, ".") + ".")
+	if err != nil {
+		return nil, false, err
+	}
+	var idb [2]byte
+	_, _ = rand.Read(idb[:])
+	id := uint16(idb[0])<<8 | uint16(idb[1])
+	b := dnsmessage.NewBuilder(nil, dnsmessage.Header{ID: id, RecursionDesired: true})
+	b.EnableCompression()
+	_ = b.StartQuestions()
+	_ = b.Question(dnsmessage.Question{Name: name, Type: dnsmessage.TypeA, Class: dnsmessage.ClassINET})
+	q, err := b.Finish()
+	if err != nil {
+		return nil, false, err
+	}
+	ask := func(network string) ([]byte, error) {
+		var d net.Dialer
+		conn, err := d.DialContext(ctx, network, srv)
+		if err != nil {
+			return nil, err
+		}
+		defer conn.Close()
+		if dl, ok := ctx.Deadline(); ok {
+			_ = conn.SetDeadline(dl)
+		}
+		if network == "udp" {
+			if _, err := conn.Write(q); err != nil {
+				return nil, err
+			}
+			buf := make([]byte, 1500)
+			for {
+				n, err := conn.Read(buf)
+				if err != nil {
+					return nil, err
+				}
+				if n >= 2 && uint16(buf[0])<<8|uint16(buf[1]) == id {
+					return buf[:n], nil
+				}
+			}
+		}
+		if _, err := conn.Write(append([]byte{byte(len(q) >> 8), byte(len(q))}, q...)); err != nil {
+			return nil, err
+		}
+		var l [2]byte
+		if _, err := io.ReadFull(conn, l[:]); err != nil {
+			return nil, err
+		}
+		buf := make([]byte, int(l[0])<<8|int(l[1]))
+		_, err = io.ReadFull(conn, buf)
+		return buf, err
+	}
+	var p dnsmessage.Parser
+	var h dnsmessage.Header
+	for _, network := range []string{"udp", "tcp"} {
+		msg, err := ask(network)
+		if err != nil {
+			return nil, false, err
+		}
+		if h, err = p.Start(msg); err != nil {
+			return nil, false, err
+		}
+		if h.ID != id || !h.Response {
+			return nil, false, errors.New("dns: unexpected answer")
+		}
+		if !h.Truncated {
+			break
+		}
+		if network == "tcp" {
+			return nil, false, errors.New("dns: truncated answer")
+		}
+	}
+	switch h.RCode {
+	case dnsmessage.RCodeSuccess:
+	case dnsmessage.RCodeNameError:
+		return nil, false, nil
+	default:
+		return nil, false, errors.New("dns: " + h.RCode.String())
+	}
+	if err := p.SkipAllQuestions(); err != nil {
+		return nil, false, err
+	}
+	for {
+		rh, err := p.AnswerHeader()
+		if errors.Is(err, dnsmessage.ErrSectionDone) {
+			break
+		}
+		if err != nil {
+			return nil, false, err
+		}
+		if rh.Type != dnsmessage.TypeA || rh.Class != dnsmessage.ClassINET {
+			if err := p.SkipAnswer(); err != nil {
+				return nil, false, err
+			}
+			continue
+		}
+		r, err := p.AResource()
+		if err != nil {
+			return nil, false, err
+		}
+		addrs = append(addrs, netip.AddrFrom4(r.A))
+	}
+	return addrs, len(addrs) > 0, nil
+}
+
+// localLookup resolves the name as the NAS itself does. The hosts file is
+// read on every test: Go keeps it up to 5 seconds, and a name just added
+// there must be seen at once.
+func localLookup(ctx context.Context, host string) []netip.Addr {
+	if l := hostsLookup(hostsFile, host); len(l) > 0 {
+		return l
+	}
+	if addrs, err := net.DefaultResolver.LookupNetIP(ctx, "ip4", host); err == nil {
+		return unmapAll(addrs)
+	}
+	return nil
+}
+
+var hostsFile = "/etc/hosts"
+
+// hostsLookup returns the IPv4 addresses the hosts file gives the name.
+func hostsLookup(path, host string) []netip.Addr {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil
+	}
+	host = strings.TrimSuffix(host, ".")
+	var out []netip.Addr
+	for _, line := range strings.Split(string(b), "\n") {
+		if i := strings.IndexByte(line, '#'); i >= 0 {
+			line = line[:i]
+		}
+		f := strings.Fields(line)
+		if len(f) < 2 {
+			continue
+		}
+		a, err := netip.ParseAddr(f[0])
+		if err != nil || !a.Unmap().Is4() {
+			continue
+		}
+		for _, n := range f[1:] {
+			if strings.EqualFold(strings.TrimSuffix(n, "."), host) && !slices.Contains(out, a.Unmap()) {
+				out = append(out, a.Unmap())
+			}
+		}
+	}
+	return out
 }
 
 func unmapAll(l []netip.Addr) []netip.Addr {
@@ -217,9 +373,7 @@ func (s *Server) reachCheck(ctx context.Context, req checkReq) checkResp {
 	public, _, _, nat := natFacts(ctx, false)
 	p.PublicIP, p.NAT = public, nat
 	p.PublicDNS, p.PublicDNSErr = publicLookup(ctx, req.Host)
-	if addrs, err := net.DefaultResolver.LookupNetIP(ctx, "ip4", req.Host); err == nil {
-		p.LocalDNS = unmapAll(addrs)
-	}
+	p.LocalDNS = localLookup(ctx, req.Host)
 	target := netip.Addr{}
 	if len(p.PublicDNS) > 0 {
 		target = p.PublicDNS[0]
