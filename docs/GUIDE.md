@@ -115,6 +115,8 @@ You do not have to start from zero, and you do not have to move everything in on
 
 Storage is built in layers: **disks → RAID array or pool → volume → shared folders**.
 
+![The overview of the storage](screenshots/storage-overview.png)
+
 1. **Disks**: check the SMART status of each disk. A disk that is "degrading" should be replaced soon.
 2. **Redundancy**: choose how to protect yourself against a disk failure:
    - an **mdadm RAID array** (RAID 1 with 2 disks, RAID 5 with 3 or more, RAID 6 with 4 or more), with an ext4 or XFS volume on top;

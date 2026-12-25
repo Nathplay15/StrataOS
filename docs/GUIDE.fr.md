@@ -115,6 +115,8 @@ Vous n'avez pas à repartir de zéro, ni à tout déplacer en un jour. Gardez l'
 
 Le stockage s'organise en couches : **disques → grappe RAID ou pool → volume → dossiers partagés**.
 
+![La vue d'ensemble du stockage](screenshots/storage-overview.png)
+
 1. **Disques** : vérifiez l'état SMART de chaque disque. Un disque « qui faiblit » doit être remplacé bientôt.
 2. **Redondance** : choisissez une protection contre la panne d'un disque :
    - grappe **RAID mdadm** (RAID 1 avec 2 disques, RAID 5 avec 3 ou plus, RAID 6 avec 4 ou plus), puis un volume ext4 ou XFS dessus ;
