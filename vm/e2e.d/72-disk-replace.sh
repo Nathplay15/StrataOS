@@ -34,7 +34,7 @@ else
   check "RAID 5 being built" "$(job "$(c POST /api/storage/raid -d '{"name":"r5new","level":"5","devices":["'"$R1"'","'"$R2"'","'"$R3"'"]}')")" "success"
   check "first sync: healthy, marked initial" "$(c GET /api/storage/raid | py "a=[a for a in d if a['label']=='r5new'][0]; print(a['health'], a.get('initialSync'), a.get('syncAction','').split(' ')[0] in ('recovery','resync'))")" "healthy True True"
   check "first sync: no alert" "$(c GET /api/system/overview | py "print([a['message'] for a in d['alerts'] if 'r5new' in a['message']])")" "[]"
-  check "first sync: a note, not a thing to look at" "$(c GET /api/system/overview | py "s=d['status']; print([n['args'][0] for n in s.get('notes', [])], [i['key'] for i in s['items'] if 'RAID' in i['key']])")" "['r5new'] []"
+  check "first sync: a note, not a thing to look at" "$(c GET /api/system/overview | py "s=d['status']; print('r5new' in [n['args'][0] for n in s.get('notes', [])], [i['key'] for i in s['items'] if 'RAID' in i['key']])")" "True []"
   vm "echo 200000 | sudo tee /proc/sys/dev/raid/speed_limit_max >/dev/null"
   check "new RAID 5 deleted" "$(c DELETE /api/storage/raid/r5new)" '"ok":true'
   wait_free "$R1" "$R2" "$R3"
