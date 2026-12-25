@@ -27,6 +27,18 @@ else
 
   check "free disk: nothing to rebuild" "$(plan "disk=$R4" | py 'print(d["plan"]["refusal"])')" "nothing to rebuild"
 
+  # 0.23: the first synchronisation of a new array is progress, not a warning:
+  # a RAID 5 (built by mdadm as a "recovery" onto its last disk) slowed down
+  # so it is still syncing when looked at.
+  vm "echo 2000 | sudo tee /proc/sys/dev/raid/speed_limit_max >/dev/null"
+  check "RAID 5 being built" "$(job "$(c POST /api/storage/raid -d '{"name":"r5new","level":"5","devices":["'"$R1"'","'"$R2"'","'"$R3"'"]}')")" "success"
+  check "first sync: healthy, marked initial" "$(c GET /api/storage/raid | py "a=[a for a in d if a['label']=='r5new'][0]; print(a['health'], a.get('initialSync'), a.get('syncAction','').split(' ')[0] in ('recovery','resync'))")" "healthy True True"
+  check "first sync: no alert" "$(c GET /api/system/overview | py "print([a['message'] for a in d['alerts'] if 'r5new' in a['message']])")" "[]"
+  check "first sync: a note, not a thing to look at" "$(c GET /api/system/overview | py "s=d['status']; print([n['args'][0] for n in s.get('notes', [])], [i['key'] for i in s['items'] if 'RAID' in i['key']])")" "['r5new'] []"
+  vm "echo 200000 | sudo tee /proc/sys/dev/raid/speed_limit_max >/dev/null"
+  check "new RAID 5 deleted" "$(c DELETE /api/storage/raid/r5new)" '"ok":true'
+  wait_free "$R1" "$R2" "$R3"
+
   # RAID 1, the new disk added first (mdadm --replace).
   check "RAID 1 for the replacement" "$(job "$(c POST /api/storage/raid -d '{"name":"rp","level":"1","devices":["'"$R1"'","'"$R2"'"]}')")" "success"
   raid_sync_wait rp
@@ -62,6 +74,8 @@ else
   for _ in $(seq 1 15); do [ "$(rprog)" = "rebuild True True" ] && break; sleep 1; done
   check "rebuild progress shown" "$(rprog)" "rebuild True True"
   check "RAID page: rebuilding" "$(c GET /api/storage/raid | py "print([a.get('syncAction') for a in d if a['label']=='rp'][0])")" "recovery"
+  check "a rebuild is not a first sync" "$(c GET /api/storage/raid | py "a=[a for a in d if a['label']=='rp'][0]; print(a['health'], a.get('initialSync', False))")" "rebuilding False"
+  check "a rebuild stays a warning" "$(c GET /api/system/overview | py "print([a['level'] for a in d['alerts'] if 'rp is rebuilding' in a['message']])")" "['warning']"
   vm "sudo systemctl restart strata"; sleep 3; wait_api
   vm "echo 200000 | sudo tee /proc/sys/dev/raid/speed_limit_max >/dev/null"
   c POST /api/login -d "{\"username\":\"$ADMIN_USER\",\"password\":\"$ADMIN_PASS\"}" >/dev/null

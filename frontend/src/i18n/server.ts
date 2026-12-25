@@ -37,6 +37,7 @@ export const serverTexts: [string, string][] = [
   ["La grappe RAID {0} ({1}) est dégradée", "RAID array {0} ({1}) is degraded"],
   ["La grappe RAID {0} ({1}) est en panne", "RAID array {0} ({1}) has failed"],
   ["Reconstruction de la grappe RAID {0} en cours ({1} %)", "RAID array {0} is rebuilding ({1}%)"],
+  ["Préparation de la grappe RAID {0} ({1} %) : vous pouvez déjà l'utiliser", "Preparing the RAID {0} ({1} %): you can already use it"],
   ["Le module ZFS ne se charge pas (noyau mis à jour ?) : les pools ZFS sont indisponibles. Réinstallez ZFS depuis Stockage → ZFS", "The ZFS module does not load (kernel updated?): ZFS pools are unavailable. Reinstall ZFS from Storage → ZFS"],
   ["Le pool ZFS {0} est en état {1}", "ZFS pool {0} is {1}"],
   ["Le volume {0} n'est pas monté", "Volume {0} is not mounted"],

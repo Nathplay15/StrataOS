@@ -6263,5 +6263,6 @@
  "le courrier est maintenant dans {0} ; l'ancienne copie reste dans {1} jusqu'à ce que vous la supprimiez": "邮件现在位于 {0}；旧副本保留在 {1}，直到您将其删除",
  "fond de la page de connexion modifié": "登录页面背景已更改",
  "fond de la page de connexion supprimé": "登录页面背景已移除",
- "groupes d'icônes invalides": "无效的图标组"
+ "groupes d'icônes invalides": "无效的图标组",
+ "Préparation de la grappe RAID {0} ({1} %) : vous pouvez déjà l'utiliser": "正在准备 RAID {0}（{1} %）：现在已可使用"
 }

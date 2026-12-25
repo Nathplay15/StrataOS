@@ -11520,5 +11520,6 @@
  "Desktop windows": "Ventanas del escritorio",
  "Maximised windows join the top bar": "Las ventanas maximizadas se unen a la barra superior",
  "In the desktop mode, a maximised window drops its title bar: its name and buttons go to the right of the top bar. Kept by this browser.": "En el modo escritorio, una ventana maximizada pierde su barra de título: su nombre y sus botones pasan a la derecha de la barra superior. Lo guarda este navegador.",
- "Opaque window frames instead of frosted ones: easier to read, and lighter for older computers. Kept by this browser.": "Marcos de ventana opacos en lugar de esmerilados: más fáciles de leer y más ligeros para ordenadores antiguos. Lo guarda este navegador."
+ "Opaque window frames instead of frosted ones: easier to read, and lighter for older computers. Kept by this browser.": "Marcos de ventana opacos en lugar de esmerilados: más fáciles de leer y más ligeros para ordenadores antiguos. Lo guarda este navegador.",
+ "Preparing the RAID {0} %: you can already use it": "Preparando el RAID {0} %: ya puede usarlo"
 }

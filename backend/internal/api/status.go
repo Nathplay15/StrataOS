@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"sort"
 	"strings"
@@ -55,6 +56,22 @@ type homeStatus struct {
 	Updates string `json:"updates,omitempty"`
 	// Remote: how the NAS is reached from outside ("" none; administrators).
 	Remote []string `json:"remote,omitempty"`
+	// Notes: work in progress worth a line, not counted as things to look
+	// at (the first synchronisation of a new RAID array).
+	Notes []statusItem `json:"notes,omitempty"`
+}
+
+// raidNotes: a new array being synchronised for the first time, as progress
+// (level info): it can already be used.
+func raidNotes(raids []storage.RaidArray) []statusItem {
+	var out []statusItem
+	for _, r := range raids {
+		if r.InitialSync {
+			out = append(out, statusItem{Level: "info", Key: "Preparing the RAID {0} ({1} %): you can already use it",
+				Args: []string{firstNonEmpty(r.Label, r.Name), fmt.Sprintf("%.0f", r.SyncProgress)}, Action: "/storage/raid", Area: "storage"})
+		}
+	}
+	return out
 }
 
 type statusProtection struct {

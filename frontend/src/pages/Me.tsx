@@ -13,6 +13,7 @@ import { bytes, cx, pct } from "../lib/format";
 import { PageHeader, Progress } from "../components/ui";
 import { useMyMail } from "../components/MyMail";
 import { LangSwitch } from "../components/LangSwitch";
+import { avatarInitial } from "../lib/avatar";
 
 // The Me page of the phone app: who is signed in on which NAS, the account
 // and security dialogs, and the way out. The phone tab bar points here.
@@ -38,7 +39,7 @@ export default function MePage({ me }: { me: Me }) {
   const mailbox = useMyMail().data?.enabled;
   const admin = me.role === "admin";
   const name = me.fullName || me.username;
-  const initials = name.split(/[ ._-]/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("") || "?";
+  const initials = avatarInitial(me);
   const row = "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[13.5px] text-muted hover:bg-panel-2 hover:text-fg";
   const group = (title: string, rows: React.ReactNode) => (
     <div className="card p-1.5">

@@ -167,6 +167,7 @@ function DeviceCard({ ov, info, onClick }: { ov?: Overview; info?: SystemInfo; o
           <span className="min-w-0 truncate">{s.title}</span>
         </div>
       )}
+      {s?.tone === "ok" && s.cause && <div className="mt-1 text-[12.5px] text-muted" data-status-note>{s.cause}</div>}
       {!!sp?.total && (
         <div className="mt-3">
           <div className="mb-1 flex justify-between text-[12px] text-muted"><span>{tr("Space")}</span><span>{tr("{0} free of {1}", bytes(sp.free), bytes(sp.total))}</span></div>

@@ -74,7 +74,9 @@ func raidOps(raids []storage.RaidArray) []progressOp {
 	var out []progressOp
 	for _, a := range raids {
 		act := raidAction(a)
-		if act == "" {
+		// The first synchronisation of a new array is not notified: it is
+		// shown as progress on the Overview (raidNotes).
+		if act == "" || a.InitialSync {
 			continue
 		}
 		out = append(out, progressOp{raidOpKey(a), fmt.Sprintf("RAID array %s: %s started", firstNonEmpty(a.Label, a.Name), actionWord(act))})

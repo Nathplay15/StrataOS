@@ -6263,5 +6263,6 @@
  "le courrier est maintenant dans {0} ; l'ancienne copie reste dans {1} jusqu'à ce que vous la supprimiez": "la posta ora è in {0}; la vecchia copia resta in {1} finché non la elimini",
  "fond de la page de connexion modifié": "sfondo della pagina di accesso modificato",
  "fond de la page de connexion supprimé": "sfondo della pagina di accesso rimosso",
- "groupes d'icônes invalides": "gruppi di icone non validi"
+ "groupes d'icônes invalides": "gruppi di icone non validi",
+ "Préparation de la grappe RAID {0} ({1} %) : vous pouvez déjà l'utiliser": "Preparazione del RAID {0} ({1} %): può già usarlo"
 }

@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"strataos/internal/sys"
 )
@@ -37,11 +38,14 @@ type RaidArray struct {
 	UsedDevSize   int64        `json:"usedDevSize,omitempty"` // bytes of each member holding data
 	Members       []RaidMember `json:"members"`
 	SyncAction    string       `json:"syncAction,omitempty"` // resync | recovery | reshape | check
-	SyncProgress  float64      `json:"syncProgress,omitempty"`
-	SyncFinish    string       `json:"syncFinish,omitempty"`
-	SyncSpeed     string       `json:"syncSpeed,omitempty"`
-	FSType        string       `json:"fsType,omitempty"`
-	UsedBy        string       `json:"usedBy,omitempty"`
+	// InitialSync: the first synchronisation of a new array (its health is
+	// then "healthy": it can already be used; not a rebuild after a failure).
+	InitialSync  bool    `json:"initialSync,omitempty"`
+	SyncProgress float64 `json:"syncProgress,omitempty"`
+	SyncFinish   string  `json:"syncFinish,omitempty"`
+	SyncSpeed    string  `json:"syncSpeed,omitempty"`
+	FSType       string  `json:"fsType,omitempty"`
+	UsedBy       string  `json:"usedBy,omitempty"`
 }
 
 var (
@@ -171,6 +175,12 @@ func fillDetail(a *RaidArray) {
 	default:
 		a.Health = "healthy"
 	}
+	created := isNewArray(a.UUID)
+	if initialSync(a.Health, a.SyncAction, a.FailedDevices, created) {
+		a.Health, a.InitialSync = "healthy", true
+	} else if created && a.SyncAction == "" && a.Health == "healthy" {
+		forgetNewArray(a.UUID) // its first synchronisation is over
+	}
 	a.FSType, _, _ = Probe(a.Device)
 	if a.FSType == "LVM2_member" {
 		a.UsedBy = pvVG(a.Device)
@@ -281,7 +291,61 @@ func CreateRaid(ctx context.Context, r CreateRaidReq, logf func(string, ...any))
 	if real == "" {
 		real = dev
 	}
+	rememberNewArray(real)
 	return real, nil
+}
+
+// NewArrayDir holds a marker per array created here, until its first
+// synchronisation ends: mdadm builds a new RAID 5 as a "recovery" onto its
+// last disk, which /proc/mdstat cannot tell from a rebuild after a failure.
+var NewArrayDir = "/var/lib/strata/md-new"
+
+// newArrayTTL: a marker older than this is ignored (a first build of
+// several days on very large disks still fits).
+const newArrayTTL = 14 * 24 * time.Hour
+
+func rememberNewArray(dev string) {
+	out, _ := sys.Run("mdadm", "--detail", "--export", dev)
+	for _, l := range strings.Split(out, "\n") {
+		if u, ok := strings.CutPrefix(strings.TrimSpace(l), "MD_UUID="); ok && u != "" {
+			_ = os.MkdirAll(NewArrayDir, 0o755)
+			_ = os.WriteFile(filepath.Join(NewArrayDir, newArrayFile(u)), []byte(time.Now().UTC().Format(time.RFC3339)+"\n"), 0o644)
+		}
+	}
+}
+
+// newArrayFile: mdadm prints the UUID with ":" (--detail) or "-" (some tools).
+func newArrayFile(uuid string) string {
+	return strings.ToLower(strings.NewReplacer(":", "", "-", "").Replace(uuid))
+}
+
+func isNewArray(uuid string) bool {
+	if uuid == "" {
+		return false
+	}
+	fi, err := os.Stat(filepath.Join(NewArrayDir, newArrayFile(uuid)))
+	return err == nil && time.Since(fi.ModTime()) < newArrayTTL
+}
+
+func forgetNewArray(uuid string) {
+	if uuid != "" {
+		_ = os.Remove(filepath.Join(NewArrayDir, newArrayFile(uuid)))
+	}
+}
+
+// initialSync tells the first synchronisation of a new array from a rebuild:
+// a resync (RAID 1, 6, 10 are built that way; also after an unclean stop),
+// or the recovery of an array created here (RAID 5), with no failed disk.
+// A recovery of any other array is a rebuild onto a replaced disk.
+func initialSync(health, syncAction string, failed int, created bool) bool {
+	if health != "rebuilding" || failed > 0 {
+		return false
+	}
+	act := strings.Fields(syncAction)
+	if len(act) == 0 {
+		return false
+	}
+	return act[0] == "resync" || (act[0] == "recovery" && created)
 }
 
 // SaveMdadmConf rewrites ARRAY lines of /etc/mdadm/mdadm.conf from the running arrays.

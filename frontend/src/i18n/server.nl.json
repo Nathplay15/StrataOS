@@ -6263,5 +6263,6 @@
  "le courrier est maintenant dans {0} ; l'ancienne copie reste dans {1} jusqu'à ce que vous la supprimiez": "de mail staat nu in {0}; de oude kopie blijft in {1} tot u die verwijdert",
  "fond de la page de connexion modifié": "achtergrond van de aanmeldpagina gewijzigd",
  "fond de la page de connexion supprimé": "achtergrond van de aanmeldpagina verwijderd",
- "groupes d'icônes invalides": "ongeldige pictogramgroepen"
+ "groupes d'icônes invalides": "ongeldige pictogramgroepen",
+ "Préparation de la grappe RAID {0} ({1} %) : vous pouvez déjà l'utiliser": "Het RAID {0} wordt voorbereid ({1} %): u kunt het al gebruiken"
 }

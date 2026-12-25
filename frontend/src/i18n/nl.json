@@ -11520,5 +11520,6 @@
  "Desktop windows": "Bureaubladvensters",
  "Maximised windows join the top bar": "Gemaximaliseerde vensters gaan op in de bovenbalk",
  "In the desktop mode, a maximised window drops its title bar: its name and buttons go to the right of the top bar. Kept by this browser.": "In de bureaubladmodus verliest een gemaximaliseerd venster zijn titelbalk: naam en knoppen staan dan rechts in de bovenbalk. Bewaard door deze browser.",
- "Opaque window frames instead of frosted ones: easier to read, and lighter for older computers. Kept by this browser.": "Ondoorzichtige vensterranden in plaats van matglas: beter leesbaar en lichter voor oudere computers. Bewaard door deze browser."
+ "Opaque window frames instead of frosted ones: easier to read, and lighter for older computers. Kept by this browser.": "Ondoorzichtige vensterranden in plaats van matglas: beter leesbaar en lichter voor oudere computers. Bewaard door deze browser.",
+ "Preparing the RAID {0} %: you can already use it": "RAID wordt voorbereid {0} %: u kunt het al gebruiken"
 }

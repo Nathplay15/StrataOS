@@ -98,8 +98,14 @@ func (s *Server) overview(admin bool) map[string]any {
 	return map[string]any{
 		"disks": len(disks), "raids": len(raids), "pools": len(pools), "volumes": vols,
 		"users": users, "shares": shares, "containers": ctr, "alerts": alerts,
-		"status": s.homeStatus(alerts, vols, admin),
+		"status": withNotes(s.homeStatus(alerts, vols, admin), raids),
 	}
+}
+
+// withNotes adds the progress lines (raidNotes) to a status.
+func withNotes(h homeStatus, raids []storage.RaidArray) homeStatus {
+	h.Notes = raidNotes(raids)
+	return h
 }
 
 func (s *Server) volumeSummaries(raids []storage.RaidArray, pools []storage.ZPool) []volumeSummary {

@@ -20,6 +20,7 @@ import { ApiTokensModal } from "../components/ApiTokens";
 import { SessionsModal } from "../components/Sessions";
 import { AccountWindow, type AccountSection } from "./AccountWindow";
 import { PersonalWindow, type PersonalSection } from "./PersonalWindow";
+import { avatarInitial } from "../lib/avatar";
 
 // The account button at the right of the top bar ("Me"): the name opens the
 // Account window, then Personal, restart and shut down (administrators) and
@@ -36,7 +37,7 @@ export function openMeWindow(w: MeWindow) {
 export function Avatar({ me, size = 28 }: { me: Me; size?: number }) {
   return (
     <span aria-hidden className="flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-accent to-accent-2 font-semibold text-white" style={{ width: size, height: size, fontSize: size * 0.43 }}>
-      {(me.fullName || me.username)[0]?.toUpperCase()}
+      {avatarInitial(me)}
     </span>
   );
 }

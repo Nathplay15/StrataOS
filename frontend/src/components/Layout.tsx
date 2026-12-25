@@ -39,6 +39,7 @@ import { MiniPlayer, useMusicActive } from "./music/MusicPlayer";
 import { nav, type NavItem } from "./navItems";
 import { useAppTabsShown, useIsPhone } from "./mobile/phone";
 import { MobileHome } from "./mobile/MobileHome";
+import { avatarInitial } from "../lib/avatar";
 
 const navItem = (path: string) => nav.flatMap((g) => g.items).find((i) => i.to === path);
 
@@ -260,7 +261,7 @@ export function Layout({ me }: { me: Me }) {
   const phone = useIsPhone();
   // Phones open on the app-like home (device card, apps, cards); larger screens on the Overview.
   const phoneHome = phone && loc.pathname === "/";
-  const initial = (me.fullName || me.username)[0]?.toUpperCase() ?? "?";
+  const initial = avatarInitial(me);
   // The music goes on between pages: a small player everywhere but in Music (which has the full one).
   const miniPlayer = useMusicActive() && loc.pathname !== "/music";
   const nav_ = useNavigate();
@@ -357,7 +358,7 @@ export function Layout({ me }: { me: Me }) {
           </button>
           <div className="relative hidden md:block" ref={userMenuRef}>
             <button onClick={() => setUserMenu(!userMenu)} className="flex items-center gap-2 rounded-lg py-1.5 pl-1.5 pr-2 hover:bg-panel-2">
-              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-accent to-accent-2 text-[12px] font-semibold text-white">{me.username[0]?.toUpperCase()}</span>
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-accent to-accent-2 text-[12px] font-semibold text-white">{initial}</span>
               <span className="hidden text-[13px] sm:inline">{me.fullName || me.username}</span>
               <ChevronDown size={14} className="text-muted" />
             </button>

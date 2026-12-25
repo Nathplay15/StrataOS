@@ -17,6 +17,7 @@ import { FolderAccess, accessFor, saveFolderAccess, type AccessMap } from "../co
 import { PermissionViewer } from "../components/PermissionViewer";
 import { RowMenu } from "../components/RowMenu";
 import { UserImport } from "../components/UserImport";
+import { avatarInitial } from "../lib/avatar";
 
 type Form = { source?: string; username: string; fullName: string; email: string; role: "admin" | "user"; password: string; groups: string[]; ssh: boolean; docker: boolean; disabled: boolean };
 
@@ -297,7 +298,7 @@ export default function Users({ me }: { me: Me }) {
                   <tr key={u.username} data-user={u.username} className={u.disabled ? "opacity-60" : ""} onDoubleClick={() => setEditUser({ user: u })}>
                     <td>
                       <div className="flex items-center gap-3">
-                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-accent to-accent-2 text-[12px] font-semibold text-white">{u.username[0].toUpperCase()}</span>
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-accent to-accent-2 text-[12px] font-semibold text-white">{avatarInitial(u)}</span>
                         <div className="min-w-0">
                           <div className="font-medium">{u.username}{u.username === me.username && <span className="text-muted"> {tr("(you)")}</span>}</div>
                           <div className="truncate text-muted text-[12px]">{u.fullName || u.email}</div>

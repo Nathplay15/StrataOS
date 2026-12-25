@@ -6263,5 +6263,6 @@
  "le courrier est maintenant dans {0} ; l'ancienne copie reste dans {1} jusqu'à ce que vous la supprimiez": "die E-Mails liegen jetzt in {0}; die alte Kopie bleibt in {1}, bis Sie sie löschen",
  "fond de la page de connexion modifié": "Hintergrund der Anmeldeseite geändert",
  "fond de la page de connexion supprimé": "Hintergrund der Anmeldeseite entfernt",
- "groupes d'icônes invalides": "ungültige Symbolgruppen"
+ "groupes d'icônes invalides": "ungültige Symbolgruppen",
+ "Préparation de la grappe RAID {0} ({1} %) : vous pouvez déjà l'utiliser": "Das RAID {0} wird vorbereitet ({1} %): Sie können es bereits nutzen"
 }

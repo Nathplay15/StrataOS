@@ -11520,5 +11520,6 @@
  "Desktop windows": "Desktop-Fenster",
  "Maximised windows join the top bar": "Maximierte Fenster gehen in die obere Leiste über",
  "In the desktop mode, a maximised window drops its title bar: its name and buttons go to the right of the top bar. Kept by this browser.": "Im Desktop-Modus verliert ein maximiertes Fenster seine Titelleiste: Name und Schaltflächen erscheinen rechts in der oberen Leiste. Wird in diesem Browser gespeichert.",
- "Opaque window frames instead of frosted ones: easier to read, and lighter for older computers. Kept by this browser.": "Undurchsichtige statt milchglasartige Fensterrahmen: besser lesbar und leichter für ältere Computer. Wird in diesem Browser gespeichert."
+ "Opaque window frames instead of frosted ones: easier to read, and lighter for older computers. Kept by this browser.": "Undurchsichtige statt milchglasartige Fensterrahmen: besser lesbar und leichter für ältere Computer. Wird in diesem Browser gespeichert.",
+ "Preparing the RAID {0} %: you can already use it": "RAID wird vorbereitet {0} %: Sie können es bereits nutzen"
 }

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AlertTriangle, CheckCircle2, Rocket, XCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Info, Rocket, XCircle } from "lucide-react";
 import type { HomeStatus, Overview, StatusItem } from "../lib/types";
 import { cx } from "../lib/format";
 import { srv, srvKey, tr, trn } from "../lib/i18n";
@@ -38,7 +38,7 @@ export function summary(st: HomeStatus | undefined, noStorage = false): Summary 
   if (!st) return null;
   const counted = st.items.filter((i) => !i.known);
   if (counted.length === 0 && st.level === "ok") {
-    return noStorage ? { tone: "setup", title: tr("To set up"), cause: tr("No storage yet") } : { tone: "ok", title: tr("Everything is fine"), cause: "" };
+    return noStorage ? { tone: "setup", title: tr("To set up"), cause: tr("No storage yet") } : { tone: "ok", title: tr("Everything is fine"), cause: st.notes?.[0] ? itemText(st.notes[0]) : "" };
   }
   const n = Math.max(counted.length, 1);
   return {
@@ -76,6 +76,17 @@ export function StatusBanner({ ov, onOpen, extra }: { ov: Overview; onOpen: (pat
               {it.level === "error" ? <XCircle size={15} className="shrink-0 text-danger" /> : <AlertTriangle size={15} className="shrink-0 text-warn" />}
               <span className="min-w-0 flex-1"><DetailedText text={itemFullText(it)} /></span>
               {extra?.(it)}
+              {it.action && <button type="button" onClick={() => onOpen(it.action!)} className="shrink-0 rounded-lg border border-current/40 px-2.5 py-0.5 text-[12.5px] font-medium text-accent hover:bg-panel-2">{tr("See")}</button>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {(st.notes ?? []).length > 0 && (
+        <ul className="mt-2 space-y-1.5" data-status-notes>
+          {st.notes!.map((it, i) => (
+            <li key={`${it.key}-${i}`} className="flex flex-wrap items-center gap-2 text-[13px] text-fg">
+              <Info size={15} className="shrink-0 text-accent" />
+              <span className="min-w-0 flex-1">{itemFullText(it)}</span>
               {it.action && <button type="button" onClick={() => onOpen(it.action!)} className="shrink-0 rounded-lg border border-current/40 px-2.5 py-0.5 text-[12.5px] font-medium text-accent hover:bg-panel-2">{tr("See")}</button>}
             </li>
           ))}

@@ -153,6 +153,8 @@ export interface RaidArray {
   chunkSize?: string;
   members: { device: string; raidDevice: number; state: string }[];
   syncAction?: string;
+  /** The first synchronisation of a new array (health "healthy": usable already). */
+  initialSync?: boolean;
   syncProgress?: number;
   syncFinish?: string;
   syncSpeed?: string;
@@ -365,6 +367,8 @@ export interface HomeStatus {
   protection?: { copies: number; tasks: number; lastSuccess?: string; ruleMet?: boolean; notCounting?: { name: string; why: string }[] };
   updates?: "uptodate" | "auto" | "available" | "restart" | "failed";
   remote?: string[];
+  /** Work in progress, not counted (a new RAID array synchronising for the first time). */
+  notes?: StatusItem[];
 }
 
 export interface Container {

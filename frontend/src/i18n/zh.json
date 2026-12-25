@@ -11520,5 +11520,6 @@
  "Desktop windows": "桌面窗口",
  "Maximised windows join the top bar": "最大化的窗口并入顶栏",
  "In the desktop mode, a maximised window drops its title bar: its name and buttons go to the right of the top bar. Kept by this browser.": "在桌面模式下，最大化的窗口不再显示标题栏：其名称和按钮移到顶栏右侧。由此浏览器保存。",
- "Opaque window frames instead of frosted ones: easier to read, and lighter for older computers. Kept by this browser.": "窗口边框不透明，而不是磨砂效果：更易阅读，也更适合较旧的电脑。由此浏览器保存。"
+ "Opaque window frames instead of frosted ones: easier to read, and lighter for older computers. Kept by this browser.": "窗口边框不透明，而不是磨砂效果：更易阅读，也更适合较旧的电脑。由此浏览器保存。",
+ "Preparing the RAID {0} %: you can already use it": "正在准备 RAID {0} %：现在已可使用"
 }

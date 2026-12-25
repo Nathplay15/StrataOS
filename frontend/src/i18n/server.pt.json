@@ -6263,5 +6263,6 @@
  "le courrier est maintenant dans {0} ; l'ancienne copie reste dans {1} jusqu'à ce que vous la supprimiez": "o correio está agora em {0}; a cópia antiga fica em {1} até a excluir",
  "fond de la page de connexion modifié": "fundo da página de início de sessão alterado",
  "fond de la page de connexion supprimé": "fundo da página de início de sessão removido",
- "groupes d'icônes invalides": "grupos de ícones inválidos"
+ "groupes d'icônes invalides": "grupos de ícones inválidos",
+ "Préparation de la grappe RAID {0} ({1} %) : vous pouvez déjà l'utiliser": "Preparando o RAID {0} ({1} %): você já pode usá-lo"
 }

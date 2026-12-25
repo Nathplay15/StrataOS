@@ -15,6 +15,8 @@ import { useSysDisk } from "./SystemDisk";
 function syncLabel(a: RaidArray): string {
   const act = (a.syncAction ?? "").split(" ")[0];
   const waiting = (a.syncAction ?? "").includes("(");
+  // A new array: its first synchronisation, not a rebuild (it can be used already).
+  if (a.initialSync && !waiting) return tr("Preparing the RAID {0} %: you can already use it", num(a.syncProgress ?? 0, 1));
   const name = { recovery: tr("Rebuilding"), resync: tr("Resynchronizing"), check: tr("Checking"), repair: tr("Repairing"), reshape: tr("Reshaping") }[act] ?? act;
   return waiting ? tr("{0} (waiting to start)", name) : `${name} ${num(a.syncProgress ?? 0, 1)} %`;
 }
