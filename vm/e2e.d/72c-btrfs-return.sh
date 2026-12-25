@@ -50,7 +50,7 @@ else
   check "data written while away read from the returned disk alone" "$(vm "sudo sha256sum /srv/strata/br/during /srv/strata/br/blob" | cut -d' ' -f1 | tr '\n' ' ')" "$SUM2 $SUM"
   vm "sudo umount /srv/strata/br; for h in /sys/class/scsi_host/host*/scan; do echo '- - -' | sudo tee \$h >/dev/null; done; echo 1 | sudo tee /sys/bus/pci/rescan >/dev/null; sleep 3; sudo btrfs device scan >/dev/null"
   R1=$(sdev STRATA-VD-10)
-  c DELETE "/api/storage/volumes/$RID?wipe=1" >/dev/null
-  for d in "$R1" "$(sdev STRATA-VD-11)"; do [ -n "$d" ] && c POST /api/storage/disks/wipe -d "{\"device\":\"$d\"}" >/dev/null; done
+  c DELETE "/api/storage/volumes/$RID?wipe=1" -d "{\"password\":\"$ADMIN_PASS\"}" >/dev/null
+  for d in "$R1" "$(sdev STRATA-VD-11)"; do [ -n "$d" ] && c POST /api/storage/disks/wipe -d "{\"device\":\"$d\",\"password\":\"$ADMIN_PASS\"}" >/dev/null; done
   check "extra disks free again" "$(for _ in $(seq 1 30); do f=$(c GET /api/storage/disks | py "print(sorted(set(x['usage'] for x in d if x['serial'] in ('STRATA-VD-10','STRATA-VD-11'))))"); [ "$f" = "['free']" ] && break; sleep 2; done; echo "$f")" "['free']"
 fi

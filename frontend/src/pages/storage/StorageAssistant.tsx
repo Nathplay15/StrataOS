@@ -6,6 +6,7 @@ import { bytes, cx } from "../../lib/format";
 import type { Disk, Job, RaidArray, Volume } from "../../lib/types";
 import { Button, Checkbox, Details, ErrorBox, Field, Input, Modal, Notice, useUI } from "../../components/ui";
 import { srv, tr } from "../../lib/i18n";
+import { DangerDialog } from "../../components/DangerDialog";
 
 // The guided storage of the setup wizard (Protection / Capacity, usable
 // size shown), also offered outside the wizard: Overview without storage,
@@ -145,10 +146,11 @@ function nextName(vols: Volume[]) {
   for (let i = 1; ; i++) if (!vols.some((v) => v.name === `volume${i}`)) return `volume${i}`;
 }
 
-/** "Create storage": the wizard's storage step in a dialog. */
+/** "Create storage" in a dialog, in three steps: the drives and their
+ *  protection, the name, a summary; then the erase warning. */
 export function StorageAssistant({ onClose, onAdvanced }: { onClose: () => void; onAdvanced?: () => void }) {
   const qc = useQueryClient();
-  const { confirm, toast } = useUI();
+  const { toast } = useUI();
   const disksQ = useQuery({ queryKey: ["disks"], queryFn: () => api.get<Disk[]>("/api/storage/disks") });
   const vols = useQuery({ queryKey: ["volumes"], queryFn: () => api.get<Volume[]>("/api/storage/volumes") });
   const raids = useQuery({ queryKey: ["raid"], queryFn: () => api.get<RaidArray[]>("/api/storage/raid") });
@@ -158,6 +160,8 @@ export function StorageAssistant({ onClose, onAdvanced }: { onClose: () => void;
   const [chosen, setChosen] = useState<string[] | null>(null);
   const [layout, setLayout] = useState<Layout>("protect");
   const [name, setName] = useState("");
+  const [step, setStep] = useState(0);
+  const [warn, setWarn] = useState(false);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState("");
   const [err, setErr] = useState<unknown>(null);
@@ -167,18 +171,11 @@ export function StorageAssistant({ onClose, onAdvanced }: { onClose: () => void;
   const sel = disks.filter((d) => (chosen ?? []).includes(d.path));
   const p = plan(sel, layout);
   const nameOK = validVolumeName(name) && !(vols.data ?? []).some((v) => v.name === name);
+  const steps = [tr("Drives and protection"), tr("Name"), tr("Summary")];
 
+  // The name is checked before the disks are erased, not after.
   const create = async () => {
-    if (!p) return;
-    // The name is checked before the disks are erased, not after.
-    if (!nameOK) return;
-    const ok = await confirm({
-      title: tr("Erase and create volume"),
-      text: <div className="space-y-2"><p>{tr("These disks will be completely erased:")}</p><ul className="text-[13px]">{sel.map((d) => <li key={d.path}>· <b>{d.model || d.name}</b> {d.serial && `(${tr("S/N")} ${d.serial})`} — {bytes(d.size)}</li>)}</ul><p>{p.label} · {tr("≈ {0} usable", bytes(p.size))}</p></div>,
-      danger: true, confirm: tr("Erase and create volume"),
-    });
-    if (!ok) return;
-    setBusy(true);
+    if (!p || !nameOK) return;
     setErr(null);
     try {
       await createPlanned(p, sel.map((d) => d.path), name, setProgress);
@@ -188,8 +185,8 @@ export function StorageAssistant({ onClose, onAdvanced }: { onClose: () => void;
     } catch (e) {
       setErr(e);
       qc.invalidateQueries();
+      throw e;
     } finally {
-      setBusy(false);
       setProgress("");
     }
   };
@@ -211,29 +208,60 @@ export function StorageAssistant({ onClose, onAdvanced }: { onClose: () => void;
     }
   };
 
+  const canNext = step === 0 ? !!p : step === 1 ? nameOK : true;
   return (
-    <Modal open onClose={() => !busy && onClose()} title={tr("Create storage")} wide footer={<>
-      {onAdvanced && <Button className="mr-auto" variant="ghost" icon={<Settings2 size={15} />} disabled={busy} onClick={onAdvanced}>{tr("Advanced options")}</Button>}
-      <Button disabled={busy} onClick={onClose}>{tr("Cancel")}</Button>
-      <Button variant="primary" icon={<Sparkles size={15} />} loading={busy} disabled={!p || !nameOK} onClick={create}>{tr("Erase and create volume")}</Button>
-    </>}>
-      <div className="space-y-4">
-        <p className="text-muted text-[13px]">{tr("Choose the disks: StrataOS recommends how to use them. The selected disks will be completely erased; the system disk is never offered.")}</p>
-        {unfinished.map((a) => <Unfinished key={a.name} a={a} busy={busy} onFinish={() => finish(a)} />)}
-        {!disksQ.data ? <div className="text-muted flex items-center gap-2 text-[13px]"><Loader2 size={15} className="animate-spin" />{tr("Detecting disks…")}</div> : disks.length === 0 ? (
-          !unfinished.length && <Notice>{tr("No free disk: connect a disk, or wipe one on the Disks page. Disks already in a volume are not offered.")}</Notice>
-        ) : (
-          <>
-            <StorageChoice disks={disks} chosen={chosen ?? []} setChosen={setChosen} layout={layout} setLayout={setLayout} />
+    <>
+      <Modal open={!warn} onClose={() => !busy && onClose()} title={tr("Create storage")} wide footer={<>
+        {onAdvanced && step === 0 && <Button className="mr-auto" variant="ghost" icon={<Settings2 size={15} />} disabled={busy} onClick={onAdvanced}>{tr("Advanced options")}</Button>}
+        {step > 0 ? <Button disabled={busy} onClick={() => setStep(step - 1)}>{tr("Back")}</Button> : <Button disabled={busy} onClick={onClose}>{tr("Cancel")}</Button>}
+        {step < 2
+          ? <Button variant="primary" disabled={!canNext || busy} onClick={() => setStep(step + 1)}>{tr("Next")}</Button>
+          : <Button variant="primary" icon={<Sparkles size={15} />} disabled={!p || !nameOK} onClick={() => setWarn(true)} data-create-storage>{tr("Create")}</Button>}
+      </>}>
+        <div className="space-y-4">
+          <ol className="flex flex-wrap gap-x-4 gap-y-1 text-[12.5px]" aria-label={tr("Steps")}>
+            {steps.map((l, i) => (
+              <li key={l} aria-current={i === step ? "step" : undefined} className={cx("flex items-center gap-1.5", i === step ? "font-semibold text-accent" : i < step ? "text-fg" : "text-muted")}>
+                <span className={cx("flex h-5 w-5 items-center justify-center rounded-full text-[11px]", i <= step ? "bg-accent-fill text-white" : "bg-field")}>{i + 1}</span>{l}
+              </li>
+            ))}
+          </ol>
+          {step === 0 && <>
+            <p className="text-muted text-[13px]">{tr("Choose the disks: StrataOS recommends how to use them. The selected disks will be completely erased; the system disk is never offered.")}</p>
+            {unfinished.map((a) => <Unfinished key={a.name} a={a} busy={busy} onFinish={() => finish(a)} />)}
+            {!disksQ.data ? <div className="text-muted flex items-center gap-2 text-[13px]"><Loader2 size={15} className="animate-spin" />{tr("Detecting disks…")}</div> : disks.length === 0 ? (
+              !unfinished.length && <Notice>{tr("No free disk: connect a disk, or wipe one on the Disks page. Disks already in a volume are not offered.")}</Notice>
+            ) : <StorageChoice disks={disks} chosen={chosen ?? []} setChosen={setChosen} layout={layout} setLayout={setLayout} />}
+            <UsbDisks disks={usb} />
+          </>}
+          {step === 1 && (
             <Field label={tr("Volume name")} hint={nameOK ? tr("Mounted at /srv/strata/{0}", name) : tr("Letters, digits, - and _ (32 at most), not already used")}>
-              <Input value={name} onChange={(e) => setName(e.target.value)} />
+              <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} />
             </Field>
-          </>
-        )}
-        <UsbDisks disks={usb} />
-        {progress && <div className="text-muted flex items-center gap-2 text-[13px]"><Loader2 size={15} className="animate-spin" />{progress}</div>}
-        <ErrorBox error={err} />
-      </div>
-    </Modal>
+          )}
+          {step === 2 && p && (
+            <dl className="grid gap-x-4 gap-y-2 text-[13px] sm:grid-cols-[10rem_1fr]">
+              <dt className="text-muted">{tr("Volume name")}</dt><dd className="font-medium">{name}</dd>
+              <dt className="text-muted">{tr("Protection")}</dt><dd>{p.label}</dd>
+              <dt className="text-muted">{tr("Usable space")}</dt><dd>{tr("≈ {0} usable", bytes(p.size))}</dd>
+              <dt className="text-muted">{tr("Disks to erase")}</dt>
+              <dd><ul>{sel.map((d) => <li key={d.path}><b>{d.model || d.name}</b> {d.serial && `(${tr("S/N")} ${d.serial})`} — {bytes(d.size)}</li>)}</ul></dd>
+              <dt className="text-muted">{tr("File system")}</dt><dd>Btrfs</dd>
+            </dl>
+          )}
+          {progress && <div className="text-muted flex items-center gap-2 text-[13px]"><Loader2 size={15} className="animate-spin" />{progress}</div>}
+          <ErrorBox error={err} />
+        </div>
+      </Modal>
+      <DangerDialog open={warn} onClose={() => setWarn(false)} password={false}
+        title={tr("Erase the disks and create {0}?", name)}
+        consequence={<div className="space-y-2">
+          <p>{tr("Everything on these disks will be lost:")}</p>
+          <ul className="text-[13px]">{sel.map((d) => <li key={d.path}>· <b>{d.model || d.name}</b> {d.serial && `(${tr("S/N")} ${d.serial})`} — {bytes(d.size)}</li>)}</ul>
+          {progress && <div className="text-muted flex items-center gap-2"><Loader2 size={15} className="animate-spin" />{progress}</div>}
+        </div>}
+        action={tr("Erase and create volume")} accept={tr("I understand that the data will be lost")}
+        onConfirm={create} />
+    </>
   );
 }

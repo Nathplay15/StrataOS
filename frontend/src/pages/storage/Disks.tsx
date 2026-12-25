@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { Activity, Eraser, FlaskConical, HardDrive, Replace, Thermometer } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Activity, ChevronRight, Eraser, FlaskConical, HardDrive, Replace, Thermometer, Usb } from "lucide-react";
 import { api, q } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
 import type { Disk, SmartInfo, Volume } from "../../lib/types";
@@ -15,6 +15,10 @@ import { useIntent } from "../../lib/intent";
 import { SystemDiskCard, useSysDisk } from "./SystemDisk";
 import { SystemSpaceCard } from "../system/SystemSpace";
 import { simpleMode, useUILevel } from "../../lib/uilevel";
+import { DangerDialog } from "../../components/DangerDialog";
+import { AppLink } from "../../components/AppLink";
+import { ItemMenu } from "./ItemMenu";
+import { isExternal } from "./status";
 
 // Disks that belong to a redundancy group: the replacement wizard applies
 // (to a system disk only when the system is mirrored).
@@ -115,13 +119,17 @@ function SmartModal({ disk, onClose, onReplace }: { disk: Disk | null; onClose: 
 }
 
 export default function Disks() {
-  const { confirm } = useUI();
-  const { data, isLoading, error } = useQuery({ queryKey: ["disks"], queryFn: () => api.get<Disk[]>("/api/storage/disks"), refetchInterval: 15000 });
+  const { toast } = useUI();
+  const qc = useQueryClient();
+  const all = useQuery({ queryKey: ["disks"], queryFn: () => api.get<Disk[]>("/api/storage/disks"), refetchInterval: 15000 });
+  const { isLoading, error } = all;
+  // External (USB) disks have their own page; a link below says how many.
+  const data = all.data?.filter((d) => !isExternal(d));
+  const external = all.data?.filter(isExternal) ?? [];
   const [smart, setSmart] = useState<Disk | null>(null);
   const [burn, setBurn] = useState<Disk | null>(null);
   const burnIns = useBurnIns();
   const wear = useSsdWear();
-  const wipe = useAction((d: string) => api.post("/api/storage/disks/wipe", { device: d }), { success: tr("Disk wiped") });
   const [replace, setReplace] = useState<ReplaceSel | null>(null);
   const [replaceId, setReplaceId] = useState<string | null>(null);
   const mirrored = !!useSysDisk().data?.layout.mirrored;
@@ -129,14 +137,7 @@ export default function Disks() {
   const simple = simpleMode(useUILevel());
   useIntent("disks", (i) => setReplace(i.replace));
 
-  const doWipe = async (d: Disk) => {
-    const ok = await confirm({
-      title: tr("Wipe {0}?", simple ? d.model || d.name : d.path),
-      text: <>{tr("All data, partitions and signatures (RAID, LVM, ZFS…) on the disk")}{" "}<b>{d.model}</b> ({bytes(d.size)}{tr(") will be")}{" "}<b>{tr("permanently")}</b> {" "}{tr("destroyed.")}</>,
-      danger: true, confirm: tr("Wipe"), typeToConfirm: d.name,
-    });
-    if (ok) wipe.mutate(d.path);
-  };
+  const [wipe, setWipe] = useState<Disk | null>(null);
 
   return (
     <div>
@@ -146,6 +147,13 @@ export default function Disks() {
       <MissingDisks onReplace={setReplace} />
       <SystemDiskCard />
       <SystemSpaceCard className="mb-5" />
+      {external.length > 0 && (
+        <AppLink to="/storage/external" className="mb-5 flex items-center gap-3 rounded-[var(--radius-card)] border border-line bg-panel px-4 py-3 text-[13px] hover:bg-panel-2" >
+          <Usb size={18} className="text-muted" />
+          <span className="flex-1">{external.length === 1 ? tr("1 external disk connected (USB)") : tr("{0} external disks connected (USB)", external.length)}</span>
+          <span className="text-accent">{tr("External storage")}</span><ChevronRight size={16} className="text-accent" />
+        </AppLink>
+      )}
       {isLoading ? <Spinner /> : !data?.length ? <Empty icon={<HardDrive />} title={tr("No disks detected")} /> : (
         <div className="@container"><div className="grid gap-4 @2xl:grid-cols-2 @4xl:grid-cols-3">
           {data.map((d) => {
@@ -230,13 +238,13 @@ export default function Disks() {
                     );
                   })()}
                 </div>
-                <div className="flex justify-end gap-2 border-t border-line bg-panel-2/50 px-4 py-2.5">
-                  {!d.dataOf && <Button size="sm" variant="ghost" icon={<Activity size={14} />} onClick={() => setSmart(d)}>SMART</Button>}
-                  {!d.dataOf && replaceable(d, mirrored) && <Button size="sm" variant="ghost" icon={<Replace size={14} />} onClick={() => setReplace({ disk: d.path })}>{tr("Replace")}</Button>}
-                  {!d.system && !d.dataOf && <Button size="sm" variant="ghost" icon={<FlaskConical size={14} />} disabled={!!noBurnIn} title={noBurnIn || undefined} onClick={() => setBurn(d)}>{tr("Burn-in test")}</Button>}
-                  {!d.system && d.usage !== "free" && d.usage !== "ceph" && (
-                    <Button size="sm" variant="ghost" className="text-danger" icon={<Eraser size={14} />} disabled={!!inUse} title={inUse || undefined} onClick={() => doWipe(d)}>{tr("Wipe")}</Button>
-                  )}
+                <div className="flex items-center justify-end gap-2 border-t border-line bg-panel-2/50 px-4 py-2">
+                  {!d.dataOf && <Button size="sm" variant="ghost" icon={<Activity size={14} />} onClick={() => setSmart(d)}>{tr("Health details")}</Button>}
+                  <ItemMenu label={d.model || d.name} actions={[
+                    { label: tr("Replace"), icon: <Replace size={15} />, hidden: !!d.dataOf || !replaceable(d, mirrored), onClick: () => setReplace({ disk: d.path }) },
+                    { label: tr("Burn-in test"), icon: <FlaskConical size={15} />, hidden: !!d.system || !!d.dataOf, disabled: !!noBurnIn, title: noBurnIn || undefined, onClick: () => setBurn(d) },
+                    { label: tr("Erase"), icon: <Eraser size={15} />, danger: true, hidden: !!d.system || d.usage === "free" || d.usage === "ceph", disabled: !!inUse, title: inUse || undefined, onClick: () => setWipe(d) },
+                  ]} />
                 </div>
               </Card>
             );
@@ -246,6 +254,7 @@ export default function Disks() {
       <SmartModal disk={smart} onClose={() => setSmart(null)} onReplace={(d) => { setSmart(null); setReplace({ disk: d.path }); }} />
       <ReplaceWizard sel={replace} replacement={replaceId} onClose={() => { setReplace(null); setReplaceId(null); }} />
       <BurnInModal disk={burn} data={burnIns.data} onClose={() => setBurn(null)} />
+      <EraseDisk disk={wipe} simple={simple} onClose={() => setWipe(null)} onDone={() => { toast(tr("Disk erased")); qc.invalidateQueries(); }} />
     </div>
   );
 }
@@ -270,5 +279,20 @@ function MissingDisks({ onReplace }: { onReplace: (s: ReplaceSel) => void }) {
         </Notice>
       ))}
     </div>
+  );
+}
+
+/** Erase a disk: warning, then the password again (checked by the server). */
+export function EraseDisk({ disk, simple, onClose, onDone }: { disk: Disk | null; simple: boolean; onClose: () => void; onDone: () => void }) {
+  return (
+    <DangerDialog open={!!disk} onClose={onClose}
+      title={tr("Erase the disk {0}?", disk ? (simple ? disk.model || disk.name : `${disk.model || disk.name} (${disk.path})`) : "")}
+      consequence={<div className="space-y-2">
+        <p>{tr("Everything on this disk ({0}) will be lost: files, partitions and what made it part of a RAID, LVM or ZFS group.", disk ? bytes(disk.size) : "")}</p>
+        <p className="text-muted">{tr("This cannot be undone. Copy what you want to keep to another place first.")}</p>
+      </div>}
+      action={tr("Erase")} accept={tr("I understand that the data will be lost")}
+      onConfirm={(password) => api.post("/api/storage/disks/wipe", { device: disk!.path, password })}
+      onDone={onDone} />
   );
 }

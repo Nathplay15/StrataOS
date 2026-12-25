@@ -1,15 +1,18 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, Camera, Database, FolderPlus, Import, Plus, Plug, RefreshCw, Replace, ShieldCheck, Trash2, Lock } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { AlertTriangle, Camera, Database, FolderPlus, Gauge, HardDrive, Import, ListX, PieChart, Plus, Plug, RefreshCw, Replace, ShieldCheck, ShieldOff, Trash2, Lock, Wrench } from "lucide-react";
+import { useOpenPage } from "../../components/AppLink";
 import { api } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
-import type { BlockDevice, BtrfsInfo, QuotaTarget, Volume, VolumeMissing } from "../../lib/types";
+import type { BlockDevice, BtrfsInfo, QuotaTarget, RaidArray, Volume, VolumeMissing } from "../../lib/types";
 import { ReplaceLink } from "./ReplaceDisk";
 import { StorageAssistant } from "./StorageAssistant";
 import { bytes, cx, pct, dateTime } from "../../lib/format";
 import { deviceLabels, useDisks } from "../../lib/diskLabels";
-import { Badge, Button, Card, Checkbox, Empty, ErrorBox, Field, Health, Input, Modal, Notice, PageHeader, Progress, Select, Spinner, Switch, useUI } from "../../components/ui";
+import { Badge, Button, Card, Empty, ErrorBox, Field, Health, Input, Modal, Notice, PageHeader, Progress, Select, Spinner, Switch, useUI } from "../../components/ui";
 import { DiskPicker } from "../../components/DiskPicker";
+import { DangerDialog } from "../../components/DangerDialog";
+import { ItemMenu } from "./ItemMenu";
 import { tr } from "../../lib/i18n";
 import { simpleMode, useUILevel } from "../../lib/uilevel";
 
@@ -87,7 +90,7 @@ function CreateModal({ onClose }: { onClose: () => void }) {
   );
 }
 
-function ImportModal({ onClose }: { onClose: () => void }) {
+export function ImportModal({ onClose }: { onClose: () => void }) {
   const { data } = useQuery({ queryKey: ["block"], queryFn: () => api.get<BlockDevice[]>("/api/storage/block") });
   const [sel, setSel] = useState("");
   const [name, setName] = useState("");
@@ -222,37 +225,47 @@ function BtrfsPanel({ v }: { v: Volume }) {
   );
 }
 
+/** Volume profiles that keep a second copy of every file. */
+const protectedProfiles = ["raid1", "raid1c3", "raid1c4", "raid10", "raid5", "raid6"];
+
+/** Whether the volume survives a disk failure: its Btrfs profile, or the RAID array under it. */
+export function volumeProtection(v: Volume, raids: RaidArray[]): boolean {
+  if (v.profile && protectedProfiles.includes(v.profile.toLowerCase())) return true;
+  return v.devices.some((d) => raids.some((a) => (d === a.device || d === `/dev/md/${a.label}` || d === `/dev/md/${a.name}`) && /raid(1|5|6|10)$/.test(a.level)));
+}
+
 export default function Volumes() {
   const disks = useDisks();
   // Simple mode: volumes by their disks, without mount points or /dev names.
   const simple = simpleMode(useUILevel());
-  const { confirm } = useUI();
+  const { confirm, toast } = useUI();
+  const qc = useQueryClient();
+  const nav = useOpenPage();
   const [create, setCreate] = useState(false);
   const [guided, setGuided] = useState(false);
   const [imp, setImp] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
+  const [erase, setErase] = useState<Volume | null>(null);
   const { data, isLoading, error } = useQuery({ queryKey: ["volumes"], queryFn: () => api.get<Volume[]>("/api/storage/volumes"), refetchInterval: 10000 });
-  const del = useAction((p: { id: string; wipe: boolean }) => api.del(`/api/storage/volumes/${p.id}${p.wipe ? "?wipe=1" : ""}`), { success: tr("Volume deleted") });
+  const raids = useQuery({ queryKey: ["raid"], queryFn: () => api.get<RaidArray[]>("/api/storage/raid") });
+  const del = useAction((id: string) => api.del(`/api/storage/volumes/${id}`), { success: tr("Volume removed from the list") });
   const mount = useAction((id: string) => api.post(`/api/storage/volumes/${id}/mount`), { success: tr("Volume mounted") });
   const mountDegraded = useAction((id: string) => api.post(`/api/storage/volumes/${id}/mount`, { degraded: true }), { success: tr("Volume mounted in degraded mode") });
   const quotas = useQuery({ queryKey: ["quota-targets"], queryFn: () => api.get<QuotaTarget[]>("/api/quotas/targets") });
   const enableQuota = useAction((id: string) => api.post(`/api/storage/volumes/${id}/quota`));
   const quotaOf = (v: Volume) => quotas.data?.find((q) => q.target === v.id && q.kind === v.fsType);
 
+  // Removing keeps the data on the disks (it can be imported again); erasing
+  // goes through the danger dialog and the password, checked by the server.
   const remove = async (v: Volume) => {
-    wipeRef.current = false;
     const ok = await confirm({
-      title: tr("Delete volume {0}?", v.name),
-      text: (
-        <div className="space-y-3">
-          <p>{tr("The volume will be unmounted and removed from StrataOS.")}</p>
-          <WipeToggle />
-        </div>
-      ),
-      danger: true, typeToConfirm: v.name, confirm: tr("Delete"),
+      title: tr("Remove volume {0} from the list?", v.name),
+      text: tr("The volume is unmounted and removed from StrataOS. Its data stays on the disks: you can import it again later."),
+      confirm: tr("Remove"),
     });
-    if (ok) del.mutate({ id: v.id, wipe: wipeRef.current });
+    if (ok) del.mutate(v.id);
   };
+  const diskNames = (v: Volume) => [...new Set(v.devices.flatMap((d) => deviceLabels(d, disks)))].join(", ");
 
   return (
     <div>
@@ -265,50 +278,70 @@ export default function Volumes() {
         <Card><Empty icon={<Database />} title={tr("No volumes")} text={tr("A volume is a file system (ext4, XFS or Btrfs) created on a disk, a RAID array or an LVM volume. ZFS pools are managed on the ZFS page.")} action={<div className="flex flex-wrap justify-center gap-2"><Button variant="primary" icon={<Plus size={15} />} onClick={() => setGuided(true)}>{tr("Create storage")}</Button><Button variant="ghost" onClick={() => setCreate(true)}>{tr("Advanced options")}</Button></div>} /></Card>
       ) : (
         <div className="space-y-4">
-          {data.map((v) => (
-            <Card key={v.id}>
-              <div className="flex flex-wrap items-center gap-4">
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-accent-soft text-accent"><Database size={20} /></div>
-                <div className="min-w-[240px] flex-1">
-                  {/* Badges wrap instead of running under the usage bar. */}
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold">{v.name} <Badge>{v.fsType}</Badge>{v.profile && <Badge tone="accent">{v.profile}</Badge>}{v.managedVg && <Badge tone="ok">{tr("SSD cache")}</Badge>} <Health value={v.health} /></div>
-                  {simple
-                    ? <div className="text-muted text-[12px]">{[...new Set(v.devices.flatMap((d) => deviceLabels(d, disks)))].join(", ")}</div>
-                    : <div className="text-muted text-[12px]" title={v.devices.join(", ")}>{v.mountPoint} · {[...new Set(v.devices.flatMap((d) => deviceLabels(d, disks)))].join(", ")}</div>}
-                </div>
-                <div className="w-full max-w-sm sm:w-72">
-                  <Progress value={pct(v.usage.used, v.usage.total)} />
-                  <div className="mt-1.5 flex justify-between text-[12px] text-muted"><span>{bytes(v.usage.used)} {" "}{tr("used")}</span><span>{bytes(v.usage.total)}</span></div>
-                </div>
-                <div className="flex gap-1">
-                  {quotaOf(v)?.supported && (quotaOf(v)!.enabled ? <span className="self-center"><Badge tone="ok">{tr("Quotas")}</Badge></span> : v.mounted && (
-                    <Button size="sm" variant="ghost" onClick={async () => { if (await confirm({ title: tr("Enable quotas on {0}?", v.name), text: tr("The volume is unmounted for a few seconds: close open files and stop the applications using it. Shares resume automatically."), confirm: tr("Enable") })) enableQuota.mutate(v.id); }}>{tr("Enable quotas")}</Button>
-                  ))}
+          {data.map((v) => {
+            const prot = volumeProtection(v, raids.data ?? []);
+            const q = quotaOf(v);
+            const used = pct(v.usage.used, v.usage.total);
+            return (
+              <Card key={v.id} pad={false} data-volume={v.name}>
+                {/* One block per volume: name and state, then its space, then its disks. */}
+                <div className="flex flex-wrap items-start gap-3 px-5 pt-4">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-ctl)] bg-accent-soft text-accent"><Database size={19} /></div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px] font-semibold">
+                      {v.name} <Health value={v.health} />
+                      {v.usb && <Badge>{tr("USB disk")}</Badge>}
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[12px] text-muted">
+                      <span className={cx("inline-flex items-center gap-1", prot ? "text-ok" : "")}>{prot ? <ShieldCheck size={13} /> : <ShieldOff size={13} />}{prot ? tr("Protected: a disk can fail without loss") : tr("No protection if a disk fails")}</span>
+                      {!simple && <><span>·</span><span>{v.fsType}{v.profile ? ` ${v.profile}` : ""}</span><span>·</span><span className="mono">{v.mountPoint}</span></>}
+                      {v.managedVg && <Badge tone="ok">{tr("SSD cache")}</Badge>}
+                      {q?.enabled && <Badge tone="ok">{tr("Quotas")}</Badge>}
+                    </div>
+                  </div>
                   {!v.mounted && !v.missing && <Button size="sm" icon={<Plug size={14} />} onClick={() => mount.mutate(v.id)}>{tr("Mount")}</Button>}
-                  {v.fsType === "btrfs" && v.mounted && <Button size="sm" variant="ghost" onClick={() => setOpen(open === v.id ? null : v.id)}>{open === v.id ? tr("Hide") : tr("Btrfs…")}</Button>}
-                  <Button size="sm" variant="ghost" className="text-danger" icon={<Trash2 size={14} />} onClick={() => remove(v)} />
+                  <ItemMenu label={v.name} actions={[
+                    { label: open === v.id ? tr("Hide Btrfs tools") : tr("Btrfs tools"), icon: <Wrench size={15} />, onClick: () => setOpen(open === v.id ? null : v.id), hidden: !(v.fsType === "btrfs" && v.mounted) },
+                    { label: tr("Space used"), icon: <PieChart size={15} />, onClick: () => nav("/storage/analyzer"), hidden: !v.mounted },
+                    { label: tr("Enable quotas"), icon: <Gauge size={15} />, hidden: !(q?.supported && !q.enabled && v.mounted), onClick: async () => { if (await confirm({ title: tr("Enable quotas on {0}?", v.name), text: tr("The volume is unmounted for a few seconds: close open files and stop the applications using it. Shares resume automatically."), confirm: tr("Enable") })) enableQuota.mutate(v.id); } },
+                    { label: tr("Remove from the list"), icon: <ListX size={15} />, onClick: () => remove(v) },
+                    { label: tr("Erase and delete"), icon: <Trash2 size={15} />, danger: true, onClick: () => setErase(v) },
+                  ]} />
                 </div>
-              </div>
-              {v.missing && <MissingDisk m={v.missing} busy={mountDegraded.isPending} onMount={() => mountDegraded.mutate(v.id)} />}
-              {v.shares.length > 0 && <div className="mt-3 text-[12px] text-muted">{tr("Shares:")}{" "}{v.shares.join(", ")}</div>}
-              {open === v.id && <BtrfsPanel v={v} />}
-            </Card>
-          ))}
+                <div className="px-5 pb-4 pt-3">
+                  <Progress value={used} tone={used >= 90 ? "danger" : used >= 80 ? "warn" : undefined} />
+                  <div className="mt-1.5 flex flex-wrap justify-between gap-2 text-[12px] text-muted">
+                    <span>{v.mounted ? tr("{0} used of {1}", bytes(v.usage.used), bytes(v.usage.total)) : tr("Not mounted")}</span>
+                    {v.mounted && <span>{tr("{0} free", bytes(v.usage.free))}</span>}
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-1.5" title={v.devices.join(", ")}>
+                    {[...new Set(v.devices.flatMap((d) => deviceLabels(d, disks)))].map((n) => (
+                      <span key={n} className="inline-flex items-center gap-1.5 rounded-[var(--radius-ctl)] bg-field px-2 py-1 text-[12px]"><HardDrive size={13} className="text-muted" />{n}</span>
+                    ))}
+                  </div>
+                  {v.shares.length > 0 && <div className="mt-3 text-[12px] text-muted">{tr("Shares:")}{" "}{v.shares.join(", ")}</div>}
+                  {v.missing && <MissingDisk m={v.missing} busy={mountDegraded.isPending} onMount={() => mountDegraded.mutate(v.id)} />}
+                  {open === v.id && <BtrfsPanel v={v} />}
+                </div>
+              </Card>
+            );
+          })}
         </div>
       )}
       {guided && <StorageAssistant onClose={() => setGuided(false)} onAdvanced={() => { setGuided(false); setCreate(true); }} />}
       {create && <CreateModal onClose={() => setCreate(false)} />}
       {imp && <ImportModal onClose={() => setImp(false)} />}
-      {del.error && <ErrorBox error={del.error} />}
+      <DangerDialog open={!!erase} onClose={() => setErase(null)}
+        title={tr("Erase the volume {0}?", erase?.name ?? "")}
+        consequence={<div className="space-y-2">
+          <p>{tr("Everything on this volume will be lost: its files and shared folders' data, on the disks {0}.", erase ? diskNames(erase) : "")}</p>
+          <p className="text-muted">{tr("This cannot be undone. Copy what you want to keep to another place first.")}</p>
+        </div>}
+        action={tr("Erase")} accept={tr("I understand that the data will be lost")}
+        onConfirm={(password) => api.del(`/api/storage/volumes/${erase!.id}?wipe=1`, { password })}
+        onDone={() => { toast(tr("Volume erased")); qc.invalidateQueries(); }} />
     </div>
   );
-}
-
-// The confirm dialog content is rendered outside this component's state, so keep the wipe choice in a ref.
-const wipeRef = { current: false };
-function WipeToggle() {
-  const [v, setV] = useState(false);
-  return <Checkbox checked={v} onChange={(x) => { setV(x); wipeRef.current = x; }} label={tr("Also wipe filesystem signatures (irreversible)")} />;
 }
 
 /** "S/N X (model)" for each missing disk of a volume, or "1/2" when unknown. */

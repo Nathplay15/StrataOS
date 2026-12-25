@@ -182,6 +182,8 @@ export interface Volume {
   health: string;
   /** A Btrfs volume on several disks with one of them gone (api/btrfs_missing.go). */
   missing?: VolumeMissing;
+  /** On a USB disk (a backup disk), apart from the data volumes. */
+  usb?: boolean;
 }
 
 export interface VolumeMissing {

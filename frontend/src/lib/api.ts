@@ -79,7 +79,7 @@ export const api = {
     return request<T>("POST", p, b);
   },
   put: <T>(p: string, b: unknown = {}) => request<T>("PUT", p, b),
-  del: <T>(p: string) => request<T>("DELETE", p),
+  del: <T>(p: string, b?: unknown) => request<T>("DELETE", p, b),
 };
 
 export function wsURL(path: string) {

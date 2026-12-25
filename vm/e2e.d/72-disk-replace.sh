@@ -90,7 +90,7 @@ else
     check "pool online" "$(c GET /api/storage/zfs | py "print([p['health'] for p in d['pools'] if p['name']=='rz'][0])")" "ONLINE"
     check "data intact" "$(vm "sudo sha256sum /srv/strata/rz/blob")" "$SUM"
     c DELETE /api/storage/zfs/rz >/dev/null
-    for d in "$R1" "$R2" "$R3"; do [ "$(usage_of "$d")" = free ] || c POST /api/storage/disks/wipe -d "{\"device\":\"$d\"}" >/dev/null; done
+    for d in "$R1" "$R2" "$R3"; do [ "$(usage_of "$d")" = free ] || c POST /api/storage/disks/wipe -d "{\"device\":\"$d\",\"password\":\"$ADMIN_PASS\"}" >/dev/null; done
     wait_free "$R1" "$R2" "$R3"
   else
     echo "  (ZFS not installed: ZFS replacement skipped)"
@@ -109,7 +109,7 @@ else
   check "mounted data intact" "$(vm "sudo sha256sum /mnt/rv/blob")" "$SUM"
   vm "sudo umount /mnt/rv"
   c DELETE /api/storage/lvm/rv/lv/data >/dev/null; c DELETE /api/storage/lvm/rv >/dev/null
-  for d in "$R1" "$R2" "$R3" "$R4"; do [ "$(usage_of "$d")" = free ] || c POST /api/storage/disks/wipe -d "{\"device\":\"$d\"}" >/dev/null; done
+  for d in "$R1" "$R2" "$R3" "$R4"; do [ "$(usage_of "$d")" = free ] || c POST /api/storage/disks/wipe -d "{\"device\":\"$d\",\"password\":\"$ADMIN_PASS\"}" >/dev/null; done
   wait_free "$R1" "$R2" "$R3" "$R4"
   check "extra disks free again" "$(for d in "$R1" "$R2" "$R3" "$R4"; do usage_of "$d"; done | sort -u | tr '\n' ' ')" "free "
   for id in $(c GET /api/storage/replace | py 'print(" ".join(i["id"] for i in d["items"] if not i["running"]))'); do c DELETE "/api/storage/replace/$id" >/dev/null; done

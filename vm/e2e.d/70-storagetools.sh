@@ -37,7 +37,7 @@ if [ -n "$BD" ]; then
   check "write test needs the typed confirmation" "$(c POST /api/storage/burnin -d '{"device":"'$BD'","mode":"write"}')" "erases the whole disk"
   check "system disk refused" "$(c POST /api/storage/burnin -d '{"device":"/dev/vda","mode":"read"}')" "system disk"
   BJ=$(c POST /api/storage/burnin -d '{"device":"'$BD'","mode":"read","shortTest":true,"longTest":false,"blocks":65536}')
-  check "disk reserved during the test" "$(c POST /api/storage/disks/wipe -d '{"device":"'$BD'"}')" "busy"
+  check "disk reserved during the test" "$(c POST /api/storage/disks/wipe -d '{"device":"'$BD'","password":"'"$ADMIN_PASS"'"}')" "busy"
   check "burn-in test of $BN" "$(job "$BJ")" "success"
   BR=$(c GET /api/storage/burnin)
   check "report stored: passed, no bad block" "$(echo "$BR" | py 'r=d["reports"][0]; print(r["device"], r["result"], r["badBlocks"], [s["name"] for s in r["steps"]])')" "$BD passed 0 ['smart-short', 'badblocks']"

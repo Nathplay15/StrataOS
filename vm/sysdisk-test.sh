@@ -170,7 +170,7 @@ part_datadisks() {
   check "data partitions offered as free" "$(c GET /api/storage/disks | py 'print(sorted(x["usage"] for x in d if x.get("dataOf")))')" "['free', 'free']"
   P1=$(c GET /api/storage/disks | py "print([x['path'] for x in d if x.get('dataOf')=='$N1'][0])")
   P2=$(c GET /api/storage/disks | py "print([x['path'] for x in d if x.get('dataOf')=='$N2'][0])")
-  check "a system partition is refused" "$(c POST /api/storage/disks/wipe -d '{"device":"'"${H1}"'3"}')" "system disk"
+  check "a system partition is refused" "$(c POST /api/storage/disks/wipe -d '{"device":"'"${H1}"'3","password":"Strata-Test-2026"}')" "system disk"
   check "RAID 1 on the data partitions" "$(job "$(c POST /api/storage/raid -d '{"name":"dd","level":"1","devices":["'"$P1"'","'"$P2"'"]}')")" "success"
   check "volume on it" "$(job "$(c POST /api/storage/volumes -d '{"name":"dd","fsType":"ext4","devices":["/dev/md/dd"]}')")" "success"
   vm "echo data-kept | sudo tee /srv/strata/dd/f >/dev/null"

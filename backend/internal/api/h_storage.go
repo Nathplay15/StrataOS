@@ -104,8 +104,15 @@ func (s *Server) storageRoutes() {
 		return nil, nil
 	})
 	s.admin("POST /api/storage/disks/wipe", func(r *http.Request) (any, error) {
-		var req struct{ Device string }
+		var req struct {
+			Device   string
+			Password string `json:"password"`
+		}
 		if err := decode(r, &req); err != nil {
+			return nil, err
+		}
+		// Erasing a disk asks for the password again (requireConfirm).
+		if err := s.requireConfirm(r, req.Password); err != nil {
 			return nil, err
 		}
 		storage.Lock.Lock()
@@ -466,6 +473,20 @@ func (s *Server) storageRoutes() {
 			return nil, err
 		}
 		wipe := r.URL.Query().Get("wipe") == "1"
+		if wipe {
+			// Erasing the disks asks for the password again (JSON body
+			// {"password": …}); removing the volume from the list alone
+			// keeps the data and does not.
+			var req struct {
+				Password string `json:"password"`
+			}
+			if err := decode(r, &req); err != nil {
+				return nil, err
+			}
+			if err := s.requireConfirm(r, req.Password); err != nil {
+				return nil, err
+			}
+		}
 		var used []string
 		s.store.Read(func(st *store.State) {
 			for _, sh := range st.Shares {

@@ -126,7 +126,7 @@ check "pools and filesystem" "$(api 2 GET /api/ceph | py 'print(sorted(p["name"]
 check "metadata servers" "$(api 1 GET /api/ceph | py 'print(sorted(x["status"] for x in d["daemons"] if x["kind"]=="mds"))')" "'up'"
 check "roles of the members" "$(api 3 GET /api/cluster | py 'print([m["roles"] for m in d["members"]])')" "'mds', 'mgr', 'mon', 'osd'"
 check "Ceph disk shown as such" "$(api 2 GET /api/storage/disks | py 'print([x["usage"] for x in d if x["serial"].endswith("-1")])')" "['ceph']"
-check "a Ceph disk cannot be wiped" "$(api 2 POST /api/storage/disks/wipe -d "{\"device\":\"$(api 2 GET /api/storage/disks | py 'print([x["path"] for x in d if x["usage"]=="ceph"][0])')\"}")" "error"
+check "a Ceph disk cannot be wiped" "$(api 2 POST /api/storage/disks/wipe -d "{\"device\":\"$(api 2 GET /api/storage/disks | py 'print([x["path"] for x in d if x["usage"]=="ceph"][0])')\",\"password\":\"$ADMIN_PASS\"}")" "error"
 check "keys root only" "$(N 2 ssh 'stat -c "%a %U" /etc/ceph/ceph.client.admin.keyring /var/lib/ceph/bootstrap-osd/ceph.keyring')" "600 root"
 check "no key in the job logs" "$(api 1 GET /api/jobs | py 'import re; print([j["id"] for j in d if re.search(r"AQ[A-Za-z0-9+/]{36}", json.dumps(j))] or "none")')" "none"
 for i in 1 2 3; do N "$i" ssh 'free -m | sed -n 2p; ps -eo rss,comm --sort=-rss | head -6 | tr "\n" " "' | sed "s/^/  ceph$i: /"; done
@@ -256,7 +256,7 @@ check "destroy refused while volumes are used" "$(job 1 "$(api 1 DELETE '/api/ce
 api 1 DELETE /api/shares/CephShare >/dev/null
 check "VM storage removed" "$(api 1 DELETE /api/ceph/vm-pools/ceph-local-rbd)" '"ok":true'
 for n in 1 2; do for v in $(api $n GET /api/ceph/storage | py 'print(" ".join(v["volumeId"] for v in d["volumes"]))'); do
-  check "Ceph volume removed on ceph$n" "$(api $n DELETE "/api/storage/volumes/$v?wipe=1")" '"ok":true'; done; done
+  check "Ceph volume removed on ceph$n" "$(api $n DELETE "/api/storage/volumes/$v?wipe=1" -d "{\"password\":\"$ADMIN_PASS\"}")" '"ok":true'; done; done
 check "RBD image deleted with its volume" "$(N 1 ssh 'sudo rbd ls rbd | grep -c nas1 || true') $(N 1 ssh 'ls /dev/rbd* 2>/dev/null | wc -l')" "0 0"
 check "Ceph cluster destroyed" "$(job 1 "$(api 1 DELETE '/api/ceph?confirm=Lab')" 300)" "success"
 check "disks free again" "$(for i in 1 2 3; do api "$i" GET /api/storage/disks | py 'print([x["usage"] for x in d if not x.get("system")], end=" ")'; done)" "['free', 'free'] ['free', 'free'] ['free', 'free']"
