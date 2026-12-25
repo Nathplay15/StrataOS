@@ -101,7 +101,7 @@ const shots = {
   photos: { windows: [{ app: "photos", maximized: true }], wait: 4000 },
   "sign-in": { mode: "classic", signedOut: true },
   // One window, between the icons and the widgets, so neither is hidden.
-  "desktop-light": { theme: "light", windows: [{ app: "files" }], geometry: { files: { x: 330, y: 70, w: 780, h: 560 } }, after: openFolder("Documents") },
+  "desktop-light": { theme: "light", windows: [{ app: "files" }], geometry: { files: { x: 396, y: 70, w: 730, h: 560 } }, after: openFolder("Documents") },
   // The phone layout (Standard style unless said otherwise), 390 × 844 at 2×.
   mobile: phone({ theme: "dark" }),
   "mobile-home-light": phone({ theme: "light" }),
