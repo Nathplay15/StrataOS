@@ -62,7 +62,7 @@ function Level({ value, label }: { value: number; label: string }) {
   );
 }
 
-/** Processor and memory use with the network speed; opens the Resource Monitor. */
+/** Processor and memory use with the network speed; opens the Task Manager. */
 function ResourceMeters() {
   const wm = useWM()!;
   const visible = useVisible();
@@ -70,7 +70,7 @@ function ResourceMeters() {
   const last = stats.data?.history.at(-1);
   if (!last) return null;
   const mem = pct(last.memUsed, last.memTotal);
-  const text = tr("Processor {0} %, memory {1} %, receiving {2}, sending {3}. Open the Resource Monitor", last.cpu.toFixed(0), mem.toFixed(0), rate(last.netRx), rate(last.netTx));
+  const text = tr("Processor {0} %, memory {1} %, receiving {2}, sending {3}. Open the Task Manager", last.cpu.toFixed(0), mem.toFixed(0), rate(last.netRx), rate(last.netTx));
   return (
     <button type="button" onClick={() => wm.open("monitor")} title={text} aria-label={text} className={cx(barBtn, "gap-2.5 px-2")} data-bar="gauges">
       <span className="flex flex-col gap-0.5">

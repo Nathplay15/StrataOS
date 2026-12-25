@@ -75,7 +75,7 @@ export function PersonalWindow({ me, open, section = "wallpaper", onSection, onD
   ];
   const tile = "relative h-20 overflow-hidden rounded-xl border-2 transition";
   const bar: { id: BarItem; label: string; hint: string; admin?: boolean }[] = [
-    { id: "gauges", label: tr("Resource meters"), hint: tr("Processor, memory and network use. A click opens the Resource Monitor."), admin: true },
+    { id: "gauges", label: tr("Resource meters"), hint: tr("Processor, memory and network use. A click opens the Task Manager."), admin: true },
     { id: "storage", label: tr("External drives"), hint: tr("Shown while a USB drive is plugged in: open it or back up to it."), admin: true },
     { id: "widgets", label: tr("Widgets button"), hint: tr("Shows or hides the widgets on the right of the desktop.") },
     { id: "player", label: tr("Music player"), hint: tr("The song playing, with play and pause.") },
