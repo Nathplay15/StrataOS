@@ -27,9 +27,9 @@ put_rights() { # put_rights <path> <entries> <mode> [password]
 }
 r=$(put_rights "$PP/docs" "$(acl_ro "$PP/docs")" merge)
 check "merge started as a job" "$(job "$(echo "$r" | py 'print(json.dumps(d.get("job") or d))')")" "success"
-check "merge: a file deep inside is read-only for alice" "$(vm "getfacl -p $PP/docs/sub/deep/g.txt 2>/dev/null | grep '^user:$USER_NAME:'")" "user:$USER_NAME:r--"
-check "merge: new files follow (default right)" "$(vm "getfacl -p $PP/docs/sub 2>/dev/null | grep '^default:user:$USER_NAME:'")" "default:user:$USER_NAME:r-x"
-check "merge keeps an extra right" "$(vm "getfacl -p $PP/docs/sub 2>/dev/null | grep '^user:nobody:'")" "user:nobody:rwx"
+check "merge: a file deep inside is read-only for alice" "$(vm "sudo getfacl -p $PP/docs/sub/deep/g.txt 2>/dev/null | grep '^user:$USER_NAME:'")" "user:$USER_NAME:r--"
+check "merge: new files follow (default right)" "$(vm "sudo getfacl -p $PP/docs/sub 2>/dev/null | grep '^default:user:$USER_NAME:'")" "default:user:$USER_NAME:r-x"
+check "merge keeps an extra right" "$(vm "sudo getfacl -p $PP/docs/sub 2>/dev/null | grep '^user:nobody:'")" "user:nobody:rwx"
 check "alice cannot write inside any more (SMB)" "$(vm "smbclient //localhost/$PS -U '$USER_NAME%$USER_PASS' -c 'cd docs/sub; put /tmp/ps.txt after.txt' 2>&1")" "ACCESS_DENIED"
 check "alice still reads inside (SMB)" "$(vm "smbclient //localhost/$PS -U '$USER_NAME%$USER_PASS' -c 'cd docs/sub/deep; get g.txt /tmp/ps-get.txt' 2>&1")" "getting file"
 check "alice cannot write inside any more (API)" "$(u POST /api/files/mkdir -d "{\"path\":\"$PP/docs/sub/new\"}" -o /dev/null -w '%{http_code}')" "403"
@@ -39,8 +39,8 @@ check "alice still writes at the top of the folder (API)" "$(u POST /api/files/m
 # Overwrite on docs/: exactly the folder's rights, nobody's extra right goes.
 r=$(put_rights "$PP/docs" "$(acl_ro "$PP/docs")" overwrite)
 check "overwrite on a subfolder needs no password" "$(job "$(echo "$r" | py 'print(json.dumps(d.get("job") or d))')")" "success"
-check "overwrite removes the extra right" "$(vm "getfacl -p $PP/docs/sub 2>/dev/null | grep -c '^user:nobody:'")" "0"
-check "overwrite: alice read-only deep inside" "$(vm "getfacl -p $PP/docs/sub/deep 2>/dev/null | grep '^user:$USER_NAME:'")" "user:$USER_NAME:r-x"
+check "overwrite removes the extra right" "$(vm "sudo getfacl -p $PP/docs/sub 2>/dev/null | grep -c '^user:nobody:'")" "0"
+check "overwrite: alice read-only deep inside" "$(vm "sudo getfacl -p $PP/docs/sub/deep 2>/dev/null | grep '^user:$USER_NAME:'")" "user:$USER_NAME:r-x"
 check "alice read-only after overwrite (SMB)" "$(vm "smbclient //localhost/$PS -U '$USER_NAME%$USER_PASS' -c 'cd docs/sub/deep; put /tmp/ps.txt x.txt' 2>&1")" "ACCESS_DENIED"
 check "alice read-only after overwrite (API)" "$(u POST /api/files/mkdir -d "{\"path\":\"$PP/docs/sub/deep/new\"}" -o /dev/null -w '%{http_code}')" "403"
 
@@ -55,7 +55,7 @@ check "and in the API" "$(u POST /api/files/mkdir -d "{\"path\":\"$PP/docs/sub/n
 upd=$(c GET /api/shares | py "s=[x for x in d if x['name']=='$PS'][0]; s['permissions']['$USER_NAME']='ro'; s['apply']='merge'; print(json.dumps(s))")
 r=$(c PUT "/api/shares/$PS" -d "$upd")
 check "share rights saved with Merge inside" "$(job "$(echo "$r" | py 'print(json.dumps(d.get("job") or d))')")" "success"
-check "the share's new right reached the files" "$(vm "getfacl -p $PP/docs/sub/f.txt 2>/dev/null | grep '^user:$USER_NAME:'")" "user:$USER_NAME:r--"
+check "the share's new right reached the files" "$(vm "sudo getfacl -p $PP/docs/sub/f.txt 2>/dev/null | grep '^user:$USER_NAME:'")" "user:$USER_NAME:r--"
 
 # Permission viewer.
 check "viewer: alice's right and its source" "$(c GET "/api/permissions/effective?user=$USER_NAME" | py "r=[x for x in d if x['share']=='$PS'][0]; print(r['perm'], r.get('own'))")" "ro True"
