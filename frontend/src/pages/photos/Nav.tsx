@@ -3,6 +3,7 @@ import { BookImage, Copy, Folder, History, Images, RefreshCcw, Settings, Sparkle
 import { cx } from "../../lib/format";
 import { tr } from "../../lib/i18n";
 import { SideNav } from "../../components/ui";
+import { MobileTabs, useIsPhone } from "../../components/mobile/MobileTabs";
 
 // The navigation of Photos: a side menu on a wide window, a tab bar at the
 // bottom on a phone (or a narrow window), with chips for the sections that
@@ -89,6 +90,14 @@ export function PhotosChips({ value, onChange, unread }: { value: SectionId; onC
 /** Phone: the tab bar at the bottom of Photos (above the phone's own tab bar). */
 export function PhotosTabBar({ value, onChange, unread, bottom }: { value: SectionId; onChange: (s: SectionId) => void; unread: number; bottom: number }) {
   const cur = tabOf(value);
+  const phone = useIsPhone();
+  // Phones: the app's tabs take the place of the main bar at the bottom.
+  if (phone) {
+    return (
+      <MobileTabs label={tr("Photos")} value={cur.id} onChange={(id) => onChange(TABS.find((t) => t.id === id)!.sections[0])}
+        tabs={TABS.map((t) => ({ id: t.id, label: t.label(), icon: t.icon, badge: t.id === "albums" ? unread : undefined }))} />
+    );
+  }
   return (
     <nav className="photos-tabbar sticky z-20 mt-4 @3xl:hidden" style={{ bottom: bottom + 8 }} aria-label={tr("Photos")}>
       <div className="card-raised mx-auto flex max-w-[480px] rounded-[var(--radius-card)] border border-line bg-panel p-1 shadow-[var(--shadow-raised)]">
