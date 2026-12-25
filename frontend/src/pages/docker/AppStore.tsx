@@ -9,6 +9,7 @@ import { ago, bytes, cx } from "../../lib/format";
 import { Badge, Button, Card, Empty, ErrorBox, Field, Health, IconButton, Input, Modal, Notice, PageHeader, Select, SideNav, Spinner, Switch, useUI, type SideNavItem } from "../../components/ui";
 import { AppPathField, confirmSystemDisk, isMedia, NoVolumeNotice, useAppPlaces } from "./appPaths";
 import { chosenVolume, onVolume, useAppCenterSettings, type AppCenterSettings } from "./appSettings";
+import { AppsPlace, DockerMoveDialog } from "./DockerDataMove";
 import { DockerGuard } from "./Containers";
 import { tr } from "../../lib/i18n";
 import { shown, simpleMode, useUILevel } from "../../lib/uilevel";
@@ -235,7 +236,7 @@ function Heading({ icon, title, text }: { icon: ReactNode; title: string; text?:
 }
 
 /** App Center settings (kept in this browser). */
-function SettingsModal({ settings, onSave, onClose }: { settings: AppCenterSettings; onSave: (s: AppCenterSettings) => void; onClose: () => void }) {
+function SettingsModal({ settings, onSave, onClose, onMove }: { settings: AppCenterSettings; onSave: (s: AppCenterSettings) => void; onClose: () => void; onMove: () => void }) {
   const [s, setS] = useState(settings);
   const places = useAppPlaces();
   const updates = useDockerUpdates();
@@ -252,6 +253,7 @@ function SettingsModal({ settings, onSave, onClose }: { settings: AppCenterSetti
             {places.volumes.map((v) => <option key={v.path} value={v.path}>{tr("{0} ({1} free)", v.label, bytes(v.free))}</option>)}
           </Select>
         </Field>
+        <AppsPlace onMove={() => { onClose(); onMove(); }} />
         <Switch checked={s.hideInstalled} onChange={(v) => setS({ ...s, hideInstalled: v })} label={tr("Hide installed apps")} hint={tr("Installed apps then show only under Installed.")} />
         <div>
           <div className="mb-1 text-[13px] font-medium">{tr("Updates")}</div>
@@ -290,6 +292,7 @@ export default function AppStore() {
   const [sources, setSources] = useState(false);
   const [settings, saveSettings] = useAppCenterSettings();
   const [showSettings, setShowSettings] = useState(false);
+  const [moveApps, setMoveApps] = useState(false);
   // Catalog texts are English in Go and translated here (custom apps keep their own text).
   // Simple mode: the App Center keeps to the everyday apps; the developer
   // and monitoring tools (and the expert buttons) wait for the advanced
@@ -461,7 +464,8 @@ export default function AppStore() {
       {communityUpdate && <CommunityUpdateModal inst={communityUpdate} onClose={() => setCommunityUpdate(null)} />}
       {sources && <SourcesModal onClose={() => setSources(false)} />}
       {editing && <CustomMetaModal stack={editing.stack} initial={editing} onClose={() => setEditing(null)} />}
-      {showSettings && <SettingsModal settings={settings} onSave={saveSettings} onClose={() => setShowSettings(false)} />}
+      {showSettings && <SettingsModal settings={settings} onSave={saveSettings} onClose={() => setShowSettings(false)} onMove={() => setMoveApps(true)} />}
+      <DockerMoveDialog open={moveApps} onClose={() => setMoveApps(false)} apps />
     </div>
   );
 }

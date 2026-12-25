@@ -667,6 +667,9 @@ func Build(src Source) (Config, Secrets) {
 		sp.VoiceFolders = slices.Clone(sp.VoiceFolders)
 		c.Speech = &sp
 	}
+	if v := st.DockerData.Volume; v != "" {
+		c.DockerData = &DockerData{Volume: v}
+	}
 	if x := st.SSO; x.Enabled || x.Issuer != "" || len(x.Clients) > 0 {
 		sec.SSO = map[string]string{}
 		o := SSO{Enabled: x.Enabled, Issuer: x.Issuer, Subjects: map[string]string{}}

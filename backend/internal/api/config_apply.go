@@ -121,6 +121,7 @@ func (s *Server) applyImport(ctx context.Context, j *jobs.Job, p *importPlan, se
 		"s3":             im.s3,
 		"photoSmart":     im.photoSmart,
 		"speech":         im.speech,
+		"dockerData":     im.dockerData,
 		"albums":         im.albums,
 		"desktop":        im.desktop,
 		"notes":          im.notes,

@@ -31,6 +31,7 @@ const sectionNames: Record<string, string> = {
   saasBackups: tr("Microsoft 365 and Google account backups"),
   cloudSyncs: tr("Cloud sync"),
   stacks: tr("Docker apps and stacks"),
+  dockerData: tr("Volume of Docker's data and the apps' (no data is moved)"),
   network: tr("Network"),
   fileServices: tr("File services (WebDAV, FTP, SFTP)"),
   ransomware: tr("Ransomware protection"),

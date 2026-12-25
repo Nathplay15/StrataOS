@@ -77,6 +77,9 @@ func Remap(c *Config, m map[string]string) {
 	for i := range c.Photos {
 		mp(&c.Photos[i])
 	}
+	if c.DockerData != nil {
+		mp(&c.DockerData.Volume)
+	}
 	if c.Speech != nil {
 		for i := range c.Speech.VoiceFolders {
 			mp(&c.Speech.VoiceFolders[i])

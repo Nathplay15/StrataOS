@@ -891,6 +891,9 @@ func (s *Server) stackWebhook(r *http.Request) (any, error) {
 	if last, ok := webhookLast.Load(name); ok && time.Since(last.(time.Time)) < 10*time.Second {
 		return nil, &Error{Status: http.StatusTooManyRequests, Msg: "too many requests"}
 	}
+	if dockerMoving.Load() {
+		return nil, errDockerMoving
+	}
 	webhookLast.Store(name, time.Now())
 	s.store.Log("info", "docker", "", fmt.Sprintf("Stack %s: %s", name, "webhook"))
 	j := s.jobs.Start("stack", fmt.Sprintf("Stack %s: %s", name, "webhook"), "", func(ctx context.Context, j *jobs.Job) error {
@@ -909,7 +912,7 @@ func (s *Server) dockerStacksLoop() {
 		case <-s.loopStop:
 			return
 		case now := <-t.C:
-			if s.dockerDormant() || !docker.Available() {
+			if dockerMoving.Load() || s.dockerDormant() || !docker.Available() {
 				continue
 			}
 			for _, name := range docker.StackNames() {

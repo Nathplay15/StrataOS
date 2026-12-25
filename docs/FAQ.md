@@ -414,6 +414,10 @@ The built-in **S3 service** (File services → S3) exposes your existing shared 
 
 In the folders shown in the install form (for example `/srv/strata/apps/<app>` for the settings, and your media folders for the content). Keep them on a volume that is backed up.
 
+### Can I move the apps and Docker's data to another volume?
+
+Yes: Docker → Settings → **Move to another volume** (or App Center → settings → **Move the apps to another volume**). The dialog tells you how much room it needs, how much the volume has, and how long the apps stop. Everything is copied and checked before the switch, and put back as it was if anything fails. The old copy stays until you delete it (your password is asked again), so check your apps first. Your shared folders and media do not move.
+
 ### How do I add an alternative app store (CasaOS, ZimaOS, Portainer)?
 
 App Center → **Community catalogs** → add, and paste the address the store gives, as it is: a CasaOS store's GitHub page or its `.zip`, a ZimaOS store's `store.json`, a Portainer `templates.json`. Leave **Public key** empty: these stores are not signed. Or click one of the suggested stores, checked with this version. StrataOS shows how many apps the store has and keeps exactly that version (its checksum); when the store changes, the new version waits for your approval. Details in the [guide](GUIDE.md#14-apps).

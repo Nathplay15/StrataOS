@@ -1152,6 +1152,8 @@ type State struct {
 	CatalogSources []*CatalogSource `json:"catalogSources,omitempty"`
 	// DockerRegistries: private container registry logins (store/docker.go).
 	DockerRegistries []DockerRegistry `json:"dockerRegistries,omitempty"`
+	// DockerData: the volume holding Docker's data and the apps' (store/docker.go).
+	DockerData DockerData `json:"dockerData,omitzero"`
 	// Protection: 3-2-1 assistant and restore tests.
 	Protection Protection `json:"protection,omitzero"`
 
