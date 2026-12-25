@@ -43,6 +43,7 @@ func (s *Server) aclTarget(r *http.Request, p string, write bool) (target, error
 type aclFile struct {
 	f   *os.File
 	uid int
+	dir bool
 }
 
 // path names the open file for getfacl/setfacl: the magic link of the
@@ -85,10 +86,11 @@ func aclOpen(t target) (aclFile, error) {
 		f.Close()
 		return aclFile{}, errors.New("cannot determine the owner of this file")
 	}
-	return aclFile{f: f, uid: int(st.Uid)}, nil
+	return aclFile{f: f, uid: int(st.Uid), dir: fi.IsDir()}, nil
 }
 
 func (s *Server) aclRoutes() {
+	s.permViewRoutes()
 	s.user("GET /api/files/acl", func(r *http.Request) (any, error) {
 		p := r.URL.Query().Get("path")
 		t, err := s.aclTarget(r, p, false)
@@ -124,13 +126,44 @@ func (s *Server) aclRoutes() {
 		var req struct {
 			Path    string      `json:"path"`
 			Entries []acl.Entry `json:"entries"`
+			// Apply: what happens inside a folder (merge, overwrite, none);
+			// administrators only. Password: for Overwrite on a whole
+			// shared folder.
+			Apply    string `json:"apply"`
+			Password string `json:"password"`
+			// Inherit: a folder's new files and folders get the same
+			// entries (its default ACL is set to them too).
+			Inherit bool `json:"inherit"`
 		}
 		if err := decode(r, &req); err != nil {
 			return nil, err
 		}
+		if !acl.ValidMode(req.Apply) {
+			return nil, badRequest("choose merge, overwrite or none")
+		}
+		inside := req.Apply == acl.ModeMerge || req.Apply == acl.ModeOverwrite
+		if inside && !isAdmin(r) {
+			return nil, &Error{Status: http.StatusForbidden, Msg: "only an administrator can apply rights to subfolders"}
+		}
 		t, err := s.aclTarget(r, req.Path, true)
 		if err != nil {
 			return nil, err
+		}
+		if inside {
+			// Every check of the apply comes before the folder's own ACL
+			// changes: a refused apply changes nothing.
+			sh, err := s.aclApplyTarget(t.abs)
+			if err != nil {
+				return nil, err
+			}
+			if needApplyConfirm(req.Apply, t.abs, sh) {
+				if err := s.requireConfirm(r, req.Password); err != nil {
+					return nil, err
+				}
+			}
+			if err := aclApplyFree(t.abs); err != nil {
+				return nil, err
+			}
 		}
 		af, err := aclOpen(t)
 		if err != nil {
@@ -155,8 +188,22 @@ func (s *Server) aclRoutes() {
 		if err := acl.Set(af.path(), req.Entries); err != nil {
 			return nil, badRequest(err.Error())
 		}
+		if req.Inherit && af.dir {
+			if err := acl.SetDefault(af.path(), req.Entries); err != nil {
+				return nil, badRequest(err.Error())
+			}
+		}
 		s.audit(r, "files", "ACL changed on "+t.abs)
 		entries, _ := acl.Get(af.path())
-		return map[string]any{"available": true, "entries": entries}, nil
+		res := map[string]any{"available": true, "entries": entries}
+		if inside {
+			job, err := s.startACLApply(userOf(r), t.abs, req.Apply)
+			if err != nil {
+				return nil, err
+			}
+			s.audit(r, "files", "Rights applied inside "+t.abs+" ("+req.Apply+")")
+			res["job"] = job
+		}
+		return res, nil
 	})
 }

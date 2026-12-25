@@ -231,6 +231,10 @@ func (s *Server) shareRoutes() {
 		var body struct {
 			store.Share
 			Passphrase string `json:"passphrase"`
+			// Apply, ApplyPassword: what the rights do inside the folder
+			// (h_perms_sub.go, shareApply).
+			Apply         string `json:"apply"`
+			ApplyPassword string `json:"applyPassword"`
 		}
 		if err := decode(r, &body); err != nil {
 			return nil, err
@@ -239,7 +243,9 @@ func (s *Server) shareRoutes() {
 		if !create {
 			from = r.PathValue("name")
 		}
-		return s.saveShare(r, body.Share, body.Passphrase, create, from)
+		return s.shareApply(r, body.Apply, body.ApplyPassword, from, body.Share, func() (any, error) {
+			return s.saveShare(r, body.Share, body.Passphrase, create, from)
+		})
 	}
 	s.admin("POST /api/shares", func(r *http.Request) (any, error) { return save(r, true) })
 	s.admin("PUT /api/shares/{name}", func(r *http.Request) (any, error) { return save(r, false) })

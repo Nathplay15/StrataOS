@@ -100,6 +100,11 @@ type shareGrant struct {
 // shares on the same folder) the most restrictive permission wins.
 func (s *Server) shareGrants(me string) []shareGrant {
 	groups := accounts.UserGroups(me)
+	// "All StrataOS users" (@strata) counts like any group the account is
+	// really in, as it does for SMB (UserGroups leaves it out).
+	if inBaseGroup(me) {
+		groups = append(groups, accounts.BaseGroup)
+	}
 	var grants []shareGrant
 	s.store.Read(func(st *store.State) {
 		for _, sh := range st.Shares {
@@ -191,6 +196,11 @@ func (s *Server) locateRights(me string, admin bool, p string) (target, error) {
 		}
 		write := best.perm == "rw"
 		if err := physicalGrant(me, grants, clean, &write); err != nil {
+			return target{}, err
+		}
+		// The rights set on the folders inside the share (POSIX ACLs) apply
+		// here as they do over SMB and SFTP.
+		if err := narrowByACL(me, best.path, rel, &write); err != nil {
 			return target{}, err
 		}
 		return e2eTarget(target{root: best.path, rel: rel, abs: clean, acc: access{read: true, write: write}}), nil

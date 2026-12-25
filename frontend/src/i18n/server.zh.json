@@ -6264,5 +6264,21 @@
  "fond de la page de connexion modifié": "登录页面背景已更改",
  "fond de la page de connexion supprimé": "登录页面背景已移除",
  "groupes d'icônes invalides": "无效的图标组",
- "Préparation de la grappe RAID {0} ({1} %) : vous pouvez déjà l'utiliser": "正在准备 RAID {0}（{1} %）：现在已可使用"
+ "Préparation de la grappe RAID {0} ({1} %) : vous pouvez déjà l'utiliser": "正在准备 RAID {0}（{1} %）：现在已可使用",
+ "Application des droits à l'intérieur de {0}": "正在将权限应用到 {0} 内部",
+ "Écraser : les sous-dossiers et fichiers reçoivent exactement les droits de {0}": "覆盖：子文件夹和文件获得与 {0} 完全相同的权限",
+ "Fusionner : les droits de {0} sont ajoutés à l'intérieur, les autres droits sont gardés": "合并：将 {0} 的权限添加到内部，保留其他权限",
+ "{0} éléments vérifiés": "已检查 {0} 项",
+ "{0} éléments modifiés, {1} déjà corrects, {2} laissés tels quels (liens, dossiers partagés imbriqués, corbeilles)": "已更改 {0} 项，{1} 项本已正确，{2} 项未改动（链接、嵌套的共享文件夹、回收站）",
+ "Non modifié : {0}": "未更改：{0}",
+ "{0} éléments n'ont pas pu être modifiés (voir le journal)": "{0} 项无法更改（请查看日志）",
+ "ce volume ne garde pas de droits par personne (les ACL POSIX sont désactivées)": "此卷不保存按人设置的权限（POSIX ACL 已关闭）",
+ "Droits appliqués à l'intérieur de {0} ({1})": "已将权限应用到 {0} 内部（{1}）",
+ "choisissez fusionner, écraser ou aucun": "请选择合并、覆盖或不应用",
+ "choisissez fusionner ou écraser": "请选择合并或覆盖",
+ "seul un administrateur peut appliquer des droits aux sous-dossiers": "只有管理员可以将权限应用到子文件夹",
+ "des droits sont déjà en cours d'application dans ce dossier": "此文件夹中正在应用权限",
+ "les droits ne s'appliquent qu'à l'intérieur d'un dossier partagé": "只能在共享文件夹内部应用权限",
+ "ce dossier chiffré est verrouillé": "此加密文件夹已锁定",
+ "indiquez un utilisateur ou un dossier partagé": "请指定用户或共享文件夹"
 }

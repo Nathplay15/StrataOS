@@ -6264,5 +6264,21 @@
  "fond de la page de connexion modifié": "achtergrond van de aanmeldpagina gewijzigd",
  "fond de la page de connexion supprimé": "achtergrond van de aanmeldpagina verwijderd",
  "groupes d'icônes invalides": "ongeldige pictogramgroepen",
- "Préparation de la grappe RAID {0} ({1} %) : vous pouvez déjà l'utiliser": "Het RAID {0} wordt voorbereid ({1} %): u kunt het al gebruiken"
+ "Préparation de la grappe RAID {0} ({1} %) : vous pouvez déjà l'utiliser": "Het RAID {0} wordt voorbereid ({1} %): u kunt het al gebruiken",
+ "Application des droits à l'intérieur de {0}": "Rechten worden toegepast binnen {0}",
+ "Écraser : les sous-dossiers et fichiers reçoivent exactement les droits de {0}": "Overschrijven: submappen en bestanden krijgen precies de rechten van {0}",
+ "Fusionner : les droits de {0} sont ajoutés à l'intérieur, les autres droits sont gardés": "Samenvoegen: de rechten van {0} worden binnenin toegevoegd, andere rechten blijven",
+ "{0} éléments vérifiés": "{0} items gecontroleerd",
+ "{0} éléments modifiés, {1} déjà corrects, {2} laissés tels quels (liens, dossiers partagés imbriqués, corbeilles)": "{0} items gewijzigd, {1} al juist, {2} ongemoeid gelaten (koppelingen, geneste gedeelde mappen, prullenbakken)",
+ "Non modifié : {0}": "Niet gewijzigd: {0}",
+ "{0} éléments n'ont pas pu être modifiés (voir le journal)": "{0} items konden niet worden gewijzigd (zie het logboek)",
+ "ce volume ne garde pas de droits par personne (les ACL POSIX sont désactivées)": "dit volume bewaart geen rechten per persoon (POSIX-ACL's staan uit)",
+ "Droits appliqués à l'intérieur de {0} ({1})": "Rechten toegepast binnen {0} ({1})",
+ "choisissez fusionner, écraser ou aucun": "kies samenvoegen, overschrijven of geen",
+ "choisissez fusionner ou écraser": "kies samenvoegen of overschrijven",
+ "seul un administrateur peut appliquer des droits aux sous-dossiers": "alleen een beheerder kan rechten op submappen toepassen",
+ "des droits sont déjà en cours d'application dans ce dossier": "in deze map worden al rechten toegepast",
+ "les droits ne s'appliquent qu'à l'intérieur d'un dossier partagé": "rechten kunnen alleen binnen een gedeelde map worden toegepast",
+ "ce dossier chiffré est verrouillé": "deze versleutelde map is vergrendeld",
+ "indiquez un utilisateur ou un dossier partagé": "geef een gebruiker of een gedeelde map op"
 }

@@ -201,3 +201,16 @@ func TestReadAllowedCache(t *testing.T) {
 		t.Errorf("cache not used: %d then %d", n, calls)
 	}
 }
+
+func TestParseSkipsDefaultEntries(t *testing.T) {
+	out := "# file: x\nuser::rwx\nuser:alice:r-x\ngroup::---\nmask::rwx\nother::---\ndefault:user::rwx\ndefault:user:alice:r-x\ndefault:mask::rwx\n"
+	es := Parse(out)
+	if len(es) != 5 {
+		t.Fatalf("parsed %d entries, want the 5 access ones: %+v", len(es), es)
+	}
+	for _, e := range es {
+		if e.Type == "default" {
+			t.Fatalf("default entry kept: %+v", e)
+		}
+	}
+}

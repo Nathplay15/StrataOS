@@ -6264,5 +6264,21 @@
  "fond de la page de connexion modifié": "fundo da página de início de sessão alterado",
  "fond de la page de connexion supprimé": "fundo da página de início de sessão removido",
  "groupes d'icônes invalides": "grupos de ícones inválidos",
- "Préparation de la grappe RAID {0} ({1} %) : vous pouvez déjà l'utiliser": "Preparando o RAID {0} ({1} %): você já pode usá-lo"
+ "Préparation de la grappe RAID {0} ({1} %) : vous pouvez déjà l'utiliser": "Preparando o RAID {0} ({1} %): você já pode usá-lo",
+ "Application des droits à l'intérieur de {0}": "Aplicando os direitos dentro de {0}",
+ "Écraser : les sous-dossiers et fichiers reçoivent exactement les droits de {0}": "Sobrescrever: as subpastas e os arquivos recebem exatamente os direitos de {0}",
+ "Fusionner : les droits de {0} sont ajoutés à l'intérieur, les autres droits sont gardés": "Combinar: os direitos de {0} são adicionados dentro, e os outros direitos são mantidos",
+ "{0} éléments vérifiés": "{0} itens verificados",
+ "{0} éléments modifiés, {1} déjà corrects, {2} laissés tels quels (liens, dossiers partagés imbriqués, corbeilles)": "{0} itens alterados, {1} já corretos, {2} deixados como estavam (links, pastas compartilhadas aninhadas, lixeiras)",
+ "Non modifié : {0}": "Não alterado: {0}",
+ "{0} éléments n'ont pas pu être modifiés (voir le journal)": "{0} itens não puderam ser alterados (veja o registro)",
+ "ce volume ne garde pas de droits par personne (les ACL POSIX sont désactivées)": "este volume não guarda direitos por pessoa (as ACL POSIX estão desativadas)",
+ "Droits appliqués à l'intérieur de {0} ({1})": "Direitos aplicados dentro de {0} ({1})",
+ "choisissez fusionner, écraser ou aucun": "escolha combinar, sobrescrever ou nenhum",
+ "choisissez fusionner ou écraser": "escolha combinar ou sobrescrever",
+ "seul un administrateur peut appliquer des droits aux sous-dossiers": "só um administrador pode aplicar direitos às subpastas",
+ "des droits sont déjà en cours d'application dans ce dossier": "já estão sendo aplicados direitos nesta pasta",
+ "les droits ne s'appliquent qu'à l'intérieur d'un dossier partagé": "os direitos só podem ser aplicados dentro de uma pasta compartilhada",
+ "ce dossier chiffré est verrouillé": "esta pasta criptografada está bloqueada",
+ "indiquez un utilisateur ou un dossier partagé": "indique um usuário ou uma pasta compartilhada"
 }

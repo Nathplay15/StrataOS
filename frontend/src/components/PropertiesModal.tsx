@@ -9,6 +9,8 @@ import { Button, ErrorBox, Input, Modal, Select, Spinner, Tabs, useUI } from "./
 import { VersionsView } from "./VersionsModal";
 import { SnapshotsView } from "./files/Snapshots";
 import { tr } from "../lib/i18n";
+import type { Me } from "../lib/types";
+import { FolderRights } from "./files/FolderRights";
 
 export type FileProps = {
   name: string;
@@ -77,6 +79,7 @@ export function PropertiesModal({ path, writable, onClose }: { path: string; wri
     success: tr("ACL saved"),
     onDone: () => qc.invalidateQueries({ queryKey: ["file-acl"] }),
   });
+  const me = useQuery({ queryKey: ["me"], queryFn: () => api.get<Me>("/api/me") }).data;
   const p = data;
   return (
     <Modal open onClose={onClose} wide={tab === "versions"} title={<span className="flex items-center gap-2"><Info size={17} />{tr("Properties")}</span>} footer={<Button onClick={onClose}>{tr("Close")}</Button>}>
@@ -128,6 +131,7 @@ export function PropertiesModal({ path, writable, onClose }: { path: string; wri
                 <Button size="sm" variant="ghost" className="ml-2" onClick={() => setShowAcl((v) => !v)}>{showAcl ? tr("Hide advanced (ACL)") : tr("Advanced (ACL)…")}</Button>
               )}
             </Row>
+            {p.dir && !p.link && me?.role === "admin" && <FolderRights path={p.path} />}
             {showAcl && (
               <AclEditor entries={aclq.data?.entries ?? []} available={aclq.data?.available ?? false}
                 loading={aclq.isLoading} error={aclq.error ?? aclSave.error}

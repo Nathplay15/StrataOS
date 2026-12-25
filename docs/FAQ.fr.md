@@ -332,6 +332,10 @@ Combien de choses sont à regarder sur le NAS : le même nombre que « 2 choses 
 
 Dossiers partagés → **Ouvrir sur mon ordinateur** (aussi dans Fichiers et sur la page d'accueil) : l'adresse du dossier s'affiche (`\\nas\Photos` sous Windows, `smb://nas/Photos` sur Mac ou Linux), avec un bouton Copier et les étapes pour votre système. Si le nom du NAS ne marche pas, utilisez l'adresse IP indiquée sous *Si cela ne fonctionne pas*.
 
+### Comment donner à quelqu'un un accès en lecture seule à un seul dossier dans un dossier partagé ?
+
+Dans Fichiers, clic droit sur le dossier → **Propriétés** → **Droits**. Sous **Qui peut ouvrir ce dossier**, ajoutez la personne (ou un groupe) et choisissez **Lecture seule**, puis ce qui arrive à ce qu'il contient déjà : **Fusionner** (recommandé) ou **Écraser** (exactement ces droits partout à l'intérieur), et **Enregistrer les droits**. Cela vaut de la même façon par le réseau (SMB), en SFTP, en WebDAV et dans Fichiers. Pour vérifier, ouvrez Panneau de configuration → Utilisateurs et groupes → **Vue des droits**. Voir [la section 6 du guide](GUIDE.fr.md#6-accéder-aux-fichiers).
+
 ### Puis-je chercher sur le NAS depuis le Finder de mon Mac (Spotlight) ?
 
 Oui. Ouvrez un dossier partagé du NAS dans le Finder et tapez dans son champ de recherche : les fichiers apparaissent par leur nom et par les mots qu'ils contiennent (texte, Office, PDF… une fois indexés). Vous ne voyez que les fichiers que votre compte a le droit d'ouvrir. Rien à installer sur le Mac ni sur le NAS ; un administrateur peut la désactiver dans Paramètres → Avancé → Partage de fichiers (SMB). Depuis l'interface web, la recherche en haut (Ctrl+K) trouve les mêmes fichiers et aussi ce que vous rangez dans les applications (notes, recettes, papiers…).

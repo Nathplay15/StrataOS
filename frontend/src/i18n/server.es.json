@@ -6264,5 +6264,21 @@
  "fond de la page de connexion modifié": "fondo de la página de inicio de sesión cambiado",
  "fond de la page de connexion supprimé": "fondo de la página de inicio de sesión eliminado",
  "groupes d'icônes invalides": "grupos de iconos no válidos",
- "Préparation de la grappe RAID {0} ({1} %) : vous pouvez déjà l'utiliser": "Preparando el RAID {0} ({1} %): ya puede usarlo"
+ "Préparation de la grappe RAID {0} ({1} %) : vous pouvez déjà l'utiliser": "Preparando el RAID {0} ({1} %): ya puede usarlo",
+ "Application des droits à l'intérieur de {0}": "Aplicando los derechos dentro de {0}",
+ "Écraser : les sous-dossiers et fichiers reçoivent exactement les droits de {0}": "Sobrescribir: las subcarpetas y los archivos reciben exactamente los derechos de {0}",
+ "Fusionner : les droits de {0} sont ajoutés à l'intérieur, les autres droits sont gardés": "Combinar: los derechos de {0} se añaden dentro y se conservan los demás derechos",
+ "{0} éléments vérifiés": "{0} elementos comprobados",
+ "{0} éléments modifiés, {1} déjà corrects, {2} laissés tels quels (liens, dossiers partagés imbriqués, corbeilles)": "{0} elementos cambiados, {1} ya correctos, {2} sin tocar (enlaces, carpetas compartidas anidadas, papeleras)",
+ "Non modifié : {0}": "Sin cambiar: {0}",
+ "{0} éléments n'ont pas pu être modifiés (voir le journal)": "{0} elementos no se pudieron cambiar (ver el registro)",
+ "ce volume ne garde pas de droits par personne (les ACL POSIX sont désactivées)": "este volumen no guarda derechos por persona (las ACL POSIX están desactivadas)",
+ "Droits appliqués à l'intérieur de {0} ({1})": "Derechos aplicados dentro de {0} ({1})",
+ "choisissez fusionner, écraser ou aucun": "elija combinar, sobrescribir o ninguno",
+ "choisissez fusionner ou écraser": "elija combinar o sobrescribir",
+ "seul un administrateur peut appliquer des droits aux sous-dossiers": "solo un administrador puede aplicar derechos a las subcarpetas",
+ "des droits sont déjà en cours d'application dans ce dossier": "ya se están aplicando derechos en esta carpeta",
+ "les droits ne s'appliquent qu'à l'intérieur d'un dossier partagé": "los derechos solo se pueden aplicar dentro de una carpeta compartida",
+ "ce dossier chiffré est verrouillé": "esta carpeta cifrada está bloqueada",
+ "indiquez un utilisateur ou un dossier partagé": "indique un usuario o una carpeta compartida"
 }
