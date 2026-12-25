@@ -7,7 +7,7 @@ vi.mock("./i18n", () => ({
   srv: (s: string) => s,
 }));
 
-const { modeWords, newShareDefaults, permWords, shareNameOK } = await import("./shares");
+const { accessOf, ALL_USERS, GUEST, modeWords, newShareDefaults, permWords, shareNameOK, whoLabel } = await import("./shares");
 
 describe("shareNameOK (the server's rule, mirrored)", () => {
   it("accepts ordinary and accented names", () => {
@@ -60,5 +60,37 @@ describe("rights in words", () => {
     expect(modeWords("drwxrwxrwx")).toBe("Read and write · anyone can change it");
     expect(modeWords(undefined)).toBe("");
     expect(modeWords("short")).toBe("short");
+  });
+});
+
+describe("accessOf (what the server applies)", () => {
+  const sh = (permissions: Record<string, "rw" | "ro" | "none">, o: { guest?: boolean; quotaFull?: boolean; frozen?: boolean } = {}) => ({ permissions, ...o });
+  it("the person's own right wins over the groups", () => {
+    expect(accessOf(sh({ alice: "none", "@family": "rw" }), "alice", ["family"])).toEqual({ perm: "none" });
+    expect(accessOf(sh({ alice: "ro", "@family": "rw" }), "alice", ["family"])).toEqual({ perm: "ro" });
+  });
+  it("otherwise the best group right, and where it comes from", () => {
+    expect(accessOf(sh({ "@a": "ro", "@b": "rw" }), "bob", ["a", "b"])).toEqual({ perm: "rw", via: "@b" });
+    expect(accessOf(sh({ [ALL_USERS]: "ro" }), "bob", [])).toEqual({ perm: "ro", via: ALL_USERS });
+  });
+  it("a share without any right: all users read", () => {
+    expect(accessOf(sh({}), "bob", [])).toEqual({ perm: "ro", via: ALL_USERS });
+  });
+  it("a guest share lets everyone not named read and write", () => {
+    expect(accessOf(sh({ alice: "ro" }, { guest: true }), "bob", [])).toEqual({ perm: "rw", via: GUEST });
+    expect(accessOf(sh({ alice: "ro" }, { guest: true }), "alice", [])).toEqual({ perm: "ro" });
+  });
+  it("someone not named in a share with rights: no access", () => {
+    expect(accessOf(sh({ alice: "rw" }), "bob", ["x"])).toEqual({ perm: "none" });
+  });
+  it("a read-only share caps writing", () => {
+    expect(accessOf(sh({ bob: "rw" }, { quotaFull: true }), "bob", [])).toEqual({ perm: "ro", capped: true });
+    expect(accessOf(sh({ "@f": "rw" }, { frozen: true }), "bob", ["f"])).toEqual({ perm: "ro", via: "@f", capped: true });
+  });
+  it("names who a right is for", () => {
+    expect(whoLabel(ALL_USERS)).toBe("All StrataOS users");
+    expect(whoLabel("@family")).toBe("Group family");
+    expect(whoLabel(GUEST)).toBe("Guest access");
+    expect(whoLabel("bob")).toBe("bob");
   });
 });

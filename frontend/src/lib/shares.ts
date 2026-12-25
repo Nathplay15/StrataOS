@@ -1,4 +1,4 @@
-import type { Share } from "./types";
+import type { Perm, Share } from "./types";
 import { srv, tr } from "./i18n";
 
 // The Linux group every StrataOS user belongs to (accounts.BaseGroup).
@@ -50,4 +50,27 @@ export function effectivePerm(perms: Record<string, "rw" | "ro" | "none">, user:
     if (p === "rw" || (p === "ro" && best.perm === "none")) best = { perm: p, via: g };
   }
   return best;
+}
+
+/** Who a right is for, in words: "All StrataOS users", "Group family", a user name. */
+export const whoLabel = (k: string) => (k === ALL_USERS ? tr("All StrataOS users") : k === GUEST ? tr("Guest access") : k.startsWith("@") ? tr("Group {0}", k.slice(1)) : k);
+
+/** The "via" of a right that comes from the guest access of a share. */
+export const GUEST = "guest";
+
+/** What a person can really do in a share, as the server applies it
+ *  (shares.Prepare): their own right, else the best of their groups; when no
+ *  right names them, a guest share lets everyone read and write, and a share
+ *  without any right lets all users read. A share made read-only (quota
+ *  reached, trap file touched) never lets anyone write: capped tells it. */
+export function accessOf(sh: { permissions: Share["permissions"]; guest?: boolean; quotaFull?: boolean; frozen?: boolean }, user: string, groups: string[]): { perm: Perm; via?: string; capped?: boolean } {
+  const perms = sh.permissions ?? {};
+  let a: { perm: Perm; via?: string; capped?: boolean } = effectivePerm(perms, user, groups);
+  const named = perms[user] !== undefined || perms[ALL_USERS] !== undefined || groups.some((g) => perms["@" + g] !== undefined);
+  if (!named) {
+    if (sh.guest) a = { perm: "rw", via: GUEST };
+    else if (Object.keys(perms).length === 0) a = { perm: "ro", via: ALL_USERS };
+  }
+  if (a.perm === "rw" && (sh.quotaFull || sh.frozen)) a = { ...a, perm: "ro", capped: true };
+  return a;
 }
