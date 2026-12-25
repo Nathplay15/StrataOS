@@ -81,6 +81,11 @@ const indexVersion = 2
 func Installed() bool { return sys.Has("vipsthumbnail") && sys.Has("ffmpeg") }
 
 type Index struct {
+	// OnFollow, when set, hears after a scan which files were moved or
+	// renamed outside of the NAS's own file operations (SMB, NFS, a
+	// computer's sync) and which ones are gone: the favourites follow them.
+	OnFollow func(moved map[string]string, gone []string)
+
 	mu      sync.RWMutex
 	items   []Item
 	byPath  map[string]int
@@ -282,6 +287,11 @@ func (x *Index) scan(ctx context.Context, roots []string, logf func(string, ...a
 	if changed {
 		if err := os.MkdirAll(Dir, 0o700); err == nil {
 			_ = sys.WriteFileAtomic(indexFile(), saved, 0o600)
+		}
+	}
+	if f := x.OnFollow; f != nil && changed {
+		if moved, gone := followChanges(old, items, roots); len(moved) > 0 || len(gone) > 0 {
+			f(moved, gone)
 		}
 	}
 	logf("%d photos and videos, %d new", len(items), added)

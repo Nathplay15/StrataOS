@@ -217,9 +217,10 @@ func (s *Server) lockedUnder(me string, t target) error {
 	return nil
 }
 
-// fileMetaMoved carries locks and labels after a rename or a move made here.
+// fileMetaMoved carries locks, labels and favourites after a rename or a move made here.
 func (s *Server) fileMetaMoved(from, to string) {
 	s.fileLocks().Move(from, to)
+	s.favoritesMoved(from, to)
 	fs, frel, ok1 := s.labelHome(from)
 	ts, trel, ok2 := s.labelHome(to)
 	if ok1 && ok2 {
@@ -227,9 +228,10 @@ func (s *Server) fileMetaMoved(from, to string) {
 	}
 }
 
-// fileMetaGone forgets the locks and labels of a deleted item.
+// fileMetaGone forgets the locks, labels and favourites of a deleted item.
 func (s *Server) fileMetaGone(abs string) {
 	s.fileLocks().Forget(abs)
+	s.favoritesGone(abs)
 	if sh, rel, ok := s.labelHome(abs); ok {
 		s.fileLabels().Forget(sh, rel)
 	}

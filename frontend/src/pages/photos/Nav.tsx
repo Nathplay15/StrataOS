@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { BookImage, Copy, Folder, History, Images, RefreshCcw, Settings, Sparkles, Users } from "lucide-react";
+import { BookImage, Copy, Folder, Heart, History, Images, RefreshCcw, Settings, Sparkles, Users } from "lucide-react";
 import { cx } from "../../lib/format";
 import { tr } from "../../lib/i18n";
 import { SideNav } from "../../components/ui";
@@ -10,13 +10,14 @@ import { MobileTabs, useIsPhone } from "../../components/mobile/MobileTabs";
 // share a tab. The tab bar is local to Photos until the shared mobile tab
 // bar of the new layout lands (B10 `MobileTabs`).
 
-export type SectionId = "timeline" | "folders" | "people" | "memories" | "albums" | "shared" | "dupes" | "settings";
+export type SectionId = "timeline" | "favorites" | "folders" | "people" | "memories" | "albums" | "shared" | "dupes" | "settings";
 
 type Sec = { id: SectionId; label: string; icon: ReactNode; badge?: number };
 
 export function sectionList(unread: number): Sec[] {
   return [
     { id: "timeline", label: tr("Timeline"), icon: <Images size={16} /> },
+    { id: "favorites", label: tr("Favourites"), icon: <Heart size={16} /> },
     { id: "folders", label: tr("Folders"), icon: <Folder size={16} /> },
     { id: "people", label: tr("People & things"), icon: <Sparkles size={16} /> },
     { id: "memories", label: tr("Memories"), icon: <History size={16} /> },
@@ -30,7 +31,7 @@ export function sectionList(unread: number): Sec[] {
 const TABS: { id: string; label: () => string; icon: ReactNode; sections: SectionId[] }[] = [
   { id: "timeline", label: () => tr("Timeline"), icon: <Images size={20} />, sections: ["timeline"] },
   { id: "browse", label: () => tr("Browse"), icon: <Sparkles size={20} />, sections: ["people", "folders", "memories", "dupes"] },
-  { id: "albums", label: () => tr("Albums"), icon: <BookImage size={20} />, sections: ["albums", "shared"] },
+  { id: "albums", label: () => tr("Albums"), icon: <BookImage size={20} />, sections: ["albums", "favorites", "shared"] },
   { id: "settings", label: () => tr("Settings"), icon: <Settings size={20} />, sections: ["settings"] },
 ];
 

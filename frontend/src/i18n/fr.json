@@ -11521,5 +11521,13 @@
  "Maximised windows join the top bar": "Les fenêtres agrandies rejoignent la barre du haut",
  "In the desktop mode, a maximised window drops its title bar: its name and buttons go to the right of the top bar. Kept by this browser.": "En mode bureau, une fenêtre agrandie n'a plus de barre de titre : son nom et ses boutons vont à droite de la barre du haut. Gardé par ce navigateur.",
  "Opaque window frames instead of frosted ones: easier to read, and lighter for older computers. Kept by this browser.": "Cadre des fenêtres opaque au lieu de dépoli : plus facile à lire, et plus léger pour les ordinateurs anciens. Gardé par ce navigateur.",
- "Preparing the RAID {0} %: you can already use it": "Préparation de la grappe RAID {0} % : vous pouvez déjà l'utiliser"
+ "Preparing the RAID {0} %: you can already use it": "Préparation de la grappe RAID {0} % : vous pouvez déjà l'utiliser",
+ "Click the heart on a photo or a video (or right-click it) to find it here, on every device.": "Cliquez sur le cœur d'une photo ou d'une vidéo (ou faites un clic droit dessus) pour la retrouver ici, sur tous vos appareils.",
+ "Click the heart on the page of a film or a series (or right-click its poster) to find it here, on every device.": "Cliquez sur le cœur de la page d'un film ou d'une série (ou faites un clic droit sur son affiche) pour le retrouver ici, sur tous vos appareils.",
+ "Favourite photos and videos of each account (added when missing)": "Photos et vidéos favorites de chaque compte (ajoutées si absentes)",
+ "No favourites yet": "Pas encore de favoris",
+ "{0} item added to the favourites": "{0} élément ajouté aux favoris",
+ "{0} items added to the favourites": "{0} éléments ajoutés aux favoris",
+ "{0} item removed from the favourites": "{0} élément retiré des favoris",
+ "{0} items removed from the favourites": "{0} éléments retirés des favoris"
 }

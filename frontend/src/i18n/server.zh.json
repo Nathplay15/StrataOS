@@ -6264,5 +6264,7 @@
  "fond de la page de connexion modifié": "登录页面背景已更改",
  "fond de la page de connexion supprimé": "登录页面背景已移除",
  "groupes d'icônes invalides": "无效的图标组",
- "Préparation de la grappe RAID {0} ({1} %) : vous pouvez déjà l'utiliser": "正在准备 RAID {0}（{1} %）：现在已可使用"
+ "Préparation de la grappe RAID {0} ({1} %) : vous pouvez déjà l'utiliser": "正在准备 RAID {0}（{1} %）：现在已可使用",
+ "choisissez entre 1 et 1000 photos ou vidéos": "请选择 1 到 1000 张照片或视频",
+ "trop de favoris": "收藏过多"
 }

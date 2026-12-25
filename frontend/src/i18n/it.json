@@ -11521,5 +11521,13 @@
  "Maximised windows join the top bar": "Le finestre ingrandite si uniscono alla barra in alto",
  "In the desktop mode, a maximised window drops its title bar: its name and buttons go to the right of the top bar. Kept by this browser.": "In modalità desktop, una finestra ingrandita perde la barra del titolo: nome e pulsanti passano a destra della barra in alto. Salvato da questo browser.",
  "Opaque window frames instead of frosted ones: easier to read, and lighter for older computers. Kept by this browser.": "Cornici delle finestre opache invece che smerigliate: più facili da leggere e più leggere per i computer datati. Salvato da questo browser.",
- "Preparing the RAID {0} %: you can already use it": "Preparazione del RAID {0} %: può già usarlo"
+ "Preparing the RAID {0} %: you can already use it": "Preparazione del RAID {0} %: può già usarlo",
+ "Click the heart on a photo or a video (or right-click it) to find it here, on every device.": "Fai clic sul cuore di una foto o di un video (o fai clic destro su di esso) per ritrovarlo qui, su tutti i tuoi dispositivi.",
+ "Click the heart on the page of a film or a series (or right-click its poster) to find it here, on every device.": "Fai clic sul cuore nella pagina di un film o di una serie (o clic destro sulla locandina) per ritrovarlo qui, su tutti i tuoi dispositivi.",
+ "Favourite photos and videos of each account (added when missing)": "Foto e video preferiti di ogni account (aggiunti se mancanti)",
+ "No favourites yet": "Ancora nessun preferito",
+ "{0} item added to the favourites": "{0} elemento aggiunto ai preferiti",
+ "{0} items added to the favourites": "{0} elementi aggiunti ai preferiti",
+ "{0} item removed from the favourites": "{0} elemento rimosso dai preferiti",
+ "{0} items removed from the favourites": "{0} elementi rimossi dai preferiti"
 }

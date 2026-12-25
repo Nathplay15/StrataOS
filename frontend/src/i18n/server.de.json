@@ -6264,5 +6264,7 @@
  "fond de la page de connexion modifié": "Hintergrund der Anmeldeseite geändert",
  "fond de la page de connexion supprimé": "Hintergrund der Anmeldeseite entfernt",
  "groupes d'icônes invalides": "ungültige Symbolgruppen",
- "Préparation de la grappe RAID {0} ({1} %) : vous pouvez déjà l'utiliser": "Das RAID {0} wird vorbereitet ({1} %): Sie können es bereits nutzen"
+ "Préparation de la grappe RAID {0} ({1} %) : vous pouvez déjà l'utiliser": "Das RAID {0} wird vorbereitet ({1} %): Sie können es bereits nutzen",
+ "choisissez entre 1 et 1000 photos ou vidéos": "Wählen Sie 1 bis 1000 Fotos oder Videos",
+ "trop de favoris": "zu viele Favoriten"
 }

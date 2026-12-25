@@ -352,6 +352,10 @@ Yes, with **labels**: select files in Files → **Labels**. They are shared by e
 
 No. They see only the photos of that album, and only while the person who added each one can still open it. Your other photos and folders stay closed to them. Take someone out of the album (**Share with the family**) and it disappears from their Photos.
 
+### Can other people see my favourite photos?
+
+No. The heart in Photos and Videos marks a favourite for your account only: it is kept on the NAS (so it follows you on every computer and phone), other accounts — administrators included — never see your favourites in their Photos, and you can only mark photos and videos you may open yourself. See the guide, section 7.
+
 ### I forgot my Bitwarden master password. Can the NAS give it back?
 
 No. The family password vault (Passwords, [guide section 14](GUIDE.md#14-apps)) is encrypted by the Bitwarden apps with your master password, which never reaches the NAS: neither the NAS nor an administrator can recover it or read your passwords. An administrator can only remove your account in Vaultwarden's admin page so that you start a new, empty vault. Write the master password down on paper and keep it at home.

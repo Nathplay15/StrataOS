@@ -10,7 +10,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  ArrowLeft, ChevronLeft, ChevronRight, Clapperboard, Clock, Film, Folder, Info, LayoutGrid, Library, List, ListPlus, MonitorPlay, Play, RefreshCw,
+  ArrowLeft, ChevronLeft, ChevronRight, Clapperboard, Clock, Expand, Film, Folder, Heart, Info, LayoutGrid, Library, List, ListPlus, MonitorPlay, Play, RefreshCw,
   RotateCcw, Settings, Sparkles, Star, Tv, Users, Cast as CastIcon, Radio, HelpCircle,
 } from "lucide-react";
 import { api } from "../lib/api";
@@ -23,10 +23,13 @@ import {
   addedAt, applyFilter, collections, continueWatching, decadesOf, epLabel, featured, genresOf, group, libraryOf, matches, nextEpisode, percent, seasons, workKey,
   type CinemaItem, type Filter, type Position, type Work,
 } from "../lib/videos";
-import { Badge, Button, Details, Empty, ErrorBox, Field, IconButton, Input, Modal, Select, Spinner, Tabs } from "../components/ui";
+import { Badge, Button, Details, Empty, ErrorBox, Field, IconButton, Input, MenuItem, Modal, Select, Spinner, Tabs } from "../components/ui";
 import { MediaShell, ShelfRow, ShellHeading, usePlaceRequests, type ShellItem } from "../components/media/MediaShell";
 import { TvRemoteModal } from "../components/ApplianceConsole";
 import { CastButton } from "../components/Cast";
+import { HeartButton, useFavorites } from "../components/Favorites";
+import { isFavWork } from "../lib/favorites";
+import { ContextMenu, menuPoint } from "../desktop/ContextMenu";
 import { ageLabel, CinemaPlayer, ListModal, Poster, PosterCard, Screensaver, TmdbOn, VideoSettings, type CinemaData, type Profile, type WatchList } from "./media/Cinema";
 import { CastPage, DLNAPage, MediaServersPage, TVPage } from "./media/Outputs";
 
@@ -78,6 +81,9 @@ export default function Media({ me }: { me: Me }) {
     return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0]));
   }, [works, shareList]);
   const unmatched = d?.keySet ? movies.filter((w) => !w.tmdbId) : [];
+  // Favourites (0.24): kept per account on the NAS, shared with Photos.
+  const fav = useFavorites();
+  const favWorks = useMemo(() => works.filter((w) => isFavWork(w, fav.set)), [works, fav.set]);
   const cw = continueWatching(items, d?.positions);
   const positions = d?.positions;
 
@@ -96,6 +102,7 @@ export default function Media({ me }: { me: Me }) {
     { id: "home", label: tr("Home"), icon: <LayoutGrid size={16} /> },
     { id: "continue", label: tr("Continue watching"), icon: <Clock size={16} /> },
     { id: "lists", label: tr("Watch lists"), icon: <ListPlus size={16} /> },
+    { id: "favorites", label: tr("Favourites"), icon: <Heart size={16} /> },
     { id: "collections", label: tr("Collections"), icon: <Library size={16} /> },
     ...libraries.map(([name]) => ({ id: "lib:" + name, label: name, icon: <Folder size={16} />, group: tr("Libraries") })),
     { id: "movies", label: tr("Movies"), icon: <Film size={16} />, group: tr("Categories") },
@@ -111,18 +118,18 @@ export default function Media({ me }: { me: Me }) {
   ];
 
   const grid = (title: string, list: Work[], empty: ReactNode) => (
-    <WorkGrid title={title} works={list} positions={positions} onOpen={open} empty={empty} />
+    <WorkGrid title={title} works={list} positions={positions} onOpen={open} empty={empty} favs={fav.set} onFav={(w, on) => fav.toggle(w.items.map((i) => i.path), on)} />
   );
 
   let body: ReactNode;
   if (!d) body = <><ErrorBox error={lib.error} />{!lib.error && <Spinner />}</>;
   else if (detail) {
-    body = <DetailPage w={detail} positions={positions} remote={!!d.remote} lists={lists.data ?? []} back={() => setDetail(null)} onPlay={setPlay} onOpen={open}
+    body = <DetailPage w={detail} positions={positions} fav={isFavWork(detail, fav.set)} favReady={fav.loaded} onFav={(on) => fav.toggle(detail.items.map((i) => i.path), on)} remote={!!d.remote} lists={lists.data ?? []} back={() => setDetail(null)} onPlay={setPlay} onOpen={open}
       onAddToList={(l, path) => saveList.mutate({ id: l.id, body: { items: [...l.items.map((i) => i.path), path] } })} onTv={(path) => playOnTv.mutate(path)} tvError={playOnTv.error} />;
   } else if (search.trim()) {
     const found = works.filter((w) => matches(w, search.trim()));
     body = grid(tr("Search results"), found, <Empty icon={<Clapperboard size={22} />} title={tr("Nothing found.")} />);
-  } else if (!items.length && ["home", "continue", "collections", "movies", "series"].includes(place)) {
+  } else if (!items.length && ["home", "continue", "collections", "movies", "series", "favorites"].includes(place)) {
     body = (
       <Empty icon={<Clapperboard size={22} />} title={tr("No video yet")}
         text={admin ? tr("No video yet. Films uploaded in Files appear here within a minute; for videos copied from a computer, press \"Scan the library\".") : tr("No video found on the shares: add videos to a shared folder, then scan.")}
@@ -130,7 +137,7 @@ export default function Media({ me }: { me: Me }) {
     );
   } else if (place === "home") {
     body = (
-      <Home works={works} cw={cw} colls={colls} libraries={libraries} lists={lists.data ?? []} positions={positions} keySet={d.keySet} admin={admin}
+      <Home works={works} favWorks={favWorks} cw={cw} colls={colls} libraries={libraries} lists={lists.data ?? []} positions={positions} keySet={d.keySet} admin={admin}
         onOpen={open} onPlay={(w) => setPlay(resume(w))} onResume={setPlay} go={go} openList={setListSel} newList={() => setNewList("")} setup={() => setSettingsOpen(true)} />
     );
   } else if (place === "continue") {
@@ -144,6 +151,8 @@ export default function Media({ me }: { me: Me }) {
         )}
       </>
     );
+  } else if (place === "favorites") {
+    body = grid(tr("Favourites"), favWorks, <Empty icon={<Heart size={22} />} title={tr("No favourites yet")} text={tr("Click the heart on the page of a film or a series (or right-click its poster) to find it here, on every device.")} />);
   } else if (place === "lists") {
     body = <ListsPage lists={lists.data ?? []} open={setListSel} create={() => setNewList("")} />;
   } else if (place === "collections") {
@@ -216,8 +225,8 @@ export default function Media({ me }: { me: Me }) {
 
 /* ---------- Home ---------- */
 
-function Home({ works, cw, colls, libraries, lists, positions, keySet, admin, onOpen, onPlay, onResume, go, openList, newList, setup }: {
-  works: Work[]; cw: { item: CinemaItem; pos: Position }[]; colls: Work[]; libraries: [string, Work[]][]; lists: WatchList[]; positions?: Record<string, Position>;
+function Home({ works, favWorks, cw, colls, libraries, lists, positions, keySet, admin, onOpen, onPlay, onResume, go, openList, newList, setup }: {
+  works: Work[]; favWorks: Work[]; cw: { item: CinemaItem; pos: Position }[]; colls: Work[]; libraries: [string, Work[]][]; lists: WatchList[]; positions?: Record<string, Position>;
   keySet: boolean; admin: boolean; onOpen: (w: Work) => void; onPlay: (w: Work) => void; onResume: (p: Play) => void; go: (p: string) => void;
   openList: (l: WatchList) => void; newList: () => void; setup: () => void;
 }) {
@@ -241,6 +250,7 @@ function Home({ works, cw, colls, libraries, lists, positions, keySet, admin, on
             {cw.map(({ item, pos }) => <div key={item.path} className="w-60 shrink-0 snap-start"><ResumeCard item={item} pos={pos} onClick={() => onResume({ item, start: pos.at })} /></div>)}
           </ShelfRow>
         )}
+        {favWorks.length > 0 && <ShelfRow title={tr("Favourites")} onMore={() => go("favorites")} moreLabel={tr("See all")}>{favWorks.slice(0, 14).map(tile)}</ShelfRow>}
         <ShelfRow title={tr("Recently added")} onMore={() => go("movies")} moreLabel={tr("See all")}>{recent.map(tile)}</ShelfRow>
         {libraries.length > 1 && (
           <ShelfRow title={tr("Libraries")}>
@@ -371,7 +381,14 @@ function ListsPage({ lists, open, create }: { lists: WatchList[]; open: (l: Watc
 
 /* ---------- A library page: filters, sort, cards or list ---------- */
 
-function WorkGrid({ title, works, positions, onOpen, empty }: { title: string; works: Work[]; positions?: Record<string, Position>; onOpen: (w: Work) => void; empty: ReactNode }) {
+function WorkGrid({ title, works, positions, onOpen, empty, favs, onFav }: {
+  title: string; works: Work[]; positions?: Record<string, Position>; onOpen: (w: Work) => void; empty: ReactNode;
+  favs: ReadonlySet<string>; onFav: (w: Work, on: boolean) => void;
+}) {
+  // The right-click menu of a title: open it, add it to (or remove it from) the favourites.
+  const [menu, setMenu] = useState<{ x: number; y: number; w: Work } | null>(null);
+  const ctx = (w: Work) => (e: React.MouseEvent) => { e.preventDefault(); setMenu({ ...menuPoint(e), w }); };
+  const heart = (w: Work) => isFavWork(w, favs) && <span className="pointer-events-none absolute top-2 right-2 rounded-full bg-black/50 p-1 text-danger" aria-label={tr("Favourite")} data-fav="on"><Heart size={13} fill="currentColor" /></span>;
   const [f, setF] = useState<Filter>({ sort: "added" });
   const [view, setView] = useState<"cards" | "list">(() => (localStorage.getItem("strata-videos-view") === "list" ? "list" : "cards"));
   useEffect(() => { try { localStorage.setItem("strata-videos-view", view); } catch { /* private mode */ } }, [view]);
@@ -414,21 +431,30 @@ function WorkGrid({ title, works, positions, onOpen, empty }: { title: string; w
       )}
       {!shown.length ? (works.length ? <Empty icon={<Clapperboard size={22} />} title={tr("Nothing matches these filters")} /> : empty) : view === "cards" ? (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-3 sm:grid-cols-[repeat(auto-fill,minmax(160px,1fr))]" data-videos-grid>
-          {shown.map((w) => <PosterCard key={workKey(w)} w={w} onClick={() => onOpen(w)} />)}
+          {shown.map((w) => <div key={workKey(w)} onContextMenu={ctx(w)} className="contents"><PosterCard w={w} onClick={() => onOpen(w)} overlay={heart(w)} /></div>)}
         </div>
       ) : (
         <div className="divide-y divide-line overflow-hidden rounded-[var(--radius-card)] border border-line bg-panel" data-videos-list>
           {shown.map((w) => (
-            <button key={workKey(w)} type="button" onClick={() => onOpen(w)} className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-panel-2">
+            <button key={workKey(w)} type="button" onClick={() => onOpen(w)} onContextMenu={ctx(w)} className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-panel-2">
               <Poster w={w} className="h-14 w-10 shrink-0 rounded object-cover" />
               <div className="min-w-0 flex-1">
                 <div className="truncate text-[13.5px] font-medium">{w.title}</div>
                 <div className="truncate text-[11.5px] text-muted">{[w.year, (w.genres ?? []).slice(0, 3).join(", "), w.kind === "episode" ? trn(w.items.length, "{0} episode", "{0} episodes") : w.kind === "collection" ? trn(w.items.length, "{0} film", "{0} films") : w.runtime ? tr("{0} min", w.runtime) : ""].filter(Boolean).join(" · ")}</div>
               </div>
+              {isFavWork(w, favs) && <Heart size={13} className="shrink-0 text-danger" fill="currentColor" aria-label={tr("Favourite")} />}
               {w.rating ? <span className="flex items-center gap-0.5 text-[12px] text-warn"><Star size={12} />{num(w.rating, 1)}</span> : null}
             </button>
           ))}
         </div>
+      )}
+      {menu && (
+        <ContextMenu x={menu.x} y={menu.y} label={menu.w.title} onClose={() => setMenu(null)}>
+          <MenuItem icon={<Expand size={15} />} onClick={() => { setMenu(null); onOpen(menu.w); }}>{tr("Open")}</MenuItem>
+          {isFavWork(menu.w, favs)
+            ? <MenuItem icon={<Heart size={15} fill="currentColor" />} onClick={() => { setMenu(null); onFav(menu.w, false); }}>{tr("Remove from favourites")}</MenuItem>
+            : <MenuItem icon={<Heart size={15} />} onClick={() => { setMenu(null); onFav(menu.w, true); }}>{tr("Add to favourites")}</MenuItem>}
+        </ContextMenu>
       )}
     </>
   );
@@ -436,8 +462,8 @@ function WorkGrid({ title, works, positions, onOpen, empty }: { title: string; w
 
 /* ---------- The page of a title ---------- */
 
-function DetailPage({ w, positions, remote, lists, back, onPlay, onOpen, onAddToList, onTv, tvError }: {
-  w: Work; positions?: Record<string, Position>; remote: boolean; lists: WatchList[]; back: () => void; onPlay: (p: Play) => void; onOpen: (w: Work) => void;
+function DetailPage({ w, positions, fav, favReady, onFav, remote, lists, back, onPlay, onOpen, onAddToList, onTv, tvError }: {
+  w: Work; positions?: Record<string, Position>; fav: boolean; favReady: boolean; onFav: (on: boolean) => void; remote: boolean; lists: WatchList[]; back: () => void; onPlay: (p: Play) => void; onOpen: (w: Work) => void;
   onAddToList: (l: WatchList, path: string) => void; onTv: (path: string) => void; tvError: unknown;
 }) {
   const [season, setSeason] = useState<string>("");
@@ -477,6 +503,7 @@ function DetailPage({ w, positions, remote, lists, back, onPlay, onOpen, onAddTo
                 {resume.start > 0 && <Button icon={<RotateCcw size={15} />} className="!border-white/20 !bg-white/15 !text-white hover:!bg-white/25" onClick={() => onPlay({ item: resume.item, start: 0 })}>{tr("From the start")}</Button>}
                 {remote && <Button icon={<Tv size={15} />} className="!border-white/20 !bg-white/15 !text-white hover:!bg-white/25" onClick={() => onTv(resume.item.path)}>{tr("Play on the TV")}</Button>}
                 <CastButton path={resume.item.path} name={resume.item.path.split("/").pop() ?? w.title} dark />
+                <HeartButton dark on={fav} disabled={!favReady} onClick={() => onFav(!fav)} className="!border !border-white/20 bg-white/15 text-white" />
               </div>
             )}
           </div>

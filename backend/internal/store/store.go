@@ -110,6 +110,10 @@ type User struct {
 	// SSOSubject: the "sub" apps know this account by (store/sso.go),
 	// random and never reused.
 	SSOSubject string `json:"ssoSubject,omitempty"`
+	// PhotoFavorites: the photos and videos this account marked as
+	// favourites (absolute paths, store/photofav.go), shown in Photos and
+	// Videos only while the account may still open them.
+	PhotoFavorites []string `json:"photoFavorites,omitempty"`
 }
 
 type Share struct {

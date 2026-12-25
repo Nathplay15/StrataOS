@@ -227,6 +227,7 @@ func (s *Server) photoImportFolders(me string, admin bool) []map[string]string {
 
 // photoLoop loads the index and refreshes it every 30 minutes.
 func (s *Server) photoLoop() {
+	photos.Default.OnFollow = s.favoritesFollow
 	photos.Default.Load()
 	time.Sleep(2 * time.Minute)
 	for {
@@ -252,6 +253,10 @@ func (s *Server) photoRoutes() {
 			// each one can still read it (share and ACLs) and is still in
 			// the album (h_albums.go).
 			allow = s.albumAllow(a, groupCache{})
+		}
+		// Favourites only (Photos' "Favourites").
+		if f := s.favoriteFilter(r); f != nil {
+			allow = f
 		}
 		// People, things and places of the smart features.
 		if f, err := s.photoFilter(r); err != nil {
@@ -348,4 +353,5 @@ func (s *Server) photoRoutes() {
 	})
 
 	s.admin("POST /api/photos/reindex", func(r *http.Request) (any, error) { return s.runPhotoIndex(userOf(r)) })
+	s.photoFavRoutes()
 }

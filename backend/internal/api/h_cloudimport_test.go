@@ -39,6 +39,7 @@ func writeTestZip(t *testing.T, p string, files map[string]string) {
 func TestTakeoutAlbums(t *testing.T) {
 	s := newTestServer(t)
 	_ = s.store.Update(func(st *store.State) error {
+		st.Users = append(st.Users, &store.User{Username: "alice", Role: "user"})
 		st.Photos.Albums = append(st.Photos.Albums, &store.Album{ID: "a1", Name: "Holidays", Owner: "alice", Items: []string{"/srv/strata/main/Photos/x.jpg"}},
 			&store.Album{ID: "b1", Name: "Holidays", Owner: "bob", Items: []string{}})
 		return nil
@@ -77,6 +78,12 @@ func TestTakeoutAlbums(t *testing.T) {
 	// Again: nothing new.
 	if made, _ := s.takeoutAlbums("alice", "fr", "/srv/strata/main", st); made != 0 {
 		t.Fatalf("second run made %d", made)
+	}
+	// The Google favourites are also alice's favourites (once).
+	var fav []string
+	s.store.Read(func(x *store.State) { fav = x.User("alice").PhotoFavorites })
+	if !slices.Equal(fav, []string{"/srv/strata/main/Photos/2019/07/IMG_1.jpg"}) {
+		t.Fatalf("favourites: %v", fav)
 	}
 }
 

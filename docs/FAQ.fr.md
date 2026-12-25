@@ -352,6 +352,10 @@ Oui, avec les **étiquettes** : sélectionnez des fichiers dans Fichiers → **�
 
 Non. Elle ne voit que les photos de cet album, et seulement tant que la personne qui a ajouté chacune peut encore l'ouvrir. Vos autres photos et dossiers lui restent fermés. Retirez quelqu'un de l'album (**Partager avec la famille**) et il disparaît de ses Photos.
 
+### Les autres peuvent-ils voir mes photos favorites ?
+
+Non. Le cœur de Photos et de Vidéos marque un favori pour votre compte seulement : il est gardé sur le NAS (il vous suit donc sur chaque ordinateur et téléphone), les autres comptes — administrateurs compris — ne voient jamais vos favoris dans leurs Photos, et vous ne pouvez marquer que les photos et vidéos que vous pouvez ouvrir vous-même. Voir le guide, section 7.
+
 ### J'ai oublié mon mot de passe principal Bitwarden. Le NAS peut-il me le redonner ?
 
 Non. Le coffre de mots de passe familial (Mots de passe, [guide section 14](GUIDE.fr.md#14-applications)) est chiffré par les applications Bitwarden avec votre mot de passe principal, qui n'arrive jamais sur le NAS : ni le NAS ni un administrateur ne peuvent le retrouver ni lire vos mots de passe. Un administrateur peut seulement supprimer votre compte dans la page d'administration de Vaultwarden pour que vous repartiez d'un coffre neuf, vide. Notez le mot de passe principal sur papier et gardez-le à la maison.

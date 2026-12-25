@@ -6264,5 +6264,7 @@
  "fond de la page de connexion modifié": "fondo de la página de inicio de sesión cambiado",
  "fond de la page de connexion supprimé": "fondo de la página de inicio de sesión eliminado",
  "groupes d'icônes invalides": "grupos de iconos no válidos",
- "Préparation de la grappe RAID {0} ({1} %) : vous pouvez déjà l'utiliser": "Preparando el RAID {0} ({1} %): ya puede usarlo"
+ "Préparation de la grappe RAID {0} ({1} %) : vous pouvez déjà l'utiliser": "Preparando el RAID {0} ({1} %): ya puede usarlo",
+ "choisissez entre 1 et 1000 photos ou vidéos": "elija de 1 a 1000 fotos o vídeos",
+ "trop de favoris": "demasiados favoritos"
 }

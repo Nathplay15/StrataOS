@@ -6264,5 +6264,7 @@
  "fond de la page de connexion modifié": "achtergrond van de aanmeldpagina gewijzigd",
  "fond de la page de connexion supprimé": "achtergrond van de aanmeldpagina verwijderd",
  "groupes d'icônes invalides": "ongeldige pictogramgroepen",
- "Préparation de la grappe RAID {0} ({1} %) : vous pouvez déjà l'utiliser": "Het RAID {0} wordt voorbereid ({1} %): u kunt het al gebruiken"
+ "Préparation de la grappe RAID {0} ({1} %) : vous pouvez déjà l'utiliser": "Het RAID {0} wordt voorbereid ({1} %): u kunt het al gebruiken",
+ "choisissez entre 1 et 1000 photos ou vidéos": "kies 1 tot 1000 foto's of video's",
+ "trop de favoris": "te veel favorieten"
 }

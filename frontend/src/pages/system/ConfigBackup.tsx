@@ -77,6 +77,7 @@ const sectionNames: Record<string, string> = {
   familytree: tr("Family trees (added when missing)"),
   syncthing: tr("Syncthing: its settings and device ID (when installed as a package)"),
   filelabels: tr("Shared labels of the files (for shared folders without labels)"),
+  photofavorites: tr("Favourite photos and videos of each account (added when missing)"),
   mail: tr("Mail server settings, domains and signature keys (encrypted part)"),
   ha: tr("High availability (reported only)"),
   directory: tr("Directory (reported only)"),
