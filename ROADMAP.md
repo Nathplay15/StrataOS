@@ -353,9 +353,22 @@ Not verified for 0.22.0, to do before relying on it:
 - [ ] **The rescue stick as a real USB disk**, with the passphrase typed by hand (the VM test attaches it as a CD drive and passes the passphrase on the boot line; it restores end to end).
 - [ ] **The macOS Finder menu "Lock or unlock on the NAS"** (built by CI only, not tried on a Mac).
 
-## 0.23 — planned
+## 0.23 — a new look
 
-- [ ] **A new interface layout**, closer to what people who come from other NAS systems already know (desktop, top bar, control panel grid, phone home), with StrataOS's own names, icons and look.
+Done in 0.23.0 (ticked).
+
+- [x] **A new interface layout**, closer to what people who come from other NAS systems already know (desktop, top bar, control panel grid, phone home), with StrataOS's own names, icons and look. Light by default for new browsers; the classic interface and the other styles stay.
+- [x] **A new RAID is not a warning**: its first sync shows as progress.
+- [x] **Android app 0.16.0** (password asked to wipe the disks of a volume).
+
+Not verified for 0.23.0:
+
+- [ ] **The new layout on a real NAS with real users**: checked in a VM with a real browser (setup at desktop and phone sizes, icon groups, Files, Control Panel, sign-in with two-factor), not on other browsers than Chromium.
+- [ ] **The Android app 0.16.0 and the desktop app against 0.23** (unit tests and builds only).
+
+### Next
+
+- [ ] Photo favourites, rights applied to subfolders, invite links, a password policy, moving Docker's data, a disk test schedule, ejecting a USB disk from the top bar.
 
 ## Later
 
