@@ -14,6 +14,10 @@ export interface Me {
   setup?: SetupState;
   /** Interface level and the advanced features in use (api/h_uilevel.go). */
   ui?: UIInfo;
+  /** The password must be changed before anything else: asked by an administrator ("required") or "expired" (passpolicy.go). */
+  passwordChange?: "required" | "expired";
+  /** When the password expires, once the warning period has begun. */
+  passwordExpires?: string;
 }
 
 /** Interface level of the NAS: simple hides the expert features not in use. */
@@ -270,6 +274,11 @@ export interface User {
   twoFactor?: boolean;
   passkeys?: number;
   source?: string;
+  /** A new password is asked at the next sign-in. */
+  mustChange?: boolean;
+  /** Under the expiry rule: "expired", or "soon" (warning period); when. */
+  passwordState?: "expired" | "soon";
+  passwordExpires?: string;
 }
 
 export interface Group {

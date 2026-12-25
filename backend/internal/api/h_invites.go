@@ -154,7 +154,7 @@ func (s *Server) inviteRoutes() {
 		me := userOf(r)
 		// A link lets people make accounts: the administrator confirms it.
 		if !s.confirmIdentity(r, me, req.Password) {
-			return nil, badRequest("password incorrect")
+			return nil, badRequest("wrong password")
 		}
 		now := time.Now()
 		v, err := invites.Make(req.Request, me, now)

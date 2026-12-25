@@ -14,6 +14,9 @@ import { MyMailModal, useMyMail } from "./MyMail";
 import { ApiTokensModal } from "./ApiTokens";
 import { MyAppsModal } from "./MyApps";
 import { TwoFactorPrompt } from "./TwoFactorPrompt";
+import { PasswordExpiryNotice } from "./PasswordChange";
+import { PasswordRules, usePasswordPolicy } from "./PasswordRules";
+import { meets } from "../lib/passpolicy";
 import { MobileDevicesModal } from "./MobileDevices";
 import { SessionsModal } from "./Sessions";
 import { api, errorDetail } from "../lib/api";
@@ -176,6 +179,8 @@ export function PasswordModal({ open, onClose }: { open: boolean; onClose: () =>
   const [cur, setCur] = useState("");
   const [pw, setPw] = useState("");
   const [busy, setBusy] = useState(false);
+  const policy = usePasswordPolicy(open);
+  const me = useQuery({ queryKey: ["me"], queryFn: () => api.get<Me>("/api/me"), enabled: open }).data;
   const submit = async () => {
     setBusy(true);
     try {
@@ -189,10 +194,13 @@ export function PasswordModal({ open, onClose }: { open: boolean; onClose: () =>
     }
   };
   return (
-    <Modal open={open} onClose={onClose} title={tr("Change my password")} footer={<><Button onClick={onClose}>{tr("Cancel")}</Button><Button variant="primary" loading={busy} onClick={submit} disabled={pw.length < 8}>{tr("Save")}</Button></>}>
+    <Modal open={open} onClose={onClose} title={tr("Change my password")} footer={<><Button onClick={onClose}>{tr("Cancel")}</Button><Button variant="primary" loading={busy} onClick={submit} disabled={!meets(policy, me?.username ?? "", pw)}>{tr("Save")}</Button></>}>
       <div className="space-y-4">
-        <Field label={tr("Current password")}><Input type="password" value={cur} onChange={(e) => setCur(e.target.value)} /></Field>
-        <Field label={tr("New password")} hint={tr("8 characters minimum")}><Input type="password" value={pw} onChange={(e) => setPw(e.target.value)} /></Field>
+        <Field label={tr("Current password")}><Input type="password" autoComplete="current-password" value={cur} onChange={(e) => setCur(e.target.value)} /></Field>
+        <div>
+          <Field label={tr("New password")}><Input type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} /></Field>
+          <PasswordRules policy={policy} name={me?.username ?? ""} password={pw} />
+        </div>
       </div>
     </Modal>
   );
@@ -419,6 +427,7 @@ export function Layout({ me }: { me: Me }) {
       <SessionsModal open={sessions} onClose={() => setSessions(false)} me={me} />
       <AppearanceModal open={look} onClose={() => setLook(false)} />
       <TwoFactorPrompt me={me} />
+      <PasswordExpiryNotice me={me} />
     </div>
   );
 }
