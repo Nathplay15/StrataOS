@@ -443,6 +443,10 @@ func (s *Server) admin(pattern string, h handler) {
 	if needsDocker(pattern) {
 		inner := h
 		h = func(r *http.Request) (any, error) {
+			// Nothing changes Docker while its data moves (docker_move.go).
+			if dockerMoving.Load() {
+				return nil, errDockerMoving
+			}
 			// Docker sleeps until something needs it (services_defaults.go).
 			if s.dockerDormant() {
 				if err := s.dockerWake(r.Context()); err != nil {
@@ -461,6 +465,10 @@ func (s *Server) admin(pattern string, h handler) {
 func needsDocker(pattern string) bool {
 	m, p, ok := strings.Cut(pattern, " ")
 	if !ok || m == "GET" {
+		return false
+	}
+	// Moving Docker's data: stops and starts Docker itself.
+	if strings.HasPrefix(p, "/api/docker/data") {
 		return false
 	}
 	return strings.HasPrefix(p, "/api/docker/") || strings.HasPrefix(p, "/api/apps/") || p == "/api/nvr/frigate/install"
@@ -653,6 +661,7 @@ func (s *Server) routes() {
 	s.fileMoreRoutes()
 	s.filePropsRoutes()
 	s.dockerUpdateRoutes()
+	s.dockerMoveRoutes()
 	s.passRoutes()
 	s.clusterRoutes()
 	s.cephRoutes()

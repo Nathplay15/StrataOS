@@ -24,6 +24,9 @@ import (
 )
 
 func (s *Server) requireDocker() error {
+	if dockerMoving.Load() {
+		return errDockerMoving
+	}
 	if s.dockerDormant() {
 		if err := s.dockerWake(context.Background()); err != nil {
 			slog.Warn("docker start", "err", err)
@@ -636,6 +639,12 @@ func (s *Server) containerExec(w http.ResponseWriter, r *http.Request) {
 // volume (or ZFS pool) under /srv/strata, "" when there is none.
 func (s *Server) appDataRoot() string {
 	var mps []string
+	var chosen string
+	s.store.Read(func(st *store.State) { chosen = st.DockerData.Volume })
+	// The volume Docker's data was moved to (Docker › Settings).
+	if chosen != "" && strings.HasPrefix(chosen, storage.MountRoot+"/") && storage.IsMountpoint(chosen) {
+		return chosen
+	}
 	s.store.Read(func(st *store.State) {
 		for _, v := range st.Volumes {
 			mps = append(mps, v.MountPoint)

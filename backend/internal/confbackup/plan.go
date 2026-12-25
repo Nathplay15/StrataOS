@@ -40,7 +40,7 @@ type Section struct {
 }
 
 // Sections lists the section IDs in the order they are applied.
-var Sections = []string{"system", "settings", "groups", "users", "quotas", "volumes", "shares", "schedules", "datastores", "backups", "computerPlans", "saasBackups", "cloudSyncs", "tiering", "stacks", "network", "firewall", "fileServices", "ransomware", "vpn", "ddns", "energy", "guard", "ups", "parental", "photos", "vaults", "fleet", "configBackup", "oidc", "sso", "twoFactor", "s3", "photoSmart", "speech", "albums", "desktop", "notes", "recipes", "budget", "warranty", "journal", "loans", "upkeep", "kitty", "emergency", "guests", "health", "parcels", "garden", "subscriptions", "chat", "news", "library", "music", "meals", "school", "familytree", "mail", "filelabels", "syncthing", "ha", "directory"}
+var Sections = []string{"system", "settings", "groups", "users", "quotas", "volumes", "shares", "schedules", "datastores", "backups", "computerPlans", "saasBackups", "cloudSyncs", "tiering", "stacks", "dockerData", "network", "firewall", "fileServices", "ransomware", "vpn", "ddns", "energy", "guard", "ups", "parental", "photos", "vaults", "fleet", "configBackup", "oidc", "sso", "twoFactor", "s3", "photoSmart", "speech", "albums", "desktop", "notes", "recipes", "budget", "warranty", "journal", "loans", "upkeep", "kitty", "emergency", "guests", "health", "parcels", "garden", "subscriptions", "chat", "news", "library", "music", "meals", "school", "familytree", "mail", "filelabels", "syncthing", "ha", "directory"}
 
 // Env is what the plan needs to know about this NAS.
 type Env struct {
@@ -763,6 +763,21 @@ func Plan(file, cur *Config, env Env) []Section {
 			it.Detail = "Voice-note folders on a volume missing here are left out"
 		}
 		add("speech", []Item{it})
+	}
+	// Docker's data volume: the data itself is never moved by an import.
+	if d := file.DockerData; d != nil {
+		c := cur.DockerData
+		if c == nil {
+			c = &DockerData{}
+		}
+		it := diff("dockerData", "Volume of Docker's data", d, c, true)
+		switch {
+		case env.OnVolume != nil && !env.OnVolume(d.Volume):
+			it = skip("dockerData", "Volume of Docker's data", "That volume is missing here: Docker's data stays where it is")
+		case it.Action != Same:
+			it.Detail = "New apps go to this volume; Docker's data already here is not moved (Docker › Settings moves it)"
+		}
+		add("dockerData", []Item{it})
 	}
 	// Photo albums: created when missing (by ID), never changed here; the
 	// owner must be an account, photos on a volume missing here are left out.

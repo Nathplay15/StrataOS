@@ -138,6 +138,10 @@ type Config struct {
 	Speech *store.Speech `json:"speech,omitempty"`
 	// Since 0.21: the backup plans of the computers (Backup → Computers).
 	ComputerPlans []store.ComputerPlan `json:"computerPlans,omitempty"`
+	// Since 0.24: the volume holding Docker's data and the apps' (Docker ›
+	// Settings). An import does not move any data: it sets the volume new
+	// apps go to, and Docker's folder when Docker is not installed yet.
+	DockerData *DockerData `json:"dockerData,omitempty"`
 }
 
 // Tiering is cloud tiering (store.Tiering without its keys).
@@ -296,4 +300,10 @@ func (d *Document) Check() error {
 		return fmt.Errorf("this file comes from a newer StrataOS (%s, format %d): update this NAS first", d.StrataOS, d.Version)
 	}
 	return nil
+}
+
+// DockerData is the volume chosen for Docker's data (store.DockerData
+// without the old copy left by a move).
+type DockerData struct {
+	Volume string `json:"volume"`
 }

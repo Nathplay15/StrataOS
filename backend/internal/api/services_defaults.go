@@ -139,7 +139,10 @@ func (s *Server) dockerSleepIfUnused() {
 	if _, err := os.Stat(s.dockerDormantFile()); err == nil {
 		return
 	}
-	if n, err := os.ReadDir("/var/lib/docker/containers"); err != nil || len(n) > 0 {
+	if dockerMoving.Load() {
+		return
+	}
+	if n, err := os.ReadDir(filepath.Join(docker.DataRoot(), "containers")); err != nil || len(n) > 0 {
 		return // containers (or unknown: leave it alone)
 	}
 	if n, _ := os.ReadDir(docker.StacksDir); len(n) > 0 {
@@ -179,6 +182,9 @@ var dockerWakeMu sync.Mutex
 func (s *Server) dockerWake(ctx context.Context) error {
 	dockerWakeMu.Lock()
 	defer dockerWakeMu.Unlock()
+	if dockerMoving.Load() {
+		return errDockerMoving
+	}
 	if !s.dockerDormant() {
 		return nil
 	}
