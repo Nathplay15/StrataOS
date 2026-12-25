@@ -17,9 +17,9 @@ const ONLY = (process.env.ONLY || "").split(",").filter(Boolean);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // The new layout's defaults: the Standard style ("nas") in the light theme.
-async function login(page, { mode = "desktop", windows = [], geometry = {}, theme = "light", style = "nas", path = "/", signedOut = false }) {
+async function login(page, { mode = "desktop", windows = [], geometry = {}, theme = "light", style = "nas", path = "/", signedOut = false, level = "" }) {
   await page.goto(B + "/", { waitUntil: "load" });
-  await page.evaluate(async ([mode, windows, geometry, theme, style, signedOut]) => {
+  await page.evaluate(async ([mode, windows, geometry, theme, style, signedOut, level]) => {
     localStorage.clear();
     localStorage.setItem("strata-lang", "en");
     localStorage.setItem("strata-theme", theme);
@@ -30,7 +30,12 @@ async function login(page, { mode = "desktop", windows = [], geometry = {}, them
     if (signedOut) { await fetch("/api/logout", { method: "POST", headers: { "X-Strata": "1" } }); return; }
     await fetch("/api/login", { method: "POST", headers: { "X-Strata": "1", "Content-Type": "application/json" }, body: JSON.stringify({ username: "admin", password: "Strata-Test-2026" }) });
     await fetch("/api/me/2fa/postpone", { method: "POST", headers: { "X-Strata": "1" } });
-  }, [mode, windows, geometry, theme, style, signedOut]);
+    if (level) {
+      // A picture of an advanced page: the NAS shows the advanced features, put back after the picture.
+      sessionStorage.setItem("shot-level", (await (await fetch("/api/ui", { headers: { "X-Strata": "1" } })).json()).level);
+      await fetch("/api/ui/level", { method: "PUT", headers: { "X-Strata": "1", "Content-Type": "application/json" }, body: JSON.stringify({ level }) });
+    }
+  }, [mode, windows, geometry, theme, style, signedOut, level]);
   await page.goto(B + path, { waitUntil: "load" });
   await page.addStyleTag({ content: ':root{--font-sans:"Inter","Noto Sans",sans-serif !important}' });
   await sleep(5000); // charts and live data
@@ -51,7 +56,7 @@ const shots = {
   "security-advisor": { windows: [{ app: "control", section: "security", maximized: true }] },
   datastores: { windows: [{ app: "backup", section: "repositories", maximized: true }] },
   firewall: { windows: [{ app: "control", section: "security", maximized: true }], after: tab("Firewall") },
-  "virtual-networks": { windows: [{ app: "control", section: "network", maximized: true }], after: tab("Virtual networks") },
+  "virtual-networks": { level: "advanced", windows: [{ app: "control", section: "network", maximized: true }], after: tab("Virtual networks") },
   restore: {
     windows: [{ app: "backup", section: "tasks", maximized: true }],
     after: async (p) => {
@@ -92,21 +97,21 @@ const shots = {
   } },
   "control-panel": { windows: [{ app: "control", maximized: true }] },
   "storage-overview": { windows: [{ app: "storage", maximized: true }] },
-  files: { windows: [{ app: "files", maximized: true }], after: openFolder("data", "Documents") },
+  files: { windows: [{ app: "files", maximized: true }], after: openFolder("Documents") },
   photos: { windows: [{ app: "photos", maximized: true }], wait: 4000 },
   "sign-in": { mode: "classic", signedOut: true },
   "desktop-light": { theme: "light", windows: [{ app: "files" }, { app: "storage", section: "disks" }], geometry: { files: { x: 90, y: 50, w: 820, h: 520 }, storage: { x: 330, y: 200, w: 900, h: 560 } } },
   // The phone layout (Standard style unless said otherwise), 390 × 844 at 2×.
   mobile: phone({ theme: "dark" }),
   "mobile-home-light": phone({ theme: "light" }),
-  "mobile-files-light": phone({ theme: "light", path: "/files", after: openFolder("data", "Documents") }),
-  "mobile-files-dark": phone({ theme: "dark", path: "/files", after: openFolder("data", "Documents") }),
+  "mobile-files-light": phone({ theme: "light", path: "/files", after: openFolder("Documents") }),
+  "mobile-files-dark": phone({ theme: "dark", path: "/files", after: openFolder("Documents") }),
   "mobile-photos-light": phone({ theme: "light", path: "/photos", wait: 4000 }),
   "mobile-photos-dark": phone({ theme: "dark", path: "/photos", wait: 4000 }),
   "mobile-status-light": phone({ theme: "light", path: "/system/monitor" }),
   "mobile-status-dark": phone({ theme: "dark", path: "/system/monitor" }),
   "mobile-modern": phone({ theme: "light", style: "modern" }),
-  "mobile-modern-dark": phone({ theme: "dark", style: "modern", path: "/files", after: openFolder("data", "Documents") }),
+  "mobile-modern-dark": phone({ theme: "dark", style: "modern", path: "/files", after: openFolder("Documents") }),
   "mobile-appearance": phone({ theme: "light", path: "/me", after: async (p) => {
     await p.getByRole("button", { name: "Appearance", exact: true }).first().click();
     await sleep(1500);
@@ -142,6 +147,7 @@ function openFolder(...names) {
         if (o.after) await o.after(page);
         await page.screenshot({ path: path.join(OUT, name + ".png") });
         console.log("  " + name + ".png");
+        if (o.level) await page.evaluate(() => fetch("/api/ui/level", { method: "PUT", headers: { "X-Strata": "1", "Content-Type": "application/json" }, body: JSON.stringify({ level: sessionStorage.getItem("shot-level") }) }));
       } catch (e) {
         console.log("  FAILED " + name + ": " + e.message.split("\n")[0]);
       }

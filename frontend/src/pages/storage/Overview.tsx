@@ -83,7 +83,7 @@ export default function StorageOverview() {
                   <div key={v.id}>
                     <div className="mb-1 flex justify-between gap-2 text-[13px]">
                       <span className="truncate font-medium">{v.name}</span>
-                      <span className="shrink-0 text-muted">{v.mounted ? `${p} %` : tr("Not mounted")} · {volumeProtection(v, raids.data ?? []) ? tr("Protected") : tr("Not protected")}</span>
+                      <span className="shrink-0 text-muted">{v.mounted ? `${p < 1 && p > 0 ? "< 1" : Math.round(p)} %` : tr("Not mounted")} · {volumeProtection(v, raids.data ?? []) ? tr("Protected") : tr("Not protected")}</span>
                     </div>
                     <Progress value={p} tone={p >= 90 ? "danger" : p >= 80 ? "warn" : undefined} />
                   </div>
