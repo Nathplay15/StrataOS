@@ -309,6 +309,8 @@
     <string name="a_volumes">Volumes</string>
     <string name="a_waiting_logs">En attente des journaux…</string>
     <string name="a_wipe_disks">Effacer aussi ses disques</string>
+    <string name="a_wipe_password">Votre mot de passe</string>
+    <string name="a_wipe_password_hint">Effacer les disques demande à nouveau votre mot de passe.</string>
     <string name="a_with_recycle_bin">Avec corbeille</string>
     <string name="a_zfs">ZFS</string>
     <string name="a_zfs_missing">ZFS n\'est pas installé. Installez-le depuis Réglages → Composants dans l\'interface web.</string>

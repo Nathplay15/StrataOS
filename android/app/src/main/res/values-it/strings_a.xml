@@ -308,6 +308,8 @@
     <string name="a_volumes">Volumi</string>
     <string name="a_waiting_logs">In attesa dei log…</string>
     <string name="a_wipe_disks">Cancella anche i suoi dischi</string>
+    <string name="a_wipe_password">La tua password</string>
+    <string name="a_wipe_password_hint">Per cancellare i dischi viene chiesta di nuovo la tua password.</string>
     <string name="a_with_recycle_bin">Con cestino</string>
     <string name="a_zfs">ZFS</string>
     <string name="a_zfs_missing">ZFS non è installato. Installalo da Impostazioni → Componenti nell\'interfaccia web.</string>

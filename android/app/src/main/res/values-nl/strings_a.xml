@@ -308,6 +308,8 @@
     <string name="a_volumes">Volumes</string>
     <string name="a_waiting_logs">Wachten op logboeken…</string>
     <string name="a_wipe_disks">Ook de schijven wissen</string>
+    <string name="a_wipe_password">Je wachtwoord</string>
+    <string name="a_wipe_password_hint">Voor het wissen van de schijven wordt opnieuw om je wachtwoord gevraagd.</string>
     <string name="a_with_recycle_bin">Met prullenbak</string>
     <string name="a_zfs">ZFS</string>
     <string name="a_zfs_missing">ZFS is niet geïnstalleerd. Installeer het via Instellingen → Onderdelen in de webinterface.</string>

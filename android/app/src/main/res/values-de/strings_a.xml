@@ -308,6 +308,8 @@
     <string name="a_volumes">Volumes</string>
     <string name="a_waiting_logs">Warten auf Protokolle …</string>
     <string name="a_wipe_disks">Auch seine Festplatten löschen</string>
+    <string name="a_wipe_password">Ihr Passwort</string>
+    <string name="a_wipe_password_hint">Zum Löschen der Festplatten wird Ihr Passwort erneut abgefragt.</string>
     <string name="a_with_recycle_bin">Mit Papierkorb</string>
     <string name="a_zfs">ZFS</string>
     <string name="a_zfs_missing">ZFS ist nicht installiert. Installieren Sie es in der Weboberfläche unter Einstellungen → Komponenten.</string>

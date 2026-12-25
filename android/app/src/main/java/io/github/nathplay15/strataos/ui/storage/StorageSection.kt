@@ -51,6 +51,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
 import io.github.nathplay15.strataos.R
 import io.github.nathplay15.strataos.net.CreatePool
 import io.github.nathplay15.strataos.net.CreateRaid
@@ -202,13 +206,18 @@ private fun VolumesTab(vols: List<VolumeView>, reload: () -> Unit) {
     }
     deleting?.let { v ->
         var wipe by remember { mutableStateOf(false) }
+        var password by remember { mutableStateOf("") }
         ConfirmDialog(stringResource(R.string.a_delete_volume, v.name), stringResource(R.string.a_delete_volume_text), stringResource(R.string.a_delete), danger = true,
-            typeToConfirm = v.name, details = v.devices.orEmpty(), onDismiss = { deleting = null },
-            onConfirm = { act.run(reload) { api().deleteVolume(v.id, wipe) } }) {
+            typeToConfirm = v.name, details = v.devices.orEmpty(), onDismiss = { deleting = null }, confirmEnabled = !wipe || password.isNotEmpty(),
+            onConfirm = { val pw = password; act.run(reload) { api().deleteVolume(v.id, wipe, pw) } }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.a_wipe_disks), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
                 Switch(wipe, { wipe = it })
             }
+            // Erasing the disks: the NAS asks for the account's password again.
+            if (wipe) OutlinedTextField(password, { password = it }, label = { Text(stringResource(R.string.a_wipe_password)) }, singleLine = true,
+                visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                modifier = Modifier.fillMaxWidth(), supportingText = { Text(stringResource(R.string.a_wipe_password_hint)) })
         }
     }
 }

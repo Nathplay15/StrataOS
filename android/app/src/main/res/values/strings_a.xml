@@ -309,6 +309,8 @@
     <string name="a_volumes">Volumes</string>
     <string name="a_waiting_logs">Waiting for logs…</string>
     <string name="a_wipe_disks">Also wipe its disks</string>
+    <string name="a_wipe_password">Your password</string>
+    <string name="a_wipe_password_hint">Erasing the disks asks for your password again.</string>
     <string name="a_with_recycle_bin">With recycle bin</string>
     <string name="a_zfs">ZFS</string>
     <string name="a_zfs_missing">ZFS is not installed. Install it from Settings → Components in the web interface.</string>

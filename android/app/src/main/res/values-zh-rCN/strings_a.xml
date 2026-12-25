@@ -308,6 +308,8 @@
     <string name="a_volumes">卷</string>
     <string name="a_waiting_logs">正在等待日志…</string>
     <string name="a_wipe_disks">同时擦除其磁盘</string>
+    <string name="a_wipe_password">你的密码</string>
+    <string name="a_wipe_password_hint">擦除磁盘需要再次输入你的密码。</string>
     <string name="a_with_recycle_bin">启用回收站</string>
     <string name="a_zfs">ZFS</string>
     <string name="a_zfs_missing">未安装 ZFS。请在网页界面的“设置 → 组件”中安装。</string>

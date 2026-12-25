@@ -308,6 +308,8 @@
     <string name="a_volumes">Volumes</string>
     <string name="a_waiting_logs">Aguardando os logs…</string>
     <string name="a_wipe_disks">Apagar também seus discos</string>
+    <string name="a_wipe_password">Sua senha</string>
+    <string name="a_wipe_password_hint">Para apagar os discos, sua senha é pedida novamente.</string>
     <string name="a_with_recycle_bin">Com lixeira</string>
     <string name="a_zfs">ZFS</string>
     <string name="a_zfs_missing">O ZFS não está instalado. Instale-o em Configurações → Componentes na interface web.</string>

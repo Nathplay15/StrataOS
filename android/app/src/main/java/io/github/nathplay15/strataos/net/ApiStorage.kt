@@ -70,6 +70,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 @Serializable private data class SnapBody(val dataset: String, val name: String, val recursive: Boolean = false)
 @Serializable private data class RollbackBody(val snapshot: String)
 @Serializable private data class BtrfsBody(val name: String = "", val path: String = "")
+@Serializable private data class PasswordBody(val password: String)
 @Serializable private data class QuotaBody(val kind: String, val target: String, val limit: Long)
 
 private fun Api.post(path: String, b: okhttp3.RequestBody = "{}".toRequestBody(jsonType), vararg q: Pair<String, String>): JsonObject =
@@ -82,7 +83,12 @@ fun Api.smart(device: String): Smart = call(get("/api/storage/disks/smart", "dev
 fun Api.smartTest(device: String, type: String) { post("/api/storage/disks/smart-test", body(DeviceBody(device = device, type = type))) }
 fun Api.volumes(): List<VolumeView> = call(get("/api/storage/volumes"), ListSerializer(VolumeView.serializer()))
 fun Api.createVolume(v: CreateVolume): Job = call(request(url("/api/storage/volumes")).post(body(v)).build(), Job.serializer())
-fun Api.deleteVolume(id: String, wipe: Boolean) { if (wipe) delete("/api/storage/volumes/$id", "wipe" to "1") else delete("/api/storage/volumes/$id") }
+// Erasing the disks too (wipe=1) needs the account's password again, checked by the NAS
+// (body {"password": …}); removing the volume from the list alone does not.
+fun Api.deleteVolume(id: String, wipe: Boolean, password: String = "") {
+    if (wipe) call(request(url("/api/storage/volumes/$id", "wipe" to "1")).delete(body(PasswordBody(password))).build(), JsonObject.serializer())
+    else delete("/api/storage/volumes/$id")
+}
 fun Api.btrfs(id: String): BtrfsInfo = call(get("/api/storage/volumes/$id/btrfs"), BtrfsInfo.serializer())
 fun Api.btrfsAction(id: String, action: String, name: String = "", path: String = ""): JsonObject = post("/api/storage/volumes/$id/btrfs/$action", body(BtrfsBody(name, path)))
 fun Api.raids(): List<RaidArray> = call(get("/api/storage/raid"), ListSerializer(RaidArray.serializer()))

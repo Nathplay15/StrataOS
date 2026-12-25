@@ -218,6 +218,7 @@ fun ConfirmDialog(
     danger: Boolean = false,
     typeToConfirm: String? = null,
     details: List<String> = emptyList(),
+    confirmEnabled: Boolean = true,
     extra: @Composable ColumnScope.() -> Unit = {},
 ) {
     var typed by remember { mutableStateOf("") }
@@ -236,7 +237,7 @@ fun ConfirmDialog(
             }
         },
         confirmButton = {
-            TextButton(enabled = typeToConfirm == null || typed.trim() == typeToConfirm, onClick = { onDismiss(); onConfirm() }) {
+            TextButton(enabled = confirmEnabled && (typeToConfirm == null || typed.trim() == typeToConfirm), onClick = { onDismiss(); onConfirm() }) {
                 Text(confirm, color = if (danger) MaterialTheme.colorScheme.error else Color.Unspecified)
             }
         },

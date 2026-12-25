@@ -308,6 +308,8 @@
     <string name="a_volumes">Volúmenes</string>
     <string name="a_waiting_logs">Esperando los registros…</string>
     <string name="a_wipe_disks">Borrar también sus discos</string>
+    <string name="a_wipe_password">Tu contraseña</string>
+    <string name="a_wipe_password_hint">Para borrar los discos se vuelve a pedir tu contraseña.</string>
     <string name="a_with_recycle_bin">Con papelera</string>
     <string name="a_zfs">ZFS</string>
     <string name="a_zfs_missing">ZFS no está instalado. Instálelo desde Ajustes → Componentes en la interfaz web.</string>
