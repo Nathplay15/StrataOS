@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Activity, ChevronRight, Eraser, FlaskConical, HardDrive, Replace, Thermometer, Usb } from "lucide-react";
+import { Activity, ChevronRight, Eraser, FlaskConical, Gauge, HardDrive, Replace, Stethoscope, Thermometer, Usb } from "lucide-react";
 import { api, q } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
-import type { Disk, SmartInfo, Volume } from "../../lib/types";
-import { bytes } from "../../lib/format";
+import type { Disk, SmartInfo, SmartResult, Volume } from "../../lib/types";
+import { ago, bytes } from "../../lib/format";
 import { useUI, Badge, Button, Card, Empty, ErrorBox, Modal, Notice, PageHeader, Spinner, Tabs } from "../../components/ui";
 import { HealthCard, portLabel, SmartHistory, useSsdWear, WearLine } from "../../components/DiskHealth";
 import { tr, locale, srv } from "../../lib/i18n";
@@ -19,6 +19,7 @@ import { DangerDialog } from "../../components/DangerDialog";
 import { AppLink } from "../../components/AppLink";
 import { ItemMenu } from "./ItemMenu";
 import { isExternal } from "./status";
+import { DiskAdvanced, kindText, ResultBadge, TestPlans, useSmartResults } from "./TestPlans";
 
 // Disks that belong to a redundancy group: the replacement wizard applies
 // (to a system disk only when the system is mirrored).
@@ -118,7 +119,33 @@ function SmartModal({ disk, onClose, onReplace }: { disk: Disk | null; onClose: 
   );
 }
 
+type DiskTab = "disks" | "plans" | "advanced";
+
+/** Storage › Disks: the disks, their test plans and (advanced mode) the
+ *  settings that apply to them. */
 export default function Disks() {
+  const simple = simpleMode(useUILevel());
+  const [tab, setTab] = useState<DiskTab>("disks");
+  // The replacement wizard asked from elsewhere (home status, alerts).
+  const [asked, setAsked] = useState<ReplaceSel | null>(null);
+  useIntent("disks", (i) => { setTab("disks"); setAsked(i.replace); });
+  const tabs: { id: DiskTab; label: string }[] = [{ id: "disks", label: tr("Disks") }, { id: "plans", label: tr("Test plans") }];
+  if (!simple) tabs.push({ id: "advanced", label: tr("Advanced") });
+  return (
+    <div>
+      <PageHeader title={tr("Disks")} subtitle={tr("Detected physical disks and their health status")} icon={<HardDrive size={20} />} />
+      <Tabs tabs={tabs} value={tab === "advanced" && simple ? "disks" : tab} onChange={setTab} />
+      {tab === "plans" ? <TestPlans simple={simple} /> : tab === "advanced" && !simple ? <DiskAdvanced /> : <DiskList asked={asked} onAsked={() => setAsked(null)} />}
+    </div>
+  );
+}
+
+/** The newest test of a disk (by serial number, else by path). */
+function lastTest(d: Disk, all: SmartResult[] | undefined): SmartResult | undefined {
+  return all?.find((r) => (d.serial ? r.serial === d.serial : r.device === d.path));
+}
+
+function DiskList({ asked, onAsked }: { asked: ReplaceSel | null; onAsked: () => void }) {
   const { toast } = useUI();
   const qc = useQueryClient();
   const all = useQuery({ queryKey: ["disks"], queryFn: () => api.get<Disk[]>("/api/storage/disks"), refetchInterval: 15000 });
@@ -135,13 +162,19 @@ export default function Disks() {
   const mirrored = !!useSysDisk().data?.layout.mirrored;
   // Simple mode: disks by model and serial number; /dev names and partitions under "Details".
   const simple = simpleMode(useUILevel());
-  useIntent("disks", (i) => setReplace(i.replace));
+  useEffect(() => {
+    if (asked) {
+      setReplace(asked);
+      onAsked();
+    }
+  }, [asked, onAsked]);
+  const results = useSmartResults();
+  const testNow = useAction(({ d, type }: { d: Disk; type: "short" | "long" }) => api.post("/api/storage/disks/smart-test", { device: d.path, type }), { success: tr("SMART test started"), onDone: () => qc.invalidateQueries({ queryKey: ["smart-results"] }) });
 
   const [wipe, setWipe] = useState<Disk | null>(null);
 
   return (
     <div>
-      <PageHeader title={tr("Disks")} subtitle={tr("Detected physical disks and their health status")} icon={<HardDrive size={20} />} />
       <ErrorBox error={error} />
       <ReplaceBanner onOpen={setReplaceId} />
       <MissingDisks onReplace={setReplace} />
@@ -211,6 +244,14 @@ export default function Disks() {
                     const w = wear.data?.find((x) => x.device === d.path);
                     return w && <WearLine w={w} />;
                   })()}
+                  {!d.dataOf && (() => {
+                    const t = lastTest(d, results.data);
+                    return t && (
+                      <div className="mt-3 flex flex-wrap items-center gap-2 text-[12.5px] text-muted" data-last-test>
+                        <Stethoscope size={14} /> {t.status === "running" ? tr("{0} running since {1}", kindText(t.kind), ago(t.started)) : tr("Last test: {0}, {1}", kindText(t.kind), ago(t.started))} <ResultBadge r={t} />
+                      </div>
+                    );
+                  })()}
                   {inUse && <div className="mt-3 text-[12px] text-muted">{tr("In use — wipe and burn-in test unavailable. {0}", inUse)}</div>}
                   {(() => {
                     const parts = d.children && d.children.length > 0 && (
@@ -241,6 +282,8 @@ export default function Disks() {
                 <div className="flex items-center justify-end gap-2 border-t border-line bg-panel-2/50 px-4 py-2">
                   {!d.dataOf && <Button size="sm" variant="ghost" icon={<Activity size={14} />} onClick={() => setSmart(d)}>{tr("Health details")}</Button>}
                   <ItemMenu label={d.model || d.name} actions={[
+                    { label: tr("Quick test now"), icon: <Stethoscope size={15} />, hidden: !!d.dataOf, onClick: () => testNow.mutate({ d, type: "short" }) },
+                    { label: tr("Extended test now"), icon: <Gauge size={15} />, hidden: !!d.dataOf, onClick: () => testNow.mutate({ d, type: "long" }) },
                     { label: tr("Replace"), icon: <Replace size={15} />, hidden: !!d.dataOf || !replaceable(d, mirrored), onClick: () => setReplace({ disk: d.path }) },
                     { label: tr("Burn-in test"), icon: <FlaskConical size={15} />, hidden: !!d.system || !!d.dataOf, disabled: !!noBurnIn, title: noBurnIn || undefined, onClick: () => setBurn(d) },
                     { label: tr("Erase"), icon: <Eraser size={15} />, danger: true, hidden: !!d.system || d.usage === "free" || d.usage === "ceph", disabled: !!inUse, title: inUse || undefined, onClick: () => setWipe(d) },

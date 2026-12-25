@@ -65,6 +65,10 @@ Oui. Une grappe mdadm s'agrandit : ajoutez le nouveau disque comme disque de sec
 
 Chaque carte de Stockage → Disques donne un verdict d'après l'historique SMART du disque : En bonne santé, À surveiller, À remplacer dans les semaines qui viennent ou À remplacer maintenant, avec la raison en une phrase et un graphique sur 30 jours. Les règles sont prudentes (d'anciens dégâts qui n'augmentent pas sont seulement « à surveiller »). Un disque à remplacer apparaît dans les « choses à regarder » de la Vue d'ensemble, avec une seule notification ; **Remplacer ce disque** ouvre l'assistant de remplacement. Aucune prédiction n'attrape toutes les pannes : gardez vos sauvegardes.
 
+### À quelle fréquence mes disques sont-ils testés, et comment le changer ?
+
+Avec le plan de maintenance recommandé de la première configuration : un test SMART rapide chaque dimanche à 4 h et un test complet le 22 de chaque mois à 5 h. Stockage → Disques → **Plans de test** montre ces plans et permet de changer leurs jours, leur heure et leurs disques, d'en ajouter ou d'en mettre un en pause ; les résultats de chaque disque sont en dessous, et un test en échec envoie une notification. Un test rapide ne réveille pas un disque en veille testé dans les 30 derniers jours.
+
 ### Comment remplacer un disque en panne ?
 
 Stockage → Disques → **Remplacer** sur la carte du disque (le même assistant s'ouvre depuis un avertissement SMART, une grappe dégradée ou le conseiller de sécurité). Il vous dit ce que contient le disque et combien d'autres disques peuvent encore tomber en panne, ajoute d'abord le nouveau disque quand l'ancien fonctionne encore, montre la reconstruction avec le temps restant, puis vous indique quel disque retirer (numéro de série, et le voyant de sa baie quand le boîtier le permet). Vous recevez une notification au début de la reconstruction et une à la fin. Lancez un **test de burn-in** sur les disques neufs avant de leur confier des données.
@@ -72,6 +76,10 @@ Stockage → Disques → **Remplacer** sur la carte du disque (le même assistan
 ### Puis-je utiliser des disques USB ?
 
 Pour les sauvegardes, oui. Pour une grappe RAID, évitez-les si possible : certains boîtiers USB cachent les données SMART ou se déconnectent sous la charge. Sur un Raspberry Pi, préférez des disques avec leur propre alimentation ou un hub alimenté.
+
+### Comment débrancher un disque USB sans risque ?
+
+Cliquez sur **Éjecter** dans Stockage → Stockage externe, ou dans le menu des disques externes de la barre du haut. StrataOS dit ce qu'il va arrêter (dossiers partagés sur le disque, applications qui l'utilisent) et demande d'abord, puis affiche **Vous pouvez le débrancher**. Pendant qu'une sauvegarde tourne sur le disque, il refuse et dit pourquoi : attendez la fin de la sauvegarde, ou arrêtez-la dans Sauvegarde.
 
 ### Pourquoi l'assistant ne propose-t-il pas mon disque USB pour le stockage ?
 

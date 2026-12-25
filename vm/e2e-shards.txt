@@ -175,6 +175,7 @@
 99x-0210-client-backup.sh        2  # API only, no VM image or download
 99x-0220-filelock-desktop.sh    25  # restarts the daemon twice (WebDAV locks kept, expired one dropped); turns WebDAV on and back
 99x-0230-b4-storage.sh           2  # API only, nothing erased (every request refused or stopped at a guard)
+99x-0240-disks.sh               90  # USB disk plugged, made a volume, a 40 MB backup at 1 MB/s stopped, ejected (estimate, not run)
 99x-0230-b6-users.sh             8  # group, share, imported account (all removed at the end); SMB as alice and the imported account
 99x-0230-b5-files.sh             3  # Files toolbar API: copy/move job, search in a folder, recycle bin (not measured yet)
 99x-0230-b9b-media.sh           30  # music genres and folders (ffmpeg, a scan); new frame in the bundle

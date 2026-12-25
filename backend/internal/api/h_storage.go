@@ -97,11 +97,8 @@ func (s *Server) storageRoutes() {
 		if err := decode(r, &req); err != nil {
 			return nil, err
 		}
-		if err := storage.SmartTest(req.Device, req.Type); err != nil {
-			return nil, err
-		}
-		s.audit(r, "storage", fmt.Sprintf("SMART %s test started on %s", req.Type, req.Device))
-		return nil, nil
+		// The result is recorded and followed (h_smart_plans.go).
+		return s.testNow(r, req.Device, req.Type)
 	})
 	s.admin("POST /api/storage/disks/wipe", func(r *http.Request) (any, error) {
 		var req struct {

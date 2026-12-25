@@ -168,6 +168,39 @@ export interface Usage {
   free: number;
 }
 
+/** A SMART self-test of a disk (0.24): from a disk test plan or "Test now". */
+export interface SmartResult {
+  id: string;
+  /** The disk across reboots: serial number, else its stable path. */
+  disk: string;
+  device: string;
+  model?: string;
+  serial?: string;
+  kind: "short" | "long";
+  plan?: string;
+  planName?: string;
+  started: string;
+  ended?: string;
+  status: "running" | "passed" | "failed" | "aborted" | "skipped" | "unsupported";
+  message?: string;
+}
+
+/** What ejecting an external disk involves (GET /api/storage/eject). */
+export interface EjectPlan {
+  device: string;
+  name: string;
+  mounts: string[];
+  volumes: string[];
+  /** What the eject stops (asked first). */
+  uses: { kind: "share" | "app"; name: string }[];
+  /** Scheduled backups to the disk: they wait until it is back. */
+  waiting: string[];
+  /** Why it cannot be ejected now. */
+  blocked?: string;
+  /** The folder to open in Files. */
+  files?: string;
+}
+
 export interface Volume {
   id: string;
   name: string;
@@ -669,6 +702,8 @@ export interface Schedule {
   history: ScheduleRun[];
   nextRun?: string | null;
   running?: boolean;
+  /** Made by the recommended maintenance plan (setup wizard). */
+  recommended?: boolean;
 }
 
 export interface ScheduleTarget {
