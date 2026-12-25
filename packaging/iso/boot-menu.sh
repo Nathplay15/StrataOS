@@ -26,11 +26,14 @@ ENTRIES="install mirror datadisks restore"
 
 # lang_info <lang>: NAME (UTF-8, GRUB), ANAME (ASCII, isolinux), and what the
 # installer gets: DI (debian-installer/language), COUNTRY, LOCALE, KEYMAP.
-# Portuguese is the Brazilian one, like the web interface.
+# Portuguese is the Brazilian one, like the web interface. KEYMAP must be one
+# of the choices of the installer's keyboard-configuration/xkb-keymap
+# (Choices-C of console-setup-udeb): any other value is replaced by the first
+# choice, "us" (French is "fr(latin9)", plain "fr" is not one).
 lang_info() {
   case "$1" in
     en) NAME="English" ANAME="English" DI=en COUNTRY=US LOCALE=en_US.UTF-8 KEYMAP=us ;;
-    fr) NAME="Français" ANAME="Francais" DI=fr COUNTRY=FR LOCALE=fr_FR.UTF-8 KEYMAP=fr ;;
+    fr) NAME="Français" ANAME="Francais" DI=fr COUNTRY=FR LOCALE=fr_FR.UTF-8 KEYMAP='fr(latin9)' ;;
     es) NAME="Español" ANAME="Espanol" DI=es COUNTRY=ES LOCALE=es_ES.UTF-8 KEYMAP=es ;;
     de) NAME="Deutsch" ANAME="Deutsch" DI=de COUNTRY=DE LOCALE=de_DE.UTF-8 KEYMAP=de ;;
     it) NAME="Italiano" ANAME="Italiano" DI=it COUNTRY=IT LOCALE=it_IT.UTF-8 KEYMAP=it ;;

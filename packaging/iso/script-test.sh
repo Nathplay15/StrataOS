@@ -204,7 +204,9 @@ check "English first, its install entry the default" "$(grep -m1 '^submenu "Stra
 check "the release menu waits for a keypress" "$(grep -m1 '^set timeout=' "$G")" "set timeout=-1"
 check "Debian's entries stay after the languages" "$(grep -n "Graphical install\|^submenu \"StrataOS - 中文" "$G" | cut -d: -f2 | cut -c1-12 | tr '\n' ' ')" 'submenu "Str menuentry -- '
 check "the theme follows into the language menus" "$(grep -c '^set theme=/boot/grub/theme/1$' "$G")" "9"
-check "French entries start the installer in French" "$(awk '/^submenu "StrataOS - Français"/{on=1} /^}/{on=0} on' "$G" | grep -c 'language=fr country=FR locale=fr_FR.UTF-8 keymap=fr')" "4"
+check "French entries start the installer in French" "$(awk '/^submenu "StrataOS - Français"/{on=1} /^}/{on=0} on' "$G" | grep -c 'language=fr country=FR locale=fr_FR.UTF-8 keymap=fr(latin9) ')" "4"
+# The installer replaces a keymap that is not one of its choices by "us".
+check "keymaps are choices of the installer" "$(grep -o 'keymap=[^ ]*' "$G" | sort -u | tr '\n' ' ')" "keymap=br keymap=de keymap=es keymap=fr(latin9) keymap=it keymap=us "
 check "French labels" "$(awk '/^submenu "StrataOS - Français"/{on=1} /^}/{on=0} on' "$G" | grep -m1 -o 'menuentry "[^"]*"')" 'menuentry "Installer StrataOS 0.22.0"'
 check "Portuguese is Brazilian, Chinese simplified" "$(grep -c 'language=pt_BR country=BR locale=pt_BR.UTF-8 keymap=br' "$G") $(grep -c 'language=zh_CN country=CN locale=zh_CN.UTF-8' "$G")" "4 4"
 if command -v grub-script-check >/dev/null; then
