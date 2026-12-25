@@ -30,13 +30,14 @@ check "copy in .recycle, original kept" "$(vm "sudo test -f $P/.recycle/$ADMIN_U
 check "result updated" "$(c GET /api/storagetools/duplicates | py 'print(len(d["report"]["groups"][0]["files"]))')" "2"
 vm "sudo rm -rf $P/e2e-dupA $P/e2e-dupB $P/.recycle/$ADMIN_USER/e2e-dupB $ST"
 
-# Burn-in: the smallest free disk, read-only, first 65536 blocks of 4 KiB.
+# Burn-in: the smallest free disk, read-only, first 1048576 blocks of 4 KiB (4 GiB:
+# long enough to still run while the wipe request checks the password).
 BD=$(c GET /api/storage/disks | py 'f=[x for x in d if x["usage"]=="free" and not x.get("system")]; f.sort(key=lambda x: x["size"]); print(f[0]["path"] if f else "")')
 if [ -n "$BD" ]; then
   BN=${BD#/dev/}
   check "write test needs the typed confirmation" "$(c POST /api/storage/burnin -d '{"device":"'$BD'","mode":"write"}')" "erases the whole disk"
   check "system disk refused" "$(c POST /api/storage/burnin -d '{"device":"/dev/vda","mode":"read"}')" "system disk"
-  BJ=$(c POST /api/storage/burnin -d '{"device":"'$BD'","mode":"read","shortTest":true,"longTest":false,"blocks":65536}')
+  BJ=$(c POST /api/storage/burnin -d '{"device":"'$BD'","mode":"read","shortTest":true,"longTest":false,"blocks":1048576}')
   check "disk reserved during the test" "$(c POST /api/storage/disks/wipe -d '{"device":"'$BD'","password":"'"$ADMIN_PASS"'"}')" "busy"
   check "burn-in test of $BN" "$(job "$BJ")" "success"
   BR=$(c GET /api/storage/burnin)
