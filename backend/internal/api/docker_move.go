@@ -140,6 +140,7 @@ type dockerMovePlan struct {
 	Phase         string                       `json:"phase,omitempty"` // copy | switched
 	DaemonOld     []byte                       `json:"daemonOld,omitempty"`
 	DaemonExisted bool                         `json:"daemonExisted,omitempty"`
+	DropInOld     []byte                       `json:"dropInOld,omitempty"`
 	StackFiles    map[string]map[string]string `json:"stackFiles,omitempty"` // stack → file → content before
 	RunningStacks []string                     `json:"runningStacks,omitempty"`
 	Containers    []string                     `json:"containers,omitempty"` // other running containers
@@ -381,6 +382,7 @@ func (s *Server) dockerMoveRun(ctx context.Context, p *dockerMovePlan, j *jobs.J
 	if err != nil {
 		return err
 	}
+	p.DropInOld = docker.ReadDataDropIn()
 	p.StackFiles = map[string]map[string]string{}
 	changed := map[string]bool{}
 	for _, a := range p.Apps {
@@ -570,6 +572,9 @@ func (s *Server) dockerMoveSwitch(p *dockerMovePlan) error {
 		if err := docker.WriteDaemonConfig(content); err != nil {
 			return err
 		}
+		if err := docker.WriteDataDropIn([]byte(docker.DataDropInText(p.Volume))); err != nil {
+			return err
+		}
 		if err := os.Rename(p.From, p.OldRoot); err != nil {
 			return fmt.Errorf("the old Docker folder could not be set aside: %v", err)
 		}
@@ -668,6 +673,9 @@ func (s *Server) dockerMoveUndo(p *dockerMovePlan, j *jobs.Job) {
 		}
 		if p.To != "" {
 			if err := docker.WriteDaemonConfig(daemonContent(p)); err != nil {
+				logf("daemon.json: %v", err)
+			}
+			if err := docker.WriteDataDropIn(p.DropInOld); err != nil {
 				logf("daemon.json: %v", err)
 			}
 			if _, err := os.Lstat(p.From); err != nil && p.OldRoot != "" {
@@ -955,6 +963,9 @@ func (s *Server) importDockerData(vol string, logf func(string, ...any)) error {
 		return err
 	}
 	if err := docker.WriteDaemonConfig(content); err != nil {
+		return err
+	}
+	if err := docker.WriteDataDropIn([]byte(docker.DataDropInText(vol))); err != nil {
 		return err
 	}
 	logf("docker: Docker's data will be kept in %s once Docker is installed", filepath.Join(vol, docker.DataFolder))

@@ -201,9 +201,12 @@ func TestOverlaps(t *testing.T) {
 // Docker is not installed yet.
 func TestImportDockerData(t *testing.T) {
 	s := newTestServer(t)
-	oldCfg, oldInst, oldVol := docker.DaemonConfig, dockerIsInstalled, pathOnVolumeFn
-	t.Cleanup(func() { docker.DaemonConfig, dockerIsInstalled, pathOnVolumeFn = oldCfg, oldInst, oldVol })
+	oldCfg, oldInst, oldVol, oldDrop := docker.DaemonConfig, dockerIsInstalled, pathOnVolumeFn, docker.DataDropIn
+	t.Cleanup(func() {
+		docker.DaemonConfig, dockerIsInstalled, pathOnVolumeFn, docker.DataDropIn = oldCfg, oldInst, oldVol, oldDrop
+	})
 	docker.DaemonConfig = filepath.Join(t.TempDir(), "daemon.json")
+	docker.DataDropIn = filepath.Join(t.TempDir(), "strata-data.conf")
 	pathOnVolumeFn = func(_ *Server, p string) bool { return p == "/srv/strata/ssd" }
 	logf := func(string, ...any) {}
 
@@ -229,6 +232,9 @@ func TestImportDockerData(t *testing.T) {
 	if got := docker.DataRoot(); got != "/srv/strata/ssd/.strata-docker" {
 		t.Errorf("data-root %q", got)
 	}
+	if !strings.Contains(string(docker.ReadDataDropIn()), "RequiresMountsFor=/srv/strata/ssd") {
+		t.Error("docker.service not tied to the volume")
+	}
 }
 
 // A move cut short (StrataOS stopped) is put back at the next start: the
@@ -236,9 +242,11 @@ func TestImportDockerData(t *testing.T) {
 func TestDockerMoveUndo(t *testing.T) {
 	s := newTestServer(t)
 	d := t.TempDir()
-	oldCfg, oldStacks := docker.DaemonConfig, docker.StacksDir
-	t.Cleanup(func() { docker.DaemonConfig, docker.StacksDir = oldCfg, oldStacks })
+	oldCfg, oldStacks, oldDrop := docker.DaemonConfig, docker.StacksDir, docker.DataDropIn
+	t.Cleanup(func() { docker.DaemonConfig, docker.StacksDir, docker.DataDropIn = oldCfg, oldStacks, oldDrop })
 	docker.DaemonConfig = filepath.Join(d, "daemon.json")
+	docker.DataDropIn = filepath.Join(d, "strata-data.conf")
+	_ = os.WriteFile(docker.DataDropIn, []byte(docker.DataDropInText(filepath.Join(d, "b"))), 0o644)
 	docker.StacksDir = filepath.Join(d, "stacks")
 
 	from := filepath.Join(d, "a", "apps", "web")
@@ -287,5 +295,8 @@ func TestDockerMoveUndo(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(docker.DaemonConfig); string(b) != `{"log-driver":"local"}` {
 		t.Errorf("daemon.json: %s", b)
+	}
+	if docker.ReadDataDropIn() != nil {
+		t.Error("drop-in of the new volume left")
 	}
 }

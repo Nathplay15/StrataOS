@@ -406,6 +406,10 @@ Le **service S3 intégré** (Services de fichiers → S3) présente vos dossiers
 
 Dans les dossiers indiqués dans le formulaire d'installation (par exemple `/srv/strata/apps/<application>` pour les réglages, et vos dossiers de médias pour le contenu). Gardez-les sur un volume sauvegardé.
 
+### Puis-je déplacer les apps et les données de Docker vers un autre volume ?
+
+Oui : Docker → Paramètres → **Déplacer vers un autre volume** (ou Centre d'applications → réglages → **Déplacer les apps vers un autre volume**). La fenêtre indique la place qu'il faut, celle que le volume a, et combien de temps les apps s'arrêtent. Tout est copié et vérifié avant la bascule, et remis comme avant si quelque chose échoue. L'ancienne copie reste jusqu'à ce que vous la supprimiez (votre mot de passe est redemandé) : vérifiez d'abord vos apps. Vos dossiers partagés et vos médias ne bougent pas.
+
 ### Comment ajouter un autre magasin d'applications (CasaOS, ZimaOS, Portainer) ?
 
 Centre d'applications → **Catalogues communautaires** → ajouter, et collez l'adresse que donne le magasin, telle quelle : la page GitHub d'un magasin CasaOS ou son `.zip`, le `store.json` d'un magasin ZimaOS, le `templates.json` d'une liste Portainer. Laissez la **clé publique** vide : ces magasins ne sont pas signés. Ou cliquez sur un des magasins suggérés, vérifiés avec cette version. StrataOS affiche le nombre d'apps du magasin et garde exactement cette version (son empreinte) ; quand le magasin change, la nouvelle version attend votre accord. Détails dans le [guide](GUIDE.fr.md#14-applications).

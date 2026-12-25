@@ -45,7 +45,7 @@ var All = []Component{
 	{ID: "docker", Name: "Docker",
 		Packages: []string{"docker.io", "docker-compose", "docker-cli", "containerd", "runc"},
 		Services: []string{"docker.service", "docker.socket", "containerd.service"},
-		Files:    []string{"/etc/systemd/system/docker.service.d/strata-vpn.conf"},
+		Files:    []string{"/etc/systemd/system/docker.service.d/strata-vpn.conf", "/etc/systemd/system/docker.service.d/strata-data.conf"},
 		Data:     []string{"/var/lib/docker", "/var/lib/containerd", "/var/lib/docker.strata-old*", "/srv/strata/*/.strata-docker", "/srv/strata/*/.strata-docker.strata-old*"}},
 	{ID: "nut", Name: "UPS (NUT)",
 		Packages: []string{"nut-client", "nut-server"},

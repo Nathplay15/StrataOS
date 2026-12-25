@@ -285,3 +285,27 @@ func TestCopyVerified(t *testing.T) {
 		t.Error("failed copy left its folder")
 	}
 }
+
+func TestDataDropIn(t *testing.T) {
+	old := DataDropIn
+	DataDropIn = filepath.Join(t.TempDir(), "docker.service.d", "strata-data.conf")
+	defer func() { DataDropIn = old }()
+	txt := DataDropInText("/srv/strata/my vol")
+	for _, want := range []string{"RequiresMountsFor=/srv/strata/my\\x20vol\n", "After=zfs-mount.service", "ExecStartPre=/usr/bin/mountpoint -q /srv/strata/my\\x20vol"} {
+		if !strings.Contains(txt, want) {
+			t.Errorf("drop-in lacks %q:\n%s", want, txt)
+		}
+	}
+	if ReadDataDropIn() != nil {
+		t.Error("drop-in before writing")
+	}
+	if err := WriteDataDropIn([]byte(txt)); err != nil {
+		t.Fatal(err)
+	}
+	if string(ReadDataDropIn()) != txt {
+		t.Error("drop-in not written")
+	}
+	if err := WriteDataDropIn(nil); err != nil || ReadDataDropIn() != nil {
+		t.Errorf("drop-in not removed: %v", err)
+	}
+}

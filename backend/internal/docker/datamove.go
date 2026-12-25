@@ -491,3 +491,45 @@ func ComposeUp(ctx context.Context, name string) error {
 	_, err := compose(ctx, name, nil, "up", "-d")
 	return err
 }
+
+// DataDropIn ties docker.service to the volume holding its folder: Docker
+// waits for the volume at boot (fstab mounts, and ZFS pools mounted by
+// zfs-mount.service), and does not start when the volume is missing
+// rather than make an empty folder on the system disk underneath.
+var DataDropIn = "/etc/systemd/system/docker.service.d/strata-data.conf"
+
+// DataDropInText is the drop-in for Docker's folder on volume.
+func DataDropInText(volume string) string {
+	q := strings.NewReplacer(`\`, `\\`, " ", `\x20`, "%", "%%").Replace(volume)
+	return "# Written by StrataOS: Docker keeps its data on this volume.\n[Unit]\nRequiresMountsFor=" + q + "\nAfter=zfs-mount.service\n\n[Service]\nExecStartPre=/usr/bin/mountpoint -q " + q + "\n"
+}
+
+// WriteDataDropIn writes the drop-in (nil content removes it) and reloads
+// systemd.
+func WriteDataDropIn(content []byte) error {
+	if content == nil {
+		if err := os.Remove(DataDropIn); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+	} else {
+		if err := os.MkdirAll(filepath.Dir(DataDropIn), 0o755); err != nil {
+			return err
+		}
+		if err := os.WriteFile(DataDropIn, content, 0o644); err != nil {
+			return err
+		}
+	}
+	if _, err := os.Stat("/run/systemd/system"); err == nil && os.Geteuid() == 0 {
+		_, _ = sys.Run("systemctl", "daemon-reload")
+	}
+	return nil
+}
+
+// ReadDataDropIn returns the drop-in's content (nil when there is none).
+func ReadDataDropIn() []byte {
+	b, err := os.ReadFile(DataDropIn)
+	if err != nil {
+		return nil
+	}
+	return b
+}
