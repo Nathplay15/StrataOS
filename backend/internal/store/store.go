@@ -11,6 +11,8 @@ import (
 	"strataos/internal/energy"
 	"strataos/internal/firewall"
 	"strataos/internal/guard"
+	"strataos/internal/invites"
+	"strataos/internal/passpolicy"
 	"sync"
 	"time"
 
@@ -114,6 +116,13 @@ type User struct {
 	// favourites (absolute paths, store/photofav.go), shown in Photos and
 	// Videos only while the account may still open them.
 	PhotoFavorites []string `json:"photoFavorites,omitempty"`
+	// PasswordChanged: when the password was last set (zero: before
+	// StrataOS 0.24 kept it; the expiry then counts from when it was
+	// turned on, passpolicy.Expiry).
+	PasswordChanged time.Time `json:"passwordChanged,omitzero"`
+	// MustChangePassword: the person must choose a new password at the next
+	// sign-in (asked when the account was made or its password reset).
+	MustChangePassword bool `json:"mustChangePassword,omitempty"`
 }
 
 type Share struct {
@@ -238,6 +247,9 @@ type Settings struct {
 	QuietHours     QuietHours     `json:"quietHours"`
 	// MetricsToken enables /metrics (Prometheus) for clients sending it.
 	MetricsToken string `json:"metricsToken,omitempty"`
+	// PasswordPolicy: the password rules (Users and groups › Advanced,
+	// internal/passpolicy); the zero value is the old 8-character rule.
+	PasswordPolicy passpolicy.Policy `json:"passwordPolicy,omitzero"`
 	// NotifyLang is the language of notifications and reports ("" = the
 	// language of the first administrator, State.MessageLang).
 	NotifyLang string `json:"notifyLang,omitempty"`
@@ -1055,6 +1067,10 @@ type State struct {
 	EmergencyApp EmergencyApp `json:"emergencyApp,omitzero"`
 	// GuestsApp: the "Babysitter and guests" app (store/guestsapp.go).
 	GuestsApp GuestsApp `json:"guestsApp,omitzero"`
+	// Invites: invitation links of Users and groups, and the accounts
+	// waiting for approval (internal/invites, api/h_invites.go).
+	Invites      []*invites.Invite      `json:"invites,omitempty"`
+	Applications []*invites.Application `json:"applications,omitempty"`
 	// HealthApp: settings of the Health record app (store/healthapp.go).
 	HealthApp HealthApp `json:"healthApp,omitzero"`
 	// ParcelsApp: settings of the Parcels app (store/parcelsapp.go).

@@ -76,11 +76,11 @@ export function splitCSV(text: string): { line: number; cells: string[] }[] {
 }
 
 /** Reads the accounts of a CSV file and checks each row: login and password
- *  rules of the server, a login twice in the file, an account that already
+ *  rules of the server (the password rules of the NAS when given), a login twice in the file, an account that already
  *  exists, a group that does not exist. A first line of column names
  *  (in any interface language) sets the column order; without one the
  *  template order is used. */
-export function parseUserCSV(text: string, taken: string[], knownGroups: string[]): ImportRow[] {
+export function parseUserCSV(text: string, taken: string[], knownGroups: string[], passOK: (login: string, password: string) => boolean = (_, p) => passwordOK(p)): ImportRow[] {
   const rows = splitCSV(text);
   if (!rows.length) return [];
   let order: number[] = IMPORT_COLUMNS.map((_, i) => i);
@@ -110,7 +110,7 @@ export function parseUserCSV(text: string, taken: string[], knownGroups: string[
   });
   for (const r of out) {
     if (!loginOK(r.username)) r.problems.push("login");
-    if (!passwordOK(r.password)) r.problems.push("password");
+    if (!passOK(r.username, r.password)) r.problems.push("password");
     if (r.username && (seen.get(r.username) ?? 0) > 1) r.problems.push("duplicate");
     if (taken.includes(r.username)) r.problems.push("exists");
     r.unknownGroups = r.groups.filter((g) => !knownGroups.includes(g));

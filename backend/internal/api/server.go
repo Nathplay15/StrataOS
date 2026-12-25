@@ -501,6 +501,8 @@ func (s *Server) routes() {
 	s.storagePlanRoutes()
 	s.connectRoutes()
 	s.userRoutes()
+	s.passPolicyRoutes()
+	s.inviteRoutes()
 	s.desktopRoutes()
 	s.uxRoutes()
 	s.uiRoutes()

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"strataos/internal/accounts"
+	"strataos/internal/passpolicy"
 	"strataos/internal/store"
 	"strataos/internal/sys"
 )
@@ -30,6 +31,12 @@ type userView struct {
 	SecurityKeys int      `json:"securityKeys"`
 	S3Keys       int      `json:"s3Keys"`
 	OIDC         []string `json:"oidc,omitempty"`
+	// MustChange: a new password is asked at the next sign-in;
+	// PasswordState: "expired" or "soon" under the expiry rule
+	// (passpolicy.go), PasswordExpires: when.
+	MustChange      bool       `json:"mustChange,omitempty"`
+	PasswordState   string     `json:"passwordState,omitempty"`
+	PasswordExpires *time.Time `json:"passwordExpires,omitempty"`
 }
 
 // deviceGrantDenied reports whether a mobile-device request would grant a
@@ -47,6 +54,24 @@ func deviceGrantDenied(curSSH, curDocker bool, curGroups []string, ssh, docker b
 		}
 	}
 	return false
+}
+
+// addAccount records a local account whose system account was just made:
+// the password hash, and when it was set.
+func (s *Server) addAccount(u *store.User, password string) error {
+	hash, err := hashPassword(password)
+	if err != nil {
+		return err
+	}
+	now := time.Now()
+	u.PasswordHash, u.CreatedAt, u.PasswordChanged = hash, now, now
+	return s.store.Update(func(st *store.State) error {
+		if st.User(u.Username) != nil {
+			return badRequest("user already exists")
+		}
+		st.Users = append(st.Users, u)
+		return nil
+	})
 }
 
 func (s *Server) addToDockerGroup(name string) error {
@@ -67,17 +92,26 @@ func (s *Server) adminCount(st *store.State) int {
 func (s *Server) userRoutes() {
 	s.admin("GET /api/users", func(r *http.Request) (any, error) {
 		var users []store.User
+		var policy passpolicy.Policy
 		s.store.Read(func(st *store.State) {
 			for _, u := range st.Users {
 				users = append(users, *u)
 			}
+			policy = st.Settings.PasswordPolicy
 		})
+		now := time.Now()
 		out := []userView{}
 		for _, u := range users {
 			groups := accounts.UserGroups(u.Username)
 			v := userView{Username: u.Username, FullName: u.FullName, Email: u.Email, Role: u.Role, Disabled: u.Disabled, SSH: u.SSH, CreatedAt: u.CreatedAt, Groups: []string{}, TwoFactor: u.TOTPSecret != "", Passkeys: len(u.Passkeys), Source: u.Source, SecurityKeys: len(u.SecurityKeys), S3Keys: len(u.S3Keys)}
 			for _, l := range u.OIDC {
 				v.OIDC = append(v.OIDC, l.Provider)
+			}
+			if u.Source == "" && u.PasswordHash != "" {
+				v.MustChange = u.MustChangePassword
+				if state, end := passpolicy.State(policy, u.PasswordChanged, now); state != "" {
+					v.PasswordState, v.PasswordExpires = state, &end
+				}
 			}
 			for _, g := range groups {
 				if g == "docker" {
@@ -101,6 +135,9 @@ func (s *Server) userRoutes() {
 			Groups   []string `json:"groups"`
 			SSH      bool     `json:"ssh"`
 			Docker   bool     `json:"docker"`
+			// MustChange: the person chooses another password at the
+			// first sign-in (CSV import option, or a password given out).
+			MustChange bool `json:"mustChange"`
 		}
 		if err := decode(r, &req); err != nil {
 			return nil, err
@@ -108,8 +145,8 @@ func (s *Server) userRoutes() {
 		if err := accounts.ValidName(req.Username); err != nil {
 			return nil, badErr(err)
 		}
-		if err := accounts.ValidPassword(req.Password); err != nil {
-			return nil, badErr(err)
+		if err := s.passwordAllowed(req.Username, req.Password); err != nil {
+			return nil, err
 		}
 		if req.Role != "admin" {
 			req.Role = "user"
@@ -124,7 +161,7 @@ func (s *Server) userRoutes() {
 			return nil, errDeviceDenied
 		}
 		var exists bool
-		s.store.Read(func(st *store.State) { exists = st.User(req.Username) != nil })
+		s.store.Read(func(st *store.State) { exists = st.User(req.Username) != nil || pendingName(st, req.Username) })
 		if exists {
 			return nil, badRequest("user already exists")
 		}
@@ -134,14 +171,7 @@ func (s *Server) userRoutes() {
 		if req.Docker {
 			_ = s.addToDockerGroup(req.Username)
 		}
-		hash, err := hashPassword(req.Password)
-		if err != nil {
-			return nil, err
-		}
-		err = s.store.Update(func(st *store.State) error {
-			st.Users = append(st.Users, &store.User{Username: req.Username, FullName: req.FullName, Email: req.Email, Role: req.Role, PasswordHash: hash, SSH: req.SSH, CreatedAt: time.Now()})
-			return nil
-		})
+		err := s.addAccount(&store.User{Username: req.Username, FullName: req.FullName, Email: req.Email, Role: req.Role, SSH: req.SSH, MustChangePassword: req.MustChange}, req.Password)
 		s.audit(r, "users", "Created user "+req.Username)
 		go s.applyFileServices()
 		go s.applyMailLogged()
@@ -159,12 +189,21 @@ func (s *Server) userRoutes() {
 			SSH      bool     `json:"ssh"`
 			Docker   bool     `json:"docker"`
 			Password string   `json:"password"`
+			// MustChange: ask (true) or stop asking (false) for a new
+			// password at the next sign-in; absent: unchanged.
+			MustChange *bool `json:"mustChange"`
 		}
 		if err := decode(r, &req); err != nil {
 			return nil, err
 		}
 		if req.Role != "admin" {
 			req.Role = "user"
+		}
+		if req.Password != "" {
+			// The rules first: a refused password changes nothing else.
+			if err := s.passwordAllowed(name, req.Password); err != nil {
+				return nil, err
+			}
 		}
 		if req.Password != "" && name == userOf(r) && fromDevice(r) {
 			// Like /api/me/password: a phone cannot change its own account's password.
@@ -242,6 +281,14 @@ func (s *Server) userRoutes() {
 			if err := s.changePassword(name, req.Password); err != nil {
 				return nil, err
 			}
+		}
+		if req.MustChange != nil {
+			_ = s.store.Update(func(st *store.State) error {
+				if u := st.User(name); u != nil && u.PasswordHash != "" {
+					u.MustChangePassword = *req.MustChange
+				}
+				return nil
+			})
 		}
 		if prev.Role != req.Role || req.Disabled || req.Password != "" {
 			s.sessions.dropUser(name)

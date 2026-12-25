@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, Edit3, Eye, EyeOff, FileUp, FingerprintPattern, KeyRound, Plus, Shield, ShieldOff, Trash2, UserPlus, Users as UsersIcon, Wand2 } from "lucide-react";
+import { ChevronDown, Edit3, Eye, EyeOff, FileUp, FingerprintPattern, KeyRound, MailPlus, Plus, Shield, ShieldOff, Trash2, UserPlus, Users as UsersIcon, Wand2 } from "lucide-react";
 import { api } from "../lib/api";
 import { useAction } from "../lib/hooks";
 import type { Group, Me, Share, User, UserQuota } from "../lib/types";
@@ -18,8 +18,11 @@ import { PermissionViewer } from "../components/PermissionViewer";
 import { RowMenu } from "../components/RowMenu";
 import { UserImport } from "../components/UserImport";
 import { avatarInitial } from "../lib/avatar";
+import { meets } from "../lib/passpolicy";
+import { PasswordRules, usePasswordPolicy } from "../components/PasswordRules";
+import { InvitationsPanel, InviteModal, PasswordPolicyPanel, useInvites } from "../components/UserInvites";
 
-type Form = { source?: string; username: string; fullName: string; email: string; role: "admin" | "user"; password: string; groups: string[]; ssh: boolean; docker: boolean; disabled: boolean };
+type Form = { source?: string; username: string; fullName: string; email: string; role: "admin" | "user"; password: string; groups: string[]; ssh: boolean; docker: boolean; disabled: boolean; mustChange: boolean };
 
 /** A login name proposed from the full name: the first name without
  * accents, in lowercase ("Élodie Martin" → "elodie"), then with the
@@ -53,14 +56,16 @@ function UserModal({ user, groups, taken, shares, onClose, tab: firstTab = "acco
   const [tab, setTab] = useState<UserTab>(editing ? firstTab : "account");
   // The person's own right on each folder (changed here, saved with the account).
   const [access, setAccess] = useState<AccessMap>(() => accessFor(shares, user?.username ?? ""));
-  const [f, setF] = useState<Form>(user ? { ...user, password: "" } : { username: "", fullName: "", email: "", role: "user", password: "", groups: [], ssh: false, docker: false, disabled: false });
+  const [f, setF] = useState<Form>(user ? { ...user, password: "", mustChange: !!user.mustChange } : { username: "", fullName: "", email: "", role: "user", password: "", groups: [], ssh: false, docker: false, disabled: false, mustChange: false });
+  const policy = usePasswordPolicy();
   // The login follows the full name until it is typed by hand.
   const [loginTyped, setLoginTyped] = useState(editing);
   const [lowered, setLowered] = useState(false);
   const [showPass, setShowPass] = useState(false);
   const loginBad = !editing && !!f.username && !loginOK(f.username);
   const loginTaken = !editing && taken.includes(f.username);
-  const accountOK = !!f.username && !loginBad && !loginTaken && (editing ? !f.password || f.password.length >= 8 : f.password.length >= 8);
+  const passOK = meets(policy, f.username, f.password);
+  const accountOK = !!f.username && !loginBad && !loginTaken && (editing ? !f.password || passOK : passOK);
   const save = useAction(async () => {
     if (editing) await api.put(`/api/users/${encodeURIComponent(user!.username)}`, f); else await api.post("/api/users", f);
     await saveFolderAccess(shares, f.username, access);
@@ -76,15 +81,19 @@ function UserModal({ user, groups, taken, shares, onClose, tab: firstTab = "acco
         </Field>
       </div>
       {f.source ? <Notice>{tr("Directory account: its password and groups are managed in the directory (Active Directory / LDAP).")}</Notice> : (
-        <Field label={editing ? tr("New password (leave empty to keep unchanged)") : tr("Password")} hint={tr("Used to sign in and to open the shared folders from a computer. 8 characters minimum.")}>
-          <div className="flex gap-2">
-            <div className="relative min-w-0 flex-1">
-              <Input type={showPass ? "text" : "password"} className={showPass ? "mono pr-9" : "pr-9"} autoComplete="new-password" value={f.password} onChange={(e) => set("password", e.target.value)} />
-              <IconButton type="button" title={showPass ? tr("Hide the password") : tr("Show the password")} className="absolute right-0.5 top-1/2 -translate-y-1/2" onClick={() => setShowPass(!showPass)}>{showPass ? <EyeOff size={15} /> : <Eye size={15} />}</IconButton>
+        <div>
+          <Field label={editing ? tr("New password (leave empty to keep unchanged)") : tr("Password")} hint={tr("Used to sign in and to open the shared folders from a computer.")}>
+            <div className="flex gap-2">
+              <div className="relative min-w-0 flex-1">
+                <Input type={showPass ? "text" : "password"} className={showPass ? "mono pr-9" : "pr-9"} autoComplete="new-password" value={f.password} onChange={(e) => set("password", e.target.value)} />
+                <IconButton type="button" title={showPass ? tr("Hide the password") : tr("Show the password")} className="absolute right-0.5 top-1/2 -translate-y-1/2" onClick={() => setShowPass(!showPass)}>{showPass ? <EyeOff size={15} /> : <Eye size={15} />}</IconButton>
+              </div>
+              <Button type="button" icon={<Wand2 size={15} />} onClick={() => { set("password", generatePassword()); setShowPass(true); }}>{tr("Generate")}</Button>
             </div>
-            <Button type="button" icon={<Wand2 size={15} />} onClick={() => { set("password", generatePassword()); setShowPass(true); }}>{tr("Generate")}</Button>
-          </div>
-        </Field>
+          </Field>
+          {(!editing || f.password) && <PasswordRules policy={policy} name={f.username} password={f.password} />}
+          <div className="mt-2"><Checkbox checked={f.mustChange} onChange={(v) => set("mustChange", v)} label={editing ? tr("Ask for a new password at the next sign-in") : tr("Ask for a new password at the first sign-in")} /></div>
+        </div>
       )}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="E-mail"><Input type="email" value={f.email} onChange={(e) => set("email", e.target.value)} /></Field>
@@ -236,7 +245,7 @@ function GroupModal({ group, users, shares, onClose, tab: firstTab = "members" }
 }
 
 /** The "Add ▾" button of the users list: create one account, or import several. */
-function AddMenu({ onCreate, onImport }: { onCreate: () => void; onImport: () => void }) {
+function AddMenu({ onCreate, onImport, onInvite }: { onCreate: () => void; onImport: () => void; onInvite: () => void }) {
   const [open, setOpen] = useState(false);
   const btn = useRef<HTMLSpanElement>(null);
   return (
@@ -245,6 +254,7 @@ function AddMenu({ onCreate, onImport }: { onCreate: () => void; onImport: () =>
       {open && (
         <Popover anchor={btn} onClose={() => setOpen(false)} className="min-w-52 p-1" label={tr("Add")}>
           <MenuItem icon={<UserPlus size={15} />} onClick={() => { setOpen(false); onCreate(); }}>{tr("Create a user")}</MenuItem>
+          <MenuItem icon={<MailPlus size={15} />} onClick={() => { setOpen(false); onInvite(); }}>{tr("Invite with a link")}</MenuItem>
           <MenuItem icon={<FileUp size={15} />} onClick={() => { setOpen(false); onImport(); }}>{tr("Import from a CSV file")}</MenuItem>
         </Popover>
       )}
@@ -254,7 +264,10 @@ function AddMenu({ onCreate, onImport }: { onCreate: () => void; onImport: () =>
 
 export default function Users({ me }: { me: Me }) {
   const { confirm } = useUI();
-  const [tab, setTab] = useState<"users" | "groups" | "devices">("users");
+  const [tab, setTab] = useState<"users" | "groups" | "invites" | "devices" | "advanced">("users");
+  const [inviting, setInviting] = useState(false);
+  const invites = useInvites();
+  const waiting = invites.data?.applications.length ?? 0;
   const [editUser, setEditUser] = useState<{ user: User | null; tab?: UserTab } | undefined>(undefined);
   const [editGroup, setEditGroup] = useState<{ group: Group | null; tab?: GroupTab } | undefined>(undefined);
   const [importing, setImporting] = useState(false);
@@ -283,12 +296,15 @@ export default function Users({ me }: { me: Me }) {
 
   return (
     <div>
-      <PageHeader title={tr("Users and groups")} subtitle={simple ? tr("The people who use the NAS, and the folders they can open") : tr("NAS accounts (web interface, SMB, NFS, SSH)")} icon={<UsersIcon size={20} />} actions={tab === "devices" ? undefined : tab === "users"
-        ? <div className="flex flex-wrap gap-2">{viewerButton}<AddMenu onCreate={() => setEditUser({ user: null })} onImport={() => setImporting(true)} /></div>
+      <PageHeader title={tr("Users and groups")} subtitle={simple ? tr("The people who use the NAS, and the folders they can open") : tr("NAS accounts (web interface, SMB, NFS, SSH)")} icon={<UsersIcon size={20} />} actions={tab === "devices" || tab === "advanced" ? undefined : tab === "invites"
+        ? <Button variant="primary" icon={<MailPlus size={15} />} onClick={() => setInviting(true)}>{tr("Invite someone")}</Button>
+        : tab === "users"
+        ? <div className="flex flex-wrap gap-2">{viewerButton}<AddMenu onCreate={() => setEditUser({ user: null })} onImport={() => setImporting(true)} onInvite={() => setInviting(true)} /></div>
         : <div className="flex flex-wrap gap-2">{viewerButton}<Button variant="primary" icon={<Plus size={15} />} onClick={() => setEditGroup({ group: null })}>{tr("New group")}</Button></div>} />
-      <Tabs value={tab} onChange={setTab} tabs={[{ id: "users", label: tr("Users ({0})", users.data?.length ?? 0) }, { id: "groups", label: tr("Groups ({0})", userGroups.length) }, { id: "devices", label: tr("Devices") }]} />
+      <Tabs value={tab} onChange={setTab} tabs={[{ id: "users", label: tr("Users ({0})", users.data?.length ?? 0) }, { id: "groups", label: tr("Groups ({0})", userGroups.length) }, { id: "invites", label: waiting ? tr("Invitations ({0})", waiting) : tr("Invitations") }, { id: "devices", label: tr("Devices") }, { id: "advanced", label: tr("Advanced") }]} />
       <ErrorBox error={users.error || groups.error} />
-      {tab === "devices" ? <AdminDevices /> : tab === "users" ? (
+      {tab === "users" && waiting > 0 && <div className="mb-3"><Notice>{trn(waiting, "{0} person asks for an account through an invitation link.", "{0} people ask for an account through an invitation link.")} <button type="button" className="font-medium text-accent underline" onClick={() => setTab("invites")}>{tr("See the requests")}</button></Notice></div>}
+      {tab === "devices" ? <AdminDevices /> : tab === "advanced" ? <PasswordPolicyPanel simple={simple} /> : tab === "invites" ? <InvitationsPanel onInvite={() => setInviting(true)} /> : tab === "users" ? (
         <Card pad={false} className="@container">
           {users.isLoading ? <Spinner /> : (
             <table className="table">
@@ -303,6 +319,7 @@ export default function Users({ me }: { me: Me }) {
                           <div className="font-medium">{u.username}{u.username === me.username && <span className="text-muted"> {tr("(you)")}</span>}</div>
                           <div className="truncate text-muted text-[12px]">{u.fullName || u.email}</div>
                           <div className="mt-0.5 flex gap-1 @md:hidden">{u.role === "admin" && <Badge tone="accent">{tr("Admin")}</Badge>}{u.disabled && <Badge tone="danger">{tr("Disabled")}</Badge>}</div>
+                          {(u.mustChange || u.passwordState) && <div className="mt-0.5 flex gap-1" data-password-badge>{u.mustChange ? <Badge>{tr("New password asked")}</Badge> : u.passwordState === "expired" ? <Badge tone="danger">{tr("Password expired")}</Badge> : <Badge tone="warn">{tr("Password expires {0}", dateTime(u.passwordExpires ?? ""))}</Badge>}</div>}
                         </div>
                       </div>
                     </td>
@@ -354,6 +371,7 @@ export default function Users({ me }: { me: Me }) {
       {editUser !== undefined && <UserModal user={editUser.user} tab={editUser.tab} groups={userGroups} shares={shares.data ?? []} taken={(users.data ?? []).map((u) => u.username)} onClose={() => setEditUser(undefined)} />}
       {editGroup !== undefined && <GroupModal group={editGroup.group} tab={editGroup.tab} users={users.data ?? []} shares={shares.data ?? []} onClose={() => setEditGroup(undefined)} />}
       {importing && <UserImport taken={(users.data ?? []).map((u) => u.username)} groups={userGroups.map((g) => g.name)} onClose={() => setImporting(false)} />}
+      {inviting && <InviteModal groups={userGroups.map((g) => g.name)} onClose={() => { setInviting(false); setTab("invites"); }} />}
       {viewer !== undefined && <PermissionViewer users={users.data ?? []} groups={userGroups} shares={shares.data ?? []} initial={viewer ?? undefined} onClose={() => setViewer(undefined)} />}
     </div>
   );

@@ -517,6 +517,14 @@ Browsers only allow security keys and passkeys on a secure page: open the NAS **
 
 Yes. Settings → **Sign-in with an identity provider** adds an OpenID Connect provider (Authentik, Keycloak, Authelia, Google Workspace, Microsoft Entra ID…): a "Sign in with …" button appears on the sign-in page. StrataOS can create the accounts at the first sign-in, give the administrator role to a group, map groups, and trust the provider's second factor. The local password sign-in always stays, so an administrator can get in when the provider is down. Accounts created this way have no password until their owner sets one, which they need for SMB and the apps. Active Directory and LDAP directories are set in Settings → Domain / LDAP.
 
+### How can someone get an account without me typing their password?
+
+Send them an invitation link: Users and groups → **Add** → **Invite with a link**. They choose their own login name and password; you choose how long the link works, for how many accounts, their groups, and whether you approve each account yourself (you then get a notification and answer in the **Invitations** tab). The link is shown only once and can be revoked at any time. From outside your home it works only if remote access is set up.
+
+### Can I make passwords stronger, or have them changed from time to time?
+
+Yes, in Users and groups → **Advanced**: a minimum length, refusing common passwords and passwords that contain the login name, a mix of kinds of characters, and an optional expiry. The rules apply to new passwords only: nobody is locked out when you turn them on. Expiry is off by default, because changing passwords often does not make them safer; a long password that is not used anywhere else does.
+
 ### Does StrataOS send data anywhere?
 
 StrataOS has no telemetry. It contacts its update repository and the Debian mirrors, the Docker registries of the apps you install, and the services you configure (notifications, cloud storage, remote access, Let's Encrypt). Remote access looks up your public address with a public service, and your browser loads the App Center icons from a public CDN.

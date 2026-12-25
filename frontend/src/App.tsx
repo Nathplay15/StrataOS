@@ -12,10 +12,12 @@ import { Setup } from "./pages/Setup";
 import { Desktop } from "./desktop/Desktop";
 import { MusicPlayerProvider } from "./components/music/MusicPlayer";
 import { Splash } from "./components/Splash";
+import { PasswordChangeGate } from "./components/PasswordChange";
 import { useAccountUIMode, useDesktopMode } from "./desktop/mode";
 import { useUIStyleRoot } from "./lib/uistyle";
 import { installLangToAdopt, lang, setLang, tr } from "./lib/i18n";
 import { passToken } from "./lib/guests";
+import { inviteToken } from "./lib/invites";
 
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const Disks = lazy(() => import("./pages/storage/Disks"));
@@ -125,6 +127,7 @@ const HelpPage = lazy(() => import("./pages/Help"));
 const AssistantPage = lazy(() => import("./pages/Assistant"));
 const PublicLink = lazy(() => import("./pages/PublicLink"));
 const GuestPass = lazy(() => import("./pages/GuestPass"));
+const InvitePage = lazy(() => import("./pages/Invite"));
 const GuestsPage = lazy(() => import("./pages/Guests"));
 const HdmiPage = lazy(() => import("./pages/Hdmi"));
 const SingleSignOn = lazy(() => import("./pages/system/SingleSignOn"));
@@ -151,7 +154,7 @@ function Root() {
   const [me, setMe] = useState<Me | null>(null);
   const desktop = useDesktopMode();
   // The style chosen for the account (setup, Appearance) follows it between browsers.
-  useAccountUIMode(!!me && !(me.role === "admin" && me.setup && !me.setup.done && !me.setup.postponed));
+  useAccountUIMode(!!me && !me.passwordChange && !(me.role === "admin" && me.setup && !me.setup.done && !me.setup.postponed));
   // Glass or modern look everywhere but in the desktop mode.
   useUIStyleRoot(!desktop);
 
@@ -170,6 +173,13 @@ function Root() {
     window.addEventListener("strata:unauthorized", h);
     return () => window.removeEventListener("strata:unauthorized", h);
   }, []);
+  // The server asks for a new password (expired while signed in, or asked
+  // by an administrator): that page replaces the interface.
+  useEffect(() => {
+    const h = (e: Event) => setMe((m) => (m ? { ...m, passwordChange: (e as CustomEvent<Me["passwordChange"]>).detail } : m));
+    window.addEventListener("strata:password-change", h);
+    return () => window.removeEventListener("strata:password-change", h);
+  }, []);
   // "Finish setting up" (Overview): the wizard opens again.
   useEffect(() => {
     const h = (e: Event) => setMe((m) => (m ? { ...m, setup: (e as CustomEvent<SetupState>).detail } : m));
@@ -187,6 +197,8 @@ function Root() {
   // An app signing in with the NAS (sso.go): its own page, signed in or not.
   if (location.pathname.startsWith("/sso/")) return <Suspense fallback={<Splash label={tr("Connecting to the NAS…")} />}><SSOFlow hostname={hostname} me={me} onLogin={login} /></Suspense>;
   if (!me) return <Login hostname={hostname} onLogin={login} />;
+  // A password to change first: nothing else until it is done.
+  if (me.passwordChange) return <PasswordChangeGate me={me} onDone={setMe} />;
   // The wizard was left after the account (reload, closed tab): it opens
   // again where it stands until it is finished or postponed.
   if (me.role === "admin" && me.setup && !me.setup.done && !me.setup.postponed) return <Setup hostname={hostname} account={me} resume={me.setup} onDone={login} />;
@@ -334,6 +346,8 @@ const publicLink = /^\/s\/([A-Za-z0-9_-]{10,64})\/?$/.exec(location.pathname)?.[
 // The pet-sitter sheet (/pet/<token>) opens without an account too.
 const petSheet = /^\/pet\/([A-Za-z0-9_-]{20,64})\/?$/.exec(location.pathname)?.[1];
 const guestPass = passToken(location.pathname);
+// An invitation link (/invite/<token>) opens without an account too.
+const invite = inviteToken(location.pathname);
 const hdmi = location.pathname === "/hdmi";
 const wall = location.pathname === "/wall";
 
@@ -347,6 +361,8 @@ export function App() {
           <Suspense fallback={<Spinner />}><PetSheetPage token={petSheet} /></Suspense>
         ) : guestPass ? (
           <Suspense fallback={<Spinner />}><GuestPass token={guestPass} /></Suspense>
+        ) : invite ? (
+          <Suspense fallback={<Spinner />}><InvitePage token={invite} /></Suspense>
         ) : hdmi ? (
           <Suspense fallback={<Spinner />}><HdmiPage /></Suspense>
         ) : wall ? (

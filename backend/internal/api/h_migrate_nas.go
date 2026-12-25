@@ -65,7 +65,7 @@ func (s *Server) validateNASUsers(rows []migrate.NASUser) *nasPlan {
 				row.Action, row.Note = "skip", "already exists"
 			} else if u.Password == "" {
 				row.Action, row.Note = "create", "no password in the CSV: a random one will be set (reset it after the import)"
-			} else if err := accounts.ValidPassword(u.Password); err != nil {
+			} else if err := s.passwordAllowed(u.Username, u.Password); err != nil {
 				row.Action, row.Note = "error", "password: "+err.Error()
 			} else {
 				row.Action = "create"
@@ -252,7 +252,7 @@ func (s *Server) createNASUser(logf func(string, ...any), u migrate.NASUser) (bo
 		return false, fmt.Errorf("user %s: %w", u.Username, err)
 	}
 	_ = s.store.Update(func(st *store.State) error {
-		st.Users = append(st.Users, &store.User{Username: u.Username, FullName: u.FullName, Email: u.Email, Role: "user", PasswordHash: hash, Disabled: u.Disabled, CreatedAt: time.Now()})
+		st.Users = append(st.Users, &store.User{Username: u.Username, FullName: u.FullName, Email: u.Email, Role: "user", PasswordHash: hash, Disabled: u.Disabled, CreatedAt: time.Now(), PasswordChanged: time.Now()})
 		return nil
 	})
 	if u.Disabled {

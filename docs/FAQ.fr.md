@@ -517,6 +517,14 @@ Les navigateurs n'acceptent les clés de sécurité et les clés d'accès que su
 
 Oui. Paramètres → **Connexion avec un fournisseur d'identité** ajoute un fournisseur OpenID Connect (Authentik, Keycloak, Authelia, Google Workspace, Microsoft Entra ID…) : un bouton « Se connecter avec … » apparaît sur la page de connexion. StrataOS peut créer les comptes à la première connexion, donner le rôle d'administrateur à un groupe, faire correspondre les groupes et faire confiance au second facteur du fournisseur. La connexion locale par mot de passe reste toujours possible, pour qu'un administrateur puisse entrer quand le fournisseur est en panne. Les comptes créés ainsi n'ont pas de mot de passe tant que leur propriétaire n'en a pas choisi un, ce qui est nécessaire pour SMB et les applications. Les annuaires Active Directory et LDAP se règlent dans Paramètres → Domaine / LDAP.
 
+### Comment donner un compte à quelqu'un sans taper son mot de passe à sa place ?
+
+Envoyez-lui un lien d'invitation : Utilisateurs et groupes → **Ajouter** → **Inviter avec un lien**. La personne choisit elle-même son identifiant et son mot de passe ; vous choisissez combien de temps le lien fonctionne, pour combien de comptes, leurs groupes, et si vous approuvez vous-même chaque compte (vous recevez alors une notification et répondez dans l'onglet **Invitations**). Le lien n'est affiché qu'une fois et peut être révoqué à tout moment. Depuis l'extérieur de chez vous, il ne fonctionne que si l'accès à distance est configuré.
+
+### Puis-je exiger des mots de passe plus solides, ou les faire changer de temps en temps ?
+
+Oui, dans Utilisateurs et groupes → **Avancé** : une longueur minimale, le refus des mots de passe courants et de ceux qui contiennent l'identifiant, un mélange de sortes de caractères, et une expiration facultative. Les règles ne s'appliquent qu'aux nouveaux mots de passe : personne n'est bloqué quand vous les activez. L'expiration est désactivée par défaut, car changer souvent de mot de passe ne le rend pas plus sûr ; un mot de passe long qui ne sert nulle part ailleurs, si.
+
 ### StrataOS envoie-t-il des données quelque part ?
 
 StrataOS n'a pas de télémétrie. Il contacte son dépôt de mises à jour et les miroirs Debian, les registres Docker des applications que vous installez, et les services que vous configurez (notifications, stockage cloud, accès à distance, Let's Encrypt). L'accès à distance consulte votre adresse publique auprès d'un service public, et votre navigateur charge les icônes de l'App Center depuis un CDN public.

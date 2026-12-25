@@ -7,6 +7,7 @@ import type { AppStoreData, Me, Overview } from "../lib/types";
 import { cx } from "../lib/format";
 import { MenuItem, useUI } from "../components/ui";
 import { TwoFactorPrompt } from "../components/TwoFactorPrompt";
+import { PasswordExpiryNotice } from "../components/PasswordChange";
 import { appById, appsFor, type AppDef } from "./apps";
 import { AppIcon } from "./AppIcon";
 import { DesktopTour } from "../components/DesktopTour";
@@ -432,6 +433,7 @@ export function Desktop({ me }: { me: Me }) {
       <WithOpenPath>
         <DesktopInner me={me} />
         <TwoFactorPrompt me={me} />
+        <PasswordExpiryNotice me={me} />
       </WithOpenPath>
     </WindowManager>
   );

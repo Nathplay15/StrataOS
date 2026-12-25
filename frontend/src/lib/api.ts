@@ -49,6 +49,11 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     if (res.status === 401 && !path.startsWith("/api/login") && !path.startsWith("/api/me") && !path.startsWith("/api/s/")) {
       window.dispatchEvent(new Event("strata:unauthorized"));
     }
+    // The password must be changed first (expired, or asked by an
+    // administrator while signed in): the interface shows that page.
+    if (res.status === 403 && data && typeof data === "object" && "passwordChange" in data) {
+      window.dispatchEvent(new CustomEvent("strata:password-change", { detail: (data as { passwordChange: string }).passwordChange }));
+    }
     throw new ApiError(res.status, msg, data && typeof data === "object" ? (data as Record<string, unknown>) : {});
   }
   return data as T;
