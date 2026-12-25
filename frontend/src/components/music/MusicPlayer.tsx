@@ -3,7 +3,7 @@
 // element for the whole signed-in session (classic interface and desktop
 // mode alike), the queue, shuffle and repeat, the phone's lock-screen and
 // the media keys (Media Session API), and playback on a TV or a speaker of
-// the home through the casting of the Media app. The Music page shows the
+// the home through casting. The Music page shows the
 // full bar; elsewhere a small bar (classic interface) or the taskbar
 // (desktop mode) keeps the controls at hand.
 //
@@ -20,6 +20,7 @@ import { cx } from "../../lib/format";
 import { tr } from "../../lib/i18n";
 import { castEnded, clock, current, emptyQueue, enqueue, makeQueue, nextPos, prevPos, setShuffle, upcoming, type Queue, type Repeat as RepeatMode } from "../../lib/music";
 import { AppLink } from "../AppLink";
+import { requestPlace } from "../media/MediaShell";
 import { ReceiverIcon, useReceivers, type CastSession } from "../Cast";
 import { Badge, Button, ErrorBox, IconButton, Modal, Spinner, useUI } from "../ui";
 
@@ -294,10 +295,10 @@ function OutputMenu({ p, speakers, onClose }: { p: Player; speakers: boolean; on
         {speakers && (
           <div className="space-y-2 border-t border-line pt-3">
             <div className="flex items-center gap-2 font-medium"><Speaker size={15} className="text-muted" />{tr("Multi-room speakers (OwnTone)")}</div>
-            <p className="text-[12.5px] text-muted">{tr("Sends the queue to the music server of the speakers (AirPlay and Chromecast, several rooms in sync). Choose the speakers and the volume in Media → Music & speakers.")}</p>
+            <p className="text-[12.5px] text-muted">{tr("Sends the queue to the music server of the speakers (AirPlay and Chromecast, several rooms in sync). Choose the speakers and the volume in Music → Multi-room speakers.")}</p>
             <div className="flex flex-wrap gap-2">
               <Button size="sm" variant="primary" icon={<Speaker size={14} />} disabled={!current(p.queue)} loading={send.isPending} onClick={() => send.mutate()}>{tr("Send to the speakers")}</Button>
-              <span onClick={onClose}><AppLink to="/media" className="inline-flex items-center rounded-lg px-3 py-1.5 text-[12.5px] text-accent hover:underline">{tr("Choose the speakers")}</AppLink></span>
+              <span onClick={() => { requestPlace("music", "speakers"); onClose(); }}><AppLink to="/music" className="inline-flex items-center rounded-lg px-3 py-1.5 text-[12.5px] text-accent hover:underline">{tr("Choose the speakers")}</AppLink></span>
             </div>
           </div>
         )}
@@ -351,7 +352,8 @@ function PlayPause({ p, size = 40 }: { p: Player; size?: number }) {
   );
 }
 
-/** The full player, at the bottom of the Music page. */
+/** The full player, at the bottom of the Music page (its controls follow
+ *  its own width: the window of Music can be narrow on a wide screen). */
 export function PlayerBar({ p, speakers }: { p: Player; speakers: boolean }) {
   const cur = current(p.queue);
   const bottom = useTabbarOffset();
@@ -364,38 +366,38 @@ export function PlayerBar({ p, speakers }: { p: Player; speakers: boolean }) {
   const nextRepeat: Record<RepeatMode, RepeatMode> = { off: "all", all: "one", one: "off" };
   const repeatLabel = { off: tr("Repeat: off"), all: tr("Repeat: all"), one: tr("Repeat: this song") }[p.repeat];
   return (
-    <div className="sticky z-20 mt-4 rounded-xl border border-line bg-panel/95 px-3 py-2.5 shadow-lg backdrop-blur" style={{ bottom: bottom + 8 }}>
+    <div className="@container sticky z-20 mt-4 rounded-xl border border-line bg-panel/95 px-3 py-2.5 shadow-lg backdrop-blur" style={{ bottom: bottom + 8 }}>
       <ErrorBox error={p.error} />
       <div className="flex items-center gap-3">
         <Cover id={cur.id} className="h-12 w-12" />
-        <div className="min-w-0 flex-1 sm:w-56 sm:flex-none">
+        <div className="min-w-0 flex-1 @xl:w-56 @xl:flex-none">
           <div className="truncate text-[13.5px] font-semibold">{cur.title}</div>
           <div className="truncate text-[12px] text-muted">{[cur.artist, cur.album].filter(Boolean).join(" · ")}</div>
           {p.output.kind === "cast" && <div className="truncate text-[11.5px] text-accent"><CastIcon size={11} className="mr-1 inline" />{p.output.name}</div>}
         </div>
         <div className="flex items-center gap-0.5">
-          <IconButton title={tr("Shuffle")} className={cx("hidden sm:inline-flex", p.shuffle && "text-accent")} onClick={() => p.setShuffle(!p.shuffle)}><Shuffle size={16} /></IconButton>
+          <IconButton title={tr("Shuffle")} className={cx("hidden @xl:inline-flex", p.shuffle && "text-accent")} onClick={() => p.setShuffle(!p.shuffle)}><Shuffle size={16} /></IconButton>
           <IconButton title={tr("Previous")} onClick={p.prev}><SkipBack size={18} /></IconButton>
           <PlayPause p={p} />
           <IconButton title={tr("Next")} onClick={p.next}><SkipForward size={18} /></IconButton>
-          <IconButton title={repeatLabel} className={cx("hidden sm:inline-flex", p.repeat !== "off" && "text-accent")} onClick={() => p.setRepeat(nextRepeat[p.repeat])}>{p.repeat === "one" ? <Repeat1 size={16} /> : <Repeat size={16} />}</IconButton>
+          <IconButton title={repeatLabel} className={cx("hidden @xl:inline-flex", p.repeat !== "off" && "text-accent")} onClick={() => p.setRepeat(nextRepeat[p.repeat])}>{p.repeat === "one" ? <Repeat1 size={16} /> : <Repeat size={16} />}</IconButton>
         </div>
-        <div className="hidden flex-1 items-center gap-2 text-[11.5px] text-muted md:flex">
+        <div className="hidden flex-1 items-center gap-2 text-[11.5px] text-muted @2xl:flex">
           <span className="mono w-11 text-right">{clock(pos)}</span>
           <input type="range" className="flex-1" min={0} max={Math.max(1, Math.ceil(dur))} value={Math.min(pos, dur || pos)} aria-label={tr("Position")}
             onChange={(e) => setSeek(+e.target.value)} onMouseUp={() => { if (seek !== null) p.seek(seek); setSeek(null); }} onTouchEnd={() => { if (seek !== null) p.seek(seek); setSeek(null); }} onKeyUp={() => { if (seek !== null) p.seek(seek); setSeek(null); }} />
           <span className="mono w-11">{clock(dur)}</span>
         </div>
-        <div className="hidden items-center gap-1 lg:flex">
+        <div className="hidden items-center gap-1 @4xl:flex">
           <Volume2 size={15} className="text-muted" />
           <input type="range" className="w-24" min={0} max={100} value={p.volume} aria-label={tr("Volume")} onChange={(e) => p.setVolume(+e.target.value)}
             onMouseUp={(e) => p.setVolume(+e.currentTarget.value, true)} onTouchEnd={(e) => p.setVolume(+e.currentTarget.value, true)} onKeyUp={(e) => p.setVolume(+e.currentTarget.value, true)} />
         </div>
         <IconButton title={tr("Queue")} onClick={() => setQueue(true)}><ListMusic size={17} /></IconButton>
         <IconButton title={tr("Play on a TV or a speaker")} className={cx(p.output.kind === "cast" && "text-accent")} onClick={() => setOut(true)}><CastIcon size={17} /></IconButton>
-        <IconButton title={tr("Stop the music")} className="hidden sm:inline-flex" onClick={p.stop}><X size={17} /></IconButton>
+        <IconButton title={tr("Stop the music")} className="hidden @xl:inline-flex" onClick={p.stop}><X size={17} /></IconButton>
       </div>
-      <div className="mt-1.5 flex items-center gap-2 text-[11px] text-muted md:hidden">
+      <div className="mt-1.5 flex items-center gap-2 text-[11px] text-muted @2xl:hidden">
         <span className="mono">{clock(pos)}</span>
         <input type="range" className="flex-1" min={0} max={Math.max(1, Math.ceil(dur))} value={Math.min(pos, dur || pos)} aria-label={tr("Position")}
           onChange={(e) => setSeek(+e.target.value)} onTouchEnd={() => { if (seek !== null) p.seek(seek); setSeek(null); }} onMouseUp={() => { if (seek !== null) p.seek(seek); setSeek(null); }} />

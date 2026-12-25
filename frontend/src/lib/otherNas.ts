@@ -30,7 +30,7 @@ export function otherNames(tr: T = (s) => s): OtherName[] {
   const here = tr("This interface (StrataOS)");
   const files = tr("Files");
   const photos = tr("Photos");
-  const media = tr("Media");
+  const media = tr("Videos");
   const backup = tr("Backup");
   const apps = tr("App Center");
   const docker = tr("Docker");
@@ -54,7 +54,7 @@ export function otherNames(tr: T = (s) => s): OtherName[] {
     { brand: "Synology", name: "Synology Photos", aka: ["Moments"], target: "/photos", label: photos },
     { brand: "Synology", name: "Photo Station", target: "/photos", label: photos },
     { brand: "Synology", name: "Video Station", target: "/media", label: media },
-    { brand: "Synology", name: "Audio Station", target: "/media", label: media },
+    { brand: "Synology", name: "Audio Station", target: "/music", label: tr("Music") },
     { brand: "Synology", name: "Download Station", target: "/downloads", label: tr("Downloads") },
     { brand: "Synology", name: "Package Center", aka: [tr("Package Center")], target: "/apps", label: apps },
     { brand: "Synology", name: "Container Manager", target: "/docker/containers", label: docker },

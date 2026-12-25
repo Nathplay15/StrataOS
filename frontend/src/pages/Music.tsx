@@ -2,13 +2,15 @@
 // their covers, artists, songs, playlists and favourites of each account;
 // a player at the bottom of the page (queue, shuffle, repeat, the phone's
 // lock-screen controls), and playback on a TV or a speaker of the home
-// through the casting of the Media app, or on the OwnTone speakers. Every
+// (casting), or on the multi-room speakers (OwnTone, its "Speakers" page).
+// 0.23 layout: a side menu (albums, artists, genres, folders, songs,
+// playlists, favourites, the speakers and the settings at the bottom). Every
 // account only sees the songs of the shared folders it may read.
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  ArrowDown, ArrowLeft, ArrowUp, Disc3, Heart, ListMusic, ListPlus, Mic2, Music as MusicIcon, Pencil, Play, Plus, RefreshCcw,
-  Search, Settings, Share2, Shuffle, Trash2, Users, X,
+  ArrowDown, ArrowLeft, ArrowUp, Disc3, Folder, Heart, ListMusic, ListPlus, Mic2, Music as MusicIcon, Pencil, Play, Plus, RefreshCcw,
+  Search, Settings, Share2, Shuffle, Speaker, Tags, Trash2, Users, X,
 } from "lucide-react";
 import { api, q as qs } from "../lib/api";
 import { useAction } from "../lib/hooks";
@@ -17,11 +19,15 @@ import { cx } from "../lib/format";
 import { tr, trn } from "../lib/i18n";
 import { clock, current, hoursMinutes, move } from "../lib/music";
 import { Cover, MusicPlayerProvider, PlayerBar, useMusicPlayer, type Player, type Track } from "../components/music/MusicPlayer";
-import { Badge, Button, Checkbox, Empty, ErrorBox, Field, IconButton, Input, Modal, PageHeader, Select, Spinner, Switch, Tabs, useUI } from "../components/ui";
+import { Badge, Button, Checkbox, Empty, ErrorBox, Field, IconButton, Input, Modal, Select, Spinner, Switch, useUI } from "../components/ui";
+import { MediaShell, ShellHeading, usePlaceRequests, type ShellItem } from "../components/media/MediaShell";
+import { SpeakersPage } from "./media/Outputs";
 
 interface Album { id: string; name: string; artist: string; artistId: string; year?: number; tracks: number; duration: number; cover: string }
 interface Artist { id: string; name: string; albums: number; tracks: number; cover: string }
-interface Library { albums: Album[]; artists: Artist[]; count: number; scanning: boolean; folders: string[]; tags: boolean; speakers: boolean; updated?: string; total?: number }
+interface Genre { name: string; tracks: number; albums: number; cover: string }
+interface Dir { path: string; tracks: number; cover: string }
+interface Library { albums: Album[]; artists: Artist[]; genres: Genre[]; dirs: Dir[]; count: number; scanning: boolean; folders: string[]; tags: boolean; speakers: boolean; updated?: string; total?: number }
 interface Playlist {
   id: string; name: string; description: string; owner: string; mine: boolean; shared: boolean; canEdit: boolean;
   count: number; duration: number; hidden: number; cover: string; updated: string; rev: number;
@@ -30,9 +36,10 @@ interface Playlist {
 interface Settings { off: boolean; shares: string[]; folders: string[]; available: string[]; count: number; playlists: number; tags: boolean; toolsInstallable: boolean }
 
 type View =
-  | { kind: "albums" } | { kind: "artists" } | { kind: "songs" } | { kind: "playlists" } | { kind: "favorites" }
-  | { kind: "album"; album: Album } | { kind: "artist"; artist: Artist } | { kind: "playlist"; id: string };
-type Tab = "albums" | "artists" | "songs" | "playlists" | "favorites";
+  | { kind: "albums" } | { kind: "artists" } | { kind: "genres" } | { kind: "folders" } | { kind: "songs" } | { kind: "playlists" } | { kind: "favorites" } | { kind: "speakers" }
+  | { kind: "album"; album: Album } | { kind: "artist"; artist: Artist } | { kind: "genre"; genre: Genre } | { kind: "folder"; dir: Dir } | { kind: "playlist"; id: string };
+type Tab = "albums" | "artists" | "genres" | "folders" | "songs" | "playlists" | "favorites" | "speakers";
+const TABS: Tab[] = ["albums", "artists", "genres", "folders", "songs", "playlists", "favorites", "speakers"];
 
 const unknown = (s: string, fallback: string) => s || fallback;
 
@@ -378,6 +385,72 @@ function SettingsModal({ onClose }: { onClose: () => void }) {
   );
 }
 
+/* ---------- Genres and folders ---------- */
+
+function GenreGrid({ genres, open }: { genres: Genre[]; open: (g: Genre) => void }) {
+  return (
+    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6" data-music-genres>
+      {genres.map((g) => (
+        <button key={g.name} className="group relative min-w-0 overflow-hidden rounded-[var(--radius-card)] text-left" onClick={() => open(g)}>
+          <Cover id={g.cover} className="aspect-square w-full !rounded-none transition group-hover:scale-105" />
+          <span className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
+          <span className="absolute inset-x-3 bottom-2.5 text-white">
+            <span className="block truncate text-[14px] font-semibold">{g.name}</span>
+            <span className="block truncate text-[11.5px] text-white/80">{trn(g.tracks, "{0} song", "{0} songs", g.tracks)}</span>
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** A folder as people know it: the shared folder and the path inside it. */
+function folderLabel(path: string, shares: { name: string; path: string }[]): { name: string; where: string } {
+  const parts = path.split("/").filter(Boolean);
+  const name = parts[parts.length - 1] ?? path;
+  let where = parts.slice(0, -1).join("/");
+  for (const sh of shares) {
+    const root = sh.path.replace(/\/+$/, "");
+    if (path.startsWith(root + "/")) { where = [sh.name, ...path.slice(root.length + 1).split("/").slice(0, -1)].join(" / "); break; }
+  }
+  return { name, where };
+}
+
+function FolderList({ dirs, open, search }: { dirs: Dir[]; open: (d: Dir) => void; search: string }) {
+  const shares = useQuery({ queryKey: ["shares"], queryFn: () => api.get<{ name: string; path: string }[]>("/api/shares"), staleTime: 60000 });
+  const list = dirs.map((d) => ({ d, ...folderLabel(d.path, shares.data ?? []) }));
+  const w = search.trim().toLowerCase();
+  const shown = w ? list.filter((x) => `${x.name} ${x.where}`.toLowerCase().includes(w)) : list;
+  if (!shown.length) return <Empty icon={<Folder size={22} />} title={tr("No folder found")} />;
+  return (
+    <div className="divide-y divide-line overflow-hidden rounded-[var(--radius-card)] border border-line bg-panel" data-music-folders>
+      {shown.map((x) => (
+        <button key={x.d.path} className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-panel-2" onClick={() => open(x.d)}>
+          <Cover id={x.d.cover} className="h-10 w-10" />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[13.5px] font-medium">{x.name}</span>
+            <span className="block truncate text-[11.5px] text-muted">{x.where}</span>
+          </span>
+          <span className="text-[11.5px] text-muted">{trn(x.d.tracks, "{0} song", "{0} songs", x.d.tracks)}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function TracksView({ params, title, lines, cover, p, back }: { params: Record<string, string>; title: string; lines: string[]; cover: ReactNode; p: Player; back: () => void }) {
+  const { data, error } = useTracks(params);
+  const tracks = data?.tracks ?? [];
+  return (
+    <div className="space-y-4">
+      <BackHeader back={back} cover={cover} title={title} lines={lines} />
+      <ListActions tracks={tracks} p={p} />
+      <ErrorBox error={error} />
+      {!data ? <Spinner /> : <TrackList tracks={tracks} p={p} />}
+    </div>
+  );
+}
+
 /* ---------- The page ---------- */
 
 /** The page uses the player of the session (components/music/MusicPlayer.tsx),
@@ -397,16 +470,22 @@ function MusicApp({ me }: { me: Me }) {
   const player = useMusicPlayer()!;
   const open = (v: View) => { setStack([...stack, view]); setView(v); };
   const back = () => { setView(stack[stack.length - 1] ?? { kind: "albums" }); setStack(stack.slice(0, -1)); };
-  const tab: Tab = (["albums", "artists", "songs", "playlists", "favorites"] as Tab[]).includes(view.kind as Tab) ? (view.kind as Tab) : (stack.find((v) => ["albums", "artists", "songs", "playlists", "favorites"].includes(v.kind))?.kind as Tab) ?? "albums";
+  const tab: Tab = TABS.includes(view.kind as Tab) ? (view.kind as Tab) : (stack.find((v) => TABS.includes(v.kind as Tab))?.kind as Tab) ?? "albums";
+  const go = (t: string) => {
+    if (t === "settings") { setSettings(true); return; }
+    setStack([]); setView({ kind: t } as View);
+  };
+  usePlaceRequests("music", go);
   const d = lib.data;
   const filtered = useMemo(() => {
     const w = search.trim().toLowerCase();
     if (!d || !w) return d;
-    return { ...d, albums: d.albums.filter((a) => `${a.name} ${a.artist}`.toLowerCase().includes(w)), artists: d.artists.filter((a) => a.name.toLowerCase().includes(w)) };
+    return { ...d, albums: d.albums.filter((a) => `${a.name} ${a.artist}`.toLowerCase().includes(w)), artists: d.artists.filter((a) => a.name.toLowerCase().includes(w)), genres: (d.genres ?? []).filter((g) => g.name.toLowerCase().includes(w)) };
   }, [d, search]);
 
   let body: ReactNode;
-  if (!d || !filtered) body = <><ErrorBox error={lib.error} />{!lib.error && <Spinner />}</>;
+  if (view.kind === "speakers") body = <SpeakersPage admin={admin} />;
+  else if (!d || !filtered) body = <><ErrorBox error={lib.error} />{!lib.error && <Spinner />}</>;
   else if (!d.count && view.kind !== "playlists" && view.kind !== "playlist") {
     body = (
       <Empty icon={<MusicIcon size={22} />} title={d.scanning ? tr("Looking for songs…") : tr("No music yet")}
@@ -415,41 +494,48 @@ function MusicApp({ me }: { me: Me }) {
           : admin ? tr("Create a shared folder named Music and put your songs in it, or choose the music folders in the settings.") : tr("Ask an administrator to make a Music folder and give you access to it.")}
         action={admin ? <Button icon={<Settings size={15} />} onClick={() => setSettings(true)}>{tr("Settings")}</Button> : undefined} />
     );
+  } else if (search.trim() && ["playlists", "favorites", "playlist", "album", "artist", "genre", "folder"].includes(view.kind)) {
+    body = <Songs search={search} p={player} />;
   } else {
     switch (view.kind) {
       case "albums": body = filtered.albums.length ? <AlbumGrid albums={filtered.albums} open={(a) => open({ kind: "album", album: a })} /> : <Empty icon={<Disc3 size={22} />} title={tr("No album found")} />; break;
       case "artists": body = filtered.artists.length ? <ArtistGrid artists={filtered.artists} open={(a) => open({ kind: "artist", artist: a })} /> : <Empty icon={<Mic2 size={22} />} title={tr("No artist found")} />; break;
+      case "genres": body = filtered.genres?.length ? <GenreGrid genres={filtered.genres} open={(g) => open({ kind: "genre", genre: g })} /> : <Empty icon={<Tags size={22} />} title={tr("No genre found")} text={d.tags ? undefined : tr("Song names come from the file names: install the media tools in the settings to read the real titles and covers.")} />; break;
+      case "folders": body = <FolderList dirs={d.dirs ?? []} search={search} open={(x) => open({ kind: "folder", dir: x })} />; break;
       case "songs": body = <Songs search={search} p={player} />; break;
       case "favorites": body = <Songs search="" p={player} favorites />; break;
       case "playlists": body = <Playlists open={(id) => open({ kind: "playlist", id })} />; break;
       case "album": body = <AlbumView album={view.album} p={player} back={back} />; break;
       case "artist": body = <ArtistView artist={view.artist} albums={d.albums} p={player} back={back} openAlbum={(a) => open({ kind: "album", album: a })} />; break;
+      case "genre": body = <TracksView key={view.genre.name} params={{ genre: view.genre.name }} p={player} back={back} title={view.genre.name} cover={<Cover id={view.genre.cover} className="h-24 w-24 sm:h-32 sm:w-32" />}
+        lines={[[trn(view.genre.albums, "{0} album", "{0} albums", view.genre.albums), trn(view.genre.tracks, "{0} song", "{0} songs", view.genre.tracks)].join(" · ")]} />; break;
+      case "folder": { const parts = view.dir.path.split("/").filter(Boolean); body = <TracksView key={view.dir.path} params={{ dir: view.dir.path }} p={player} back={back} title={parts[parts.length - 1] ?? view.dir.path} cover={<Cover id={view.dir.cover} className="h-24 w-24 sm:h-32 sm:w-32" />}
+        lines={[trn(view.dir.tracks, "{0} song", "{0} songs", view.dir.tracks)]} />; break; }
       case "playlist": body = <PlaylistView id={view.id} p={player} back={back} />; break;
     }
   }
   const sub = d ? [trn(d.count, "{0} song", "{0} songs", d.count), trn(d.albums.length, "{0} album", "{0} albums", d.albums.length)].join(" · ") + (d.scanning ? " · " + tr("scanning…") : "") : undefined;
+  const titles: Record<Tab, string> = { albums: tr("Albums"), artists: tr("Artists"), genres: tr("Genres"), folders: tr("Folders"), songs: tr("Songs"), playlists: tr("Playlists"), favorites: tr("Favourites"), speakers: tr("Speakers") };
+  const items: ShellItem[] = [
+    { id: "albums", label: titles.albums, icon: <Disc3 size={16} />, group: tr("Library") },
+    { id: "artists", label: titles.artists, icon: <Mic2 size={16} />, group: tr("Library") },
+    { id: "genres", label: titles.genres, icon: <Tags size={16} />, group: tr("Library") },
+    { id: "folders", label: titles.folders, icon: <Folder size={16} />, group: tr("Library") },
+    { id: "songs", label: titles.songs, icon: <MusicIcon size={16} />, group: tr("Library") },
+    { id: "playlists", label: titles.playlists, icon: <ListMusic size={16} />, group: tr("Mine") },
+    { id: "favorites", label: titles.favorites, icon: <Heart size={16} />, group: tr("Mine") },
+    ...(d?.speakers || admin ? [{ id: "speakers", label: tr("Multi-room speakers"), icon: <Speaker size={16} />, bottom: true }] : []),
+    ...(admin ? [{ id: "settings", label: tr("Settings"), icon: <Settings size={16} />, bottom: true }] : []),
+  ];
+  const listPage = TABS.includes(view.kind as Tab) && view.kind !== "speakers";
   return (
-    <div className="flex min-h-full flex-col">
-      <PageHeader title={tr("Music")} subtitle={sub ?? tr("The family's music, on every screen and speaker of the home")} icon={<MusicIcon size={20} />}
-        actions={admin && <IconButton title={tr("Music settings")} onClick={() => setSettings(true)}><Settings size={17} /></IconButton>} />
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <div className="min-w-0 flex-1 overflow-x-auto">
-          <Tabs<Tab> value={tab} onChange={(t) => { setStack([]); setView({ kind: t } as View); }} tabs={[
-            { id: "albums", label: tr("Albums") }, { id: "artists", label: tr("Artists") }, { id: "songs", label: tr("Songs") },
-            { id: "playlists", label: tr("Playlists") }, { id: "favorites", label: tr("Favourites") },
-          ]} />
-        </div>
-        {(tab === "albums" || tab === "artists" || tab === "songs") && (
-          <div className="relative w-full sm:w-64">
-            <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" />
-            <Input className="pl-8" value={search} placeholder={tr("Search the music")} aria-label={tr("Search the music")} onChange={(e) => { setSearch(e.target.value); if (stack.length) { setStack([]); setView({ kind: tab } as View); } }} />
-          </div>
-        )}
-      </div>
-      <div className="flex-1">{body}</div>
+    <MediaShell title={tr("Music")} label={tr("Places of the music")} items={items} value={tab} onChange={go}
+      search={{ value: search, placeholder: tr("Search the music"), onChange: (v) => { setSearch(v); if (stack.length) { setStack([]); setView({ kind: tab } as View); } } }}
+      after={<PlayerBar p={player} speakers={!!d?.speakers} />}>
+      {listPage && <ShellHeading title={titles[tab]} sub={sub} />}
+      <div data-music-place={view.kind}>{body}</div>
       {d && !d.tags && admin && d.count > 0 && <p className="mt-4 text-[12px] text-muted">{tr("Song names come from the file names: install the media tools in the settings to read the real titles and covers.")}</p>}
-      <PlayerBar p={player} speakers={!!d?.speakers} />
       {settings && <SettingsModal onClose={() => setSettings(false)} />}
-    </div>
+    </MediaShell>
   );
 }

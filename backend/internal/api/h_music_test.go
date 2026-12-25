@@ -3,8 +3,10 @@ package api
 import (
 	"context"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"strataos/internal/music"
@@ -91,6 +93,26 @@ func TestMusicLibraryFollowsPermissions(t *testing.T) {
 	tr := out["tracks"].([]any)
 	if len(tr) != 1 || tr[0].(map[string]any)["artist"] != "Queen" || tr[0].(map[string]any)["album"] != "Jazz" {
 		t.Fatalf("search: %v", out)
+	}
+	// Genres and folders: only of the songs the account may read.
+	_, out = bob.do("GET", "/api/music", nil)
+	for _, d := range out["dirs"].([]any) {
+		if strings.Contains(d.(map[string]any)["path"].(string), "Private") {
+			t.Fatalf("bob sees a private folder: %v", out["dirs"])
+		}
+	}
+	if _, ok := out["genres"].([]any); !ok {
+		t.Fatalf("no genres: %v", out)
+	}
+	_, out = alice.do("GET", "/api/music", nil)
+	dir := out["dirs"].([]any)[0].(map[string]any)
+	_, out = alice.do("GET", "/api/music/tracks?dir="+url.QueryEscape(dir["path"].(string)), nil)
+	if len(out["tracks"].([]any)) != int(dir["tracks"].(float64)) {
+		t.Fatalf("songs of folder %v: %v", dir, out)
+	}
+	_, out = carl.do("GET", "/api/music/tracks?dir="+url.QueryEscape(dir["path"].(string)), nil)
+	if len(out["tracks"].([]any)) != 0 {
+		t.Fatalf("carl lists a folder: %v", out)
 	}
 	// A song another account may not read: no stream, no cover, no favourite.
 	for _, rq := range []struct{ m, p string }{
