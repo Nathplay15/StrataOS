@@ -2,7 +2,9 @@ package api
 
 import (
 	"context"
+	"errors"
 	"os"
+	"os/user"
 	"path/filepath"
 	"testing"
 
@@ -136,5 +138,40 @@ func TestDavE2EFolderReadOnly(t *testing.T) {
 		t.Errorf("ordinary DAV write refused: %v", err)
 	} else {
 		w.Close()
+	}
+}
+
+// The rights of the folders inside a share narrow the share right over
+// WebDAV as in Files (narrowByACL): here the account owns the folders, so
+// their owner bits decide.
+func TestDavFollowsFolderRightsInside(t *testing.T) {
+	me, err := user.Current()
+	if err != nil || me.Username == "root" {
+		t.Skip("needs a plain account")
+	}
+	f, root := davTestFS(t, me.Username, false,
+		&store.Share{Name: "Docs", Path: "Docs", Permissions: map[string]string{me.Username: "rw"}},
+	)
+	ro, closed := filepath.Join(root, "Docs", "ro"), filepath.Join(root, "Docs", "closed")
+	for _, d := range []string{ro, closed} {
+		if err := os.Mkdir(d, 0o770); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_ = os.Chmod(ro, 0o555)
+	_ = os.Chmod(closed, 0)
+	t.Cleanup(func() { _ = os.Chmod(ro, 0o770); _ = os.Chmod(closed, 0o770) })
+
+	if p, err := f.resolve("Docs/top.txt"); err != nil || !p.write {
+		t.Errorf("share root: write=%v err=%v, want writable", p.write, err)
+	}
+	if p, err := f.resolve("Docs/ro/a.txt"); err != nil || p.write {
+		t.Errorf("read-only folder: write=%v err=%v, want read-only", p.write, err)
+	}
+	if _, err := f.OpenFile(context.Background(), "Docs/ro/a.txt", os.O_CREATE|os.O_WRONLY, 0o660); err == nil {
+		t.Error("wrote into a read-only folder over DAV")
+	}
+	if _, err := f.resolve("Docs/closed/a.txt"); !errors.Is(err, os.ErrPermission) {
+		t.Errorf("closed folder: err=%v, want permission denied", err)
 	}
 }

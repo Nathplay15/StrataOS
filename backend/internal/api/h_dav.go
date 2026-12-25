@@ -177,7 +177,13 @@ func (s *Server) davRoutes() {
 		if r.Method == http.MethodGet {
 			w.Header().Set("Content-Disposition", "attachment")
 		}
-		dfs := &davFS{s: s, ip: clientIP(r), user: u.Username, admin: u.Role == "admin", groups: accounts.UserGroups(u.Username)}
+		groups := accounts.UserGroups(u.Username)
+		// "All StrataOS users" counts as in Files and over SMB (UserGroups
+		// leaves the base group out).
+		if inBaseGroup(u.Username) {
+			groups = append(groups, accounts.BaseGroup)
+		}
+		dfs := &davFS{s: s, ip: clientIP(r), user: u.Username, admin: u.Role == "admin", groups: groups}
 		h := &webdav.Handler{
 			Prefix:     "/dav",
 			FileSystem: dfs,
@@ -302,6 +308,23 @@ func (f *davFS) resolve(name string) (davPath, error) {
 				return davPath{}, os.ErrNotExist
 			}
 			p.write = perm == "rw"
+		}
+		// The rights set on the folders inside the share (POSIX ACLs) apply
+		// as in Files and over SMB: a folder that names the account
+		// read-only is read-only here too.
+		if !f.admin {
+			root, rel := p.share.Path, rest
+			if nested != nil {
+				root = nested.Path
+				if r, err := filepath.Rel(nested.Path, abs); err == nil {
+					rel = filepath.ToSlash(r)
+				}
+			}
+			w := p.write
+			if err := narrowByACL(f.user, root, rel, &w); err != nil {
+				return davPath{}, os.ErrPermission
+			}
+			p.write = w
 		}
 		// End-to-end encrypted folders hold ciphertext: DAV may read them,
 		// never write plaintext into them (or forge/remove their marker).
