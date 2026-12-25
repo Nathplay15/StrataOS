@@ -9,6 +9,7 @@ import { MenuItem, useUI } from "../components/ui";
 import { TwoFactorPrompt } from "../components/TwoFactorPrompt";
 import { appById, appsFor, type AppDef } from "./apps";
 import { AppIcon } from "./AppIcon";
+import { DesktopTour } from "../components/DesktopTour";
 import { simpleMode, useUILevel } from "../lib/uilevel";
 import { AppContent } from "./AppContent";
 import { Window } from "./Window";
@@ -413,6 +414,7 @@ function DesktopInner({ me }: { me: Me }) {
       <WidgetsModal me={me} open={widgetsOpen} onClose={() => setWidgetsOpen(false)} />
       <MeDialogs me={me} onWidgets={() => setWidgetsOpen(true)} />
       <WindowSwitcher />
+      <DesktopTour />
       {prefs.isLoading && <Splash />}
     </div>
   );

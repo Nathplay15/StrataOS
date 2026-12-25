@@ -6,12 +6,13 @@ import { cx } from "../lib/format";
 import type { Disk, Job, Me, RaidArray, Settings, SetupState, Volume } from "../lib/types";
 import { createPlanned, finishArray, freeDisks, plan, StorageChoice, Unfinished, unfinishedArrays, UsbDisks, usbDisks, waitJob, type Layout } from "./storage/StorageAssistant";
 import { Button, Checkbox, ErrorBox, Field, Input, Notice, Select, Switch } from "../components/ui";
-import { useTheme } from "../components/Layout";
+import { AuthScreen } from "./Auth";
 import { lang, languages, setLang, tr } from "../lib/i18n";
 import { shareNameOK } from "../lib/shares";
 import { recommendedHttpsUrl } from "../lib/webAccess";
 import { StyleChoice, type Style } from "../components/StyleChoice";
 import { currentUIMode, defaultUIMode, setUIMode } from "../desktop/mode";
+import { queueDesktopTour } from "../components/DesktopTour";
 
 // The default shared folders of a new NAS, named in the interface's
 // language ("Vidéos" in French). A translation the share name rule refuses
@@ -28,24 +29,39 @@ const folders = [
   { id: "backups", name: () => folderName("Backups"), label: () => tr("Backups (Time Machine)") },
 ];
 
+/** Numbered step indicator: circles joined by a line, a tick on the steps
+ *  behind; the labels under them from a tablet up, "Step n of m" on a phone. */
 function Steps({ step, labels }: { step: number; labels: string[] }) {
   return (
-    <div className="mb-6 flex items-center gap-1.5">
-      {labels.map((l, i) => (
-        <div key={l} className="flex flex-1 flex-col gap-1.5">
-          <div className={cx("h-1 rounded-full", i <= step ? "bg-accent" : "bg-line")} />
-          <span className={cx("hidden text-[11px] sm:block", i === step ? "text-fg" : "text-muted")}>{l}</span>
-        </div>
-      ))}
+    <div className="mb-7">
+      <ol className="flex items-start" aria-label={tr("Setup steps")}>
+        {labels.map((l, i) => (
+          <li key={l} className="flex flex-1 flex-col items-center gap-1.5" aria-current={i === step ? "step" : undefined}>
+            <div className="flex w-full items-center">
+              <span className={cx("h-0.5 flex-1 rounded-full", i === 0 ? "invisible" : i <= step ? "bg-accent" : "bg-fg/15")} />
+              <span className={cx("flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[12px] font-semibold transition",
+                i < step ? "bg-accent-fill text-white" : i === step ? "bg-accent-fill text-white ring-4 ring-accent/20" : "bg-field text-muted")}>
+                {i < step ? <Check size={14} strokeWidth={3} /> : i + 1}
+              </span>
+              <span className={cx("h-0.5 flex-1 rounded-full", i === labels.length - 1 ? "invisible" : i < step ? "bg-accent" : "bg-fg/15")} />
+            </div>
+            <span className={cx("hidden px-1 text-center text-[11.5px] leading-tight sm:block", i === step ? "font-semibold text-fg" : "text-muted")}>{l}</span>
+          </li>
+        ))}
+      </ol>
+      <p className="mt-2 text-center text-[12px] text-muted sm:hidden">{tr("Step {0} of {1}: {2}", step + 1, labels.length, labels[step])}</p>
     </div>
   );
 }
 
 function Title({ icon, children, sub }: { icon: ReactNode; children: ReactNode; sub?: ReactNode }) {
   return (
-    <div className="mb-4">
-      <h2 className="flex items-center gap-2 text-[17px] font-semibold"><span className="text-accent">{icon}</span>{children}</h2>
-      {sub && <p className="text-muted mt-1 text-[13px]">{sub}</p>}
+    <div className="mb-5 flex items-start gap-3">
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-ctl)] bg-accent-soft text-accent" aria-hidden>{icon}</span>
+      <div className="min-w-0">
+        <h2 className="text-[18px] font-semibold leading-tight">{children}</h2>
+        {sub && <p className="text-muted mt-1 text-[13px]">{sub}</p>}
+      </div>
     </div>
   );
 }
@@ -56,7 +72,6 @@ const saveProgress = (p: Partial<SetupState>) => api.put<SetupState>("/api/setup
 /** The first-run wizard. resume and account: the wizard left after the
  *  account was created, opened again at the step it reached. */
 export function Setup({ hostname, onDone, resume, account }: { hostname: string; onDone: (m: Me) => void; resume?: SetupState; account?: Me }) {
-  useTheme();
   const [step, setStep] = useState(resume ? Math.min(Math.max(resume.step, 2), 5) : 0);
   const [me, setMe] = useState<Me | null>(account ?? null);
   const [err, setErr] = useState<unknown>(null);
@@ -221,7 +236,7 @@ export function Setup({ hostname, onDone, resume, account }: { hostname: string;
   });
 
   const nav = (back: boolean, next: ReactNode) => (
-    <div className="mt-6 flex flex-wrap gap-2">
+    <div className="mt-7 flex flex-wrap items-center gap-2 border-t border-line pt-5">
       {back && <Button type="button" icon={<ArrowLeft size={15} />} disabled={busy} onClick={() => setStep(step - 1)}>{tr("Back")}</Button>}
       {me && step >= 2 && step <= 4 && <Button type="button" variant="ghost" disabled={busy} onClick={postpone}>{tr("Set up later")}</Button>}
       <div className="flex-1" />
@@ -230,14 +245,12 @@ export function Setup({ hostname, onDone, resume, account }: { hostname: string;
   );
 
   return (
-    <div className="relative flex min-h-full items-center justify-center overflow-hidden px-4 py-10">
-      <div className="pointer-events-none absolute -top-40 left-1/2 h-[520px] w-[820px] -translate-x-1/2 rounded-full bg-gradient-to-r from-accent/25 to-accent-2/20 blur-3xl" />
-      <div className="relative w-full max-w-[640px]">
-        <div className="mb-6 flex items-center justify-center gap-3">
-          <img src={logo} alt="" className="h-10 w-10" />
-          <h1 className="text-[22px] font-semibold tracking-tight">Strata<span className="text-accent">OS</span></h1>
-        </div>
-        <div className="card p-7">
+    <AuthScreen wide top={
+      <div className="mb-6 flex items-center justify-center gap-2.5">
+        <img src={logo} alt="" className="h-8 w-8" />
+        <span className="text-[17px] font-semibold tracking-tight">Strata<span className="text-accent">OS</span></span>
+      </div>
+    }>
           <Steps step={step} labels={labels} />
 
           {step === 0 && (
@@ -379,6 +392,8 @@ export function Setup({ hostname, onDone, resume, account }: { hostname: string;
               {sysPlace !== "own" && <div className="mt-3"><Notice>{sysPlace === "mirror" ? tr("Next: mirror the system onto a second disk. The System disk page opens with the disks it can use.") : tr("Next: move the system onto the data disks. The System disk page opens with the disks it can use.")}</Notice></div>}
               {nav(false, <Button variant="primary" icon={<ArrowRight size={15} />} onClick={() => {
                 setUIMode(style);
+                // The desktop opens with its short tour, once (DesktopTour).
+                if (style === "desktop") queueDesktopTour();
                 if (sysPlace !== "own") {
                   try { sessionStorage.setItem("strata-sysdisk-wizard", sysPlace); } catch { /* private mode */ }
                   window.history.replaceState(null, "", "/storage/disks");
@@ -387,8 +402,6 @@ export function Setup({ hostname, onDone, resume, account }: { hostname: string;
               }}>{tr("Open StrataOS")}</Button>)}
             </>
           )}
-        </div>
-      </div>
-    </div>
+    </AuthScreen>
   );
 }

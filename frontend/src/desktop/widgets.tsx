@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, Circle, GripVertical, Ellipsis, Pencil, Pin, PinOff, RefreshCw, Settings2, Trash2, XCircle } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, GripVertical, Ellipsis, Pencil, Pin, PinOff, RefreshCw, Settings2, Trash2, XCircle } from "lucide-react";
 import { api, errorDetail } from "../lib/api";
 import type { Container, Disk, Me, Overview, ScheduleRun, SystemInfo } from "../lib/types";
 import type { VMData } from "../pages/vms/types";
@@ -14,7 +14,7 @@ import { ADMIN_WIDGETS, WIDGET_IDS, dropWidget, moveWidget, setWidgetOpt, shownW
 import { ContextMenu, MenuSeparator, menuPoint } from "./ContextMenu";
 import { fetchStats } from "../lib/stats";
 import { shown, useUILevel } from "../lib/uilevel";
-import { useStartSteps } from "../components/GettingStarted";
+import { StartTasks, useStartSteps } from "../components/GettingStarted";
 import { openAccountDialog, revealElement } from "../lib/intent";
 import { itemText, summary, SummaryIcon } from "../components/StatusBanner";
 
@@ -165,18 +165,7 @@ function WidgetBody({ id, me, ov, live, large }: { id: WidgetId; me: Me; ov?: Ov
       return (
         <Frame title={WIDGET_LABELS.start} onClick={() => wm.open("overview")}>
           <div className="mb-2 text-[12.5px] text-muted">{start.done ? tr("Every step is done. You can hide this list.") : tr("{0} of {1} steps done", start.count, start.total)}</div>
-          <ul className="space-y-1.5 text-[12.5px]">
-            {start.steps.slice(0, large ? undefined : 6).map((s) => (
-              <li key={s.id}>
-                <button type="button" className={cx("flex w-full items-center gap-2 rounded text-left outline-none hover:underline focus-visible:ring-2 focus-visible:ring-accent", s.ok && "text-muted")}
-                  onClick={(e) => { e.stopPropagation(); if (s.dialog === "devices") openAccountDialog("devices"); else if (s.id === "storage" || !s.to || !wm.openPath(s.to)) wm.open("overview"); else if (s.hash) revealElement(s.hash); }}>
-                  {s.ok ? <CheckCircle2 size={15} className="shrink-0 text-ok" /> : <Circle size={15} className="shrink-0 text-muted" />}
-                  <span className="truncate">{s.title}</span>
-                  {s.ok && <span className="sr-only">{tr("(done)")}</span>}
-                </button>
-              </li>
-            ))}
-          </ul>
+          <StartTasks steps={start.steps.slice(0, large ? undefined : 6)} onGo={(s) => { if (s.dialog === "devices") openAccountDialog("devices"); else if (s.id === "storage" || !s.to || !wm.openPath(s.to)) wm.open("overview"); else if (s.hash) revealElement(s.hash); }} />
         </Frame>
       );
     case "device": {

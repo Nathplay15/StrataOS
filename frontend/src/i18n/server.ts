@@ -2095,6 +2095,8 @@ export const serverTexts: [string, string][] = [
   ["widget inconnu {0}", "unknown widget {0}"],
   ["le widget {0} figure deux fois", "widget {0} listed twice"],
   ["fond d'écran inconnu {0}", "unknown wallpaper {0}"],
+  ["fond de la page de connexion modifié", "sign-in page background changed"],
+  ["fond de la page de connexion supprimé", "sign-in page background removed"],
   ["couleur d'accent invalide {0}", "invalid accent colour {0}"],
   ["groupes d'icônes invalides", "invalid icon groups"],
   ["{0} est déjà un pont", "{0} is already a bridge"],

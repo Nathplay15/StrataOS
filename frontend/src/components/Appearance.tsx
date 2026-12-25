@@ -20,7 +20,7 @@ const MAX_UPLOAD = 5 << 20;
  * to 3840 × 2160 at most and turned into a JPEG under 5 MB. The NAS checks
  * and re-encodes it again.
  */
-async function prepareImage(file: File): Promise<Blob> {
+export async function prepareImage(file: File): Promise<Blob> {
   let bmp: ImageBitmap;
   try {
     bmp = await createImageBitmap(file);

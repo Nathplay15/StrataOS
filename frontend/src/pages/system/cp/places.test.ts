@@ -13,7 +13,7 @@ describe("Control Panel places", () => {
     const cards = ["settings-advanced-features", "settings-time", "settings-console", "settings-configbackup", "settings-stt", "settings-hdmi", "settings-tv-cec",
       "settings-tv-accessories", "settings-tv-saver", "settings-tv-apps", "settings-tv-profiles", "settings-email", "settings-notifications", "settings-security",
       "settings-2fa", "settings-smb", "settings-performance", "settings-https", "settings-sso", "settings-monitoring", "settings-assistant", "settings-subtitles",
-      "settings-office", "settings-components", "settings-tv-flathub"];
+      "settings-office", "settings-components", "settings-tv-flathub", "settings-login-page"];
     for (const c of cards) {
       const p = CARD_PLACE[c];
       expect(p, c).toBeDefined();

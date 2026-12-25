@@ -121,6 +121,7 @@
 99x-0210-rescue.sh             209  # a system backup, a restic copy, a stick written and read back
 99x-0220-installer-i18n.sh       2  # GET /api/setup without the install language once set up
 99x-0230-b1-shell.sh             2  # desktop prefs: groups, widget options, top bar
+99x-0230-b11-login.sh            2  # sign-in page background: set, read anonymously, removed again
 99x-0191-albums.sh               20  with:015-photos.sh  # photos of 015 (holidays/img*.jpg, tank/media secret.png) and its user
 99x-0191-energy.sh               60
 99x-0191-tv.sh                   90

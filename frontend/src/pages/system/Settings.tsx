@@ -17,6 +17,7 @@ import { TvAccessoriesCard, TvAppsCard, TvCecCard, TvProfilesCard, TvScreensaver
 import { TvFlathubCard } from "../../components/TvFlathub";
 import { AdminTwoFactorPolicy } from "../../components/AdminTwoFactorPolicy";
 import { SignInProviders } from "../../components/SignInProviders";
+import { LoginBackgroundCard } from "../../components/LoginBackground";
 import { AssistantProvidersCard } from "../../components/AssistantProviders";
 import { recentReveal, revealElement } from "../../lib/intent";
 import { AppLink } from "../../components/AppLink";
@@ -441,7 +442,7 @@ type SettingsTab = "general" | "notifications" | "security" | "advanced";
 
 /** The tab of each card (search results, links with #id). */
 const TAB_OF: Record<string, SettingsTab> = {
-  "settings-advanced-features": "general", "settings-time": "general", "settings-console": "general", "settings-configbackup": "general", "settings-stt": "general",
+  "settings-advanced-features": "general", "settings-login-page": "general", "settings-time": "general", "settings-console": "general", "settings-configbackup": "general", "settings-stt": "general",
   "settings-hdmi": "general", "settings-tv-cec": "general", "settings-tv-accessories": "general", "settings-tv-saver": "general", "settings-tv-apps": "general", "settings-tv-profiles": "general",
   "settings-email": "notifications", "settings-notifications": "notifications",
   "settings-security": "security", "settings-2fa": "security",
@@ -479,6 +480,7 @@ export default function SettingsPage({ me }: { me?: Me }) {
       <div className="@container"><div className="grid gap-5 @4xl:grid-cols-2">
         {tab === "general" && <>
           {me && <AdvancedFeaturesCard me={me} />}
+          {me?.role === "admin" && <LoginBackgroundCard />}
           <TimeCard />
           <ApplianceConsoleCard />
           <HDMIOutputCard />

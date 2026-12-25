@@ -10,6 +10,7 @@ import { AdvancedFeaturesCard } from "../../../components/AdvancedFeatures";
 import { AdminTwoFactorPolicy } from "../../../components/AdminTwoFactorPolicy";
 import { SignInProviders } from "../../../components/SignInProviders";
 import { OfficeSettingsCard } from "../../../components/OfficeSettings";
+import { LoginBackgroundCard } from "../../../components/LoginBackground";
 import { ApplianceConsoleCard, HDMIOutputCard, TvRemotePad } from "../../../components/ApplianceConsole";
 import { TvAccessoriesCard, TvAppsCard, TvCecCard, TvProfilesCard, TvScreensaverCard } from "../../../components/TvSettings";
 import { TvFlathubCard } from "../../../components/TvFlathub";
@@ -86,7 +87,7 @@ export function TimeModule({ me }: { me: Me }) {
 
 const SECURITY_TABS: CpTab[] = [
   { id: "overview", label: tr("Overview"), component: tabPage(SecurityAdvisorPage) },
-  { id: "general", label: tr("General"), component: () => <SettingsFormCards>{(f) => <SessionSecurityCard s={f.s} set={f.set} />}</SettingsFormCards> },
+  { id: "general", label: tr("General"), component: () => <><div className="mb-5"><LoginBackgroundCard /></div><SettingsFormCards>{(f) => <SessionSecurityCard s={f.s} set={f.set} />}</SettingsFormCards></> },
   { id: "accounts", label: tr("Account security"), component: grid(AdminTwoFactorPolicy) },
   { id: "firewall", label: tr("Firewall"), component: tabPage(FirewallPage) },
   { id: "blocking", label: tr("Address blocking"), component: tabPage(GuardPage), level: "advanced", feature: "guard" },

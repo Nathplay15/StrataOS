@@ -509,6 +509,7 @@ func (s *Server) routes() {
 	s.vnetRoutes()
 	s.vnetShareRoutes()
 	s.wallpaperRoutes()
+	s.loginBackgroundRoutes()
 	s.shareRoutes()
 	s.dockerRoutes()
 	s.customAppRoutes()

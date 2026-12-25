@@ -26,6 +26,7 @@ export const CARD_PLACE: Record<string, Place> = {
   "settings-email": { module: "notifications" },
   "settings-notifications": { module: "notifications" },
   "settings-security": { module: "security", tab: "general" },
+  "settings-login-page": { module: "security", tab: "general" },
   "settings-2fa": { module: "security", tab: "accounts" },
   "settings-https": { module: "security", tab: "certificates" },
   "settings-smb": { module: "fileservices", tab: "smb" },
