@@ -82,7 +82,7 @@ export function FamilySwitch() {
   const save = useAction((on: boolean) => api.put("/api/photos/albums/settings", { family: on }), { success: tr("Saved") });
   if (!family.data) return null;
   return (
-    <div className="mt-6 flex flex-wrap items-center gap-3 text-[12.5px] text-muted">
+    <div className="flex flex-wrap items-center gap-3 text-[12.5px]">
       <Switch checked={family.data.family} onChange={(v) => save.mutate(v)} label={tr("Family albums")} hint={family.data.family ? tr("On: people can share albums with each other, comment and like.") : tr("Off: each person only sees their own albums.")} />
     </div>
   );

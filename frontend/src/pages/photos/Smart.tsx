@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState, type PointerEvent, type WheelEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Check, EyeOff, Eye, Merge, Minus, Plus, Sparkles, Split, UserRound, X } from "lucide-react";
+import { Check, EyeOff, Eye, History, Merge, Minus, Plus, Sparkles, Split, UserRound, X } from "lucide-react";
 import { api, q } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
 import { bytes, cx } from "../../lib/format";
@@ -8,7 +8,7 @@ import { locale, tr, trn } from "../../lib/i18n";
 import { LAND } from "../../lib/worldMap";
 import { tagLabel } from "../../lib/photoTags";
 import { LimitsFields, PAUSE_REASONS, type Limits } from "../../components/BackgroundLimits";
-import { Button, Empty, ErrorBox, Field, Input, Modal, Notice, Progress, Spinner, Switch, useUI } from "../../components/ui";
+import { Button, Card, Empty, ErrorBox, Field, Input, Modal, Notice, Progress, Spinner, Switch, useUI } from "../../components/ui";
 
 // The smart features of Photos: people, places (offline world map),
 // things, memories and the settings of the analysis. Everything is computed
@@ -57,50 +57,52 @@ export function SmartProgress({ s }: { s: SmartStatus }) {
   );
 }
 
-export function SmartSettings({ onClose }: { onClose: () => void }) {
+/** The smart features settings (Photos › Settings › Smart features,
+ *  administrators). Simple mode keeps the limits and figures out. */
+export function SmartSettingsForm({ simple }: { simple?: boolean }) {
   const { data: s } = useQuery({ queryKey: ["photos-smart"], queryFn: () => api.get<SmartStatus>("/api/photos/smart"), refetchInterval: 4000 });
   const [form, setForm] = useState<SmartStatus["settings"] | null>(null);
   const cur = form ?? s?.settings ?? {};
   const set = (p: Partial<NonNullable<SmartStatus["settings"]>>) => setForm({ ...cur, ...p });
   const install = useAction(() => api.post("/api/system/components/photoml/install"));
-  const save = useAction(() => api.put("/api/photos/smart", cur), { success: tr("Saved"), onDone: onClose });
+  const save = useAction(() => api.put("/api/photos/smart", cur), { success: tr("Saved"), onDone: () => setForm(null) });
   const { confirm } = useUI();
   const reset = useAction(() => api.post("/api/photos/smart/reset"), { success: tr("Every photo will be analysed again") });
+  if (!s) return <Spinner />;
   return (
-    <Modal open wide onClose={onClose} title={tr("Smart features")} footer={<><Button onClick={onClose}>{tr("Cancel")}</Button><Button variant="primary" disabled={!s?.installed} loading={save.isPending} onClick={() => save.mutate()}>{tr("Save")}</Button></>}>
-      {!s ? <Spinner /> : (
-        <div className="space-y-4">
-          <p className="text-muted text-[13px]">{tr("Recognises faces to group them into people, things and scenes (dog, beach, car…) and lets you search photos by description. Everything is computed on the NAS: no photo leaves it. Each user only sees the people and things of the photos they can open, and names people for themselves.")}</p>
-          {!s.installed ? (
-            <Notice>
-              <div className="flex flex-wrap items-center gap-3">
-                <span className="flex-1">{tr("Needs the analysis runtime and its models (about 190 MB to download, 1 GB of free memory recommended).")}</span>
-                <Button size="sm" variant="primary" loading={install.isPending} onClick={() => install.mutate()}>{tr("Install")}</Button>
-              </div>
-            </Notice>
-          ) : <>
-            <Switch checked={!!cur.enabled} onChange={(v) => set({ enabled: v })} label={tr("Analyse the photos")} />
-            <Switch checked={!cur.noFaces} disabled={!cur.enabled} onChange={(v) => set({ noFaces: !v })} label={tr("People (face recognition)")} />
-            <Switch checked={!cur.noObjects} disabled={!cur.enabled} onChange={(v) => set({ noObjects: !v })} label={tr("Things and search by description")} hint={tr("Descriptions work best in English (\"dog on a beach\"); the names of things are translated.")} />
-            <LimitsFields value={cur.limits ?? {}} onChange={(l) => set({ limits: l })} />
-            <div className="rounded-lg border border-line p-3 text-[13px]">
-              <div className="flex flex-wrap gap-x-6 gap-y-1">
-                <span>{tr("{0} photos analysed", s.counts?.photos ?? 0)}</span>
-                <span>{tr("{0} faces", s.counts?.faces ?? 0)}</span>
-                {!!s.counts?.failed && <span className="text-warn">{tr("{0} could not be read", s.counts.failed)}</span>}
-                <span className="text-muted">{tr("Models: {0}", bytes(s.modelBytes ?? 0))}</span>
-                <span className="text-muted">{tr("Database: {0}", bytes(s.dbBytes ?? 0))}</span>
-                {s.provider && <span className="text-muted">{tr("Runs on: {0}", s.provider.replace("ExecutionProvider", ""))}</span>}
-              </div>
-              {s.running && <div className="mt-2"><div className="mb-1 truncate text-muted text-[12px]">{s.paused ? PAUSE_REASONS[s.paused] ?? s.paused : s.current}</div><Progress value={s.total ? (100 * s.done) / s.total : 0} /></div>}
-              {s.error && <div className="mt-2 text-danger text-[12.5px]">{s.error}</div>}
-              <div className="mt-3"><Button size="sm" loading={reset.isPending} onClick={async () => { if (await confirm({ title: tr("Analyse everything again?"), text: tr("Faces, people and their names, and things are computed again from the start."), danger: true })) reset.mutate(); }}>{tr("Start over")}</Button></div>
-            </div>
-          </>}
-          <ErrorBox error={install.error ?? save.error ?? reset.error} />
+    <div className="space-y-4" data-photos-smart>
+      <p className="text-muted text-[13px]">{tr("Recognises faces to group them into people, things and scenes (dog, beach, car…) and lets you search photos by description. Everything is computed on the NAS: no photo leaves it. Each user only sees the people and things of the photos they can open, and names people for themselves.")}</p>
+      {!s.installed ? (
+        <Notice>
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="flex-1">{tr("Needs the analysis runtime and its models (about 190 MB to download, 1 GB of free memory recommended).")}</span>
+            <Button size="sm" variant="primary" loading={install.isPending} onClick={() => install.mutate()}>{tr("Install")}</Button>
+          </div>
+        </Notice>
+      ) : <>
+        <Switch checked={!!cur.enabled} onChange={(v) => set({ enabled: v })} label={tr("Analyse the photos")} />
+        <Switch checked={!cur.noFaces} disabled={!cur.enabled} onChange={(v) => set({ noFaces: !v })} label={tr("People (face recognition)")} />
+        <Switch checked={!cur.noObjects} disabled={!cur.enabled} onChange={(v) => set({ noObjects: !v })} label={tr("Things and search by description")} hint={tr("Descriptions work best in English (\"dog on a beach\"); the names of things are translated.")} />
+        {!simple && <LimitsFields value={cur.limits ?? {}} onChange={(l) => set({ limits: l })} />}
+        <div className="rounded-lg border border-line p-3 text-[13px]">
+          <div className="flex flex-wrap gap-x-6 gap-y-1">
+            <span>{tr("{0} photos analysed", s.counts?.photos ?? 0)}</span>
+            <span>{tr("{0} faces", s.counts?.faces ?? 0)}</span>
+            {!!s.counts?.failed && <span className="text-warn">{tr("{0} could not be read", s.counts.failed)}</span>}
+            {!simple && <>
+              <span className="text-muted">{tr("Models: {0}", bytes(s.modelBytes ?? 0))}</span>
+              <span className="text-muted">{tr("Database: {0}", bytes(s.dbBytes ?? 0))}</span>
+              {s.provider && <span className="text-muted">{tr("Runs on: {0}", s.provider.replace("ExecutionProvider", ""))}</span>}
+            </>}
+          </div>
+          {s.running && <div className="mt-2"><div className="mb-1 truncate text-muted text-[12px]">{s.paused ? PAUSE_REASONS[s.paused] ?? s.paused : s.current}</div><Progress value={s.total ? (100 * s.done) / s.total : 0} /></div>}
+          {s.error && <div className="mt-2 text-danger text-[12.5px]">{s.error}</div>}
+          <div className="mt-3"><Button size="sm" loading={reset.isPending} onClick={async () => { if (await confirm({ title: tr("Analyse everything again?"), text: tr("Faces, people and their names, and things are computed again from the start."), danger: true })) reset.mutate(); }}>{tr("Start over")}</Button></div>
         </div>
-      )}
-    </Modal>
+      </>}
+      <ErrorBox error={install.error ?? save.error ?? reset.error} />
+      {s.installed && <div className="flex justify-end"><Button variant="primary" disabled={!form} loading={save.isPending} onClick={() => save.mutate()}>{tr("Save")}</Button></div>}
+    </div>
   );
 }
 
@@ -358,4 +360,15 @@ export function Recaps({ onOpen }: { onOpen: (r: Recap) => void }) {
       </div>
     </div>
   );
+}
+
+/** "Memories": the photos of this day in past years and the monthly recaps. */
+export function MemoriesView({ onMemory, onRecap }: { onMemory: (m: Memory) => void; onRecap: (r: Recap) => void }) {
+  const mem = useQuery({ queryKey: ["photo-memories", new Date().toDateString()], queryFn: () => api.get<Memory[]>("/api/photos/memories"), staleTime: 3600000 });
+  const rec = useQuery({ queryKey: ["photo-recaps"], queryFn: () => api.get<Recap[]>("/api/photos/recaps"), staleTime: 3600000 });
+  if (mem.isLoading || rec.isLoading) return <Spinner />;
+  if (!mem.data?.length && !rec.data?.length) {
+    return <Card><Empty icon={<History />} title={tr("No memories yet")} text={tr("Memories are made from the dates of your photos: the photos of this day in past years, and a recap of each past month.")} /></Card>;
+  }
+  return <><ErrorBox error={mem.error ?? rec.error} /><Memories onOpen={onMemory} /><Recaps onOpen={onRecap} /></>;
 }
