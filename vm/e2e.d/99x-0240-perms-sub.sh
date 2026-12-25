@@ -39,7 +39,9 @@ check "alice still writes at the top of the folder (API)" "$(u POST /api/files/m
 FS_SAVED=$(c GET /api/fileservices | py 'print(json.dumps(d["config"]))')
 c PUT /api/fileservices -d "$(echo "$FS_SAVED" | py 'd["webdav"]=True; print(json.dumps(d))')" >/dev/null
 echo dav > "$TMP/ps-dav.txt"
-check "alice cannot write inside any more (WebDAV)" "$(curl -s -o /dev/null -w '%{http_code}' -T "$TMP/ps-dav.txt" -u "$USER_NAME:$USER_PASS" "$B/dav/$PS/docs/sub/dav.txt")" "403"
+# (the WebDAV library answers a refused PUT with 404)
+check "alice cannot write inside any more (WebDAV)" "$(curl -s -o /dev/null -w '%{http_code}' -T "$TMP/ps-dav.txt" -u "$USER_NAME:$USER_PASS" "$B/dav/$PS/docs/sub/dav.txt" | sed 's/^40[34]$/refused/')" "refused"
+check "nothing written inside (WebDAV)" "$(vm "sudo ls $PP/docs/sub/dav.txt 2>&1")" "No such file"
 check "alice still reads inside (WebDAV)" "$(curl -s -u "$USER_NAME:$USER_PASS" "$B/dav/$PS/docs/sub/deep/g.txt")" "x"
 check "alice still writes at the top (WebDAV)" "$(curl -s -o /dev/null -w '%{http_code}' -T "$TMP/ps-dav.txt" -u "$USER_NAME:$USER_PASS" "$B/dav/$PS/dav-top.txt")" "201"
 c PUT /api/fileservices -d "$FS_SAVED" >/dev/null
