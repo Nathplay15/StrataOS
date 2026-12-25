@@ -103,7 +103,7 @@ export function TestPlans({ simple }: { simple: boolean }) {
           </div>
         )}
       </Card>
-      <Notice><Moon size={15} className="mt-0.5 shrink-0" /><span>{tr("A quick test leaves a sleeping disk asleep when it was tested less than {0} days ago. Extended tests always run, at night is best.", data.skipDays)}</span></Notice>
+      <Notice><span>{tr("A quick test leaves a sleeping disk asleep when it was tested less than {0} days ago. Extended tests always run, at night is best.", data.skipDays)}</span></Notice>
 
       <Card title={tr("Results by disk")} pad={false}>
         {!keys.length ? <div className="px-5 py-4 text-[13px] text-muted">{tr("No test has run yet.")}</div> : (
@@ -193,11 +193,11 @@ function PlanModal({ initial, disks, simple, onClose, onSaved }: { initial: Sche
             {chosen !== null && (
               <div className="ml-6 space-y-1" data-plan-disks>
                 {choosable.map((d) => (
-                  <Checkbox key={d.id} checked={chosen.includes(d.id) || chosen.includes(d.device)} onChange={(on) => setChosen(on ? [...chosen.filter((x) => x !== d.device), d.id] : chosen.filter((x) => x !== d.id && x !== d.device))}
-                    label={<span>{d.model}{d.external && <> <Badge>USB</Badge></>}{!simple && <span className="ml-1.5 mono text-[11.5px] text-muted">{d.device}{d.serial ? ` · ${d.serial}` : ""}</span>}</span>} />
+                  <div key={d.id}><Checkbox checked={chosen.includes(d.id) || chosen.includes(d.device)} onChange={(on) => setChosen(on ? [...chosen.filter((x) => x !== d.device), d.id] : chosen.filter((x) => x !== d.id && x !== d.device))}
+                    label={<span>{d.model}{d.external && <> <Badge>USB</Badge></>}{!simple && <span className="ml-1.5 mono text-[11.5px] text-muted">{d.device}{d.serial ? ` · ${d.serial}` : ""}</span>}</span>} /></div>
                 ))}
                 {chosen.filter((c) => !disks.some((d) => d.id === c || d.device === c)).map((c) => (
-                  <Checkbox key={c} checked onChange={() => setChosen(chosen.filter((x) => x !== c))} label={<span className="text-muted">{tr("{0} (not connected)", c.replace(/^.*\//, ""))}</span>} />
+                  <div key={c}><Checkbox checked onChange={() => setChosen(chosen.filter((x) => x !== c))} label={<span className="text-muted">{tr("{0} (not connected)", c.replace(/^.*\//, ""))}</span>} /></div>
                 ))}
               </div>
             )}

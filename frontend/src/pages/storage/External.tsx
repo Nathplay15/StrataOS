@@ -51,11 +51,11 @@ export default function External() {
               <Card key={d.path} pad={false} data-external={d.serial || d.name}>
                 <div className="flex flex-wrap items-start gap-3 px-5 pt-4">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-ctl)] bg-accent-soft text-accent"><Usb size={19} /></div>
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-[11rem] flex-1">
                     <div className="flex flex-wrap items-center gap-2 text-[15px] font-semibold">{[d.vendor, d.model].filter(Boolean).join(" ") || d.name}{v && <Badge tone="accent">{tr("Backup disk")}</Badge>}</div>
                     <div className="mt-1 text-[12px] text-muted">{[bytes(d.size), d.serial && `${tr("S/N")} ${d.serial}`, !simple && d.path].filter(Boolean).join(" · ")}</div>
                   </div>
-                  <div className="flex items-center gap-1.5">
+                  <div className="ml-auto flex items-center gap-1.5">
                     {filesDir && <Button size="sm" variant="ghost" icon={<FolderOpen size={14} />} onClick={() => openFiles(filesDir)} data-external-files>{tr("Open in Files")}</Button>}
                     <Button size="sm" icon={<Usb size={14} />} onClick={() => setEject({ device: d.path, label })} data-eject>{tr("Eject")}</Button>
                   </div>
