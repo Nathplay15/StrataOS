@@ -22,7 +22,7 @@ export type AppPlaces = ReturnType<typeof useAppPlaces>;
 
 /** Media, downloads, a library: folders people fill themselves, best taken
  *  from the shared folders. Config, data, cache: the app's own folders. */
-const isMedia = (v: { key: string; default: string }) => !/(^|_)(CONFIG|DATA|CACHE|DB|DATABASE|STATE)(_|$)/.test(v.key) && !v.default.includes("/apps/") && v.default !== "/srv/strata";
+export const isMedia = (v: { key: string; default: string }) => !/(^|_)(CONFIG|DATA|CACHE|DB|DATABASE|STATE)(_|$)/.test(v.key) && !v.default.includes("/apps/") && v.default !== "/srv/strata";
 
 /** The folder of a path setting of an app: picker, quick choices
  *  (shared folders for media, volumes for the app's own data), and a

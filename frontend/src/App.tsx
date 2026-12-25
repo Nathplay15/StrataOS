@@ -43,6 +43,10 @@ const Containers = lazy(() => import("./pages/docker/Containers"));
 const Stacks = lazy(() => import("./pages/docker/Stacks"));
 const StackPage = lazy(() => import("./pages/docker/StackPage"));
 const Images = lazy(() => import("./pages/docker/Images"));
+const DockerOverview = lazy(() => import("./pages/docker/Overview"));
+const DockerNetworks = lazy(() => import("./pages/docker/Networks"));
+const DockerLog = lazy(() => import("./pages/docker/DockerLog"));
+const DockerSettings = lazy(() => import("./pages/docker/Management"));
 const Monitor = lazy(() => import("./pages/system/Monitor"));
 const Services = lazy(() => import("./pages/system/Services"));
 const NetworkPage = lazy(() => import("./pages/system/Network"));
@@ -269,6 +273,10 @@ function Root() {
             <Route path="docker/stacks" element={A(<Stacks />)} />
             <Route path="docker/stacks/:name" element={A(<StackPage />)} />
             <Route path="docker/images" element={A(<Images />)} />
+            <Route path="docker/overview" element={A(<DockerOverview />)} />
+            <Route path="docker/networks" element={A(<DockerNetworks />)} />
+            <Route path="docker/log" element={A(<DockerLog />)} />
+            <Route path="docker/settings" element={A(<DockerSettings />)} />
             <Route path="system/monitor" element={A(<Monitor />)} />
             <Route path="system/services" element={A(<Services />)} />
             <Route path="system/network" element={A(<NetworkPage />)} />

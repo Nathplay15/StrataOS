@@ -1,14 +1,13 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Download, Eraser, HardDrive, KeyRound, Layers, Network, Plus, Trash2 } from "lucide-react";
+import { Download, Eraser, HardDrive, KeyRound, Layers, Plus, Trash2 } from "lucide-react";
 import { api } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
 import type { DockerImage } from "../../lib/types";
 import { bytes, dateTime } from "../../lib/format";
 import { Badge, Button, Card, Checkbox, Empty, ErrorBox, Field, Input, Modal, PageHeader, Select, Spinner, Tabs, useUI } from "../../components/ui";
 import { DockerGuard } from "./Containers";
-import { tr } from "../../lib/i18n";
-import { simpleMode, useUILevel } from "../../lib/uilevel";
+import { tr, trn } from "../../lib/i18n";
 import type { Registry } from "./stackTypes";
 
 type DVolume = { Name: string; Driver: string; Mountpoint: string; CreatedAt: string; Labels: Record<string, string> | null };
@@ -33,7 +32,7 @@ function ImagesTab() {
                   <td className="mono text-muted">{i.Id.replace("sha256:", "").slice(0, 12)}</td>
                   <td>{bytes(i.Size)}</td>
                   <td className="text-muted text-[12.5px]">{dateTime(i.Created * 1000)}</td>
-                  <td>{i.Containers > 0 ? <Badge tone="ok">{i.Containers} conteneur(s)</Badge> : i.Containers === 0 ? <Badge>{tr("Unused")}</Badge> : null}</td>
+                  <td>{i.Containers > 0 ? <Badge tone="ok">{trn(i.Containers, "{0} container", "{0} containers")}</Badge> : i.Containers === 0 ? <Badge>{tr("Unused")}</Badge> : null}</td>
                   <td className="text-right">
                     <Button size="sm" variant="ghost" className="text-danger" icon={<Trash2 size={14} />} onClick={async () => { if (await confirm({ title: tr("Delete the image?"), text: i.RepoTags?.join(", ") || i.Id, danger: true })) del.mutate(i.Id); }} />
                   </td>
@@ -89,7 +88,7 @@ function VolumesTab() {
   );
 }
 
-function NetworksTab() {
+export function NetworksTab() {
   const { confirm } = useUI();
   const [form, setForm] = useState<{ name: string; driver: string; subnet: string; gateway: string } | null>(null);
   const { data, isLoading } = useQuery({ queryKey: ["docker-networks"], queryFn: () => api.get<DNetwork[]>("/api/docker/networks") });
@@ -132,7 +131,7 @@ function NetworksTab() {
   );
 }
 
-function PruneModal({ onClose }: { onClose: () => void }) {
+export function PruneModal({ onClose }: { onClose: () => void }) {
   const [o, setO] = useState({ containers: true, images: true, volumes: false, networks: true, buildCache: true });
   const prune = useAction(() => api.post<Record<string, { SpaceReclaimed?: number }>>("/api/docker/prune", o), {
     success: (r) => tr("Space freed: {0}", bytes(Object.values(r ?? {}).reduce((s, x) => s + (x?.SpaceReclaimed ?? 0), 0))),
@@ -154,7 +153,7 @@ function PruneModal({ onClose }: { onClose: () => void }) {
   );
 }
 
-function RegistriesTab() {
+export function RegistriesTab() {
   const { confirm } = useUI();
   const { data, isLoading } = useQuery({ queryKey: ["docker-registries"], queryFn: () => api.get<Registry[]>("/api/docker/registries") });
   const [edit, setEdit] = useState<{ id?: string; server: string; username: string; password: string } | null>(null);
@@ -204,19 +203,19 @@ function RegistriesTab() {
   );
 }
 
+/** Images and Docker volumes (networks and registries have their own sections). */
 export default function Images() {
-  const [tab, setTab] = useState<"images" | "volumes" | "networks" | "registries">("images");
-  const advanced = !simpleMode(useUILevel());
+  const [tab, setTab] = useState<"images" | "volumes">("images");
   const [prune, setPrune] = useState(false);
   const info = useQuery({ queryKey: ["docker-info"], queryFn: () => api.get<{ available: boolean; info?: { ServerVersion: string; DockerRootDir: string; Driver: string }; df?: { LayersSize: number } }>("/api/docker/info") });
   const i = info.data?.info;
   return (
     <div>
-      <PageHeader title={tr("Images, volumes and networks")} subtitle={i ? tr("Docker {0} · storage {1} · {2} · {3} of images", i.ServerVersion, i.Driver, i.DockerRootDir, bytes(info.data?.df?.LayersSize ?? 0)) : tr("Docker Engine")} icon={<Network size={20} />} actions={<Button icon={<Eraser size={15} />} onClick={() => setPrune(true)}>{tr("Clean up")}</Button>} />
+      <PageHeader title={tr("Images")} subtitle={i ? tr("Docker {0} · storage {1} · {2} · {3} of images", i.ServerVersion, i.Driver, i.DockerRootDir, bytes(info.data?.df?.LayersSize ?? 0)) : tr("Docker Engine")} icon={<Layers size={20} />} actions={<Button icon={<Eraser size={15} />} onClick={() => setPrune(true)}>{tr("Clean up")}</Button>} />
       <DockerGuard>
-        <Tabs value={tab} onChange={setTab} tabs={[{ id: "images", label: tr("Images") }, { id: "volumes", label: tr("Volumes") }, { id: "networks", label: tr("Networks") }, ...(advanced ? [{ id: "registries" as const, label: tr("Registries") }] : [])]} />
+        <Tabs value={tab} onChange={setTab} tabs={[{ id: "images", label: tr("Images") }, { id: "volumes", label: tr("Volumes") }]} />
         <ErrorBox error={info.error} />
-        {tab === "images" ? <ImagesTab /> : tab === "volumes" ? <VolumesTab /> : tab === "registries" ? <RegistriesTab /> : <NetworksTab />}
+        {tab === "images" ? <ImagesTab /> : <VolumesTab />}
       </DockerGuard>
       {prune && <PruneModal onClose={() => setPrune(false)} />}
     </div>
