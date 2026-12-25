@@ -16,9 +16,10 @@ const OUT = process.env.OUT || "/out";
 const ONLY = (process.env.ONLY || "").split(",").filter(Boolean);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function login(page, { mode = "desktop", windows = [], geometry = {}, theme = "dark", style = "glass", path = "/" }) {
+// The new layout's defaults: the Standard style ("nas") in the light theme.
+async function login(page, { mode = "desktop", windows = [], geometry = {}, theme = "light", style = "nas", path = "/", signedOut = false }) {
   await page.goto(B + "/", { waitUntil: "load" });
-  await page.evaluate(async ([mode, windows, geometry, theme, style]) => {
+  await page.evaluate(async ([mode, windows, geometry, theme, style, signedOut]) => {
     localStorage.clear();
     localStorage.setItem("strata-lang", "en");
     localStorage.setItem("strata-theme", theme);
@@ -26,9 +27,10 @@ async function login(page, { mode = "desktop", windows = [], geometry = {}, them
     for (const [app, g] of Object.entries(geometry)) localStorage.setItem(`strata-win-${app}`, JSON.stringify({ ...g, sw: window.innerWidth, sh: window.innerHeight - 40 }));
     localStorage.setItem("strata-ui-mode", mode);
     sessionStorage.setItem("strata-open-windows", JSON.stringify(windows));
+    if (signedOut) { await fetch("/api/logout", { method: "POST", headers: { "X-Strata": "1" } }); return; }
     await fetch("/api/login", { method: "POST", headers: { "X-Strata": "1", "Content-Type": "application/json" }, body: JSON.stringify({ username: "admin", password: "Strata-Test-2026" }) });
     await fetch("/api/me/2fa/postpone", { method: "POST", headers: { "X-Strata": "1" } });
-  }, [mode, windows, geometry, theme, style]);
+  }, [mode, windows, geometry, theme, style, signedOut]);
   await page.goto(B + path, { waitUntil: "load" });
   await page.addStyleTag({ content: ':root{--font-sans:"Inter","Noto Sans",sans-serif !important}' });
   await sleep(5000); // charts and live data
@@ -41,7 +43,7 @@ const tab = (name) => async (p) => {
 };
 
 const shots = {
-  desktop: { windows: [{ app: "storage", section: "volumes" }], geometry: { storage: { x: 150, y: 60, w: 960, h: 600 } } },
+  desktop: { theme: "dark", windows: [{ app: "storage", section: "volumes" }], geometry: { storage: { x: 150, y: 60, w: 960, h: 600 } } },
   dashboard: { windows: [{ app: "overview", maximized: true }] },
   shares: { windows: [{ app: "control", section: "shares", maximized: true }] },
   appcenter: { windows: [{ app: "appcenter", maximized: true }] },
@@ -84,18 +86,27 @@ const shots = {
       await sleep(1500);
     },
   },
+  launchpad: { after: async (p) => {
+    await p.locator("#strata-taskbar button").first().click();
+    await sleep(1500);
+  } },
+  "control-panel": { windows: [{ app: "control", maximized: true }] },
+  "storage-overview": { windows: [{ app: "storage", maximized: true }] },
+  files: { windows: [{ app: "files", maximized: true }], after: openFolder("data", "Documents") },
+  photos: { windows: [{ app: "photos", maximized: true }], wait: 4000 },
+  "sign-in": { mode: "classic", signedOut: true },
   "desktop-light": { theme: "light", windows: [{ app: "files" }, { app: "storage", section: "disks" }], geometry: { files: { x: 90, y: 50, w: 820, h: 520 }, storage: { x: 330, y: 200, w: 900, h: 560 } } },
-  // The phone layout (glass style unless said otherwise), 390 × 844 at 2×.
-  mobile: phone({}),
+  // The phone layout (Standard style unless said otherwise), 390 × 844 at 2×.
+  mobile: phone({ theme: "dark" }),
   "mobile-home-light": phone({ theme: "light" }),
   "mobile-files-light": phone({ theme: "light", path: "/files", after: openFolder("data", "Documents") }),
-  "mobile-files-dark": phone({ path: "/files", after: openFolder("data", "Documents") }),
+  "mobile-files-dark": phone({ theme: "dark", path: "/files", after: openFolder("data", "Documents") }),
   "mobile-photos-light": phone({ theme: "light", path: "/photos", wait: 4000 }),
-  "mobile-photos-dark": phone({ path: "/photos", wait: 4000 }),
+  "mobile-photos-dark": phone({ theme: "dark", path: "/photos", wait: 4000 }),
   "mobile-status-light": phone({ theme: "light", path: "/system/monitor" }),
-  "mobile-status-dark": phone({ path: "/system/monitor" }),
+  "mobile-status-dark": phone({ theme: "dark", path: "/system/monitor" }),
   "mobile-modern": phone({ theme: "light", style: "modern" }),
-  "mobile-modern-dark": phone({ style: "modern", path: "/files", after: openFolder("data", "Documents") }),
+  "mobile-modern-dark": phone({ theme: "dark", style: "modern", path: "/files", after: openFolder("data", "Documents") }),
   "mobile-appearance": phone({ theme: "light", path: "/me", after: async (p) => {
     await p.getByRole("button", { name: "Appearance", exact: true }).first().click();
     await sleep(1500);

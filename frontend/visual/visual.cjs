@@ -1,5 +1,5 @@
-// Visual regression of the main pages: phone and desktop widths, Glass and
-// Modern, light and dark, rendered from the built interface
+// Visual regression of the main pages: phone and desktop widths, the
+// Standard (nas), Glass and Modern styles, light and dark, rendered from the built interface
 // (backend/web/dist) against a mocked API (fixtures.json), compared with the
 // pictures of baselines/ (at half size; a pixel differs when a channel moves by more than
 // 40; a page fails above 0.5 % of its pixels).
@@ -38,6 +38,8 @@ const sizes = [
   { name: "desktop", width: 1280, height: 800, mode: "classic" },
 ];
 const looks = [
+  { name: "nas-light", style: "nas", theme: "light" },
+  { name: "nas-dark", style: "nas", theme: "dark" },
   { name: "glass-light", style: "glass", theme: "light" },
   { name: "glass-dark", style: "glass", theme: "dark" },
   { name: "modern-light", style: "modern", theme: "light" },
