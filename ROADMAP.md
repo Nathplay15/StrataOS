@@ -333,15 +333,28 @@ Done in 0.21.1 (ticked; 0.21.0 was tagged but not published); the older items it
 Not verified for 0.21.0, to do before relying on it:
 
 - [ ] **Ceph with several NAS.** The three-VM test (`SITES=1 vm/ceph-test.sh`) could not run (the test network between the VMs did not work on the test machine), and no real multi-site setup was tried: only the single-NAS checks passed.
-- [ ] **Booting a rescue stick that carries the system backup.** The installer path (stick booted, passphrase asked, restore) was not run in a VM (it needs the Debian netinst image) nor on a real machine; the checks on the running NAS pass.
+- [x] **Booting a rescue stick that carries the system backup.** *(Run end to end in a VM for 0.22.0: stick booted on a blank machine, backup restored, old admin signs in; not yet on a real machine.)*
 - [ ] **Real outside services**: Microsoft 365 and Google accounts, Amazon S3, Backblaze B2 and Wasabi for cloud tiering, Dropbox and a real Google Takeout, a Mac's Finder, real mail delivery — built from their documentation and tested against local fakes. See [docs/HARDWARE-CHECKS.md](docs/HARDWARE-CHECKS.md).
 
-## 0.22 — planned
+## 0.22 — mail, the rest; installer in your language; file locking, more
 
-- [ ] **Mail, the rest**: spam learned from what is moved to Junk, out-of-office replies, the Let's Encrypt certificate for mail, the firewall ports opened from the mail page, moving the mail to another volume.
-- [ ] **Installer in the 8 languages** of the interface.
-- [ ] **File locking, more**: lock and unlock from the desktop app, labels in the global search, WebDAV locks kept across restarts.
-- [ ] **Installs that wait for apt**: a component installed while Debian's daily update runs waits for it instead of failing.
+Done in 0.22.0 (ticked).
+
+- [x] **Mail, the rest**: spam learned from what is moved to Junk, out-of-office replies, the Let's Encrypt certificate for mail, the firewall ports opened from the mail page, moving the mail to another volume. *(Checked on Debian's Dovecot 2.4.1. Not done: ManageSieve, which would let a mail app overwrite the out-of-office script.)*
+- [x] **Installer in the 8 languages** of the interface, with the keyboard of the language (AZERTY for French). *(The arm64 installer stays in English.)*
+- [x] **File locking, more**: lock and unlock from the desktop app (also from the file manager's menu), labels in the global search, WebDAV locks kept across restarts.
+- [x] **Installs that wait for apt**: a component installed while Debian's daily update runs waits for it instead of failing.
+- [x] **Second download mirror prepared** (Cloudsmith): turned on once the mirror's signing key is published; until then nothing changes.
+- [x] **Desktop app 0.18.0**.
+
+Not verified for 0.22.0, to do before relying on it:
+
+- [ ] **The installer in French on UEFI and on arm64**, and the first web setup in French from a browser set to another language (checked in a BIOS VM and by unit tests only).
+- [ ] **The rescue stick as a real USB disk**, with the passphrase typed by hand (the VM test attaches it as a CD drive and passes the passphrase on the boot line; it restores end to end).
+- [ ] **The macOS Finder menu "Lock or unlock on the NAS"** (built by CI only, not tried on a Mac).
+
+## 0.23 — planned
+
 - [ ] **A new interface layout**, closer to what people who come from other NAS systems already know (desktop, top bar, control panel grid, phone home), with StrataOS's own names, icons and look.
 
 ## Later
