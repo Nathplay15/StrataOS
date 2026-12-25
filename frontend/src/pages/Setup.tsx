@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, Bell, Check, CheckCircle2, FolderInput, FolderPlus, Globe, HardDrive, Loader2, Server, ShieldCheck, Sparkles } from "lucide-react";
 import logo from "../logo.svg";
 import { api } from "../lib/api";
+import { timeZoneChoices } from "../lib/timezones";
 import { cx } from "../lib/format";
 import type { Disk, Job, Me, RaidArray, Settings, SetupState, Volume } from "../lib/types";
 import { createPlanned, finishArray, freeDisks, plan, StorageChoice, Unfinished, unfinishedArrays, UsbDisks, usbDisks, waitJob, type Layout } from "./storage/StorageAssistant";
@@ -77,8 +78,9 @@ export function Setup({ hostname, onDone, resume, account }: { hostname: string;
   const [err, setErr] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState("");
-  const zones = useMemo(() => { try { return Intl.supportedValuesOf("timeZone"); } catch { return ["Europe/Paris"]; } }, []);
-  const [f, setF] = useState({ username: "", fullName: "", email: "", password: "", confirm: "", hostname, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Paris" });
+  const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Paris";
+  const zones = useMemo(() => { try { return timeZoneChoices(Intl.supportedValuesOf("timeZone"), browserZone); } catch { return timeZoneChoices([], browserZone); } }, [browserZone]);
+  const [f, setF] = useState({ username: "", fullName: "", email: "", password: "", confirm: "", hostname, timezone: browserZone });
   const [disks, setDisks] = useState<Disk[] | null>(null);
   const [usb, setUsb] = useState<Disk[]>([]);
   // Arrays whose volume was never made (an interrupted creation).
@@ -257,11 +259,13 @@ export function Setup({ hostname, onDone, resume, account }: { hostname: string;
             <>
               <Title icon={<Globe size={18} />} sub={tr("It only takes a few minutes: we will create your account and set up the disks and shared folders.")}>{tr("Welcome to StrataOS")}</Title>
               <div className="space-y-4">
-                <Field label={tr("Language")}>
+                {/* A group, not a <label>: inside a label the first button would be named after all of them. */}
+                <div role="group" aria-labelledby="setup-language">
+                  <span id="setup-language" className="mb-1.5 block text-[12.5px] font-medium text-muted">{tr("Language")}</span>
                   <div className="flex flex-wrap gap-2">
-                    {languages.map((l) => <Button key={l.id} type="button" size="sm" variant={l.id === lang ? "primary" : "secondary"} onClick={() => l.id !== lang && setLang(l.id)}>{l.name}</Button>)}
+                    {languages.map((l) => <Button key={l.id} type="button" size="sm" aria-pressed={l.id === lang} variant={l.id === lang ? "primary" : "secondary"} onClick={() => l.id !== lang && setLang(l.id)}>{l.name}</Button>)}
                   </div>
-                </Field>
+                </div>
                 <div className="flex items-start gap-2 rounded-xl bg-panel-2 px-4 py-3 text-[12.5px]"><FolderInput size={16} className="mt-0.5 shrink-0 text-accent" /><span><b>{tr("Coming from Synology, QNAP, UGREEN or TerraMaster?")}</b> {tr("Copy the files of your old NAS (SMB, NFS or rsync) into a shared folder here, at your pace. Nothing is deleted on the old NAS unless you ask for it.")}</span></div>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field label={tr("NAS name")} hint={tr("Visible on the network (SMB, mDNS)")}><Input value={f.hostname} onChange={set("hostname")} /></Field>
