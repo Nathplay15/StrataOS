@@ -1,5 +1,6 @@
 // Docker › Settings: update detection, private registries, the engine
-// (version, data folder, space) and the clean-up.
+// (version, data folder, space), the clean-up, and moving Docker's data
+// to another volume.
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Eraser, Settings2 } from "lucide-react";
@@ -10,6 +11,7 @@ import { tr } from "../../lib/i18n";
 import { DockerGuard } from "./Containers";
 import { PruneModal, RegistriesTab } from "./Images";
 import { UpdatesBar } from "./updates";
+import { DockerDataCard } from "./DockerDataMove";
 
 type Info = { available: boolean; dormant?: boolean; info?: { ServerVersion: string; Driver: string; DockerRootDir: string; Containers: number; Images: number }; df?: { LayersSize?: number } };
 
@@ -38,6 +40,8 @@ export default function Management() {
           </Card>
         </div>
       </DockerGuard>
+      {/* Outside the guard: Docker is stopped during a move. */}
+      <div className="mt-4"><DockerDataCard /></div>
       {prune && <PruneModal onClose={() => setPrune(false)} />}
     </div>
   );
