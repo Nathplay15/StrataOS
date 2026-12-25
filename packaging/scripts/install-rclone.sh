@@ -1,6 +1,8 @@
 #!/bin/bash
 # Installs rclone for cloud synchronisation.
 set -euo pipefail
+# apt-get waits for another package manager instead of failing.
+. "$(dirname "$0")/apt-wait"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
 # rclone can be missing from Debian testing for a while (it was in late 2026,

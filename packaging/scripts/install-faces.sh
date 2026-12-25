@@ -9,6 +9,8 @@
 # person and vehicle detection found: no picture or face ever leaves the
 # NAS. Needs the person and vehicle detection (component "detect").
 set -euo pipefail
+# apt-get waits for another package manager instead of failing.
+. "$(dirname "$0")/apt-wait"
 export DEBIAN_FRONTEND=noninteractive
 if ! dpkg -s python3-onnxruntime python3-numpy python3-pil >/dev/null 2>&1; then
   apt-get update

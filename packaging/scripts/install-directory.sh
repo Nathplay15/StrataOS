@@ -1,6 +1,8 @@
 #!/bin/bash
 # Installs Active Directory (Samba winbind + Kerberos) and LDAP (sssd) clients.
 set -euo pipefail
+# apt-get waits for another package manager instead of failing.
+. "$(dirname "$0")/apt-wait"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get install -y --no-install-recommends winbind libnss-winbind libpam-winbind krb5-user samba-common-bin ldap-utils

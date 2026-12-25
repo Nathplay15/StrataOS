@@ -6394,4 +6394,13 @@ export const serverTexts: [string, string][] = [
   ["copie de {0} vers {1}", "copying {0} to {1}"],
   ["vérification de la copie", "checking the copy"],
   ["le courrier est maintenant dans {0} ; l'ancienne copie reste dans {1} jusqu'à ce que vous la supprimiez", "the mail is now in {0}; the old copy stays in {1} until you delete it"],
+  // Backup update source (0.22)
+  ["Source de mises à jour de secours activée", "Backup update source turned on"],
+  ["Source de mises à jour de secours désactivée", "Backup update source turned off"],
+  ["cette version de StrataOS n'a pas de source de mises à jour de secours", "this version of StrataOS has no backup update source"],
+  ["Le dépôt des mises à jour de StrataOS ({0}) est illisible : la source de secours est utilisée.", "The StrataOS update repository ({0}) cannot be read: the backup source is used."],
+  ["La source de secours des mises à jour de StrataOS ({0}) est illisible : les mises à jour viennent du dépôt principal.", "The backup source of StrataOS updates ({0}) cannot be read: updates come from the main repository."],
+  ["La source de secours des mises à jour de StrataOS n'a pas pu être écrite : {0}", "The backup source of StrataOS updates could not be written: {0}"],
+  ["Source de mises à jour de secours", "Backup update source"],
+  ["La source de secours des mises à jour de StrataOS propose StrataOS {0} avec d'autres fichiers que le dépôt principal : elle est laissée de côté.", "The backup source of StrataOS updates offers StrataOS {0} with other files than the main repository: it is left out."],
 ];

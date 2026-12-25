@@ -799,6 +799,38 @@ The repository is signed with the StrataOS archive key. Its public part, `packag
 
 `make repo` builds the same repository locally in `dist/apt`.
 
+### Backup APT source (Cloudsmith, 0.22)
+
+A copy of the OS packages on Cloudsmith, used by installed systems only behind the GitHub Pages repository. Nothing changes until it is set up, once:
+
+1. On Cloudsmith: a workspace and a **public** repository; a service account (**Accounts → Services → Create Service**, its API key is shown once) with **Write** on that repository only (repository **Settings → Access Control**, or `cloudsmith repos privileges set <workspace>/<repo> --service <slug> --privilege write`).
+2. On GitHub (**Settings → Secrets and variables → Actions**): the repository secret `CLOUDSMITH_API_KEY` and the repository variable `CLOUDSMITH_REPO` (`<workspace>/<repo>`).
+3. Upload the current releases (**Run workflow** below, the newest final release and the one before it, for the rollback), then fetch the repository's public key (`https://dl.cloudsmith.io/public/<workspace>/<repo>/gpg.key`), compare its fingerprint with `https://api.cloudsmith.io/v1/repos/<workspace>/<repo>/gpg/` and the repository settings, check it verifies `dists/trixie/InRelease` (`gpgv`), and add the two build-time files below. The next release ships the backup source.
+
+**Upload** (`.github/workflows/cloudsmith.yml`): the job `sign` of `release.yml` starts it on `main` once the release is published (`gh workflow run cloudsmith.yml -f tag=<tag>`; a failure to start it is only a warning), and it can be run by hand for an earlier release (**Actions → Cloudsmith mirror → Run workflow**, tag `v1.2.3` or `v1.2.3-beta.1`). It downloads `strataos_*.deb` of the release, checks them against `SHA256SUMS` and its signature (`packaging/keys/strataos-archive.gpg`), installs the Cloudsmith CLI pinned with every dependency by hash (`.github/cloudsmith/requirements.txt`, `pip --require-hashes`; regenerate with the command at its top after changing `requirements.in`) and runs `cloudsmith push deb <CLOUDSMITH_REPO>/debian/trixie <deb> --component <main|testing> --republish` (the API key comes from the environment, never the command line; `--republish` replaces a package already uploaded, so a second run does not fail). It needs the repository secret `CLOUDSMITH_API_KEY` (API key of a Cloudsmith **service account** with *Write* on that repository only) and the repository variable `CLOUDSMITH_REPO` (`workspace/repository`); without either, it ends at once with a notice, never an error. Read-only token (`contents: read`).
+
+**Channels**: one Cloudsmith distribution, `debian/trixie`, two components, like the two suites of `make-repo.sh`: a final release goes to `main` (version without `~`), a pre-release to `testing`. A NAS on the stable channel reads `main` only; on the beta channel `main testing` (the union is what `testing` holds on Pages). `trixie` is the name of the Cloudsmith distribution, not the Debian release running: a release upgrade leaves it alone (`distSourceFiles` skips the file). Cloudsmith keeps every version (no 4-release limit); its retention rules can be set on the repository if storage runs short.
+
+**Trust**: Cloudsmith signs its indexes with **its own key** (our archive key is never uploaded). The package carries that public key only when the coordinator added both build-time files, which are absent until then:
+
+- `packaging/mirror/cloudsmith.conf`: `URL=https://dl.cloudsmith.io/public/<workspace>/<repo>/deb/debian` and `FINGERPRINT=<full fingerprint of the repository's signing key>`;
+- `packaging/mirror/cloudsmith-archive.gpg`: that public key (armored or binary).
+
+`build-deb.sh` fails unless both are there together, the URL has that form and the file holds exactly the pinned key; it then installs the key (exported again, binary) as `/usr/share/keyrings/strataos-mirror.gpg` and writes `/usr/lib/strata/apt/mirror.conf` (`URL=`, `ORIGIN=cloudsmith/<workspace>/<repo>`, the Origin field of Cloudsmith's Release files). Without them the package has no backup source and the NAS writes none.
+
+**On the NAS** (`system/aptmirror.go`, `api/aptmirror.go`): at start, before every refresh of the package lists done by StrataOS (`aptUpdate`: update checks, StrataOS updates, downgrade) and when the setting changes, the daemon writes, unless `AutoUpdates.MirrorOff`:
+
+- `/etc/apt/preferences.d/strataos-mirror.pref`: `strataos` from `release o=StrataOS` (the Pages repository) 500, then `strataos` from `origin "dl.cloudsmith.io"` 400, then everything else from `release o=cloudsmith/<workspace>/<repo>` -1;
+- `/etc/apt/sources.list.d/strataos_mirror.sources` (`Signed-By` the mirror key, suite `trixie`, components as above; `SetChannel` rewrites it).
+
+Without `mirror.conf` or the key they are removed (also by `postrm` when the key is gone). Admins see and turn it off under Updates → Update channel (advanced mode only; `PUT /api/system/updates/mirror {enabled}`, then an update check); `GET /api/system/updates/auto` returns `mirror: {available, enabled, active, url}`.
+
+How apt behaves with these files (checked with apt 3.0 in a `debian:trixie` container, two local repositories signed with throwaway keys, the mirror holding one version more and an unrelated package): apt gives a version the **first specific pin matching one of its sources**, so pinning the mirror alone at 400 is not enough (a version on both would get 400 and the mirror's newer one would win); with the primary's pin first, versions listed by Pages are 500 and a version only on Cloudsmith 400. Results: both up, the candidate is the newest version of Pages and the staged rollout and update check read the same versions (`strataOffers` stops at the candidate, `latestStable` reads suite `stable` only); a package both list with the same file is one version with two sources, and when Pages fails to serve the file apt downloads it from Cloudsmith (`Ign` then `Get` from the mirror); Pages down or answering 404, apt keeps its last lists, so nothing newer than what Pages last listed is installed (when the lists are gone, the mirror's newer version becomes the candidate); the unrelated package stays at -1. `apt-get update` fails (exit 100) when one source answers 404 (Pages or Cloudsmith); `aptUpdate` goes on when the only failing sources are one of the two StrataOS sources (`AptUpdateDegraded`, with a warning in the task and the log). A wrong mirror key is only a warning for apt.
+
+**Different files under the same version**: apt then lists two versions with the same number, and `apt-get install strataos=<version>` (staged rollout, downgrade) takes the first one listed, that of the first sources file read: the mirror's file sorts after `strataos.sources` (`_` after `.`) so the Pages copy comes first, and after every refresh `mirrorConflict` looks for a version number listed twice in `apt-cache policy strataos`; it then removes the mirror's files, refreshes again, and warns (log and notification). The backup is written again at the next refresh and checked again.
+
+Not verified for real before the repository exists: the CLI upload itself, Cloudsmith's Origin field for our repository (seen as `cloudsmith/<workspace>/<repo>` on public repositories), that Cloudsmith serves the uploaded `.deb` unchanged (same SHA-256, one version per number) and keeps the `Strata-Released`/`Strata-Security` fields in its `Packages` (without them the staged rollout uses the primary's, or when the NAS first saw the version).
+
 ## Website and documentation
 
 `https://nathplay15.github.io/StrataOS/` is a static site built from the repository, so the Markdown stays the one source of truth:

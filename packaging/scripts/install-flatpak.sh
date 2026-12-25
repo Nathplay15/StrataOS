@@ -8,6 +8,8 @@
 # shipped in the package and its fingerprint checked: every app and
 # update is verified against that key by Flatpak.
 set -euo pipefail
+# apt-get waits for another package manager instead of failing.
+. "$(dirname "$0")/apt-wait"
 export DEBIAN_FRONTEND=noninteractive
 arch=$(dpkg --print-architecture)
 case "$arch" in

@@ -185,6 +185,7 @@ type AutoData = {
   channel: "stable" | "beta"; repository: boolean; installed: string; beta: boolean;
   nextWindow?: string; last?: AutoRun; latestStable?: string; downgrade?: string;
   early: boolean; waitDays: number; rollout?: Rollout;
+  mirror?: { available: boolean; enabled?: boolean; active?: boolean; url?: string };
 };
 
 /** When new StrataOS versions go in (staged rollout, api/staged.go). */
@@ -214,6 +215,7 @@ function ChannelCard() {
   // after it: the card shows the new channel without waiting for that task.
   const setChannel = useAction((channel: string) => api.put("/api/system/updates/channel", { channel }), { success: tr("Update channel changed"), onDone: () => qc.invalidateQueries({ queryKey: ["updates-auto"] }) });
   const downgrade = useAction((version: string) => api.post("/api/system/updates/downgrade", { version }));
+  const setMirror = useAction((enabled: boolean) => api.put("/api/system/updates/mirror", { enabled }), { success: tr("Backup update source saved"), onDone: () => qc.invalidateQueries({ queryKey: ["updates-auto"] }) });
   if (!data || (simpleMode(ui) && data.channel === "stable" && !data.beta)) return null;
   const choose = async (ch: "stable" | "beta") => {
     if (ch === data.channel) return;
@@ -245,6 +247,13 @@ function ChannelCard() {
                 </div>
               )}
             </Notice>
+          )}
+          {!simpleMode(ui) && data.mirror?.available && (
+            <div className="border-line border-t pt-3">
+              <Switch checked={!!data.mirror.enabled} disabled={setMirror.isPending} onChange={(v) => setMirror.mutate(v)} label={tr("Backup update source")}
+                hint={tr("A copy of the StrataOS updates on another server (Cloudsmith), used only when the main one cannot be reached. Same versions; it never installs anything else.")} />
+              {data.mirror.enabled && data.mirror.url && <div className="text-muted mt-1 break-all text-[12px]">{data.mirror.url}</div>}
+            </div>
           )}
         </div>
       )}

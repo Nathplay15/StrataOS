@@ -4,6 +4,8 @@
 # host, must be a valid OpenPGP key and, when CLOUDFLARE_FPR is set, match it;
 # apt then checks every package against it.
 set -euo pipefail
+# apt-get waits for another package manager instead of failing.
+. "$(dirname "$0")/apt-wait"
 export DEBIAN_FRONTEND=noninteractive
 CLOUDFLARE_FPR=${CLOUDFLARE_FPR:-}
 KEYRING=/usr/share/keyrings/cloudflare-main.gpg

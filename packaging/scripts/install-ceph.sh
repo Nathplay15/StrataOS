@@ -3,6 +3,8 @@
 # the client tools), driven by StrataOS through the systemd units of the
 # packages: no cephadm, no containers.
 set -euo pipefail
+# apt-get waits for another package manager instead of failing.
+. "$(dirname "$0")/apt-wait"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get install -y --no-install-recommends ceph-mon ceph-mgr ceph-osd ceph-mds ceph-volume ceph-common lvm2 gdisk

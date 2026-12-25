@@ -1,6 +1,8 @@
 #!/bin/bash
 # Installs KVM/libvirt for virtual machines.
 set -euo pipefail
+# apt-get waits for another package manager instead of failing.
+. "$(dirname "$0")/apt-wait"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
 case "$(dpkg --print-architecture)" in

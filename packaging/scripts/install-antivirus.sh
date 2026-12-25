@@ -1,6 +1,8 @@
 #!/bin/bash
 # Installs ClamAV (on-demand scanner) and keeps its signatures up to date.
 set -euo pipefail
+# apt-get waits for another package manager instead of failing.
+. "$(dirname "$0")/apt-wait"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get install -y --no-install-recommends clamav clamav-freshclam

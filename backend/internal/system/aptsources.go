@@ -138,7 +138,7 @@ func SetChannel(channel string) error {
 		if err := os.Remove(BetaSources); err != nil && !os.IsNotExist(err) {
 			return err
 		}
-		return nil
+		return refreshMirror()
 	case "beta":
 		main, err := os.ReadFile(StrataSources)
 		if err != nil {
@@ -148,7 +148,10 @@ func SetChannel(channel string) error {
 		if err != nil {
 			return err
 		}
-		return sys.WriteFileAtomic(BetaSources, []byte(text), 0o644)
+		if err := sys.WriteFileAtomic(BetaSources, []byte(text), 0o644); err != nil {
+			return err
+		}
+		return refreshMirror()
 	}
 	return fmt.Errorf("invalid update channel")
 }

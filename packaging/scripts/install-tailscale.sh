@@ -3,6 +3,8 @@
 # running, or trixie when Tailscale does not publish it yet; amd64 and arm64). The signing key is checked against its known fingerprint
 # before apt trusts it.
 set -euo pipefail
+# apt-get waits for another package manager instead of failing.
+. "$(dirname "$0")/apt-wait"
 export DEBIAN_FRONTEND=noninteractive
 FPR=2596A99EAAB33821893C0A79458CA832957F5868 # Tailscale Inc. (Package repository signing key)
 KEYRING=/usr/share/keyrings/tailscale-archive-keyring.gpg

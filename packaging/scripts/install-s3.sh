@@ -3,6 +3,8 @@
 # 2.0), a single static binary from its GitHub release, pinned by version
 # and SHA-256 (amd64 and arm64). StrataOS writes its configuration and unit.
 set -euo pipefail
+# apt-get waits for another package manager instead of failing.
+. "$(dirname "$0")/apt-wait"
 VERSION=1.9.0
 case "$(dpkg --print-architecture)" in
   amd64) ARCH=x86_64 SUM=0c28ccda3452451d7c71a0427f6aa7d0db5cac5e2b98a8e4dd2970967e1aadc1 ;;

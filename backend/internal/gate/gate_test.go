@@ -199,6 +199,7 @@ func TestDiagnose(t *testing.T) {
 		{"tunnel down", Probe{PublicDNS: []netip.Addr{a("104.16.1.1")}, Tunnel: true, HTTPStatus: 530}, Unreachable, "dns-ok,tcp-ok,tls-ok,http-gateway"},
 		{"local only", Probe{LocalDNS: []netip.Addr{a("127.0.0.1")}, TLS: "untrusted", HTTPStatus: 200, ThisNAS: true, ProbeKnown: true}, Unreachable, "dns-local-only,nat-unknown,tcp-ok,tls-untrusted,http-this-nas"},
 		{"offline resolvers", Probe{LocalDNS: []netip.Addr{a("192.0.2.5")}, PublicDNSErr: true, HTTPStatus: 200}, Unknown, "dns-public-unchecked,nat-unknown,tcp-ok,tls-ok,http-ok"},
+		{"offline resolvers, self-signed", Probe{LocalDNS: []netip.Addr{a("127.0.0.1")}, PublicDNSErr: true, TLS: "untrusted", HTTPStatus: 200, ThisNAS: true, ProbeKnown: true}, Unknown, "dns-public-unchecked,nat-unknown,tcp-ok,tls-untrusted,http-this-nas"},
 		{"refused, other address", Probe{PublicDNS: []netip.Addr{a("198.51.100.9")}, PublicIP: pub, NAT: NATDirect, TCP: "refused"}, Unreachable, "dns-ok,dns-other-ip,nat-direct,tcp-refused"},
 		{"hairpin", Probe{PublicDNS: []netip.Addr{pub}, PublicIP: pub, NAT: NATDirect, TCP: "timeout"}, Unknown, "dns-ok,nat-direct,tcp-hairpin"},
 		{"cgnat", Probe{PublicDNS: []netip.Addr{pub}, PublicIP: pub, NAT: NATCarrier, TCP: "refused"}, Unknown, "dns-ok,nat-cgnat,tcp-hairpin"},

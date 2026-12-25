@@ -4,6 +4,8 @@
 # memory), all from Debian. StrataOS writes their configuration and starts
 # them once the mail server is turned on.
 set -euo pipefail
+# apt-get waits for another package manager instead of failing.
+. "$(dirname "$0")/apt-wait"
 export DEBIAN_FRONTEND=noninteractive
 # Postfix without its questions: StrataOS writes main.cf itself.
 echo "postfix postfix/main_mailer_type select No configuration" | debconf-set-selections

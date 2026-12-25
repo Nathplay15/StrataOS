@@ -179,6 +179,7 @@
 99x-0230-b5-files.sh             3  # Files toolbar API: copy/move job, search in a folder, recycle bin (not measured yet)
 99x-0230-b9b-media.sh           30  # music genres and folders (ffmpeg, a scan); new frame in the bundle
 99x-0230-layout.sh              90  # browser (Playwright image): phone home, icon groups, Files paste, Control Panel, 2FA sign-in; estimate
+99x-0220-cloudsmith.sh           3  # imitates a package with the backup APT source; three update checks (Debian mirrors)
 z1-restore-points.sh            119
 z2-reboot.sh                     40  with:019-encrypted-shares.sh  # encrypted share Coffre of 019
 z3-missing-disks.sh             189

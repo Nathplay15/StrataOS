@@ -4,6 +4,8 @@
 # container sees its own limits in /proc), the subordinate id tools for
 # unprivileged containers, and the NAT network of lxc-net (lxcbr0).
 set -euo pipefail
+# apt-get waits for another package manager instead of failing.
+. "$(dirname "$0")/apt-wait"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get install -y --no-install-recommends lxc lxcfs uidmap dnsmasq-base gnupg dirmngr wget ca-certificates xz-utils zstd \

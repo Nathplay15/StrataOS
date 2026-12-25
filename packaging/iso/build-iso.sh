@@ -7,8 +7,9 @@
 # interface, see boot-menu.sh), English proposed; the installation, the
 # installed system and the first web setup follow it. ISO_LOCALE (one of
 # those languages, e.g. fr_FR.UTF-8) proposes another language first,
-# ISO_KEYMAP and ISO_TIMEZONE change the keyboard of that language and the
-# time zone (default UTC), e.g. ISO_LOCALE=fr_FR.UTF-8 ISO_KEYMAP=fr
+# ISO_KEYMAP and ISO_TIMEZONE change the keyboard of that language (one of
+# the installer's keymaps, e.g. ch(fr), be, fr(latin9): see boot-menu.sh) and
+# the time zone (default UTC), e.g. ISO_LOCALE=fr_FR.UTF-8 ISO_KEYMAP=be
 # ISO_TIMEZONE=Europe/Paris.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -20,7 +21,7 @@ if [ -n "${ISO_LOCALE:-}" ]; then
   DEFAULT_LANG=${ISO_LOCALE%%_*}
   case "$DEFAULT_LANG" in en|fr|es|de|it|pt|nl|zh) ;; *) echo "ISO_LOCALE must be in one of the languages of StrataOS (en fr es de it pt nl zh)"; exit 1 ;; esac
 fi
-case "${ISO_LOCALE:-}${ISO_KEYMAP:-}" in *[!A-Za-z0-9_.@-]*) echo "invalid ISO_LOCALE or ISO_KEYMAP"; exit 1 ;; esac
+case "${ISO_LOCALE:-}${ISO_KEYMAP:-}" in *[!A-Za-z0-9_.@\(\)-]*) echo "invalid ISO_LOCALE or ISO_KEYMAP"; exit 1 ;; esac
 SRC=${SRC_ISO:-$(ls vm/images/debian-13.*-"$ARCH"-netinst.iso 2>/dev/null | sort -V | tail -1)}
 DEB=dist/strataos_${VERSION}_${ARCH}.deb
 OUT=dist/strataos-${VERSION}-${ARCH}.iso

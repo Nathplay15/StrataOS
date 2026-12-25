@@ -6,6 +6,8 @@
 # The model runs on the processor of the NAS, sandboxed, for each movement
 # of a camera: no picture ever leaves the NAS, no face is recognized.
 set -euo pipefail
+# apt-get waits for another package manager instead of failing.
+. "$(dirname "$0")/apt-wait"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get install -y --no-install-recommends python3-onnxruntime python3-numpy python3-pil curl ca-certificates

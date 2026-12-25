@@ -7,6 +7,8 @@
 # StrataOS then confines the service (systemd drop-in) and configures it.
 # With "update": only upgrades the installed package.
 set -euo pipefail
+# apt-get waits for another package manager instead of failing.
+. "$(dirname "$0")/apt-wait"
 export DEBIAN_FRONTEND=noninteractive
 FPR=6EFFEB478A6559D75C7C4FE706C521790B9CFFDE # Plex Inc. (SHA-512), PlexSign.v2.key
 KEYRING=/etc/apt/keyrings/plexmediaserver.v2.gpg

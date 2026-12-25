@@ -1,0 +1,26 @@
+# shellcheck shell=bash
+# Sourced by the component install scripts (install-*.sh, right after their
+# "set -e"): apt-get waits for another package manager (the automatic
+# updates, an apt run by hand, another installation) instead of failing.
+# Installing waits on the dpkg lock (DPkg::Lock::Timeout); "apt-get update"
+# has no such option for the lock of the package lists, so a command refused
+# because a lock is held is run again, every APT_WAIT_PAUSE seconds, up to
+# APT_WAIT_TRIES times (5 minutes in all).
+APT_WAIT_TRIES=${APT_WAIT_TRIES:-60}
+APT_WAIT_PAUSE=${APT_WAIT_PAUSE:-5}
+apt-get() {
+  local try=1 rc err
+  err=$(mktemp)
+  while :; do
+    rc=0
+    command apt-get -o DPkg::Lock::Timeout=$((APT_WAIT_TRIES * APT_WAIT_PAUSE)) "$@" 2>"$err" || rc=$?
+    cat "$err" >&2
+    if [ "$rc" -eq 0 ] || [ "$try" -ge "$APT_WAIT_TRIES" ] || ! grep -qE 'Could not get lock|Unable to (lock|acquire)' "$err"; then
+      rm -f "$err"
+      return "$rc"
+    fi
+    echo "Another program is installing packages: waiting for it to finish..." >&2
+    try=$((try + 1))
+    sleep "$APT_WAIT_PAUSE"
+  done
+}
