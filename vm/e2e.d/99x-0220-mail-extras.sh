@@ -64,7 +64,9 @@ check "Dovecot reads the learning settings" "$(vm "sudo doveconf -n | grep -E '^
 check "IMAP loads imap_sieve" "$(vm "sudo doveconf -n | grep -c 'imap_sieve = yes'")" "1"
 check "learning programs executable" "$(vm "stat -c '%a' /etc/dovecot/strata/learn/learn-spam.sh /etc/dovecot/strata/learn/learn-ham.sh | sort -u")" "755"
 check "learning scripts compile" "$(vm "sudo sievec /etc/dovecot/strata/report-spam.sieve /tmp/e2e-rs.svbin && sudo sievec /etc/dovecot/strata/report-ham.sieve /tmp/e2e-rh.svbin && echo compiled")" "compiled"
-check "rspamc reaches rspamd without a password" "$(vm "rspamc stat >/dev/null 2>&1 && echo ok")" "ok"
+# rspamd's controller answers some seconds after the service started (a
+# fresh install: maps and the fuzzy storage are loaded first).
+check "rspamc reaches rspamd without a password" "$(vm "for i in \$(seq 1 30); do rspamc stat >/dev/null 2>&1 && { echo ok; break; }; sleep 2; done")" "ok"
 mxmsg /tmp/e2e-learn.eml "friend@$DOM" "alice@$DOM" "e2e-learn-1"
 check "message delivered" "$(mxsend "friend@$DOM" "alice@$DOM" /tmp/e2e-learn.eml)" "sent"
 check "in alice's inbox" "$(mxhas alice e2e-learn-1)" "found"
