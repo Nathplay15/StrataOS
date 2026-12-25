@@ -6,6 +6,8 @@
 # StrataOS then confines the service (systemd drop-in) and configures it.
 # With "update": only upgrades the installed packages.
 set -euo pipefail
+# apt-get waits for another package manager instead of failing.
+. "$(dirname "$0")/apt-wait"
 export DEBIAN_FRONTEND=noninteractive
 # Jellyfin Team <team@jellyfin.org>: the primary key of
 # https://repo.jellyfin.org/jellyfin_team.gpg.key (the same key as in

@@ -22,6 +22,8 @@
 # database of the App Center container (Syncthing 2), and version 1 is no
 # longer developed.
 set -euo pipefail
+# apt-get waits for another package manager instead of failing.
+. "$(dirname "$0")/apt-wait"
 export DEBIAN_FRONTEND=noninteractive
 FPR=FBA2E162F2F44657B38F0309E5665F9BD5970C47
 # The older key may be served with it while both sign.

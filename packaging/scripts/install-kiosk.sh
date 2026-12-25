@@ -8,6 +8,8 @@
 # the menu readable on a TV. Without them a TV plugged into the NAS shows
 # the console screen (address, QR code, health), not the menu.
 set -euo pipefail
+# apt-get waits for another package manager instead of failing.
+. "$(dirname "$0")/apt-wait"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get install -y --no-install-recommends chromium xserver-xorg xauth x11-xserver-utils fonts-dejavu-core fonts-liberation

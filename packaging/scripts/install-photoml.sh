@@ -10,6 +10,8 @@
 # worker uses its provider and falls back to the CPU.
 # Everything runs on the NAS: no picture ever leaves it.
 set -euo pipefail
+# apt-get waits for another package manager instead of failing.
+. "$(dirname "$0")/apt-wait"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get install -y --no-install-recommends python3-onnxruntime python3-numpy python3-pil curl ca-certificates

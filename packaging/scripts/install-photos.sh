@@ -3,6 +3,8 @@
 # ffmpeg (thumbnails, playback of any video or audio format), exiftool
 # (previews of camera RAW files) and, on PCs, the VAAPI video drivers.
 set -euo pipefail
+# apt-get waits for another package manager instead of failing.
+. "$(dirname "$0")/apt-wait"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
 pkgs=(libvips-tools libheif-plugin-libde265 ffmpeg libimage-exiftool-perl)

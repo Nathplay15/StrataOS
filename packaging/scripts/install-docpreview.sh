@@ -3,6 +3,8 @@
 # interface (about 400 MB), used to show office documents as PDF in Files,
 # with metric-compatible fonts so documents keep their layout.
 set -euo pipefail
+# apt-get waits for another package manager instead of failing.
+. "$(dirname "$0")/apt-wait"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get install -y --no-install-recommends \

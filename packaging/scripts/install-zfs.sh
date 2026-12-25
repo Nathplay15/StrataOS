@@ -1,6 +1,8 @@
 #!/bin/bash
 # Installs OpenZFS from Debian contrib (DKMS module built for the running kernel).
 set -euo pipefail
+# apt-get waits for another package manager instead of failing.
+. "$(dirname "$0")/apt-wait"
 export DEBIAN_FRONTEND=noninteractive
 
 echo ">> Enabling the contrib component"

@@ -7,6 +7,8 @@
 # on a Raspberry Pi 4 or 5), its libraries next to the program ($ORIGIN).
 # The model is downloaded by StrataOS itself afterwards (pinned SHA-256).
 set -euo pipefail
+# apt-get waits for another package manager instead of failing.
+. "$(dirname "$0")/apt-wait"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get install -y --no-install-recommends ffmpeg libgomp1 curl ca-certificates

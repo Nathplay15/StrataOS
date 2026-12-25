@@ -6,6 +6,8 @@
 # xdotool, which types the remote's keys into the apps of the TV (on the
 # kiosk's own private display).
 set -euo pipefail
+# apt-get waits for another package manager instead of failing.
+. "$(dirname "$0")/apt-wait"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get install -y --no-install-recommends v4l-utils bluez xdotool

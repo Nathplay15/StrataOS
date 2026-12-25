@@ -3,6 +3,8 @@
 # brings python3-rtslib-fb and its rtslib-fb-targetctl service. StrataOS writes
 # the target configuration itself; the service restores it at boot.
 set -euo pipefail
+# apt-get waits for another package manager instead of failing.
+. "$(dirname "$0")/apt-wait"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get install -y --no-install-recommends targetcli-fb

@@ -2,6 +2,8 @@
 # Installs ffmpeg for the built-in recorder of the Surveillance app (already
 # there when the Photos tools are installed).
 set -euo pipefail
+# apt-get waits for another package manager instead of failing.
+. "$(dirname "$0")/apt-wait"
 export DEBIAN_FRONTEND=noninteractive
 if ! command -v ffmpeg >/dev/null; then
   apt-get update

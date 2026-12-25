@@ -8,6 +8,8 @@
 # F-Droid is put in the queue of apps installed at the first start.
 # StrataOS checks the hardware before running this (64-bit, 3 GB, binder).
 set -euo pipefail
+# apt-get waits for another package manager instead of failing.
+. "$(dirname "$0")/apt-wait"
 export DEBIAN_FRONTEND=noninteractive
 arch=$(dpkg --print-architecture)
 case "$arch" in

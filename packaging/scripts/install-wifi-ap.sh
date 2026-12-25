@@ -5,6 +5,8 @@
 # which serves DHCP and DNS on the hotspot's own subnet. The captive portal
 # (Network -> WiFi -> access point) is served by strata-portal@.service.
 set -euo pipefail
+# apt-get waits for another package manager instead of failing.
+. "$(dirname "$0")/apt-wait"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get install -y --no-install-recommends hostapd dnsmasq
