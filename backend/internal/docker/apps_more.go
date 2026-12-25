@@ -111,7 +111,7 @@ func init() {
       - ${DATA_DIR}/configs:/configs
       - ${DATA_DIR}/tessdata:/usr/share/tessdata
 `},
-		App{ID: "homepage", Name: "Homepage", Category: "Monitoring", Description: "Dashboard for all your services, with widgets.", Icon: icon("homepage"), WebPort: "WEB_PORT",
+		App{ID: "homepage", Name: "Homepage", Category: "Monitoring", Description: "Dashboard for all your services, with widgets.", Icon: iconPNG("homepage"), WebPort: "WEB_PORT",
 			Vars: []AppVar{port("WEB_PORT", "3003"), path("CONFIG_DIR", "Config folder", "/srv/strata/apps/homepage")},
 			Compose: `services:
   homepage:
@@ -202,7 +202,7 @@ func init() {
     environment:
       - SETTINGS_ENCRYPTION_KEY=${SETTINGS_KEY}
 ` + ids + tz},
-		App{ID: "codeserver", Name: "code-server", Category: "Development", Description: "VS Code in the browser.", Icon: icon("code-server"), WebPort: "WEB_PORT",
+		App{ID: "codeserver", Name: "code-server", Category: "Development", Description: "VS Code in the browser.", Icon: iconPNG("code-server"), WebPort: "WEB_PORT",
 			Vars: []AppVar{port("WEB_PORT", "8443"), path("CONFIG_DIR", "Config folder", "/srv/strata/apps/code-server"), secret("PASSWORD", "Password")},
 			Compose: `services:
   code-server:

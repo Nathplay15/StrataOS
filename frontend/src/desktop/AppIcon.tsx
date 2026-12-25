@@ -4,7 +4,7 @@ import type { AppDef } from "./appTypes";
  * The icon of an app (desktop, launcher, top bar): a rounded square with the
  * app's two colours, a soft light from the top and the app's glyph.
  */
-export function AppIcon({ app, size = 56 }: { app: AppDef; size?: number }) {
+export function AppIcon({ app, size = 56 }: { app: Pick<AppDef, "icon" | "colors">; size?: number }) {
   const I = app.icon;
   const [a, b] = app.colors;
   const small = size < 32;

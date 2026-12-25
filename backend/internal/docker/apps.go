@@ -53,6 +53,12 @@ func icon(slug string) string {
 	return "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/" + slug + ".svg"
 }
 
+// iconPNG is for the apps whose icon exists only as a PNG on the icon site
+// (no SVG there: the desktop would fall back to a plain tile).
+func iconPNG(slug string) string {
+	return "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/" + slug + ".png"
+}
+
 // Catalog is the built-in application store.
 var Catalog = []App{
 	{ID: "jellyfin", Name: "Jellyfin", Category: "Media", Description: "Free media server for movies, series and music.", License: "GPL-2.0-only", Icon: icon("jellyfin"), WebPort: "WEB_PORT",

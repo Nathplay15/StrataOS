@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ExternalLink, MonitorDown, MonitorX, Search, AppWindow } from "lucide-react";
+import { MonitorDown, MonitorX, Search, AppWindow } from "lucide-react";
 import { tr, locale } from "../lib/i18n";
 import { MenuItem } from "../components/ui";
 import { crumb, visibleMenu } from "../lib/simpleMenu";
@@ -7,17 +7,9 @@ import { AppIcon, appForPath, type AppDef } from "./apps";
 import { useWM, TASKBAR } from "./wm";
 import { ContextMenu, menuPoint } from "./ContextMenu";
 
-/** An App Center application with a web page (opens in a new tab). */
-export interface WebApp { id: string; name: string; icon: string; url: string }
+import { WebAppIcon, type WebApp } from "./WebAppIcon";
 
-export function WebAppIcon({ app, size = 56 }: { app: WebApp; size?: number }) {
-  return (
-    <div aria-hidden className="relative flex shrink-0 items-center justify-center bg-white/95 p-2 shadow-lg" style={{ width: size, height: size, borderRadius: size * 0.28 }}>
-      {app.icon ? <img src={app.icon} alt="" referrerPolicy="no-referrer" className="h-full w-full object-contain" onError={(e) => ((e.target as HTMLImageElement).style.display = "none")} /> : <span className="text-[22px] font-semibold text-slate-700">{app.name[0]?.toUpperCase()}</span>}
-      <ExternalLink size={12} className="absolute -bottom-1 -right-1 rounded bg-black/60 p-0.5 text-white" />
-    </div>
-  );
-}
+export { WebAppIcon, type WebApp };
 
 const tile = "flex w-full flex-col items-center gap-2 rounded-2xl px-1 py-2.5 text-center outline-none transition hover:bg-white/10 focus-visible:bg-white/15 focus-visible:ring-2 focus-visible:ring-white/80";
 const label = "line-clamp-2 text-[12.5px] leading-tight text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.6)]";

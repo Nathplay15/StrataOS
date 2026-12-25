@@ -15,7 +15,7 @@ func init() {
 		// The container fetches documents from StrataOS and posts the saved ones
 		// back through host.docker.internal (the host, port 7070): its address is
 		// private, which the document server refuses unless told otherwise.
-		App{ID: OfficeApp, Name: "OnlyOffice Docs", Category: "Productivity", Description: "Edit Word, Excel and PowerPoint documents in the browser, together, from Files (large image: about 3 GB).", Icon: icon("onlyoffice"), WebPort: "WEB_PORT",
+		App{ID: OfficeApp, Name: "OnlyOffice Docs", Category: "Productivity", Description: "Edit Word, Excel and PowerPoint documents in the browser, together, from Files (large image: about 3 GB).", Icon: iconPNG("onlyoffice"), WebPort: "WEB_PORT",
 			Vars: []AppVar{port("WEB_PORT", "8095"), path("DATA_DIR", "Data folder", "/srv/strata/apps/onlyoffice"), secret("JWT_SECRET", "JWT secret (shared with StrataOS)")},
 			Compose: `services:
   onlyoffice:

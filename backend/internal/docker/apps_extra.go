@@ -167,7 +167,7 @@ func init() {
       - ${DATA_DIR}:/var/opt/memos
     environment:
 ` + tz},
-		App{ID: "linkwarden", Name: "Linkwarden", Category: "Productivity", Description: "Bookmark manager that keeps a copy of each page (screenshot, PDF).", Icon: icon("linkwarden"), WebPort: "WEB_PORT",
+		App{ID: "linkwarden", Name: "Linkwarden", Category: "Productivity", Description: "Bookmark manager that keeps a copy of each page (screenshot, PDF).", Icon: iconPNG("linkwarden"), WebPort: "WEB_PORT",
 			Vars: []AppVar{port("WEB_PORT", "3005"), path("DATA_DIR", "Data folder", "/srv/strata/apps/linkwarden"), secret("DB_PASSWORD", "Database password"), secret("NEXTAUTH_SECRET", "Session secret")},
 			Compose: `services:
   postgres:
@@ -252,7 +252,7 @@ func init() {
     environment:
       - DOZZLE_NO_ANALYTICS=true
 `},
-		App{ID: "speedtest", Name: "Speedtest Tracker", Category: "Monitoring", Description: "Tests your Internet connection on a schedule and graphs the results.", Before: "First login: admin@example.com / password. Change it right after.", Icon: icon("speedtest-tracker"), WebPort: "WEB_PORT",
+		App{ID: "speedtest", Name: "Speedtest Tracker", Category: "Monitoring", Description: "Tests your Internet connection on a schedule and graphs the results.", Before: "First login: admin@example.com / password. Change it right after.", Icon: iconPNG("speedtest-tracker"), WebPort: "WEB_PORT",
 			Vars: []AppVar{port("WEB_PORT", "8765"), path("CONFIG_DIR", "Config folder", "/srv/strata/apps/speedtest-tracker"), {Key: "SCHEDULE", Label: "Test schedule (cron)", Default: "0 */6 * * *", Type: "text"}, {Key: "APP_KEY", Label: "Encryption key", Type: "password", Length: 32}},
 			Compose: `services:
   speedtest-tracker:

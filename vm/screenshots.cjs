@@ -100,7 +100,8 @@ const shots = {
   files: { windows: [{ app: "files", maximized: true }], after: openFolder("Documents") },
   photos: { windows: [{ app: "photos", maximized: true }], wait: 4000 },
   "sign-in": { mode: "classic", signedOut: true },
-  "desktop-light": { theme: "light", windows: [{ app: "files" }, { app: "storage", section: "disks" }], geometry: { files: { x: 90, y: 50, w: 820, h: 520 }, storage: { x: 330, y: 200, w: 900, h: 560 } } },
+  // One window, between the icons and the widgets, so neither is hidden.
+  "desktop-light": { theme: "light", windows: [{ app: "files" }], geometry: { files: { x: 330, y: 70, w: 780, h: 560 } }, after: openFolder("Documents") },
   // The phone layout (Standard style unless said otherwise), 390 × 844 at 2×.
   mobile: phone({ theme: "dark" }),
   "mobile-home-light": phone({ theme: "light" }),
