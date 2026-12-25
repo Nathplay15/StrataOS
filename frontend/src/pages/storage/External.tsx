@@ -1,17 +1,19 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { DatabaseBackup, Eraser, Import, Usb } from "lucide-react";
+import { DatabaseBackup, Eraser, FolderOpen, Import, Usb } from "lucide-react";
 import { api } from "../../lib/api";
 import type { Disk, Volume } from "../../lib/types";
 import { bytes, pct } from "../../lib/format";
 import { tr } from "../../lib/i18n";
 import { simpleMode, useUILevel } from "../../lib/uilevel";
-import { Badge, Card, Empty, ErrorBox, Notice, PageHeader, Progress, Spinner, useUI } from "../../components/ui";
+import { Badge, Button, Card, Empty, ErrorBox, Notice, PageHeader, Progress, Spinner, useUI } from "../../components/ui";
 import { useOpenPage } from "../../components/AppLink";
 import { ItemMenu } from "./ItemMenu";
 import { EraseDisk } from "./Disks";
 import { ImportModal } from "./Volumes";
 import { isExternal } from "./status";
+import { EjectDialog, type EjectTarget } from "../../components/EjectDialog";
+import { postIntent } from "../../lib/intent";
 
 /** USB disks and memory cards: what is on them, back up to them, import or
  *  erase them. They are never used for the storage itself. */
@@ -24,6 +26,9 @@ export default function External() {
   const vols = useQuery({ queryKey: ["volumes"], queryFn: () => api.get<Volume[]>("/api/storage/volumes"), refetchInterval: 10000 });
   const [imp, setImp] = useState(false);
   const [erase, setErase] = useState<Disk | null>(null);
+  const [eject, setEject] = useState<EjectTarget | null>(null);
+  // Opens Files on the disk (its volume, else its first mounted partition).
+  const openFiles = (dir: string) => { postIntent({ page: "files", dir }); open("/files"); };
   const list = (disks.data ?? []).filter(isExternal);
   // A volume made on a USB disk (a backup disk), found by its partitions.
   const volumeOn = (d: Disk) => (vols.data ?? []).find((v) => v.usb && v.devices.some((x) => x === d.path || d.children?.some((c) => c.path === x)));
@@ -40,13 +45,19 @@ export default function External() {
             const v = volumeOn(d);
             const parts = d.children ?? [];
             const busy = d.activeUse && d.activeUse !== "mounted" ? d.activeBy || d.activeUse : "";
+            const filesDir = v?.mounted ? v.mountPoint : parts.flatMap((c) => c.mountpoints).find((m) => m.startsWith("/srv/strata/")) ?? "";
+            const label = [d.vendor, d.model].filter(Boolean).join(" ") || d.name;
             return (
               <Card key={d.path} pad={false} data-external={d.serial || d.name}>
                 <div className="flex flex-wrap items-start gap-3 px-5 pt-4">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-ctl)] bg-accent-soft text-accent"><Usb size={19} /></div>
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-[11rem] flex-1">
                     <div className="flex flex-wrap items-center gap-2 text-[15px] font-semibold">{[d.vendor, d.model].filter(Boolean).join(" ") || d.name}{v && <Badge tone="accent">{tr("Backup disk")}</Badge>}</div>
                     <div className="mt-1 text-[12px] text-muted">{[bytes(d.size), d.serial && `${tr("S/N")} ${d.serial}`, !simple && d.path].filter(Boolean).join(" · ")}</div>
+                  </div>
+                  <div className="ml-auto flex items-center gap-1.5">
+                    {filesDir && <Button size="sm" variant="ghost" icon={<FolderOpen size={14} />} onClick={() => openFiles(filesDir)} data-external-files>{tr("Open in Files")}</Button>}
+                    <Button size="sm" icon={<Usb size={14} />} onClick={() => setEject({ device: d.path, label })} data-eject>{tr("Eject")}</Button>
                   </div>
                   <ItemMenu label={d.model || d.name} actions={[
                     { label: tr("Back up to this disk"), icon: <DatabaseBackup size={15} />, onClick: () => open("/backup") },
@@ -69,9 +80,10 @@ export default function External() {
               </Card>
             );
           })}
-          <Notice>{tr("External disks are kept for backups and copies: StrataOS never uses them for its storage. Before unplugging one, wait for its backups to finish.")}</Notice>
+          <Notice>{tr("External disks are kept for backups and copies: StrataOS never uses them for its storage. Eject a disk before unplugging it.")}</Notice>
         </div>
       )}
+      <EjectDialog target={eject} onClose={() => setEject(null)} />
       {imp && <ImportModal onClose={() => setImp(false)} />}
       <EraseDisk disk={erase} simple={simple} onClose={() => setErase(null)} onDone={() => { toast(tr("Disk erased")); qc.invalidateQueries(); }} />
     </div>

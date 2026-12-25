@@ -25,7 +25,7 @@ func (s *Server) recoverStorage() { s.recoverStorageAt(false) }
 func (s *Server) recoverStorageAt(boot bool) {
 	recoverMu.Lock()
 	defer recoverMu.Unlock()
-	changed := false
+	changed, usbBack := false, false
 
 	if arrays, err := storage.ListRaid(); err == nil {
 		for _, a := range arrays {
@@ -62,7 +62,9 @@ func (s *Server) recoverStorageAt(boot bool) {
 			storage.EnsureQuotaOn(v.MountPoint, v.FSType)
 			continue
 		}
-		if len(storage.DevicesByUUID(v.UUID)) == 0 {
+		present := len(storage.DevicesByUUID(v.UUID)) > 0
+		if ejectedRecently(v.UUID, present) || !present {
+			// Ejected and not unplugged yet: left unmounted (h_eject.go).
 			continue
 		}
 		// Go through systemd: it may be mounting the same fstab entry right now, as the
@@ -82,6 +84,7 @@ func (s *Server) recoverStorageAt(boot bool) {
 			continue
 		}
 		changed = true
+		usbBack = usbBack || v.USB
 		s.store.Log("info", "health", "", "Volume "+v.Name+" remounted automatically")
 	}
 
@@ -95,7 +98,10 @@ func (s *Server) recoverStorageAt(boot bool) {
 		if nfs {
 			_, _ = sys.Run("systemctl", "restart", "nfs-server.service")
 		}
-		if changed {
+		if usbBack {
+			// A USB disk plugged back in: its shares are published again.
+			_ = s.applyShares()
+		} else if changed {
 			_, _ = sys.Run("systemctl", "reload-or-restart", "smbd.service")
 		}
 	}

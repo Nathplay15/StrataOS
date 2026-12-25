@@ -135,6 +135,13 @@ func (s *Server) applyShares() error {
 			err = shares.Apply(&cp)
 			return
 		}
+		if off := sharesOffline(st); len(off) > 0 {
+			// Shares of a USB disk unplugged or being ejected (h_eject.go).
+			cp := *st
+			cp.Shares = slices.DeleteFunc(slices.Clone(st.Shares), func(sh *store.Share) bool { return off[sh.Name] })
+			err = shares.Apply(&cp)
+			return
+		}
 		err = shares.Apply(st)
 	})
 	s.s3Changed() // bucket rights follow the share permissions

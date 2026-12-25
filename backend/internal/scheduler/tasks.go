@@ -12,6 +12,7 @@ import (
 	"strataos/internal/antivirus"
 	"strataos/internal/docker"
 	"strataos/internal/protect"
+	"strataos/internal/smartplan"
 	"strataos/internal/storage"
 	"strataos/internal/store"
 )
@@ -92,6 +93,16 @@ func Validate(s *store.Schedule, resolve Resolver) error {
 		if s.SmartTest != "short" && s.SmartTest != "long" {
 			return fmt.Errorf("SMART test type must be short or long")
 		}
+		all, disks := smartplan.Targets(s.Target)
+		if !all && len(disks) > 64 {
+			return fmt.Errorf("too many disks")
+		}
+		for _, d := range disks {
+			if !strings.HasPrefix(d, "/dev/") || strings.Contains(d, "..") || strings.ContainsAny(d, " \t\n\"'") {
+				return fmt.Errorf("invalid disk %q", d)
+			}
+		}
+		s.Target = smartplan.JoinTargets(disks)
 	case "antivirus":
 		s.TargetKind = "path"
 		t, err := antivirus.ValidTarget(s.Target)
@@ -179,6 +190,9 @@ func Execute(ctx context.Context, s store.Schedule, resolve Resolver, logf func(
 	case "scrub":
 		return scrub(&s, resolve, logf)
 	case "smart":
+		if SmartRunner != nil {
+			return SmartRunner(ctx, s, logf)
+		}
 		return smart(&s, logf)
 	case "appupdate":
 		return appUpdate(ctx, &s, logf)
@@ -197,6 +211,11 @@ func Execute(ctx context.Context, s store.Schedule, resolve Resolver, logf func(
 	}
 	return "", fmt.Errorf("unknown task type %q", s.Type)
 }
+
+// SmartRunner runs a disk test plan (type "smart", 0.24): it records one
+// result per disk and leaves sleeping disks alone for quick tests; set by
+// the API layer at startup (smart below is the plain fallback).
+var SmartRunner func(ctx context.Context, s store.Schedule, logf func(string, ...any)) (string, error)
 
 // ActionRunner runs a scheduled action (type "action") on a VM, an LXC
 // container or a Docker container; set by the API layer at startup.

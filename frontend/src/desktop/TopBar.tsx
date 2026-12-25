@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AppWindow, DatabaseBackup, FolderOpen, HardDrive, LayoutGrid, PanelRight, Usb } from "lucide-react";
+import { EjectDialog, type EjectTarget } from "../components/EjectDialog";
+import { postIntent } from "../lib/intent";
 import type { Me, Overview } from "../lib/types";
 import { bytes, cx, pct, rate } from "../lib/format";
 import { tr, locale } from "../lib/i18n";
@@ -91,33 +93,47 @@ function ExternalDrives({ ov }: { ov?: Overview }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useDismiss(ref, open, () => setOpen(false));
-  const usb = (ov?.volumes ?? []).filter((v) => v.usb);
-  if (usb.length === 0) return null;
+  const [eject, setEject] = useState<EjectTarget | null>(null);
+  // Plugged in and mounted (an ejected or unplugged backup disk is not here).
+  const usb = (ov?.volumes ?? []).filter((v) => v.usb && v.health !== "unmounted");
+  // The dialog stays mounted when the last drive goes (its "You can unplug it").
+  const dialog = <EjectDialog target={eject} onClose={() => setEject(null)} />;
+  if (usb.length === 0) return <>{null}{dialog}</>;
   const go = (app: string, section?: string) => {
     setOpen(false);
     wm.open(app, section);
   };
+  const filesAt = (dir: string) => {
+    postIntent({ page: "files", dir });
+    go("files");
+  };
   const item = "flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12.5px] outline-none hover:bg-field focus-visible:bg-field";
   return (
-    <div className="relative" ref={ref}>
-      <BarButton label={tr("External drives ({0})", usb.length)} pressed={open} onClick={() => setOpen(!open)}><Usb size={17} /></BarButton>
-      {open && (
-        <div role="dialog" aria-label={tr("External drives")} className="card card-raised absolute right-0 top-10 z-[9999] w-72 p-2 text-fg">
-          <div className="px-2.5 py-1.5 text-[12px] font-medium text-muted">{tr("External drives")}</div>
-          {usb.map((v) => (
-            <div key={v.name} className="rounded-lg px-2.5 py-2">
-              <div className="flex items-center gap-2 text-[13px] font-medium"><HardDrive size={15} className="shrink-0 text-muted" /> <span className="truncate">{v.name}</span></div>
-              <div className="mb-1 ml-[23px] text-[11.5px] text-muted">{tr("{0} free of {1}", bytes(v.free), bytes(v.total))}</div>
+    <>
+      <div className="relative" ref={ref}>
+        <BarButton label={tr("External drives ({0})", usb.length)} pressed={open} onClick={() => setOpen(!open)}><Usb size={17} /></BarButton>
+        {open && (
+          <div role="dialog" aria-label={tr("External drives")} className="card card-raised absolute right-0 top-10 z-[9999] w-72 p-2 text-fg">
+            <div className="px-2.5 py-1.5 text-[12px] font-medium text-muted">{tr("External drives")}</div>
+            {usb.map((v) => (
+              <div key={v.name} className="flex items-start gap-1 rounded-lg px-2.5 py-2" data-topbar-drive={v.name}>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2 text-[13px] font-medium"><HardDrive size={15} className="shrink-0 text-muted" /> <span className="truncate">{v.name}</span></div>
+                  <div className="mb-1 ml-[23px] text-[11.5px] text-muted">{tr("{0} free of {1}", bytes(v.free), bytes(v.total))}</div>
+                </div>
+                <button type="button" title={tr("Open in Files")} aria-label={tr("Open {0} in Files", v.name)} className="rounded-md p-1.5 text-muted hover:bg-field hover:text-fg" onClick={() => filesAt(v.mountPoint)}><FolderOpen size={15} /></button>
+                <button type="button" title={tr("Eject")} aria-label={tr("Eject {0}", v.name)} className="rounded-md p-1.5 text-muted hover:bg-field hover:text-fg" data-eject onClick={() => { setOpen(false); setEject({ mount: v.mountPoint, label: v.name }); }}><Usb size={15} /></button>
+              </div>
+            ))}
+            <div className="border-t border-line pt-1">
+              <button type="button" className={item} onClick={() => go("backup")}><DatabaseBackup size={15} /> {tr("Back up to a drive")}</button>
+              <button type="button" className={item} onClick={() => go("storage")}><HardDrive size={15} /> {tr("Manage in Storage")}</button>
             </div>
-          ))}
-          <div className="border-t border-line pt-1">
-            <button type="button" className={item} onClick={() => go("files")}><FolderOpen size={15} /> {tr("Open in Files")}</button>
-            <button type="button" className={item} onClick={() => go("backup")}><DatabaseBackup size={15} /> {tr("Back up to a drive")}</button>
-            <button type="button" className={item} onClick={() => go("storage")}><HardDrive size={15} /> {tr("Manage in Storage")}</button>
           </div>
-        </div>
-      )}
-    </div>
+        )}
+      </div>
+      {dialog}
+    </>
   );
 }
 

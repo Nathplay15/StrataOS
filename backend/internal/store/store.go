@@ -1185,6 +1185,10 @@ type State struct {
 
 	// UI: interface level and getting-started list (store/ui.go).
 	UI UIState `json:"ui,omitzero"`
+
+	// SmartResults: the SMART self-tests run by the disk test plans and by
+	// "Test now" (0.24), newest first, a few per disk (smarttest.go).
+	SmartResults []SmartResult `json:"smartResults,omitempty"`
 }
 
 const maxEvents = 2000

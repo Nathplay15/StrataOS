@@ -65,6 +65,10 @@ Yes. An mdadm array grows: add the new disk as a spare, then **Expand** the arra
 
 Each card in Storage → Disks gives a verdict from the disk's SMART history: Healthy, To watch, To replace in the coming weeks, or To replace now, with the reason in one sentence and a 30-day chart. The rules are cautious (old damage that does not grow is only "to watch"). A disk to replace shows in "things to look at" on the Overview, with one notification; **Replace this disk** opens the replacement wizard. No prediction catches every failure: keep your backups.
 
+### How often are my disks tested, and how do I change it?
+
+With the recommended maintenance plan of the first setup: a quick SMART test every Sunday at 4 AM and an extended test on the 22nd of each month at 5 AM. Storage → Disks → **Test plans** shows these plans and lets you change their days, time and disks, add one or pause one; the results of each disk are below, and a failed test sends a notification. A quick test does not wake a sleeping disk tested in the last 30 days.
+
 ### How do I replace a failed disk?
 
 Storage → Disks → **Replace** on the disk's card (the same wizard opens from a SMART warning, a degraded array or the security advisor). It tells you what the disk holds and how many more disks can fail, adds the new disk first when the old one still works, shows the rebuild with the time left, then tells you which disk to pull (serial number, and the bay LED when the enclosure supports it). You get one notification when the rebuild starts and one when it ends. Run a **Burn-in test** on new disks before you trust them with data.
@@ -72,6 +76,10 @@ Storage → Disks → **Replace** on the disk's card (the same wizard opens from
 ### Can I use USB disks?
 
 For backups, yes. For a RAID array, avoid them if you can: some USB enclosures hide SMART data or disconnect under load. On a Raspberry Pi, prefer disks with their own power supply or a powered hub.
+
+### How do I unplug a USB disk safely?
+
+Click **Eject** on it in Storage → External storage, or in the external drives menu of the top bar. StrataOS tells you what it will stop (shared folders on the disk, apps using it) and asks first, then says **You can unplug it**. While a backup is running on the disk it refuses and says why: wait for the backup, or stop it in Backup.
 
 ### Why doesn't the wizard offer my USB disk for storage?
 
