@@ -4,14 +4,14 @@ import "./index.css";
 import { initI18n } from "./lib/i18n";
 import { applySavedAccent } from "./lib/appearance";
 import { watchErrors } from "./lib/errlog";
-import { adoptFirstRunDefaults, savedTheme } from "./lib/uistyle";
+import { adoptFirstRunDefaults, applyTheme, savedTheme } from "./lib/uistyle";
 
 watchErrors();
 
 // Apply the saved theme before the first paint (loading screens included);
 // a new browser starts in the light theme and the standard style.
 adoptFirstRunDefaults();
-document.documentElement.dataset.theme = savedTheme();
+applyTheme(savedTheme());
 applySavedAccent();
 
 // Opened from the "new address" link after a network change: confirm it, then clean the URL.

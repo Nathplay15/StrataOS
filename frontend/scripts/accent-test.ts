@@ -13,6 +13,6 @@ for (const c of colours) {
   check(contrast(d, white) >= 3, `${c} dark: white text on accent ${contrast(d, white).toFixed(2)}`);
   check(/^rgba\(\d+, \d+, \d+, 0\.1[26]\)$/.test(accentVars(c, "dark").soft), `${c} soft`);
 }
-check(accentVars("bogus", "light").accent === accentVars("#4f6bff", "light").accent, "invalid colour falls back to the default");
+check(accentVars("bogus", "light").accent === accentVars("#3d5af1", "light").accent, "invalid colour falls back to the default");
 console.log(fails ? `${fails} failures` : "done");
 if (fails) process.exitCode = 1;

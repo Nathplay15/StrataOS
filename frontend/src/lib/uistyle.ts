@@ -51,6 +51,12 @@ export function adoptFirstRunDefaults() {
 
 /** The saved theme, else the default one. */
 export const savedTheme = () => get(THEME_KEY) ?? DEFAULT_THEME;
+
+/** Puts a theme on the page, with the matching status-bar colour of the installed app. */
+export function applyTheme(theme: string) {
+  document.documentElement.dataset.theme = theme;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#0a0e1a" : "#f3f5f9");
+}
 /** A modest device: few cores, little memory, or frames measured slow
  * (the blur of the glass style costs most there). */
 export function modestDevice(): boolean {

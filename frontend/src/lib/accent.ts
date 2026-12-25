@@ -2,9 +2,10 @@
 // stay readable (no imports: tested by
 // node --experimental-strip-types frontend/scripts/accent-test.ts).
 
-export const DEFAULT_ACCENT = "#4f6bff";
+// The same colour as --accent in index.css (white text on it: 5.3:1).
+export const DEFAULT_ACCENT = "#3d5af1";
 
-export const ACCENT_PRESETS = ["#4f6bff", "#8b5cf6", "#0d9488", "#16a34a", "#ea580c", "#e11d48", "#475569"];
+export const ACCENT_PRESETS = ["#3d5af1", "#8b5cf6", "#0d9488", "#16a34a", "#ea580c", "#e11d48", "#475569"];
 
 type RGB = [number, number, number];
 

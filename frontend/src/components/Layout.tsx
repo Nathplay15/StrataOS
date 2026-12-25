@@ -30,7 +30,7 @@ import { GlobalSearch } from "./GlobalSearch";
 import { AppearanceModal } from "./Appearance";
 import { useAccountDialog } from "../lib/intent";
 import { useAccent } from "../lib/appearance";
-import { savedTheme } from "../lib/uistyle";
+import { applyTheme, savedTheme } from "../lib/uistyle";
 import { appOff, assistantShown, shown, simpleMode, useUILevel } from "../lib/uilevel";
 import { placeOf, visibleMenu, type MenuSection } from "../lib/simpleMenu";
 import { AdvancedBanner, AdvancedSwitchItem } from "./AdvancedFeatures";
@@ -92,7 +92,7 @@ function PageTabs({ paths }: { paths: string[] }) {
 export function useTheme() {
   const [theme, setTheme] = useState<string>(savedTheme);
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
+    applyTheme(theme);
     try {
       localStorage.setItem("strata-theme", theme);
     } catch {
