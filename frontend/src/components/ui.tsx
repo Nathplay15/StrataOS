@@ -377,14 +377,29 @@ export function Checkbox({ checked, onChange, label, disabled }: { checked: bool
 
 /* ---------- Modal ---------- */
 
+// Open modals, the last one on top: Escape closes only the top one (a dialog
+// opened from another dialog must not close both).
+const openModals: symbol[] = [];
+
 export function Modal({ open, onClose, title, children, footer, wide }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; footer?: ReactNode; wide?: boolean | "xl" }) {
   const titleId = useId();
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   useEffect(() => {
     if (!open) return;
-    const h = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const me = Symbol("modal");
+    openModals.push(me);
+    const h = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || openModals[openModals.length - 1] !== me) return;
+      closeRef.current();
+    };
     window.addEventListener("keydown", h);
-    return () => window.removeEventListener("keydown", h);
-  }, [open, onClose]);
+    return () => {
+      window.removeEventListener("keydown", h);
+      const i = openModals.indexOf(me);
+      if (i >= 0) openModals.splice(i, 1);
+    };
+  }, [open]);
   if (!open) return null;
   // Portal to <body>: inside a desktop window the dialog must cover every window and the taskbar.
   // Bold title on the left, × on the right, actions at the bottom right (Cancel, then the main one).

@@ -33,6 +33,8 @@ const ExternalStorage = lazy(() => import("./pages/storage/External"));
 const Shares = lazy(() => import("./pages/Shares"));
 const Users = lazy(() => import("./pages/Users"));
 const Files = lazy(() => import("./pages/Files"));
+const RecycleBinPage = lazy(() => import("./pages/files/RecycleBin"));
+const SnapshotsPage = lazy(() => import("./pages/files/Snapshots"));
 const AppStore = lazy(() => import("./pages/docker/AppStore"));
 const MediaServers = lazy(() => import("./pages/docker/MediaServers"));
 const SyncthingPage = lazy(() => import("./pages/docker/Syncthing"));
@@ -221,6 +223,8 @@ function Root() {
             <Route path="storage/external" element={A(<ExternalStorage />)} />
             <Route path="storage/tiering" element={A(<Tiering />)} />
             <Route path="files" element={<Files />} />
+            <Route path="files/recycle" element={<RecycleBinPage me={me} />} />
+            <Route path="files/snapshots" element={<SnapshotsPage me={me} />} />
             <Route path="photos" element={<PhotosPage me={me} />} />
             <Route path="albums" element={<FamilyAlbumsPage me={me} />} />
             <Route path="notes" element={<NotesPage me={me} />} />

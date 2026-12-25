@@ -10,11 +10,20 @@ type Version = { snapshot: string; time: string; size: number; modTime: string }
 
 /** Earlier versions of a file, kept in the snapshots of its volume. */
 export function VersionsModal({ path, name, onClose }: { path: string; name: string; onClose: () => void }) {
+  return (
+    <Modal open onClose={onClose} wide title={<span className="flex items-center gap-2"><History size={17} />{tr("Versions of “{0}”", name)}</span>} footer={<Button onClick={onClose}>{tr("Close")}</Button>}>
+      <VersionsView path={path} />
+    </Modal>
+  );
+}
+
+/** The versions list (the dialog above, and the Versions tab of Properties). */
+export function VersionsView({ path }: { path: string }) {
   const { confirm } = useUI();
   const { data, isLoading, error } = useQuery({ queryKey: ["versions", path], queryFn: () => api.get<{ versions: Version[]; writable: boolean }>(`/api/files/versions${q({ path })}`) });
   const restore = useAction((v: { snapshot: string; replace: boolean }) => api.post<{ path: string }>("/api/files/versions/restore", { path, ...v }), { success: (r) => tr("Version restored: {0}", r.path.split("/").pop() ?? "") });
   return (
-    <Modal open onClose={onClose} wide title={<span className="flex items-center gap-2"><History size={17} />{tr("Versions of “{0}”", name)}</span>} footer={<Button onClick={onClose}>{tr("Close")}</Button>}>
+    <div>
       <ErrorBox error={error || restore.error} />
       {isLoading ? <Spinner /> : !data?.versions.length ? (
         <Empty icon={<History />} title={tr("No previous versions")} text={tr("Versions come from volume snapshots (Btrfs or ZFS): schedule snapshots in Scheduled Tasks.")} />
@@ -40,6 +49,6 @@ export function VersionsModal({ path, name, onClose }: { path: string; name: str
         </table>
       )}
       <p className="mt-3 text-muted text-[12px]">{tr("On Windows, these versions also appear in the share's Properties → Previous Versions.")}</p>
-    </Modal>
+    </div>
   );
 }

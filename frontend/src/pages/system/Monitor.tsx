@@ -85,8 +85,8 @@ function PerfOverview({ go }: { go: (t: PerfTab) => void }) {
       </Card>
       <Card title={<span className="flex items-center gap-2"><Network size={16} />{tr("Network")}</span>}>
         <div className="mb-3 grid grid-cols-2 gap-3">
-          <Tile label={tr("Download")} value={s ? rate(s.netRx) : "—"} />
-          <Tile label={tr("Upload")} value={s ? rate(s.netTx) : "—"} />
+          <Tile label={tr("Download speed")} value={s ? rate(s.netRx) : "—"} />
+          <Tile label={tr("Upload speed")} value={s ? rate(s.netTx) : "—"} />
         </div>
         <AreaChart height={90} format={rate} series={[{ label: tr("Receive"), color: "var(--accent)", values: h.map((x) => x.netRx) }, { label: tr("Transmit"), color: "var(--accent-2)", values: h.map((x) => x.netTx) }]} />
       </Card>
@@ -192,8 +192,8 @@ function NetworkTab() {
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-2 gap-3">
-        <Tile label={tr("Download")} value={s ? rate(s.netRx) : "—"} />
-        <Tile label={tr("Upload")} value={s ? rate(s.netTx) : "—"} />
+        <Tile label={tr("Download speed")} value={s ? rate(s.netRx) : "—"} />
+        <Tile label={tr("Upload speed")} value={s ? rate(s.netTx) : "—"} />
       </div>
       <Card title={tr("Network")}>
         <AreaChart height={200} format={rate} series={[{ label: tr("Receive"), color: "var(--accent)", values: h.map((x) => x.netRx) }, { label: tr("Transmit"), color: "var(--accent-2)", values: h.map((x) => x.netTx) }]} />
