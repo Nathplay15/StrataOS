@@ -352,7 +352,8 @@ func (s *Server) inPhotoFolders(abs string) bool {
 }
 
 // takeoutAlbums makes the Google Photos albums and favourites of an import
-// albums of Photos owned by the account: an album of the same name of hers
+// albums of Photos owned by the account (the favourites are also marked as
+// the account's favourites): an album of the same name of hers
 // gets the missing photos (a second import adds nothing twice). It returns
 // the number of albums made or completed.
 func (s *Server) takeoutAlbums(owner, lang, root string, st *takeout.State) (int, error) {
@@ -415,6 +416,11 @@ func (s *Server) takeoutAlbums(owner, lang, root string, st *takeout.State) (int
 			if len(a.Items) > n || n == 0 {
 				made++
 			}
+		}
+		// The Google Photos favourites are also the account's favourites
+		// (the heart of Photos), on top of their album.
+		if u := state.User(owner); u != nil && len(st.Favorites) > 0 {
+			u.PhotoFavorites, _ = store.AddFavorites(u.PhotoFavorites, abs(st.Favorites))
 		}
 		return nil
 	})

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Check, Download, FolderPlus, ImagePlus, Link2, ListFilter, MessageCircle, Pencil, Plug, Plus, Search, SquareCheck, Trash2, Upload, Users, X, BookImage, CloudDownload } from "lucide-react";
+import { ArrowLeft, Check, Download, FolderPlus, Heart, ImagePlus, Link2, ListFilter, MessageCircle, Pencil, Plug, Plus, Search, SquareCheck, Trash2, Upload, Users, X, BookImage, CloudDownload } from "lucide-react";
 import { api, q } from "../lib/api";
 import { useAction } from "../lib/hooks";
 import type { Me } from "../lib/types";
@@ -14,7 +14,7 @@ import { tagLabel, tagOf } from "../lib/photoTags";
 import { Memories, MemoriesView, PeopleView, PersonTools, PlacesView, SmartProgress, ThingsView, placeLabel, useSmart, type Filter, type Memory, type Person, type Recap } from "./photos/Smart";
 import { TakeoutModal } from "./system/CloudImport";
 import { AlbumSlideshow, ShareAlbumModal, SlideshowButton, SocialPanel, roleOf, useFamily, useFeed, type Album } from "./photos/Family";
-import { AddToAlbum, Grid, ImportPhotos, PAGE, Scrubber, SelectionBar, Viewer, ZoomSlider, dayLabel, downloadAll, useShellInset, type Item, type Page } from "./photos/common";
+import { AddToAlbum, FavSelectionButton, Grid, ImportPhotos, PAGE, Scrubber, SelectionBar, Viewer, ZoomSlider, dayLabel, downloadAll, useShellInset, type Item, type Page } from "./photos/common";
 import { ZOOM_DEFAULT, ZOOM_SIZES, clampZoom, dayGroups, ofKind, type Kind } from "./photos/layout";
 import { PhotosChips, PhotosSideNav, PhotosTabBar, sectionList, type SectionId } from "./photos/Nav";
 import { AlbumsView, NewAlbumModal, SharedView } from "./photos/Albums";
@@ -64,12 +64,13 @@ export default function Photos({ me, initialSection }: { me: Me; initialSection?
   useEffect(() => { const t = setTimeout(() => setQText(search.trim()), 350); return () => clearTimeout(t); }, [search]);
   const [limit, setLimit] = useState(PAGE);
   const detail = !!album || !!filter || !!memory || !!recap;
-  const showGrid = section === "timeline" || detail;
+  const favView = section === "favorites" && !detail;
+  const showGrid = section === "timeline" || section === "favorites" || detail;
   const searching = smartSearch && !!qText && section === "timeline" && !memory && !recap;
   const fq = filter ? { [filter.kind]: filter.id } : {};
   const timeline = useQuery({
-    queryKey: ["photos", limit, album?.id ?? "", album || filter ? "" : qText, filter?.kind ?? "", filter?.id ?? ""],
-    queryFn: () => api.get<Page>(`/api/photos${q({ offset: 0, limit, album: album?.id, q: album || filter ? undefined : qText, ...fq })}`),
+    queryKey: ["photos", limit, album?.id ?? "", album || filter ? "" : qText, filter?.kind ?? "", filter?.id ?? "", favView ? "fav" : ""],
+    queryFn: () => api.get<Page>(`/api/photos${q({ offset: 0, limit, album: album?.id, q: album || filter ? undefined : qText, favorites: favView ? 1 : undefined, ...fq })}`),
     refetchInterval: (d) => (d.state.data?.running || d.state.data?.preparing || (d.state.data && !d.state.data.installed) ? 4000 : 60000),
   });
   // Search by description, tags and names (smart features on): best first.
@@ -231,6 +232,7 @@ export default function Photos({ me, initialSection }: { me: Me; initialSection?
     if (isLoading || !data) return <><ErrorBox error={error} /><Spinner /></>;
     if (needTools && !album) return <Card><Empty icon={<Plug />} title={tr("Preparing Photos…")} text={tr("The NAS is installing the picture tools, once (about 200 MB to download, a few minutes). Your photos appear here afterwards.")} action={<Spinner />} /></Card>;
     const timelineHome = section === "timeline" && !detail && !qText;
+    if (favView && items.length === 0 && !qText) return <><ErrorBox error={error} /><Card><Empty icon={<Heart />} title={tr("No favourites yet")} text={tr("Click the heart on a photo or a video (or right-click it) to find it here, on every device.")} /></Card></>;
     return <>
       <ErrorBox error={error} />
       {timelineHome && <PwaPhotoUpload />}
@@ -257,8 +259,9 @@ export default function Photos({ me, initialSection }: { me: Me; initialSection?
           {album
             ? <Button size="sm" icon={<X size={14} />} disabled={!selected.length} loading={removeItems.isPending} onClick={() => removeItems.mutate(selected)}>{tr("Remove from album")}</Button>
             : <Button size="sm" variant="primary" icon={<FolderPlus size={14} />} disabled={!selected.length} onClick={() => setAdding(true)}>{tr("Add to album")}</Button>}
+          <FavSelectionButton paths={selected} />
           <Button size="sm" icon={<Download size={14} />} disabled={!selected.length} onClick={() => downloadAll(selected)} title={tr("Download")} aria-label={tr("Download")} />
-          {!album && !memory && !recap && (
+          {!album && !memory && !recap && !favView && (
             <Button size="sm" variant="danger" icon={<Trash2 size={14} />} disabled={!selected.length} loading={trash.isPending} title={tr("Move to the trash")} aria-label={tr("Move to the trash")}
               onClick={async () => { if (await confirm({ title: tr("Move to the trash?"), text: trn(selected.length, "{0} photo will be moved to the trash of its share.", "{0} photos will be moved to the trash of their share."), danger: true })) trash.mutate(selected); }} />
           )}

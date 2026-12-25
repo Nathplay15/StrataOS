@@ -11521,5 +11521,13 @@
  "Maximised windows join the top bar": "Gemaximaliseerde vensters gaan op in de bovenbalk",
  "In the desktop mode, a maximised window drops its title bar: its name and buttons go to the right of the top bar. Kept by this browser.": "In de bureaubladmodus verliest een gemaximaliseerd venster zijn titelbalk: naam en knoppen staan dan rechts in de bovenbalk. Bewaard door deze browser.",
  "Opaque window frames instead of frosted ones: easier to read, and lighter for older computers. Kept by this browser.": "Ondoorzichtige vensterranden in plaats van matglas: beter leesbaar en lichter voor oudere computers. Bewaard door deze browser.",
- "Preparing the RAID {0} %: you can already use it": "RAID wordt voorbereid {0} %: u kunt het al gebruiken"
+ "Preparing the RAID {0} %: you can already use it": "RAID wordt voorbereid {0} %: u kunt het al gebruiken",
+ "Click the heart on a photo or a video (or right-click it) to find it here, on every device.": "Klik op het hartje van een foto of video (of klik er met de rechtermuisknop op) om hem hier terug te vinden, op al uw apparaten.",
+ "Click the heart on the page of a film or a series (or right-click its poster) to find it here, on every device.": "Klik op het hartje op de pagina van een film of serie (of klik met de rechtermuisknop op de poster) om hem hier terug te vinden, op al uw apparaten.",
+ "Favourite photos and videos of each account (added when missing)": "Favoriete foto's en video's van elk account (toegevoegd als ze ontbreken)",
+ "No favourites yet": "Nog geen favorieten",
+ "{0} item added to the favourites": "{0} item toegevoegd aan de favorieten",
+ "{0} items added to the favourites": "{0} items toegevoegd aan de favorieten",
+ "{0} item removed from the favourites": "{0} item verwijderd uit de favorieten",
+ "{0} items removed from the favourites": "{0} items verwijderd uit de favorieten"
 }

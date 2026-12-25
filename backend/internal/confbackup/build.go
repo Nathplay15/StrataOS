@@ -134,6 +134,9 @@ type Secrets struct {
 	// Music: the playlists and favourite songs of the Music app (by file
 	// path). Private family data: only ever in the encrypted part.
 	Music *music.Backup `json:"music,omitempty"`
+	// PhotoFavorites: the favourite photos and videos of each account
+	// (account → file paths). Private: only ever in the encrypted part.
+	PhotoFavorites map[string][]string `json:"photoFavorites,omitempty"`
 	// Meals: the meal plans of the Meal planning app (plans, sharing and
 	// meals). Private family data: only ever in the encrypted part.
 	Meals []meals.Plan `json:"meals,omitempty"`

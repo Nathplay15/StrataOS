@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronLeft, ChevronRight, Download, Play, Upload, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Download, Expand, Heart, Play, SquareCheck, Upload, X } from "lucide-react";
 import { api, q } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
 import { bytes, cx, dateTime } from "../../lib/format";
 import { locale, tr, trn } from "../../lib/i18n";
 import type { Share } from "../../lib/types";
 import { CastButton } from "../../components/Cast";
-import { Button, Checkbox, ErrorBox, Field, Input, Modal, Notice, Select } from "../../components/ui";
+import { Button, Checkbox, ErrorBox, Field, Input, MenuItem, Modal, Notice, Select } from "../../components/ui";
+import { HeartButton, useFavorites } from "../../components/Favorites";
+import { ContextMenu, MenuSeparator, menuPoint } from "../../desktop/ContextMenu";
 import { ViewerSocial, roleOf, type Album } from "./Family";
 import { monthMarks, ZOOM_SIZES, type DayGroup, type Item } from "./layout";
 
@@ -69,6 +71,7 @@ export function Viewer({ items, index, onIndex, onClose, album }: { items: Item[
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
   }, [index, items.length, onClose, onIndex]);
+  const fav = useFavorites();
   if (!it) return null;
   const name = it.path.split("/").pop();
   return createPortal(
@@ -76,6 +79,7 @@ export function Viewer({ items, index, onIndex, onClose, album }: { items: Item[
       <div className="flex items-center gap-3 px-4 py-3 text-[13px]">
         <div className="min-w-0 flex-1"><div className="truncate font-medium">{name}</div><div className="text-white/60">{dateTime(it.date * 1000)} · {bytes(it.size)}</div></div>
         {album && <ViewerSocial album={album} photo={it.path} />}
+        <HeartButton dark on={fav.set.has(it.path)} disabled={!fav.loaded} onClick={() => fav.toggle([it.path], !fav.set.has(it.path))} />
         <CastButton path={it.path} name={name ?? ""} dark />
         <a href={original(it.path, false)} className="rounded-lg p-2 hover:bg-white/10" title={tr("Download")}><Download size={18} /></a>
         <button className="rounded-lg p-2 hover:bg-white/10" onClick={onClose} title={tr("Close")}><X size={20} /></button>
@@ -102,6 +106,9 @@ export function Grid({ groups, size, selected, selecting, onSelect, onOpen }: {
   onSelect?: (paths: string[], on: boolean) => void; onOpen: (i: number) => void;
 }) {
   const sel = new Set(selected);
+  const fav = useFavorites();
+  // The right-click menu of a thumbnail (Shift+F10 or the menu key too).
+  const [menu, setMenu] = useState<{ x: number; y: number; index: number; item: Item } | null>(null);
   // At least three columns, even on a phone.
   const style = { gridTemplateColumns: `repeat(auto-fill, minmax(min(${size}px, calc((100% - 8px) / 3)), 1fr))` } as CSSProperties;
   return (
@@ -123,12 +130,21 @@ export function Grid({ groups, size, selected, selecting, onSelect, onOpen }: {
             <div className="grid gap-1" style={style}>
               {g.items.map((it, k) => {
                 const on = sel.has(it.path);
+                const isFav = fav.set.has(it.path);
                 return (
-                  <div key={it.path} className={cx("group relative aspect-square overflow-hidden rounded-md bg-panel-2", on && "ring-3 ring-accent")} data-photo={it.path}>
+                  <div key={it.path} className={cx("group relative aspect-square overflow-hidden rounded-md bg-panel-2", on && "ring-3 ring-accent")} data-photo={it.path}
+                    onContextMenu={(e) => { e.preventDefault(); setMenu({ ...menuPoint(e), index: g.start + k, item: it }); }}>
                     <button type="button" className="block h-full w-full" onClick={() => (selecting && onSelect ? onSelect([it.path], !on) : onOpen(g.start + k))} aria-label={it.path.split("/").pop()}>
                       <img src={thumb(it.path, size > 180 ? "l" : "s")} alt="" loading="lazy" className={cx("h-full w-full object-cover transition", on ? "scale-90 rounded" : "group-hover:scale-105")} />
                     </button>
                     {it.video && <span className="pointer-events-none absolute right-1.5 bottom-1.5 rounded-full bg-black/60 p-1 text-white"><Play size={12} /></span>}
+                    {fav.loaded && !selecting && (
+                      <button type="button" onClick={() => fav.toggle([it.path], !isFav)} aria-pressed={isFav} aria-label={isFav ? tr("Remove from favourites") : tr("Add to favourites")} title={isFav ? tr("Remove from favourites") : tr("Add to favourites")} data-fav={isFav ? "on" : "off"}
+                        className={cx("absolute top-1 right-1 rounded-full p-1 text-white drop-shadow transition", isFav ? "" : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100")}>
+                        <Heart size={16} fill={isFav ? "currentColor" : "rgba(0,0,0,0.25)"} />
+                      </button>
+                    )}
+                    {selecting && isFav && <span className="pointer-events-none absolute top-1.5 right-1.5 text-white drop-shadow" aria-label={tr("Favourite")}><Heart size={14} fill="currentColor" /></span>}
                     {onSelect && (
                       <button type="button" onClick={() => onSelect([it.path], !on)} aria-pressed={on} aria-label={tr("Select")}
                         className={cx("absolute top-1.5 left-1.5 flex h-5 w-5 items-center justify-center rounded-full border-2 transition", on ? "border-accent bg-accent text-white" : "border-white/90 bg-black/30 text-transparent", !selecting && !on && "opacity-0 group-hover:opacity-100 focus-visible:opacity-100")}>
@@ -142,8 +158,28 @@ export function Grid({ groups, size, selected, selecting, onSelect, onOpen }: {
           </section>
         );
       })}
+      {menu && (
+        <ContextMenu x={menu.x} y={menu.y} label={menu.item.path.split("/").pop() ?? ""} onClose={() => setMenu(null)}>
+          <MenuItem icon={<Expand size={15} />} onClick={() => { setMenu(null); onOpen(menu.index); }}>{tr("Open")}</MenuItem>
+          {fav.set.has(menu.item.path)
+            ? <MenuItem icon={<Heart size={15} fill="currentColor" />} onClick={() => { setMenu(null); fav.toggle([menu.item.path], false); }}>{tr("Remove from favourites")}</MenuItem>
+            : <MenuItem icon={<Heart size={15} />} onClick={() => { setMenu(null); fav.toggle([menu.item.path], true); }}>{tr("Add to favourites")}</MenuItem>}
+          {onSelect && <MenuItem icon={<SquareCheck size={15} />} onClick={() => { setMenu(null); onSelect([menu.item.path], !sel.has(menu.item.path)); }}>{sel.has(menu.item.path) ? tr("Clear selection") : tr("Select")}</MenuItem>}
+          <MenuSeparator />
+          <MenuItem icon={<Download size={15} />} onClick={() => { setMenu(null); downloadAll([menu.item.path]); }}>{tr("Download")}</MenuItem>
+        </ContextMenu>
+      )}
     </div>
   );
+}
+
+/** The heart of the selection bar: adds the selection to the favourites,
+ *  or removes it when every selected item is already one. */
+export function FavSelectionButton({ paths }: { paths: string[] }) {
+  const fav = useFavorites();
+  const add = paths.some((p) => !fav.set.has(p));
+  const label = add ? tr("Add to favourites") : tr("Remove from favourites");
+  return <Button size="sm" icon={<Heart size={14} fill={add ? "none" : "currentColor"} />} disabled={!paths.length || !fav.loaded} loading={fav.pending} onClick={() => fav.toggle(paths, add)} title={label} aria-label={label} data-fav-selection={add ? "add" : "remove"}><span className="hidden @xl:inline">{add ? tr("Favourite") : tr("Remove from favourites")}</span></Button>;
 }
 
 /** The year/month scrubber on the right edge of the timeline. */

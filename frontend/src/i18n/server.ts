@@ -6404,4 +6404,7 @@ export const serverTexts: [string, string][] = [
   ["La source de secours des mises à jour de StrataOS n'a pas pu être écrite : {0}", "The backup source of StrataOS updates could not be written: {0}"],
   ["Source de mises à jour de secours", "Backup update source"],
   ["La source de secours des mises à jour de StrataOS propose StrataOS {0} avec d'autres fichiers que le dépôt principal : elle est laissée de côté.", "The backup source of StrataOS updates offers StrataOS {0} with other files than the main repository: it is left out."],
+  // Photo favourites (0.24)
+  ["choisissez entre 1 et 1000 photos ou vidéos", "choose 1 to 1000 photos or videos"],
+  ["trop de favoris", "too many favourites"],
 ];

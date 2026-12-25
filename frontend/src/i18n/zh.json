@@ -11521,5 +11521,13 @@
  "Maximised windows join the top bar": "最大化的窗口并入顶栏",
  "In the desktop mode, a maximised window drops its title bar: its name and buttons go to the right of the top bar. Kept by this browser.": "在桌面模式下，最大化的窗口不再显示标题栏：其名称和按钮移到顶栏右侧。由此浏览器保存。",
  "Opaque window frames instead of frosted ones: easier to read, and lighter for older computers. Kept by this browser.": "窗口边框不透明，而不是磨砂效果：更易阅读，也更适合较旧的电脑。由此浏览器保存。",
- "Preparing the RAID {0} %: you can already use it": "正在准备 RAID {0} %：现在已可使用"
+ "Preparing the RAID {0} %: you can already use it": "正在准备 RAID {0} %：现在已可使用",
+ "Click the heart on a photo or a video (or right-click it) to find it here, on every device.": "点击照片或视频上的爱心（或右键点击它），即可在这里找到它，所有设备都一样。",
+ "Click the heart on the page of a film or a series (or right-click its poster) to find it here, on every device.": "点击电影或剧集页面上的爱心（或右键点击其海报），即可在这里找到它，所有设备都一样。",
+ "Favourite photos and videos of each account (added when missing)": "每个账户收藏的照片和视频（缺少时添加）",
+ "No favourites yet": "还没有收藏",
+ "{0} item added to the favourites": "已将 {0} 项加入收藏",
+ "{0} items added to the favourites": "已将 {0} 项加入收藏",
+ "{0} item removed from the favourites": "已从收藏中移除 {0} 项",
+ "{0} items removed from the favourites": "已从收藏中移除 {0} 项"
 }
