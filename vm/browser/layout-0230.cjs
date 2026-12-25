@@ -141,15 +141,27 @@ const menuItems = (page) => page.locator("[role=menu] [role=menuitem]:visible").
   const fc = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "en-US" });
   const f = await fc.newPage();
   await signIn(f, "classic", USER);
-  const row = (name) => f.locator(`[data-file="${name}"]`).first();
-  const into = async (name) => { await row(name).dblclick(); await sleep(1500); };
+  const row = (name) => f.locator(`tr[data-file="${name}"], div[data-file="${name}"]`).first();
+  // A folder opens with a click on its name.
+  const into = async (name) => {
+    try {
+      await row(name).locator("button").first().click({ timeout: 15000 });
+    } catch (e) {
+      out("files_seen", (await f.locator("[data-file]").evaluateAll((l) => l.map((x) => x.getAttribute("data-file")))).join(",") + " at " + (await f.locator("nav[aria-label=Path]").innerText().catch(() => "?")).replace(/\s+/g, " "));
+      await shot(f, "files-error");
+      throw e;
+    }
+    await sleep(1500);
+  };
   await step("paste", async () => {
     await open(f, "/files");
     await f.locator("[data-files-app]").waitFor({ timeout: 15000 });
-    await into(SHARE);
+    // The shared folder from the places on the left, then the folders in the list.
+    await f.locator("nav[aria-label=Places]").getByText(SHARE, { exact: true }).first().click({ timeout: 15000 }).catch(() => into(SHARE));
+    await sleep(1500);
     await into("E2ELAY");
     await into("src");
-    await row("a.txt").click();
+    await row("a.txt").locator("input[type=checkbox], [role=checkbox]").first().click();
     await f.getByRole("button", { name: "Copy", exact: true }).first().click();
     await f.getByRole("button", { name: "Parent folder" }).first().click();
     await sleep(1500);

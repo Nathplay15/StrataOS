@@ -13,7 +13,7 @@ check "group created with a member" "$(c POST /api/groups -d "{\"name\":\"$GRP\"
 # Shared-folder wizard: General (volume, quota, hidden) then Who can open it.
 body=$(python3 -c "import json; print(json.dumps({'name':'$SH','path':'/srv/strata/main/$SH','description':'e2e b6','smb':True,'nfs':False,'guest':False,'browseable':False,'recycleBin':True,'timeMachine':False,'quotaGb':2,'quotaBlock':False,'permissions':{'$ADMIN_USER':'rw','@$GRP':'ro'},'nfsClients':'','nfsOptions':''}))")
 check "shared folder created from the wizard" "$(c POST /api/shares -d "$body" | py 'print("error: "+str(d) if isinstance(d,dict) and d.get("error") else "created")')" "created"
-check "first-step settings kept" "$(c GET /api/shares | py "s=[x for x in d if x['name']=='$SH'][0]; print(s['quotaGb'], s['browseable'], s['recycleBin'], sorted(s['permissions'].items()))")" "2 False True [('$ADMIN_USER', 'rw'), ('@$GRP', 'ro')]"
+check "first-step settings kept" "$(c GET /api/shares | py "s=[x for x in d if x['name']=='$SH'][0]; print(s['quotaGb'], s['browseable'], s['recycleBin'], sorted(s['permissions'].items()))")" "2 False True [('@$GRP', 'ro'), ('$ADMIN_USER', 'rw')]"
 check "group right on disk (ACL)" "$(vm "getfacl -p /srv/strata/main/$SH 2>/dev/null | grep '^group:$GRP:'")" "group:$GRP:r-x"
 # Group edit, Folder access tab: the group's right becomes read and write.
 upd=$(c GET /api/shares | py "s=[x for x in d if x['name']=='$SH'][0]; s['permissions']['@$GRP']='rw'; print(json.dumps(s))")
