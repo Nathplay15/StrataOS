@@ -366,9 +366,21 @@ Not verified for 0.23.0:
 - [ ] **The new layout on a real NAS with real users**: checked in a VM with a real browser (setup at desktop and phone sizes, icon groups, Files, Control Panel, sign-in with two-factor), not on other browsers than Chromium.
 - [ ] **The Android app 0.16.0 and the desktop app against 0.23** (unit tests and builds only).
 
-### Next
+## 0.24 — accounts, rights inside folders, favourites, disks
 
-- [ ] Photo favourites, rights applied to subfolders, invite links, a password policy, moving Docker's data, a disk test schedule, ejecting a USB disk from the top bar.
+Done in 0.24.0 (ticked).
+
+- [x] **Password rules and expiry**, a forced change at the next sign-in, and **invitation links** with optional approval.
+- [x] **Rights applied inside shared folders** (Merge / Overwrite / This folder only), the same in Files, WebDAV, SMB and SFTP, and a permission viewer from the NAS's own rights.
+- [x] **Favourites** in Photos and Videos, per account, kept on the NAS.
+- [x] **Disk test plans** with results per disk, and **Eject** for USB disks.
+- [x] **Docker's data moved to another volume**, checked copy and automatic roll-back.
+
+Not verified for 0.24.0:
+
+- [ ] Moving Docker to a ZFS volume; a real SMART failure; real USB hardware for eject (VM USB disks only).
+- [ ] An account whose password change is due can still pair the phone or desktop app with the old password; expiry applies to web sign-in.
+- [ ] SAS/SCSI disks report no self-test result ("aborted: the disk gave no result").
 
 ## Later
 
