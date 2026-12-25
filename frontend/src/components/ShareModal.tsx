@@ -12,6 +12,8 @@ import { Button, ErrorBox, Field, Input, Modal, Notice, Select, Spinner, Switch,
 import { AdvancedOptions } from "./AdvancedOptions";
 import { DomainPerms } from "./DomainPerms";
 import { PermPicker } from "./PermPicker";
+import { ApplyInside, DEFAULT_APPLY, type ApplyMode } from "./ApplyInside";
+import { useJobs } from "../lib/jobs";
 
 export type ShareTab = "general" | "permissions" | "advanced";
 
@@ -31,10 +33,28 @@ export function ShareModal({ initial, onClose, tab: firstTab = "general", onSave
   const [base, setBase] = useState("");
   const [pass, setPass] = useState({ a: "", b: "" });
   const [recovery, setRecovery] = useState("");
-  const save = useAction(() => (editing ? api.put(`/api/shares/${encodeURIComponent(initial!.name)}`, s) : api.post<{ recoveryKey?: string }>("/api/shares", { ...s, passphrase: s.encrypted ? pass.a : undefined })), {
+  // What the rights do inside the folder: sent only when they changed
+  // (a new folder, other rights, guest access or another path).
+  const [apply, setApply] = useState<ApplyMode>(DEFAULT_APPLY);
+  const [applyPass, setApplyPass] = useState("");
+  const { track } = useJobs();
+  const rightsChanged = !editing || s.guest !== initial!.guest || s.path !== initial!.path || JSON.stringify(Object.entries(s.permissions).sort()) !== JSON.stringify(Object.entries(initial!.permissions ?? {}).sort());
+  const applySent = rightsChanged && !s.guest ? apply : "none";
+  const save = useAction(() => {
+    const extra = { apply: applySent, applyPassword: applySent === "overwrite" ? applyPass : undefined };
+    return editing ? api.put(`/api/shares/${encodeURIComponent(initial!.name)}`, { ...s, ...extra }) : api.post<{ recoveryKey?: string }>("/api/shares", { ...s, ...extra, passphrase: s.encrypted ? pass.a : undefined });
+  }, {
     success: editing ? tr("Share updated") : tr("Share created"),
-    onDone: (r) => { onSaved?.(s.name); const k = (r as { recoveryKey?: string } | null)?.recoveryKey; if (k) setRecovery(k); else onClose(); },
+    onDone: (r) => {
+      onSaved?.(s.name);
+      const res = r as { recoveryKey?: string; job?: unknown } | null;
+      if (res?.job) track(res.job);
+      if (res?.recoveryKey) setRecovery(res.recoveryKey); else onClose();
+    },
   });
+  // The rights did not change: they can still be applied inside now
+  // (subfolders made before, or rights changed on them since).
+  const applyNow = useAction(() => api.post("/api/files/acl/apply", { path: initial!.path, mode: apply, password: apply === "overwrite" ? applyPass : undefined }));
   const passOK = !s.encrypted || editing || (pass.a.length >= 8 && pass.a === pass.b);
   // The name is checked while typing (the server says the same rule).
   const nameOK = !s.name || shareNameOK(s.name.trim()) || (editing && s.name === initial?.name);
@@ -160,7 +180,17 @@ export function ShareModal({ initial, onClose, tab: firstTab = "general", onSave
         </div>
       )}
       <DomainPerms perms={s.permissions} local={new Set([ALL_USERS, ...(users.data ?? []).map((u) => u.username), ...(groups.data ?? []).map((g) => "@" + g.name)])} setPerm={setPerm} />
-      <p className="mt-3 text-[12px] text-muted">{tr("A person's own right comes first; otherwise the best right of their groups applies. The rights are set on the whole folder, subfolders included.")}</p>
+      <p className="mt-3 text-[12px] text-muted">{tr("A person's own right comes first; otherwise the best right of their groups applies.")}</p>
+      <div className="mt-4 rounded-[var(--radius-card)] border border-line p-4">
+        <ApplyInside value={apply} onChange={setApply} wholeShare password={applyPass} onPassword={setApplyPass} />
+        {editing && !rightsChanged && (
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <span className="text-[12px] text-muted">{tr("The rights did not change. You can still apply them to what is inside now.")}</span>
+            <Button size="sm" disabled={apply === "none"} loading={applyNow.isPending} onClick={() => applyNow.mutate()} data-apply-now>{tr("Apply inside now")}</Button>
+          </div>
+        )}
+        <ErrorBox error={applyNow.error} />
+      </div>
     </div>
   );
 

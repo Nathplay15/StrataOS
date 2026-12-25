@@ -332,6 +332,10 @@ How many things on the NAS need a look: the same number as "2 things to look at"
 
 Shared folders → **Open on my computer** (also in Files and on the home page): it shows the address of the folder (`\\nas\Photos` on Windows, `smb://nas/Photos` on a Mac or Linux), a copy button and the steps for your system. If the name of the NAS does not work, use the IP address listed under *If it does not work*.
 
+### How do I give someone read-only access to one folder inside a shared folder?
+
+In Files, right-click the folder → **Properties** → **Permissions**. Under **Who can open this folder**, add the person (or a group) and choose **Read only**, then pick what happens to what is already inside: **Merge** (recommended) or **Overwrite** (exactly these rights everywhere inside), and **Save rights**. It works the same over the network (SMB), SFTP, WebDAV and in Files. To check, open Control Panel → Users and groups → **Permission viewer**. See [guide section 6](GUIDE.md#6-access-your-files).
+
 ### Can I search the NAS from my Mac's Finder (Spotlight)?
 
 Yes. Open a shared folder of the NAS in the Finder and type in its search box: files come up by their name and by the words inside them (text, Office, PDF… once indexed). You only see the files your account may open. Nothing to install on the Mac or on the NAS; an administrator can turn it off in Settings → Advanced → File sharing (SMB). From the web interface, the search at the top (Ctrl+K) finds the same files and also what you keep in the apps (notes, recipes, papers…).

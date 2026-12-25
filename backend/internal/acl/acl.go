@@ -58,7 +58,9 @@ func Parse(out string) []Entry {
 	var out2 []Entry
 	for _, ln := range strings.Split(out, "\n") {
 		ln = strings.TrimSpace(ln)
-		if ln == "" || strings.HasPrefix(ln, "#") {
+		// The default ACL of a folder (default:user::rwx…) is not part of
+		// its access entries: Set and SetDefault write it on their own.
+		if ln == "" || strings.HasPrefix(ln, "#") || strings.HasPrefix(ln, "default:") {
 			continue
 		}
 		parts := strings.SplitN(ln, ":", 3)
@@ -176,6 +178,19 @@ func Set(path string, entries []Entry) error {
 		return err
 	}
 	return nil
+}
+
+// SetDefault replaces the default ACL of a folder (what new files and
+// folders created in it get) by entries, validated like Set.
+func SetDefault(path string, entries []Entry) error {
+	if err := Validate(entries); err != nil {
+		return err
+	}
+	if _, err := Setfacl(path, "-k"); err != nil {
+		return err
+	}
+	_, err := Setfacl(path, "-d", "-m", Spec(entries))
+	return err
 }
 
 // permAnd intersects two "rwx"-style permission strings, permOr unions them.
