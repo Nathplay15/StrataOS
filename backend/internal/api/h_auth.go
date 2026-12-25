@@ -38,6 +38,9 @@ func newNASDefaults(st *store.State) {
 	}
 	g.Enabled = true
 	g.Defaults()
+	// Common passwords ("password1", "azertyuiop"…) are refused from the
+	// start (an upgraded NAS keeps its rules: nothing new is refused there).
+	st.Settings.PasswordPolicy.NoCommon = true
 }
 
 func (s *Server) setupNeeded() bool {
@@ -112,6 +115,11 @@ type meResp struct {
 	// UI: interface level and the advanced features in use (h_uilevel.go),
 	// so the first screen is built without waiting for GET /api/ui.
 	UI *uiInfo `json:"ui,omitempty"`
+	// PasswordChange: the password must be changed before anything else
+	// ("required" by an administrator, or "expired"); PasswordExpires: when
+	// it expires, once the warning period has begun (passpolicy.go).
+	PasswordChange  string     `json:"passwordChange,omitempty"`
+	PasswordExpires *time.Time `json:"passwordExpires,omitempty"`
 }
 
 // Test hooks for the first-run setup: the tests never create real system
@@ -184,8 +192,8 @@ func (s *Server) authRoutes() {
 			writeErr(w, badErr(err))
 			return
 		}
-		if err := accounts.ValidPassword(req.Password); err != nil {
-			writeErr(w, badErr(err))
+		if err := s.passwordAllowed(req.Username, req.Password); err != nil {
+			writeErr(w, err)
 			return
 		}
 		claimID := make([]byte, 16)
@@ -248,7 +256,7 @@ func (s *Server) authRoutes() {
 				// completing now would race it (and clear its claim).
 				return &Error{Status: http.StatusConflict, Msg: "setup already in progress"}
 			}
-			st.Users = append(st.Users, &store.User{Username: req.Username, FullName: req.FullName, Role: "admin", PasswordHash: hash, SSH: true, CreatedAt: time.Now()})
+			st.Users = append(st.Users, &store.User{Username: req.Username, FullName: req.FullName, Role: "admin", PasswordHash: hash, SSH: true, CreatedAt: time.Now(), PasswordChanged: time.Now()})
 			// The wizard goes on with the storage: a reload or a closed tab
 			// reopens it there (GET /api/me).
 			st.Setup = &store.SetupState{Step: store.SetupStepStorage, Updated: time.Now()}
@@ -450,6 +458,7 @@ func (s *Server) authRoutes() {
 			}
 		})
 		if m.Username != "" {
+			s.passwordStatus(&m)
 			m.TwoFactorPrompt = s.twoFactorPrompt(m.Username, true, sessionFrom(r.Context()).MFA)
 			ui := s.uiInfo(m.Role == "admin")
 			m.UI = &ui
@@ -523,8 +532,8 @@ func (s *Server) authRoutes() {
 }
 
 func (s *Server) changePassword(name, pw string) error {
-	if err := accounts.ValidPassword(pw); err != nil {
-		return badErr(err)
+	if err := s.passwordAllowed(name, pw); err != nil {
+		return err
 	}
 	// After a system restore point, accounts created later exist in StrataOS
 	// but not in the system: setting the password recreates them.
@@ -558,6 +567,10 @@ func (s *Server) changePassword(name, pw string) error {
 				u.APITokens, u.S3Keys, u.MobileDevices = nil, nil, nil
 			}
 			u.PasswordHash = h
+			// A new password starts a new validity period and answers a
+			// change asked for (PUT /api/users may ask again just after).
+			u.PasswordChanged = time.Now()
+			u.MustChangePassword = false
 		}
 		return nil
 	})

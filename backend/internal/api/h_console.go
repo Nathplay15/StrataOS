@@ -474,8 +474,8 @@ func (s *Server) consoleRoutes() {
 		}
 		// Mistakes in the form do not use the code up.
 		req.Username = strings.ToLower(strings.TrimSpace(req.Username))
-		if err := accounts.ValidPassword(req.Password); err != nil {
-			return nil, badErr(err)
+		if err := s.passwordAllowed(req.Username, req.Password); err != nil {
+			return nil, err
 		}
 		admins := s.recoveryAdmins()
 		if req.Create {
@@ -552,7 +552,7 @@ func (s *Server) createRecoveryAdmin(name, fullName, password string) error {
 		return err
 	}
 	if err := s.store.Update(func(st *store.State) error {
-		st.Users = append(st.Users, &store.User{Username: name, FullName: fullName, Role: "admin", PasswordHash: hash, SSH: true, CreatedAt: time.Now()})
+		st.Users = append(st.Users, &store.User{Username: name, FullName: fullName, Role: "admin", PasswordHash: hash, SSH: true, CreatedAt: time.Now(), PasswordChanged: time.Now()})
 		return nil
 	}); err != nil {
 		return err

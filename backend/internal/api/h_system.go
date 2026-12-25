@@ -462,7 +462,8 @@ func (s *Server) systemRoutes() {
 			if req.OSPass == "********" {
 				req.OSPass = st.Settings.OSPass
 			}
-			req.MetricsToken = st.Settings.MetricsToken // managed by PUT /api/metrics
+			req.MetricsToken = st.Settings.MetricsToken     // managed by PUT /api/metrics
+			req.PasswordPolicy = st.Settings.PasswordPolicy // managed by PUT /api/accounts/password-policy
 			if req.ACMEToken == "********" {
 				req.ACMEToken = st.Settings.ACMEToken
 			}

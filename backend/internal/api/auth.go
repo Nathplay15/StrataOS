@@ -430,10 +430,16 @@ func (s *Server) authenticate(next http.Handler, adminOnly bool) http.Handler {
 		// Reject sessions of users disabled or deleted since login, and the
 		// web sessions of a mobile device revoked since.
 		var ok, setup bool
+		var pwDue string
 		s.store.Read(func(st *store.State) {
 			u := st.User(ss.User)
 			ok = u != nil && !u.Disabled && (ss.Device == "" || u.MobileDevice(ss.Device) != nil)
 			setup = ok && setupOnly(st, u, time.Now(), ss.MFA)
+			if ok && ss.Device == "" {
+				// The web session of a paired phone is not asked: the app
+				// cannot change its own account's password.
+				pwDue = passwordDue(st, u, time.Now())
+			}
 		})
 		if !ok {
 			s.sessions.delete(c.Value)
@@ -450,6 +456,11 @@ func (s *Server) authenticate(next http.Handler, adminOnly bool) http.Handler {
 		// Two-factor required (h_access.go): only its setup until done.
 		if setup && !gate.SetupAllowed(r.Pattern) {
 			writeJSON(w, http.StatusForbidden, map[string]any{"error": errSetupFirst, "twoFactorSetup": true})
+			return
+		}
+		// Password to change first (passpolicy.go): only that until done.
+		if pwDue != "" && !passwordChangePaths[r.Pattern] {
+			writeJSON(w, http.StatusForbidden, map[string]any{"error": errPasswordFirst, "passwordChange": pwDue})
 			return
 		}
 		if s.ransomWriteBlocked(r, ss.User) {
