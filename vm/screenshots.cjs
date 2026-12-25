@@ -47,20 +47,15 @@ const shots = {
   appcenter: { windows: [{ app: "appcenter", maximized: true }] },
   backup: { windows: [{ app: "backup", maximized: true }] },
   "security-advisor": { windows: [{ app: "control", section: "security", maximized: true }] },
-  datastores: {
-    windows: [{ app: "backup", maximized: true }],
-    after: async (p) => {
-      await p.getByText("Backup repositories", { exact: true }).first().evaluate((e) => e.parentElement.scrollIntoView({ block: "start" }));
-      await sleep(1500);
-    },
-  },
+  datastores: { windows: [{ app: "backup", section: "repositories", maximized: true }] },
   firewall: { windows: [{ app: "control", section: "security", maximized: true }], after: tab("Firewall") },
   "virtual-networks": { windows: [{ app: "control", section: "network", maximized: true }], after: tab("Virtual networks") },
   restore: {
-    windows: [{ app: "backup", maximized: true }],
+    windows: [{ app: "backup", section: "tasks", maximized: true }],
     after: async (p) => {
-      // Source → point in time → Documents → two folders → the restore step with its preview.
+      // Restore… ▾ › From a backup → source → point in time → Documents → two folders → the restore step with its preview.
       await p.getByRole("button", { name: "Restore…" }).first().click();
+      await p.getByRole("menuitem", { name: "From a backup or a version" }).first().click();
       await sleep(2500);
       await p.getByText("Family files → repository").last().click();
       await next(p);

@@ -1,186 +1,24 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Cloud, Copy, HardDrive } from "lucide-react";
 import { SetupSteps } from "../../components/SetupGuide";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArchiveRestore, ArrowLeftRight, Cloud, Download, Copy, DatabaseBackup, Edit3, FolderSync, HardDrive, History, Layers, Play, Plus, RefreshCw, RotateCcw, Trash2, Vault as VaultIcon } from "lucide-react";
 import { api } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
-import type { BackupTask, Job, ScheduleRun } from "../../lib/types";
-import { waitJob } from "../storage/StorageAssistant";
-import { ago, bytes, cx, dateTime } from "../../lib/format";
-import { Badge, Button, Card, Checkbox, Empty, ErrorBox, Field, IconButton, Input, Modal, Notice, PageHeader, Select, Spinner, Switch, TechnicalDetails, useUI } from "../../components/ui";
-import { ScheduleEditor, describeCron, fromCron, toCron, type Plan } from "./Schedules";
-import { tr, trn, srv } from "../../lib/i18n";
-import { simpleMode, useUILevel } from "../../lib/uilevel";
-import { certChanged, TLSTrustField, trustOf } from "../../components/TLSTrust";
-import { TimeMachineCard } from "./TimeMachine";
-import { ComputersSummary } from "./Computers";
-import { RescueCard } from "./Rescue";
-import { BackupVMPicker } from "./BackupVMs";
-import { ProtectionCard, RestoreTestBadge } from "./Protection";
-import { RestoreWizard } from "../../components/RestoreWizard";
-import { DatastoresCard, useDatastores } from "./Datastores";
-import { SaaSBackupCard } from "./SaaSBackup";
-import { RunIcon, runTone, StopJobButton } from "../../components/StopJob";
+import type { BackupTask } from "../../lib/types";
+import { cx } from "../../lib/format";
+import { Button, Checkbox, ErrorBox, Field, IconButton, Input, Modal, Notice, Select, Switch, useUI } from "../../components/ui";
+import { ScheduleEditor, describeCron, fromCron, toCron, type Plan } from "../system/Schedules";
+import { tr, srv } from "../../lib/i18n";
+import { TLSTrustField, trustOf } from "../../components/TLSTrust";
+import { BackupVMPicker } from "../system/BackupVMs";
+import { useDatastores } from "../system/Datastores";
 import { FolderPicker } from "../../components/FolderPicker";
 import { AdvancedOptions } from "../../components/AdvancedOptions";
-import { sourceLabel, type SourceFolder } from "../../lib/shares";
+import { sourceLabel } from "../../lib/shares";
+import { blank, bulkyFolder, cardOf, kinds, shareFolders, SpaceCheck, UsbPicker, type CardKind, type Sources } from "./shared";
 
-export type UsbDisk = { path?: string; device?: string; name: string; model: string; size: number; fsType?: string; free?: number; blank?: boolean };
-export type Sources = { folders: SourceFolder[]; datasets: { path: string; label: string }[]; usb?: UsbDisk[] };
-
-// The shared folders among the sources (the guided backups offer these).
-const shareFolders = (s: Sources) => s.folders.filter((f) => f.label.startsWith("Share"));
-
-/** Big media and other backups (films, Time Machine) are not ticked at first
- *  for a USB disk: documents and photos are; the others stay a tick away. */
-export const bulkyFolder = (name: string) => /^(media|m[ée]dias?|vid[ée]os?|films?|movies|tv|s[ée]ries|time ?machine|backups?|sauvegardes?|downloads?|t[ée]l[ée]chargements?)$/i.test(name.trim());
-
-// A volume name for a USB disk used as it is (letters, digits, - and _),
-// not taken yet.
-function usbVolumeName(d: UsbDisk, s: Sources) {
-  const base = "usb-" + ((d.name || d.model || "disk").normalize("NFD").replace(/[^A-Za-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").toLowerCase().slice(0, 24) || "disk");
-  const taken = new Set(s.folders.filter((f) => f.label.startsWith("Volume ")).map((f) => f.label.slice(7)));
-  let n = base;
-  for (let i = 2; taken.has(n); i++) n = `${base}-${i}`;
-  return n;
-}
-
-// "To a USB disk": the disks plugged into the NAS, already in use or found
-// with their own file system (used as they are, without formatting).
-export function UsbPicker({ sources, value, onPick }: { sources: Sources; value: string; onPick: (mount: string) => void }) {
-  const qc = useQueryClient();
-  const [pending, setPending] = useState("");
-  const refresh = () => qc.invalidateQueries({ queryKey: ["backup-sources"] });
-  const { confirm } = useUI();
-  const use = useAction((d: UsbDisk) => { const name = usbVolumeName(d, sources); setPending(name); return api.post("/api/storage/volumes/import", { name, device: d.device }); }, { onDone: refresh });
-  // A blank disk (new from the shop): formatted for the NAS, after a confirmation.
-  const prepare = useAction(async (d: UsbDisk) => {
-    const name = usbVolumeName(d, sources);
-    const j = await api.post<Job>("/api/storage/volumes", { name, fsType: "ext4", devices: [d.device] });
-    await waitJob(j);
-    setPending(name);
-  }, { onDone: refresh });
-  const askPrepare = async (d: UsbDisk) => {
-    if (await confirm({ title: tr("Prepare this USB disk?"), text: tr("{0} ({1}) is empty. Preparing it for the backups erases everything on it.", d.model || tr("USB disk"), bytes(d.size)), danger: true, confirm: tr("Erase and prepare") })) prepare.mutate(d);
-  };
-  const disks = sources.usb ?? [];
-  useEffect(() => {
-    const d = pending && disks.find((x) => x.path && x.name === pending);
-    if (d) { setPending(""); onPick(d.path!); }
-  }, [pending, disks, onPick]);
-  const foreign = (f?: string) => !!f && ["vfat", "exfat", "ntfs"].includes(f);
-  return (
-    <div className="space-y-2">
-      {!disks.length && (
-        <Notice>{tr("No USB disk found. Plug the disk into the NAS, wait a few seconds, then click \"Search again\".")}</Notice>
-      )}
-      {disks.map((d) => {
-        const on = !!d.path && value.startsWith(d.path + "/");
-        return (
-          <div key={d.path ?? d.device} className={cx("flex flex-wrap items-center gap-3 rounded-xl border px-3 py-2.5", on ? "border-accent bg-accent-soft" : "border-line bg-panel-2")}>
-            <HardDrive size={18} className="shrink-0 text-accent" />
-            <div className="min-w-0 flex-1">
-              <div className="truncate text-[13px] font-medium">{d.model || d.name || tr("USB disk")}{d.name && d.model ? ` · ${d.name}` : ""}</div>
-              <div className="text-[11.5px] text-muted">{d.blank ? tr("USB disk found, empty: prepare it (erases it)") : d.free !== undefined && d.path ? tr("{0} free of {1}", bytes(d.free), bytes(d.size)) : bytes(d.size)}{foreign(d.fsType) ? ` · ${tr("formatted for Windows and Mac: files and dates are copied, not the owners and rights")}` : ""}</div>
-            </div>
-            {d.blank ? (
-              <Button size="sm" loading={prepare.isPending} onClick={() => askPrepare(d)}>{tr("Prepare")}</Button>
-            ) : d.path ? (
-              <Button size="sm" variant={on ? "primary" : "secondary"} onClick={() => onPick(d.path!)}>{on ? tr("Chosen") : tr("Choose")}</Button>
-            ) : (
-              <Button size="sm" loading={use.isPending} onClick={() => use.mutate(d)}>{tr("Use this disk")}</Button>
-            )}
-          </div>
-        );
-      })}
-      <Button size="sm" variant="ghost" icon={<RefreshCw size={14} />} onClick={refresh}>{tr("Search again")}</Button>
-      <ErrorBox error={use.error || prepare.error} />
-    </div>
-  );
-}
-
-/** What a copy to a USB disk would take, against the disk's free space. */
-function SpaceCheck({ sources, disk, onFit }: { sources: string[]; disk?: UsbDisk; onFit: (fits: boolean) => void }) {
-  const est = useQuery({
-    queryKey: ["backup-estimate", [...sources].sort().join("|")],
-    queryFn: () => api.post<{ total: number; complete: boolean }>("/api/backups/estimate", { paths: sources }),
-    enabled: sources.length > 0,
-    staleTime: 60_000,
-  });
-  const free = disk?.free;
-  const fits = !est.data || free === undefined || est.data.total <= free;
-  useEffect(() => onFit(fits), [fits, onFit]);
-  if (!sources.length || !disk?.path) return null;
-  if (!est.data) return <p className="text-muted text-[12px]">{tr("Measuring the folders…")}</p>;
-  const text = tr("About {0} to copy, {1} free on the disk.", bytes(est.data.total), free !== undefined ? bytes(free) : "?");
-  return fits ? <p className="text-muted text-[12px]">{text}</p> : <Notice tone="warn">{text} {tr("Too big for this disk: untick some folders or use a larger disk.")}</Notice>;
-}
-
-const kinds = {
-  rsync: { label: tr("File copy"), sub: tr("Mirror files (rsync) to a disk, a volume or an SSH server"), icon: <FolderSync size={18} /> },
-  pull: { label: tr("Back up another NAS"), sub: tr("Fetch folders from another NAS or server (rsync, SSH, SMB), with versions"), icon: <Download size={18} /> },
-  restic: { label: tr("Versioned backup"), sub: tr("Encrypted and deduplicated (restic): local, SFTP, S3, B2, MinIO…"), icon: <Cloud size={18} /> },
-  zfs: { label: tr("ZFS replication"), sub: tr("Snapshots sent to or fetched from another pool, local or remote"), icon: <Layers size={18} /> },
-  sync: { label: tr("Two-way sync"), sub: tr("Keep a folder identical on two NAS, changes on both sides (SFTP)"), icon: <ArrowLeftRight size={18} /> },
-};
-type CardKind = keyof typeof kinds;
-const cardOf = (b: BackupTask): CardKind => (b.kind === "rsync" && b.sourceType ? "pull" : b.kind);
-
-function srcLabel(b: BackupTask, src?: Sources) {
-  if (b.kind === "zfs" && b.sourceType) return `${b.user}@${b.host}:${b.sources[0] ?? ""}`;
-  switch (b.kind === "rsync" ? b.sourceType : "") {
-    case "ssh": return b.sources.map((s) => `${b.user}@${b.host}:${s}`).join(", ");
-    case "rsyncd": return b.sources.map((s) => `rsync://${b.host}/${s}`).join(", ");
-    case "smb": return b.sources.map((s) => `//${b.host}/${s}`).join(", ");
-  }
-  // Folders of this NAS by their name ("Photos de famille"), the path when unknown.
-  return b.sources.map((p) => { const f = src?.folders.find((x) => x.path === p); return f ? sourceLabel(f) : p; }).join(", ");
-}
-
-const blank: BackupTask = { id: "", name: "", kind: "rsync", sources: [], destType: "local", destPath: "", port: 22, cron: "0 1 * * *", enabled: true, history: [], keepDaily: 7, keepWeekly: 4, keepMonthly: 12, keepLast: 7 };
-
-/** Where a backup goes, in words: "USB disk SanDisk › NAS backup", "the other NAS 192.0.2.30". */
-export function plainDest(b: BackupTask, stores?: { id: string; name: string }[], src?: Sources): string {
-  if (b.destType === "local" && b.kind !== "zfs") {
-    const disk = (src?.usb ?? []).find((d) => d.path && b.destPath.startsWith(d.path + "/"));
-    if (disk) return tr("USB disk {0} › {1}", disk.model || disk.name, b.destPath.slice(disk.path!.length + 1).split("/").join(" › "));
-    const m = /^\/srv\/strata\/([^/]+)\/?(.*)$/.exec(b.destPath);
-    if (m) {
-      const where = m[2].split("/").filter(Boolean).join(" › ");
-      return /^usb-/.test(m[1]) ? tr("USB disk {0} › {1}", m[1].slice(4), where) : where || m[1];
-    }
-  }
-  if ((b.destType === "ssh" || b.destType === "sftp") && b.host) return tr("the other NAS {0}", b.host);
-  return destLabel(b, stores) ?? "";
-}
-
-/** A successful run in plain words ("12 new or changed files (301 MB)"), null when
- *  unknown (runs before 0.19 have only their message, shown as it is). */
-export function runSummary(run: ScheduleRun): string | null {
-  const f = run.files;
-  if (!f) return null;
-  if (f.folders) return trn(f.folders, "{0} folder copied", "{0} folders copied");
-  const n = f.new + f.changed;
-  return n === 0 ? tr("Nothing new since the last backup") : trn(n, "{0} new or changed file ({1})", "{0} new or changed files ({1})", bytes(f.added));
-}
-
-/** The last run in plain words ("Saved 2 hours ago: 12 new or changed files (301 MB)"). */
-export function runText(r: ScheduleRun): string {
-  const sum = r.status === "success" ? runSummary(r) : null;
-  return sum ? tr("Saved {0}: {1}", ago(r.started), sum) : `${ago(r.started)} — ${srv(r.message)}`;
-}
-
-function destLabel(b: BackupTask, stores?: { id: string; name: string }[]) {
-  switch (b.destType) {
-    case "datastore": return tr("Repository {0}", stores?.find((d) => d.id === b.datastore)?.name ?? "?");
-    case "local": return b.destPath;
-    case "ssh": case "sftp": return `${b.user}@${b.host}:${b.destPath}`;
-    case "s3": return tr("S3 {0}/{1}", b.s3Endpoint?.replace(/^https?:\/\//, ""), b.destPath);
-    case "rest": return b.destPath;
-    case "strataos": return tr("Vault of {0}", (b.vaultUrl ?? "").replace(/^https:\/\//, "").split(/[:/]/)[0]);
-  }
-}
-
+// The dialog that creates or edits a backup task: two plain choices first
+// (a USB disk, the cloud or another NAS), every kind behind "Other types".
 function SSHKey() {
   const { data } = useQuery({ queryKey: ["backup-key"], queryFn: () => api.get<{ publicKey: string }>("/api/backups/ssh-key") });
   const { toast } = useUI();
@@ -240,65 +78,6 @@ function VaultPair({ b, set }: { b: BackupTask; set: (k: Partial<BackupTask>) =>
   );
 }
 
-type VaultT = { id: string; name: string; path: string; appendOnly: boolean; shared?: boolean; created: string; clients: { id: string; name: string; created: string; lastSeen?: string; size: number }[] };
-
-function VaultsCard({ sources }: { sources?: Sources }) {
-  const { confirm, toast } = useUI();
-  const { data } = useQuery({ queryKey: ["vaults"], queryFn: () => api.get<VaultT[]>("/api/vaults") });
-  const [form, setForm] = useState<{ name: string; path: string; appendOnly: boolean; shared: boolean } | null>(null);
-  const [code, setCode] = useState<{ vault: string; code: string } | null>(null);
-  const create = useAction(() => api.post("/api/vaults", form), { success: tr("Vault created"), onDone: () => setForm(null) });
-  const mkCode = useAction((id: string) => api.post<{ code: string }>(`/api/vaults/${id}/code`), { onDone: (r) => setCode({ vault: "", code: r.code }) });
-  const revoke = useAction((v: { id: string; cid: string }) => api.del(`/api/vaults/${v.id}/clients/${v.cid}`), { success: tr("Access removed (backups are kept)") });
-  const del = useAction((id: string) => api.del(`/api/vaults/${id}`), { success: tr("Vault deleted (data is kept)") });
-  return (
-    <Card className="mt-6" title={<span className="flex items-center gap-2"><VaultIcon size={16} />{tr("Backup vaults")}</span>} actions={<Button size="sm" icon={<Plus size={14} />} onClick={() => setForm({ name: "", path: "", appendOnly: true, shared: false })}>{tr("New vault")}</Button>}>
-      <p className="mb-3 text-muted text-[12.5px]">{tr("Receive encrypted backups from other StrataOS NAS here (“Vault of another StrataOS NAS” type on the NAS to back up).")}</p>
-      {!data?.length ? <div className="text-muted text-[13px]">{tr("No vaults.")}</div> : data.map((v) => (
-        <div key={v.id} className="mb-3 rounded-xl border border-line p-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="font-medium">{v.name}</div><span className="mono text-muted text-[12px]">{v.path}</span>
-            {v.appendOnly && <Badge tone="ok">{tr("Append-only")}</Badge>}
-            {v.shared && <Badge tone="accent">{tr("Shared by the paired NAS")}</Badge>}
-            <div className="flex-1" />
-            <Button size="sm" loading={mkCode.isPending && mkCode.variables === v.id} onClick={() => mkCode.mutate(v.id)}>{tr("Pairing code")}</Button>
-            <IconButton title={tr("Delete")} className="hover:!text-danger" onClick={async () => { if (await confirm({ title: tr("Delete the vault {0}?", v.name), text: tr("Paired NAS will no longer be able to send backups to it. The data remains in the folder."), danger: true })) del.mutate(v.id); }}><Trash2 size={15} /></IconButton>
-          </div>
-          {v.clients.length > 0 && (
-            <table className="table mt-2">
-              <tbody>
-                {v.clients.map((c) => (
-                  <tr key={c.id}>
-                    <td>{c.name}</td><td className="text-muted">{v.shared ? "" : bytes(c.size)}</td>
-                    <td className="text-muted text-[12px]">{c.lastSeen ? tr("Last upload {0}", ago(c.lastSeen)) : tr("Never")}</td>
-                    <td className="text-right"><Button size="sm" variant="ghost" onClick={async () => { if (await confirm({ title: tr("Remove access for {0}?", c.name), text: tr("This NAS will no longer be able to send backups. Those already received are kept."), danger: true })) revoke.mutate({ id: v.id, cid: c.id }); }}>{tr("Remove")}</Button></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
-      ))}
-      <Modal open={!!form} onClose={() => setForm(null)} title={tr("New backup vault")} footer={<><Button onClick={() => setForm(null)}>{tr("Cancel")}</Button><Button variant="primary" loading={create.isPending} disabled={!form?.name || !form.path} onClick={() => create.mutate()}>{tr("Create")}</Button></>}>
-        {form && (
-          <div className="space-y-4">
-            <Field label={tr("Name")}><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder={tr("e.g. Office backups")} /></Field>
-            <Field label={tr("Folder")}>
-              <FolderPicker value={form.path} onChange={(v) => setForm({ ...form, path: v })} suffix="coffre" label={tr("Folder")} quick={sources?.folders.filter((f) => f.label.startsWith("Volume") || f.label.startsWith("ZFS"))} />
-            </Field>
-            <Switch checked={form.appendOnly} onChange={(v) => setForm({ ...form, appendOnly: v })} label={tr("Append-only (anti-ransomware)")} hint={tr("A paired NAS can add backups but never delete any: even if compromised, it cannot destroy its copies. Older versions accumulate.")} />
-            <Switch checked={form.shared} onChange={(v) => setForm({ ...form, shared: v })} label={tr("One repository for all the paired NAS")} hint={tr("For a backup repository shared by several NAS: data they have in common (same VMs, same files) is stored once. They must use the same repository password, and each one can read the others' backups.")} />
-            <ErrorBox error={create.error} />
-          </div>
-        )}
-      </Modal>
-      <Modal open={!!code} onClose={() => setCode(null)} title={tr("Pairing code")} footer={<Button onClick={() => setCode(null)}>{tr("Close")}</Button>}>
-        {code && <div className="space-y-3 text-[13px]"><p className="text-muted">{tr("Enter this code on the NAS to back up, in a backup of type “Vault of another StrataOS NAS”. It is valid for 15 minutes, one time only.")}</p><div className="flex items-center gap-2"><code className="mono rounded-lg bg-panel-2 px-3 py-2 text-[18px] tracking-widest">{code.code}</code><IconButton title={tr("Copy")} onClick={() => { navigator.clipboard?.writeText(code.code); toast(tr("Code copied")); }}><Copy size={15} /></IconButton></div></div>}
-      </Modal>
-    </Card>
-  );
-}
-
 const pullProtos = {
   ssh: { label: tr("rsync over SSH"), port: 22, hint: tr("Absolute folders of the other NAS, one per line, e.g. /volume1/photos") },
   rsyncd: { label: tr("rsync daemon (rsync://)"), port: 873, hint: tr("Modules, optionally with a sub-folder, one per line, e.g. photos or photos/2024 (Synology, QNAP and TrueNAS offer an rsync server)") },
@@ -333,12 +112,25 @@ function LocalFolder({ value, onChange, sources, suffix }: { value: string; onCh
   return <FolderPicker value={value} onChange={onChange} suffix={suffix} label={tr("Destination folder")} quick={sources.folders.filter((f) => f.label.startsWith("Volume") || f.label.startsWith("ZFS"))} />;
 }
 
-function Editor({ initial, preset, sources, onClose }: { initial: BackupTask | null; preset?: Partial<BackupTask>; sources: Sources; onClose: () => void }) {
+/** Where a new task starts: the two plain choices, one of them already
+ *  picked (the Create menu), or every kind. */
+export type EditorStart = "choose" | "usb" | "cloud" | "full";
+
+// The first values of a guided backup: the shared folders, to a USB disk
+// (big media left unticked) or to the cloud.
+function guidedStart(m: "usb" | "cloud", sources: Sources): Partial<BackupTask> {
+  const shares = shareFolders(sources).map((f) => f.path);
+  if (m === "usb") return { kind: "rsync", sourceType: "", destType: "local", destPath: "", sources: shareFolders(sources).filter((f) => !bulkyFolder(f.name ?? f.label.replace(/^Share /, ""))).map((f) => f.path), versions: false, keepLast: 7, name: tr("Copy to the USB disk") };
+  return { kind: "restic", sourceType: "", destType: "s3", destPath: "", sources: shares, keepLast: 7, keepDaily: 7, keepWeekly: 4, keepMonthly: 12, name: tr("Copy in the cloud") };
+}
+
+export function Editor({ initial, preset, start, sources, onClose }: { initial: BackupTask | null; preset?: Partial<BackupTask>; start?: EditorStart; sources: Sources; onClose: () => void }) {
   const editing = !!initial;
-  const [b, setB] = useState<BackupTask>(initial ?? { ...blank, ...preset });
   // A new backup starts with two plain choices; editing a task, a preset or
   // "Other types" show every kind.
-  const [mode, setMode] = useState<"choose" | "usb" | "cloud" | "full">(initial || preset ? "full" : "choose");
+  const first: EditorStart = initial || preset ? "full" : start ?? "choose";
+  const [b, setB] = useState<BackupTask>(initial ?? { ...blank, ...(first === "usb" || first === "cloud" ? guidedStart(first, sources) : {}), ...preset });
+  const [mode, setMode] = useState<EditorStart>(first);
   const guided = mode === "usb" || mode === "cloud";
   // A copy to a USB disk that does not fit is not created.
   const [fits, setFits] = useState(true);
@@ -368,9 +160,7 @@ function Editor({ initial, preset, sources, onClose }: { initial: BackupTask | n
     setRemoteSources("");
   };
   const startGuided = (m: "usb" | "cloud") => {
-    const shares = shareFolders(sources).map((f) => f.path);
-    if (m === "usb") set({ kind: "rsync", sourceType: "", destType: "local", destPath: "", sources: shareFolders(sources).filter((f) => !bulkyFolder(f.name ?? f.label.replace(/^Share /, ""))).map((f) => f.path), versions: false, keepLast: 7, name: tr("Copy to the USB disk") });
-    else set({ kind: "restic", sourceType: "", destType: "s3", destPath: "", sources: shares, keepLast: 7, keepDaily: 7, keepWeekly: 4, keepMonthly: 12, name: tr("Copy in the cloud") });
+    set(guidedStart(m, sources));
     setMode(m);
   };
   const hasDest = card === "sync" || b.destType === "strataos" ? true : b.destType === "datastore" ? !!b.datastore : !!b.destPath;
@@ -598,103 +388,6 @@ function Editor({ initial, preset, sources, onClose }: { initial: BackupTask | n
       </div>
       )}
     </Modal>
-  );
-}
-
-export function HistoryModal({ b, onClose }: { b: Pick<BackupTask, "name" | "history">; onClose: () => void }) {
-  return (
-    <Modal open onClose={onClose} title={tr("History — {0}", b.name)} wide>
-      {b.history.length === 0 ? <Empty icon={<History />} title={tr("Never run")} /> : (
-        <div className="space-y-2">
-          {b.history.map((h, i) => (
-            <div key={i} className="flex items-start gap-3 rounded-xl bg-panel-2 px-4 py-3">
-              <RunIcon status={h.status} size={17} />
-              <div className="min-w-0"><div className="text-[13px] break-words">{(h.status === "success" && runSummary(h)) || srv(h.message)}</div>{h.detail && <TechnicalDetails text={h.detail} />}<div className="text-muted text-[11.5px]">{dateTime(h.started)} · {Math.max(1, Math.round(h.duration))} s{h.manual ? tr(" · manual") : ""}</div></div>
-            </div>
-          ))}
-        </div>
-      )}
-    </Modal>
-  );
-}
-
-export default function Backups() {
-  const { confirm } = useUI();
-  const [edit, setEdit] = useState<BackupTask | null | undefined>(undefined);
-  const [restore, setRestore] = useState<{ source?: string } | null>(null);
-  const [preset, setPreset] = useState<Partial<BackupTask> | undefined>(undefined);
-  const [hist, setHist] = useState<BackupTask | null>(null);
-  const { data, isLoading, error } = useQuery({ queryKey: ["backups"], queryFn: () => api.get<BackupTask[]>("/api/backups"), refetchInterval: 8000 });
-  const sources = useQuery({ queryKey: ["backup-sources"], queryFn: () => api.get<Sources>("/api/backups/sources") });
-  const run = useAction((id: string) => api.post(`/api/backups/${id}/run`));
-  const resync = useAction((id: string) => api.post(`/api/backups/${id}/resync`));
-  const toggle = useAction((b: BackupTask) => api.put(`/api/backups/${b.id}`, { ...b, enabled: !b.enabled }));
-  const del = useAction((id: string) => api.del(`/api/backups/${id}`), { success: tr("Backup deleted (backed-up data is kept)") });
-  const stores = useDatastores();
-  const vaults = useQuery({ queryKey: ["vaults"], queryFn: () => api.get<unknown[]>("/api/vaults") });
-  // Simple mode: plain destinations; repositories and vaults only once there are some.
-  const simple = simpleMode(useUILevel());
-
-  return (
-    <div>
-      <PageHeader title={tr("Backup")} subtitle={simple ? tr("Copies of your folders on a USB disk, another NAS or the cloud") : tr("Copies, versioned backups, replication and sync, to or from a disk, another NAS or the cloud")} icon={<DatabaseBackup size={20} />} actions={<><Button icon={<ArchiveRestore size={15} />} onClick={() => setRestore({})}>{tr("Restore…")}</Button><Button variant="primary" icon={<Plus size={15} />} disabled={!sources.data} onClick={() => { setPreset(undefined); setEdit(null); }}>{tr("New backup")}</Button></>} />
-      <ProtectionCard sources={sources.data?.folders.filter((f) => f.label.startsWith("Share")).map((f) => f.path) ?? []} onPreset={(b) => { setPreset(b); setEdit(null); }} />
-      <ComputersSummary />
-      <ErrorBox error={error || sources.error} />
-      {isLoading ? <Spinner /> : !data?.length ? (
-        <Card><Empty icon={<DatabaseBackup />} title={tr("No backups")} text={tr("RAID protects against a disk failure, not against deletion, ransomware or fire. Keep at least one copy elsewhere: USB disk, another NAS or the cloud.")} action={<Button variant="primary" disabled={!sources.data} onClick={() => setEdit(null)}>{tr("Create a backup")}</Button>} /></Card>
-      ) : (
-        <div className="@container"><div className="grid gap-4 @3xl:grid-cols-2">
-          {data.map((b) => {
-            const last = b.history[0];
-            return (
-              <Card key={b.id} pad={false} className={b.enabled ? "" : "opacity-70"}>
-                <div className="p-5">
-                  <div className="flex items-start gap-3">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">{kinds[cardOf(b)].icon}</div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2 font-semibold">{b.name}{b.running && <Badge tone="accent" dot>{tr("In progress")}</Badge>}</div>
-                      <div className="text-muted text-[12px]">{kinds[cardOf(b)].label}{b.kind === "zfs" && b.sourceType ? ` · ${tr("pull")}` : ""}</div>
-                    </div>
-                    <Switch aria-label={tr("Enabled")} checked={b.enabled} onChange={() => toggle.mutate(b)} />
-                  </div>
-                  <div className="mt-3 space-y-1 text-[12.5px]">
-                    <div className="truncate"><span className="text-muted">{tr("From")}{" "}</span><span title={b.sources.join(", ")}>{srcLabel(b, sources.data)}</span></div>
-                    <div className="truncate"><span className="text-muted">{b.kind === "sync" ? tr("With") : tr("To")}{" "}</span>{simple ? <span title={destLabel(b, stores.data)}>{plainDest(b, stores.data, sources.data)}</span> : <span className="mono">{destLabel(b, stores.data)}</span>}</div>
-                    <div className="text-muted">{b.cron ? describeCron(b.cron) : tr("On demand")}{b.enabled && b.nextRun ? tr(" · next {0}", dateTime(b.nextRun)) : ""}</div>
-                  </div>
-                  {last && (<>
-                    <button onClick={() => setHist(b)} className={cx("mt-3 flex w-full items-start gap-2 rounded-lg px-3 py-2 text-left text-[12.5px]", runTone(last.status))}>
-                      <RunIcon status={last.status} />
-                      <span className="min-w-0 break-words">{runText(last)}</span>
-                    </button>
-                    {last.detail && <TechnicalDetails text={last.detail} />}
-                  </>)}
-                  <RestoreTestBadge t={b.restoreTest} />
-                </div>
-                <div className="flex flex-wrap justify-end gap-1 border-t border-line bg-panel-2/50 px-3 py-2">
-                  {b.running && b.jobId ? <StopJobButton id={b.jobId} /> : <Button size="sm" variant="ghost" icon={<Play size={14} />} disabled={b.running} onClick={() => run.mutate(b.id)}>{tr("Run")}</Button>}
-                  {(b.kind === "restic" || (b.kind === "rsync" && !b.sourceType && b.destType === "local")) && <Button size="sm" variant="ghost" icon={<RotateCcw size={14} />} onClick={() => setRestore({ source: `backup:${b.id}` })}>{tr("Restore")}</Button>}
-                  {b.kind === "sync" && b.synced && <Button size="sm" variant="ghost" icon={<RefreshCw size={14} />} disabled={b.running} onClick={async () => { if (await confirm({ title: tr("Resynchronise \"{0}\"?", b.name), text: tr("Both folders are merged again, as on the first run: nothing is deleted, and files deleted on one side since the last run come back.") })) resync.mutate(b.id); }}>{tr("Resync")}</Button>}
-                  <IconButton title={tr("History")} onClick={() => setHist(b)}><History size={15} /></IconButton>
-                  {!b.running && last?.status === "failed" && certChanged(last.message) && (b.destType === "s3" || b.destType === "rest") && <Button size="sm" variant="ghost" disabled={!sources.data} onClick={() => setEdit(b)}>{tr("Review the certificate")}</Button>}
-                  <IconButton title={tr("Edit")} disabled={!sources.data} onClick={() => setEdit(b)}><Edit3 size={15} /></IconButton>
-                  <IconButton title={tr("Delete")} className="hover:!text-danger" onClick={async () => { if (await confirm({ title: tr("Delete \"{0}\"?", b.name), text: tr("The task will no longer run. Data already backed up is not deleted."), danger: true })) del.mutate(b.id); }}><Trash2 size={15} /></IconButton>
-                </div>
-              </Card>
-            );
-          })}
-        </div></div>
-      )}
-      <SaaSBackupCard volumes={sources.data?.folders.filter((f) => f.label.startsWith("Volume") || f.label.startsWith("ZFS")) ?? []} />
-      {(!simple || !!stores.data?.length) && <DatastoresCard volumes={sources.data?.folders.filter((f) => f.label.startsWith("Volume") || f.label.startsWith("ZFS")) ?? []} />}
-      <TimeMachineCard volumes={sources.data?.folders.filter((f) => f.label.startsWith("Volume") || f.label.startsWith("ZFS")) ?? []} />
-      <RescueCard volumes={sources.data?.folders.filter((f) => f.label.startsWith("Volume") || f.label.startsWith("ZFS")) ?? []} />
-      {(!simple || !!vaults.data?.length) && <VaultsCard sources={sources.data} />}
-      {edit !== undefined && sources.data && <Editor initial={edit} preset={edit ? undefined : preset} sources={sources.data} onClose={() => setEdit(undefined)} />}
-      {restore && <RestoreWizard initialSource={restore.source} onClose={() => setRestore(null)} />}
-      {hist && <HistoryModal b={data?.find((x) => x.id === hist.id) ?? hist} onClose={() => setHist(null)} />}
-    </div>
   );
 }
 

@@ -23,6 +23,8 @@ describe("simple-mode menu", () => {
     expect(placeOf(SIMPLE_MENU, "/storage/analyzer")?.group.paths[0]).toBe("/storage/volumes");
     expect(placeOf(SIMPLE_MENU, "/storage/duplicates")?.group.id).toBe("storage");
     expect(placeOf(SIMPLE_MENU, "/migration")?.group.paths[0]).toBe("/backup");
+    expect(placeOf(SIMPLE_MENU, "/backup/sync")?.group.id).toBe("backup");
+    expect(placeOf(SIMPLE_MENU, "/backup/sync/")?.group.id).toBe("backup");
     expect(placeOf(SIMPLE_MENU, "/system/monitor")?.group.id).toBe("hardware");
   });
   it("drops the pages, entries and places a user does not see", () => {

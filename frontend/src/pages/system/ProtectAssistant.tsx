@@ -8,7 +8,7 @@ import { copyText } from "../../lib/clipboard";
 import type { BackupTask, SystemInfo } from "../../lib/types";
 import { Badge, Button, Checkbox, ErrorBox, Field, Input, Modal, Notice, Select } from "../../components/ui";
 import { tr } from "../../lib/i18n";
-import { UsbPicker, type Sources } from "./Backups";
+import { UsbPicker, type Sources } from "../backup/shared";
 
 export type Suggestion = { need: "" | "offsite" | "copy"; targets: Target[]; left: number };
 type Target = "usb" | "vault" | "cloud";
