@@ -291,7 +291,7 @@ Ouvrez le NAS dans le navigateur du téléphone puis *Sur l'écran d'accueil* : 
 
 **Trois styles** : un nouveau navigateur démarre en style **Standard** et en thème clair (surfaces claires, champs gris pleins, ombres douces : la même apparence que le mode bureau). **Verre** donne des panneaux translucides et floutés sur un dégradé doux et une barre d'onglets flottante ; **Moderne** donne des surfaces opaques et le bleu vif de l'application Android. Un navigateur qui utilisait déjà StrataOS garde le style et le thème qu'il avait. Le choix se fait dans Moi (ou le menu du compte) → **Apparence** → **Style** ; les trois suivent les thèmes clair et sombre. En style Verre, **Réduire la transparence** rend les panneaux opaques (plus lisibles, et plus légers pour les anciens téléphones) ; il s'active aussi tout seul quand le téléphone demande moins de transparence ou que le navigateur ne sait pas flouter. Le style est gardé par chaque navigateur, et le mode bureau d'un ordinateur garde son apparence.
 
-![La présentation pour téléphone en style Verre](screenshots/mobile-home-light.png)
+![L'écran d'accueil sur un téléphone](screenshots/mobile-home-light.png)
  Dans **Photos**, la carte **Envoyer les photos de ce téléphone** (application web) prend un dossier du téléphone et un dossier du NAS : les nouvelles photos partent en arrière-plan quand le navigateur le permet, ou avec *Envoyer les nouvelles photos*. L'envoi automatique **n'écrase jamais** un fichier du NAS : une photo déjà présente est ignorée, une autre portant le même nom est enregistrée sous « nom (2).jpg ». Seule l'interface est gardée pour un usage hors ligne ; vos fichiers, vos agendas et l'API ne le sont jamais, et la déconnexion l'efface.
 
 ### Coffre d'urgence

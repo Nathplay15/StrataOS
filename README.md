@@ -51,13 +51,13 @@ New to StrataOS? Three doors, in order:
 | ![The notification centre](docs/screenshots/notifications.png) | ![The desktop in the light theme](docs/screenshots/desktop-light.png) |
 | **Notification centre** | **Light theme** |
 
-On a phone, the interface switches to a mobile layout, installable as a web app (PWA), with its Home, Files, Photos and Me tabs:
+On a phone, the interface switches to a mobile layout, installable as a web app (PWA): a home screen with your NAS, your apps and cards, and the Home, Files, Photos and Me tabs:
 
-<img src="docs/screenshots/mobile-home-light.png" alt="Home, Glass style, light theme" width="200"> <img src="docs/screenshots/mobile-files-dark.png" alt="Files, Glass style, dark theme" width="200"> <img src="docs/screenshots/mobile-photos-light.png" alt="Photos, Glass style, light theme" width="200"> <img src="docs/screenshots/mobile-status-dark.png" alt="Status of the NAS, Glass style, dark theme" width="200">
+<img src="docs/screenshots/mobile-home-light.png" alt="Home screen, Standard style, light theme" width="200"> <img src="docs/screenshots/mobile-files-dark.png" alt="Files, Standard style, dark theme" width="200"> <img src="docs/screenshots/mobile-photos-light.png" alt="Photos, Standard style, light theme" width="200"> <img src="docs/screenshots/mobile-status-dark.png" alt="Task Manager, Standard style, dark theme" width="200">
 
 The **Modern** style, and the Appearance settings where the style is chosen:
 
-<img src="docs/screenshots/mobile-modern.png" alt="Home, Modern style" width="200"> <img src="docs/screenshots/mobile-modern-dark.png" alt="Files, Modern style, dark theme" width="200"> <img src="docs/screenshots/mobile-appearance.png" alt="Appearance: Glass or Modern style" width="200">
+<img src="docs/screenshots/mobile-modern.png" alt="Home, Modern style" width="200"> <img src="docs/screenshots/mobile-modern-dark.png" alt="Files, Modern style, dark theme" width="200"> <img src="docs/screenshots/mobile-appearance.png" alt="Appearance: Standard, Glass or Modern style" width="200">
 
 ### Android app
 

@@ -46,7 +46,7 @@ if command -v docker >/dev/null && { docker image inspect "$PW_IMAGE" >/dev/null
   check "ungrouped" "$(val ungroup)" "0"
   check "right-click on an icon" "$(val icon_menu)" "Open"
   check "Files: copy then paste" "$(val paste)" "yes"
-  check "pasted on the NAS" "$(vm "cat '$P/E2ELAY/dst/a.txt'")" "hello"
+  check "pasted on the NAS" "$(vm "sudo cat '$P/E2ELAY/dst/a.txt'")" "hello"
   check "Files: properties in tabs" "$(val props)" "General|Permissions|Versions"
   check "Control Panel home in three groups" "$(val cp_home)" "3"
   check "Security › Firewall" "$(val cp_firewall)" "yes"

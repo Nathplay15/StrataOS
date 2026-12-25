@@ -291,7 +291,7 @@ Open the NAS in the phone's browser and *Add to Home Screen*: StrataOS then open
 
 **Three styles**: a new browser starts in the **Standard** style and the light theme (light surfaces, grey filled fields, soft shadows: the same look as the desktop mode). **Glass** gives translucent, blurred panels over a soft gradient and a floating tab bar; **Modern** gives opaque surfaces and the vivid blue of the Android app. A browser that already used StrataOS keeps the style and theme it had. Choose in Me (or the account menu) → **Appearance** → **Style**; all three follow the light and dark themes. With Glass, **Reduce transparency** makes the panels opaque (easier to read, and lighter for older phones); it is also on by itself when the phone asks for less transparency or the browser cannot blur. The style is kept by each browser, and the desktop mode of a computer keeps its own look.
 
-![The phone layout in the Glass style](screenshots/mobile-home-light.png)
+![The home screen on a phone](screenshots/mobile-home-light.png)
  In **Photos**, the card **Send the photos of this phone** (web app) takes a folder of the phone and a NAS folder: new photos are sent in the background when the browser allows it, or with *Send new photos now*. The automatic upload **never overwrites** a file of the NAS: a photo already there is skipped, another one with the same name is stored as "name (2).jpg". Only the interface itself is kept for offline use; your files, calendars and the API never are, and signing out clears it.
 
 ### Emergency vault
