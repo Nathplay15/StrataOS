@@ -1,12 +1,16 @@
 package api
 
 import (
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"sync"
 	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
+	"unsafe"
 )
 
 // nextTrapEvent waits for the next trap event, or fails.
@@ -185,5 +189,55 @@ func TestWhoTouchedAfterRelease(t *testing.T) {
 	rememberSMB("bob", "192.0.2.11", "Photos")
 	if u, ip := whoTouched("Photos", file); u != "bob" || ip != "192.0.2.11" {
 		t.Fatalf("after release: %q %q", u, ip)
+	}
+}
+
+// Trap files are written while other goroutines start programs (setfacl,
+// the Samba reload, exportfs when a share is released or the protection
+// turned on). A child forked while the new trap is open inherits its
+// descriptor until its exec: the last close, and so IN_CLOSE_WRITE, came
+// after the trap was being watched, and the share froze with nobody having
+// touched it. Placing a trap must never look like a touch of it.
+func TestTrapWriteNotSeenThroughFork(t *testing.T) {
+	stop := make(chan struct{})
+	var wg sync.WaitGroup
+	for range 4 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for {
+				select {
+				case <-stop:
+					return
+				default:
+				}
+				_ = exec.Command("true").Run()
+			}
+		}()
+	}
+	// One inotify descriptor, as the trap loop's watcher: each trap is
+	// watched right after it is written.
+	fd, err := syscall.InotifyInit1(syscall.IN_CLOEXEC | syscall.IN_NONBLOCK)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer syscall.Close(fd)
+	dir := t.TempDir()
+	for i := range 500 {
+		p := filepath.Join(dir, fmt.Sprintf("trap%03d", i))
+		if err := writeTrap(p); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := syscall.InotifyAddWatch(fd, p, syscall.IN_MODIFY|syscall.IN_CLOSE_WRITE|syscall.IN_MOVE_SELF|syscall.IN_DELETE_SELF); err != nil {
+			t.Fatal(err)
+		}
+	}
+	close(stop)
+	wg.Wait()
+	time.Sleep(200 * time.Millisecond)
+	buf := make([]byte, 64*1024)
+	if n, _ := syscall.Read(fd, buf); n > 0 {
+		ev := (*syscall.InotifyEvent)(unsafe.Pointer(&buf[0]))
+		t.Fatalf("trap seen as changed after it was placed (mask %#x): a forked child closed it after it was watched", ev.Mask)
 	}
 }

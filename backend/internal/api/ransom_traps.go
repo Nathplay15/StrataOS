@@ -141,6 +141,19 @@ func (s *Server) trapWanted() (map[string]string, bool) {
 	return want, true
 }
 
+// writeTrap places a trap file. Other goroutines start programs at any
+// moment (setfacl, the Samba reload and exportfs run while a share is
+// released or the protection turned on): a child forked while the new trap
+// is open keeps its descriptor until its exec, so the last close, and the
+// IN_CLOSE_WRITE it gives, could come after the trap was watched, and the
+// trap loop froze the share it had just put the trap in. Holding
+// syscall.ForkLock for reading keeps every fork out while the file is open.
+func writeTrap(p string) error {
+	syscall.ForkLock.RLock()
+	defer syscall.ForkLock.RUnlock()
+	return os.WriteFile(p, []byte(trapContent), 0o664)
+}
+
 func removeTraps(paths []string) {
 	for _, p := range paths {
 		if b, err := os.ReadFile(p); err == nil && bytes.Equal(b, []byte(trapContent)) {
@@ -335,7 +348,7 @@ func (s *Server) trapLoop() {
 				changed = true
 			}
 			if _, err := os.Lstat(p); err != nil {
-				_ = os.WriteFile(p, []byte(trapContent), 0o664)
+				_ = writeTrap(p)
 				changed = true
 			}
 		}
