@@ -2,6 +2,8 @@ package io.github.nathplay15.strataos.ui.control
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import io.github.nathplay15.strataos.net.manage.send
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -100,6 +102,11 @@ fun CinemaScreen(onBack: () -> Unit) {
     val ctx = LocalContext.current
     var open by remember { mutableStateOf<Work?>(null) }
     var filter by rememberSaveable { mutableStateOf("all") }
+    // Favourites (NAS 0.24+, shared with Photos and the web): hidden on an older NAS.
+    val fav = io.github.nathplay15.strataos.ui.photos.rememberFavorites()
+    val toggleFav = io.github.nathplay15.strataos.ui.photos.rememberFavoriteToggle(fav)
+    fun Work.paths() = items.map { it.s("path") }
+    fun Work.isFav() = fav.supported && !io.github.nathplay15.strataos.net.favoriteTarget(paths(), fav.paths)
     fun play(items: List<JsonObject>, index: Int, positions: JsonObject) {
         items.forEach { Playback.seedCinema(it.s("path"), positions[it.s("path")].o().d("at") ?: 0.0) }
         PlayerActivity.start(ctx, items.map { QueueItem(it.s("path"), it.s("title") + if (it.s("kind") == "episode") " · " + epLabel(it) else "", true) }, index)
@@ -119,7 +126,11 @@ fun CinemaScreen(onBack: () -> Unit) {
                         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                             Poster(w, Modifier.fillMaxWidth(0.35f))
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(w.title + if (w.year > 0) " (${w.year})" else "", style = MaterialTheme.typography.titleMedium)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(w.title + if (w.year > 0) " (${w.year})" else "", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                                    // A series: all its episodes.
+                                    io.github.nathplay15.strataos.ui.photos.HeartButton(fav, w.paths(), onClick = { toggleFav(w.paths()) })
+                                }
                                 val first = w.items.first()
                                 first.d("rating")?.takeIf { it > 0 }?.let { Text("★ %.1f".format(it), style = MaterialTheme.typography.bodyMedium) }
                                 if (first.l("runtime") > 0) Text(r.getString(R.string.md_minutes, first.l("runtime").toInt()), style = MaterialTheme.typography.bodySmall)
@@ -155,24 +166,30 @@ fun CinemaScreen(onBack: () -> Unit) {
                     if (admin && !c.b("keySet")) TmdbKey { key -> actions.run(done = r.getString(R.string.b_saved), after = data.reload) { it.sendObj("PUT", "/api/cinema/settings", JsonObject(emptyMap()).put("tmdbKey" to key)) } }
                 }
             } else {
-                val shown = when (filter) { "films" -> works.filter { !it.series }; "series" -> works.filter { it.series }; else -> works }
+                val shown = when (filter) {
+                    "films" -> works.filter { !it.series }; "series" -> works.filter { it.series }
+                    "favorites" -> works.filter { it.isFav() }; else -> works
+                }
                 val resume = c.objs("items").filter { val p = positions[it.s("path")].o(); (p.d("at") ?: 0.0) > 60 && (p.d("at") ?: 0.0) < (p.d("dur") ?: 0.0) * 0.9 }
                     .sortedByDescending { positions[it.s("path")].o().s("upd") }.take(10)
                 LazyVerticalGrid(GridCells.Adaptive(110.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf("all" to R.string.md_all, "films" to R.string.md_films, "series" to R.string.md_series).forEach { (k, l) -> FilterChip(filter == k, { filter = k }, label = { Text(stringResource(l)) }) }
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            (listOf("all" to R.string.md_all, "films" to R.string.md_films, "series" to R.string.md_series) +
+                                (if (fav.supported) listOf("favorites" to R.string.a_favorites) else emptyList()))
+                                .forEach { (k, l) -> FilterChip(filter == k, { filter = k }, label = { Text(stringResource(l)) }) }
                         }
                     }
                     if (resume.isNotEmpty() && filter == "all") {
                         item(span = { GridItemSpan(maxLineSpan) }) { Text(stringResource(R.string.md_continue), style = MaterialTheme.typography.titleMedium) }
                         items(resume, key = { "r" + it.s("path") }) { it0 ->
                             val wk = works.first { x -> x.items.any { it.s("path") == it0.s("path") } }
-                            WorkTile(wk, if (wk.series) epLabel(it0) else null) { play(wk.items, wk.items.indexOfFirst { it.s("path") == it0.s("path") }, positions) }
+                            WorkTile(wk, if (wk.series) epLabel(it0) else null, wk.isFav()) { play(wk.items, wk.items.indexOfFirst { it.s("path") == it0.s("path") }, positions) }
                         }
                         item(span = { GridItemSpan(maxLineSpan) }) { Text(stringResource(R.string.md_library), style = MaterialTheme.typography.titleMedium) }
                     }
-                    items(shown, key = { (if (it.series) "s" else "f") + it.title + it.items.first().s("path") }) { wk -> WorkTile(wk, if (wk.series) r.getString(R.string.md_episodes, wk.items.size) else null) { open = wk } }
+                    if (filter == "favorites" && shown.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { Hint(stringResource(R.string.ph_fav_empty)) }
+                    items(shown, key = { (if (it.series) "s" else "f") + it.title + it.items.first().s("path") }) { wk -> WorkTile(wk, if (wk.series) r.getString(R.string.md_episodes, wk.items.size) else null, wk.isFav()) { open = wk } }
                 }
             }
         }
@@ -189,9 +206,12 @@ private fun Poster(w: Work, modifier: Modifier) {
 }
 
 @Composable
-private fun WorkTile(w: Work, sub: String?, onClick: () -> Unit) {
+private fun WorkTile(w: Work, sub: String?, favorite: Boolean, onClick: () -> Unit) {
     Column(Modifier.clickable(onClick = onClick)) {
-        Poster(w, Modifier.fillMaxWidth())
+        androidx.compose.foundation.layout.Box {
+            Poster(w, Modifier.fillMaxWidth())
+            if (favorite) io.github.nathplay15.strataos.ui.photos.HeartBadge(Modifier.align(Alignment.TopEnd).padding(6.dp))
+        }
         Text(w.title, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.labelLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Text(sub ?: (if (w.year > 0) w.year.toString() else ""), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }

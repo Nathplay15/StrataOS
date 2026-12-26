@@ -26,11 +26,12 @@ import okhttp3.HttpUrl
 fun Api.shareAlbum(id: String, with: List<String>) =
     call(request(url("/api/photos/albums/$id/share")).put(body(AlbumShare(with))).build(), kotlinx.serialization.json.JsonObject.serializer())
 
-/** A page of the timeline (newest first), of an album, or of a search. */
-fun Api.photos(offset: Int, limit: Int, album: String = "", q: String = ""): PhotoPage {
+/** A page of the timeline (newest first), of an album, of a search, or of the favourites (NAS 0.24+). */
+fun Api.photos(offset: Int, limit: Int, album: String = "", q: String = "", favorites: Boolean = false): PhotoPage {
     val query = buildList {
         add("offset" to offset.toString()); add("limit" to limit.toString())
         if (album.isNotEmpty()) add("album" to album)
+        if (favorites) add("favorites" to "1")
         if (q.isNotBlank()) add("q" to q.trim())
     }
     return call(get("/api/photos", *query.toTypedArray()), PhotoPage.serializer())
@@ -48,3 +49,37 @@ fun Api.changeAlbum(id: String, name: String = "", add: List<String> = emptyList
 fun Api.deleteAlbum(id: String) {
     call(request(url("/api/photos/albums/$id")).delete().build(), JsonObject.serializer())
 }
+
+// Favourite photos and videos (NAS 0.24, api/h_photos_fav.go): per account,
+// kept on the NAS and shared with the web. An older NAS answers 404 to
+// GET /api/favorites (no feature flag in /api/mobile/info): the hearts stay
+// hidden there. PUT answers 404 too when one of the paths cannot be opened by
+// this account (nothing is added then).
+
+@Serializable private data class FavoritePaths(val paths: List<String> = emptyList())
+@Serializable private data class FavoriteChange(val paths: List<String>, val on: Boolean)
+
+/** The most paths one PUT /api/favorites may carry. */
+const val FAVORITES_BATCH = 1000
+
+/** The favourite paths this account may still open, or null when the NAS is older than 0.24. */
+fun Api.favorites(): Set<String>? = try {
+    call(get("/api/favorites"), FavoritePaths.serializer()).paths.toSet()
+} catch (e: ApiException) {
+    if (e.status == 404) null else throw e
+}
+
+/**
+ * Adds ([on]) or removes favourites, in batches of [FAVORITES_BATCH]; returns
+ * the favourites as the NAS has them afterwards.
+ */
+fun Api.setFavorites(paths: Collection<String>, on: Boolean): Set<String> {
+    var now: Set<String>? = null
+    for (batch in paths.distinct().chunked(FAVORITES_BATCH)) {
+        now = call(request(url("/api/favorites")).put(body(FavoriteChange(batch, on))).build(), FavoritePaths.serializer()).paths.toSet()
+    }
+    return now ?: favorites().orEmpty()
+}
+
+/** What the heart of a selection does: add when one of them is not a favourite yet, else remove (as on the web). */
+fun favoriteTarget(selection: Collection<String>, favorites: Set<String>): Boolean = selection.any { it !in favorites }

@@ -366,7 +366,7 @@ Non. Elle ne voit que les photos de cet album, et seulement tant que la personne
 
 ### Les autres peuvent-ils voir mes photos favorites ?
 
-Non. Le cœur de Photos et de Vidéos marque un favori pour votre compte seulement : il est gardé sur le NAS (il vous suit donc sur chaque ordinateur et téléphone), les autres comptes — administrateurs compris — ne voient jamais vos favoris dans leurs Photos, et vous ne pouvez marquer que les photos et vidéos que vous pouvez ouvrir vous-même. Voir le guide, section 7.
+Non. Le cœur de Photos et de Vidéos marque un favori pour votre compte seulement : il est gardé sur le NAS (il vous suit donc sur chaque ordinateur et téléphone, l'application Android comprise), les autres comptes — administrateurs compris — ne voient jamais vos favoris dans leurs Photos, et vous ne pouvez marquer que les photos et vidéos que vous pouvez ouvrir vous-même. Voir le guide, section 7.
 
 ### J'ai oublié mon mot de passe principal Bitwarden. Le NAS peut-il me le redonner ?
 

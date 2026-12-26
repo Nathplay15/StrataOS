@@ -383,6 +383,13 @@
     <string name="net_wifi_password">WiFi 密码</string>
     <string name="ph_add">添加</string>
     <string name="ph_add_account">添加账户</string>
+    <plurals name="ph_fav_added">
+        <item quantity="other">已将 %1$d 个项目添加到收藏</item>
+    </plurals>
+    <string name="ph_fav_empty">还没有收藏。点按照片或视频上的爱心，即可在这里找到它。</string>
+    <plurals name="ph_fav_removed">
+        <item quantity="other">已将 %1$d 个项目移出收藏</item>
+    </plurals>
     <string name="ph_remove_access">移除访问权限</string>
     <string name="ph_share_album">与账户共享</string>
     <string name="ph_share_album_help">与您共享的账户可在其照片中以只读方式看到此相册。</string>
