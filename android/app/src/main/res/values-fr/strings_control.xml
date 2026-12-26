@@ -383,6 +383,17 @@
     <string name="net_wifi_password">Mot de passe WiFi</string>
     <string name="ph_add">Ajouter</string>
     <string name="ph_add_account">Ajouter un compte</string>
+    <plurals name="ph_fav_added">
+        <item quantity="one">%1$d élément ajouté aux favoris</item>
+        <item quantity="many">%1$d éléments ajoutés aux favoris</item>
+        <item quantity="other">%1$d éléments ajoutés aux favoris</item>
+    </plurals>
+    <string name="ph_fav_empty">Aucun favori pour l\'instant. Touchez le cœur d\'une photo ou d\'une vidéo pour la retrouver ici.</string>
+    <plurals name="ph_fav_removed">
+        <item quantity="one">%1$d élément retiré des favoris</item>
+        <item quantity="many">%1$d éléments retirés des favoris</item>
+        <item quantity="other">%1$d éléments retirés des favoris</item>
+    </plurals>
     <string name="ph_remove_access">Retirer l\'accès</string>
     <string name="ph_share_album">Partager avec des comptes</string>
     <string name="ph_share_album_help">Les comptes avec qui vous le partagez voient cet album dans leurs Photos, en lecture seule.</string>

@@ -383,6 +383,15 @@
     <string name="net_wifi_password">WiFi password</string>
     <string name="ph_add">Add</string>
     <string name="ph_add_account">Add account</string>
+    <plurals name="ph_fav_added">
+        <item quantity="one">%1$d item added to favorites</item>
+        <item quantity="other">%1$d items added to favorites</item>
+    </plurals>
+    <string name="ph_fav_empty">No favorites yet. Tap the heart on a photo or a video to find it here.</string>
+    <plurals name="ph_fav_removed">
+        <item quantity="one">%1$d item removed from favorites</item>
+        <item quantity="other">%1$d items removed from favorites</item>
+    </plurals>
     <string name="ph_remove_access">Remove access</string>
     <string name="ph_share_album">Share with accounts</string>
     <string name="ph_share_album_help">Accounts you share it with see this album in their Photos, read-only.</string>

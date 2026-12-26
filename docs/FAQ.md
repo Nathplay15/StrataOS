@@ -366,7 +366,7 @@ No. They see only the photos of that album, and only while the person who added 
 
 ### Can other people see my favourite photos?
 
-No. The heart in Photos and Videos marks a favourite for your account only: it is kept on the NAS (so it follows you on every computer and phone), other accounts — administrators included — never see your favourites in their Photos, and you can only mark photos and videos you may open yourself. See the guide, section 7.
+No. The heart in Photos and Videos marks a favourite for your account only: it is kept on the NAS (so it follows you on every computer and phone, the Android app included), other accounts — administrators included — never see your favourites in their Photos, and you can only mark photos and videos you may open yourself. See the guide, section 7.
 
 ### I forgot my Bitwarden master password. Can the NAS give it back?
 

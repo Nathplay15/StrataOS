@@ -383,6 +383,15 @@
     <string name="net_wifi_password">Wifi-wachtwoord</string>
     <string name="ph_add">Toevoegen</string>
     <string name="ph_add_account">Account toevoegen</string>
+    <plurals name="ph_fav_added">
+        <item quantity="one">%1$d item toegevoegd aan favorieten</item>
+        <item quantity="other">%1$d items toegevoegd aan favorieten</item>
+    </plurals>
+    <string name="ph_fav_empty">Nog geen favorieten. Tik op het hartje van een foto of video om die hier terug te vinden.</string>
+    <plurals name="ph_fav_removed">
+        <item quantity="one">%1$d item uit favorieten verwijderd</item>
+        <item quantity="other">%1$d items uit favorieten verwijderd</item>
+    </plurals>
     <string name="ph_remove_access">Toegang intrekken</string>
     <string name="ph_share_album">Delen met accounts</string>
     <string name="ph_share_album_help">Accounts waarmee je het deelt, zien dit album in hun Foto\'s, alleen-lezen.</string>

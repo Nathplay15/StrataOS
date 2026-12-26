@@ -142,35 +142,42 @@ private fun thumb(p: Photo, size: String) = api().photoThumbUrl(p.path, size).ne
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PhotosScreen(accountAction: @Composable () -> Unit) {
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var saved by rememberSaveable { mutableIntStateOf(0) }
     var album by remember { mutableStateOf<Album?>(null) }
+    // Favourite photos and videos (NAS 0.24+): hearts and a Favorites tab, hidden on an older NAS.
+    val fav = rememberFavorites()
+    val tab = if (saved == 2 && !fav.supported) 0 else saved
     album?.let { a ->
         BackHandler { album = null }
-        PhotoGrid(album = a, accountAction = {}, onBack = { album = null }, onAlbumGone = { album = null })
+        PhotoGrid(album = a, fav = fav, accountAction = {}, onBack = { album = null }, onAlbumGone = { album = null })
         return
     }
     Column(Modifier.fillMaxSize()) {
-        if (tab == 0) PhotoGrid(album = null, accountAction = accountAction, tabs = { Tabs(tab) { tab = it } })
-        else {
-            io.github.nathplay15.strataos.ui.BrandTopBar(stringResource(R.string.a_photos), actions = { accountAction() })
-            Tabs(tab) { tab = it }
-            AlbumsList { album = it }
+        when (tab) {
+            0 -> PhotoGrid(album = null, fav = fav, accountAction = accountAction, tabs = { Tabs(tab, fav.supported) { saved = it } })
+            2 -> PhotoGrid(album = null, fav = fav, favorites = true, accountAction = accountAction, tabs = { Tabs(tab, fav.supported) { saved = it } })
+            else -> {
+                io.github.nathplay15.strataos.ui.BrandTopBar(stringResource(R.string.a_photos), actions = { accountAction() })
+                Tabs(tab, fav.supported) { saved = it }
+                AlbumsList { album = it }
+            }
         }
     }
 }
 
 @Composable
-private fun Tabs(tab: Int, onTab: (Int) -> Unit) {
+private fun Tabs(tab: Int, favorites: Boolean, onTab: (Int) -> Unit) {
     PrimaryTabRow(selectedTabIndex = tab) {
         Tab(tab == 0, { onTab(0) }, text = { Text(stringResource(R.string.a_timeline)) })
         Tab(tab == 1, { onTab(1) }, text = { Text(stringResource(R.string.a_albums)) })
+        if (favorites) Tab(tab == 2, { onTab(2) }, text = { Text(stringResource(R.string.a_favorites)) })
     }
 }
 
 /** Timeline (or one album): month sections, endless scrolling, selection, viewer. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-private fun PhotoGrid(album: Album?, accountAction: @Composable () -> Unit, tabs: @Composable () -> Unit = {}, onBack: (() -> Unit)? = null, onAlbumGone: () -> Unit = {}) {
+private fun PhotoGrid(album: Album?, fav: FavoriteState, accountAction: @Composable () -> Unit, tabs: @Composable () -> Unit = {}, onBack: (() -> Unit)? = null, onAlbumGone: () -> Unit = {}, favorites: Boolean = false) {
     val ctx = LocalContext.current
     val res = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
@@ -178,8 +185,8 @@ private fun PhotoGrid(album: Album?, accountAction: @Composable () -> Unit, tabs
     var query by rememberSaveable { mutableStateOf("") }
     var searching by rememberSaveable { mutableStateOf(false) }
     var reloadTick by remember { mutableIntStateOf(0) }
-    val loaded = remember(album?.id, query, reloadTick) { mutableStateOf<List<Photo>>(emptyList()) }
-    var total by remember(album?.id, query, reloadTick) { mutableIntStateOf(-1) }
+    val loaded = remember(album?.id, favorites, query, reloadTick) { mutableStateOf<List<Photo>>(emptyList()) }
+    var total by remember(album?.id, favorites, query, reloadTick) { mutableIntStateOf(-1) }
     var installed by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<Throwable?>(null) }
     var loading by remember { mutableStateOf(false) }
@@ -203,7 +210,7 @@ private fun PhotoGrid(album: Album?, accountAction: @Composable () -> Unit, tabs
         if (loading || (total >= 0 && loaded.value.size >= total)) return
         loading = true
         try {
-            val page = withContext(Dispatchers.IO) { api().photos(loaded.value.size, PAGE, album?.id ?: "", if (searching) query else "") }
+            val page = withContext(Dispatchers.IO) { api().photos(loaded.value.size, PAGE, album?.id ?: "", if (searching) query else "", favorites) }
             installed = page.installed
             total = page.total
             loaded.value = loaded.value + page.items
@@ -227,17 +234,22 @@ private fun PhotoGrid(album: Album?, accountAction: @Composable () -> Unit, tabs
     }
     val list = loaded.value
     val selection = list.filter { it.path in selected }
+    // In the Favorites view, what was taken off leaves the list when the viewer closes (or at once for a selection).
+    var stale by remember { mutableStateOf(false) }
+    val toggleFav = rememberFavoriteToggle(fav) { if (favorites) stale = true }
+    LaunchedEffect(stale, viewing) { if (stale && viewing == null) { stale = false; reloadTick++ } }
 
     viewing?.let { start ->
         ImagePager(list.map { PagerImage(it.path, it.name, thumb(it, "l"), it.video, formatPhotoDate(it.date)) }, start, onClose = { viewing = null },
             onPlay = { p -> PlayerActivity.start(ctx, listOf(QueueItem(p.path, p.name, true)), 0) }) { cur ->
             val p = list.first { it.path == cur.path }
+            HeartButton(fav, listOf(p.path), onClick = { toggleFav(listOf(p.path)) })
             IconButton(onClick = {
                 scope.launch { runCatching { withContext(Dispatchers.IO) { localCopy(ctx, p.entry()) } }.onSuccess { shareFile(ctx, it) }.onFailure { toast(ctx, errorText(ctx, it)) } }
             }) { Icon(Icons.Default.Share, stringResource(R.string.share)) }
             IconButton(onClick = { addTo = listOf(p.path) }) { Icon(Icons.Default.PlaylistAdd, stringResource(R.string.a_add_to_album)) }
             IconButton(onClick = { saving = listOf(p) }) { Icon(Icons.Default.Download, stringResource(R.string.save_to_phone)) }
-            IconButton(onClick = { viewing = null; deleting = listOf(p) }) { Icon(Icons.Default.Delete, stringResource(R.string.a_delete)) }
+            if (!favorites) IconButton(onClick = { viewing = null; deleting = listOf(p) }) { Icon(Icons.Default.Delete, stringResource(R.string.a_delete)) }
         }
         if (addTo != null) AddToAlbumDialog(addTo!!) { addTo = null }
         if (saving.isNotEmpty()) SaveLauncher(saving) { saving = emptyList() }
@@ -257,13 +269,14 @@ private fun PhotoGrid(album: Album?, accountAction: @Composable () -> Unit, tabs
                         title = { Text(stringResource(R.string.a_selected, selected.size)) },
                         navigationIcon = { IconButton(onClick = { selected = emptySet() }) { Icon(Icons.Default.Close, stringResource(R.string.cancel)) } },
                         actions = {
+                            HeartButton(fav, selected, onClick = { val sel = selected.toList(); selected = emptySet(); toggleFav(sel) })
                             IconButton(onClick = { addTo = selected.toList() }) { Icon(Icons.Default.PlaylistAdd, stringResource(R.string.a_add_to_album)) }
                             if (album != null) IconButton(onClick = {
                                 val gone = selected.toList()
                                 act.run({ selected = emptySet(); reloadTick++ }) { api().changeAlbum(album.id, remove = gone) }
                             }) { Icon(Icons.Default.RemoveCircleOutline, stringResource(R.string.a_remove_from_album)) }
                             IconButton(onClick = { saving = selection }) { Icon(Icons.Default.Download, stringResource(R.string.save_to_phone)) }
-                            IconButton(onClick = { deleting = selection }) { Icon(Icons.Default.Delete, stringResource(R.string.a_delete)) }
+                            if (!favorites) IconButton(onClick = { deleting = selection }) { Icon(Icons.Default.Delete, stringResource(R.string.a_delete)) }
                         },
                     )
                     searching -> TopAppBar(
@@ -298,6 +311,7 @@ private fun PhotoGrid(album: Album?, accountAction: @Composable () -> Unit, tabs
                 total == 0 -> EmptyState(Icons.Default.PhotoLibrary, stringResource(when {
                     searching -> R.string.a_no_results
                     album != null -> R.string.a_album_empty
+                    favorites -> R.string.ph_fav_empty
                     else -> R.string.a_no_photos
                 }))
                 total < 0 -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { androidx.compose.material3.CircularProgressIndicator() }
@@ -324,6 +338,7 @@ private fun PhotoGrid(album: Album?, accountAction: @Composable () -> Unit, tabs
                                 NasImage(thumb(p, "s"), p.name, Modifier.fillMaxSize(), maxPx = 360)
                                 if (p.path in selected) Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)))
                                 if (p.video) Icon(Icons.Default.PlayCircle, stringResource(R.string.a_video), Modifier.align(Alignment.Center).size(32.dp), tint = Color.White)
+                                if (p.path in fav) HeartBadge(Modifier.align(Alignment.BottomStart).padding(4.dp))
                                 if (p.path in selected) Icon(Icons.Default.CheckCircle, stringResource(R.string.a_selected_one), Modifier.align(Alignment.TopEnd).padding(4.dp), tint = MaterialTheme.colorScheme.primary)
                             }
                         }
