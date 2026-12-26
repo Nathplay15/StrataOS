@@ -11,7 +11,12 @@ func TestTokens(t *testing.T) {
 	if err != nil || !ValidToken(tok) || h != Hash(tok) || strings.Contains(h, tok) {
 		t.Fatalf("token %q hash %q err %v", tok, h, err)
 	}
-	if !Matches(h, tok) || Matches(h, tok[:42]+"A") {
+	// Change the last character to a different one (a token may end with "A").
+	last := "A"
+	if strings.HasSuffix(tok, "A") {
+		last = "B"
+	}
+	if !Matches(h, tok) || Matches(h, tok[:len(tok)-1]+last) {
 		t.Fatal("match")
 	}
 	a := &Invite{ID: "a", TokenHash: Hash("x")}
