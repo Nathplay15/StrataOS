@@ -635,16 +635,25 @@ func (s *Server) containerExec(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// appDataRoot is where app data goes by default: the first mounted data
-// volume (or ZFS pool) under /srv/strata, "" when there is none.
+// appDataRoot is where app data goes by default: the volume chosen in
+// Docker › Settings, else the first mounted data volume (or ZFS pool) under
+// /srv/strata, "" when there is none.
 func (s *Server) appDataRoot() string {
-	var mps []string
 	var chosen string
 	s.store.Read(func(st *store.State) { chosen = st.DockerData.Volume })
 	// The volume Docker's data was moved to (Docker › Settings).
 	if chosen != "" && strings.HasPrefix(chosen, storage.MountRoot+"/") && storage.IsMountpoint(chosen) {
 		return chosen
 	}
+	return s.defaultAppDataRoot()
+}
+
+// defaultAppDataRoot is where app data goes when no volume is chosen: the
+// first mounted data volume (or ZFS pool), "" (the system disk) when there
+// is none. A move of Docker's data back to the system disk puts the apps'
+// folders there.
+func (s *Server) defaultAppDataRoot() string {
+	var mps []string
 	s.store.Read(func(st *store.State) {
 		for _, v := range st.Volumes {
 			mps = append(mps, v.MountPoint)

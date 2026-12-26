@@ -300,3 +300,119 @@ func TestDockerMoveUndo(t *testing.T) {
 		t.Error("drop-in of the new volume left")
 	}
 }
+
+// dockerSystemTest points the system side of a move back to the system
+// disk at a temporary folder: Docker's folder now on a "volume", its
+// place on the "system disk", no stack.
+func dockerSystemTest(t *testing.T) (d, from string) {
+	t.Helper()
+	d = t.TempDir()
+	oldCfg, oldStacks, oldDrop, oldSock := docker.DaemonConfig, docker.StacksDir, docker.DataDropIn, docker.Socket
+	oldRoot, oldApps, oldInst, oldDU, oldFree := dockerSystemRoot, dockerAppsDefault, dockerIsInstalled, dockerDiskUsage, dockerFreeSpace
+	t.Cleanup(func() {
+		docker.DaemonConfig, docker.StacksDir, docker.DataDropIn, docker.Socket = oldCfg, oldStacks, oldDrop, oldSock
+		dockerSystemRoot, dockerAppsDefault, dockerIsInstalled, dockerDiskUsage, dockerFreeSpace = oldRoot, oldApps, oldInst, oldDU, oldFree
+	})
+	docker.DaemonConfig = filepath.Join(d, "daemon.json")
+	docker.DataDropIn = filepath.Join(d, "strata-data.conf")
+	docker.StacksDir = filepath.Join(d, "stacks")
+	docker.Socket = filepath.Join(d, "no-docker.sock") // no Docker answers
+	dockerSystemRoot = filepath.Join(d, "var", "lib", "docker")
+	dockerAppsDefault = func(*Server) string { return "" }
+	dockerIsInstalled = func() bool { return true }
+	from = filepath.Join(d, "fast", docker.DataFolder)
+	_ = os.MkdirAll(filepath.Join(from, "image", "overlay2"), 0o700)
+	_ = os.MkdirAll(filepath.Join(d, "var", "lib"), 0o755)
+	_ = os.WriteFile(docker.DaemonConfig, []byte(`{"data-root":"`+from+`","storage-driver":"overlay2"}`), 0o644)
+	return d, from
+}
+
+// A move back to the system disk checks the room there (with its own
+// message), accepts an empty folder in Docker's place and refuses a full
+// one, and is refused when Docker is already there.
+func TestDockerMoveSystemPlan(t *testing.T) {
+	_, admin := dockerMoveServer(t)
+	_, from := dockerSystemTest(t)
+	dockerDiskUsage = func(string) (int64, error) { return 5 << 30, nil }
+	var asked string
+	dockerFreeSpace = func(p string) int64 { asked = p; return 3 << 30 }
+	w := admin.req("POST", "/api/docker/data/check", map[string]any{"volume": docker.SystemTarget})
+	if w.Code != http.StatusInsufficientStorage || !strings.Contains(w.Body.String(), "system disk") {
+		t.Fatalf("small system disk: %d %s", w.Code, w.Body.String())
+	}
+	if asked != filepath.Dir(dockerSystemRoot) {
+		t.Errorf("free space asked for %q, want the folder holding Docker's place", asked)
+	}
+	dockerFreeSpace = func(string) int64 { return 50 << 30 }
+	_ = os.MkdirAll(dockerSystemRoot, 0o711) // empty: fine
+	w = admin.req("POST", "/api/docker/data/check", map[string]any{"volume": docker.SystemTarget})
+	if w.Code != http.StatusOK {
+		t.Fatalf("check: %d %s", w.Code, w.Body.String())
+	}
+	var p dockerMovePlan
+	_ = json.Unmarshal(w.Body.Bytes(), &p)
+	if !p.System || p.Volume != "" || p.From != from || p.To != dockerSystemRoot || p.Driver != "overlay2" || p.Size != 5<<30 || p.Free != 50<<30 || p.Need != docker.RoomNeeded(5<<30) {
+		t.Errorf("plan %+v", p)
+	}
+	_ = os.WriteFile(filepath.Join(dockerSystemRoot, "x"), []byte("x"), 0o600)
+	w = admin.req("POST", "/api/docker/data/check", map[string]any{"volume": docker.SystemTarget})
+	if w.Code != http.StatusConflict || !strings.Contains(w.Body.String(), "system disk already has a Docker folder") {
+		t.Errorf("full folder: %d %s", w.Code, w.Body.String())
+	}
+	_ = os.WriteFile(docker.DaemonConfig, []byte(`{"data-root":"`+dockerSystemRoot+`"}`), 0o644)
+	w = admin.req("POST", "/api/docker/data/check", map[string]any{"volume": docker.SystemTarget})
+	if w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "already on the system disk") {
+		t.Errorf("already there: %d %s", w.Code, w.Body.String())
+	}
+	// The page knows where Docker's folder goes and the room there.
+	w = admin.req("GET", "/api/docker/data", nil)
+	var d struct {
+		SystemRoot string `json:"systemRoot"`
+		SystemFree int64  `json:"systemFree"`
+	}
+	_ = json.Unmarshal(w.Body.Bytes(), &d)
+	if d.SystemRoot != dockerSystemRoot || d.SystemFree != 50<<30 {
+		t.Errorf("data %s", w.Body.String())
+	}
+}
+
+// The switch back to the system disk names Docker's folder there, sets the
+// old one aside and removes the drop-in: Docker waits for no volume.
+func TestDockerMoveSwitchSystem(t *testing.T) {
+	s := newTestServer(t)
+	_, from := dockerSystemTest(t)
+	_ = os.WriteFile(docker.DataDropIn, []byte(docker.DataDropInText(filepath.Dir(from))), 0o644)
+	_ = os.MkdirAll(docker.MovingName(dockerSystemRoot), 0o711)
+	daemonOld, _, _ := docker.ReadDaemonConfig()
+	p := &dockerMovePlan{System: true, From: from, To: dockerSystemRoot, Driver: "overlay2", DaemonOld: daemonOld, DaemonExisted: true, DropInOld: docker.ReadDataDropIn(),
+		OldRoot: docker.OldRootName(from), OldApps: map[string]string{}}
+	if err := s.dockerMoveSwitch(p); err != nil {
+		t.Fatal(err)
+	}
+	if docker.ReadDataDropIn() != nil {
+		t.Error("drop-in left: Docker would wait for the volume")
+	}
+	if docker.DataRoot() != dockerSystemRoot {
+		t.Errorf("data-root %s", docker.DataRoot())
+	}
+	for _, want := range []string{dockerSystemRoot, docker.OldRootName(from)} {
+		if _, err := os.Stat(want); err != nil {
+			t.Errorf("%s missing", want)
+		}
+	}
+	if !docker.OldCopyOK(docker.OldRootName("/srv/strata/fast/" + docker.DataFolder)) {
+		t.Error("the old folder on the volume could not be deleted from the page")
+	}
+	// Undone: the drop-in of the volume comes back.
+	p.Phase = "switched"
+	s.dockerMoveUndo(p, nil)
+	if b := docker.ReadDataDropIn(); !strings.Contains(string(b), "RequiresMountsFor="+filepath.Dir(from)) {
+		t.Errorf("drop-in after undo: %q", b)
+	}
+	if docker.DataRoot() != from {
+		t.Errorf("data-root after undo %s", docker.DataRoot())
+	}
+	if _, err := os.Stat(filepath.Join(from, "image", "overlay2")); err != nil {
+		t.Error("Docker's folder not put back")
+	}
+}

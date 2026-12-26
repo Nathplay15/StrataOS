@@ -144,6 +144,71 @@ type selfTest struct {
 	Result    string // text of the last result
 	ShortMin  int    // polling minutes advertised by the disk
 	LongMin   int
+	// NoLog: a SAS/SCSI disk that keeps no self-test log (it will never
+	// report a result).
+	NoLog bool
+}
+
+// scsiSelfTest is one entry of a SAS/SCSI disk's self-test log, as
+// smartctl -j writes it (scsi_self_test_0 is the newest, smartmontools
+// 7.3 and later, scsiprint.cpp).
+type scsiSelfTest struct {
+	Code struct {
+		Value  int    `json:"value"`
+		String string `json:"string"`
+	} `json:"code"`
+	Result struct {
+		Value  int    `json:"value"`
+		String string `json:"string"`
+	} `json:"result"`
+	InProgress bool `json:"self_test_in_progress"`
+}
+
+// parseSCSISelfTest reads the self-test of a SAS/SCSI disk (SPC self-test
+// results log page: result 0 completed, 1-2 aborted, 3-7 failed, 15 in
+// progress). ok is false when the output is not that of a SCSI disk.
+func parseSCSISelfTest(data []byte) (st selfTest, ok bool) {
+	var j struct {
+		Device struct {
+			Protocol string `json:"protocol"`
+		} `json:"device"`
+		Smartctl struct {
+			ExitStatus int `json:"exit_status"`
+		} `json:"smartctl"`
+		Newest  *scsiSelfTest `json:"scsi_self_test_0"`
+		LongSec int           `json:"scsi_extended_self_test_seconds"`
+	}
+	if json.Unmarshal(data, &j) != nil || !strings.EqualFold(j.Device.Protocol, "SCSI") {
+		return st, false
+	}
+	// A short test takes at most two minutes on these disks (SPC); the long
+	// one is announced in seconds.
+	st.ShortMin = 2
+	if j.LongSec > 0 {
+		st.LongMin = (j.LongSec + 59) / 60
+	}
+	t := j.Newest
+	if t == nil {
+		// No entry: none run yet, or (an optional command failed, exit
+		// status bit 2) the disk has no self-test log at all.
+		st.NoLog = j.Smartctl.ExitStatus&4 != 0
+		return st, true
+	}
+	res := strings.TrimSpace(t.Result.String)
+	switch v := t.Result.Value; {
+	case t.InProgress || v == 15:
+		st.Running = true
+	case v == 0:
+		passed := true
+		st.Passed, st.Result = &passed, res
+	case v >= 1 && v <= 7:
+		// 1-2 aborted (the text says so), 3-7 failed.
+		passed := false
+		st.Passed, st.Result = &passed, res
+	default:
+		st.Result = res // reserved codes: no verdict
+	}
+	return st, true
 }
 
 func parseSelfTest(data []byte) selfTest {
@@ -188,6 +253,9 @@ func parseSelfTest(data []byte) selfTest {
 	var st selfTest
 	if json.Unmarshal(data, &j) != nil {
 		return st
+	}
+	if sc, ok := parseSCSISelfTest(data); ok {
+		return sc
 	}
 	if n := j.NVMe; n != nil {
 		st.Running = n.Current.Value != 0

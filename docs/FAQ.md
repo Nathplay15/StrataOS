@@ -424,7 +424,7 @@ In the folders shown in the install form (for example `/srv/strata/apps/<app>` f
 
 ### Can I move the apps and Docker's data to another volume?
 
-Yes: Docker → Settings → **Move to another volume** (or App Center → settings → **Move the apps to another volume**). The dialog tells you how much room it needs, how much the volume has, and how long the apps stop. Everything is copied and checked before the switch, and put back as it was if anything fails. The old copy stays until you delete it (your password is asked again), so check your apps first. Your shared folders and media do not move.
+Yes: Docker → Settings → **Move to another volume** (or App Center → settings → **Move the apps to another volume**). The dialog tells you how much room it needs, how much the volume has, and how long the apps stop. Everything is copied and checked before the switch, and put back as it was if anything fails. The old copy stays until you delete it (your password is asked again), so check your apps first. Your shared folders and media do not move. To bring Docker's data back to the system disk (for example before removing its volume), choose **System disk** in the same dialog: the room there is checked first, and the dialog reminds you that the system disk is usually small.
 
 ### How do I add an alternative app store (CasaOS, ZimaOS, Portainer)?
 

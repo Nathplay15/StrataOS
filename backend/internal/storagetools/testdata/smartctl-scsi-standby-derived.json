@@ -1,0 +1,35 @@
+{
+  "json_format_version": [
+    1,
+    0
+  ],
+  "smartctl": {
+    "version": [
+      7,
+      4
+    ],
+    "argv": [
+      "smartctl",
+      "-n",
+      "standby",
+      "-j",
+      "-c",
+      "-l",
+      "selftest",
+      "/dev/sdb"
+    ],
+    "messages": [
+      {
+        "string": "Device is in STANDBY BY TIMER mode, exit(2)",
+        "severity": "information"
+      }
+    ],
+    "exit_status": 2
+  },
+  "device": {
+    "name": "/dev/sdb",
+    "info_name": "/dev/sdb",
+    "type": "scsi",
+    "protocol": "SCSI"
+  }
+}

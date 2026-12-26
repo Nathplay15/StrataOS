@@ -309,3 +309,47 @@ func TestDataDropIn(t *testing.T) {
 		t.Errorf("drop-in not removed: %v", err)
 	}
 }
+
+// Back to the system disk (0.25): the apps' folders on data volumes go to
+// /srv/strata/apps, those already there stay; the room message names the
+// system disk.
+func TestPlanAppFoldersSystem(t *testing.T) {
+	isVol := func(p string) bool { return p == "/srv/strata/data" || p == "/srv/strata/ssd" }
+	envs := map[string]string{
+		"nextcloud": "DATA=\"/srv/strata/ssd/apps/nextcloud/data\"\n",
+		"jellyfin":  "CONFIG=/srv/strata/apps/jellyfin/config\n",
+	}
+	got := PlanAppFolders(envs, "", isVol)
+	want := []AppFolder{{From: "/srv/strata/ssd/apps/nextcloud", To: "/srv/strata/apps/nextcloud", Stacks: []string{"nextcloud"}}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v\nwant %+v", got, want)
+	}
+	// Between two data volumes, as before.
+	got = PlanAppFolders(envs, "/srv/strata/data", isVol)
+	want = []AppFolder{
+		{From: "/srv/strata/apps/jellyfin", To: "/srv/strata/data/apps/jellyfin", Stacks: []string{"jellyfin"}},
+		{From: "/srv/strata/ssd/apps/nextcloud", To: "/srv/strata/data/apps/nextcloud", Stacks: []string{"nextcloud"}},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v\nwant %+v", got, want)
+	}
+	err := MoveRoomSystem(10<<30, 5<<30)
+	var re *RoomError
+	if !errors.As(err, &re) || !re.System || !strings.Contains(err.Error(), "the system disk has 5.0 GB free") {
+		t.Errorf("system room: %v", err)
+	}
+	if MoveRoomSystem(1<<30, 10<<30) != nil {
+		t.Error("room on the system disk refused")
+	}
+}
+
+func TestEmptyOrMissing(t *testing.T) {
+	d := t.TempDir()
+	if !EmptyOrMissing(filepath.Join(d, "none")) || !EmptyOrMissing(d) {
+		t.Error("missing or empty folder refused")
+	}
+	_ = os.WriteFile(filepath.Join(d, "f"), []byte("x"), 0o600)
+	if EmptyOrMissing(d) || EmptyOrMissing(filepath.Join(d, "f")) {
+		t.Error("folder with a file, or a file, accepted")
+	}
+}

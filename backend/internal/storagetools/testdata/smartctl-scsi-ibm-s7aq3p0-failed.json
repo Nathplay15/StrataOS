@@ -1,0 +1,103 @@
+{
+  "json_format_version": [
+    1,
+    0
+  ],
+  "smartctl": {
+    "version": [
+      7,
+      3
+    ],
+    "svn_revision": "5338",
+    "argv": [
+      "smartctl",
+      "-a",
+      "-T",
+      "permissive",
+      "-d",
+      "scsi",
+      "/dev/sdk",
+      "--json"
+    ],
+    "exit_status": 128
+  },
+  "device": {
+    "name": "/dev/sdk",
+    "info_name": "/dev/sdk",
+    "type": "scsi",
+    "protocol": "SCSI"
+  },
+  "scsi_vendor": "IBM-SSG",
+  "scsi_product": "S7AQ3P0",
+  "scsi_model_name": "IBM-SSG S7AQ3P0",
+  "scsi_revision": "A058",
+  "scsi_transport_protocol": {
+    "name": "SAS (SPL-4)",
+    "value": 6
+  },
+  "scsi_self_test_0": {
+    "code": {
+      "value": 2,
+      "string": "Background long"
+    },
+    "result": {
+      "value": 7,
+      "string": "Failed in segment"
+    },
+    "power_on_time": {
+      "hours": 51543,
+      "aka": "accumulated_power_on_hours"
+    },
+    "lba_first_failure": {
+      "value": 5165202415,
+      "aka": "address_of_first_failure"
+    },
+    "sense_key": {
+      "value": 3,
+      "string": "Medium Error"
+    },
+    "asc": 17,
+    "ascq": 0,
+    "vendor_specific": 129
+  },
+  "scsi_self_test_1": {
+    "code": {
+      "value": 2,
+      "string": "Background long"
+    },
+    "result": {
+      "value": 7,
+      "string": "Failed in segment"
+    },
+    "power_on_time": {
+      "hours": 51288,
+      "aka": "accumulated_power_on_hours"
+    },
+    "lba_first_failure": {
+      "value": 5165202415,
+      "aka": "address_of_first_failure"
+    },
+    "sense_key": {
+      "value": 3,
+      "string": "Medium Error"
+    },
+    "asc": 17,
+    "ascq": 0,
+    "vendor_specific": 129
+  },
+  "scsi_self_test_2": {
+    "code": {
+      "value": 2,
+      "string": "Background long"
+    },
+    "result": {
+      "value": 2,
+      "string": "Aborted (device reset ?)"
+    },
+    "power_on_time": {
+      "hours": 50516,
+      "aka": "accumulated_power_on_hours"
+    }
+  },
+  "scsi_extended_self_test_seconds": 27600
+}
