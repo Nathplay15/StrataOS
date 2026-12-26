@@ -368,7 +368,7 @@ Not verified for 0.23.0:
 
 ## 0.24 — accounts, rights inside folders, favourites, disks
 
-Done in 0.24.3 (ticked; 0.24.0 to 0.24.2 were tagged but not published).
+Done in 0.24.4 (ticked; 0.24.0 to 0.24.3 were tagged but not published).
 
 - [x] **Password rules and expiry**, a forced change at the next sign-in, and **invitation links** with optional approval.
 - [x] **Rights applied inside shared folders** (Merge / Overwrite / This folder only), the same in Files, WebDAV, SMB and SFTP, and a permission viewer from the NAS's own rights.
