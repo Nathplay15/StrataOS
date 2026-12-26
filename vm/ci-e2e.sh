@@ -31,7 +31,14 @@ fi
 export VM_DISKS=13
 ./vm/vm.sh destroy || true
 ./vm/vm.sh create
-./vm/vm.sh ssh 'sudo apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get -y -qq -o Dpkg::Options::=--force-confold full-upgrade'
+# The Debian mirror sometimes fails for a moment (apt exits 100): try again
+# before giving up, so a mirror hiccup does not stop a release.
+for try in 1 2 3 4; do
+  ./vm/vm.sh ssh 'sudo apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get -y -qq -o Dpkg::Options::=--force-confold full-upgrade' && break
+  [ "$try" = 4 ] && { echo "::error::apt upgrade in the test VM failed 4 times"; exit 1; }
+  echo "apt upgrade in the test VM failed (try $try), again in $((try * 30)) s"
+  sleep $((try * 30))
+done
 ./vm/vm.sh stop
 ./vm/vm.sh start
 ./vm/vm.sh deploy "$DEB"
