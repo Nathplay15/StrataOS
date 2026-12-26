@@ -6371,6 +6371,8 @@
  "Ce lien d'invitation n'est plus valable : demandez-en un nouveau.": "此邀请链接已失效：请索取新的链接。",
  "Règles des mots de passe modifiées": "密码规则已更改",
  "Votre mot de passe doit être changé avant de continuer": "继续之前必须更改您的密码",
+ "Votre mot de passe doit être changé : connectez-vous d'abord à l'interface web": "必须更改您的密码：请先登录网页界面",
+ "Appairage d'une app refusé depuis {0} : le mot de passe doit d'abord être changé": "来自 {0} 的应用配对被拒绝：必须先更改密码",
  "Compte demandé par un lien d'invitation depuis {0}": "从 {0} 通过邀请链接申请了账户",
  "Compte créé par un lien d'invitation depuis {0}": "从 {0} 通过邀请链接创建了账户",
  "Application des droits à l'intérieur de {0}": "正在将权限应用到 {0} 内部",

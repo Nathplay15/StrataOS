@@ -22,7 +22,7 @@ func TestSpotlightPortMatchesSmbConf(t *testing.T) {
 }
 
 func TestSpotlightSearch(t *testing.T) {
-	ftsearch.Dir = t.TempDir()
+	cleanFulltextIndex(t)
 	root := t.TempDir()
 	share := filepath.Join(root, "docs")
 	other := filepath.Join(root, "private")

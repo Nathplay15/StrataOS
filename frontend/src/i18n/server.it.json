@@ -6371,6 +6371,8 @@
  "Ce lien d'invitation n'est plus valable : demandez-en un nouveau.": "Questo link di invito non è più valido: chiedetene uno nuovo.",
  "Règles des mots de passe modifiées": "Regole delle password modificate",
  "Votre mot de passe doit être changé avant de continuer": "La vostra password deve essere cambiata prima di continuare",
+ "Votre mot de passe doit être changé : connectez-vous d'abord à l'interface web": "La vostra password deve essere cambiata: accedete prima all'interfaccia web",
+ "Appairage d'une app refusé depuis {0} : le mot de passe doit d'abord être changé": "Associazione di un'app rifiutata da {0}: la password deve prima essere cambiata",
  "Compte demandé par un lien d'invitation depuis {0}": "Account richiesto tramite un link di invito da {0}",
  "Compte créé par un lien d'invitation depuis {0}": "Account creato tramite un link di invito da {0}",
  "Application des droits à l'intérieur de {0}": "Applicazione dei diritti all'interno di {0}",

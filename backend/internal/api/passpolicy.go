@@ -8,7 +8,11 @@ package api
 // passwords follow (accounts.SetPassword), so a refused password reaches
 // neither. A password in use is never invalidated by a rule; with an expiry,
 // or when an administrator asks for it, the web sessions of the account can
-// do nothing but change it (authenticate, passwordChangePaths).
+// do nothing but change it (authenticate, passwordChangePaths), and no new
+// app or computer can be paired until it is changed (POST /api/mobile/pair,
+// with the password or a pairing code). Devices paired before, API tokens and
+// the file protocols (SMB, SFTP, FTP, WebDAV) keep working with what they
+// have until the change.
 
 import (
 	"net/http"
@@ -64,6 +68,19 @@ var passwordChangePaths = map[string]bool{
 }
 
 const errPasswordFirst = "your password must be changed before you go on"
+
+// errPasswordChangeApp refuses a new app or computer (POST /api/mobile/pair)
+// while the password must be changed: the apps cannot change it, and the old
+// password must not open a new durable way in.
+const errPasswordChangeApp = "Your password must be changed: sign in on the web interface first"
+
+// pairingPasswordDue is passwordDue for the account name ("" = no change due
+// or no such account).
+func (s *Server) pairingPasswordDue(name string) (due string) {
+	now := time.Now()
+	s.store.Read(func(st *store.State) { due = passwordDue(st, st.User(name), now) })
+	return due
+}
 
 // passwordStatus fills the password part of GET /api/me and of a sign-in
 // answer: a change to make now, or the expiry when it is near.

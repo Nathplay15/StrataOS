@@ -9,7 +9,21 @@ import (
 	"strataos/internal/store"
 )
 
+// resetClientErrors empties the report limiter, shared by the package: each
+// test (and each -count run) starts from no report (a previous run leaves
+// reports, some dated in the future).
+func resetClientErrors(t *testing.T) {
+	forget := func() {
+		clientErrors.Lock()
+		clientErrors.m = map[string][]time.Time{}
+		clientErrors.Unlock()
+	}
+	forget()
+	t.Cleanup(forget)
+}
+
 func TestClientErrorsRateLimitedAndClipped(t *testing.T) {
+	resetClientErrors(t)
 	now := time.Now()
 	for i := range clientErrorsMax {
 		if !allowClientError("zed", now) {
@@ -28,6 +42,7 @@ func TestClientErrorsRateLimitedAndClipped(t *testing.T) {
 }
 
 func TestClientErrorLogged(t *testing.T) {
+	resetClientErrors(t)
 	s, tok := mobileTestServer(t)
 	s.clientErrorRoutes()
 	w := doReqBody(s, "POST", "/api/client-errors", tok, `{"page":"/files?path=/secret","message":"x is undefined","stack":"at f","kind":"render"}`)

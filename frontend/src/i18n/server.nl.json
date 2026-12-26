@@ -6371,6 +6371,8 @@
  "Ce lien d'invitation n'est plus valable : demandez-en un nouveau.": "Deze uitnodigingslink is niet meer geldig: vraag om een nieuwe.",
  "Règles des mots de passe modifiées": "Wachtwoordregels gewijzigd",
  "Votre mot de passe doit être changé avant de continuer": "Uw wachtwoord moet worden gewijzigd voordat u verdergaat",
+ "Votre mot de passe doit être changé : connectez-vous d'abord à l'interface web": "Uw wachtwoord moet worden gewijzigd: meld u eerst aan in de webinterface",
+ "Appairage d'une app refusé depuis {0} : le mot de passe doit d'abord être changé": "Koppelen van een app geweigerd vanaf {0}: het wachtwoord moet eerst worden gewijzigd",
  "Compte demandé par un lien d'invitation depuis {0}": "Account aangevraagd via een uitnodigingslink vanaf {0}",
  "Compte créé par un lien d'invitation depuis {0}": "Account aangemaakt via een uitnodigingslink vanaf {0}",
  "Application des droits à l'intérieur de {0}": "Rechten worden toegepast binnen {0}",

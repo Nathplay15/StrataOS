@@ -316,6 +316,15 @@ func Seed(docs map[string]SeedDoc) {
 	}
 }
 
+// Reset empties the index in memory (the saved file is left alone). Tests
+// use it to start from a clean Default: the NAS itself never calls it.
+func (x *Index) Reset() {
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	x.docs, x.byID, x.terms, x.inv, x.failed = map[string]*doc{}, nil, map[string]uint32{}, nil, map[string]*doc{}
+	x.postings, x.dead, x.Updated, x.dirty = 0, 0, time.Time{}, false
+}
+
 // Running reports whether a scan is in progress.
 func (x *Index) Running() bool {
 	x.mu.RLock()

@@ -6453,6 +6453,8 @@ export const serverTexts: [string, string][] = [
   ["Ce lien d'invitation n'est plus valable : demandez-en un nouveau.", "This invitation link is no longer valid: ask for a new one."],
   ["Règles des mots de passe modifiées", "Password rules changed"],
   ["Votre mot de passe doit être changé avant de continuer", "your password must be changed before you go on"],
+  ["Votre mot de passe doit être changé : connectez-vous d'abord à l'interface web", "Your password must be changed: sign in on the web interface first"],
+  ["Appairage d'une app refusé depuis {0} : le mot de passe doit d'abord être changé", "App pairing refused from {0}: the password must be changed first"],
   ["Compte demandé par un lien d'invitation depuis {0}", "Account requested through an invitation link from {0}"],
   ["Compte créé par un lien d'invitation depuis {0}", "Account created through an invitation link from {0}"],
   // Moving Docker's data to another volume (0.24)
