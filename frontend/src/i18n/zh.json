@@ -11729,5 +11729,10 @@
  "{0} item added to the favourites": "已将 {0} 项加入收藏",
  "{0} items added to the favourites": "已将 {0} 项加入收藏",
  "{0} item removed from the favourites": "已从收藏中移除 {0} 项",
- "{0} items removed from the favourites": "已从收藏中移除 {0} 项"
+ "{0} items removed from the favourites": "已从收藏中移除 {0} 项",
+ "Move to": "迁移到",
+ "Move back to the system disk": "迁回系统盘",
+ "Needs {0}, the system disk has {1} free.": "需要 {0}，系统盘有 {1} 可用空间。",
+ "The apps' data goes to the volume {0}, where new apps go: needs {1}, the volume has {2} free.": "应用的数据将放到卷 {0}（新应用也放在这里）：需要 {1}，该卷有 {2} 可用空间。",
+ "The system disk is usually small. Docker's images and containers can fill it, and a full system disk stops the NAS from working properly. Move them back only if you are removing their volume, or if the system disk has plenty of room.": "系统盘通常很小。Docker 的镜像和容器可能把它占满，而系统盘满了会让 NAS 无法正常工作。只有在要移除它们所在的卷，或系统盘空间充足时，才把它们迁回来。"
 }

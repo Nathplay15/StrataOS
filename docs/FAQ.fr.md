@@ -424,7 +424,7 @@ Dans les dossiers indiqués dans le formulaire d'installation (par exemple `/srv
 
 ### Puis-je déplacer les apps et les données de Docker vers un autre volume ?
 
-Oui : Docker → Paramètres → **Déplacer vers un autre volume** (ou Centre d'applications → réglages → **Déplacer les apps vers un autre volume**). La fenêtre indique la place qu'il faut, celle que le volume a, et combien de temps les apps s'arrêtent. Tout est copié et vérifié avant la bascule, et remis comme avant si quelque chose échoue. L'ancienne copie reste jusqu'à ce que vous la supprimiez (votre mot de passe est redemandé) : vérifiez d'abord vos apps. Vos dossiers partagés et vos médias ne bougent pas.
+Oui : Docker → Paramètres → **Déplacer vers un autre volume** (ou Centre d'applications → réglages → **Déplacer les apps vers un autre volume**). La fenêtre indique la place qu'il faut, celle que le volume a, et combien de temps les apps s'arrêtent. Tout est copié et vérifié avant la bascule, et remis comme avant si quelque chose échoue. L'ancienne copie reste jusqu'à ce que vous la supprimiez (votre mot de passe est redemandé) : vérifiez d'abord vos apps. Vos dossiers partagés et vos médias ne bougent pas. Pour ramener les données de Docker sur le disque système (par exemple avant de retirer leur volume), choisissez **Disque système** dans la même fenêtre : la place y est vérifiée d'abord, et la fenêtre rappelle que le disque système est souvent petit.
 
 ### Comment ajouter un autre magasin d'applications (CasaOS, ZimaOS, Portainer) ?
 

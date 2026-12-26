@@ -6390,5 +6390,14 @@
  "ce dossier chiffré est verrouillé": "此加密文件夹已锁定",
  "indiquez un utilisateur ou un dossier partagé": "请指定用户或共享文件夹",
  "choisissez entre 1 et 1000 photos ou vidéos": "请选择 1 到 1000 张照片或视频",
- "trop de favoris": "收藏过多"
+ "trop de favoris": "收藏过多",
+ "les données de Docker sont déjà sur le disque système": "Docker 的数据已在系统盘上",
+ "le disque système a déjà un dossier Docker ({0}) : déplacez-le ou supprimez-le d'abord": "系统盘上已有 Docker 文件夹（{0}）：请先移动或删除它",
+ "pas assez d'espace libre sur le disque système : il faut {0}, le disque système a {1} de libre": "系统盘可用空间不足：迁移需要 {0}，系统盘只有 {1} 可用",
+ "les données de Docker sont maintenant sur le disque système": "Docker 的数据现在位于系统盘上",
+ "Retour des données de Docker sur le disque système": "正在把 Docker 的数据迁回系统盘",
+ "Ramener les données de Docker sur le disque système": "将 Docker 的数据迁回系统盘",
+ "Le retour des données de Docker sur le disque système a échoué ; tout a été remis en place : {0}": "将 Docker 的数据迁回系统盘失败；一切已恢复原样：{0}",
+ "Données de Docker ramenées sur le disque système": "Docker 的数据已迁回系统盘",
+ "Le disque ne garde aucun journal d'autotest : il ne donne aucun résultat": "该磁盘不保存自检日志：不会给出结果"
 }

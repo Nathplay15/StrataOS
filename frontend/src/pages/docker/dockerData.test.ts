@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultTarget, estimateMinutes, moveTargets, oldCopySize, volumeName, type DockerData } from "./dockerData";
+import { SYSTEM_TARGET, defaultTarget, estimateMinutes, moveTargets, oldCopySize, volumeName, type DockerData } from "./dockerData";
 
 const base: DockerData = {
   installed: true, root: "/var/lib/docker", rootVolume: "", appsVolume: "/srv/strata/data",
@@ -33,5 +33,28 @@ describe("docker data move", () => {
     expect(estimateMinutes(0)).toBe(2);
     expect(estimateMinutes(601)).toBe(11);
     expect(oldCopySize({ ...base, oldCopy: [{ path: "a", size: 3 }, { path: "b", size: 4 }] })).toBe(7);
+  });
+});
+
+describe("docker data back to the system disk", () => {
+  const onVol: DockerData = {
+    ...base, root: "/srv/strata/ssd/.strata-docker", rootVolume: "/srv/strata/ssd", appsVolume: "/srv/strata/ssd",
+    apps: [{ from: "/srv/strata/ssd/apps/nextcloud", stacks: ["nextcloud"] }],
+    systemRoot: "/var/lib/docker", systemFree: 900, defaultAppsVolume: "/srv/strata/data",
+  };
+  it("offers the system disk when Docker's folder is on a volume, never first", () => {
+    expect(moveTargets(onVol).map((v) => v.path)).toEqual(["/srv/strata/data", SYSTEM_TARGET]);
+    expect(moveTargets(onVol).find((v) => v.system)?.free).toBe(900);
+    expect(defaultTarget(onVol)).toBe("/srv/strata/data");
+  });
+  it("proposes the system disk when it is the only way", () => {
+    const d = { ...onVol, volumes: [onVol.volumes[1]] };
+    expect(moveTargets(d).map((v) => v.path)).toEqual([SYSTEM_TARGET]);
+    expect(defaultTarget(d)).toBe(SYSTEM_TARGET);
+  });
+  it("does not offer it when Docker is already there, nor in the App Center", () => {
+    expect(moveTargets({ ...base, systemRoot: "/var/lib/docker", systemFree: 900 }).some((v) => v.system)).toBe(false);
+    expect(moveTargets(onVol, true).some((v) => v.system)).toBe(false);
+    expect(defaultTarget(onVol, true)).toBe("/srv/strata/data");
   });
 });

@@ -4,9 +4,12 @@
 # installed, the move is checked (room, estimate, refusals), then moved to
 # the Btrfs volume "fast" (or another one): Docker's folder and the app's
 # folder go there, the app serves the same data, the old copy is kept until
-# deleted with the password typed again. Docker stays on that volume for the
-# sections after this one (z2-reboot then also sees it come back from there
-# after a reboot). Pulls busybox (~2 MB).
+# deleted with the password typed again. Then (0.25) everything moves back
+# to the system disk: Docker's folder to /var/lib/docker, the app's folder
+# to where new apps go when no volume is chosen, the drop-in that made
+# Docker wait for the volume removed. The NAS is left as before this
+# section for the sections after it (z2-reboot checks Docker comes back from
+# its folder, wherever it is). Pulls busybox (~2 MB).
 section "Docker: moving its data to another volume (0.24)"
 
 dmjob() { # dmjob <answer>: waits for the job (a move can take a while)
@@ -86,7 +89,42 @@ else
   check "no old copy listed" "$(dmget 'print(len(d["oldCopy"]))')" "0"
   check "app still serves its data" "$(web240)" "e2e-240-data"
 
-  # ---- Clean up (Docker stays on the volume) ----
+  # ---- Back to the system disk (0.25) ----
+  # Docker's folder goes back to /var/lib/docker, the app's folder to where
+  # new apps go when no volume is chosen ($DEF, the first data volume).
+  DEF=$(dmget 'print(d.get("defaultAppsVolume") or "")')
+  APPBACK=$( [ -n "$DEF" ] && echo "$DEF/apps/$S" || echo "/srv/strata/apps/$S")
+  check "the system disk is offered, with its room" "$(dmget 'print(d.get("systemRoot"), d.get("systemFree", 0) > 0)')" "/var/lib/docker True"
+  check "check: no move back for a non-admin" "$(dmcode u POST /api/docker/data/check -d '{"volume":"system"}')" "403"
+  P=$(c POST /api/docker/data/check -d '{"volume":"system"}')
+  check "check: back to the system disk" "$(echo "$P" | py 'print(d.get("system"), d["from"], d["to"])')" "True $TO/.strata-docker /var/lib/docker"
+  check "check: room on the system disk" "$(echo "$P" | py 'print(d["need"] > d["size"] > 0, d["free"] > d["need"])')" "True True"
+  if [ "$DEF" = "$TO" ]; then
+    check "check: the app's folder stays (new apps go there)" "$(echo "$P" | py 'print(d["apps"])')" "[]"
+  else
+    check "check: the app's folder goes where new apps go" "$(echo "$P" | py 'print([a["to"] for a in d["apps"]])')" "$APPBACK"
+  fi
+  R=$(c POST /api/docker/data/move -d '{"volume":"system"}')
+  check "move back job" "$(dmjob "$R")" "success"
+  check "Docker's folder on the system disk" "$(dmget 'print(d["root"], repr(d["rootVolume"]))')" "/var/lib/docker ''"
+  check "Docker uses it" "$(vm "sudo docker info -f '{{.DockerRootDir}} {{.Driver}}'")" "/var/lib/docker overlay2"
+  check "daemon.json no longer names a folder" "$(vm "sudo cat /etc/docker/daemon.json 2>/dev/null | grep -c data-root")" "0"
+  check "the drop-in is gone" "$(vm "test -e /etc/systemd/system/docker.service.d/strata-data.conf && echo present || echo absent")" "absent"
+  check "docker.service waits for no volume" "$(vm "systemctl show docker.service -p RequiresMountsFor -p DropInPaths | grep -c -e '$TO' -e strata-data")" "0"
+  check "new apps go where they went before" "$(dmget 'print(d["appsVolume"] == d["defaultAppsVolume"])')" "True"
+  check "stack names the app's folder" "$(vm "sudo cat /var/lib/strata/stacks/$S/.env")" "$APPBACK/www"
+  check "app serves its data from there" "$(web240)" "e2e-240-data"
+  check "Docker volume came back with its data" "$(vm "sudo docker exec \$(sudo docker ps -q --filter label=com.docker.compose.project=$S) cat /vol/mark")" "e2e-240-vol"
+  OLD=$(dmget 'print(" ".join(c["path"] for c in d["oldCopy"]))')
+  check "old Docker folder kept on the volume" "$OLD" "$TO/.strata-docker.strata-old"
+  check "moving back again refused" "$(c POST /api/docker/data/check -d '{"volume":"system"}')" "already on the system disk"
+  check "old copy deleted (password)" "$(dmjob "$(c DELETE /api/docker/data/old-copy -d "{\"password\":\"$ADMIN_PASS\"}")")" "success"
+  for p in $OLD; do
+    check "gone: $p" "$(vm "sudo ls -d '$p' 2>&1")" "No such file"
+  done
+  check "app still serves its data" "$(web240)" "e2e-240-data"
+
+  # ---- Clean up (Docker back on the system disk, as before this section) ----
   c DELETE "/api/docker/stacks/$S?volumes=1" >/dev/null
-  vm "sudo rm -rf '$TO/apps/$S'" >/dev/null
+  vm "sudo rm -rf '$APPBACK' '$TO/apps/$S'" >/dev/null
 fi

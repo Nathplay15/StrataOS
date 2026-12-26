@@ -6537,4 +6537,14 @@ export const serverTexts: [string, string][] = [
   ["Le disque n'a pas pu être éteint ({0}) : il peut tout de même être débranché", "The disk could not be turned off ({0}): it can be unplugged all the same"],
   ["trop de disques", "too many disks"],
   ["Vous pouvez le débrancher", "You can unplug it"],
+  // Docker's data back to the system disk, SAS/SCSI self-tests (0.25)
+  ["les données de Docker sont déjà sur le disque système", "Docker's data is already on the system disk"],
+  ["le disque système a déjà un dossier Docker ({0}) : déplacez-le ou supprimez-le d'abord", "the system disk already has a Docker folder ({0}): move or delete it first"],
+  ["pas assez d'espace libre sur le disque système : il faut {0}, le disque système a {1} de libre", "not enough free space on the system disk: the move needs {0}, the system disk has {1} free"],
+  ["les données de Docker sont maintenant sur le disque système", "Docker's data is now on the system disk"],
+  ["Retour des données de Docker sur le disque système", "Moving Docker's data back to the system disk"],
+  ["Ramener les données de Docker sur le disque système", "Move Docker's data back to the system disk"],
+  ["Le retour des données de Docker sur le disque système a échoué ; tout a été remis en place : {0}", "Moving Docker's data back to the system disk failed; everything was put back: {0}"],
+  ["Données de Docker ramenées sur le disque système", "Docker's data moved back to the system disk"],
+  ["Le disque ne garde aucun journal d'autotest : il ne donne aucun résultat", "The disk keeps no self-test log: it gives no result"],
 ];

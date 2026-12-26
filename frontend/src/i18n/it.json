@@ -11729,5 +11729,10 @@
  "{0} item added to the favourites": "{0} elemento aggiunto ai preferiti",
  "{0} items added to the favourites": "{0} elementi aggiunti ai preferiti",
  "{0} item removed from the favourites": "{0} elemento rimosso dai preferiti",
- "{0} items removed from the favourites": "{0} elementi rimossi dai preferiti"
+ "{0} items removed from the favourites": "{0} elementi rimossi dai preferiti",
+ "Move to": "Spostare su",
+ "Move back to the system disk": "Riportare sul disco di sistema",
+ "Needs {0}, the system disk has {1} free.": "Servono {0}, il disco di sistema ha {1} liberi.",
+ "The apps' data goes to the volume {0}, where new apps go: needs {1}, the volume has {2} free.": "I dati delle app vanno sul volume {0}, dove vanno le nuove app: servono {1}, il volume ha {2} liberi.",
+ "The system disk is usually small. Docker's images and containers can fill it, and a full system disk stops the NAS from working properly. Move them back only if you are removing their volume, or if the system disk has plenty of room.": "Il disco di sistema di solito è piccolo. Le immagini e i container di Docker possono riempirlo, e un disco di sistema pieno impedisce al NAS di funzionare bene. Riportateli lì solo se state togliendo il loro volume, o se il disco di sistema ha molto spazio."
 }

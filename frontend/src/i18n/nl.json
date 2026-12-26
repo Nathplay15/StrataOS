@@ -11729,5 +11729,10 @@
  "{0} item added to the favourites": "{0} item toegevoegd aan de favorieten",
  "{0} items added to the favourites": "{0} items toegevoegd aan de favorieten",
  "{0} item removed from the favourites": "{0} item verwijderd uit de favorieten",
- "{0} items removed from the favourites": "{0} items verwijderd uit de favorieten"
+ "{0} items removed from the favourites": "{0} items verwijderd uit de favorieten",
+ "Move to": "Verplaatsen naar",
+ "Move back to the system disk": "Terugzetten op de systeemschijf",
+ "Needs {0}, the system disk has {1} free.": "Nodig: {0}, de systeemschijf heeft {1} vrij.",
+ "The apps' data goes to the volume {0}, where new apps go: needs {1}, the volume has {2} free.": "De gegevens van de apps gaan naar het volume {0}, waar nieuwe apps komen: nodig {1}, het volume heeft {2} vrij.",
+ "The system disk is usually small. Docker's images and containers can fill it, and a full system disk stops the NAS from working properly. Move them back only if you are removing their volume, or if the system disk has plenty of room.": "De systeemschijf is meestal klein. De images en containers van Docker kunnen hem vullen, en een volle systeemschijf laat de NAS niet goed meer werken. Zet ze alleen terug als u hun volume weghaalt, of als de systeemschijf veel ruimte heeft."
 }

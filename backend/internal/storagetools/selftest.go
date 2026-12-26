@@ -22,10 +22,12 @@ func SelfTestState(dev string, noWake bool) (st smartplan.State, asleep bool) {
 		return st, true
 	}
 	s := parseSelfTest([]byte(out))
-	return smartplan.State{Running: s.Running, Passed: s.Passed, Result: s.Result}, false
+	return smartplan.State{Running: s.Running, Passed: s.Passed, Result: s.Result, NoLog: s.NoLog}, false
 }
 
-// sleepingOutput: smartctl -n standby stopped because the disk sleeps.
+// sleepingOutput: smartctl -n standby stopped because the disk sleeps
+// ("Device is in STANDBY mode", SAS/SCSI disks: "STANDBY BY TIMER",
+// "STANDBY_Y BY COMMAND", "LOW POWER"…; an idle SCSI disk is read).
 func sleepingOutput(out string) bool {
-	return strings.Contains(out, "STANDBY") || strings.Contains(out, "SLEEP")
+	return strings.Contains(out, "STANDBY") || strings.Contains(out, "SLEEP") || strings.Contains(out, "LOW POWER")
 }

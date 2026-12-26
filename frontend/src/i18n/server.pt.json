@@ -6390,5 +6390,14 @@
  "ce dossier chiffré est verrouillé": "esta pasta criptografada está bloqueada",
  "indiquez un utilisateur ou un dossier partagé": "indique um usuário ou uma pasta compartilhada",
  "choisissez entre 1 et 1000 photos ou vidéos": "escolha de 1 a 1000 fotos ou vídeos",
- "trop de favoris": "demasiados favoritos"
+ "trop de favoris": "demasiados favoritos",
+ "les données de Docker sont déjà sur le disque système": "os dados do Docker já estão no disco do sistema",
+ "le disque système a déjà un dossier Docker ({0}) : déplacez-le ou supprimez-le d'abord": "o disco do sistema já tem uma pasta do Docker ({0}): mova-a ou elimine-a primeiro",
+ "pas assez d'espace libre sur le disque système : il faut {0}, le disque système a {1} de libre": "não há espaço livre suficiente no disco do sistema: a mudança precisa de {0}, o disco do sistema tem {1} livres",
+ "les données de Docker sont maintenant sur le disque système": "os dados do Docker estão agora no disco do sistema",
+ "Retour des données de Docker sur le disque système": "A mover os dados do Docker de volta para o disco do sistema",
+ "Ramener les données de Docker sur le disque système": "Mover os dados do Docker de volta para o disco do sistema",
+ "Le retour des données de Docker sur le disque système a échoué ; tout a été remis en place : {0}": "A mudança dos dados do Docker de volta para o disco do sistema falhou; tudo foi reposto: {0}",
+ "Données de Docker ramenées sur le disque système": "Dados do Docker movidos de volta para o disco do sistema",
+ "Le disque ne garde aucun journal d'autotest : il ne donne aucun résultat": "O disco não guarda nenhum registo de autoteste: não dá nenhum resultado"
 }

@@ -6390,5 +6390,14 @@
  "ce dossier chiffré est verrouillé": "deze versleutelde map is vergrendeld",
  "indiquez un utilisateur ou un dossier partagé": "geef een gebruiker of een gedeelde map op",
  "choisissez entre 1 et 1000 photos ou vidéos": "kies 1 tot 1000 foto's of video's",
- "trop de favoris": "te veel favorieten"
+ "trop de favoris": "te veel favorieten",
+ "les données de Docker sont déjà sur le disque système": "de gegevens van Docker staan al op de systeemschijf",
+ "le disque système a déjà un dossier Docker ({0}) : déplacez-le ou supprimez-le d'abord": "de systeemschijf heeft al een Docker-map ({0}): verplaats of verwijder die eerst",
+ "pas assez d'espace libre sur le disque système : il faut {0}, le disque système a {1} de libre": "niet genoeg vrije ruimte op de systeemschijf: de verplaatsing heeft {0} nodig, de systeemschijf heeft {1} vrij",
+ "les données de Docker sont maintenant sur le disque système": "de gegevens van Docker staan nu op de systeemschijf",
+ "Retour des données de Docker sur le disque système": "Gegevens van Docker worden teruggezet op de systeemschijf",
+ "Ramener les données de Docker sur le disque système": "Gegevens van Docker terugzetten op de systeemschijf",
+ "Le retour des données de Docker sur le disque système a échoué ; tout a été remis en place : {0}": "Het terugzetten van de gegevens van Docker op de systeemschijf is mislukt; alles is teruggezet: {0}",
+ "Données de Docker ramenées sur le disque système": "Gegevens van Docker teruggezet op de systeemschijf",
+ "Le disque ne garde aucun journal d'autotest : il ne donne aucun résultat": "De schijf houdt geen zelftestlogboek bij: hij geeft geen resultaat"
 }

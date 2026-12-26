@@ -3,6 +3,8 @@
 package energy
 
 import (
+	"context"
+	"encoding/json"
 	"fmt"
 	"net"
 	"os"
@@ -61,6 +63,9 @@ func Standby(dev string) error {
 
 // DiskState is "active", "standby" or "unknown" (never wakes the disk).
 func DiskState(dev string) string {
+	if scsiDisk(dev) {
+		return scsiPowerState(smartctlPower(dev))
+	}
 	if !sys.Has("hdparm") {
 		return "unknown"
 	}
@@ -75,6 +80,68 @@ func DiskState(dev string) string {
 		return "active"
 	}
 	return "unknown"
+}
+
+// scsiDisk tells whether dev is a disk seen through SCSI (SAS disks, SATA
+// disks on a SAS controller, virtual SCSI disks): a /dev/sd* disk neither on
+// an ATA port nor on USB. hdparm -C speaks ATA only and calls a SAS disk
+// "standby" when it is not; smartctl asks each disk in its own language.
+func scsiDisk(dev string) bool {
+	real, err := filepath.EvalSymlinks(dev)
+	if err != nil {
+		real = dev
+	}
+	name := filepath.Base(real)
+	if !strings.HasPrefix(name, "sd") {
+		return false
+	}
+	link, err := os.Readlink(filepath.Join(SysRoot, "sys/block", name))
+	if err != nil {
+		return false
+	}
+	return !strings.Contains(link, "/ata") && !strings.Contains(link, "/usb")
+}
+
+// smartctlPower runs smartctl -n standby on a disk (it stops before any
+// command that would wake a sleeping disk).
+var smartctlPower = func(dev string) string {
+	if !sys.Has("smartctl") {
+		return ""
+	}
+	out, _ := sys.RunOpts(context.Background(), sys.Opts{AllowCodes: []int{-2}, Timeout: time.Minute}, "smartctl", "-j", "-n", "standby", "-i", dev)
+	return out
+}
+
+// scsiPowerState reads smartctl -j -n standby -i: "Device is in <mode>
+// mode" when it stopped (STANDBY…, SLEEP, LOW POWER: asleep), the disk's
+// details when it is awake (active or idle).
+func scsiPowerState(out string) string {
+	var j struct {
+		Smartctl struct {
+			Messages []struct {
+				String string `json:"string"`
+			} `json:"messages"`
+			ExitStatus int `json:"exit_status"`
+		} `json:"smartctl"`
+		Device struct {
+			Protocol string `json:"protocol"`
+		} `json:"device"`
+	}
+	if json.Unmarshal([]byte(out), &j) != nil {
+		return "unknown"
+	}
+	for _, m := range j.Smartctl.Messages {
+		if mode, ok := strings.CutPrefix(m.String, "Device is in "); ok {
+			if strings.Contains(mode, "STANDBY") || strings.Contains(mode, "SLEEP") || strings.Contains(mode, "LOW POWER") {
+				return "standby"
+			}
+		}
+	}
+	// Bits 0-1: bad command line, or the disk could not be opened.
+	if j.Smartctl.ExitStatus&3 != 0 || j.Device.Protocol == "" {
+		return "unknown"
+	}
+	return "active"
 }
 
 // ---- Processor ----

@@ -6390,5 +6390,14 @@
  "ce dossier chiffré est verrouillé": "dieser verschlüsselte Ordner ist gesperrt",
  "indiquez un utilisateur ou un dossier partagé": "geben Sie einen Benutzer oder einen freigegebenen Ordner an",
  "choisissez entre 1 et 1000 photos ou vidéos": "Wählen Sie 1 bis 1000 Fotos oder Videos",
- "trop de favoris": "zu viele Favoriten"
+ "trop de favoris": "zu viele Favoriten",
+ "les données de Docker sont déjà sur le disque système": "die Daten von Docker liegen bereits auf dem Systemdatenträger",
+ "le disque système a déjà un dossier Docker ({0}) : déplacez-le ou supprimez-le d'abord": "der Systemdatenträger hat bereits einen Docker-Ordner ({0}): verschieben oder löschen Sie ihn zuerst",
+ "pas assez d'espace libre sur le disque système : il faut {0}, le disque système a {1} de libre": "nicht genug freier Platz auf dem Systemdatenträger: die Verschiebung benötigt {0}, der Systemdatenträger hat {1} frei",
+ "les données de Docker sont maintenant sur le disque système": "die Daten von Docker liegen jetzt auf dem Systemdatenträger",
+ "Retour des données de Docker sur le disque système": "Daten von Docker werden zurück auf den Systemdatenträger verschoben",
+ "Ramener les données de Docker sur le disque système": "Daten von Docker zurück auf den Systemdatenträger verschieben",
+ "Le retour des données de Docker sur le disque système a échoué ; tout a été remis en place : {0}": "Das Zurückverschieben der Daten von Docker auf den Systemdatenträger ist fehlgeschlagen; alles wurde wiederhergestellt: {0}",
+ "Données de Docker ramenées sur le disque système": "Daten von Docker zurück auf den Systemdatenträger verschoben",
+ "Le disque ne garde aucun journal d'autotest : il ne donne aucun résultat": "Der Datenträger führt kein Selbsttest-Protokoll: er liefert kein Ergebnis"
 }

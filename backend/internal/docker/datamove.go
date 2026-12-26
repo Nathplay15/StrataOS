@@ -39,6 +39,11 @@ const OldSuffix = ".strata-old"
 // (/srv/strata/<v>/.strata-apps.old/<app>).
 const OldAppsFolder = ".strata-apps.old"
 
+// SystemTarget is the target of a move back to the system disk (0.25):
+// Docker's folder goes back to DefaultDataRoot, the apps' folders to where
+// new apps go when no volume is chosen.
+const SystemTarget = "system"
+
 // movingSuffix ends the name of a copy being made (removed if it fails).
 const movingSuffix = ".strata-moving"
 
@@ -171,17 +176,28 @@ func MovableDriver(d string) bool {
 // volume: the data, a tenth more, and 1 GB for what the apps write next.
 func RoomNeeded(used int64) int64 { return used + used/10 + 1<<30 }
 
-// RoomError says plainly why the volume is too small ("" when it is not).
-type RoomError struct{ Need, Free int64 }
+// RoomError says plainly why the volume (or the system disk) is too small.
+type RoomError struct {
+	Need, Free int64
+	System     bool // the system disk
+}
 
 func (e *RoomError) Error() string {
+	if e.System {
+		return fmt.Sprintf("not enough free space on the system disk: the move needs %s, the system disk has %s free", SizeText(e.Need), SizeText(e.Free))
+	}
 	return fmt.Sprintf("not enough free space on that volume: the move needs %s, the volume has %s free", SizeText(e.Need), SizeText(e.Free))
 }
 
 // MoveRoom checks there is room for used bytes on a volume with free bytes.
-func MoveRoom(used, free int64) error {
+func MoveRoom(used, free int64) error { return moveRoom(used, free, false) }
+
+// MoveRoomSystem is MoveRoom for the system disk.
+func MoveRoomSystem(used, free int64) error { return moveRoom(used, free, true) }
+
+func moveRoom(used, free int64, system bool) error {
 	if need := RoomNeeded(used); free < need {
-		return &RoomError{Need: need, Free: free}
+		return &RoomError{Need: need, Free: free, System: system}
 	}
 	return nil
 }
@@ -264,8 +280,13 @@ func EnvPaths(env string) []string {
 
 // PlanAppFolders lists the app data folders the stacks use (by stack
 // name, the content of its .env) that are not on the volume target yet,
-// with where each goes: target/apps/<app>.
+// with where each goes: target/apps/<app> (target "": /srv/strata/apps/<app>
+// on the system disk).
 func PlanAppFolders(envs map[string]string, target string, isVolume func(string) bool) []AppFolder {
+	appsDir := storageRoot + "/apps"
+	if target != "" {
+		appsDir = pathpkg.Join(target, "apps")
+	}
 	byFrom := map[string]*AppFolder{}
 	names := make([]string, 0, len(envs))
 	for n := range envs {
@@ -275,12 +296,12 @@ func PlanAppFolders(envs map[string]string, target string, isVolume func(string)
 	for _, name := range names {
 		for _, p := range EnvPaths(envs[name]) {
 			f := AppFolderOf(p, isVolume)
-			if f == "" || strings.HasPrefix(f, target+"/") {
+			if f == "" || strings.HasPrefix(f, appsDir+"/") {
 				continue
 			}
 			a := byFrom[f]
 			if a == nil {
-				a = &AppFolder{From: f, To: pathpkg.Join(target, "apps", pathpkg.Base(f))}
+				a = &AppFolder{From: f, To: pathpkg.Join(appsDir, pathpkg.Base(f))}
 				byFrom[f] = a
 			}
 			if len(a.Stacks) == 0 || a.Stacks[len(a.Stacks)-1] != name {
@@ -523,6 +544,20 @@ func WriteDataDropIn(content []byte) error {
 		_, _ = sys.Run("systemctl", "daemon-reload")
 	}
 	return nil
+}
+
+// EmptyOrMissing tells whether p does not exist or is an empty folder (a
+// move may then put its copy there).
+func EmptyOrMissing(p string) bool {
+	fi, err := os.Lstat(p)
+	if errors.Is(err, os.ErrNotExist) {
+		return true
+	}
+	if err != nil || !fi.IsDir() {
+		return false
+	}
+	entries, err := os.ReadDir(p)
+	return err == nil && len(entries) == 0
 }
 
 // ReadDataDropIn returns the drop-in's content (nil when there is none).

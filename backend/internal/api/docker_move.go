@@ -59,6 +59,12 @@ var (
 	dockerProbeOverlay = docker.ProbeOverlay
 	dockerFreeSpace    = freeSpace
 	dockerIsInstalled  = dockerInstalled
+	// dockerSystemRoot is Docker's folder on the system disk (a move back
+	// to the system disk puts it there).
+	dockerSystemRoot = docker.DefaultDataRoot
+	// dockerAppsDefault is where the apps' folders go on a move back to the
+	// system disk: where new apps go when no volume is chosen.
+	dockerAppsDefault = (*Server).defaultAppDataRoot
 )
 
 // dockerVolumeView is a volume Docker's data may go to.
@@ -119,15 +125,26 @@ func dockerDataVolume(root string, vols []dockerVolumeView) string {
 // dockerMovePlan is everything a move does, and what it needs to undo it
 // (it is also the journal).
 type dockerMovePlan struct {
-	Volume   string             `json:"volume"`
-	From     string             `json:"from"` // Docker's folder now
-	To       string             `json:"to"`   // "" when it stays (already on the volume)
-	Driver   string             `json:"driver,omitempty"`
-	Apps     []docker.AppFolder `json:"apps"`
-	Size     int64              `json:"size"`
-	Need     int64              `json:"need"`
-	Free     int64              `json:"free"`
-	Estimate int64              `json:"estimate"` // seconds the apps stay stopped
+	Volume string `json:"volume"` // "" with System
+	// System: back to the system disk (0.25): Docker's folder to
+	// /var/lib/docker, the apps' folders to AppsVolume.
+	System bool               `json:"system,omitempty"`
+	From   string             `json:"from"` // Docker's folder now
+	To     string             `json:"to"`   // "" when it stays (already on the volume)
+	Driver string             `json:"driver,omitempty"`
+	Apps   []docker.AppFolder `json:"apps"`
+	// Size, Need, Free: what moves to the volume (the system disk with
+	// System) and its room.
+	Size int64 `json:"size"`
+	Need int64 `json:"need"`
+	Free int64 `json:"free"`
+	// With System, when the apps' folders go to a data volume: that volume
+	// ("" = the system disk, counted above) and its room.
+	AppsVolume string `json:"appsVolume,omitempty"`
+	AppsSize   int64  `json:"appsSize,omitempty"`
+	AppsNeed   int64  `json:"appsNeed,omitempty"`
+	AppsFree   int64  `json:"appsFree,omitempty"`
+	Estimate   int64  `json:"estimate"` // seconds the apps stay stopped
 	// Stacks: the stacks whose containers stop during the move.
 	Stacks []string `json:"stacks"`
 	// Others: the other running containers that stop (Docker moves).
@@ -213,11 +230,25 @@ func (s *Server) planDockerMove(ctx context.Context, volume string) (*dockerMove
 	if !dockerIsInstalled() {
 		return nil, badRequest("Docker is not installed")
 	}
-	vol := filepath.Clean(volume)
 	vols := s.dockerVolumes()
-	i := slices.IndexFunc(vols, func(v dockerVolumeView) bool { return v.Path == vol })
-	if volume == "" || i < 0 {
-		return nil, badRequest("choose a mounted data volume")
+	system := volume == docker.SystemTarget
+	// vol: where Docker's folder goes ("" = the system disk); appsTo: where
+	// the apps' folders go ("" = /srv/strata/apps on the system disk).
+	var vol, appsTo string
+	if system {
+		appsTo = dockerAppsDefault(s)
+	} else {
+		vol = filepath.Clean(volume)
+		if volume == "" || !slices.ContainsFunc(vols, func(v dockerVolumeView) bool { return v.Path == vol }) {
+			return nil, badRequest("choose a mounted data volume")
+		}
+		appsTo = vol
+	}
+	freeOf := func(path string) int64 {
+		if i := slices.IndexFunc(vols, func(v dockerVolumeView) bool { return v.Path == path }); i >= 0 {
+			return vols[i].Free
+		}
+		return dockerFreeSpace(path)
 	}
 	daemon, _, err := docker.ReadDaemonConfig()
 	if err != nil {
@@ -226,25 +257,37 @@ func (s *Server) planDockerMove(ctx context.Context, volume string) (*dockerMove
 	if docker.ContainerdImages(daemon) {
 		return nil, badRequest("Docker keeps its images with containerd here: they cannot be moved with its folder")
 	}
-	p := &dockerMovePlan{Volume: vol, From: docker.DataRoot(), Free: vols[i].Free}
-	if dockerDataVolume(p.From, vols) != vol {
+	p := &dockerMovePlan{Volume: vol, System: system, From: docker.DataRoot()}
+	switch {
+	case system && p.From != dockerSystemRoot:
+		p.To = dockerSystemRoot
+	case !system && dockerDataVolume(p.From, vols) != vol:
 		p.To = filepath.Join(vol, docker.DataFolder)
+	}
+	if system && p.To == "" {
+		return nil, badRequest("Docker's data is already on the system disk")
+	}
+	if p.To != "" {
 		p.Driver = docker.RootDriver(p.From)
 		if !docker.MovableDriver(p.Driver) {
 			return nil, badRequest(fmt.Sprintf("Docker keeps its images with the %s driver here: they cannot be copied to another volume", p.Driver))
 		}
-		if _, err := os.Lstat(p.To); err == nil {
+		// An empty folder (left by a package or a previous move) is fine.
+		if !docker.EmptyOrMissing(p.To) {
+			if system {
+				return nil, &Error{Status: http.StatusConflict, Msg: "the system disk already has a Docker folder (" + p.To + "): move or delete it first"}
+			}
 			return nil, &Error{Status: http.StatusConflict, Msg: "that volume already has a Docker folder (" + p.To + "): move or delete it first"}
 		}
 	}
 	isVol := func(x string) bool {
 		return slices.ContainsFunc(vols, func(v dockerVolumeView) bool { return v.Path == x })
 	}
-	for _, a := range docker.PlanAppFolders(stackEnvs(), vol, isVol) {
+	for _, a := range docker.PlanAppFolders(stackEnvs(), appsTo, isVol) {
 		if fi, err := os.Stat(a.From); err != nil || !fi.IsDir() {
 			continue // not made yet: nothing to move
 		}
-		if _, err := os.Lstat(a.To); err == nil {
+		if !docker.EmptyOrMissing(a.To) {
 			return nil, &Error{Status: http.StatusConflict, Msg: "that volume already has a folder " + a.To + ": move or delete it first"}
 		}
 		p.Apps = append(p.Apps, a)
@@ -262,26 +305,61 @@ func (s *Server) planDockerMove(ctx context.Context, volume string) (*dockerMove
 	for _, a := range p.Apps {
 		folders = append(folders, a.From)
 	}
-	if why := s.dockerBusy(append(slices.Clone(folders), vol)); why != "" {
+	targets := []string{}
+	if p.To != "" {
+		targets = append(targets, p.To)
+	}
+	for _, a := range p.Apps {
+		targets = append(targets, a.To)
+	}
+	if why := s.dockerBusy(append(slices.Clone(folders), targets...)); why != "" {
 		return nil, &Error{Status: http.StatusConflict, Msg: why}
 	}
-	for _, f := range folders {
-		n, err := dockerDiskUsage(f)
+	var rootSize, appsSize int64
+	if p.To != "" {
+		if rootSize, err = dockerDiskUsage(p.From); err != nil {
+			return nil, err
+		}
+	}
+	for _, a := range p.Apps {
+		n, err := dockerDiskUsage(a.From)
 		if err != nil {
 			return nil, err
 		}
-		p.Size += n
+		appsSize += n
+	}
+	switch {
+	case !system:
+		p.Size, p.Free = rootSize+appsSize, freeOf(vol)
+	case appsTo == "":
+		// Docker's folder and the apps' all go to the system disk.
+		p.Size, p.Free = rootSize+appsSize, dockerFreeSpace(filepath.Dir(dockerSystemRoot))
+	default:
+		p.Size, p.Free = rootSize, dockerFreeSpace(filepath.Dir(dockerSystemRoot))
+		if len(p.Apps) > 0 {
+			p.AppsVolume, p.AppsSize, p.AppsFree = appsTo, appsSize, freeOf(appsTo)
+			p.AppsNeed = docker.RoomNeeded(appsSize)
+		}
 	}
 	p.Need = docker.RoomNeeded(p.Size)
-	if err := docker.MoveRoom(p.Size, p.Free); err != nil {
+	room := docker.MoveRoom
+	if system {
+		room = docker.MoveRoomSystem
+	}
+	if err := room(p.Size, p.Free); err != nil {
 		return nil, &Error{Status: http.StatusInsufficientStorage, Msg: err.Error()}
 	}
-	if p.To != "" && (p.Driver == "overlay2" || p.Driver == "") {
+	if p.AppsNeed > 0 {
+		if err := docker.MoveRoom(p.AppsSize, p.AppsFree); err != nil {
+			return nil, &Error{Status: http.StatusInsufficientStorage, Msg: err.Error()}
+		}
+	}
+	if !system && p.To != "" && (p.Driver == "overlay2" || p.Driver == "") {
 		if err := dockerProbeOverlay(vol); err != nil {
 			return nil, badRequest(err.Error())
 		}
 	}
-	p.Estimate = int64(docker.MoveEstimate(p.Size) / time.Second)
+	p.Estimate = int64(docker.MoveEstimate(rootSize+appsSize) / time.Second)
 	// The apps that stop: the running stacks (all of them when Docker
 	// itself moves, else those whose folders move) and other containers.
 	changed := map[string]bool{}
@@ -495,7 +573,11 @@ func (s *Server) dockerMoveRun(ctx context.Context, p *dockerMovePlan, j *jobs.J
 		s.dockerMoveUndo(p, j)
 		return err
 	}
-	j.Logf("Docker's data is now in %s", p.Volume)
+	if p.System {
+		j.Logf("Docker's data is now on the system disk")
+	} else {
+		j.Logf("Docker's data is now in %s", p.Volume)
+	}
 	j.SetProgress(88)
 
 	// 4. Start Docker and the apps that ran, and check they run.
@@ -572,7 +654,13 @@ func (s *Server) dockerMoveSwitch(p *dockerMovePlan) error {
 		if err := docker.WriteDaemonConfig(content); err != nil {
 			return err
 		}
-		if err := docker.WriteDataDropIn([]byte(docker.DataDropInText(p.Volume))); err != nil {
+		// Docker waits for the volume holding its folder; on the system
+		// disk it waits for nothing.
+		var dropIn []byte
+		if !p.System {
+			dropIn = []byte(docker.DataDropInText(p.Volume))
+		}
+		if err := docker.WriteDataDropIn(dropIn); err != nil {
 			return err
 		}
 		if err := os.Rename(p.From, p.OldRoot); err != nil {
@@ -809,12 +897,17 @@ func (s *Server) dockerMoveRoutes() {
 			"root":       root,
 			"rootVolume": dockerDataVolume(root, vols),
 			"appsVolume": s.appDataRoot(),
-			"apps":       apps,
-			"volumes":    vols,
-			"oldCopy":    old,
-			"moving":     dockerMoving.Load(),
-			"deleting":   dockerOldDeleting.Load(),
-			"movedAt":    d.MovedAt,
+			// A move back to the system disk: Docker's folder there, the
+			// apps' to where new apps go when no volume is chosen.
+			"systemRoot":        dockerSystemRoot,
+			"systemFree":        dockerFreeSpace(filepath.Dir(dockerSystemRoot)),
+			"defaultAppsVolume": dockerAppsDefault(s),
+			"apps":              apps,
+			"volumes":           vols,
+			"oldCopy":           old,
+			"moving":            dockerMoving.Load(),
+			"deleting":          dockerOldDeleting.Load(),
+			"movedAt":           d.MovedAt,
 		}, nil
 	})
 
@@ -864,18 +957,28 @@ func (s *Server) dockerMoveRoutes() {
 			return nil, err
 		}
 		release = false
-		s.audit(r, "docker", "Moving Docker's data to "+p.Volume)
-		return s.jobs.Start("docker", "Move Docker's data to "+p.Volume, userOf(r), func(ctx context.Context, j *jobs.Job) error {
+		run := func(ctx context.Context, j *jobs.Job) error {
 			defer dockerMoving.Store(false)
 			defer dockerUpdating.Unlock()
 			err := s.dockerMoveRun(ctx, p, j)
-			if err != nil {
+			switch {
+			case err != nil && p.System:
+				s.store.Log("warning", "docker", userOf(r), "Moving Docker's data back to the system disk failed; everything was put back: "+err.Error())
+			case err != nil:
 				s.store.Log("warning", "docker", userOf(r), "Moving Docker's data to "+p.Volume+" failed; everything was put back: "+err.Error())
-			} else {
+			case p.System:
+				s.store.Log("info", "docker", userOf(r), "Docker's data moved back to the system disk")
+			default:
 				s.store.Log("info", "docker", userOf(r), "Docker's data moved to "+p.Volume)
 			}
 			return err
-		}), nil
+		}
+		if p.System {
+			s.audit(r, "docker", "Moving Docker's data back to the system disk")
+			return s.jobs.Start("docker", "Move Docker's data back to the system disk", userOf(r), run), nil
+		}
+		s.audit(r, "docker", "Moving Docker's data to "+p.Volume)
+		return s.jobs.Start("docker", "Move Docker's data to "+p.Volume, userOf(r), run), nil
 	})
 
 	// Deletes the copy a move left in the previous place (password asked

@@ -183,9 +183,10 @@
 99x-0240-photos-fav.sh            8  with:015-photos.sh  # holidays photos and the photo index of 015; three reindexes
 99x-0240-accounts.sh             16  # restarts the daemon twice (state edited: password age, an expired link); accounts, group and rules removed or put back at the end
 99x-0240-accounts-browser.sh      9  # browser (Playwright image): password change asked at sign-in, invitation page on a phone
-99x-0240-docker-move.sh          83  # busybox app moved with Docker's data to the volume fast (copy and checksum of the whole Docker folder); Docker stays there
+99x-0240-docker-move.sh         160  # busybox app moved with Docker's data to the volume fast and back to the system disk (0.25: two copies and checksums of the whole Docker folder); Docker ends on the system disk as before
 99x-0220-cloudsmith.sh           3  # imitates a package with the backup APT source; three update checks (Debian mirrors)
 99x-0240-perms-sub.sh             5  # share PermSub (removed at the end), three apply jobs, SMB and API as alice
+99x-0250-docker-sas.sh          150  # SMART short test on the SCSI disk 9 (STRATA-SSD-1): waits for the 2-min results loop; a scheduled quick test on it
 z1-restore-points.sh            119
 z2-reboot.sh                     40  with:019-encrypted-shares.sh  # encrypted share Coffre of 019
 z3-missing-disks.sh             189

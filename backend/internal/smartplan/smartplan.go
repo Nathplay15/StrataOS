@@ -60,6 +60,9 @@ type State struct {
 	Running bool
 	Passed  *bool  // result of the newest test in the disk's log
 	Result  string // its text
+	// NoLog: the disk keeps no self-test log (some SAS/SCSI disks and
+	// virtual ones): it will never give a result.
+	NoLog bool
 }
 
 // MaxRun: a test still not finished after this is given up (a long test on
@@ -78,6 +81,8 @@ func Outcome(st State, started, now time.Time) (status, msg string, done bool) {
 	}
 	r := strings.ToLower(st.Result)
 	switch {
+	case st.NoLog:
+		return "unsupported", "The disk keeps no self-test log: it gives no result", true
 	case strings.Contains(r, "abort") || strings.Contains(r, "interrupt"):
 		return "aborted", st.Result, true
 	case st.Passed != nil && *st.Passed:

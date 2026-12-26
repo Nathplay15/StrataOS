@@ -12,7 +12,7 @@ import { tr } from "../../lib/i18n";
 import { simpleMode, useUILevel } from "../../lib/uilevel";
 import { Badge, Button, Card, ErrorBox, Field, Modal, Notice, Select } from "../../components/ui";
 import { DangerDialog } from "../../components/DangerDialog";
-import { defaultTarget, estimateMinutes, moveTargets, oldCopySize, volumeName, type DockerData, type DockerMovePlan } from "./dockerData";
+import { SYSTEM_TARGET, defaultTarget, estimateMinutes, moveTargets, oldCopySize, volumeName, type DockerData, type DockerMovePlan } from "./dockerData";
 
 export function useDockerData(enabled = true) {
   return useQuery({
@@ -29,12 +29,13 @@ export function DockerMoveDialog({ open, onClose, apps = false }: { open: boolea
   const simple = simpleMode(useUILevel());
   const [to, setTo] = useState("");
   useEffect(() => {
-    if (open && data && !to) setTo(defaultTarget(data));
-  }, [open, data, to]);
+    if (open && data && !to) setTo(defaultTarget(data, apps));
+  }, [open, data, to, apps]);
   useEffect(() => {
     if (!open) setTo("");
   }, [open]);
-  const targets = data ? moveTargets(data) : [];
+  const targets = data ? moveTargets(data, apps) : [];
+  const toSystem = to === SYSTEM_TARGET;
   const check = useQuery({
     queryKey: ["docker-data-check", to],
     queryFn: () => api.post<DockerMovePlan>("/api/docker/data/check", { volume: to }),
@@ -60,17 +61,27 @@ export function DockerMoveDialog({ open, onClose, apps = false }: { open: boolea
         {targets.length === 0 ? (
           <Notice>{tr("Everything is already on the only data volume: add another volume to move it.")}</Notice>
         ) : (
-          <Field label={tr("New volume")}>
+          <Field label={apps ? tr("New volume") : tr("Move to")}>
             <Select value={to} onChange={(e) => setTo(e.target.value)} data-docker-move-volume>
-              {targets.map((v) => <option key={v.path} value={v.path}>{tr("{0} ({1} free)", v.name, bytes(v.free))}</option>)}
+              {targets.map((v) => <option key={v.path} value={v.path}>{tr("{0} ({1} free)", v.system ? tr("System disk") : v.name, bytes(v.free))}</option>)}
             </Select>
           </Field>
+        )}
+        {toSystem && (
+          <Notice tone="warn">
+            <div data-docker-move-system>{tr("The system disk is usually small. Docker's images and containers can fill it, and a full system disk stops the NAS from working properly. Move them back only if you are removing their volume, or if the system disk has plenty of room.")}</div>
+          </Notice>
         )}
         {check.isFetching && <p className="text-muted flex items-center gap-2"><Loader2 size={14} className="animate-spin" />{tr("Measuring the data to move…")}</p>}
         {!check.isFetching && check.error ? <ErrorBox error={check.error} /> : null}
         {!check.isFetching && plan && (
           <div className="space-y-2" data-docker-move-plan>
-            <p className="text-ok flex items-start gap-1.5" data-docker-move-room><CheckCircle2 size={15} className="mt-0.5 shrink-0" />{tr("Needs {0}, the volume has {1} free.", bytes(plan.need), bytes(plan.free))}</p>
+            <p className="text-ok flex items-start gap-1.5" data-docker-move-room><CheckCircle2 size={15} className="mt-0.5 shrink-0" />{plan.system
+              ? tr("Needs {0}, the system disk has {1} free.", bytes(plan.need), bytes(plan.free))
+              : tr("Needs {0}, the volume has {1} free.", bytes(plan.need), bytes(plan.free))}</p>
+            {plan.system && plan.appsVolume && data && (
+              <p className="text-ok flex items-start gap-1.5" data-docker-move-apps-room><CheckCircle2 size={15} className="mt-0.5 shrink-0" />{tr("The apps' data goes to the volume {0}, where new apps go: needs {1}, the volume has {2} free.", volumeName(data, plan.appsVolume), bytes(plan.appsNeed ?? 0), bytes(plan.appsFree ?? 0))}</p>
+            )}
             <Notice tone="warn">
               <div className="space-y-1" data-docker-move-estimate>
                 <div>{tr("The apps stop for about {0} minutes.", estimateMinutes(plan.estimate))}</div>
@@ -128,7 +139,7 @@ export function DockerDataCard() {
   const targets = moveTargets(d);
   return (
     <Card title={tr("Where Docker keeps its data")} data-docker-data actions={
-      targets.length > 0 && <Button size="sm" icon={<FolderInput size={14} />} disabled={d.moving} onClick={() => setOpen(true)} data-docker-move>{tr("Move to another volume")}</Button>
+      targets.length > 0 && <Button size="sm" icon={<FolderInput size={14} />} disabled={d.moving} onClick={() => setOpen(true)} data-docker-move>{targets.every((v) => v.system) ? tr("Move back to the system disk") : tr("Move to another volume")}</Button>
     }>
       <div className="space-y-3 text-[13px]">
         <div className="flex flex-wrap items-center gap-2">
@@ -165,7 +176,7 @@ export function AppsPlace({ onMove }: { onMove: () => void }) {
       <div className="mb-1 text-[13px] font-medium">{tr("Where the apps are kept")}</div>
       <p className="text-muted text-[12.5px]">{where ? tr("The apps and their data are on the volume {0}.", where) : tr("The apps and their data are on the system disk.")}</p>
       {d.moving && <p className="text-muted mt-1 text-[12.5px]">{tr("The apps are being moved to another volume: they start again at the end.")}</p>}
-      {moveTargets(d).length > 0 && <Button size="sm" className="mt-2" icon={<FolderInput size={13} />} disabled={d.moving} onClick={onMove} data-apps-move>{tr("Move the apps to another volume")}</Button>}
+      {moveTargets(d, true).length > 0 && <Button size="sm" className="mt-2" icon={<FolderInput size={13} />} disabled={d.moving} onClick={onMove} data-apps-move>{tr("Move the apps to another volume")}</Button>}
       {d.oldCopy.length > 0 && <div className="mt-2"><DockerOldCopy data={d} apps /></div>}
     </div>
   );

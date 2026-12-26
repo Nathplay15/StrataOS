@@ -6390,5 +6390,14 @@
  "ce dossier chiffré est verrouillé": "esta carpeta cifrada está bloqueada",
  "indiquez un utilisateur ou un dossier partagé": "indique un usuario o una carpeta compartida",
  "choisissez entre 1 et 1000 photos ou vidéos": "elija de 1 a 1000 fotos o vídeos",
- "trop de favoris": "demasiados favoritos"
+ "trop de favoris": "demasiados favoritos",
+ "les données de Docker sont déjà sur le disque système": "los datos de Docker ya están en el disco del sistema",
+ "le disque système a déjà un dossier Docker ({0}) : déplacez-le ou supprimez-le d'abord": "el disco del sistema ya tiene una carpeta de Docker ({0}): muévala o elimínela primero",
+ "pas assez d'espace libre sur le disque système : il faut {0}, le disque système a {1} de libre": "no hay suficiente espacio libre en el disco del sistema: el traslado necesita {0}, el disco del sistema tiene {1} libres",
+ "les données de Docker sont maintenant sur le disque système": "los datos de Docker están ahora en el disco del sistema",
+ "Retour des données de Docker sur le disque système": "Devolviendo los datos de Docker al disco del sistema",
+ "Ramener les données de Docker sur le disque système": "Devolver los datos de Docker al disco del sistema",
+ "Le retour des données de Docker sur le disque système a échoué ; tout a été remis en place : {0}": "La devolución de los datos de Docker al disco del sistema falló; todo se ha dejado como estaba: {0}",
+ "Données de Docker ramenées sur le disque système": "Datos de Docker devueltos al disco del sistema",
+ "Le disque ne garde aucun journal d'autotest : il ne donne aucun résultat": "El disco no guarda ningún registro de autodiagnóstico: no da ningún resultado"
 }
