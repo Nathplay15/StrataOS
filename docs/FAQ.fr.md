@@ -535,7 +535,7 @@ Envoyez-lui un lien d'invitation : Utilisateurs et groupes → **Ajouter** → *
 
 ### Puis-je exiger des mots de passe plus solides, ou les faire changer de temps en temps ?
 
-Oui, dans Utilisateurs et groupes → **Avancé** : une longueur minimale, le refus des mots de passe courants et de ceux qui contiennent l'identifiant, un mélange de sortes de caractères, et une expiration facultative. Les règles ne s'appliquent qu'aux nouveaux mots de passe : personne n'est bloqué quand vous les activez. L'expiration est désactivée par défaut, car changer souvent de mot de passe ne le rend pas plus sûr ; un mot de passe long qui ne sert nulle part ailleurs, si.
+Oui, dans Utilisateurs et groupes → **Avancé** : une longueur minimale, le refus des mots de passe courants et de ceux qui contiennent l'identifiant, un mélange de sortes de caractères, et une expiration facultative. Les règles ne s'appliquent qu'aux nouveaux mots de passe : personne n'est bloqué quand vous les activez. L'expiration est désactivée par défaut, car changer souvent de mot de passe ne le rend pas plus sûr ; un mot de passe long qui ne sert nulle part ailleurs, si. Quand un nouveau mot de passe est demandé, la personne le change d'abord sur l'interface web : jusque-là, une nouvelle application de téléphone ou d'ordinateur ne peut pas être associée, mais les applications déjà associées et les dossiers partagés continuent de fonctionner.
 
 ### StrataOS envoie-t-il des données quelque part ?
 

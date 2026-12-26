@@ -535,7 +535,7 @@ Send them an invitation link: Users and groups → **Add** → **Invite with a l
 
 ### Can I make passwords stronger, or have them changed from time to time?
 
-Yes, in Users and groups → **Advanced**: a minimum length, refusing common passwords and passwords that contain the login name, a mix of kinds of characters, and an optional expiry. The rules apply to new passwords only: nobody is locked out when you turn them on. Expiry is off by default, because changing passwords often does not make them safer; a long password that is not used anywhere else does.
+Yes, in Users and groups → **Advanced**: a minimum length, refusing common passwords and passwords that contain the login name, a mix of kinds of characters, and an optional expiry. The rules apply to new passwords only: nobody is locked out when you turn them on. Expiry is off by default, because changing passwords often does not make them safer; a long password that is not used anywhere else does. When a new password is due, the person changes it on the web interface first: until then a new phone or computer app cannot be paired, while the apps already paired and the shared folders keep working.
 
 ### Does StrataOS send data anywhere?
 

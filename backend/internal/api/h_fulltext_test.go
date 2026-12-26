@@ -13,10 +13,25 @@ import (
 	"strataos/internal/store"
 )
 
+// cleanFulltextIndex gives the test an empty full-text index, saved in a
+// folder of its own: ftsearch.Default is shared by every test of the package
+// (and by -count runs), so documents of another test would show up.
+func cleanFulltextIndex(t *testing.T) {
+	t.Helper()
+	oldDir := ftsearch.Dir
+	ftsearch.Dir = t.TempDir()
+	ftsearch.Default.Reset()
+	t.Cleanup(func() {
+		ftsearch.Default.Reset()
+		ftsearch.Dir = oldDir
+	})
+}
+
 // fulltextServer builds a server whose index holds two documents: one in the
 // share "main" (bob may read it), one outside (only administrators).
 func fulltextServer(t *testing.T) *Server {
 	t.Helper()
+	cleanFulltextIndex(t)
 	s := newTestServer(t)
 	s.fulltextRoutes()
 	hash, _ := hashPassword("Secret-Pass-1")
@@ -82,9 +97,22 @@ func TestFullTextSearchPermissionFilter(t *testing.T) {
 	if w = admin.req("POST", "/api/files/fulltext/reindex", nil); w.Code != http.StatusOK {
 		t.Fatalf("admin reindex: %d %s", w.Code, w.Body.String())
 	}
+	// The reindexing runs in the background: let it end here, not in the
+	// middle of the next test.
+	var job struct {
+		ID string `json:"id"`
+	}
+	_ = json.Unmarshal(w.Body.Bytes(), &job)
+	for deadline := time.Now().Add(10 * time.Second); s.jobs.Running(job.ID) || ftsearch.Default.Running(); {
+		if time.Now().After(deadline) {
+			t.Fatal("reindexing did not end")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
 }
 
 func TestFullTextSearchRealFiles(t *testing.T) {
+	cleanFulltextIndex(t)
 	s := newTestServer(t)
 	s.fulltextRoutes()
 	hash, _ := hashPassword("Secret-Pass-1")

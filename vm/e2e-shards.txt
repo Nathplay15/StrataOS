@@ -183,6 +183,7 @@
 99x-0240-photos-fav.sh            8  with:015-photos.sh  # holidays photos and the photo index of 015; three reindexes
 99x-0240-accounts.sh             16  # restarts the daemon twice (state edited: password age, an expired link); accounts, group and rules removed or put back at the end
 99x-0240-accounts-browser.sh      9  # browser (Playwright image): password change asked at sign-in, invitation page on a phone
+99x-0250-accounts-gate.sh         8  # one account (made and removed here), two app pairings; no restart
 99x-0240-docker-move.sh          83  # busybox app moved with Docker's data to the volume fast (copy and checksum of the whole Docker folder); Docker stays there
 99x-0220-cloudsmith.sh           3  # imitates a package with the backup APT source; three update checks (Debian mirrors)
 99x-0240-perms-sub.sh             5  # share PermSub (removed at the end), three apply jobs, SMB and API as alice

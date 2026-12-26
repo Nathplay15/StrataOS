@@ -6371,6 +6371,8 @@
  "Ce lien d'invitation n'est plus valable : demandez-en un nouveau.": "Este link de convite não é mais válido: peça um novo.",
  "Règles des mots de passe modifiées": "Regras de senhas alteradas",
  "Votre mot de passe doit être changé avant de continuer": "Sua senha precisa ser alterada antes de continuar",
+ "Votre mot de passe doit être changé : connectez-vous d'abord à l'interface web": "Sua senha precisa ser alterada: entre primeiro na interface web",
+ "Appairage d'une app refusé depuis {0} : le mot de passe doit d'abord être changé": "Emparelhamento de um app recusado a partir de {0}: a senha precisa ser alterada primeiro",
  "Compte demandé par un lien d'invitation depuis {0}": "Conta pedida por um link de convite a partir de {0}",
  "Compte créé par un lien d'invitation depuis {0}": "Conta criada por um link de convite a partir de {0}",
  "Application des droits à l'intérieur de {0}": "Aplicando os direitos dentro de {0}",

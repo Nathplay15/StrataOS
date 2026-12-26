@@ -18,6 +18,7 @@ import (
 	"unicode/utf8"
 
 	"strataos/internal/gate"
+	"strataos/internal/i18n"
 	"strataos/internal/store"
 )
 
@@ -496,6 +497,14 @@ func (s *Server) mobileRoutes() {
 			}
 		}
 		s.limiter.reset(limitKey("mobile-pair", ip, req.Username))
+		if due := s.pairingPasswordDue(u.Username); due != "" {
+			// The apps cannot change the password: the web interface first.
+			// Devices paired before keep working (their token is not the
+			// password).
+			s.store.Log("warning", "auth", u.Username, "App pairing refused from "+ip+": the password must be changed first")
+			writeJSON(w, http.StatusForbidden, map[string]any{"error": i18n.T(s.reqLang(r), errPasswordChangeApp), "passwordChange": due})
+			return
+		}
 		tok, d, err := s.addDeviceKind(u.Username, req.DeviceName, req.Model, req.App, req.Kind, req.OS, ip)
 		if err != nil {
 			writeErr(w, err)
