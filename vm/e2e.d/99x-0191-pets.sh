@@ -63,7 +63,9 @@ check "sheet: running treatment" "$(echo "$SHEET" | py 'print([t["name"] for t i
 check "sheet: no notes, visits nor sharing" "$(echo "$SHEET" | grep -c -e 'secret e2e note' -e 'Visite e2e' -e e2epetm)" "0"
 check "sheet photo without an account" "$(curl -s -o /dev/null -w '%{http_code}' "$B/api/pet-sheet/$TOK/photo")" "200"
 check "the page opens at /pet/<token>" "$(curl -s -o /dev/null -w '%{http_code}' "$B/pet/$TOK")" "200"
-check "a wrong token is refused" "$(curl -s -o /dev/null -w '%{http_code}' "$B/api/pet-sheet/x${TOK:1}")" "410"
+# Change the first character to a different one (a token may start with "x").
+BAD=$([ "${TOK:0:1}" = x ] && echo y || echo x)${TOK:1}
+check "a wrong token is refused" "$(curl -s -o /dev/null -w '%{http_code}' "$B/api/pet-sheet/$BAD")" "410"
 
 # Turned off by an administrator: hidden for users, links stop, nothing lost.
 check "a user cannot turn it off" "$(u PUT /api/pets/settings -d '{"enabled":false}')" "error"
