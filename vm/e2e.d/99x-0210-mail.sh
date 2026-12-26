@@ -79,7 +79,17 @@ check "alias delivered to admin" "$(maildir_has admin e2e-alias-1)" "found"
 check "unknown address refused" "$(vm "curl -s --url smtp://127.0.0.1:25 --mail-from friend@$DOM --mail-rcpt nobody@$DOM --upload-file /tmp/e2e-in.eml 2>&1; echo rc=\$?")" "rc=55"
 GTUBE='XJS*C4JDBQADN1.NSBN3*2IDNEN*GTUBE-STANDARD-ANTI-UBE-TEST-EMAIL*C.34X'
 mailmsg /tmp/e2e-spam.eml "friend@$DOM" "alice@$DOM" "e2e-spam-1" "$GTUBE"
-check "spam (GTUBE) refused" "$(vm "curl -sv --url smtp://127.0.0.1:25 --mail-from friend@$DOM --mail-rcpt alice@$DOM --upload-file /tmp/e2e-spam.eml 2>&1 | grep -E '^< 5' | head -1")" "< 554"
+# rspamd scans for Postfix only once it has loaded (a fresh install loads its
+# maps first, and Postfix lets mail through while rspamd does not answer):
+# wait for its controller, then try the spam up to three times.
+vm "for i in \$(seq 1 30); do rspamc stat >/dev/null 2>&1 && break; sleep 2; done"
+GT=""
+for _ in 1 2 3; do
+  GT=$(vm "curl -sv --url smtp://127.0.0.1:25 --mail-from friend@$DOM --mail-rcpt alice@$DOM --upload-file /tmp/e2e-spam.eml 2>&1 | grep -E '^< 5' | head -1")
+  [ -n "$GT" ] && break
+  sleep 5
+done
+check "spam (GTUBE) refused" "$GT" "< 554"
 
 # ---- IMAP and sending with the NAS password ----
 check "alice reads her mail over IMAPS" "$(vm "curl -sk --url 'imaps://127.0.0.1:993/INBOX' --user 'alice:$APASS' -X 'SEARCH SUBJECT e2e-in-1'")" "SEARCH 1"
