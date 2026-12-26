@@ -37,7 +37,8 @@ for _ in $(seq 1 10); do c GET /api/ransomware | grep -q "$USER_NAME" && break; 
 check "mass renames over WebDAV detected" "$(c GET /api/ransomware | py 'print(d["blocked"])')" "$USER_NAME"
 check "blocked account refused over WebDAV" "$(curl -s -o /dev/null -w '%{http_code}' -X PROPFIND -u "$USER_NAME:$USER_PASS" $B/dav/Photos/)" "403"
 c POST /api/ransomware/unblock -d "{\"user\":\"$USER_NAME\"}" >/dev/null
-vm "sudo rm -rf /srv/strata/main/Photos/sftpatk /srv/strata/main/Photos/w*.crypt"
+# Globs expand as root: the share root is closed to the ssh account.
+vm "sudo sh -c 'rm -rf /srv/strata/main/Photos/sftpatk /srv/strata/main/Photos/w*.crypt'"
 c PUT /api/fileservices -d '{"webdav":false,"ftp":false,"ftpRequireTls":true,"sftp":false}' >/dev/null
 # Trap files and NFS.
 c PUT /api/ransomware -d '{"enabled":true,"threshold":20,"block":true,"traps":true}' >/dev/null
@@ -73,7 +74,7 @@ check "NFS resumed" "$(c POST /api/ransomware/nfs-resume; vm "sudo exportfs -v |
 c PUT /api/ransomware -d '{"enabled":true,"threshold":20,"block":true,"traps":false}' >/dev/null
 for _ in $(seq 1 30); do [ "$(vm "sudo ls /srv/strata/main/Photos | grep -c 'DO NOT MODIFY (StrataOS).docx$'")" = 0 ] && break; sleep 1; done
 check "traps removed when turned off" "$(vm "sudo ls /srv/strata/main/Photos | grep -c 'DO NOT MODIFY (StrataOS).docx$'")" "0"
-vm "sudo rm -rf /srv/strata/main/Photos/nfsatk /srv/strata/main/Photos/x.txt /srv/strata/main/Photos/*modifie-*"
+vm "sudo sh -c 'rm -rf /srv/strata/main/Photos/nfsatk /srv/strata/main/Photos/x.txt /srv/strata/main/Photos/*modifie-*'"
 c PUT /api/ransomware -d '{"enabled":false,"threshold":150,"block":true}' >/dev/null
 # Never leave the test account blocked for the next sections.
 c POST /api/ransomware/unblock -d "{\"user\":\"$USER_NAME\"}" >/dev/null
