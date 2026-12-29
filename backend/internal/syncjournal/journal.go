@@ -262,13 +262,21 @@ func (j *Journal) SetHash(p string, ino uint64, size, mtime int64, hash string) 
 	}
 }
 
-// Unhashed returns up to n live files without a hash yet.
-func (j *Journal) Unhashed(n int) []Entry {
+// Unhashed returns up to n live files without a hash yet (and small
+// enough to be hashed in the background).
+func (j *Journal) Unhashed(n int) []Entry { return j.unhashed(n, nil) }
+
+// unhashed is Unhashed without the files skip says to leave out (they do
+// not count in n, so they never hold the others back).
+func (j *Journal) unhashed(n int, skip func(rel string) bool) []Entry {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	var out []Entry
 	for _, e := range j.entries {
 		if e.Deleted == 0 && !e.Dir && e.Hash == "" && e.Size <= backgroundHashMax {
+			if skip != nil && skip(e.Path) {
+				continue
+			}
 			out = append(out, *e)
 			if len(out) >= n {
 				break
