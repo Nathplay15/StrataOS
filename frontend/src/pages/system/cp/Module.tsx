@@ -59,26 +59,31 @@ export function CardGrid({ children }: { children: ReactNode }) {
 
 export type SettingsForm = { s: Settings; set: SetSetting; setS: (s: Settings) => void; saved?: Settings };
 
-/** Cards that edit the NAS settings form, with an Apply bar at the bottom
- *  (Cancel puts back the saved values). */
-export function SettingsFormCards({ children }: { children: (f: SettingsForm) => ReactNode }) {
+/** Cards that edit the NAS settings form, then the help blocks of the page
+ *  (What it does, How to use it), with an Apply bar at the bottom (Cancel
+ *  puts back the saved values). */
+export function SettingsFormCards({ children, help }: { children: (f: SettingsForm) => ReactNode; help?: (f: SettingsForm) => ReactNode }) {
   const f = useSettingsForm();
   if (f.isLoading || !f.s) return <><ErrorBox error={f.error} /><Spinner /></>;
+  const form = { s: f.s, set: f.set, setS: f.setS, saved: f.data };
   return (
     <>
       <ErrorBox error={f.error} />
-      <CardGrid>{children({ s: f.s, set: f.set, setS: f.setS, saved: f.data })}</CardGrid>
+      <CardGrid>{children(form)}</CardGrid>
+      {help?.(form)}
       <ApplyBar dirty={f.dirty} busy={f.save.isPending} onApply={() => f.save.mutate()} onCancel={() => f.data && f.setS(f.data)} />
     </>
   );
 }
 
-/** Sticky footer of a settings form: Cancel, then Apply. */
+/** Sticky footer of a settings form, at the bottom right of every
+ *  Control Panel tab that edits settings: Apply, and Cancel (which puts
+ *  back the saved values) once something changed. */
 export function ApplyBar({ dirty, busy, onApply, onCancel }: { dirty: boolean; busy?: boolean; onApply: () => void; onCancel?: () => void }) {
   return (
     <div data-apply-bar className="sticky bottom-0 z-10 mt-5 flex items-center justify-end gap-2 rounded-[var(--radius-card)] border border-line bg-panel px-4 py-3 shadow-[var(--shadow)]">
       {dirty && <span className="mr-auto text-[12.5px] text-muted">{tr("Unsaved changes")}</span>}
-      {onCancel && <Button disabled={!dirty || busy} onClick={onCancel}>{tr("Cancel")}</Button>}
+      {onCancel && dirty && <Button disabled={busy} onClick={onCancel}>{tr("Cancel")}</Button>}
       <Button variant="primary" disabled={!dirty} loading={busy} onClick={onApply}>{tr("Apply")}</Button>
     </div>
   );

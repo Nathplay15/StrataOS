@@ -12,6 +12,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"time"
 
 	"strataos/internal/jobs"
 	"strataos/internal/store"
@@ -81,7 +82,11 @@ func (s *Server) aptUpdate(ctx context.Context, j *jobs.Job) error {
 			s.store.Log("warning", "system", "", fmt.Sprintf("The StrataOS update repository (%s) cannot be read: the backup source is used.", failed))
 		}
 	}
-	return s.mirrorConflict(ctx, j)
+	if err := s.mirrorConflict(ctx, j); err != nil {
+		return err
+	}
+	s.noteUpdateCheck(time.Now())
+	return nil
 }
 
 // mirrorConflict leaves the backup source out until the next refresh when

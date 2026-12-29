@@ -10,6 +10,7 @@ import { ModulePage } from "./module";
 import { srv, tr } from "../../lib/i18n";
 import { AppDomains, CloudflareTunnel, Tailscale } from "./RemoteExtras";
 import { RemoteAssistant } from "./RemoteAssistant";
+import { RemoteHelp } from "../../components/ProtocolHelp";
 import { modes, WireGuardTabs, type Mode, type WGConfig, type WGData } from "./WireGuard";
 
 type VPN = WGConfig & { port: number; publicKey: string };
@@ -79,7 +80,7 @@ function Overview() {
             )}
           </div>
         </Card>
-
+        <RemoteHelp ddns={data.ddnsHost} />
     </div>
   );
 }
@@ -119,8 +120,6 @@ function VpnServer() {
             </div>
           )}
         </Card>
-
-        {data.installed && data.config.publicKey && <WireGuardTabs data={data} />}
 
         {data.installed && data.config.publicKey && <WireGuardTabs data={data} />}
     </div>

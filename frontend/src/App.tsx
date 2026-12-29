@@ -52,12 +52,11 @@ const DockerSettings = lazy(() => import("./pages/docker/Management"));
 const Monitor = lazy(() => import("./pages/system/Monitor"));
 const Services = lazy(() => import("./pages/system/Services"));
 const NetworkPage = lazy(() => import("./pages/system/Network"));
-const Updates = lazy(() => import("./pages/system/Updates"));
 const Logs = lazy(() => import("./pages/system/Logs"));
 const TerminalPage = lazy(() => import("./pages/system/TerminalPage"));
 const SettingsPage = lazy(() => import("./pages/system/Settings"));
 // Control Panel modules made of Settings cards (desktop): their addresses also open in the classic interface.
-const cpModule = (name: "TimeModule" | "IndexingModule" | "NotificationsModule" | "TvModule" | "AppSettingsModule" | "AboutModule") =>
+const cpModule = (name: "TimeModule" | "IndexingModule" | "NotificationsModule" | "TvModule" | "AppSettingsModule" | "AboutModule" | "FileProtocolsModule" | "HardwareModule" | "UpdateModule") =>
   lazy(() => import("./pages/system/cp/modules").then((m) => ({ default: m[name] })));
 const CpTime = cpModule("TimeModule");
 const CpIndexing = cpModule("IndexingModule");
@@ -65,6 +64,9 @@ const CpNotifications = cpModule("NotificationsModule");
 const CpTv = cpModule("TvModule");
 const CpAppSettings = cpModule("AppSettingsModule");
 const CpAbout = cpModule("AboutModule");
+const CpFileProtocols = cpModule("FileProtocolsModule");
+const CpHardware = cpModule("HardwareModule");
+const CpUpdates = cpModule("UpdateModule");
 const Schedules = lazy(() => import("./pages/system/Schedules"));
 const Routines = lazy(() => import("./pages/system/Routines"));
 const BackupShell = lazy(() => import("./pages/backup/BackupShell"));
@@ -74,7 +76,6 @@ const VirtualMachines = lazy(() => import("./pages/vms/VirtualMachines"));
 const CloudSync = lazy(() => import("./pages/system/CloudSync"));
 const CloudMounts = lazy(() => import("./pages/system/CloudMounts"));
 const Tiering = lazy(() => import("./pages/system/Tiering"));
-const FileServicesPage = lazy(() => import("./pages/system/FileServices"));
 const DirectoryPage = lazy(() => import("./pages/system/Directory"));
 const AntivirusPage = lazy(() => import("./pages/system/Antivirus"));
 const HAPage = lazy(() => import("./pages/system/HighAvailability"));
@@ -118,7 +119,6 @@ const TvRemotePage = lazy(() => import("./pages/TvRemote"));
 const ActivityPage = lazy(() => import("./pages/Activity"));
 const MePage = lazy(() => import("./pages/Me"));
 const EnergyPage = lazy(() => import("./pages/system/Energy"));
-const HardwarePage = lazy(() => import("./pages/system/Hardware"));
 const GuardPage = lazy(() => import("./pages/system/Guard"));
 const ParentalPage = lazy(() => import("./pages/system/Parental"));
 const SecurityAdvisorPage = lazy(() => import("./pages/system/SecurityAdvisor"));
@@ -292,7 +292,7 @@ function Root() {
             <Route path="system/monitor" element={A(<Monitor />)} />
             <Route path="system/services" element={A(<Services />)} />
             <Route path="system/network" element={A(<NetworkPage />)} />
-            <Route path="system/updates" element={A(<Updates />)} />
+            <Route path="system/updates" element={A(<CpUpdates me={me} />)} />
             <Route path="system/logs" element={A(<Logs />)} />
             <Route path="system/terminal" element={A(<TerminalPage />)} />
             <Route path="system/settings" element={A(<SettingsPage me={me} />)} />
@@ -308,7 +308,7 @@ function Root() {
             <Route path="migration" element={A(<Migration />)} />
             <Route path="system/ups" element={A(<UPSPage />)} />
             <Route path="system/energy" element={A(<EnergyPage />)} />
-            <Route path="system/hardware" element={A(<HardwarePage />)} />
+            <Route path="system/hardware" element={A(<CpHardware me={me} />)} />
             <Route path="system/guard" element={A(<GuardPage />)} />
             <Route path="system/parental" element={A(<ParentalPage />)} />
             <Route path="system/security" element={A(<SecurityAdvisorPage />)} />
@@ -321,7 +321,7 @@ function Root() {
             <Route path="cloudsync" element={A(<CloudSync />)} />
             <Route path="cloudmounts" element={A(<CloudMounts />)} />
             <Route path="tiering" element={A(<Tiering />)} />
-            <Route path="system/fileservices" element={A(<FileServicesPage />)} />
+            <Route path="system/fileservices" element={A(<CpFileProtocols me={me} />)} />
             <Route path="system/directory" element={A(<DirectoryPage />)} />
             <Route path="system/antivirus" element={A(<AntivirusPage />)} />
             <Route path="antivirus" element={A(<AntivirusPage />)} />

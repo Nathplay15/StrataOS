@@ -8,6 +8,7 @@ import { bytes, duration } from "../../../lib/format";
 import { Card, ErrorBox, Spinner } from "../../../components/ui";
 import { AdvancedFeaturesCard } from "../../../components/AdvancedFeatures";
 import { AdminTwoFactorPolicy } from "../../../components/AdminTwoFactorPolicy";
+import { AccountSecurityRows } from "../../../components/AccountSecurityRows";
 import { SignInProviders } from "../../../components/SignInProviders";
 import { OfficeSettingsCard } from "../../../components/OfficeSettings";
 import { LoginBackgroundCard } from "../../../components/LoginBackground";
@@ -23,6 +24,7 @@ import {
 } from "../Settings";
 import { CardGrid, CpModule, SettingsFormCards, type CpTab } from "./Module";
 import { InModuleTab } from "../module";
+import { NfsHelp, SmbHelp } from "../../../components/ProtocolHelp";
 
 // The Control Panel modules (desktop/suites/control.tsx): the existing
 // pages and Settings cards, put in tabs. Nothing here changes what a card
@@ -42,16 +44,23 @@ const GuardPage = lazy(() => import("../Guard"));
 const FirewallPage = lazy(() => import("../firewall/FirewallPage"));
 const DirectoryPage = lazy(() => import("../Directory"));
 const SingleSignOn = lazy(() => import("../SingleSignOn"));
-const FileServicesPage = lazy(() => import("../FileServices"));
 const Updates = lazy(() => import("../Updates"));
 
 const grid = (...cards: ComponentType<object>[]): P => () => <CardGrid>{cards.map((C, i) => <C key={i} />)}</CardGrid>;
 
 // --- Access & accounts ---
 
+const FileServicesTab = lazy(() => import("../FileServices").then((m) => ({ default: m.FileServicesTab })));
+const fsPart = (part: "webdav" | "ftp" | "other"): P => () => <FileServicesTab part={part} />;
+
+// Each protocol: its settings, then "What it does" and "How to use it" with
+// the addresses of this NAS (components/ProtocolHelp.tsx).
 const FILEPROTOCOLS_TABS: CpTab[] = [
-  { id: "smb", label: tr("Windows and Mac (SMB)"), component: () => <SettingsFormCards>{(f) => <SmbCard s={f.s} set={f.set} />}</SettingsFormCards> },
-  { id: "other", label: tr("WebDAV, FTP, SFTP and S3"), component: pg(FileServicesPage), level: "advanced", feature: "fileservices" },
+  { id: "smb", label: tr("Windows and Mac (SMB)"), component: () => <SettingsFormCards help={() => <SmbHelp />}>{(f) => <SmbCard s={f.s} set={f.set} />}</SettingsFormCards> },
+  { id: "nfs", label: tr("Linux (NFS)"), component: NfsHelp, level: "advanced", feature: "fileservices" },
+  { id: "webdav", label: tr("WebDAV and calendars"), component: fsPart("webdav"), level: "advanced", feature: "fileservices" },
+  { id: "ftp", label: tr("FTP and SFTP"), component: fsPart("ftp"), level: "advanced", feature: "fileservices" },
+  { id: "other", label: tr("S3 and more"), component: fsPart("other"), level: "advanced", feature: "fileservices" },
   ];
 
 export function FileProtocolsModule({ me }: { me: Me }) {
@@ -89,7 +98,7 @@ export function TimeModule({ me }: { me: Me }) {
 const SECURITY_TABS: CpTab[] = [
   { id: "overview", label: tr("Overview"), component: tabPage(SecurityAdvisorPage) },
   { id: "general", label: tr("General"), component: () => <><div className="mb-5"><LoginBackgroundCard /></div><SettingsFormCards>{(f) => <SessionSecurityCard s={f.s} set={f.set} />}</SettingsFormCards></> },
-  { id: "accounts", label: tr("Account security"), component: grid(AdminTwoFactorPolicy) },
+  { id: "accounts", label: tr("Account security"), component: () => <><AccountSecurityRows /><CardGrid><AdminTwoFactorPolicy /></CardGrid></> },
   { id: "firewall", label: tr("Firewall"), component: tabPage(FirewallPage) },
   { id: "blocking", label: tr("Address blocking"), component: tabPage(GuardPage), level: "advanced", feature: "guard" },
   { id: "certificates", label: tr("Certificates"), component: grid(CertificatesCard) },
@@ -206,7 +215,7 @@ export function AboutModule({ me }: { me: Me }) {
 }
 
 const UPDATE_TABS: CpTab[] = [
-  { id: "update", label: tr("Updates"), component: pg(Updates) },
+  { id: "update", label: tr("Updates"), component: tabPage(Updates) },
   { id: "backup", label: tr("Configuration backup"), component: grid(ConfigBackupCard) },
   ];
 
