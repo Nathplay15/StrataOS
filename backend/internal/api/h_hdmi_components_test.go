@@ -1,10 +1,14 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"path/filepath"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"strataos/internal/components"
 	"strataos/internal/hdmi"
@@ -28,6 +32,17 @@ func TestTVComponentsRoutes(t *testing.T) {
 		return pkg + ":\n  Installed: (none)\n  Candidate: (none)\n", nil
 	}
 	t.Cleanup(func() { components.AptCache, components.AptUpdate = oldCache, oldUpd })
+	// The install is recorded, never run (no real apt-get install).
+	var mu sync.Mutex
+	var installs [][]string
+	oldInstall := tvAptInstall
+	tvAptInstall = func(_ context.Context, names []string) error {
+		mu.Lock()
+		defer mu.Unlock()
+		installs = append(installs, slices.Clone(names))
+		return nil
+	}
+	t.Cleanup(func() { tvAptInstall = oldInstall })
 
 	// GET before any check: 200, no updates.
 	w := admin.req("GET", "/api/system/hdmi/components", nil)
@@ -72,6 +87,20 @@ func TestTVComponentsRoutes(t *testing.T) {
 	w = admin.req("POST", "/api/system/hdmi/components/update", map[string]any{})
 	if w.Code != 200 {
 		t.Fatalf("update default: %d %s", w.Code, w.Body.String())
+	}
+
+	// Both update jobs install kodi, and only kodi.
+	var got [][]string
+	for deadline := time.Now().Add(20 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
+		mu.Lock()
+		got = slices.Clone(installs)
+		mu.Unlock()
+		if len(got) >= 2 {
+			break
+		}
+	}
+	if len(got) != 2 || !slices.Equal(got[0], []string{"kodi"}) || !slices.Equal(got[1], []string{"kodi"}) {
+		t.Errorf("installs: %v", got)
 	}
 
 	// The auto switch goes through the apps settings and shows in GET apps.

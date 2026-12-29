@@ -242,8 +242,14 @@ func TestImportDockerData(t *testing.T) {
 func TestDockerMoveUndo(t *testing.T) {
 	s := newTestServer(t)
 	d := t.TempDir()
-	oldCfg, oldStacks, oldDrop := docker.DaemonConfig, docker.StacksDir, docker.DataDropIn
-	t.Cleanup(func() { docker.DaemonConfig, docker.StacksDir, docker.DataDropIn = oldCfg, oldStacks, oldDrop })
+	oldCfg, oldStacks, oldDrop, oldSock, oldCtl := docker.DaemonConfig, docker.StacksDir, docker.DataDropIn, docker.Socket, dockerSystemctl
+	t.Cleanup(func() {
+		docker.DaemonConfig, docker.StacksDir, docker.DataDropIn, docker.Socket, dockerSystemctl = oldCfg, oldStacks, oldDrop, oldSock, oldCtl
+	})
+	// Never the host's Docker: no daemon answers, systemctl is recorded.
+	docker.Socket = filepath.Join(d, "no-docker.sock")
+	var ctl []string
+	dockerSystemctl = func(args ...string) error { ctl = append(ctl, strings.Join(args, " ")); return nil }
 	docker.DaemonConfig = filepath.Join(d, "daemon.json")
 	docker.DataDropIn = filepath.Join(d, "strata-data.conf")
 	_ = os.WriteFile(docker.DataDropIn, []byte(docker.DataDropInText(filepath.Join(d, "b"))), 0o644)
@@ -278,6 +284,11 @@ func TestDockerMoveUndo(t *testing.T) {
 	}
 	s.writeDockerJournal(p)
 	s.dockerMoveUndo(p, nil)
+	// Docker was not running and was not running before the move: it is
+	// neither stopped nor started.
+	if len(ctl) != 0 {
+		t.Errorf("systemctl calls: %q", ctl)
+	}
 
 	if b, _ := os.ReadFile(filepath.Join(from, "data", "f")); string(b) != "x" {
 		t.Error("app folder not put back")

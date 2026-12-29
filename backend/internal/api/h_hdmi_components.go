@@ -100,7 +100,13 @@ func (s *Server) tvComponentsInstall(ctx context.Context, pkgs []string, logf fu
 		return err
 	}
 	logf("Installing %v", names)
-	_, err = sys.RunOpts(ctx, sys.Opts{Timeout: 30 * time.Minute, Env: []string{"DEBIAN_FRONTEND=noninteractive"}}, "apt-get", append([]string{"install", "-y", "--no-install-recommends"}, names...)...)
+	return tvAptInstall(ctx, names)
+}
+
+// tvAptInstall installs the packages with APT (test seam: the tests never
+// run the real apt-get).
+var tvAptInstall = func(ctx context.Context, names []string) error {
+	_, err := sys.RunOpts(ctx, sys.Opts{Timeout: 30 * time.Minute, Env: []string{"DEBIAN_FRONTEND=noninteractive"}}, "apt-get", append([]string{"install", "-y", "--no-install-recommends"}, names...)...)
 	return err
 }
 
