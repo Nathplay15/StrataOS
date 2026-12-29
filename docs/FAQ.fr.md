@@ -436,6 +436,18 @@ StrataOS vérifie chaque app d'un magasin avant qu'elle puisse être installée,
 
 ## Applications de la famille
 
+### Pourquoi ne puis-je pas désinstaller Fichiers ?
+
+Fichiers, le Gestionnaire de stockage, le Panneau de configuration, Sauvegarde, le Gestionnaire des tâches, les Journaux, l'Aide et le Centre d'applications lui-même sont le cœur de StrataOS : le NAS ne peut pas fonctionner sans eux. Le Centre d'applications les montre donc dans **Installé** et **Système**, avec **Intégré** et seulement un bouton **Ouvrir**. Tout le reste de ce que propose StrataOS (Photos, Vidéos, Agenda, Notes, Budget, Recettes…) est une app que vous pouvez installer, désactiver ou désinstaller dans le Centre d'applications.
+
+### Désactiver ou désinstaller : quelle différence ?
+
+**Désactiver** (le bouton « … » d'une app installée) garde l'app et tout son contenu : elle sort des menus des utilisateurs, ses rappels et son travail en arrière-plan s'arrêtent, et **Activer** la remet aussitôt. **Désinstaller** la retire pour tout le monde, administrateurs compris : elle quitte tous les menus, bureaux et widgets, et ses pages répondent « app non installée ». Ses données sont gardées, sauf si vous cochez **Supprimer aussi ses données** (votre mot de passe est redemandé) ; la réinstaller retrouve ce que vous avez gardé. Désinstaller Photos, Vidéos, Musique ou Téléchargements ne supprime jamais les fichiers de vos dossiers partagés.
+
+### J'ai mis à jour et toutes les apps sont encore là. Sur le NAS neuf d'un ami, il y en a moins.
+
+Un NAS mis à jour garde toutes ses apps (une app que vous aviez désactivée reste désactivée). Un NAS neuf commence avec quelques apps du quotidien (Photos, Albums de famille, Vidéos, Musique, Agenda, Notes, Listes) ; les autres attendent dans le Centre d'applications, et **Recommandées pour commencer** installe les plus courantes en un clic.
+
 ### Une recette importée d'un site peut-elle être partagée ?
 
 Oui : une recette importée est à vous et privée, comme celle que vous écrivez. Partagez-la depuis la recette (le bouton de partage) avec des personnes ou un groupe du NAS. Elle reste sur votre NAS : le site n'est lu qu'une fois, au moment de l'import.

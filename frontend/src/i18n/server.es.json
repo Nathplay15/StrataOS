@@ -6401,5 +6401,14 @@
  "Ramener les données de Docker sur le disque système": "Devolver los datos de Docker al disco del sistema",
  "Le retour des données de Docker sur le disque système a échoué ; tout a été remis en place : {0}": "La devolución de los datos de Docker al disco del sistema falló; todo se ha dejado como estaba: {0}",
  "Données de Docker ramenées sur le disque système": "Datos de Docker devueltos al disco del sistema",
- "Le disque ne garde aucun journal d'autotest : il ne donne aucun résultat": "El disco no guarda ningún registro de autodiagnóstico: no da ningún resultado"
+ "Le disque ne garde aucun journal d'autotest : il ne donne aucun résultat": "El disco no guarda ningún registro de autodiagnóstico: no da ningún resultado",
+ "app non installée": "app no instalada",
+ "cette app est désactivée par l'administrateur": "esta app está desactivada por el administrador",
+ "App {0} installée": "App {0} instalada",
+ "App {0} activée": "App {0} activada",
+ "App {0} désactivée": "App {0} desactivada",
+ "cette app fait partie du système et ne peut pas être désinstallée": "esta app forma parte del sistema y no se puede desinstalar",
+ "App {0} désinstallée (données gardées)": "App {0} desinstalada (datos conservados)",
+ "App {0} désinstallée avec ses données": "App {0} desinstalada con sus datos",
+ "Apps installées restaurées": "Apps instaladas restauradas"
 }

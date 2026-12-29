@@ -6401,5 +6401,14 @@
  "Ramener les données de Docker sur le disque système": "Gegevens van Docker terugzetten op de systeemschijf",
  "Le retour des données de Docker sur le disque système a échoué ; tout a été remis en place : {0}": "Het terugzetten van de gegevens van Docker op de systeemschijf is mislukt; alles is teruggezet: {0}",
  "Données de Docker ramenées sur le disque système": "Gegevens van Docker teruggezet op de systeemschijf",
- "Le disque ne garde aucun journal d'autotest : il ne donne aucun résultat": "De schijf houdt geen zelftestlogboek bij: hij geeft geen resultaat"
+ "Le disque ne garde aucun journal d'autotest : il ne donne aucun résultat": "De schijf houdt geen zelftestlogboek bij: hij geeft geen resultaat",
+ "app non installée": "app niet geïnstalleerd",
+ "cette app est désactivée par l'administrateur": "deze app is uitgeschakeld door de beheerder",
+ "App {0} installée": "App {0} geïnstalleerd",
+ "App {0} activée": "App {0} ingeschakeld",
+ "App {0} désactivée": "App {0} uitgeschakeld",
+ "cette app fait partie du système et ne peut pas être désinstallée": "deze app hoort bij het systeem en kan niet worden verwijderd",
+ "App {0} désinstallée (données gardées)": "App {0} verwijderd (gegevens bewaard)",
+ "App {0} désinstallée avec ses données": "App {0} verwijderd met de gegevens",
+ "Apps installées restaurées": "Geïnstalleerde apps teruggezet"
 }

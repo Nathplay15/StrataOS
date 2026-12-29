@@ -188,6 +188,7 @@
 99x-0220-cloudsmith.sh           3  # imitates a package with the backup APT source; three update checks (Debian mirrors)
 99x-0240-perms-sub.sh             5  # share PermSub (removed at the end), three apply jobs, SMB and API as alice
 99x-0250-docker-sas.sh           60  # SMART short test on the SCSI disk 9 (STRATA-SSD-1): waits for the 2-min results loop (15 to 108 s measured); a scheduled quick test on it
+99x-0260-store.sh                90  # estimate (not run yet): installs and uninstalls text recognition (OCR), put back when it was there; kitty and school apps uninstalled then restored
 z1-restore-points.sh            119
 z2-reboot.sh                     40  with:019-encrypted-shares.sh  # encrypted share Coffre of 019
 z3-missing-disks.sh             189

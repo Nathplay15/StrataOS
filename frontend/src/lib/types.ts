@@ -29,6 +29,8 @@ export interface UIInfo {
   assistant: boolean;
   /** Built-in apps turned off by an administrator (notes…). */
   appsOff?: string[];
+  /** StrataOS apps not installed (App Center): out of every menu, administrators' too. */
+  notInstalled?: string[];
 }
 
 /** The first-run wizard after the account: next step (2 storage, 3 folders, 4 services, 5 summary). */

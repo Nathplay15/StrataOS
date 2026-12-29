@@ -10,7 +10,7 @@ import { Button, Checkbox, MenuItem, Modal, Progress, useUI } from "../component
 import { tr, srv } from "../lib/i18n";
 import { usePrefs, useSavePrefs } from "../lib/appearance";
 import { useWM } from "./wm";
-import { ADMIN_WIDGETS, WIDGET_IDS, dropWidget, moveWidget, setWidgetOpt, shownWidgets, toggleWidget, visibleWidgets, type WidgetId } from "./widgetList";
+import { ADMIN_WIDGETS, WIDGET_IDS, dropWidget, moveWidget, setWidgetOpt, shownWidgets, toggleWidget, visibleWidgets, installedWidgets, type WidgetId } from "./widgetList";
 import { ContextMenu, MenuSeparator, menuPoint } from "./ContextMenu";
 import { fetchStats } from "../lib/stats";
 import { shown, useUILevel } from "../lib/uilevel";
@@ -425,8 +425,9 @@ export function useWidgetsOpen(): [boolean, (v: boolean) => void] {
 export function useShownWidgets(me: Me): WidgetId[] {
   const prefs = usePrefs();
   const [open] = useWidgetsOpen();
+  const ui = useUILevel(me);
   if (!prefs.data) return [];
-  return visibleWidgets(shownWidgets(prefs.data.widgets, me.role === "admin"), prefs.data.widgetOpts, open);
+  return visibleWidgets(installedWidgets(shownWidgets(prefs.data.widgets, me.role === "admin"), ui.notInstalled), prefs.data.widgetOpts, open);
 }
 
 function WidgetSlot({ id, me, ov, onCustomize }: { id: WidgetId; me: Me; ov?: Overview; onCustomize: () => void }) {
@@ -491,6 +492,7 @@ export function WidgetsModal({ me, open, onClose }: { me: Me; open: boolean; onC
   const save = useSavePrefs();
   const { toast } = useUI();
   const admin = me.role === "admin";
+  const notInstalled = useUILevel(me).notInstalled;
   const [list, setList] = useState<WidgetId[] | null>(null);
   const [drag, setDrag] = useState<WidgetId | null>(null);
   useEffect(() => {
@@ -498,7 +500,7 @@ export function WidgetsModal({ me, open, onClose }: { me: Me; open: boolean; onC
     if (!open) setList(null);
   }, [open, prefs.data, admin]);
   if (!list) return null;
-  const others = WIDGET_IDS.filter((id) => !list.includes(id) && (admin || !ADMIN_WIDGETS.has(id)));
+  const others = installedWidgets(WIDGET_IDS.filter((id) => !list.includes(id) && (admin || !ADMIN_WIDGETS.has(id))), notInstalled);
   const submit = () => save({ widgets: list }).then(onClose, (e) => toast(srv((e as Error).message), "error", errorDetail(e)));
   const row = "flex items-center gap-2 rounded-lg border border-line bg-panel-2 px-2.5 py-2 text-[13px]";
   return (

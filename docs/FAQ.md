@@ -436,6 +436,18 @@ StrataOS checks every app of a store before it can be installed, and leaves out 
 
 ## Family apps
 
+### Why can't I uninstall Files?
+
+Files, the Storage Manager, the Control Panel, Backup, the Task Manager, the Logs, Help and the App Center itself are the core of StrataOS: the NAS cannot work without them, so the App Center lists them under **Installed** and **System** with **Built in** and only an **Open** button. Everything else that StrataOS offers (Photos, Videos, Agenda, Notes, Budget, Recipes…) is an app you can install, disable or uninstall in the App Center.
+
+### Disable or uninstall: what is the difference?
+
+**Disable** (the "…" button of an installed app) keeps the app and everything in it: it leaves the menus of the users and stops its reminders and background work, and **Enable** brings it back at once. **Uninstall** removes it for everyone, administrators too: it leaves every menu, desktop and widget, and its pages answer "app not installed". Its data is kept unless you tick **Also delete its data** (your password is asked again); installing it again finds what you kept. Uninstalling Photos, Videos, Music or Downloads never deletes the files in your shared folders.
+
+### I upgraded and all the apps are still there. On a friend's new NAS there are fewer.
+
+An upgraded NAS keeps every app it had (an app you had turned off stays installed and disabled). A new NAS starts with a few everyday apps (Photos, Family albums, Videos, Music, Agenda, Notes, Lists); the others wait in the App Center, and **Recommended to start** installs the usual ones in one click.
+
 ### Can a recipe I imported from a website be shared?
 
 Yes: an imported recipe is yours and private, like one you wrote. Share it from the recipe (the share button) with people or a group of the NAS. It stays on your NAS: the site is only read once, when you import it.

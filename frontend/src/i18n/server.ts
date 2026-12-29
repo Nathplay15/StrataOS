@@ -6549,4 +6549,13 @@ export const serverTexts: [string, string][] = [
   ["Le retour des données de Docker sur le disque système a échoué ; tout a été remis en place : {0}", "Moving Docker's data back to the system disk failed; everything was put back: {0}"],
   ["Données de Docker ramenées sur le disque système", "Docker's data moved back to the system disk"],
   ["Le disque ne garde aucun journal d'autotest : il ne donne aucun résultat", "The disk keeps no self-test log: it gives no result"],
+  ["app non installée", "app not installed"],
+  ["cette app est désactivée par l'administrateur", "this app is turned off by the administrator"],
+  ["App {0} installée", "App {0} installed"],
+  ["App {0} activée", "App {0} turned on"],
+  ["App {0} désactivée", "App {0} turned off"],
+  ["cette app fait partie du système et ne peut pas être désinstallée", "this app is part of the system and cannot be uninstalled"],
+  ["App {0} désinstallée (données gardées)", "App {0} uninstalled (data kept)"],
+  ["App {0} désinstallée avec ses données", "App {0} uninstalled with its data"],
+  ["Apps installées restaurées", "Installed apps restored"],
 ];

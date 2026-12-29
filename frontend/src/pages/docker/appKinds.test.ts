@@ -11,7 +11,7 @@ const CATEGORIES = ["AI", "Backup", "Cloud", "Development", "Downloads", "Files"
 
 describe("App Center kinds and shelves", () => {
   it("puts the 15 catalog categories on at most 6 shelves", () => {
-    expect(SHELVES.length).toBeLessThanOrEqual(6);
+    expect(SHELVES.filter((s) => s.categories.length > 0).length).toBeLessThanOrEqual(6);
     for (const c of CATEGORIES) expect(shelfOf(c), c).not.toBe("other");
     expect(shelfOf("Something new")).toBe("other");
   });

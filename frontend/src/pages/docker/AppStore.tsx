@@ -1,20 +1,20 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AppWindow, ArrowDownToLine, ArrowUpCircle, Box, Check, CheckCircle2, Code2, Download, Edit3, ExternalLink, Film, FolderSync, Home, Info, LayoutGrid, Library, Plus, RefreshCw, Search, Settings, Star, Trash2, Wrench } from "lucide-react";
+import { AppWindow, ArrowDownToLine, ArrowUpCircle, Box, Check, CheckCircle2, Code2, Cpu, Download, Edit3, ExternalLink, FilePlus2, Film, FolderSync, Home, Info, LayoutGrid, Library, RefreshCw, Search, Settings, Star, Trash2, Users, Wrench } from "lucide-react";
 import { AppLink } from "../../components/AppLink";
 import { api } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
 import type { App, AppStoreData, CustomApp, CustomAppEntry } from "../../lib/types";
 import { ago, bytes, cx } from "../../lib/format";
-import { Badge, Button, Card, Empty, ErrorBox, Field, Health, IconButton, Input, Modal, Notice, PageHeader, Select, SideNav, Spinner, Switch, useUI, type SideNavItem } from "../../components/ui";
+import { Badge, Button, Card, Empty, ErrorBox, Field, Health, IconButton, Input, Modal, Notice, PageHeader, Select, SideNav, Spinner, Switch, Tabs, useUI, type SideNavItem } from "../../components/ui";
 import { AppPathField, confirmSystemDisk, isMedia, NoVolumeNotice, useAppPlaces } from "./appPaths";
 import { chosenVolume, onVolume, useAppCenterSettings, type AppCenterSettings } from "./appSettings";
 import { AppsPlace, DockerMoveDialog } from "./DockerDataMove";
 import { DockerGuard } from "./Containers";
 import { tr } from "../../lib/i18n";
 import { shown, simpleMode, useUILevel } from "../../lib/uilevel";
-import { revealElement } from "../../lib/intent";
 import { AppDetailsPage, ESSENTIALS, KindBadge, LicenseBadge, SHELVES, kindLabel, kindMatches, shelfOf, type KindFilter } from "./appKinds";
+import { CatalogMenu, RecommendedBanner, StateBadge, StrataActions, StrataStores, strataState, strataStats, useBuiltinStates, useStrataVersion } from "./storeParts";
 import { STRATA_APPS, type StrataApp } from "../../lib/strataApps";
 import { AppUninstallModal } from "../../components/Uninstall";
 import { AppSSOButton } from "../../components/AppSSO";
@@ -175,10 +175,13 @@ export function CustomMetaModal({ stack, initial, onClose }: { stack: string; in
   );
 }
 
-/** Simple mode: the App Center without the engine's name. */
-function AppsGuard({ simple, children }: { simple: boolean; children: ReactNode }) {
-  const info = useQuery({ queryKey: ["docker-info"], queryFn: () => api.get<{ available: boolean; error?: string }>("/api/docker/info"), staleTime: 30000, enabled: simple });
+/** The catalog needs the app engine (StrataOS's own apps do not). Simple
+ *  mode: without the engine's name. "quiet": nothing when the engine is
+ *  missing (the first catalog section already offers to install it). */
+function AppsGuard({ simple, quiet, children }: { simple: boolean; quiet?: boolean; children: ReactNode }) {
+  const info = useQuery({ queryKey: ["docker-info"], queryFn: () => api.get<{ available: boolean; error?: string }>("/api/docker/info"), staleTime: 30000 });
   const install = useAction(() => api.post("/api/system/components/docker/install"));
+  if (quiet) return info.data?.available ? <>{children}</> : null;
   if (!simple) return <DockerGuard>{children}</DockerGuard>;
   if (info.isLoading) return <Spinner />;
   if (!info.data?.available) return (
@@ -192,18 +195,6 @@ function AppsGuard({ simple, children }: { simple: boolean; children: ReactNode 
 function StrataIcon({ app, size = 48 }: { app: StrataApp; size?: number }) {
   const I = app.icon;
   return <div className="flex shrink-0 items-center justify-center rounded-xl text-white" style={{ width: size, height: size, background: `linear-gradient(145deg, ${app.colors[0]}, ${app.colors[1]})` }}><I size={size * 0.5} /></div>;
-}
-
-/** The buttons of a StrataOS app: open it, set it up, or install the component it needs. */
-function StrataActions({ app, installed }: { app: StrataApp; installed?: boolean }) {
-  const install = useAction(() => api.post(`/api/system/components/${app.component}/install`));
-  // Apps set up on their own page (media servers) are never installed from here.
-  const needs = !!app.component && !installed && !app.setup;
-  return <>
-    {!needs && app.component && (installed || !app.setup) && <Done />}
-    {needs ? <Button size="sm" variant="primary" loading={install.isPending} onClick={() => install.mutate()}>{tr("Install")}</Button>
-      : app.open ? <span onClick={() => app.hash && revealElement(app.hash)}><AppLink to={app.open}><Button size="sm" variant={app.setup && !installed ? "primary" : undefined}>{app.setup && !installed ? tr("Set up") : tr("Open")}</Button></AppLink></span> : null}
-  </>;
 }
 
 const Done = () => <span className="mr-auto flex items-center gap-1 text-ok text-[12.5px]"><Check size={14} /> {" "}{tr("Installed")}</span>;
@@ -235,32 +226,51 @@ function Heading({ icon, title, text }: { icon: ReactNode; title: string; text?:
   );
 }
 
-/** App Center settings (kept in this browser). */
-function SettingsModal({ settings, onSave, onClose, onMove }: { settings: AppCenterSettings; onSave: (s: AppCenterSettings) => void; onClose: () => void; onMove: () => void }) {
-  const [s, setS] = useState(settings);
-  const places = useAppPlaces();
+/** The automatic updates of the apps (the containers' part of the NAS's
+ *  automatic updates, applied in their maintenance window). */
+function AutoUpdates() {
+  type Auto = { containers: "" | "install"; hour: number; [k: string]: unknown };
+  const auto = useQuery({ queryKey: ["updates-auto"], queryFn: () => api.get<Auto>("/api/system/updates/auto") });
+  const save = useAction((on: boolean) => api.put("/api/system/updates/auto", { ...auto.data, containers: on ? "install" : "" }), { success: tr("Automatic update settings saved") });
   const updates = useDockerUpdates();
   const check = useAction(() => api.post("/api/docker/updates/check"));
+  if (!auto.data) return <Spinner />;
+  return (
+    <div className="space-y-5" data-appcenter-autoupdates>
+      <Switch checked={auto.data.containers === "install"} disabled={save.isPending} onChange={(v) => save.mutate(v)} label={tr("Update the apps automatically")}
+        hint={tr("Every day in the quiet hours of the NAS (from {0}:00), the apps with a new version are updated; StrataOS's own apps follow the NAS's updates.", auto.data.hour)} />
+      <div>
+        <p className="text-muted text-[12.5px]">{tr("The NAS looks for app updates twice a day and tells you in the notifications.")}{" "}{updates.data?.checked ? tr("Updates checked {0}", ago(updates.data.checked)) : tr("Updates not checked yet")}</p>
+        <Button size="sm" className="mt-2" icon={<RefreshCw size={13} />} loading={check.isPending || updates.data?.running} onClick={() => check.mutate()}>{tr("Check for updates")}</Button>
+      </div>
+    </div>
+  );
+}
+
+/** App Center settings: defaults (kept in this browser) and automatic updates. */
+function SettingsModal({ settings, onSave, onClose, onMove }: { settings: AppCenterSettings; onSave: (s: AppCenterSettings) => void; onClose: () => void; onMove: () => void }) {
+  const [s, setS] = useState(settings);
+  const [tab, setTab] = useState<"defaults" | "updates">("defaults");
+  const places = useAppPlaces();
   return (
     <Modal open onClose={onClose} title={tr("App Center settings")} footer={<>
       <Button onClick={onClose}>{tr("Cancel")}</Button>
       <Button variant="primary" onClick={() => { onSave(s); onClose(); }}>{tr("Save")}</Button>
     </>}>
       <div className="space-y-5" data-appcenter-settings>
-        <Field label={tr("Default location for new apps")} hint={tr("Where an app keeps its own data when it is installed. You can still change it in each installation.")}>
-          <Select value={s.volume} onChange={(e) => setS({ ...s, volume: e.target.value })}>
-            <option value="">{tr("Automatic (the first data volume)")}</option>
-            {places.volumes.map((v) => <option key={v.path} value={v.path}>{tr("{0} ({1} free)", v.label, bytes(v.free))}</option>)}
-          </Select>
-        </Field>
-        <AppsPlace onMove={() => { onClose(); onMove(); }} />
-        <Switch checked={s.hideInstalled} onChange={(v) => setS({ ...s, hideInstalled: v })} label={tr("Hide installed apps")} hint={tr("Installed apps then show only under Installed.")} />
-        <div>
-          <div className="mb-1 text-[13px] font-medium">{tr("Updates")}</div>
-          <p className="text-muted text-[12.5px]">{tr("The NAS looks for app updates twice a day and tells you in the notifications.")}{" "}{updates.data?.checked ? tr("Updates checked {0}", ago(updates.data.checked)) : tr("Updates not checked yet")}</p>
-          <Button size="sm" className="mt-2" icon={<RefreshCw size={13} />} loading={check.isPending || updates.data?.running} onClick={() => check.mutate()}>{tr("Check for updates")}</Button>
-        </div>
-        <p className="text-muted text-[12px]">{tr("These settings are kept in this browser.")}</p>
+        <Tabs tabs={[{ id: "defaults", label: tr("Defaults") }, { id: "updates", label: tr("Automatic updates") }]} value={tab} onChange={setTab} />
+        {tab === "updates" ? <AutoUpdates /> : <>
+          <Field label={tr("Default location for new apps")} hint={tr("Where an app keeps its own data when it is installed. You can still change it in each installation.")}>
+            <Select value={s.volume} onChange={(e) => setS({ ...s, volume: e.target.value })}>
+              <option value="">{tr("Automatic (the first data volume)")}</option>
+              {places.volumes.map((v) => <option key={v.path} value={v.path}>{tr("{0} ({1} free)", v.label, bytes(v.free))}</option>)}
+            </Select>
+          </Field>
+          <AppsPlace onMove={() => { onClose(); onMove(); }} />
+          <Switch checked={s.shortcut} onChange={(v) => setS({ ...s, shortcut: v })} label={tr("Add a desktop icon after an install")} hint={tr("For StrataOS's own apps installed here.")} />
+          <Switch checked={s.hideInstalled} onChange={(v) => setS({ ...s, hideInstalled: v })} label={tr("Hide installed apps")} hint={tr("Installed apps then show only under Installed.")} />
+          <p className="text-muted text-[12px]">{tr("These settings are kept in this browser.")}</p>
+        </>}
       </div>
     </Modal>
   );
@@ -279,6 +289,8 @@ type Details = { app?: App; strata?: StrataApp; custom?: CustomAppEntry };
 export default function AppStore() {
   const { data, isLoading } = useQuery({ queryKey: ["apps"], queryFn: () => api.get<AppStoreData>("/api/apps") });
   const comps = useQuery({ queryKey: ["components"], queryFn: () => api.get<Record<string, boolean>>("/api/system/components") });
+  const builtin = useBuiltinStates();
+  const version = useStrataVersion();
   const [cat, setCat] = useState("");
   const [kind, setKind] = useState<KindFilter>("");
   const [search, setSearch] = useState("");
@@ -303,10 +315,16 @@ export default function AppStore() {
   const update = useApplyUpdate();
   const hasUpdate = (stack?: string) => !!stack && !!updates.data?.stacks[stack];
   const offered = (a: App) => !simple || shelfOf(a.category) !== EXPERT_SHELF || !!data?.installed[a.id];
+  // The state of each StrataOS app (system, available, installed, turned off).
+  const stateOf = (a: StrataApp) => strataState(a, builtin.map, comps.data, (id) => !!data?.installed[id]);
+  const strataOffered = (a: StrataApp) => {
+    const st = stateOf(a);
+    return st !== "available" || (shown(ui, a) && !(simple && a.category === EXPERT_SHELF));
+  };
   const shelves = useMemo(() => {
-    const used = new Set((data?.apps ?? []).filter(offered).map((a) => shelfOf(a.category)));
+    const used = new Set([...(data?.apps ?? []).filter(offered).map((a) => shelfOf(a.category)), ...STRATA_APPS.filter(strataOffered).map((a) => a.category ?? "other")]);
     return [...SHELVES.filter((x) => used.has(x.id)), ...(used.has("other") ? [{ id: "other", label: tr("Other"), categories: [] }] : [])];
-  }, [data, simple]);
+  }, [data, simple, builtin.map, comps.data]);
   const q = search.toLowerCase();
   const match = (s: string) => !q || s.toLowerCase().includes(q);
   const containers = kindMatches(kind, "container");
@@ -321,12 +339,14 @@ export default function AppStore() {
   const front = cat === "" && !q;
   const essentials = front ? ESSENTIALS.map((id) => matches.find((a) => a.id === id)).filter((a): a is App => !!a) : [];
   const apps = matches.filter((a) => !essentials.includes(a));
-  // A StrataOS app is installed when its component is, or the catalog app it replaces (media servers in a container).
-  const strataInstalled = (a: StrataApp) => (!!a.component && !!comps.data?.[a.component]) || (!!a.catalog && !!a.setup && !!data?.installed[a.catalog]);
-  const strata = STRATA_APPS.filter((a) => (cat === "" || (cat === MY_APPS && strataInstalled(a))) && kindMatches(kind, a.kind) && shown(ui, a) && match(a.name + " " + a.description));
+  // StrataOS's apps: the system ones under Installed and System (and in a search).
+  const strataInCat = (a: StrataApp) => cat === "" ? !a.system || !!q : cat === MY_APPS ? stateOf(a) !== "available" : a.category === cat;
+  const strata = STRATA_APPS.filter((a) => strataInCat(a) && kindMatches(kind, a.kind) && strataOffered(a) && !hidden(stateOf(a) !== "available" && !a.system) && match(a.name + " " + a.description));
   const [removing, setRemoving] = useState<{ stack: string; name: string } | null>(null);
   const host = location.hostname;
   const updateCount = [...Object.values(data?.installed ?? {}), ...(data?.custom ?? []).map((c) => c.stack)].filter(hasUpdate).length;
+  const installedCount = Object.keys(data?.installed ?? {}).filter((id) => !builtinFor(id)).length + (data?.custom?.length ?? 0) + (community.data?.installed.length ?? 0)
+    + STRATA_APPS.filter((a) => stateOf(a) !== "available").length;
 
   // The main button of a card: Open, Update, Install or Set up.
   const openButton = (stack: string, port: string | number | undefined, primary?: boolean) =>
@@ -336,10 +356,11 @@ export default function AppStore() {
     const inst = data?.installed[a.id];
     const own = builtinFor(a.id);
     if (own) return inst ? <><Done /><AppLink to={own.open!}><Button size="sm" variant="primary">{tr("Open")}</Button></AppLink></> : <AppLink to={own.open!}><Button size="sm" variant="primary">{tr("Set up")}</Button></AppLink>;
-    if (!inst) return <Button size="sm" variant="primary" onClick={() => setInstall(a)}>{tr("Install")}</Button>;
+    if (!inst) return <Button size="sm" variant="primary" onClick={() => setInstall(a)} data-store-install>{tr("Install")}</Button>;
+    const menu = <CatalogMenu name={a.name} onUninstall={() => setRemoving({ stack: inst, name: a.name })} />;
     return hasUpdate(inst)
-      ? <><span className="mr-auto"><UpdateBadge /></span><Button size="sm" variant="primary" icon={<ArrowDownToLine size={13} />} onClick={() => update.mutate({ stack: inst })}>{tr("Update")}</Button></>
-      : <><Done />{openButton(inst, portOf(a), true)}</>;
+      ? <><span className="mr-auto"><UpdateBadge /></span><Button size="sm" variant="primary" icon={<ArrowDownToLine size={13} />} onClick={() => update.mutate({ stack: inst })}>{tr("Update")}</Button>{menu}</>
+      : <><Done />{openButton(inst, portOf(a), true)}{menu}</>;
   };
   // Every button of an installed stack (details page).
   const stackActions = (stack: string, name: string, port: string | number | undefined, extra?: ReactNode) => <>
@@ -359,104 +380,131 @@ export default function AppStore() {
         footer={cardFooter(a)} />
     );
   };
+  const shelfLabel = (id?: string) => SHELVES.find((s) => s.id === id)?.label;
   const communityCount = showCommunity ? (community.data?.installed.length ?? 0) + (cat === MY_APPS ? 0 : community.data?.apps.length ?? 0) : 0;
   const nothing = !isLoading && custom.length === 0 && matches.length === 0 && communityCount === 0 && strata.length === 0;
   const kinds: KindFilter[] = simple ? ["", "builtin", "app"] : ["", "builtin", "package", "container"];
   const pick = (id: string) => { setCat(id); setDetails(null); };
+  const count = (label: string, n: number, tone = "bg-panel-2 text-muted") => <span className="flex flex-1 items-center justify-between gap-2">{label}<span className={cx("rounded-full px-1.5 text-[11px] font-semibold", tone)}>{n}</span></span>;
   const cats: SideNavItem[] = [
     { id: "", label: tr("All"), icon: <LayoutGrid size={16} /> },
-    { id: MY_APPS, label: tr("Installed"), icon: <CheckCircle2 size={16} /> },
-    ...(updateCount > 0 || cat === UPDATES ? [{ id: UPDATES, label: <span className="flex flex-1 items-center justify-between gap-2">{tr("Updates")}{updateCount > 0 && <span className="rounded-full bg-warn px-1.5 text-[11px] font-semibold text-white">{updateCount}</span>}</span>, icon: <ArrowUpCircle size={16} /> }] : []),
+    { id: MY_APPS, label: count(tr("Installed"), installedCount), icon: <CheckCircle2 size={16} /> },
+    { id: UPDATES, label: count(tr("Updates"), updateCount, updateCount > 0 ? "bg-warn text-white" : undefined), icon: <ArrowUpCircle size={16} /> },
     ...((community.data?.sources.length ?? 0) > 0 ? [{ id: COMMUNITY, label: tr("Community"), icon: <Library size={16} /> }] : []),
     ...shelves.map((c) => ({ id: c.id, label: c.label, icon: SHELF_ICONS[c.id] ?? <Box size={16} />, group: tr("Categories") })),
   ];
+  const searchBox = <div className="relative"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" /><Input className="!pl-9" aria-label={tr("Search for an app…")} placeholder={tr("Search for an app…")} value={search} onChange={(e) => { setSearch(e.target.value); setDetails(null); }} /></div>;
+  const tools = <>
+    <IconButton title={tr("App Center settings")} onClick={() => setShowSettings(true)}><Settings size={16} /></IconButton>
+    {(!simple || (data?.custom?.length ?? 0) > 0) && <IconButton title={tr("Install an app by hand (compose file)")} onClick={() => setAdding(true)}><FilePlus2 size={16} /></IconButton>}
+  </>;
   const d = details;
+  const strataDetails = (a: StrataApp) => {
+    const st = stateOf(a), b = builtin.map.get(a.id);
+    return <AppDetailsPage onBack={() => setDetails(null)} title={a.name} icon={<StrataIcon app={a} size={64} />} description={a.description} kind={a.kind} license={a.license}
+      badges={<>{shelfLabel(a.category) && <Badge>{shelfLabel(a.category)}</Badge>}<StateBadge state={st} /></>}
+      actions={<StrataActions app={a} state={st} builtin={b} />}
+      stats={strataStats(a, st, b, version)} stores={<StrataStores app={a} builtin={b} />}
+      latest={a.kind === "builtin" && version ? tr("Version {0}: updated with StrataOS, its changes are in the release notes of the NAS.", version) : tr("Updated with the system updates of the NAS.")} />;
+  };
   const detailsView = d && (
     d.app ? (() => {
       const a = d.app, inst = data?.installed[a.id], own = builtinFor(a.id);
       return <AppDetailsPage onBack={() => setDetails(null)} title={a.name} icon={<AppIcon app={a} size={64} />} description={tr(a.description)} kind={own?.setup ? own.kind : "container"} license={a.license} before={a.before && tr(a.before)}
-        badges={<><Badge>{tr(a.category)}</Badge>{inst && <ExposureBadge exposure={data?.exposure?.[inst]} />}{hasUpdate(inst) && <UpdateBadge />}</>}
+        badges={<><Badge>{tr(a.category)}</Badge>{inst && <ExposureBadge exposure={data?.exposure?.[inst]} />}{inst && <StateBadge state="installed" />}{hasUpdate(inst) && <UpdateBadge />}</>}
+        stats={[
+          { label: tr("Category"), value: tr(a.category) },
+          { label: tr("Developer"), value: tr("Its own project") },
+          { label: tr("License"), value: a.license ?? "—" },
+          { label: tr("Install location"), value: inst ? (chosenVolume() || tr("Data volume")) : "—" },
+          { label: tr("Updates"), value: hasUpdate(inst) ? tr("New version available") : tr("From the App Center") },
+        ]}
+        stores={tr("Its program in Docker's folder, and its data in the folders chosen at install (on a data volume). Uninstalling asks whether to delete them.")}
         actions={own ? cardFooter(a) : inst
           ? stackActions(inst, a.name, portOf(a), <><AppSSOButton stack={inst} /><AppGPUButton stack={inst} />{!simple && <AppLink to="/docker/stacks"><Button size="sm" variant="ghost">{tr("Manage")}</Button></AppLink>}</>)
           : <Button size="sm" variant="primary" onClick={() => setInstall(a)}>{tr("Install")}</Button>}>
         {inst && own && <div className="flex flex-wrap gap-2"><ExposureButton stack={inst} name={a.name} exposure={data?.exposure?.[inst]} meta={data?.exposureMeta} /></div>}
       </AppDetailsPage>;
-    })() : d.strata ? (
-      <AppDetailsPage onBack={() => setDetails(null)} title={d.strata.name} icon={<StrataIcon app={d.strata} size={64} />} description={d.strata.description} kind={d.strata.kind} license={d.strata.license}
-        actions={<StrataActions app={d.strata} installed={d.strata.component ? strataInstalled(d.strata) : undefined} />} />
-    ) : d.custom ? (
+    })() : d.strata ? strataDetails(d.strata) : d.custom ? (
       <AppDetailsPage onBack={() => setDetails(null)} title={d.custom.name} icon={<AppIcon app={d.custom} size={64} />} description={d.custom.description || tr("Custom app (stack {0})", d.custom.stack)} kind="container"
         badges={<><Badge tone="accent">{tr("My apps")}</Badge><Health value={d.custom.status} /></>}
         actions={stackActions(d.custom.stack, d.custom.name, d.custom.webPort, <Button size="sm" icon={<Edit3 size={14} />} onClick={() => setEditing(d.custom!)}>{tr("Edit")}</Button>)} />
     ) : null
   );
+  // The engine prompt once, in the first catalog section shown.
+  const catalog = (children: ReactNode, first = true) => <AppsGuard simple={simple} quiet={!first}>{children}</AppsGuard>;
   return (
     <div>
-      <PageHeader title={tr("App Center")} subtitle={tr("Install self-hosted applications in one click")} icon={<AppWindow size={20} />} actions={<>
-        <div className="relative"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" /><Input className="!w-60 max-w-full !pl-9" placeholder={tr("Search for an app…")} value={search} onChange={(e) => { setSearch(e.target.value); setDetails(null); }} /></div>
+      <PageHeader title={tr("App Center")} subtitle={tr("Install, open and remove the apps of your NAS")} icon={<AppWindow size={20} />} actions={<>
         <Select aria-label={tr("Kind of app")} className="!w-auto" value={kind} onChange={(e) => setKind(e.target.value as KindFilter)}>
           {kinds.map((k) => <option key={k} value={k}>{k === "" ? tr("All kinds") : k === "app" ? tr("Apps to install") : kindLabel(k, simple)}</option>)}
         </Select>
         {(!simple || (community.data?.sources.length ?? 0) > 0) && <Button icon={<Library size={15} />} onClick={() => setSources(true)}>{tr("Community catalogs")}</Button>}
-        {(!simple || (data?.custom?.length ?? 0) > 0) && <Button icon={<Plus size={15} />} onClick={() => setAdding(true)}>{tr("Add a custom app")}</Button>}
-        <IconButton title={tr("App Center settings")} onClick={() => setShowSettings(true)}><Settings size={16} /></IconButton>
       </>} />
-      <AppsGuard simple={simple}>
-        <div className="@container/page">
-          <div className="flex items-start gap-5">
-            <SideNav label={tr("Categories")} items={cats} value={cat} onChange={pick} className="sticky top-0 hidden w-52 shrink-0 @3xl/page:flex" />
-            <div className="@container/list min-w-0 flex-1">
-              {/* Phones and narrow windows: the categories as a row of chips. */}
-              <div className="-mx-1 mb-4 flex gap-1.5 overflow-x-auto px-1 pb-1 @3xl/page:hidden" role="tablist" aria-label={tr("Categories")}>
-                {cats.map((c) => (
-                  <button key={c.id} role="tab" aria-selected={cat === c.id} onClick={() => pick(c.id)} className={cx("shrink-0 rounded-full px-3 py-1 text-[12.5px] transition", cat === c.id ? "bg-accent-fill text-white" : "bg-field text-muted hover:text-fg")}>{c.label}</button>
-                ))}
-              </div>
-              {detailsView || (<>
-                {cat === UPDATES && <UpdatesBar />}
-                {isLoading ? <Spinner /> : nothing ? (
-                  <Card><Empty icon={<Box />} title={cat === MY_APPS && !q ? tr("No app installed yet.") : cat === UPDATES ? tr("All apps are up to date.") : tr("No app matches your search.")} /></Card>
-                ) : (
-                  <div className="space-y-8">
-                    {essentials.length > 0 && (
-                      <section aria-label={tr("The essentials")} data-essentials>
-                        <Heading icon={<Star size={17} />} title={tr("The essentials")} text={tr("The apps most homes install first.")} />
-                        <div className={grid}>{essentials.map(appCard)}</div>
-                      </section>
-                    )}
-                    {strata.length > 0 && (
-                      <section aria-label={tr("StrataOS apps")} data-strata-apps>
-                        <Heading icon={<AppWindow size={17} />} title={tr("StrataOS apps")} text={tr("Built into the NAS: open them, or install what they need in one click.")} />
-                        <div className={grid}>{strata.map((a) => (
-                          <AppCard key={a.id} data-strata-app={a.id} icon={<StrataIcon app={a} />} name={a.name} summary={a.description} onDetails={() => setDetails({ strata: a })}
-                            badges={<><KindBadge kind={a.kind} /><LicenseBadge license={a.license} /></>}
-                            footer={<StrataActions app={a} installed={a.component ? strataInstalled(a) : undefined} />} />
-                        ))}</div>
-                      </section>
-                    )}
-                    {(custom.length > 0 || apps.length > 0 || communityCount > 0) && (
-                      <section aria-label={tr("All apps")}>
-                        {front && <Heading icon={<Box size={17} />} title={tr("All apps")} />}
-                        <div className={grid}>
-                          {custom.map((c) => (
-                            <AppCard key={"custom-" + c.stack} icon={<AppIcon app={c} />} name={c.name} summary={c.description || tr("Custom app (stack {0})", c.stack)} onDetails={() => setDetails({ custom: c })}
-                              badges={<><Badge tone="accent">{tr("My apps")}</Badge><KindBadge kind="container" /><Health value={c.status} /><ExposureBadge exposure={data?.exposure?.[c.stack]} /></>}
-                              footer={hasUpdate(c.stack)
-                                ? <><span className="mr-auto"><UpdateBadge /></span><Button size="sm" variant="primary" icon={<ArrowDownToLine size={13} />} onClick={() => update.mutate({ stack: c.stack })}>{tr("Update")}</Button></>
-                                : <><Done />{openButton(c.stack, c.webPort, true)}</>} />
-                          ))}
-                          {apps.map(appCard)}
-                          {showCommunity && <CommunityCards data={community.data} filter={match} mineOnly={cat === MY_APPS} onInstall={setCommunityInstall} onUpdate={setCommunityUpdate} onRemove={(stack, name) => setRemoving({ stack, name })} />}
-                        </div>
-                      </section>
-                    )}
-                  </div>
-                )}
-              </>)}
+      <div className="@container/page">
+        <div className="flex items-start gap-5">
+          <div className="sticky top-0 hidden w-56 shrink-0 flex-col gap-3 @3xl/page:flex" data-store-sidebar>
+            {searchBox}
+            <SideNav label={tr("Categories")} items={cats} value={cat} onChange={pick} />
+            <div className="flex gap-1 border-t border-line pt-2">{tools}</div>
+          </div>
+          <div className="@container/list min-w-0 flex-1">
+            {/* Phones and narrow windows: the search, then the categories as a row of chips. */}
+            <div className="mb-3 flex items-center gap-2 @3xl/page:hidden"><div className="min-w-0 flex-1">{searchBox}</div>{tools}</div>
+            <div className="-mx-1 mb-4 flex gap-1.5 overflow-x-auto px-1 pb-1 @3xl/page:hidden" role="tablist" aria-label={tr("Categories")}>
+              {cats.map((c) => (
+                <button key={c.id} role="tab" aria-selected={cat === c.id} onClick={() => pick(c.id)} className={cx("shrink-0 rounded-full px-3 py-1 text-[12.5px] transition", cat === c.id ? "bg-accent-fill text-white" : "bg-field text-muted hover:text-fg")}>{c.label}</button>
+              ))}
             </div>
+            {detailsView || (<>
+              {cat === UPDATES && <UpdatesBar />}
+              {isLoading || builtin.loading ? <Spinner /> : nothing ? (
+                <Card><Empty icon={<Box />} title={cat === MY_APPS && !q ? tr("No app installed yet.") : cat === UPDATES ? tr("All apps are up to date.") : tr("No app matches your search.")} /></Card>
+              ) : (
+                <div className="space-y-8">
+                  {front && <RecommendedBanner builtin={builtin.map} />}
+                  {essentials.length > 0 && catalog(
+                    <section aria-label={tr("The essentials")} data-essentials>
+                      <Heading icon={<Star size={17} />} title={tr("The essentials")} text={tr("The apps most homes install first.")} />
+                      <div className={grid}>{essentials.map(appCard)}</div>
+                    </section>,
+                  )}
+                  {strata.length > 0 && (
+                    <section aria-label={tr("StrataOS apps")} data-strata-apps>
+                      <Heading icon={<AppWindow size={17} />} title={tr("StrataOS apps")} text={tr("Made for the NAS: install them in one click, disable or remove them at any time.")} />
+                      <div className={grid}>{strata.map((a) => {
+                        const st = stateOf(a);
+                        return (
+                          <AppCard key={a.id} data-strata-app={a.id} data-store-item={st} icon={<StrataIcon app={a} />} name={a.name} summary={a.description} onDetails={() => setDetails({ strata: a })}
+                            badges={<>{shelfLabel(a.category) && <Badge>{shelfLabel(a.category)}</Badge>}<KindBadge kind={a.kind} /><LicenseBadge license={a.license} /></>}
+                            footer={<StrataActions app={a} state={st} builtin={builtin.map.get(a.id)} />} />
+                        );
+                      })}</div>
+                    </section>
+                  )}
+                  {(custom.length > 0 || apps.length > 0 || communityCount > 0) && catalog(
+                    <section aria-label={tr("All apps")}>
+                      {front && <Heading icon={<Box size={17} />} title={tr("All apps")} />}
+                      <div className={grid}>
+                        {custom.map((c) => (
+                          <AppCard key={"custom-" + c.stack} icon={<AppIcon app={c} />} name={c.name} summary={c.description || tr("Custom app (stack {0})", c.stack)} onDetails={() => setDetails({ custom: c })}
+                            badges={<><Badge tone="accent">{tr("My apps")}</Badge><KindBadge kind="container" /><Health value={c.status} /><ExposureBadge exposure={data?.exposure?.[c.stack]} /></>}
+                            footer={hasUpdate(c.stack)
+                              ? <><span className="mr-auto"><UpdateBadge /></span><Button size="sm" variant="primary" icon={<ArrowDownToLine size={13} />} onClick={() => update.mutate({ stack: c.stack })}>{tr("Update")}</Button><CatalogMenu name={c.name} onUninstall={() => setRemoving({ stack: c.stack, name: c.name })} /></>
+                              : <><Done />{openButton(c.stack, c.webPort, true)}<CatalogMenu name={c.name} onUninstall={() => setRemoving({ stack: c.stack, name: c.name })} /></>} />
+                        ))}
+                        {apps.map(appCard)}
+                        {showCommunity && <CommunityCards data={community.data} filter={match} mineOnly={cat === MY_APPS} onInstall={setCommunityInstall} onUpdate={setCommunityUpdate} onRemove={(stack, name) => setRemoving({ stack, name })} />}
+                      </div>
+                    </section>,
+                    essentials.length === 0,
+                  )}
+                </div>
+              )}
+            </>)}
           </div>
         </div>
-      </AppsGuard>
+      </div>
       {install && <InstallModal app={install} linked={data?.linked?.[install.id] ?? {}} onClose={() => setInstall(null)} />}
       {adding && <CustomAppModal onClose={() => setAdding(false)} />}
       {removing && <AppUninstallModal stack={removing.stack} name={removing.name} onClose={() => setRemoving(null)} />}
@@ -473,5 +521,5 @@ export default function AppStore() {
 /** Icons of the shelves in the side menu. */
 const SHELF_ICONS: Record<string, ReactNode> = {
   media: <Film size={16} />, files: <FolderSync size={16} />, home: <Home size={16} />, tools: <Wrench size={16} />,
-  downloads: <Download size={16} />, expert: <Code2 size={16} />, other: <Box size={16} />,
+  downloads: <Download size={16} />, expert: <Code2 size={16} />, other: <Box size={16} />, family: <Users size={16} />, system: <Cpu size={16} />,
 };

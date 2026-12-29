@@ -11,6 +11,6 @@ const PhotosPage = lazy(() => import("../../pages/Photos"));
 const FamilyAlbumsPage = lazy(() => import("../../pages/FamilyAlbums"));
 
 export const photosApps: AppDef[] = [
-  { id: "photos", title: tr("Photos"), icon: PhotosIcon, colors: ["#f472b6", "#db2777"], admin: false, size: [1120, 760], component: PhotosPage as PageComponent, path: "/photos" },
-  { id: "albums", title: tr("Family albums"), icon: HeartIcon, colors: ["#fb923c", "#e11d48"], admin: false, size: [1120, 760], component: FamilyAlbumsPage as PageComponent, path: "/albums" },
+  { id: "photos", app: "photos", title: tr("Photos"), icon: PhotosIcon, colors: ["#f472b6", "#db2777"], admin: false, size: [1120, 760], component: PhotosPage as PageComponent, path: "/photos" },
+  { id: "albums", app: "albums", title: tr("Family albums"), icon: HeartIcon, colors: ["#fb923c", "#e11d48"], admin: false, size: [1120, 760], component: FamilyAlbumsPage as PageComponent, path: "/albums" },
 ];

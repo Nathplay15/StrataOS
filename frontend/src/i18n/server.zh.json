@@ -6401,5 +6401,14 @@
  "Ramener les données de Docker sur le disque système": "将 Docker 的数据迁回系统盘",
  "Le retour des données de Docker sur le disque système a échoué ; tout a été remis en place : {0}": "将 Docker 的数据迁回系统盘失败；一切已恢复原样：{0}",
  "Données de Docker ramenées sur le disque système": "Docker 的数据已迁回系统盘",
- "Le disque ne garde aucun journal d'autotest : il ne donne aucun résultat": "该磁盘不保存自检日志：不会给出结果"
+ "Le disque ne garde aucun journal d'autotest : il ne donne aucun résultat": "该磁盘不保存自检日志：不会给出结果",
+ "app non installée": "应用未安装",
+ "cette app est désactivée par l'administrateur": "此应用已被管理员关闭",
+ "App {0} installée": "应用 {0} 已安装",
+ "App {0} activée": "应用 {0} 已开启",
+ "App {0} désactivée": "应用 {0} 已关闭",
+ "cette app fait partie du système et ne peut pas être désinstallée": "此应用属于系统的一部分，无法卸载",
+ "App {0} désinstallée (données gardées)": "应用 {0} 已卸载（数据已保留）",
+ "App {0} désinstallée avec ses données": "应用 {0} 已连同数据卸载",
+ "Apps installées restaurées": "已恢复已安装的应用"
 }
