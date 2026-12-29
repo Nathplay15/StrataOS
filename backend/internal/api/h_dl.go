@@ -562,7 +562,7 @@ func (s *Server) dlLoop() {
 		}
 		var set store.DLSettings
 		s.store.Read(func(st *store.State) { set = st.Settings.Downloads })
-		if !set.Enabled {
+		if !set.Enabled || !s.appRuns("downloads") {
 			continue
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)

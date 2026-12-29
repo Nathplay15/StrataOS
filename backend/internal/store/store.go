@@ -1097,6 +1097,9 @@ type State struct {
 	SchoolApp SchoolApp `json:"schoolApp,omitzero"`
 	// FamilyTreeApp: settings of the Family tree app (store/familytreeapp.go).
 	FamilyTreeApp FamilyTreeApp `json:"familyTreeApp,omitzero"`
+	// AppStore: which of StrataOS's own apps are installed or turned off
+	// (store/appstore.go).
+	AppStore AppStore `json:"appStore,omitzero"`
 	// Speech: speech-to-text settings and background work (store/speech.go).
 	Speech Speech `json:"speech,omitzero"`
 	// MediaServers: Jellyfin and Plex as integrated by StrataOS, by id

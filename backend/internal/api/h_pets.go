@@ -1146,6 +1146,9 @@ type petReminder struct {
 // petsRemind sends the reminders due at now, once per due day, to every
 // account that has the pet.
 func (s *Server) petsRemind(now time.Time) []petReminder {
+	if !s.appInstalled("pets") {
+		return nil // uninstalled: its background work stops (h_appstore.go)
+	}
 	if s.petsOff() {
 		return nil
 	}

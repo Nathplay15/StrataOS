@@ -151,6 +151,9 @@ func (s *Server) currentConfig(withSecrets bool) (confbackup.Config, confbackup.
 		}
 		cfg, sec = confbackup.Build(src)
 	})
+	// StrataOS's apps installed and turned off (h_appstore.go).
+	apps := s.appStoreSet()
+	cfg.Apps = &apps
 	return cfg, sec
 }
 

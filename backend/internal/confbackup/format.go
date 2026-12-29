@@ -142,6 +142,10 @@ type Config struct {
 	// Settings). An import does not move any data: it sets the volume new
 	// apps go to, and Docker's folder when Docker is not installed yet.
 	DockerData *DockerData `json:"dockerData,omitempty"`
+	// Since 0.26: StrataOS's own apps that are not installed, and the
+	// installed ones turned off (App Center). An import installs and
+	// removes apps to match, never deleting their data.
+	Apps *store.AppStore `json:"apps,omitempty"`
 }
 
 // Tiering is cloud tiering (store.Tiering without its keys).

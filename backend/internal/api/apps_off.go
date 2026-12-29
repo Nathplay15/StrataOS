@@ -78,5 +78,10 @@ func appsOff(st *store.State) []string {
 	if st.FamilyTreeApp.Off {
 		out = append(out, "familytree")
 	}
+	if st.Photos.FamilyOff {
+		out = append(out, "albums")
+	}
+	// The apps turned off without a switch of their own (h_appstore.go).
+	out = append(out, st.AppStore.Disabled...)
 	return out
 }

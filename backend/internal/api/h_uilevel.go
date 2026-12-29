@@ -35,6 +35,10 @@ type uiInfo struct {
 	// AppsOff lists the built-in apps an administrator turned off (notes, lists…):
 	// they leave the menus, the desktop and the search.
 	AppsOff []string `json:"appsOff"`
+	// NotInstalled lists the StrataOS apps that are not installed
+	// (h_appstore.go): out of every menu, administrators' too. They are
+	// also in AppsOff, for older clients.
+	NotInstalled []string `json:"notInstalled"`
 }
 
 // featuresCache keeps the features in use for a short while: some come from
@@ -56,12 +60,18 @@ func (s *Server) uiInfo(admin bool) uiInfo {
 		}
 		out.Assistant = assistantReady(&st.Settings)
 		out.AppsOff = appsOff(st)
+		out.NotInstalled = appsNotInstalled(st)
 	})
 	if s.listsOff() {
 		out.AppsOff = append(out.AppsOff, "lists")
 	}
 	if s.petsOff() {
 		out.AppsOff = append(out.AppsOff, "pets")
+	}
+	for _, id := range out.NotInstalled {
+		if !slices.Contains(out.AppsOff, id) {
+			out.AppsOff = append(out.AppsOff, id)
+		}
 	}
 	out.InUse = []string{}
 	if admin && out.Level == store.UILevelSimple {

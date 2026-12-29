@@ -325,6 +325,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("X-Frame-Options", "SAMEORIGIN")
 	w.Header().Set("Referrer-Policy", "same-origin")
+	// StrataOS apps not installed or turned off (h_appstore.go).
+	if s.appGate(w, r) {
+		return
+	}
 	s.mux.ServeHTTP(w, r)
 }
 
@@ -518,6 +522,7 @@ func (s *Server) routes() {
 	s.desktopRoutes()
 	s.uxRoutes()
 	s.uiRoutes()
+	s.appStoreRoutes()
 	s.startRoutes()
 	s.bridgeRoutes()
 	s.firewallRoutes()

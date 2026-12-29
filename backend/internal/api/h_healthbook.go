@@ -591,6 +591,9 @@ const (
 // healthRemind sends the reminders that are due; it returns how many
 // entries were reminded.
 func (s *Server) healthbookRemind(now time.Time) int {
+	if !s.appInstalled("health") {
+		return 0 // uninstalled: its background work stops (h_appstore.go)
+	}
 	off := false
 	s.store.Read(func(st *store.State) { off = st.HealthApp.Off })
 	if off {

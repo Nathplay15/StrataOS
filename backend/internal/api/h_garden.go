@@ -707,6 +707,9 @@ func (s *Server) gardenLoop() {
 // gardenRemind sends, once a day, to each account the plants it looks after
 // that need care today.
 func (s *Server) gardenRemind(now time.Time) []garden.Reminder {
+	if !s.appInstalled("garden") {
+		return nil // uninstalled: its background work stops (h_appstore.go)
+	}
 	if now.Hour() < gardenRemindHour || !s.gardenUsed() {
 		return nil
 	}

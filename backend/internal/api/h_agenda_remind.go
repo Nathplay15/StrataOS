@@ -114,6 +114,9 @@ func (s *Server) agendaSentPath() string { return filepath.Join(s.agendaDir(), "
 // agendaRemindPass sends the reminders due in (last, now]; it returns the
 // reminders sent, as "account|key" (tests).
 func (s *Server) agendaRemindPass(now time.Time, sent *agendaSent, push func(user string, e mobileEvent)) []string {
+	if !s.appInstalled("agenda") {
+		return nil // uninstalled: its background work stops (h_appstore.go)
+	}
 	loc := agendaLoc()
 	since := sent.Last
 	if since.IsZero() || now.Sub(since) > agendaRemindLate {

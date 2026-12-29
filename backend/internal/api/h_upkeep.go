@@ -729,6 +729,9 @@ func (s *Server) upkeepPeople(a *upkeep.Asset) []store.User {
 
 // upkeepRemind sends the reminders due now; returns how many tasks.
 func (s *Server) upkeepRemind(now time.Time, send func(u store.User, key string, args []string)) int {
+	if !s.appInstalled("upkeep") {
+		return 0 // uninstalled: its background work stops (h_appstore.go)
+	}
 	off := false
 	s.store.Read(func(st *store.State) { off = st.UpkeepApp.Off })
 	if off {

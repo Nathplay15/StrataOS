@@ -107,6 +107,7 @@ func (s *Server) applyImport(ctx context.Context, j *jobs.Job, p *importPlan, se
 		"vpn":            im.vpn,
 		"ddns":           func() { im.put("ddns", "/api/ddns", f.DDNS) },
 		"energy":         func() { im.put("energy", "/api/energy", f.Energy) },
+		"apps":           func() { im.put("apps", "/api/store/apps", f.Apps) },
 		"guard":          im.guard,
 		"ups":            func() { im.put("ups", "/api/ups", f.UPS) },
 		"photos":         im.photos,
