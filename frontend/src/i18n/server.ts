@@ -6554,4 +6554,14 @@ export const serverTexts: [string, string][] = [
   ["Le retour des données de Docker sur le disque système a échoué ; tout a été remis en place : {0}", "Moving Docker's data back to the system disk failed; everything was put back: {0}"],
   ["Données de Docker ramenées sur le disque système", "Docker's data moved back to the system disk"],
   ["Le disque ne garde aucun journal d'autotest : il ne donne aucun résultat", "The disk keeps no self-test log: it gives no result"],
+  // Docker and Storage apps (0.26)
+  ["ce chemin est un fichier, pas un dossier", "this path is a file, not a folder"],
+  ["indiquez si le conteneur doit tourner (on : true ou false)", "say whether the container should run (on: true or false)"],
+  ["Repérer le disque {0}", "Locate disk {0}"],
+  ["ce disque ne peut pas être repéré", "this drive cannot be located"],
+  ["ce conteneur est en cours de suppression ou en panne : il ne peut être ni démarré ni arrêté", "this container is being removed or is broken: it cannot be started or stopped"],
+  ["état du conteneur inconnu", "unknown container state"],
+  ["choisissez un dossier dans un volume du NAS (sous /srv/strata)", "choose a folder inside a volume of the NAS (under /srv/strata)"],
+  ["le nom du dossier contient un caractère non pris en charge ici ($, guillemets, barre oblique inverse)", "the folder name contains a character that is not supported here ($, quotes, backslash)"],
+  ["ce dossier est un lien qui sort du stockage du NAS", "this folder is a link that leads out of the NAS storage"],
 ];

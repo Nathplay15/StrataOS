@@ -6406,5 +6406,14 @@
  "Ramener les données de Docker sur le disque système": "将 Docker 的数据迁回系统盘",
  "Le retour des données de Docker sur le disque système a échoué ; tout a été remis en place : {0}": "将 Docker 的数据迁回系统盘失败；一切已恢复原样：{0}",
  "Données de Docker ramenées sur le disque système": "Docker 的数据已迁回系统盘",
- "Le disque ne garde aucun journal d'autotest : il ne donne aucun résultat": "该磁盘不保存自检日志：不会给出结果"
+ "Le disque ne garde aucun journal d'autotest : il ne donne aucun résultat": "该磁盘不保存自检日志：不会给出结果",
+ "ce chemin est un fichier, pas un dossier": "此路径是文件，不是文件夹",
+ "indiquez si le conteneur doit tourner (on : true ou false)": "请说明容器是否应运行（on：true 或 false）",
+ "Repérer le disque {0}": "定位磁盘 {0}",
+ "ce disque ne peut pas être repéré": "无法定位此磁盘",
+ "ce conteneur est en cours de suppression ou en panne : il ne peut être ni démarré ni arrêté": "此容器正在被删除或已损坏：无法启动或停止",
+ "état du conteneur inconnu": "未知的容器状态",
+ "choisissez un dossier dans un volume du NAS (sous /srv/strata)": "请选择 NAS 卷内的文件夹（位于 /srv/strata 下）",
+ "le nom du dossier contient un caractère non pris en charge ici ($, guillemets, barre oblique inverse)": "文件夹名称包含此处不支持的字符（$、引号、反斜杠）",
+ "ce dossier est un lien qui sort du stockage du NAS": "此文件夹是指向 NAS 存储之外的链接"
 }

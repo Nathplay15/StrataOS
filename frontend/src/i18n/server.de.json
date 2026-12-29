@@ -6406,5 +6406,14 @@
  "Ramener les données de Docker sur le disque système": "Daten von Docker zurück auf den Systemdatenträger verschieben",
  "Le retour des données de Docker sur le disque système a échoué ; tout a été remis en place : {0}": "Das Zurückverschieben der Daten von Docker auf den Systemdatenträger ist fehlgeschlagen; alles wurde wiederhergestellt: {0}",
  "Données de Docker ramenées sur le disque système": "Daten von Docker zurück auf den Systemdatenträger verschoben",
- "Le disque ne garde aucun journal d'autotest : il ne donne aucun résultat": "Der Datenträger führt kein Selbsttest-Protokoll: er liefert kein Ergebnis"
+ "Le disque ne garde aucun journal d'autotest : il ne donne aucun résultat": "Der Datenträger führt kein Selbsttest-Protokoll: er liefert kein Ergebnis",
+ "ce chemin est un fichier, pas un dossier": "dieser Pfad ist eine Datei, kein Ordner",
+ "indiquez si le conteneur doit tourner (on : true ou false)": "geben Sie an, ob der Container laufen soll (on: true oder false)",
+ "Repérer le disque {0}": "Datenträger {0} orten",
+ "ce disque ne peut pas être repéré": "dieser Datenträger kann nicht geortet werden",
+ "ce conteneur est en cours de suppression ou en panne : il ne peut être ni démarré ni arrêté": "dieser Container wird gerade entfernt oder ist defekt: er kann weder gestartet noch gestoppt werden",
+ "état du conteneur inconnu": "unbekannter Containerzustand",
+ "choisissez un dossier dans un volume du NAS (sous /srv/strata)": "wählen Sie einen Ordner in einem Volume des NAS (unter /srv/strata)",
+ "le nom du dossier contient un caractère non pris en charge ici ($, guillemets, barre oblique inverse)": "der Ordnername enthält ein hier nicht unterstütztes Zeichen ($, Anführungszeichen, Backslash)",
+ "ce dossier est un lien qui sort du stockage du NAS": "dieser Ordner ist ein Link, der aus dem Speicher des NAS hinausführt"
 }

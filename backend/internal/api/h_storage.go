@@ -34,6 +34,7 @@ type volumeView struct {
 }
 
 func (s *Server) storageRoutes() {
+	s.apps0260StorageRoutes()
 	// ---- Disks ----
 	s.admin("GET /api/storage/disks", func(r *http.Request) (any, error) {
 		disks, err := storage.ListDisks()

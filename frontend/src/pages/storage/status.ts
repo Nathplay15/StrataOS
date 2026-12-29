@@ -54,3 +54,18 @@ export function storageStatus(volumes: Volume[], disks: Disk[], raids: RaidArray
   const level = issues.reduce<StorageLevel>((l, i) => (rank[i.level] > rank[l] ? i.level : l), "normal");
   return { level, issues };
 }
+
+/** The three plain words of the status block: normal, warning or danger
+ *  (protection lost and data at risk are both "danger"). */
+export type PlainLevel = "normal" | "warning" | "danger";
+export const plainLevel = (l: StorageLevel): PlainLevel => (l === "normal" ? "normal" : l === "warning" ? "warning" : "danger");
+
+/** A disk runs this hot from here (°C): worth a look. */
+export const HOT_AT = 55;
+
+/** The state of one internal disk, in the same three words. */
+export function diskLevel(d: Disk): PlainLevel {
+  if (d.healthy === false || d.health?.level === "now") return "danger";
+  if (d.health?.level === "soon" || (d.healthy === true && !!d.warnings?.length) || (!d.standby && d.temperature >= HOT_AT)) return "warning";
+  return "normal";
+}

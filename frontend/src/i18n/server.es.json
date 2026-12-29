@@ -6406,5 +6406,14 @@
  "Ramener les données de Docker sur le disque système": "Devolver los datos de Docker al disco del sistema",
  "Le retour des données de Docker sur le disque système a échoué ; tout a été remis en place : {0}": "La devolución de los datos de Docker al disco del sistema falló; todo se ha dejado como estaba: {0}",
  "Données de Docker ramenées sur le disque système": "Datos de Docker devueltos al disco del sistema",
- "Le disque ne garde aucun journal d'autotest : il ne donne aucun résultat": "El disco no guarda ningún registro de autodiagnóstico: no da ningún resultado"
+ "Le disque ne garde aucun journal d'autotest : il ne donne aucun résultat": "El disco no guarda ningún registro de autodiagnóstico: no da ningún resultado",
+ "ce chemin est un fichier, pas un dossier": "esta ruta es un archivo, no una carpeta",
+ "indiquez si le conteneur doit tourner (on : true ou false)": "indique si el contenedor debe ejecutarse (on: true o false)",
+ "Repérer le disque {0}": "Localizar el disco {0}",
+ "ce disque ne peut pas être repéré": "este disco no se puede localizar",
+ "ce conteneur est en cours de suppression ou en panne : il ne peut être ni démarré ni arrêté": "este contenedor se está eliminando o está dañado: no se puede iniciar ni detener",
+ "état du conteneur inconnu": "estado del contenedor desconocido",
+ "choisissez un dossier dans un volume du NAS (sous /srv/strata)": "elija una carpeta dentro de un volumen del NAS (bajo /srv/strata)",
+ "le nom du dossier contient un caractère non pris en charge ici ($, guillemets, barre oblique inverse)": "el nombre de la carpeta contiene un carácter no admitido aquí ($, comillas, barra invertida)",
+ "ce dossier est un lien qui sort du stockage du NAS": "esta carpeta es un enlace que sale del almacenamiento del NAS"
 }

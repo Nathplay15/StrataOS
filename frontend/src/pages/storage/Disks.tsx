@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Activity, ChevronRight, Eraser, FlaskConical, Gauge, HardDrive, Replace, Stethoscope, Thermometer, Usb } from "lucide-react";
+import { Activity, ChevronRight, Eraser, FlaskConical, Gauge, HardDrive, Lightbulb, Replace, Stethoscope, Thermometer, Usb } from "lucide-react";
 import { api, q } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
 import type { Disk, SmartInfo, SmartResult, Volume } from "../../lib/types";
@@ -18,7 +18,7 @@ import { simpleMode, useUILevel } from "../../lib/uilevel";
 import { DangerDialog } from "../../components/DangerDialog";
 import { AppLink } from "../../components/AppLink";
 import { ItemMenu } from "./ItemMenu";
-import { isExternal } from "./status";
+import { diskLevel, isExternal } from "./status";
 import { DiskAdvanced, kindText, ResultBadge, TestPlans, useSmartResults } from "./TestPlans";
 
 // Disks that belong to a redundancy group: the replacement wizard applies
@@ -172,6 +172,19 @@ function DiskList({ asked, onAsked }: { asked: ReplaceSel | null; onAsked: () =>
   const testNow = useAction(({ d, type }: { d: Disk; type: "short" | "long" }) => api.post("/api/storage/disks/smart-test", { device: d.path, type }), { success: tr("SMART test started"), onDone: () => qc.invalidateQueries({ queryKey: ["smart-results"] }) });
 
   const [wipe, setWipe] = useState<Disk | null>(null);
+  // Locate: the bay light blinks (ledctl), else the drive's activity light for a while.
+  const [locating, setLocating] = useState<Record<string, boolean>>({});
+  const locate = useAction(async ({ d, on }: { d: Disk; on: boolean }) => ({ ...(await api.post<{ method: "led" | "activity"; seconds?: number }>("/api/storage/disks/locate", { device: d.path, on })), d, on }), {
+    onDone: ({ d, on, ...r }) => {
+      if (!on) { setLocating((m) => ({ ...m, [d.path]: false })); return; }
+      if (r.method === "led") {
+        setLocating((m) => ({ ...m, [d.path]: true }));
+        toast(tr("The light of the bay of {0} is blinking.", d.model || d.name));
+      } else {
+        toast(tr("The activity light of {0} blinks for {1} seconds.", d.model || d.name, r.seconds ?? 30));
+      }
+    },
+  });
 
   return (
     <div>
@@ -188,7 +201,7 @@ function DiskList({ asked, onAsked }: { asked: ReplaceSel | null; onAsked: () =>
         </AppLink>
       )}
       {isLoading ? <Spinner /> : !data?.length ? <Empty icon={<HardDrive />} title={tr("No disks detected")} /> : (
-        <div className="@container"><div className="grid gap-4 @2xl:grid-cols-2 @4xl:grid-cols-3">
+        <div className="space-y-3" data-disk-rows>
           {data.map((d) => {
             const [ul, ut] = usageLabel[d.usage ?? ""] ?? [d.usage ?? "?", "neutral"];
             const kind = d.kind === "virtual" ? tr("Virtual") : kindLabel[d.kind ?? ""] ?? d.kind;
@@ -196,38 +209,49 @@ function DiskList({ asked, onAsked }: { asked: ReplaceSel | null; onAsked: () =>
             // The burn-in test (even read-only) only runs on a free disk.
             const noBurnIn = inUse || (d.usage !== "free" ? tr("Only a free disk can be tested: wipe it first") : "");
             const warnings = (d.warnings ?? []).map((w) => srv(w));
+            const level = diskLevel(d);
             return (
-              <Card key={d.path} pad={false}>
-                <div className="p-5">
-                  <div className="flex items-start gap-3">
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent"><HardDrive size={20} /></div>
-                    <div className="min-w-0 flex-1">
+              <Card key={d.path} pad={false} data-disk={d.name} data-disk-state={level}>
+                <div className="px-4 py-3.5">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent"><HardDrive size={19} /></div>
+                    <div className="min-w-0 flex-1 basis-40">
                       <div className="truncate font-semibold">{d.model || d.name}</div>
                       {/* Simple mode: where it is plugged in and its serial number wait under "Details". */}
                       {!simple && <div className="truncate text-muted text-[12px]">{[d.path, d.serial || tr("no serial number"), portLabel(d.port)].filter(Boolean).join(" · ")}</div>}
                     </div>
-                    <div className="text-right text-[15px] font-semibold">{bytes(d.size)}</div>
+                    <div className="flex flex-wrap items-center gap-1.5" data-disk-chips>
+                      {!d.dataOf && <Badge tone={level === "normal" ? "ok" : level === "warning" ? "warn" : "danger"} dot>{level === "normal" ? tr("Normal") : level === "warning" ? tr("Warning") : tr("Danger")}</Badge>}
+                      <Badge>{kind}</Badge>
+                      <Badge>{bytes(d.size)}</Badge>
+                      <Badge><Thermometer size={11} className="-ml-0.5 mr-0.5 inline" />{d.standby ? tr("Standby") : d.temperature ? tr("{0} °C", d.temperature) : "—"}</Badge>
+                      <Badge tone={ut}>{ul}{d.usedBy ? ` · ${d.usedBy}` : ""}</Badge>
+                      {d.dataOf && <Badge tone="accent">{tr("Data partition of {0}", d.dataOf)}</Badge>}
+                      {!simple && d.transport && d.transport.toLowerCase() !== (d.kind ?? "").toLowerCase() && <Badge>{d.transport.toUpperCase()}</Badge>}
+                      {locating[d.path] && <Badge tone="accent" dot>{tr("Locating")}</Badge>}
+                      {burnIns.data?.running.some((r) => r.device === d.path) ? <Badge tone="accent" dot>{tr("Burn-in test running")}</Badge> : (() => {
+                        const last = burnIns.data?.reports.find((r) => d.serial ? r.serial === d.serial : r.device === d.path);
+                        return last && <BurnInBadge report={last} onClick={() => setBurn(d)} />;
+                      })()}
+                    </div>
+                    <ItemMenu label={d.model || d.name} actions={[
+                      { label: tr("Details"), icon: <Activity size={15} />, hidden: !!d.dataOf, onClick: () => setSmart(d) },
+                      { label: tr("Quick test now"), icon: <Stethoscope size={15} />, hidden: !!d.dataOf, onClick: () => testNow.mutate({ d, type: "short" }) },
+                      { label: tr("Extended test now"), icon: <Gauge size={15} />, hidden: !!d.dataOf || simple, onClick: () => testNow.mutate({ d, type: "long" }) },
+                      { label: locating[d.path] ? tr("Stop locating") : tr("Locate"), icon: <Lightbulb size={15} />, hidden: !!d.dataOf, onClick: () => locate.mutate({ d, on: !locating[d.path] }) },
+                      { label: tr("Replace"), icon: <Replace size={15} />, hidden: !!d.dataOf || !replaceable(d, mirrored), onClick: () => setReplace({ disk: d.path }) },
+                      { label: tr("Burn-in test"), icon: <FlaskConical size={15} />, hidden: !!d.system || !!d.dataOf, disabled: !!noBurnIn, title: noBurnIn || undefined, onClick: () => setBurn(d) },
+                      { label: tr("Erase"), icon: <Eraser size={15} />, danger: true, separator: true, hidden: !!d.system || d.usage === "free" || d.usage === "ceph", disabled: !!inUse, title: inUse || undefined, onClick: () => setWipe(d) },
+                    ]} />
                   </div>
-                  <div className="mt-4 flex flex-wrap gap-1.5">
-                    <Badge>{kind}</Badge>
-                    {d.dataOf && <Badge tone="accent">{tr("Data partition of {0}", d.dataOf)}</Badge>}
-                    {d.transport && d.transport.toLowerCase() !== (d.kind ?? "").toLowerCase() && <Badge>{d.transport.toUpperCase()}</Badge>}
-                    <Badge tone={ut}>{ul}{d.usedBy ? ` · ${d.usedBy}` : ""}</Badge>
-                    {/* Simple mode: the health card below says it in words. */}
-                    {!(simple && d.health) && <>
+                  {!(simple && d.health) && !d.dataOf && (
+                    <div className="mt-2 flex flex-wrap gap-1.5">
                       {d.healthy === true && !warnings.length && <Badge tone="ok" dot>{tr("SMART OK")}</Badge>}
                       {d.healthy === true && warnings.length > 0 && <Badge tone="warn" dot title={warnings.join(", ")}>{tr("SMART: warning")}</Badge>}
                       {d.healthy === false && <Badge tone="danger" dot>{tr("SMART failing")}</Badge>}
-                    </>}
-                    {burnIns.data?.running.some((r) => r.device === d.path) ? <Badge tone="accent" dot>{tr("Burn-in test running")}</Badge> : (() => {
-                      const last = burnIns.data?.reports.find((r) => d.serial ? r.serial === d.serial : r.device === d.path);
-                      return last && <BurnInBadge report={last} onClick={() => setBurn(d)} />;
-                    })()}
-                  </div>
-                  <div className="mt-4 flex gap-5 text-[12.5px] text-muted">
-                    <span className="flex items-center gap-1.5"><Thermometer size={14} /> {d.standby ? tr("Standby") : d.temperature ? tr("{0} °C", d.temperature) : "—"}</span>
-                    <span className="flex items-center gap-1.5"><Activity size={14} /> {d.powerOnHours ? tr("{0} h", d.powerOnHours.toLocaleString(locale)) : "—"}</span>
-                  </div>
+                      {!simple && d.powerOnHours > 0 && <span className="inline-flex items-center gap-1 text-[12px] text-muted"><Activity size={13} /> {tr("{0} h", d.powerOnHours.toLocaleString(locale))}</span>}
+                    </div>
+                  )}
                   {!d.dataOf && <HealthCard disk={d} onReplace={replaceable(d, mirrored) ? () => setReplace({ disk: d.path }) : undefined} />}
                   {!simple && d.healthy === true && warnings.length > 0 && (
                     <div className="mt-3 text-[12.5px] text-warn">
@@ -252,7 +276,7 @@ function DiskList({ asked, onAsked }: { asked: ReplaceSel | null; onAsked: () =>
                       </div>
                     );
                   })()}
-                  {inUse && <div className="mt-3 text-[12px] text-muted">{tr("In use — wipe and burn-in test unavailable. {0}", inUse)}</div>}
+                  {inUse && !simple && <div className="mt-3 text-[12px] text-muted">{tr("In use — wipe and burn-in test unavailable. {0}", inUse)}</div>}
                   {(() => {
                     const parts = d.children && d.children.length > 0 && (
                       <div className="space-y-1">
@@ -273,26 +297,17 @@ function DiskList({ asked, onAsked }: { asked: ReplaceSel | null; onAsked: () =>
                           {d.model && <div><span className="text-muted">{tr("Model")}</span> {d.model}</div>}
                           <div><span className="text-muted">{tr("Serial number")}</span> <span className="mono">{d.serial || "—"}</span></div>
                           <div className="mono text-muted">{d.path}</div>
+                          {inUse && <div className="text-muted">{tr("In use — wipe and burn-in test unavailable. {0}", inUse)}</div>}
                           {parts}
                         </div>
                       </details>
                     );
                   })()}
                 </div>
-                <div className="flex items-center justify-end gap-2 border-t border-line bg-panel-2/50 px-4 py-2">
-                  {!d.dataOf && <Button size="sm" variant="ghost" icon={<Activity size={14} />} onClick={() => setSmart(d)}>{tr("Health details")}</Button>}
-                  <ItemMenu label={d.model || d.name} actions={[
-                    { label: tr("Quick test now"), icon: <Stethoscope size={15} />, hidden: !!d.dataOf, onClick: () => testNow.mutate({ d, type: "short" }) },
-                    { label: tr("Extended test now"), icon: <Gauge size={15} />, hidden: !!d.dataOf, onClick: () => testNow.mutate({ d, type: "long" }) },
-                    { label: tr("Replace"), icon: <Replace size={15} />, hidden: !!d.dataOf || !replaceable(d, mirrored), onClick: () => setReplace({ disk: d.path }) },
-                    { label: tr("Burn-in test"), icon: <FlaskConical size={15} />, hidden: !!d.system || !!d.dataOf, disabled: !!noBurnIn, title: noBurnIn || undefined, onClick: () => setBurn(d) },
-                    { label: tr("Erase"), icon: <Eraser size={15} />, danger: true, hidden: !!d.system || d.usage === "free" || d.usage === "ceph", disabled: !!inUse, title: inUse || undefined, onClick: () => setWipe(d) },
-                  ]} />
-                </div>
               </Card>
             );
           })}
-        </div></div>
+        </div>
       )}
       <SmartModal disk={smart} onClose={() => setSmart(null)} onReplace={(d) => { setSmart(null); setReplace({ disk: d.path }); }} />
       <ReplaceWizard sel={replace} replacement={replaceId} onClose={() => { setReplace(null); setReplaceId(null); }} />

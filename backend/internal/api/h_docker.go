@@ -54,6 +54,7 @@ func (s *Server) dockerGet(r *http.Request, path string, q url.Values) (any, err
 func (s *Server) dockerRoutes() {
 	s.dockerHealthRoutes()
 	s.dockerStackRoutes()
+	s.apps0260DockerRoutes()
 	s.admin("GET /api/docker/info", func(r *http.Request) (any, error) {
 		if s.dockerDormant() {
 			// Installed, stopped until an app, a stack or a container needs it.
@@ -341,6 +342,9 @@ func (s *Server) dockerRoutes() {
 			Compose string `json:"compose"`
 			Env     string `json:"env"`
 			Deploy  bool   `json:"deploy"`
+			// Folder: the data folder of a new project (0.26 create form),
+			// created if missing and given to the compose file as DATA_DIR.
+			Folder string `json:"folder"`
 		}
 		if err := decode(r, &req); err != nil {
 			return nil, err
@@ -350,6 +354,14 @@ func (s *Server) dockerRoutes() {
 			if _, err := os.Stat(docker.StacksDir + "/" + name); err == nil {
 				return nil, badRequest("a stack with this name already exists")
 			}
+			if err := docker.ValidStack(name); err != nil {
+				return nil, badErr(err)
+			}
+			dir, err := s.prepareProjectFolder(r, req.Folder)
+			if err != nil {
+				return nil, err
+			}
+			req.Env = envWithDataDir(req.Env, dir)
 		}
 		if err := docker.SaveStack(r.Context(), name, req.Compose, req.Env, ""); err != nil {
 			return nil, badErr(err)

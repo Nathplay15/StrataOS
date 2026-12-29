@@ -48,3 +48,21 @@ describe("storage status", () => {
     expect(storageStatus([], [disk({ healthy: false })], []).issues[0]).toMatchObject({ level: "critical", to: "/storage/disks" });
   });
 });
+
+describe("plain words", () => {
+  it("maps the four levels to three", async () => {
+    const { plainLevel } = await import("./status");
+    expect(["normal", "warning", "critical", "serious"].map((l) => plainLevel(l as never))).toEqual(["normal", "warning", "danger", "danger"]);
+  });
+  it("gives each disk a state", async () => {
+    const { diskLevel } = await import("./status");
+    expect(diskLevel(disk())).toBe("normal");
+    expect(diskLevel(disk({ healthy: null }))).toBe("normal");
+    expect(diskLevel(disk({ healthy: false }))).toBe("danger");
+    expect(diskLevel(disk({ health: { level: "now", reason: "" } }))).toBe("danger");
+    expect(diskLevel(disk({ health: { level: "soon", reason: "" } }))).toBe("warning");
+    expect(diskLevel(disk({ warnings: ["reallocated sectors"] }))).toBe("warning");
+    expect(diskLevel(disk({ temperature: 58 }))).toBe("warning");
+    expect(diskLevel(disk({ temperature: 58, standby: true }))).toBe("normal");
+  });
+});
