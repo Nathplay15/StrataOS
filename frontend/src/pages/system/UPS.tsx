@@ -6,6 +6,7 @@ import { useAction } from "../../lib/hooks";
 import { duration } from "../../lib/format";
 import { Badge, Button, Card, Empty, ErrorBox, Field, Input, Notice, Progress, Select, Spinner, Switch } from "../../components/ui";
 import { SubHead } from "./module";
+import { ApplyBar } from "./cp/Module";
 import { tr } from "../../lib/i18n";
 
 type Config = {
@@ -16,9 +17,9 @@ type Config = {
   shutdownAfter: number;
 };
 type Status = { status: string; charge: number | null; runtime: number | null; load: number | null; input: number | null; model: string };
-type UPSData = { installed: boolean; config: Config; status?: Status; error?: string };
+export type UPSData = { installed: boolean; config: Config; status?: Status; error?: string };
 
-function statusLabel(s: string): [string, "ok" | "warn" | "danger" | "neutral"] {
+export function statusLabel(s: string): [string, "ok" | "warn" | "danger" | "neutral"] {
   if (s.includes("LB")) return [tr("Low battery"), "danger"];
   if (s.startsWith("OB")) return [tr("On battery"), "warn"];
   if (s.startsWith("OL")) return [s.includes("CHRG") ? tr("Mains (on charge)") : tr("On mains power"), "ok"];
@@ -55,7 +56,7 @@ export default function UPSPage() {
 
   return (
     <div>
-      <SubHead title={tr("UPS")} subtitle={tr("Gracefully shut down the NAS on power failure (NUT)")} icon={<BatteryCharging size={20} />} actions={<Button variant="primary" loading={save.isPending} onClick={() => save.mutate()}>{tr("Apply")}</Button>} />
+      <SubHead title={tr("UPS")} subtitle={tr("Gracefully shut down the NAS on power failure (NUT)")} icon={<BatteryCharging size={20} />} />
       <ErrorBox error={error || save.error} />
       <div className="space-y-5">
         {data.config.mode !== "off" && (
@@ -147,6 +148,7 @@ export default function UPSPage() {
           </Card>
         )}
       </div>
+      <ApplyBar dirty={JSON.stringify(c) !== JSON.stringify(data.config)} busy={save.isPending} onApply={() => save.mutate()} onCancel={() => setC(data.config)} />
     </div>
   );
 }

@@ -3,6 +3,7 @@ import { Copy, Laptop } from "lucide-react";
 import { api } from "../lib/api";
 import { tr } from "../lib/i18n";
 import { copyText } from "../lib/clipboard";
+import type { ConnectInfo } from "../lib/serviceAddresses";
 import { openAccountDialog } from "../lib/intent";
 import { Button, Modal, Spinner, useUI } from "./ui";
 
@@ -13,7 +14,7 @@ import { Button, Modal, Spinner, useUI } from "./ui";
 // phones, and its local IP address when the name is not found. Open to
 // every account, from the shared folders, Files and the home page.
 
-export type ConnectInfo = { hostname: string; ips: string[] };
+export type { ConnectInfo };
 
 /** The addresses of a shared folder: Windows (UNC) and smb:// URLs. */
 export function shareAddresses(info: ConnectInfo, share: string) {

@@ -10,8 +10,10 @@ import (
 // "Open on my computer": the address of the NAS as computers of the local
 // network reach it — its name (Windows network discovery and mDNS: wsdd2,
 // avahi, nmbd) and, as a fallback, its first local IPv4 address — never the
-// address of the browser bar (localhost, a domain, a tunnel or a proxy).
-// Readable by every account: plain users open their shared folders too.
+// address of the browser bar (localhost, a domain, a tunnel or a proxy) —
+// and the ports of the web interface, for the "How to use it" blocks of the
+// Control Panel. Readable by every account: plain users open their shared
+// folders too.
 
 // lanCandidate is an address of a network interface.
 type lanCandidate struct {
@@ -88,6 +90,14 @@ func (s *Server) connectRoutes() {
 		host, _ := hostname()
 		// The short name: Windows and mDNS announce the first label.
 		host, _, _ = strings.Cut(host, ".")
-		return map[string]any{"hostname": host, "ips": lanIPv4(localCandidates())}, nil
+		return map[string]any{"hostname": host, "ips": lanIPv4(localCandidates()), "httpPort": s.httpPort, "httpsPort": s.httpsPort()}, nil
 	})
+}
+
+// httpsPort is the HTTPS port of the web interface (7443 unless set).
+func (s *Server) httpsPort() string {
+	if s.certs != nil && s.certs.HTTPSPort != "" {
+		return s.certs.HTTPSPort
+	}
+	return "7443"
 }

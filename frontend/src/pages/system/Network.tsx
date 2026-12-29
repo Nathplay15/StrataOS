@@ -6,6 +6,7 @@ import { useAction } from "../../lib/hooks";
 import { Badge, Button, Card, Checkbox, ErrorBox, Field, IconButton, Input, Modal, Notice, Select, Spinner, useUI } from "../../components/ui";
 import { simpleMode, useUILevel } from "../../lib/uilevel";
 import { ModulePage, SubHead } from "./module";
+import { WebAccessHelp } from "../../components/ProtocolHelp";
 import FirewallPage from "./firewall/FirewallPage";
 import { tr, locale } from "../../lib/i18n";
 import { VirtualNetworksTab } from "./firewall/VirtualNetworks";
@@ -155,7 +156,8 @@ export default function NetworkPage() {
 function GeneralTab() {
   const { data, isLoading, error } = useQuery({ queryKey: ["network"], queryFn: () => api.get<Net>("/api/system/network"), refetchInterval: 10000 });
   const [host, setHost] = useState<string | null>(null);
-  const saveHost = useAction((h: string) => api.put("/api/system/hostname", { hostname: h }), { success: tr("Hostname changed"), onDone: () => setHost(null) });
+  const qcNet = useQueryClient();
+  const saveHost = useAction((h: string) => api.put("/api/system/hostname", { hostname: h }), { success: tr("Hostname changed"), onDone: () => { setHost(null); qcNet.invalidateQueries({ queryKey: ["connect"] }); } });
   if (isLoading || !data) return <div><ErrorBox error={error} /><Spinner /></div>;
   return (
     <div className="space-y-5">
@@ -175,6 +177,7 @@ function GeneralTab() {
         <p className="mt-3 text-[12px] text-muted">{tr("To set a fixed address, a gateway or DNS servers, edit the interface in Interfaces.")}</p>
       </Card>
       <DiagnosticsCard />
+      <WebAccessHelp />
     </div>
   );
 }

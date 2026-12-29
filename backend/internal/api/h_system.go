@@ -165,7 +165,11 @@ func (s *Server) systemRoutes() {
 			installed = s.version
 		}
 		_, err := os.Stat("/etc/apt/sources.list.d/strataos.sources")
-		return map[string]any{"running": s.version, "installed": installed, "candidate": candidate, "repository": err == nil}, nil
+		var last *time.Time
+		if t := s.lastUpdateCheck(); !t.IsZero() {
+			last = &t
+		}
+		return map[string]any{"running": s.version, "installed": installed, "candidate": candidate, "repository": err == nil, "lastCheck": last}, nil
 	})
 
 	s.admin("GET /api/system/network", func(r *http.Request) (any, error) {

@@ -10,6 +10,7 @@ import { SubHead } from "./module";
 import { locale, tr, trn } from "../../lib/i18n";
 import { simpleMode, useUILevel } from "../../lib/uilevel";
 import EnergyReport from "./EnergyReport";
+import { ApplyBar } from "./cp/Module";
 
 type Schedule = { enabled: boolean; days: number[]; shutdown: string; wake: string };
 type Device = { name: string; mac: string };
@@ -31,9 +32,9 @@ type Data = {
 };
 type PowerData = { now: number; history: { t: number; watts: number }[] };
 
-const actionLabel = (a: Rule["action"]) => ({ shutdown: tr("Shut down"), restart: tr("Restart"), wake: tr("Power on"), sleep: tr("Sleep") }[a]);
+export const actionLabel = (a: Rule["action"]) => ({ shutdown: tr("Shut down"), restart: tr("Restart"), wake: tr("Power on"), sleep: tr("Sleep") }[a]);
 
-const delayLabel = (m: number) => (m === 0 ? tr("Never") : m < 60 ? tr("{0} minutes", m) : trn(m / 60, "{0} hour", "{0} hours"));
+export const delayLabel = (m: number) => (m === 0 ? tr("Never") : m < 60 ? tr("{0} minutes", m) : trn(m / 60, "{0} hour", "{0} hours"));
 
 const warningText = (w: string) => ({
   zfs: tr("ZFS writes to its disks regularly: they may seldom sleep, and all the disks of the pool wake up together."),
@@ -41,7 +42,7 @@ const warningText = (w: string) => ({
   shortWear: tr("A delay under 20 minutes makes disks start often, which wears them: prefer 30 minutes or more."),
 }[w] ?? w);
 
-const govLabel = (g: string) => ({
+export const govLabel = (g: string) => ({
   powersave: tr("Power saving"), schedutil: tr("Balanced (depending on load)"), ondemand: tr("On demand"),
   conservative: tr("Gradual"), performance: tr("Maximum performance"), userspace: tr("Manual"),
 }[g] ?? g);
@@ -51,13 +52,21 @@ export default function Energy() {
   const power = useQuery({ queryKey: ["energy-power"], queryFn: () => api.get<PowerData>("/api/energy/power"), refetchInterval: 60000 });
   const [c, setC] = useState<Config | null>(null);
   const [dev, setDev] = useState<Device>({ name: "", mac: "" });
-  useEffect(() => { if (data && !c) setC({ ...data.config, devices: data.config.devices ?? [], rules: (data.config.rules ?? []).map((r) => ({ ...r, days: r.days ?? [] })), guard: data.config.guard ?? {}, schedule: { ...data.config.schedule, days: data.config.schedule?.days ?? [] }, night: data.config.night ?? null }); }, [data, c]);
-  const save = useAction(() => api.put<{ warning?: string } | null>("/api/energy", c), { success: (r) => r?.warning ?? tr("Power settings applied") });
+  // base: the saved settings, as edited (Cancel puts them back).
+  const [base, setBase] = useState<Config | null>(null);
+  useEffect(() => {
+    if (data && !c) {
+      const b = { ...data.config, devices: data.config.devices ?? [], rules: (data.config.rules ?? []).map((r) => ({ ...r, days: r.days ?? [] })), guard: data.config.guard ?? {}, schedule: { ...data.config.schedule, days: data.config.schedule?.days ?? [] }, night: data.config.night ?? null };
+      setC(b);
+      setBase(b);
+    }
+  }, [data, c]);
+  const save = useAction(() => api.put<{ warning?: string } | null>("/api/energy", c), { success: (r) => r?.warning ?? tr("Power settings applied"), onDone: () => setBase(c) });
   const standby = useAction(() => api.post<{ warning?: string } | null>("/api/energy/standby"), { success: (r) => r?.warning ?? tr("Disks spun down") });
   const wake = useAction((mac: string) => api.post("/api/energy/wake", { mac }), { success: tr("Wake packet sent") });
   const ui = useUILevel();
 
-  const header = <SubHead title={tr("Power")} subtitle={tr("Disk standby, CPU, scheduled shutdown and wake over the network")} icon={<Leaf size={20} />} actions={c && <Button variant="primary" loading={save.isPending} onClick={() => save.mutate()}>{tr("Save")}</Button>} />;
+  const header = <SubHead title={tr("Power")} subtitle={tr("Disk standby, CPU, scheduled shutdown and wake over the network")} icon={<Leaf size={20} />} />;
   if (isLoading || !data || !c) return <div>{header}<ErrorBox error={error} /><Spinner /></div>;
 
   const asleep = data.disks.filter((d) => d.state === "standby").length;
@@ -241,6 +250,7 @@ export default function Energy() {
         </Card>
         <EnergyReport settings={{ price: c.price, currency: c.currency, typicalWatts: c.typicalWatts, reportOff: c.reportOff }} onChange={(r) => setC({ ...c, ...r })} />
       </div></div>
+      <ApplyBar dirty={JSON.stringify(c) !== JSON.stringify(base)} busy={save.isPending} onApply={() => save.mutate()} onCancel={() => base && setC(base)} />
     </div>
   );
 }

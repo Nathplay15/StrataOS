@@ -1,27 +1,62 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarClock, CheckCircle2, ChevronRight, Download, LifeBuoy, FlaskConical, History, Plus, RefreshCcw, Trash2, Undo2 } from "lucide-react";
 import { api } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
-import { Badge, Button, Card, Empty, ErrorBox, Field, Notice, PageHeader, Select, Spinner, Switch, useUI } from "../../components/ui";
+import { Badge, Button, Card, Empty, ErrorBox, Field, Notice, Select, Spinner, Switch, useUI } from "../../components/ui";
 import { cx, dateTime } from "../../lib/format";
 import { simpleMode, useUILevel } from "../../lib/uilevel";
 import { locale, tr, trn } from "../../lib/i18n";
 import { RPiKernelCard } from "./RPiKernel";
 import { DistUpgradeCard } from "./DistUpgrade";
 import { SystemSpaceCard } from "./SystemSpace";
+import { SubHead } from "./module";
+import { askNow, availableVersion, type StrataVersion } from "../../lib/updateCheck";
 
 const MarkdownPreview = lazy(() => import("../../components/files/MarkdownPreview"));
 
 type Up = { package: string; current: string; new: string; source: string };
 
-type StrataVersion = { running: string; installed: string; candidate: string; repository: boolean };
+type CheckAnswer = { started: boolean; running: boolean; job: string | null; lastCheck: string | null };
 
-function StrataCard() {
+/** Waits for a job of the NAS to end (the check runs apt in the background). */
+async function waitJob(id: string) {
+  for (let i = 0; i < 150; i++) {
+    const j = await api.get<{ status: string }>(`/api/jobs/${id}`).catch(() => null);
+    if (!j || j.status !== "running") return;
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+}
+
+/** The StrataOS version: checked for updates when the page opens (at most
+ *  every few minutes, lib/updateCheck.ts), with a toast saying whether an
+ *  update is available, the time of the last check, and the buttons. */
+function StrataCard({ onMore }: { onMore: () => void }) {
   const { toast, confirm } = useUI();
+  const qc = useQueryClient();
   const { data, refetch } = useQuery({ queryKey: ["strata-version"], queryFn: () => api.get<StrataVersion>("/api/system/updates/strata") });
   const [waiting, setWaiting] = useState(false);
+  const [checking, setChecking] = useState(false);
   const upgrade = useAction(() => api.post("/api/system/updates/strata"), { onDone: () => setWaiting(true) });
+  // force: the button (a new check even if one ran a moment ago).
+  const check = useCallback(async (force: boolean) => {
+    setChecking(true);
+    try {
+      const r = force
+        ? await api.post<{ id: string }>("/api/system/updates/refresh").then((j) => ({ job: j?.id ?? null }))
+        : await api.post<CheckAnswer>("/api/system/updates/check");
+      if (r?.job) await waitJob(r.job);
+      const v = await refetch();
+      qc.invalidateQueries({ queryKey: ["updates"] });
+      const next = availableVersion(v.data);
+      toast(next ? tr("StrataOS {0} is available", next) : tr("StrataOS is up to date"), next ? "info" : undefined);
+    } catch (e) {
+      toast(e instanceof Error ? e.message : String(e), "error");
+    } finally {
+      setChecking(false);
+    }
+  }, [refetch, qc, toast]);
+  useEffect(() => { if (askNow(Date.now())) void check(false); }, [check]);
   // The service restarts during the update: wait for a new version to answer.
   useEffect(() => {
     if (!waiting || !data) return;
@@ -41,18 +76,27 @@ function StrataCard() {
     return () => clearInterval(t);
   }, [waiting, data, toast]);
   if (!data) return null;
-  const available = data.candidate && data.candidate !== "(none)" && data.candidate !== data.installed;
+  const available = availableVersion(data);
   return (
-    <Card title="StrataOS" className="mb-5">
-      <div className="flex flex-wrap items-center gap-4">
+    <Card id="updates-strata" title="StrataOS" className="mb-5">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
         <div><div className="text-muted text-[12px]">{tr("Installed version")}</div><div className="mono text-[15px] font-semibold">{data.running}</div></div>
-        {available && <div><div className="text-muted text-[12px]">{tr("Available")}</div><div className="mono text-[15px] font-semibold text-ok">{data.candidate}</div></div>}
+        {available && <div><div className="text-muted text-[12px]">{tr("Available")}</div><div className="mono text-[15px] font-semibold text-ok">{available}</div></div>}
+        <div data-update-last-check>
+          <div className="text-muted text-[12px]">{tr("Last check")}</div>
+          <div className="text-[13px]">{checking ? tr("Checking for updates…") : data.lastCheck ? dateTime(data.lastCheck) : tr("Never")}</div>
+        </div>
         <div className="flex-1" />
-        {waiting ? <Spinner label={tr("Updating and restarting the service…")} /> : available ? (
-          <Button variant="primary" loading={upgrade.isPending} onClick={async () => { if (await confirm({ title: tr("Update to {0}?", data.candidate), text: tr("The StrataOS service restarts at the end: the interface reloads automatically. Shares and applications are not interrupted.") })) upgrade.mutate(); }}>{tr("Update StrataOS")}</Button>
-        ) : <Button onClick={() => refetch()}>{data.repository ? tr("Up to date — check") : tr("Check")}</Button>}
+        {waiting ? <Spinner label={tr("Updating and restarting the service…")} /> : (
+          <div className="flex flex-wrap items-center gap-2">
+            <Button onClick={onMore}>{tr("More settings")}</Button>
+            <Button icon={<RefreshCcw size={14} />} loading={checking} onClick={() => check(true)}>{tr("Check now")}</Button>
+            {available && <Button variant="primary" loading={upgrade.isPending} onClick={async () => { if (await confirm({ title: tr("Update to {0}?", available), text: tr("The StrataOS service restarts at the end: the interface reloads automatically. Shares and applications are not interrupted.") })) upgrade.mutate(); }}>{tr("Update StrataOS")}</Button>}
+          </div>
+        )}
       </div>
-      {available && data.repository && <ReleaseNotes version={data.candidate} />}
+      {!available && !checking && <div className="mt-3 flex items-center gap-2 text-[13px] text-ok"><CheckCircle2 size={15} />{tr("StrataOS is up to date")}</div>}
+      {available && data.repository && <ReleaseNotes version={available} />}
       {!data.repository && <div className="mt-3 text-muted text-[12.5px]">{tr("No StrataOS repository configured: updates are installed by uploading a new .deb package.")}</div>}
     </Card>
   );
@@ -70,15 +114,18 @@ export default function Updates() {
   const auto = useAutoUpdates();
   const [advanced, setAdvanced] = useState<boolean | null>(null);
   const open = advanced ?? ui.level === "advanced";
+  // "More settings": opens the Advanced part and shows it.
+  const moreRef = useRef<HTMLDivElement>(null);
+  const more = () => { setAdvanced(true); setTimeout(() => moreRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); };
   return (
     <div>
-      <PageHeader title={tr("Updates")} subtitle={tr("Debian and StrataOS packages")} icon={<RefreshCcw size={20} />} />
-      <SimpleAutoCard onAdvanced={() => setAdvanced(true)} />
-      <StrataCard />
+      <SubHead title={tr("Updates")} subtitle={tr("Debian and StrataOS packages")} icon={<RefreshCcw size={20} />} />
+      <StrataCard onMore={more} />
+      <SimpleAutoCard onAdvanced={more} />
       <RPiKernelCard />
       <div className="mt-5"><RestorePoints /></div>
       <SystemSpaceCard className="mt-5" />
-      <div className="mt-5 rounded-2xl border border-line">
+      <div ref={moreRef} id="updates-advanced" className="mt-5 rounded-2xl border border-line">
         <button type="button" className="flex w-full items-center gap-2 px-5 py-3.5 text-left text-[14px] font-medium" aria-expanded={open} onClick={() => setAdvanced(!open)}>
           <ChevronRight size={16} className={cx("shrink-0 text-muted transition-transform", open && "rotate-90")} />
           <span className="flex-1">{tr("Advanced")}</span>
