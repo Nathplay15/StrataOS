@@ -73,6 +73,9 @@ func RunInput(stdin string, name string, args ...string) (string, error) {
 
 // RunOpts is the general form of Run.
 func RunOpts(ctx context.Context, o Opts, name string, args ...string) (string, error) {
+	if err := guard(name, args); err != nil {
+		return "", err
+	}
 	timeout := o.Timeout
 	if timeout == 0 {
 		timeout = DefaultTimeout
@@ -195,6 +198,9 @@ func WriteFileAtomic(path string, data []byte, perm os.FileMode) error {
 // Stream runs a command whose standard output goes to w as it comes (large
 // outputs: file contents, archives); stderr is kept for the error.
 func Stream(ctx context.Context, o Opts, w io.Writer, name string, args ...string) error {
+	if err := guard(name, args); err != nil {
+		return err
+	}
 	if o.Timeout > 0 {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, o.Timeout)
