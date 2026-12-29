@@ -8,7 +8,7 @@ import { fileKind } from "../lib/filetypes";
 import { Button, ErrorBox, Input, Modal, Select, Spinner, Tabs, useUI } from "./ui";
 import { VersionsView } from "./VersionsModal";
 import { SnapshotsView } from "./files/Snapshots";
-import { tr } from "../lib/i18n";
+import { locale, tr } from "../lib/i18n";
 import type { Me } from "../lib/types";
 import { FolderRights } from "./files/FolderRights";
 
@@ -96,9 +96,14 @@ export function PropertiesModal({ path, writable, onClose }: { path: string; wri
             <Row label={tr("Size")}>
               {p.dir
                 ? <>{tr("{0} files, {1} folders", p.files ?? 0)}{p.totalSize ? <> · {bytes(p.totalSize)}</> : null}{p.truncated ? <> · {tr("Partial (too many items)")}</> : null}</>
-                : bytes(p.size)}
+                : <>{bytes(p.size)}{p.size >= 1024 && <span className="text-muted">{" "}{tr("({0} bytes)", p.size.toLocaleString(locale))}</span>}</>}
             </Row>
-            <Row label={tr("Location")}>{p.path.slice(0, p.path.length - p.name.length - 1) || "/"}</Row>
+            <Row label={tr("Location")}>
+              <span className="flex items-center gap-1">
+                <span className="mono min-w-0 break-all text-[12.5px]">{p.path.slice(0, p.path.length - p.name.length - 1) || "/"}</span>
+                <Button size="sm" variant="ghost" icon={<Copy size={14} />} title={tr("Copy the path")} aria-label={tr("Copy the path")} onClick={() => { navigator.clipboard?.writeText(p.path); toast(tr("Copied")); }} />
+              </span>
+            </Row>
             <Row label={tr("Modified")}>{dateTime(p.modTime)}</Row>
             <Row label={tr("Owner")}>{p.owner}</Row>
             <Row label={tr("Group")}>{p.group}</Row>

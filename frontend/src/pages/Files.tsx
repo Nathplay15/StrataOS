@@ -1,15 +1,15 @@
 import { createPortal } from "react-dom";
-import { Suspense, lazy, useContext, useEffect, useLayoutEffect, useRef, useState, type DragEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
+import { Suspense, lazy, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  ArchiveRestore, ArrowLeft, ArrowRight, ArrowUp, BarChart3, Camera, Check, ChevronRight, ClipboardPaste, Cloud, Copy, Download, Eye, EyeOff, File, FileArchive, FileAudio,
-  FileImage, FilePlus, FileSpreadsheet, FileText, FileVideo, Files as FilesIcon, Folder, FolderCog, FolderOpen, FolderPlus, FolderUp, HardDrive, History, Info, LayoutGrid, Link2, List,
+  ArchiveRestore, ArrowDownUp, ArrowLeft, ArrowRight, ArrowUp, BarChart3, Camera, Check, ChevronRight, ClipboardPaste, Cloud, Copy, Download, Eye, EyeOff, FileArchive,
+  FileInput, FilePlus, Files as FilesIcon, Folder, FolderCog, FolderInput, FolderOpen, FolderPlus, FolderUp, HardDrive, History, Inbox, Info, LayoutGrid, Link2, List,
   Lock, Monitor, MoreHorizontal, PackageOpen, PanelLeft, Pencil, Plus, RefreshCw, Scissors, Search, Settings, Share2, Star, Tag, Trash2, Upload, X,
 } from "lucide-react";
 import { api, q } from "../lib/api";
 import { useAction } from "../lib/hooks";
 import type { FileEntry, Me, Share, UserQuota } from "../lib/types";
-import { bytes, cx, dateTime, pct } from "../lib/format";
+import { bytes, cx, pct } from "../lib/format";
 import { ShareLinkModal } from "../components/ShareLinkModal";
 import { PropertiesModal } from "../components/PropertiesModal";
 import { RecycleBinModal } from "../components/RecycleBinModal";
@@ -21,37 +21,27 @@ import { Button, Checkbox, Empty, ErrorBox, Field, IconButton, Input, MenuItem, 
 import { Workspace, tabFor, type OpenTab } from "../components/files/Workspace";
 import { OpenWith } from "../components/files/common";
 import { MenuButton, MenuSep } from "../components/files/MenuButton";
-import { ROOT, back, canBack, canForward, forward, loadFavorites, loadPrefs, parentOf, placeOf, saveFavorites, savePrefs, startHistory, toggleFavorite, visit, type Favorite, type FilesPrefs } from "../components/files/places";
+import { ROOT, back, canBack, canForward, forward, loadFavorites, loadPrefs, parentOf, placeOf, saveFavorites, savePrefs, startHistory, toggleFavorite, visit, type Favorite, type FilesPrefs, type PasteChoice, type SortKey } from "../components/files/places";
 import { fileKind, officeType, type OfficeStatus } from "../lib/filetypes";
 import { InWindow } from "../desktop/context";
 import { useOpenPage } from "../components/AppLink";
-import { tr, trn } from "../lib/i18n";
-import { modeWords } from "../lib/shares";
+import { locale, tr, trn } from "../lib/i18n";
 import { useIntent } from "../lib/intent";
 import { simpleMode, useUILevel } from "../lib/uilevel";
 import { ConnectShare } from "../components/ConnectShare";
-import { LabelChips, LabelFilter, LabelsModal, LockBadge, LockModal, OpenBadge } from "../components/files/LockLabels";
-import type { FileLabel, FileLock } from "../lib/filelock";
+import { LabelFilter, LabelsModal, LockModal } from "../components/files/LockLabels";
+import { labelState, type FileLabel, type FileLock } from "../lib/filelock";
+import { FileList } from "./files/FileList";
+import { EmptyFolder } from "./files/EmptyFolder";
+import { KeyItem, LabelDots, MenuIconRow, SubMenu } from "./files/menu";
+import { ConflictDialog, FolderChooser, takenNames } from "./files/dialogs";
+import { shortcutFor, shortcutLabel, typingTarget } from "./files/shortcuts";
+import { clampPage, sortEntries } from "./files/paging";
 
 // Shared folders are managed from Files (Manage ▾, Create ▾): the list and
 // the creation dialog of the Control Panel's Shared folders page.
 const SharedFoldersDialog = lazy(() => import("../components/SharedFolders").then((m) => ({ default: m.SharedFoldersDialog })));
 const ShareModal = lazy(() => import("../components/ShareModal").then((m) => ({ default: m.ShareModal })));
-
-function icon(e: FileEntry, size = 18) {
-  if (e.dir && e.encrypted) return <Lock size={size} className="shrink-0 text-ok" />;
-  if (e.dir) return <Folder size={size} className="shrink-0 text-accent" fill="currentColor" fillOpacity={0.15} />;
-  switch (fileKind(e.name)) {
-    case "image": return <FileImage size={size} className="shrink-0 text-ok" />;
-    case "video": return <FileVideo size={size} className="shrink-0 text-warn" />;
-    case "audio": return <FileAudio size={size} className="shrink-0 text-warn" />;
-    case "sheet": return <FileSpreadsheet size={size} className="shrink-0 text-ok" />;
-    case "archive": return <FileArchive size={size} className="shrink-0 text-muted" />;
-    case "pdf": case "docx": case "document": return <FileText size={size} className="shrink-0 text-accent" />;
-    case "text": case "markdown": return <FileText size={size} className="shrink-0 text-muted" />;
-  }
-  return <File size={size} className="shrink-0 text-muted" />;
-}
 
 type Listing = { path: string; entries: FileEntry[]; writable: boolean; encrypted?: boolean; labels?: FileLabel[]; labelShare?: string; canLabel?: boolean; lock?: FileLock };
 type CloudMountView = { mount: { name: string }; mounted: boolean };
@@ -69,7 +59,11 @@ export default function Files() {
   const [sel, setSel] = useState<string[]>([]);
   const [mkdir, setMkdir] = useState<string | null>(null);
   const [rename, setRename] = useState<{ from: string; name: string } | null>(null);
-  const [share, setShare] = useState<{ path: string; name: string; dir: boolean } | null>(null);
+  const [share, setShare] = useState<{ path: string; name: string; dir: boolean; request?: boolean } | null>(null);
+  // "Copy to…" / "Move to…", and names already taken when pasting.
+  const [chooser, setChooser] = useState<{ paths: string[]; move: boolean } | null>(null);
+  const [conflict, setConflict] = useState<{ paths: string[]; move: boolean; to: string; names: string[]; bin: boolean } | null>(null);
+  const [page, setPage] = useState(0);
   const [props, setProps] = useState<FileEntry | null>(null);
   const [zip, setZip] = useState<{ name: string; paths: string[] } | null>(null);
   const [versions, setVersions] = useState<{ path: string; name: string } | null>(null);
@@ -104,6 +98,8 @@ export default function Files() {
   const [upload, setUpload] = useState<{ pct: number; name: string } | null>(null);
   const [drag, setDrag] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  // "Upload into "x"": the folder the next file choice goes to (else the current one).
+  const uploadTo = useRef<string | null>(null);
   const folderInput = useRef<HTMLInputElement>(null);
 
   const myQuotas = useQuery({ queryKey: ["my-quotas"], queryFn: () => api.get<UserQuota[]>("/api/me/quotas"), staleTime: 60000 });
@@ -216,13 +212,34 @@ export default function Files() {
   const mv = useAction((p: { from: string; to: string }) => api.post("/api/files/rename", p), { success: tr("Renamed"), onDone: () => setRename(null) });
   const compress = useAction((p: { paths: string[]; name: string }) => api.post("/api/files/compress", p), { onDone: () => setZip(null) });
   const extract = useAction((p: string) => api.post("/api/files/archive/extract", { path: p }));
-  const paste = useAction((p: { paths: string[]; to: string; move: boolean }) => api.post("/api/files/copy", p), { onDone: (_r) => setClip((c) => (c?.move ? null : c)) });
+  const paste = useAction((p: { paths: string[]; to: string; move: boolean; conflict?: Exclude<PasteChoice, "ask"> }) => api.post("/api/files/copy", p), { onDone: (_r) => setClip((c) => (c?.move ? null : c)) });
   const zipName = (paths: string[]) => `${(entries.find((e) => e.path === paths[0])?.name ?? "Archive").replace(/\.[^.]+$/, "")}.zip`;
-  const pasteInto = (to: string) => clip && paste.mutate({ paths: clip.paths, to, move: clip.move });
+  const binOf = (p: string) => (shares.data ?? []).filter((s) => s.recycleBin && p.startsWith(s.path + "/")).length > 0 || (shares.data ?? []).some((s) => s.recycleBin && p === s.path);
+  /** Copies or moves items into a folder. Names already taken there follow
+   *  the choice given, else the setting (ask: a dialog when there are some). */
+  const runPaste = async (paths: string[], move: boolean, to: string, choice: PasteChoice = prefs.conflict) => {
+    // Moving an item where it already is does nothing.
+    if (move) paths = paths.filter((p) => parentOf(p) !== to);
+    if (!paths.length) return;
+    let names: string[] = [];
+    if (choice !== "rename") {
+      try {
+        const there = to === path && listing.data && hidden ? listing.data.entries : (await api.get<Listing>(`/api/files${q({ path: to, hidden: 1 })}`)).entries;
+        // A copy pasted in its own folder: asked about (Keep both makes a
+        // copy), but never skipped or replaced by itself (the NAS skips it).
+        names = takenNames(choice === "ask" ? paths : paths.filter((p) => parentOf(p) !== to), there);
+      } catch { names = []; }
+    }
+    if (choice === "ask" && names.length) return setConflict({ paths, move, to, names, bin: binOf(to) });
+    if (choice === "replace" && names.length && !binOf(to) && !(await confirm({ title: tr("Replace for good?"), text: trn(names.length, "{0} item already there will be deleted for good: this folder has no recycle bin.", "{0} items already there will be deleted for good: this folder has no recycle bin."), confirm: tr("Replace"), danger: true }))) return;
+    paste.mutate({ paths, to, move, conflict: choice === "ask" ? "rename" : choice });
+  };
+  const pasteInto = (to: string, choice?: PasteChoice) => { if (clip) void runPaste(clip.paths, clip.move, to, choice); };
   const canPaste = !!clip && writable;
 
   /** Uploads files; each item may carry a relative path (folder uploads). */
-  const doUpload = (files: FileList | File[] | { file: File; rel: string }[]) => {
+  const doUpload = (files: FileList | File[] | { file: File; rel: string }[], into = uploadTo.current ?? path) => {
+    uploadTo.current = null;
     type Item = { file: File; rel: string };
     const list: Item[] = Array.from(files as ArrayLike<File | Item>).map((x): Item => {
       if ("file" in x) return x;
@@ -233,7 +250,7 @@ export default function Files() {
     const fd = new FormData();
     for (const { file, rel } of list) fd.append("file", file, rel);
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", `/api/files/upload${q({ path })}`);
+    xhr.open("POST", `/api/files/upload${q({ path: into })}`);
     xhr.setRequestHeader("X-Strata", "1");
     xhr.upload.onprogress = (e) => e.lengthComputable && setUpload({ pct: (e.loaded / e.total) * 100, name: list.length === 1 ? list[0].rel : tr("{0} files", list.length) });
     xhr.onload = () => {
@@ -253,7 +270,7 @@ export default function Files() {
     setDrag(false);
     if (!writable) return;
     const entries = Array.from(e.dataTransfer.items).map((i) => i.webkitGetAsEntry?.()).filter(Boolean) as FileSystemEntry[];
-    if (!entries.some((x) => x.isDirectory)) return doUpload(e.dataTransfer.files);
+    if (!entries.some((x) => x.isDirectory)) return doUpload(e.dataTransfer.files, path);
     const out: { file: File; rel: string }[] = [];
     const walk = async (entry: FileSystemEntry, prefix: string): Promise<void> => {
       if (entry.isFile) {
@@ -270,7 +287,7 @@ export default function Files() {
       }
     };
     for (const entry of entries) await walk(entry, "");
-    doUpload(out);
+    doUpload(out, path);
   };
 
   // The path shown: from the shared folder (shared-folders view), else from the volumes.
@@ -278,22 +295,49 @@ export default function Files() {
   const crumbBase = fromShare ? here.path.slice(0, here.path.length - here.name.length - 1) : ROOT;
   const crumbs = path === ROOT ? [] : fromShare ? [here.name, ...path.slice(here.path.length + 1).split("/").filter(Boolean)] : path.slice(ROOT.length + 1).split("/");
   const crumbPath = (i: number) => (fromShare ? [here.path, ...crumbs.slice(1, i + 1)].join("/") : `${crumbBase}/${crumbs.slice(0, i + 1).join("/")}`);
-  const entries = searching
+  const entries = sortEntries(searching
     ? results.data?.entries ?? []
     : activeFilter
       ? everywhere ? found.data?.entries ?? [] : (data?.entries ?? []).filter((e) => e.labels?.includes(activeFilter))
-      : data?.entries ?? [];
+      : data?.entries ?? [], { key: prefs.sort, desc: prefs.desc });
   // Search results sit in subfolders: their path from here.
   const shownName = (e: FileEntry) => ((searching || (activeFilter && everywhere)) && e.path.startsWith(path + "/") ? e.path.slice(path.length + 1) : e.name);
   const lockedByOther = (e: FileEntry) => !!e.lock && !e.lock.mine;
-  const allSel = entries.length > 0 && sel.length === entries.length;
   const download = (p: string) => { window.location.href = `/api/files/download${q({ path: p })}`; };
   const selected = entries.filter((e) => sel.includes(e.path));
   const one = selected.length === 1 ? selected[0] : undefined;
   const editable = writable && !data?.encrypted;
   const atRoot = path === ROOT;
   const canRemove = (list: FileEntry[]) => writable && !atRoot && list.length > 0 && !list.some(lockedByOther);
-  const toggleSel = (p: string, on: boolean) => setSel((s) => (on ? [...s, p] : s.filter((x) => x !== p)));
+  // A large folder shows one page at a time: back to the first page when
+  // the list changes (another folder, a search, a filter, a sort).
+  useEffect(() => { setPage(0); }, [path, needle, activeFilter, everywhere, prefs.sort, prefs.desc]);
+  const shownPage = clampPage(page, entries.length);
+  const copyItems = (paths: string[]) => { setClip({ paths, move: false }); toast(tr("Copied: choose a folder, then Paste")); };
+  const cutItems = (paths: string[]) => { setClip({ paths, move: true }); toast(tr("Cut: choose a folder, then Paste")); };
+  const pickUpload = (folder: boolean, into: string | null = null) => { uploadTo.current = into; (folder ? folderInput : fileInput).current?.click(); };
+  const setLabel = useAction((p: { paths: string[]; label: string; on: boolean }) => api.post("/api/files/labels/set", p));
+  // Keyboard shortcuts of the list (shortcuts.ts), shown in the menus.
+  const onKey = (ev: ReactKeyboardEvent) => {
+    if (ev.defaultPrevented || typingTarget(ev.target)) return;
+    const a = shortcutFor(ev);
+    if (!a) return;
+    const tag = (ev.target as HTMLElement).tagName;
+    if (a === "open" && (tag === "BUTTON" || tag === "A")) return; // the button itself opens
+    if ((a === "copy" || a === "cut") && window.getSelection()?.toString()) return; // copying text of the page
+    const inShares = atShares && !searching;
+    switch (a) {
+      case "copy": if (!selected.length || inShares) return; copyItems(sel); break;
+      case "cut": if (!canRemove(selected) || data?.encrypted) return; cutItems(sel); break;
+      case "paste": if (!canPaste) return; pasteInto(path); break;
+      case "selectAll": if (!entries.length) return; setSel(entries.map((e) => e.path)); break;
+      case "rename": if (!one || !editable || atRoot || lockedByOther(one)) return; setRename({ from: one.path, name: one.name }); break;
+      case "delete": if (!canRemove(selected)) return; void askDelete(sel); break;
+      case "open": if (!one) return; open(one); break;
+      case "properties": if (!one || inShares) return; setProps(one); break;
+    }
+    ev.preventDefault();
+  };
   const contextMenu = (ev: ReactMouseEvent, e: FileEntry | null) => {
     ev.preventDefault();
     ev.stopPropagation();
@@ -301,6 +345,8 @@ export default function Files() {
     setMenu({ x: ev.clientX, y: ev.clientY, e });
   };
 
+  const favSet = useMemo(() => new Set(favs.map((f) => f.path)), [favs]);
+  const sortChoices: [SortKey, string][] = [["name", tr("Name")], ["modified", tr("Modified")], ["size", tr("Size")], ["type", tr("Type")]];
   // The side menu: favourites, shared folders, then (administrators in advanced mode) volumes and cloud folders.
   const clouds = (cloud.data?.mounts ?? []).filter((m) => m.mounted).map((m) => ({ name: m.mount.name, path: `${ROOT}/${m.mount.name}` }));
   const label = (s: string) => <span className="min-w-0 truncate">{s}</span>;
@@ -327,39 +373,79 @@ export default function Files() {
     go(p);
   };
   const openRecycle = () => { setPlacesOpen(false); if (bin) setRecycle(true); else openPage("/files/recycle"); };
+  // Footer of the side menu: the recycle bin, and the settings of Files.
   const navFooter = (
-    <>
-      <button type="button" className="side-item flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] text-muted transition hover:bg-panel-2 hover:text-fg" onClick={openRecycle}><Trash2 size={16} />{tr("Recycle bin")}</button>
-      <button type="button" className="side-item flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] text-muted transition hover:bg-panel-2 hover:text-fg" onClick={() => { setPlacesOpen(false); setSettings(true); }}><Settings size={16} />{tr("Settings")}</button>
-    </>
+    <div data-files-side-footer className="flex items-center gap-1 border-t border-line pt-2">
+      <button type="button" className="side-item flex min-w-0 flex-1 items-center gap-2 rounded-lg px-3 py-2 text-left text-[13px] text-muted transition hover:bg-panel-2 hover:text-fg" onClick={openRecycle} title={bin ? tr("Recycle bin of {0}", bin.name) : tr("Recycle bin")}><Trash2 size={16} className="shrink-0" /><span className="truncate">{tr("Recycle bin")}</span></button>
+      <button type="button" className="side-item flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted transition hover:bg-panel-2 hover:text-fg" aria-label={tr("Settings")} title={tr("Files settings")} onClick={() => { setPlacesOpen(false); setSettings(true); }}><Settings size={16} /></button>
+    </div>
   );
   const sideNav = (cls: string) => <SideNav label={tr("Places")} items={navItems} value={navValue} onChange={pick} footer={navFooter} className={cls} />;
 
-  // What can be done with one item (right-click, and "More" in the toolbar).
+  // What can be done with one item, or the selection it belongs to
+  // (right-click, and "More" in the toolbar): quick icon buttons on top,
+  // then the other actions in groups, shortcuts on the right.
   const itemMenu = (e: FileEntry, close: () => void) => {
     const run = (f: () => void) => () => { close(); f(); };
     const fav = favs.some((f) => f.path === e.path);
     const inShares = atShares && !searching;
+    const many = sel.includes(e.path) && sel.length > 1 ? sel : [e.path];
+    const items = entries.filter((x) => many.includes(x.path));
+    const these = items.length ? items : [e];
+    const moveOK = !inShares && editable && canRemove(these);
+    const pasteTo = e.dir ? e.path : path;
+    const pasteOK = !!clip && (e.dir || writable);
+    const zip = zipName(many);
     return (
       <>
-        <MenuItem icon={e.dir ? <FolderOpen size={15} /> : <Eye size={15} />} onClick={run(() => open(e))}>{tr("Open")}</MenuItem>
+        <MenuIconRow actions={[
+          { id: "copy", label: tr("Copy"), icon: <Copy size={16} />, shortcut: shortcutLabel("copy"), disabled: inShares, onClick: run(() => copyItems(many)) },
+          { id: "paste", label: e.dir ? tr("Paste into this folder") : tr("Paste"), icon: <ClipboardPaste size={16} />, shortcut: e.dir ? undefined : shortcutLabel("paste"), disabled: !pasteOK, onClick: run(() => pasteInto(pasteTo)) },
+          { id: "cut", label: tr("Cut"), icon: <Scissors size={16} />, shortcut: shortcutLabel("cut"), disabled: !moveOK, onClick: run(() => cutItems(many)) },
+          { id: "rename", label: tr("Rename"), icon: <Pencil size={16} />, shortcut: shortcutLabel("rename"), disabled: inShares || !editable || lockedByOther(e) || many.length > 1, onClick: run(() => setRename({ from: e.path, name: e.name })) },
+          { id: "delete", label: tr("Delete"), icon: <Trash2 size={16} />, shortcut: shortcutLabel("delete"), danger: true, disabled: !canRemove(these), onClick: run(() => askDelete(many)) },
+        ]} />
+        <KeyItem icon={e.dir ? <FolderOpen size={15} /> : <Eye size={15} />} shortcut={shortcutLabel("open")} onClick={run(() => open(e))}>{tr("Open")}</KeyItem>
+        {e.dir && (editable || inShares) && (
+          <SubMenu icon={<Upload size={15} />} label={tr("Upload into \"{0}\"", e.name)}>
+            <MenuItem icon={<Upload size={15} />} onClick={run(() => pickUpload(false, e.path))}>{tr("Upload files")}</MenuItem>
+            <MenuItem icon={<FolderUp size={15} />} onClick={run(() => pickUpload(true, e.path))}>{tr("Upload a folder")}</MenuItem>
+          </SubMenu>
+        )}
         {!inShares && <MenuItem icon={<Download size={15} />} onClick={run(() => download(e.path))}>{tr("Download")}</MenuItem>}
-        {!inShares && <MenuSep />}
-        {!inShares && <MenuItem icon={<Copy size={15} />} onClick={run(() => { setClip({ paths: [e.path], move: false }); toast(tr("Copied: choose a folder, then Paste")); })}>{tr("Copy")}</MenuItem>}
-        {!inShares && editable && !lockedByOther(e) && <MenuItem icon={<Scissors size={15} />} onClick={run(() => { setClip({ paths: [e.path], move: true }); toast(tr("Cut: choose a folder, then Paste")); })}>{tr("Cut")}</MenuItem>}
-        {!inShares && e.dir && clip && <MenuItem icon={<ClipboardPaste size={15} />} onClick={run(() => pasteInto(e.path))}>{tr("Paste into this folder")}</MenuItem>}
-        {!inShares && editable && !lockedByOther(e) && <MenuItem icon={<Pencil size={15} />} onClick={run(() => setRename({ from: e.path, name: e.name }))}>{tr("Rename")}</MenuItem>}
-        {!inShares && <MenuItem icon={<Link2 size={15} />} onClick={run(() => setShare({ path: e.path, name: e.name, dir: e.dir }))}>{tr("Share a link")}</MenuItem>}
-        {e.dir && <MenuItem icon={<Star size={15} />} onClick={run(() => toggleFav({ path: e.path, name: e.name }))}>{fav ? tr("Remove from favorites") : tr("Add to favorites")}</MenuItem>}
+        {(!inShares || pasteOK) && <MenuSep />}
+        {!inShares && <MenuItem icon={<FileInput size={15} />} onClick={run(() => setChooser({ paths: many, move: false }))}>{tr("Copy to…")}</MenuItem>}
+        {moveOK && !data?.encrypted && <MenuItem icon={<FolderInput size={15} />} onClick={run(() => setChooser({ paths: many, move: true }))}>{tr("Move to…")}</MenuItem>}
+        {pasteOK && !simple && <>
+          <MenuItem icon={<ClipboardPaste size={15} />} onClick={run(() => pasteInto(pasteTo, "skip"))}>{tr("Paste – skip existing")}</MenuItem>
+          <MenuItem icon={<ClipboardPaste size={15} />} onClick={run(() => pasteInto(pasteTo, "replace"))}>{tr("Paste – replace existing")}</MenuItem>
+        </>}
+        {!inShares && editable && <>
+          <MenuSep />
+          <MenuItem icon={<FileArchive size={15} />} onClick={run(() => setZip({ name: zip, paths: many }))}>{tr("Add to an archive…")}</MenuItem>
+          <MenuItem icon={<FileArchive size={15} />} onClick={run(() => compress.mutate({ paths: many, name: zip }))}>{tr("Compress to \"{0}\"", zip)}</MenuItem>
+        </>}
+        {!e.dir && fileKind(e.name) === "archive" && editable && <MenuItem icon={<PackageOpen size={15} />} onClick={run(() => extract.mutate(e.path))}>{tr("Extract here")}</MenuItem>}
+        {labelShare && !data?.encrypted && <>
+          <MenuSep />
+          {listing.data?.canLabel && <LabelDots labels={labelList} state={(id) => labelState(id, these)} disabled={setLabel.isPending} onToggle={(id, on) => setLabel.mutate({ paths: many, label: id, on })} />}
+          <MenuItem icon={<Tag size={15} />} onClick={run(() => setLabelsFor(many))}>{tr("Labels…")}</MenuItem>
+        </>}
+        {e.dir && (fav
+          ? <MenuItem icon={<Star size={15} />} onClick={run(() => toggleFav({ path: e.path, name: e.name }))}>{tr("Remove from favorites")}</MenuItem>
+          : <SubMenu icon={<Star size={15} />} label={tr("Create shortcut")}>
+              <MenuItem icon={<Star size={15} />} onClick={run(() => toggleFav({ path: e.path, name: e.name }))}>{tr("In the favorites")}</MenuItem>
+            </SubMenu>)}
+        {!inShares && <>
+          <MenuSep />
+          <MenuItem icon={<Link2 size={15} />} onClick={run(() => setShare({ path: e.path, name: e.name, dir: e.dir }))}>{tr("Share a link")}</MenuItem>
+          {e.dir && !data?.encrypted && <MenuItem icon={<Inbox size={15} />} onClick={run(() => setShare({ path: e.path, name: e.name, dir: true, request: true }))}>{tr("Request files")}</MenuItem>}
+        </>}
         <MenuSep />
+        {!inShares && !data?.encrypted && (e.lock || writable) && <MenuItem icon={<Lock size={15} />} onClick={run(() => setLockFor({ path: e.path, name: e.name }))}>{e.lock ? (e.lock.mine ? tr("Unlock…") : tr("Who has locked it?")) : tr("Lock…")}</MenuItem>}
         <MenuItem icon={<History size={15} />} onClick={run(() => { const v = { path: e.path, name: e.name }; if (e.dir) setSnapshots(v); else setVersions(v); })}>{tr("Previous versions")}</MenuItem>
         {admin && !inShares && <MenuItem icon={<ArchiveRestore size={15} />} onClick={run(() => setRestoreAt(e.path))}>{tr("Previous versions / Restore…")}</MenuItem>}
-        {!e.dir && fileKind(e.name) === "archive" && editable && <MenuItem icon={<PackageOpen size={15} />} onClick={run(() => extract.mutate(e.path))}>{tr("Extract here")}</MenuItem>}
-        {!inShares && editable && <MenuItem icon={<FileArchive size={15} />} onClick={run(() => setZip({ name: zipName([e.path]), paths: [e.path] }))}>{tr("Compress to ZIP")}</MenuItem>}
-        {!inShares && !data?.encrypted && (e.lock || writable) && <MenuItem icon={<Lock size={15} />} onClick={run(() => setLockFor({ path: e.path, name: e.name }))}>{e.lock ? (e.lock.mine ? tr("Unlock…") : tr("Who has locked it?")) : tr("Lock…")}</MenuItem>}
-        {labelShare && !data?.encrypted && <MenuItem icon={<Tag size={15} />} onClick={run(() => setLabelsFor(sel.includes(e.path) && sel.length > 1 ? sel : [e.path]))}>{tr("Labels…")}</MenuItem>}
-        {!inShares && <MenuItem icon={<Info size={15} />} onClick={run(() => setProps(e))}>{tr("Properties")}</MenuItem>}
-        {canRemove([e]) && <><MenuSep /><MenuItem danger icon={<Trash2 size={15} />} onClick={run(() => askDelete(sel.includes(e.path) && sel.length > 1 ? sel : [e.path]))}>{tr("Delete")}</MenuItem></>}
+        {!inShares && <KeyItem icon={<Info size={15} />} shortcut={shortcutLabel("properties")} onClick={run(() => setProps(e))}>{tr("Properties")}</KeyItem>}
       </>
     );
   };
@@ -367,8 +453,13 @@ export default function Files() {
   const blankMenu = (close: () => void) => (
     <>
       <MenuItem icon={<FolderPlus size={15} />} disabled={!writable} onClick={() => { close(); setMkdir(""); }}>{tr("New folder")}</MenuItem>
-      <MenuItem icon={<Upload size={15} />} disabled={!writable} onClick={() => { close(); fileInput.current?.click(); }}>{tr("Upload files")}</MenuItem>
-      <MenuItem icon={<ClipboardPaste size={15} />} disabled={!canPaste} onClick={() => { close(); pasteInto(path); }}>{tr("Paste")}</MenuItem>
+      <MenuItem icon={<Upload size={15} />} disabled={!writable} onClick={() => { close(); pickUpload(false); }}>{tr("Upload files")}</MenuItem>
+      <KeyItem icon={<ClipboardPaste size={15} />} shortcut={shortcutLabel("paste")} disabled={!canPaste} onClick={() => { close(); pasteInto(path); }}>{tr("Paste")}</KeyItem>
+      {canPaste && !simple && <>
+        <MenuItem icon={<ClipboardPaste size={15} />} onClick={() => { close(); pasteInto(path, "skip"); }}>{tr("Paste – skip existing")}</MenuItem>
+        <MenuItem icon={<ClipboardPaste size={15} />} onClick={() => { close(); pasteInto(path, "replace"); }}>{tr("Paste – replace existing")}</MenuItem>
+      </>}
+      <KeyItem icon={<Check size={15} />} shortcut={shortcutLabel("selectAll")} disabled={!entries.length} onClick={() => { close(); setSel(entries.map((x) => x.path)); }}>{tr("Select all")}</KeyItem>
       {!atRoot && <MenuItem icon={<History size={15} />} onClick={() => { close(); setSnapshots({ path, name: crumbs[crumbs.length - 1] ?? "" }); }}>{tr("Previous versions")}</MenuItem>}
       <MenuSep />
       <MenuItem icon={<RefreshCw size={15} />} onClick={() => { close(); qc.invalidateQueries({ queryKey: ["files"] }); }}>{tr("Refresh")}</MenuItem>
@@ -388,7 +479,7 @@ export default function Files() {
       </div>
     )}
     {!inWindow && !editing && <PageHeader title={tr("Files")} subtitle={viewShares ? tr("Your shared folders and their files") : tr("Browse and manage the files on your volumes")} icon={<FolderOpen size={20} />} />}
-    <div data-files-app className={cx("flex", editing && "hidden", inWindow ? "-m-5 h-[calc(100%+2.5rem)]" : "gap-4")}>
+    <div data-files-app tabIndex={-1} onKeyDown={onKey} className={cx("flex outline-none", editing && "hidden", inWindow ? "-m-5 h-[calc(100%+2.5rem)]" : "gap-4")}>
       {sideNav(cx("hidden shrink-0 md:flex", inWindow ? "w-52 overflow-y-auto border-r border-line bg-panel p-2" : "card sticky top-4 max-h-[calc(100vh-8rem)] w-52 self-start overflow-y-auto p-2"))}
       <div className={cx("flex min-w-0 flex-1 flex-col", inWindow && "overflow-y-auto px-4 py-3")} onDragOver={(e) => { e.preventDefault(); if (writable) setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={onDrop}>
 
@@ -410,6 +501,16 @@ export default function Files() {
                 <button onClick={() => go(crumbPath(i))} className="rounded-md px-2 py-1 hover:bg-field-hover">{c}</button>
               </span>
             ))}
+            {!atRoot && crumbs.length > 0 && (() => {
+              const on = favs.some((f) => f.path === path);
+              const label = on ? tr("Remove from favorites") : tr("Add to favorites");
+              return (
+                <button type="button" data-fav-star aria-pressed={on} aria-label={label} title={label} onClick={() => toggleFav({ path, name: crumbs[crumbs.length - 1] })}
+                  className={cx("sticky right-0 ml-auto flex shrink-0 items-center rounded-md bg-[var(--input-bg)] px-2 py-1 hover:bg-field-hover", on ? "text-warn" : "text-muted")}>
+                  <Star size={15} fill={on ? "currentColor" : "none"} />
+                </button>
+              );
+            })()}
           </nav>
           <div className="relative w-full sm:w-56">
             <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
@@ -430,8 +531,8 @@ export default function Files() {
             </MenuButton>
             <MenuButton label={tr("Upload")} variant="primary" icon={<Upload size={15} />} disabled={!writable}>
               {(close) => <>
-                <MenuItem icon={<Upload size={15} />} onClick={() => { close(); fileInput.current?.click(); }}>{tr("Upload files")}</MenuItem>
-                <MenuItem icon={<FolderUp size={15} />} onClick={() => { close(); folderInput.current?.click(); }}>{tr("Upload a folder")}</MenuItem>
+                <MenuItem icon={<Upload size={15} />} onClick={() => { close(); pickUpload(false); }}>{tr("Upload files")}</MenuItem>
+                <MenuItem icon={<FolderUp size={15} />} onClick={() => { close(); pickUpload(true); }}>{tr("Upload a folder")}</MenuItem>
               </>}
             </MenuButton>
             <input ref={fileInput} type="file" multiple hidden onChange={(e) => { if (e.target.files) doUpload(e.target.files); e.target.value = ""; }} />
@@ -439,14 +540,16 @@ export default function Files() {
           </div>
           <div className="mx-1 hidden h-5 w-px bg-line sm:block" />
           <div className={row}>
-            <ToolButton label={tr("Copy")} icon={<Copy size={15} />} disabled={!selected.length || atShares} onClick={() => { setClip({ paths: sel, move: false }); toast(tr("Copied: choose a folder, then Paste")); }} />
-            <ToolButton label={tr("Cut")} icon={<Scissors size={15} />} disabled={!canRemove(selected) || !!data?.encrypted} onClick={() => { setClip({ paths: sel, move: true }); toast(tr("Cut: choose a folder, then Paste")); }} />
-            <ToolButton label={tr("Paste")} icon={<ClipboardPaste size={15} />} disabled={!canPaste} loading={paste.isPending} onClick={() => pasteInto(path)} />
-            <ToolButton label={tr("Rename")} icon={<Pencil size={15} />} disabled={!one || !editable || atRoot || lockedByOther(one)} onClick={() => one && setRename({ from: one.path, name: one.name })} />
-            <ToolButton label={tr("Delete")} icon={<Trash2 size={15} />} disabled={!canRemove(selected)} onClick={() => askDelete(sel)} />
+            <ToolButton label={tr("Copy")} shortcut={shortcutLabel("copy")} icon={<Copy size={15} />} disabled={!selected.length || atShares} onClick={() => copyItems(sel)} />
+            <ToolButton label={tr("Cut")} shortcut={shortcutLabel("cut")} icon={<Scissors size={15} />} disabled={!canRemove(selected) || !!data?.encrypted} onClick={() => cutItems(sel)} />
+            <ToolButton label={tr("Paste")} shortcut={shortcutLabel("paste")} icon={<ClipboardPaste size={15} />} disabled={!canPaste} loading={paste.isPending} onClick={() => pasteInto(path)} />
+            <ToolButton label={tr("Rename")} shortcut={shortcutLabel("rename")} icon={<Pencil size={15} />} disabled={!one || !editable || atRoot || lockedByOther(one)} onClick={() => one && setRename({ from: one.path, name: one.name })} />
+            <ToolButton label={tr("Delete")} shortcut={shortcutLabel("delete")} icon={<Trash2 size={15} />} disabled={!canRemove(selected)} onClick={() => askDelete(sel)} />
             <MenuButton label={tr("More")} icon={<MoreHorizontal size={15} />} compact disabled={!selected.length}>
               {(close) => one ? itemMenu(one, close) : <>
                 {labelShare && !data?.encrypted && <MenuItem icon={<Tag size={15} />} onClick={() => { close(); setLabelsFor(sel); }}>{tr("Labels…")}</MenuItem>}
+                {!atShares && <MenuItem icon={<FileInput size={15} />} onClick={() => { close(); setChooser({ paths: sel, move: false }); }}>{tr("Copy to…")}</MenuItem>}
+                {canRemove(selected) && !data?.encrypted && <MenuItem icon={<FolderInput size={15} />} onClick={() => { close(); setChooser({ paths: sel, move: true }); }}>{tr("Move to…")}</MenuItem>}
                 {editable && <MenuItem icon={<FileArchive size={15} />} onClick={() => { close(); setZip({ name: zipName(sel), paths: sel }); }}>{tr("Compress to ZIP")}</MenuItem>}
                 <MenuItem icon={<X size={15} />} onClick={() => { close(); setSel([]); }}>{tr("Clear")}</MenuItem>
               </>}
@@ -476,6 +579,13 @@ export default function Files() {
                 <MenuItem icon={<LayoutGrid size={15} />} aria-checked={prefs.view === "grid"} role="menuitemradio" onClick={() => { close(); setPrefs({ view: "grid" }); }}>
                   <span className="flex items-center justify-between gap-3">{tr("Icons")}{prefs.view === "grid" && <Check size={14} className="text-accent" />}</span>
                 </MenuItem>
+                <MenuSep />
+                <div className="px-3 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted">{tr("Sort by")}</div>
+                {sortChoices.map(([k, label]) => (
+                  <MenuItem key={k} icon={<ArrowDownUp size={15} />} role="menuitemradio" aria-checked={prefs.sort === k} onClick={() => { close(); setPrefs(prefs.sort === k ? { desc: !prefs.desc } : { sort: k, desc: k === "modified" || k === "size" }); }}>
+                    <span className="flex items-center justify-between gap-3">{label}{prefs.sort === k && <span className="text-[11.5px] text-accent">{prefs.desc ? "↓" : "↑"}</span>}</span>
+                  </MenuItem>
+                ))}
                 <MenuSep />
                 <MenuItem icon={hidden ? <EyeOff size={15} /> : <Eye size={15} />} onClick={() => { close(); setPrefs({ hidden: !hidden }); }}>{hidden ? tr("Hide hidden") : tr("Hidden files")}</MenuItem>
               </>}
@@ -531,77 +641,31 @@ export default function Files() {
           {isLoading ? <Spinner /> : entries.length === 0 ? (
             searching ? <Empty icon={<Search />} title={tr("Nothing found")} /> :
             activeFilter ? <Empty icon={<Tag />} title={tr("Nothing with this label here")} text={everywhere ? undefined : tr("Tick « Also in the subfolders » to look further.")} /> :
-            <Empty icon={<Folder />} title={atShares ? tr("No shared folder for you yet") : atRoot ? tr("No volumes") : tr("Empty folder")}
-              text={writable ? tr("Drag and drop files here to upload them.") : atShares && admin ? tr("Create a shared folder to keep and share your files.") : undefined}
-              action={atShares && admin ? <Button icon={<Share2 size={15} />} onClick={() => setShareDlg("list")}>{tr("Shared folders")}</Button> : undefined} />
-          ) : prefs.view === "grid" ? (
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-2 p-3">
-              {entries.map((e) => {
-                const on = sel.includes(e.path);
-                const thumb = !e.dir && !data?.encrypted && fileKind(e.name) === "image" && e.size > 0;
-                return (
-                  <div key={e.path} data-file={e.name} onContextMenu={(ev) => contextMenu(ev, e)} onDoubleClick={() => open(e)}
-                    className={cx("group relative flex flex-col items-center gap-1.5 rounded-[var(--radius-ctl)] p-2 text-center", on ? "bg-accent-soft" : "hover:bg-panel-2")}>
-                    <div className={cx("absolute left-1.5 top-1.5", on ? "" : "opacity-0 group-hover:opacity-100 max-md:opacity-100")}><Checkbox checked={on} onChange={(v) => toggleSel(e.path, v)} /></div>
-                    <button className="flex w-full flex-col items-center gap-1.5" onClick={() => open(e)} title={shownName(e)}>
-                      <span className="flex h-16 w-full items-center justify-center overflow-hidden rounded-md">
-                        {thumb ? <img src={`/api/files/image${q({ path: e.path, size: 256, v: e.modTime })}`} alt="" loading="lazy" className="max-h-16 max-w-full rounded object-contain" /> : icon(e, 40)}
-                      </span>
-                      <span className={cx("line-clamp-2 w-full break-all text-[12.5px]", data?.encrypted && "mono text-muted")}>{shownName(e)}</span>
-                    </button>
-                    {(e.lock || e.labels?.length) && <div className="flex flex-wrap justify-center gap-1">{e.lock && <LockBadge lock={e.lock} onClick={() => setLockFor({ path: e.path, name: e.name })} />}<LabelChips ids={e.labels} labels={labelList} /></div>}
-                  </div>
-                );
-              })}
-            </div>
+            atShares || atRoot ? <Empty icon={<Folder />} title={atShares ? tr("No shared folder for you yet") : tr("No volumes")}
+              text={atShares && admin ? tr("Create a shared folder to keep and share your files.") : undefined}
+              action={atShares && admin ? <Button icon={<Share2 size={15} />} onClick={() => setShareDlg("list")}>{tr("Shared folders")}</Button> : undefined} /> :
+            <EmptyFolder title={tr("This folder is empty")} text={writable ? tr("Create a folder, or drag and drop files here to upload them.") : tr("Nothing here yet.")}
+              actions={writable ? <>
+                <Button variant="primary" icon={<FolderPlus size={15} />} onClick={() => setMkdir("")}>{tr("Create folder")}</Button>
+                <Button icon={<Upload size={15} />} onClick={() => pickUpload(false)}>{tr("Upload files")}</Button>
+              </> : undefined} />
           ) : (
-            <div className="overflow-x-auto">
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th className="w-10"><Checkbox checked={allSel} onChange={(v) => setSel(v ? entries.map((e) => e.path) : [])} /></th>
-                    <th>{tr("Name")}</th><th>{tr("Size")}</th><th className="hidden sm:table-cell">{tr("Modified")}</th><th className="hidden 2xl:table-cell">{tr("Permissions")}</th><th />
-                  </tr>
-                </thead>
-                <tbody>
-                  {entries.map((e) => (
-                    <tr key={e.path} data-file={e.name} className={cx(sel.includes(e.path) && "bg-accent-soft/60")} onDoubleClick={() => open(e)} onContextMenu={(ev) => contextMenu(ev, e)}>
-                      <td><Checkbox checked={sel.includes(e.path)} onChange={(v) => toggleSel(e.path, v)} /></td>
-                      <td>
-                        <button className="flex items-center gap-2.5 text-left" onClick={() => open(e)}>
-                          {icon(e)}<span className={cx("hover:text-accent", data?.encrypted && "mono text-[12px] text-muted")}>{shownName(e)}</span>
-                          {atShares && sharesList.find((x) => x.path === e.path)?.description && <span className="text-muted text-[12px]">{sharesList.find((x) => x.path === e.path)!.description}</span>}
-                          {favs.some((f) => f.path === e.path) && <Star size={13} className="shrink-0 text-warn" fill="currentColor" aria-label={tr("Favorites")} />}
-                          {e.encrypted && <span className="rounded-full bg-ok/10 px-2 py-0.5 text-[11px] text-ok">{tr("End-to-end encrypted")}</span>}
-                          {e.offline && <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] text-accent" title={tr("Kept in the cloud (cloud tiering): opening it brings it back to the NAS first.")}>{tr("In the cloud")}</span>}
-                        </button>
-                        {(e.lock || e.openBy?.length || e.labels?.length) && (
-                          <div className="mt-1 flex flex-wrap items-center gap-1.5 pl-7">
-                            {e.lock && <LockBadge lock={e.lock} onClick={() => setLockFor({ path: e.path, name: e.name })} />}
-                            {e.openBy && <OpenBadge who={e.openBy} />}
-                            <LabelChips ids={e.labels} labels={labelList} />
-                          </div>
-                        )}
-                      </td>
-                      <td className="text-muted whitespace-nowrap">{e.dir ? "—" : bytes(e.size)}</td>
-                      <td className="hidden whitespace-nowrap text-muted text-[12.5px] sm:table-cell">{e.modTime ? dateTime(e.modTime) : ""}</td>
-                      <td className="hidden text-muted 2xl:table-cell" title={e.mode}>{modeWords(e.mode)}</td>
-                      <td className="text-right whitespace-nowrap">
-                        {!e.dir && !data?.encrypted && <OpenWith entry={e} office={office.data} onOpen={openTab} />}
-                        {!atShares && <Button size="sm" variant="ghost" icon={<Download size={14} />} onClick={() => download(e.path)} title={tr("Download")} />}
-                        {!e.dir && !data?.encrypted && <CastButton path={e.path} name={e.name} />}
-                        <Button size="sm" variant="ghost" icon={<MoreHorizontal size={14} />} title={tr("More")} aria-label={tr("More")} onClick={(ev) => { const r = (ev.currentTarget as HTMLElement).getBoundingClientRect(); if (!sel.includes(e.path)) setSel([e.path]); setMenu({ x: r.right - 224, y: r.bottom + 4, e }); }} />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <FileList entries={entries} page={shownPage} onPage={setPage} view={prefs.view} sel={sel} onSelect={setSel} encrypted={data?.encrypted}
+              labels={labelList} favorites={favSet} shownName={shownName} description={(e) => (atShares ? sharesList.find((x) => x.path === e.path)?.description : undefined)}
+              onOpen={open} onContext={contextMenu} onLock={(e) => setLockFor({ path: e.path, name: e.name })}
+              actions={(e) => <>
+                {!e.dir && !data?.encrypted && <OpenWith entry={e} office={office.data} onOpen={openTab} />}
+                {!atShares && <Button size="sm" variant="ghost" icon={<Download size={14} />} onClick={() => download(e.path)} title={tr("Download")} />}
+                {!e.dir && !data?.encrypted && <CastButton path={e.path} name={e.name} />}
+                <Button size="sm" variant="ghost" icon={<MoreHorizontal size={14} />} title={tr("More")} aria-label={tr("More")} onClick={(ev) => { const r = (ev.currentTarget as HTMLElement).getBoundingClientRect(); if (!sel.includes(e.path)) setSel([e.path]); setMenu({ x: r.right - 224, y: r.bottom + 4, e }); }} />
+              </>} />
           )}
         </div>
-        <div className="mt-2 flex items-center gap-3 px-1 text-[12px] text-muted" aria-live="polite">
-          <span>{sel.length ? trn(sel.length, "{0} item selected", "{0} items selected") : trn(entries.length, "{0} item", "{0} items")}</span>
-          {sel.length > 0 && <button className="hover:text-fg" onClick={() => setSel([])}>{tr("Clear")}</button>}
+        <div data-files-status className="mt-2 flex items-center gap-2 px-1 text-[12px] text-muted" aria-live="polite">
+          <span>{tr("Selection: {0}", sel.length.toLocaleString(locale))}</span>
+          <span aria-hidden>·</span>
+          <span>{tr("Total: {0}", entries.length.toLocaleString(locale))}</span>
+          {sel.length > 0 && <button className="ml-1 hover:text-fg" onClick={() => setSel([])}>{tr("Clear")}</button>}
         </div>
       </div>
     </div>
@@ -613,7 +677,11 @@ export default function Files() {
       {lockFor && <LockModal path={lockFor.path} name={lockFor.name} admin={admin} onClose={() => setLockFor(null)} />}
       {labelsFor && labelShare && <LabelsModal folder={path} labels={labelList} canEdit={!!listing.data?.canLabel}
         items={labelsFor.map((p) => entries.find((e) => e.path === p) ?? { path: p })} onClose={() => setLabelsFor(null)} />}
-      {share && <ShareLinkModal path={share.path} name={share.name} dir={share.dir} onClose={() => setShare(null)} />}
+      {share && <ShareLinkModal path={share.path} name={share.name} dir={share.dir} request={share.request} onClose={() => setShare(null)} />}
+      {chooser && <FolderChooser move={chooser.move} count={chooser.paths.length} start={path} shares={sharesList} onClose={() => setChooser(null)}
+        onPick={(to) => { const c = chooser; setChooser(null); void runPaste(c.paths, c.move, to); }} />}
+      {conflict && <ConflictDialog names={conflict.names} folder={conflict.to.slice(conflict.to.lastIndexOf("/") + 1)} bin={conflict.bin} onClose={() => setConflict(null)}
+        onChoose={(c) => { const x = conflict; setConflict(null); void runPaste(x.paths, x.move, x.to, c); }} />}
       {props && <PropertiesModal path={props.path} writable={!!data?.writable && !data?.encrypted} onClose={() => setProps(null)} />}
       {settings && <FilesSettings prefs={prefs} onChange={setPrefs} favorites={favs} onClearFavorites={() => { setFavs([]); saveFavorites(user, []); }} onClose={() => setSettings(false)} />}
       <Modal open={!!zip} onClose={() => setZip(null)} title={tr("Compress to ZIP")} footer={<>
@@ -667,10 +735,10 @@ function ContextMenu({ x, y, onClose, children }: { x: number; y: number; onClos
   );
 }
 
-/** A small toolbar button: the icon, its name as a tooltip. */
-function ToolButton({ label, icon, disabled, loading, onClick }: { label: string; icon: ReactNode; disabled?: boolean; loading?: boolean; onClick: () => void }) {
+/** A small toolbar button: the icon, its name (and shortcut) as a tooltip. */
+function ToolButton({ label, shortcut, icon, disabled, loading, onClick }: { label: string; shortcut?: string; icon: ReactNode; disabled?: boolean; loading?: boolean; onClick: () => void }) {
   return (
-    <Button size="sm" icon={icon} disabled={disabled} loading={loading} onClick={onClick} title={label} aria-label={label}>
+    <Button size="sm" icon={icon} disabled={disabled} loading={loading} onClick={onClick} title={shortcut ? `${label} (${shortcut})` : label} aria-label={label} aria-keyshortcuts={shortcut}>
           </Button>
   );
 }
@@ -687,6 +755,14 @@ function FilesSettings({ prefs, onChange, favorites, onClearFavorites, onClose }
           </Select>
         </Field>
         <Switch checked={prefs.hidden} onChange={(v) => onChange({ hidden: v })} label={tr("Show hidden files")} hint={tr("Files whose name starts with a dot, usually settings of apps.")} />
+        <Field label={tr("When a pasted name is already taken")} hint={tr("Replace puts the items already there in the recycle bin when the shared folder has one.")}>
+          <Select value={prefs.conflict} data-paste-choice onChange={(e) => onChange({ conflict: e.target.value as PasteChoice })}>
+            <option value="ask">{tr("Ask me each time")}</option>
+            <option value="rename">{tr("Keep both (add a number)")}</option>
+            <option value="skip">{tr("Skip them")}</option>
+            <option value="replace">{tr("Replace")}</option>
+          </Select>
+        </Field>
         <div className="flex items-center justify-between gap-3 text-[13px]">
           <span>{trn(favorites.length, "{0} favorite folder", "{0} favorite folders")}</span>
           <Button size="sm" disabled={!favorites.length} onClick={onClearFavorites}>{tr("Clear")}</Button>
