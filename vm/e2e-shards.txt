@@ -178,6 +178,7 @@
 99x-0240-disks.sh                16  # USB disk plugged, made a volume, a 40 MB backup at 1 MB/s stopped, ejected
 99x-0230-b6-users.sh             8  # group, share, imported account (all removed at the end); SMB as alice and the imported account
 99x-0230-b5-files.sh             3  # Files toolbar API: copy/move job, search in a folder, recycle bin (not measured yet)
+99x-0260-files.sh                 5  # paste skip/replace (jobs, recycle bin) and a 5,000-entry folder listed; not measured yet
 99x-0230-b9b-media.sh           30  # music genres and folders (ffmpeg, a scan); new frame in the bundle
 99x-0230-layout.sh              90  # browser (Playwright image): phone home, icon groups, Files paste, Control Panel, 2FA sign-in; estimate
 99x-0240-photos-fav.sh            8  with:015-photos.sh  # holidays photos and the photo index of 015; three reindexes
