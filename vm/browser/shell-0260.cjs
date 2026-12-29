@@ -60,10 +60,10 @@ async function open(page, path) {
   });
 
   await step("edit_open", async () => {
-    // An empty place of the desktop: low in the middle, away from icons and widgets.
+    // A right-click on the desktop itself (not on an icon or a widget).
     await page.evaluate(() => sessionStorage.setItem("strata-open-windows", "[]"));
     await open(page, "/");
-    await page.mouse.click(760, 860, { button: "right" });
+    await page.evaluate(() => document.querySelector("main").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 900, clientY: 500 })));
     await page.getByRole("menuitem", { name: "Customize widgets" }).click();
     await page.locator("[data-widget-editor]").waitFor({ timeout: 10000 });
     out("edit_open", "yes");
