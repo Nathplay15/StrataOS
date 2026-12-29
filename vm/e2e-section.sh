@@ -30,6 +30,13 @@ job() { # waits for a job returned by the API and prints its final status
 }
 raid_health() { c GET /api/storage/raid | py 'print(d[0]["health"] if d else "none")' 2>/dev/null; }
 wait_api() { for _ in $(seq 1 300); do curl -sf -m 5 "$B/api/setup" >/dev/null && return; sleep 2; done; }
+# As in vm/e2e-test.sh (z2-reboot.sh uses them): without them a section that
+# reboots would go on against the system that never restarted.
+boot_id() { vm "cat /proc/sys/kernel/random/boot_id"; }
+wait_reboot() { # wait_reboot <boot id before>
+  for _ in $(seq 1 200); do b=$(boot_id); [ -n "$b" ] && [ "$b" != "$1" ] && break; sleep 3; done
+  wait_api
+}
 section() { printf '\n\033[1;36m== %s\033[0m\n' "$1"; }
 . vm/e2e-contracts.sh
 
