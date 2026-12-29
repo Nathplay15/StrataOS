@@ -51,7 +51,9 @@ function StrataCard({ onMore }: { onMore: () => void }) {
       const next = availableVersion(v.data);
       toast(next ? tr("StrataOS {0} is available", next) : tr("StrataOS is up to date"), next ? "info" : undefined);
     } catch (e) {
-      toast(e instanceof Error ? e.message : String(e), "error");
+      // The check on opening stays quiet when it cannot run (the card shows
+      // the last result); the button says why.
+      if (force) toast(e instanceof Error ? e.message : String(e), "error");
     } finally {
       setChecking(false);
     }
