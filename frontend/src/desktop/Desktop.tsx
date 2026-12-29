@@ -207,7 +207,7 @@ function DesktopInner({ me }: { me: Me }) {
   const mainRef = useRef<HTMLElement>(null);
   const size = useSize(mainRef);
   // The widgets keep their place on the right.
-  const panel = useShownWidgets(me).length > 0 || editWidgets;
+  const panel = useShownWidgets(me).length > 0;
   const { cols, rows } = gridSize(size.w - (panel ? 304 : 0), size.h);
   const saved = prefs.data?.icons ?? NO_LAYOUT;
   const layout = useMemo(() => layoutIcons(ids, saved, cols, rows), [ids, saved, cols, rows]);
