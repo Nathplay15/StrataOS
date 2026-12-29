@@ -1,22 +1,25 @@
 import { useEffect, useMemo, useState } from "react";
-import { MonitorDown, MonitorX, Search, AppWindow } from "lucide-react";
+import { MonitorDown, MonitorX, Search, AppWindow, X } from "lucide-react";
 import { tr, locale } from "../lib/i18n";
 import { MenuItem } from "../components/ui";
 import { crumb, visibleMenu } from "../lib/simpleMenu";
 import { AppIcon, appForPath, type AppDef } from "./apps";
-import { useWM, TASKBAR } from "./wm";
+import { useWM } from "./wm";
 import { ContextMenu, menuPoint } from "./ContextMenu";
 
 import { WebAppIcon, type WebApp } from "./WebAppIcon";
 
 export { WebAppIcon, type WebApp };
 
-const tile = "flex w-full flex-col items-center gap-2 rounded-2xl px-1 py-2.5 text-center outline-none transition hover:bg-white/10 focus-visible:bg-white/15 focus-visible:ring-2 focus-visible:ring-white/80";
-const label = "line-clamp-2 text-[12.5px] leading-tight text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.6)]";
+// Large tiles (an 80 px icon in a cell of about 140 px), so fewer columns.
+const ICON = 80;
+const tile = "flex w-full flex-col items-center gap-2.5 rounded-3xl px-1 py-3 text-center outline-none transition hover:bg-white/10 focus-visible:bg-white/15 focus-visible:ring-2 focus-visible:ring-white/80";
+const label = "line-clamp-2 text-[13.5px] leading-tight text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.6)]";
 
 /**
- * "All apps": a full-screen overlay below the top bar, over the blurred
- * desktop, with a search field and every app. In simple mode the six places
+ * "All apps": a full-screen overlay over the blurred desktop (the top bar is
+ * hidden while it is open; Esc, the close button or a click outside the
+ * icons closes it), with a search field and every app. In simple mode the six places
  * of the classic menu, as sections (the browser test reads
  * [role=dialog] [data-simple-menu] section h3). Right-click an app to add it
  * to the desktop or remove it from there.
@@ -72,20 +75,23 @@ export function Launchpad({ apps, webApps, simple, onDesktop, setOnDesktop, onCl
     e.stopPropagation();
     setMenu({ id, open, ...menuPoint(e) });
   };
-  const grid = "grid grid-cols-[repeat(auto-fill,minmax(104px,1fr))] gap-x-3 gap-y-4";
+  const grid = "grid grid-cols-[repeat(auto-fill,minmax(132px,1fr))] gap-x-4 gap-y-5 max-sm:grid-cols-[repeat(auto-fill,minmax(104px,1fr))]";
 
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-label={tr("Main menu")}
-      className="launchpad fixed inset-x-0 bottom-0 z-[8999] overflow-y-auto bg-slate-950/55 px-6 pb-12 pt-8 backdrop-blur-2xl"
-      style={{ top: TASKBAR }}
+      className="launchpad fixed inset-0 z-[9500] overflow-y-auto bg-slate-950/55 px-6 pb-12 pt-10 backdrop-blur-2xl"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
       onContextMenu={(e) => e.preventDefault()}
     >
-      <div className="mx-auto w-full max-w-5xl" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-        <div className="relative mx-auto mb-8 max-w-md">
+      <button type="button" onClick={onClose} aria-label={tr("Close")} title={tr("Close (Esc)")}
+        className="fixed right-5 top-4 flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-white outline-none transition hover:bg-white/25 focus-visible:ring-2 focus-visible:ring-white/80">
+        <X size={18} />
+      </button>
+      <div className="mx-auto w-full max-w-4xl" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+        <div className="relative mx-auto mb-10 max-w-md">
           <Search size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-white/70" />
           <input
             autoFocus
@@ -107,14 +113,14 @@ export function Launchpad({ apps, webApps, simple, onDesktop, setOnDesktop, onCl
             {hits.length + webHits.length === 0 && <div className="col-span-full py-10 text-center text-[13.5px] text-white/75">{tr("No results")}</div>}
             {hits.map((h) => (
               <button key={h.app.id + (h.section ?? "")} type="button" onClick={() => go(h.app.id, h.section)} onContextMenu={h.section ? (e) => e.preventDefault() : ctx(h.app.id, () => go(h.app.id))} className={tile}>
-                <AppIcon app={h.app} size={56} />
+                <AppIcon app={h.app} size={ICON} />
                 <span className={label}>{h.label}</span>
                 {h.sub && <span className="-mt-1.5 line-clamp-1 text-[11px] text-white/65">{h.sub}</span>}
               </button>
             ))}
             {webHits.map((w) => (
               <button key={w.id} type="button" onClick={() => openWeb(w)} onContextMenu={ctx(w.id, () => openWeb(w))} className={tile} title={tr("{0} (opens in a new tab)", w.name)}>
-                <WebAppIcon app={w} />
+                <WebAppIcon app={w} size={ICON} />
                 <span className={label}>{w.name}</span>
               </button>
             ))}
@@ -129,7 +135,7 @@ export function Launchpad({ apps, webApps, simple, onDesktop, setOnDesktop, onCl
                     const hit = appForPath(g.paths[0]);
                     return hit && (
                       <button key={g.id} type="button" onClick={() => { wm.openPath(g.paths[0]); onClose(); }} className={tile}>
-                        <AppIcon app={hit.app} size={56} />
+                        <AppIcon app={hit.app} size={ICON} />
                         <span className={label}>{g.label}</span>
                       </button>
                     );
@@ -143,7 +149,7 @@ export function Launchpad({ apps, webApps, simple, onDesktop, setOnDesktop, onCl
                 <div className={grid}>
                   {webApps.map((w) => (
                     <button key={w.id} type="button" onClick={() => openWeb(w)} onContextMenu={ctx(w.id, () => openWeb(w))} className={tile} title={tr("{0} (opens in a new tab)", w.name)}>
-                      <WebAppIcon app={w} />
+                      <WebAppIcon app={w} size={ICON} />
                       <span className={label}>{w.name}</span>
                     </button>
                   ))}
@@ -155,13 +161,13 @@ export function Launchpad({ apps, webApps, simple, onDesktop, setOnDesktop, onCl
           <div className={grid}>
             {sorted.map((a) => (
               <button key={a.id} type="button" onClick={() => go(a.id)} onContextMenu={ctx(a.id, () => go(a.id))} className={tile}>
-                <AppIcon app={a} size={56} />
+                <AppIcon app={a} size={ICON} />
                 <span className={label}>{a.title}</span>
               </button>
             ))}
             {webApps.map((w) => (
               <button key={w.id} type="button" onClick={() => openWeb(w)} onContextMenu={ctx(w.id, () => openWeb(w))} className={tile} title={tr("{0} (opens in a new tab)", w.name)}>
-                <WebAppIcon app={w} />
+                <WebAppIcon app={w} size={ICON} />
                 <span className={label}>{w.name}</span>
               </button>
             ))}

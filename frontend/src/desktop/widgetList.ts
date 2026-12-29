@@ -68,3 +68,28 @@ export function toggleWidget(list: WidgetId[], id: WidgetId, on: boolean): Widge
   const without = list.filter((x) => x !== id);
   return on ? [...without, id] : without;
 }
+
+/** Groups of the widget gallery (edit mode), in their order. */
+export const WIDGET_CATEGORIES = ["system", "storage", "apps", "personal"] as const;
+export type WidgetCategory = (typeof WIDGET_CATEGORIES)[number];
+
+/** The group of each widget in the gallery. */
+export const WIDGET_CATEGORY: Record<WidgetId, WidgetCategory> = {
+  device: "system", status: "system", resources: "system", network: "system", temps: "system", ups: "system",
+  storage: "storage", backups: "storage",
+  apps: "apps", docker: "apps", vms: "apps",
+  start: "personal", activity: "personal", photos: "personal", notifications: "personal",
+};
+
+/** The widgets an account may add (the gallery), by group; empty groups left out. */
+export function galleryGroups(admin: boolean): { category: WidgetCategory; ids: WidgetId[] }[] {
+  return WIDGET_CATEGORIES.map((category) => ({
+    category,
+    ids: WIDGET_IDS.filter((id) => WIDGET_CATEGORY[id] === category && (admin || !ADMIN_WIDGETS.has(id))),
+  })).filter((g) => g.ids.length > 0);
+}
+
+/** How many widgets an account may have on its desktop (the "n/limit" of the edit mode). */
+export function widgetLimit(admin: boolean): number {
+  return WIDGET_IDS.filter((id) => admin || !ADMIN_WIDGETS.has(id)).length;
+}

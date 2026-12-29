@@ -38,3 +38,10 @@ eq(iconToward(g, "a", "up"), undefined, "edge");
 eq(iconToward(g, "b", "up"), "a", "up");
 eq(iconToward(g, "d", "left"), "b", "left prefers the closest row");
 console.log("keys done");
+
+// The gallery of the widget edit mode.
+import { galleryGroups, widgetLimit, WIDGET_IDS } from "../src/desktop/widgetList.ts";
+eq(galleryGroups(true).flatMap((x) => x.ids).length, WIDGET_IDS.length, "gallery lists every widget once");
+eq(galleryGroups(false).map((x) => x.category), ["system", "storage", "personal"], "no empty group for users");
+eq(widgetLimit(false), 8, "limit for users");
+console.log("gallery done");

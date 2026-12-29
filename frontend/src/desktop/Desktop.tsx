@@ -22,7 +22,7 @@ import { tr, srv } from "../lib/i18n";
 import { Splash } from "../components/Splash";
 import { WindowSwitcher, useSwitchKey } from "./WindowSwitcher";
 import { useAccent, usePrefs, useSavePrefs, type DesktopPrefs } from "../lib/appearance";
-import { WidgetPanel, WidgetsModal, useShownWidgets } from "./widgets";
+import { WidgetEditor, WidgetPanel, useShownWidgets } from "./widgets";
 import { DEFAULT_WALLPAPER, legacyWallpaper, wallpaperCSS } from "./wallpapers";
 import { familyApps } from "./appdefs/family";
 import { addToGroup, desktopEntries, dissolveGroup, groupIdOf, groupKey, groupOf, groupsOrDefault, isGroupKey, makeGroup, nextGroupName, removeFromGroup, renameGroup, type IconGroup } from "./groups";
@@ -155,7 +155,7 @@ function DesktopInner({ me }: { me: Me }) {
   const { toast } = useUI();
   useAccent();
   const wall = prefs.data?.wallpaper || legacyWallpaper() || DEFAULT_WALLPAPER;
-  const [widgetsOpen, setWidgetsOpen] = useState(false);
+  const [editWidgets, setEditWidgets] = useState(false);
   const [launcher, setLauncher] = useState(false);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [iconMenu, setIconMenu] = useState<IconMenu | null>(null);
@@ -207,7 +207,7 @@ function DesktopInner({ me }: { me: Me }) {
   const mainRef = useRef<HTMLElement>(null);
   const size = useSize(mainRef);
   // The widgets keep their place on the right.
-  const panel = useShownWidgets(me).length > 0;
+  const panel = useShownWidgets(me).length > 0 || editWidgets;
   const { cols, rows } = gridSize(size.w - (panel ? 304 : 0), size.h);
   const saved = prefs.data?.icons ?? NO_LAYOUT;
   const layout = useMemo(() => layoutIcons(ids, saved, cols, rows), [ids, saved, cols, rows]);
@@ -314,6 +314,9 @@ function DesktopInner({ me }: { me: Me }) {
   });
 
   const closeLauncher = useCallback(() => setLauncher(false), []);
+  // The widget edit mode, in place: the launcher and the menus close.
+  const openWidgetEditor = useCallback(() => { setLauncher(false); setMenu(null); setEditWidgets(true); }, []);
+  const closeWidgetEditor = useCallback(() => setEditWidgets(false), []);
   const closeGroup = useCallback(() => setOpenGroup(null), []);
   const shownGroup = openGroup ? groups.find((g) => g.id === openGroup) : undefined;
   const menuGroup = iconMenu && isGroupKey(iconMenu.key) ? groups.find((g) => g.id === groupIdOf(iconMenu.key)) : undefined;
@@ -326,7 +329,7 @@ function DesktopInner({ me }: { me: Me }) {
       setIconMenu(null);
       setMenu(menuPoint(e));
     }}>
-      <TopBar me={me} ov={ov.data} launcher={launcher} onLauncher={() => setLauncher(!launcher)} />
+      <TopBar me={me} ov={ov.data} launcher={launcher} hidden={launcher} onLauncher={() => setLauncher(!launcher)} />
       <main ref={mainRef} className="relative flex-1" onMouseDown={() => setMenu(null)}>
         {/* Icons wait for the saved layout, so they do not jump once it arrives. */}
         <div role="group" aria-label={tr("Desktop icons")} aria-describedby="strata-desktop-keys" className={cx("absolute inset-0", prefs.isLoading && "invisible")}>
@@ -355,7 +358,14 @@ function DesktopInner({ me }: { me: Me }) {
             );
           })}
         </div>
-        <WidgetPanel me={me} ov={ov.data} onCustomize={() => setWidgetsOpen(true)} />
+        <WidgetPanel me={me} ov={ov.data} editing={editWidgets} onCustomize={openWidgetEditor} />
+        {editWidgets && (
+          <>
+            {/* The windows step back while the widgets are edited. */}
+            <div aria-hidden className="absolute inset-0 z-[8000] bg-black/30 backdrop-blur-[2px]" />
+            <WidgetEditor me={me} ov={ov.data} onClose={closeWidgetEditor} />
+          </>
+        )}
         {shownGroup && (
           <GroupPopup group={shownGroup} members={membersOf(shownGroup)} onClose={closeGroup} onRename={() => setRenaming(shownGroup.id)}
             onOpen={(m) => { setOpenGroup(null); openMember(m); }}
@@ -373,7 +383,7 @@ function DesktopInner({ me }: { me: Me }) {
       {menu && (
         <ContextMenu x={menu.x} y={menu.y} label={tr("Desktop")} onClose={() => setMenu(null)}>
           <MenuItem icon={<ImageIcon size={15} />} onClick={() => { setMenu(null); openMeWindow({ kind: "personal", section: "wallpaper" }); }}>{tr("Change the wallpaper…")}</MenuItem>
-          <MenuItem icon={<LayoutPanelLeft size={15} />} onClick={() => { setMenu(null); setWidgetsOpen(true); }}>{tr("Customize widgets")}</MenuItem>
+          <MenuItem icon={<LayoutPanelLeft size={15} />} onClick={() => { setMenu(null); openWidgetEditor(); }}>{tr("Customize widgets")}</MenuItem>
           <MenuItem icon={<LayoutGrid size={15} />} onClick={() => { setMenu(null); save({ icons: {} }); }}>{tr("Rearrange icons")}</MenuItem>
           {hidden.length > 0 && <MenuItem icon={<Eye size={15} />} onClick={() => { setMenu(null); save({ hidden: [] }); }}>{tr("Show the removed icons ({0})", hidden.length)}</MenuItem>}
           <MenuSeparator />
@@ -412,8 +422,7 @@ function DesktopInner({ me }: { me: Me }) {
           setRenaming(null);
         }} />
       )}
-      <WidgetsModal me={me} open={widgetsOpen} onClose={() => setWidgetsOpen(false)} />
-      <MeDialogs me={me} onWidgets={() => setWidgetsOpen(true)} />
+      <MeDialogs me={me} onWidgets={openWidgetEditor} />
       <WindowSwitcher />
       <DesktopTour />
       {prefs.isLoading && <Splash />}

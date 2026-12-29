@@ -19,8 +19,9 @@ import { barShown } from "./topbar";
 import { useWidgetsOpen } from "./widgets";
 import { MeButton } from "./MeMenu";
 
-// The top bar of the desktop mode, left to right: the apps button and
-// "show the desktop" together, the open windows (icons only), then the
+// The top bar of the desktop mode, left to right: one pill holding the apps
+// button, "show the desktop" and, after a thin line, the open windows (icons
+// only, their name in the tooltip), then the
 // resource meters, external drives, widgets, tasks, notifications, search,
 // an optional clock and the account. Optional items are chosen in
 // Personal › Top bar (desktop/topbar.ts). The browser tests rely on
@@ -161,7 +162,7 @@ function Clock() {
   );
 }
 
-export function TopBar({ me, ov, launcher, onLauncher }: { me: Me; ov?: Overview; launcher: boolean; onLauncher: () => void }) {
+export function TopBar({ me, ov, launcher, onLauncher, hidden }: { me: Me; ov?: Overview; launcher: boolean; onLauncher: () => void; /** Hidden behind the full-screen apps. */ hidden?: boolean }) {
   const wm = useWM()!;
   const prefs = usePrefs();
   const bar = prefs.data?.bar;
@@ -173,15 +174,17 @@ export function TopBar({ me, ov, launcher, onLauncher }: { me: Me; ov?: Overview
     <nav
       id="strata-taskbar"
       aria-label={tr("Taskbar")}
-      className="relative z-[9000] flex shrink-0 items-center gap-1 border-b border-dk-line bg-dk-bar px-2 text-dk-fg backdrop-blur-xl [&_button]:outline-none [&_button:focus-visible]:ring-2 [&_button:focus-visible]:ring-accent"
+      aria-hidden={hidden || undefined}
+      className={cx("relative z-[9000] flex shrink-0 items-center gap-1 border-b border-dk-line bg-dk-bar px-2 text-dk-fg backdrop-blur-xl [&_button]:outline-none [&_button:focus-visible]:ring-2 [&_button:focus-visible]:ring-accent", hidden && "invisible")}
       style={{ height: TASKBAR }}
     >
-      {/* First button: the apps (the browser tests click it). */}
-      <div className="flex items-center gap-0.5 rounded-[10px] bg-dk-hover p-0.5">
+      {/* The left pill: the apps (first button: the browser tests click it),
+          "show the desktop", then the open windows as icons after a thin line. */}
+      <div className="flex min-w-0 items-center gap-0.5 rounded-[10px] bg-dk-hover p-0.5" data-bar="pill">
         <button
           type="button"
           onClick={onLauncher}
-          className={cx("flex h-7 w-8 items-center justify-center rounded-lg transition hover:bg-dk-active", launcher && "bg-dk-active")}
+          className={cx("flex h-7 w-8 shrink-0 items-center justify-center rounded-lg transition hover:bg-dk-active", launcher && "bg-dk-active")}
           title={tr("Main menu")}
           aria-label={tr("Main menu")}
           aria-haspopup="dialog"
@@ -189,25 +192,28 @@ export function TopBar({ me, ov, launcher, onLauncher }: { me: Me; ov?: Overview
         >
           <LayoutGrid size={17} />
         </button>
-        <button type="button" onClick={showDesktop} title={tr("Show the desktop")} aria-label={tr("Show the desktop")} className="flex h-7 w-8 items-center justify-center rounded-lg transition hover:bg-dk-active">
+        <button type="button" onClick={showDesktop} title={tr("Show the desktop")} aria-label={tr("Show the desktop")} className="flex h-7 w-8 shrink-0 items-center justify-center rounded-lg transition hover:bg-dk-active">
           <AppWindow size={17} />
         </button>
+        {wm.windows.length > 0 && <span className="mx-1 h-4 w-px shrink-0 bg-dk-line-strong" aria-hidden />}
+        {wm.windows.length > 0 && (
+          <div role="toolbar" aria-label={tr("Open windows")} className="flex min-w-0 items-center gap-0.5 overflow-x-auto [scrollbar-width:none]">
+            {wm.windows.map((w) => {
+              const a = appById(w.app)!;
+              const active = wm.focused === w.app && !w.minimized;
+              const name = w.minimized ? tr("{0} (collapsed)", a.title) : a.title;
+              return (
+                <button key={w.app} type="button" onClick={() => (active ? wm.minimize(w.app) : wm.focus(w.app))} aria-pressed={active} aria-label={name} title={name} data-bar-window={w.app}
+                  className={cx("relative flex h-7 w-8 shrink-0 items-center justify-center rounded-lg transition", active ? "bg-dk-active" : "hover:bg-dk-active/60")}>
+                  <span className={cx(w.minimized && "opacity-60")}><AppIcon app={a} size={20} /></span>
+                  <span aria-hidden className={cx("absolute bottom-0 left-1/2 h-[2.5px] -translate-x-1/2 rounded-full bg-dk-fg/70 transition-all", active ? "w-3" : "w-1")} />
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
-      <div className="mx-1 h-5 w-px bg-dk-line-strong" aria-hidden />
-      <div role="toolbar" aria-label={tr("Open windows")} className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none]">
-        {wm.windows.map((w) => {
-          const a = appById(w.app)!;
-          const active = wm.focused === w.app && !w.minimized;
-          const name = w.minimized ? tr("{0} (collapsed)", a.title) : a.title;
-          return (
-            <button key={w.app} type="button" onClick={() => (active ? wm.minimize(w.app) : wm.focus(w.app))} aria-pressed={active} aria-label={name} title={name}
-              className={cx("relative flex h-8 w-9 shrink-0 items-center justify-center rounded-lg transition", active ? "bg-dk-active" : "hover:bg-dk-hover")}>
-              <span className={cx(w.minimized && "opacity-60")}><AppIcon app={a} size={22} /></span>
-              <span aria-hidden className={cx("absolute bottom-0.5 left-1/2 h-[3px] -translate-x-1/2 rounded-full bg-dk-fg/70 transition-all", active ? "w-3.5" : "w-1")} />
-            </button>
-          );
-        })}
-      </div>
+      <div className="min-w-0 flex-1" aria-hidden />
       {barShown(bar, "player") && <TaskbarPlayer onOpen={() => wm.open("music")} />}
       {admin && barShown(bar, "gauges") && <ResourceMeters />}
       {admin && barShown(bar, "storage") && <ExternalDrives ov={ov} />}

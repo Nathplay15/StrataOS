@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Bell, CheckCheck, Info, Trash2, XCircle } from "lucide-react";
+import { AlertTriangle, Bell, CheckCheck, ChevronDown, ChevronRight, Cctv, Container, DatabaseBackup, Download, FileText, HardDrive, Info, Monitor, Network, Plug, Server, Settings, ShieldCheck, Trash2, XCircle, type LucideIcon } from "lucide-react";
 import { api } from "../lib/api";
 import type { Me, Overview } from "../lib/types";
 import { ago, cx } from "../lib/format";
@@ -8,10 +8,16 @@ import { srv, srvKey, tr } from "../lib/i18n";
 import { useDismiss } from "../lib/a11y";
 import { AlertKnownButton, KnownBadge } from "./AlertKnown";
 import { DetailedText, itemFullText, summary, SummaryIcon, toneText } from "./StatusBanner";
+import { groupNotes, kindsOf, type NoteGroup } from "../lib/notifGroups";
+import { requestTab } from "../pages/system/cp/tabs";
+import { useOpenPage } from "./AppLink";
 
 // The bell: what is wrong now (the alerts of the overview) and the history
 // of the NAS notifications (GET /api/notifications, administrators), grouped
-// by kind, with a direct action that opens the right page or window.
+// by kind (one row per kind with its count, the time and the newest line; a
+// click unfolds it), with a direct action that opens the right page or
+// window, a gear to the notification settings and "See all" to the full list
+// (NotificationHistory, Control Panel › Notifications › All notifications).
 
 type Note = { id: number; time: string; level: string; subject: string; message: string; kind?: string; action?: string; link?: string; subjectEn?: string; messageEn?: string; messageKey?: string; args?: string[] };
 
@@ -55,14 +61,73 @@ function LevelIcon({ level }: { level: string }) {
   return <Info size={15} className="mt-0.5 shrink-0 text-accent" aria-label={tr("Information")} />;
 }
 
-/** Groups the notifications by kind, the group with the newest one first. */
-function groups(items: Note[]): [string, Note[]][] {
-  const m = new Map<string, Note[]>();
-  for (const n of items) {
-    const k = n.kind && KINDS[n.kind] ? n.kind : "system";
-    m.set(k, [...(m.get(k) ?? []), n]);
-  }
-  return [...m.entries()];
+const KIND_ICONS: Record<string, LucideIcon> = {
+  update: Download, storage: HardDrive, backup: DatabaseBackup, security: ShieldCheck, vm: Monitor, docker: Container,
+  surveillance: Cctv, network: Network, power: Plug, report: FileText, system: Server,
+};
+
+const knownKind = (k: string) => !!KINDS[k];
+
+/** The round picture of a kind, with the number of notifications in it. */
+function KindBadge({ kind, count, level }: { kind: string; count: number; level: string }) {
+  const Icon = KIND_ICONS[kind] ?? Server;
+  return (
+    <span className={cx("relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full", level === "error" ? "bg-danger/15 text-danger" : level === "warning" ? "bg-warn/15 text-warn" : "bg-accent-soft text-accent")}>
+      <Icon size={17} />
+      <span className="absolute -right-1 -top-1 min-w-[17px] rounded-full bg-panel px-1 text-center text-[10.5px] font-semibold leading-[17px] text-fg shadow ring-1 ring-line">{count > 99 ? "99+" : count}</span>
+    </span>
+  );
+}
+
+/** One notification: level, subject, time, text and its action. */
+function NoteRow({ n, unread, go }: { n: Note; unread: boolean; go: (path: string) => void }) {
+  return (
+    <li className={cx("flex items-start gap-2 rounded-lg px-2 py-2 text-[13px]", unread && "bg-accent-soft/60")}>
+      <LevelIcon level={n.level} />
+      <div className="min-w-0 flex-1">
+        <div className="flex items-baseline gap-2">
+          <span className="min-w-0 flex-1 truncate font-medium">{noteTexts(n).subject}</span>
+          <time className="shrink-0 text-[11px] text-muted" dateTime={n.time} title={new Date(n.time).toLocaleString()}>{ago(n.time)}</time>
+        </div>
+        <div className="line-clamp-3 whitespace-pre-line text-[12.5px] text-muted"><DetailedText text={noteTexts(n).message} /></div>
+        {n.action && n.link && (
+          <button type="button" onClick={() => go(n.link!)} className="mt-1 rounded-md bg-panel-2 px-2 py-0.5 text-[12px] font-medium text-accent hover:bg-accent-soft">
+            {ACTIONS[n.action] ?? ACTIONS.open}
+          </button>
+        )}
+      </div>
+      {unread && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-accent" aria-label={tr("Unread")} />}
+    </li>
+  );
+}
+
+/** A kind folded to one line (picture with the count, name, time, newest text); a click unfolds it. */
+function KindGroup({ g, seen, go, defaultOpen }: { g: NoteGroup<Note>; seen: number; go: (path: string) => void; defaultOpen?: boolean }) {
+  const [open, setOpen] = useState(!!defaultOpen);
+  const newest = g.items[0];
+  return (
+    <section aria-label={KINDS[g.kind]} data-notif-group={g.kind} className="rounded-xl">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left hover:bg-panel-2">
+        <KindBadge kind={g.kind} count={g.items.length} level={g.level} />
+        <span className="min-w-0 flex-1">
+          <span className="flex items-baseline gap-2">
+            <span className="min-w-0 flex-1 truncate text-[13px] font-semibold">{KINDS[g.kind]}</span>
+            <time className="shrink-0 text-[11px] text-muted" dateTime={newest.time}>{ago(newest.time)}</time>
+          </span>
+          <span className="block truncate text-[12.5px] text-muted">{noteTexts(newest).subject}</span>
+        </span>
+        {g.unread > 0 && <span className="h-2 w-2 shrink-0 rounded-full bg-accent" aria-label={tr("{0} unread", g.unread)} />}
+        {open ? <ChevronDown size={15} className="shrink-0 text-muted" /> : <ChevronRight size={15} className="shrink-0 text-muted" />}
+      </button>
+      {open && <ul className="mb-1 ml-5 border-l border-line pl-2">{g.items.map((n) => <NoteRow key={n.id} n={n} unread={n.id > seen} go={go} />)}</ul>}
+    </section>
+  );
+}
+
+/** Opens Control Panel › Notifications on one of its tabs. */
+function openNotificationsTab(tab: "channels" | "history", openPage: (path: string) => void) {
+  requestTab("notifications", tab);
+  openPage("/system/notifications");
 }
 
 export function NotificationCenter({ me, ov, openPage, tray }: {
@@ -119,13 +184,14 @@ export function NotificationCenter({ me, ov, openPage, tray }: {
       {open && (
         <div role="dialog" aria-label={tr("Notifications")} className="card absolute right-0 top-11 z-[9999] flex max-h-[min(640px,calc(100vh-80px))] w-[400px] max-w-[calc(100vw-1rem)] flex-col p-2 text-fg">
           <div className="flex items-center gap-1 px-2 py-1.5">
-            <span className="flex-1 text-[12px] font-medium text-muted">{tr("Notifications")}</span>
+            <span className="flex-1 text-[13.5px] font-semibold">{tr("Notifications")}</span>
             {admin && notes.length > 0 && (
               <>
-                <button type="button" onClick={markRead} className="flex items-center gap-1 rounded-md px-2 py-1 text-[12px] text-muted hover:bg-panel-2 hover:text-fg"><CheckCheck size={13} /> {" "}{tr("Mark all read")}</button>
-                <button type="button" onClick={clear} className="flex items-center gap-1 rounded-md px-2 py-1 text-[12px] text-muted hover:bg-panel-2 hover:text-fg"><Trash2 size={13} /> {" "}{tr("Clear all")}</button>
+                <button type="button" onClick={markRead} title={tr("Mark all read")} aria-label={tr("Mark all read")} className="rounded-md p-1.5 text-muted hover:bg-panel-2 hover:text-fg"><CheckCheck size={15} /></button>
+                <button type="button" onClick={clear} title={tr("Clear all")} aria-label={tr("Clear all")} className="rounded-md p-1.5 text-muted hover:bg-panel-2 hover:text-fg"><Trash2 size={15} /></button>
               </>
             )}
+            {admin && <button type="button" onClick={() => { setOpen(false); openNotificationsTab("channels", openPage); }} title={tr("Notification settings")} aria-label={tr("Notification settings")} data-notif-settings className="rounded-md p-1.5 text-muted hover:bg-panel-2 hover:text-fg"><Settings size={15} /></button>}
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto">
             {sum && (
@@ -151,35 +217,58 @@ export function NotificationCenter({ me, ov, openPage, tray }: {
                 })}
               </section>
             )}
-            {admin && groups(notes).map(([kind, list]) => (
-              <section key={kind} aria-label={KINDS[kind]}>
-                <h3 className="px-2 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wider text-muted">{KINDS[kind]}</h3>
-                <ul>
-                  {list.map((n) => (
-                    <li key={n.id} className={cx("flex items-start gap-2 rounded-lg px-2 py-2 text-[13px]", n.id > seen && "bg-accent-soft/60")}>
-                      <LevelIcon level={n.level} />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-baseline gap-2">
-                          <span className="min-w-0 flex-1 truncate font-medium">{noteTexts(n).subject}</span>
-                          <time className="shrink-0 text-[11px] text-muted" dateTime={n.time}>{ago(n.time)}</time>
-                        </div>
-                        <div className="line-clamp-3 whitespace-pre-line text-[12.5px] text-muted"><DetailedText text={noteTexts(n).message} /></div>
-                        {n.action && n.link && (
-                          <button type="button" onClick={() => go(n.link!)} className="mt-1 rounded-md bg-panel-2 px-2 py-0.5 text-[12px] font-medium text-accent hover:bg-accent-soft">
-                            {ACTIONS[n.action] ?? ACTIONS.open}
-                          </button>
-                        )}
-                      </div>
-                      {n.id > seen && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-accent" aria-label={tr("Unread")} />}
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ))}
+            {admin && groupNotes(notes, knownKind, seen).map((g, i, all) => <KindGroup key={g.kind} g={g} seen={seen} go={go} defaultOpen={all.length === 1 && i === 0} />)}
             {admin && q.data && notes.length === 0 && <div className="px-2 py-4 text-center text-[12.5px] text-muted">{tr("No notifications")}</div>}
           </div>
+          {admin && (
+            <div className="flex justify-center border-t border-line pt-2">
+              <button type="button" data-notif-all onClick={() => { setOpen(false); openNotificationsTab("history", openPage); }} className="rounded-full bg-panel-2 px-4 py-1.5 text-[12.5px] font-medium text-accent hover:bg-accent-soft">{tr("See all")}</button>
+            </div>
+          )}
         </div>
       )}
+    </div>
+  );
+}
+
+/** All the NAS notifications in one page (Control Panel › Notifications ›
+ *  All notifications, reached by "See all" of the bell), filtered by kind. */
+export function NotificationHistory() {
+  const qc = useQueryClient();
+  const openPage = useOpenPage();
+  const q = useQuery({ queryKey: ["notifications"], queryFn: () => api.get<Notes>("/api/notifications"), refetchInterval: 30000 });
+  const notes = useMemo(() => q.data?.items ?? [], [q.data]);
+  const [kind, setKind] = useState<string | null>(null);
+  const groupsNow = groupNotes(notes, knownKind, q.data?.read ?? 0);
+  const shownNotes = kind ? groupsNow.find((g) => g.kind === kind)?.items ?? [] : notes;
+  const read = q.data?.read ?? 0;
+  const refresh = () => qc.invalidateQueries({ queryKey: ["notifications"] });
+  const chip = (id: string | null, label: string, count: number) => (
+    <button key={id ?? "all"} type="button" aria-pressed={kind === id} onClick={() => setKind(id)}
+      className={cx("flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-[12.5px] transition", kind === id ? "border-accent bg-accent-soft text-accent" : "border-line text-muted hover:text-fg")}>
+      {label} <span className="tabular-nums opacity-70">{count}</span>
+    </button>
+  );
+  return (
+    <div className="card p-4" data-notif-history>
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <div className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto pb-1">
+          {chip(null, tr("All"), notes.length)}
+          {kindsOf(groupsNow).map((k) => chip(k, KINDS[k], groupsNow.find((g) => g.kind === k)!.items.length))}
+        </div>
+        {notes.length > 0 && (
+          <>
+            <button type="button" onClick={() => api.post("/api/notifications/read", {}).then(refresh, () => {})} className="flex items-center gap-1 rounded-md px-2 py-1 text-[12.5px] text-muted hover:bg-panel-2 hover:text-fg"><CheckCheck size={14} /> {" "}{tr("Mark all read")}</button>
+            <button type="button" onClick={() => api.post("/api/notifications/clear").then(refresh, () => {})} className="flex items-center gap-1 rounded-md px-2 py-1 text-[12.5px] text-muted hover:bg-panel-2 hover:text-fg"><Trash2 size={14} /> {" "}{tr("Clear all")}</button>
+          </>
+        )}
+      </div>
+      {q.isLoading && <div className="py-6 text-center text-[13px] text-muted">{tr("Loading…")}</div>}
+      {q.data && notes.length === 0 && <div className="py-6 text-center text-[13px] text-muted">{tr("No notifications")}</div>}
+      <ul className="divide-y divide-line">
+        {shownNotes.map((n) => <NoteRow key={n.id} n={n} unread={n.id > read} go={openPage} />)}
+      </ul>
+      {notes.length > 0 && <p className="mt-3 text-[12px] text-muted">{tr("The NAS keeps the last 200 notifications.")}</p>}
     </div>
   );
 }

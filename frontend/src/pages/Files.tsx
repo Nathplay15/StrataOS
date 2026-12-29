@@ -32,6 +32,7 @@ import { simpleMode, useUILevel } from "../lib/uilevel";
 import { ConnectShare } from "../components/ConnectShare";
 import { LabelChips, LabelFilter, LabelsModal, LockBadge, LockModal, OpenBadge } from "../components/files/LockLabels";
 import type { FileLabel, FileLock } from "../lib/filelock";
+import { startUpload } from "../lib/uploads";
 
 // Shared folders are managed from Files (Manage ▾, Create ▾): the list and
 // the creation dialog of the Control Panel's Shared folders page.
@@ -235,14 +236,16 @@ export default function Files() {
     const xhr = new XMLHttpRequest();
     xhr.open("POST", `/api/files/upload${q({ path })}`);
     xhr.setRequestHeader("X-Strata", "1");
-    xhr.upload.onprogress = (e) => e.lengthComputable && setUpload({ pct: (e.loaded / e.total) * 100, name: list.length === 1 ? list[0].rel : tr("{0} files", list.length) });
+    // Also listed in the Uploads tab of the Task Center.
+    const task = startUpload(list.length === 1 ? list[0].rel : tr("{0} files", list.length));
+    xhr.upload.onprogress = (e) => { if (e.lengthComputable) { setUpload({ pct: (e.loaded / e.total) * 100, name: list.length === 1 ? list[0].rel : tr("{0} files", list.length) }); task.progress((e.loaded / e.total) * 100); } };
     xhr.onload = () => {
       setUpload(null);
-      if (xhr.status >= 300) toast(JSON.parse(xhr.responseText || "{}").error ?? tr("Send failed"), "error");
-      else toast(trn(list.length, "{0} file uploaded", "{0} files uploaded"));
+      if (xhr.status >= 300) { const err = JSON.parse(xhr.responseText || "{}").error ?? tr("Send failed"); task.fail(err); toast(err, "error"); }
+      else { task.done(); toast(trn(list.length, "{0} file uploaded", "{0} files uploaded")); }
       qc.invalidateQueries({ queryKey: ["files"] });
     };
-    xhr.onerror = () => { setUpload(null); toast(tr("Send failed"), "error"); };
+    xhr.onerror = () => { setUpload(null); task.fail(tr("Send failed")); toast(tr("Send failed"), "error"); };
     setUpload({ pct: 0, name: list[0].rel });
     xhr.send(fd);
   };

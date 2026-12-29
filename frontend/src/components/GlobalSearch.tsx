@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Box, Container as ContainerIcon, Mail as MailIcon, File, FileText, Folder, Loader2, Monitor, Palette, Search, Settings, Share2, Tag, User as UserIcon, LayoutPanelLeft, KeyRound, ShieldCheck, FingerprintPattern, TabletSmartphone } from "lucide-react";
+import { BookOpen, Box, ChevronRight, Container as ContainerIcon, Mail as MailIcon, File, FileText, Folder, Loader2, Monitor, Palette, Search, Settings, Share2, Tag, User as UserIcon, LayoutPanelLeft, KeyRound, ShieldCheck, FingerprintPattern, TabletSmartphone } from "lucide-react";
 import type { Container, FileEntry, Me, Share, User } from "../lib/types";
 import type { VMData } from "../pages/vms/types";
 import type { LXCData } from "../pages/vms/containers/types";
 import { cx } from "../lib/format";
-import { english, tr } from "../lib/i18n";
+import { english, lang, tr } from "../lib/i18n";
 import { rank, type Searchable } from "../lib/searchRank";
 import { openAccountDialog, postIntent, revealElement, type AccountDialog } from "../lib/intent";
 import { AppIcon, appById, appForPath, appsFor, hiddenBySimpleMode } from "../desktop/apps";
@@ -16,15 +16,21 @@ import { simpleMode, useUILevel } from "../lib/uilevel";
 import { crumb } from "../lib/simpleMenu";
 import { highlight } from "../lib/highlight";
 import { labelHex, type FileLabel } from "../lib/filelock";
+import { parseGuide, searchHelp, type HelpSection } from "../lib/helpSearch";
+import { categoriesFor, categoryOf as categoryOfGroup, groupLimit, inCategory, type Category } from "../lib/searchCategories";
 
-// Global search (top bar, Ctrl+K / ⌘K, "/"): pages and settings are matched
+// Global search (top bar, Ctrl+K / ⌘K, "/"): a large overlay with category
+// chips (All, Files, Apps, Settings, Help, System; lib/searchCategories.ts),
+// a gear to the search settings (indexing), sections with "More ›" (which
+// picks that category and lists more), grey rows while the NAS answers, and
+// the words searched highlighted. Pages and settings are matched
 // in the browser; shared folders, files, file contents, the items of the apps
 // (notes, recipes, papers…), machines, containers and users come from the
 // NAS, each request on its own with a timeout so a slow one never holds the
 // others back. Files are also found by the name of their shared label. Only what the user may open is listed; the words found are
 // highlighted in the extracts.
 
-type Group = "apps" | "settings" | "shares" | "files" | "labeled" | "content" | "appdata" | "vms" | "docker" | "users";
+type Group = "apps" | "settings" | "shares" | "files" | "labeled" | "content" | "appdata" | "help" | "vms" | "docker" | "users";
 
 /** One match inside the text of an indexed document. */
 interface ContentHit {
@@ -78,6 +84,7 @@ const GROUPS: { id: Group; label: string; max: number }[] = [
   { id: "labeled", label: tr("By label"), max: 6 },
   { id: "content", label: tr("In file contents"), max: 5 },
   { id: "appdata", label: tr("In your apps"), max: 6 },
+  { id: "help", label: tr("Help"), max: 3 },
   { id: "vms", label: tr("Virtual machines and containers"), max: 5 },
   { id: "docker", label: tr("Docker containers"), max: 5 },
   { id: "users", label: tr("Users"), max: 5 },
@@ -227,7 +234,12 @@ function SearchPalette({ me, openPage, onClose, desktop }: { me: Me; openPage: (
   // Simple mode: the advanced pages not in use are not offered (a link still opens them).
   const ui = useUILevel(me);
   const [q, setQ] = useState("");
+  const [cat, setCat] = useState<Category>("all");
   const [sel, setSel] = useState(0);
+  // Under its own chip a group lists more: the NAS is asked for more too.
+  const ask = (c: Category, n: number) => (cat === c ? 30 : n);
+  const fileLimit = ask("files", 8);
+  const appLimit = ask("apps", 3);
   const listRef = useRef<HTMLDivElement>(null);
   const done = (f: () => void) => () => { onClose(); f(); };
 
@@ -310,12 +322,12 @@ function SearchPalette({ me, openPage, onClose, desktop }: { me: Me; openPage: (
     const ctl = new AbortController();
     setFiles((f) => ({ ...f, busy: true }));
     const t = setTimeout(() => {
-      getWithin<{ entries: FileEntry[] }>(`/api/files/search?q=${encodeURIComponent(term)}&limit=8`, 5000, ctl.signal)
+      getWithin<{ entries: FileEntry[] }>(`/api/files/search?q=${encodeURIComponent(term)}&limit=${fileLimit}`, 5000, ctl.signal)
         .then((r) => setFiles({ q: term, entries: r.entries ?? [], busy: false }))
         .catch(() => !ctl.signal.aborted && setFiles({ q: term, entries: [], busy: false }));
     }, 250);
     return () => { clearTimeout(t); ctl.abort(); };
-  }, [q]);
+  }, [q, fileLimit]);
 
   // Contents: the full-text index of the NAS, searched the same way.
   const [content, setContent] = useState<{ q: string; hits: ContentHit[]; busy: boolean }>({ q: "", hits: [], busy: false });
@@ -328,12 +340,12 @@ function SearchPalette({ me, openPage, onClose, desktop }: { me: Me; openPage: (
     const ctl = new AbortController();
     setContent((c) => ({ ...c, busy: true }));
     const t = setTimeout(() => {
-      getWithin<{ hits: ContentHit[] }>(`/api/files/fulltext?q=${encodeURIComponent(term)}&limit=5`, 5000, ctl.signal)
+      getWithin<{ hits: ContentHit[] }>(`/api/files/fulltext?q=${encodeURIComponent(term)}&limit=${fileLimit === 8 ? 5 : fileLimit}`, 5000, ctl.signal)
         .then((r) => setContent({ q: term, hits: r.hits ?? [], busy: false }))
         .catch(() => !ctl.signal.aborted && setContent({ q: term, hits: [], busy: false }));
     }, 250);
     return () => { clearTimeout(t); ctl.abort(); };
-  }, [q]);
+  }, [q, fileLimit]);
 
   // Files by the name of their shared label ("To check"…).
   const [labeled, setLabeled] = useState<{ q: string; hits: LabeledHit[]; busy: boolean }>({ q: "", hits: [], busy: false });
@@ -346,12 +358,12 @@ function SearchPalette({ me, openPage, onClose, desktop }: { me: Me; openPage: (
     const ctl = new AbortController();
     setLabeled((c) => ({ ...c, busy: true }));
     const t = setTimeout(() => {
-      getWithin<{ hits: LabeledHit[] }>(`/api/files/labeled?q=${encodeURIComponent(term)}&limit=6`, 5000, ctl.signal)
+      getWithin<{ hits: LabeledHit[] }>(`/api/files/labeled?q=${encodeURIComponent(term)}&limit=${fileLimit === 8 ? 6 : fileLimit}`, 5000, ctl.signal)
         .then((r) => setLabeled({ q: term, hits: r.hits ?? [], busy: false }))
         .catch(() => !ctl.signal.aborted && setLabeled({ q: term, hits: [], busy: false }));
     }, 250);
     return () => { clearTimeout(t); ctl.abort(); };
-  }, [q]);
+  }, [q, fileLimit]);
 
   // The items of the apps (notes, recipes, papers…), searched by the NAS.
   const [items, setItems] = useState<{ q: string; hits: AppItemHit[]; busy: boolean }>({ q: "", hits: [], busy: false });
@@ -364,17 +376,28 @@ function SearchPalette({ me, openPage, onClose, desktop }: { me: Me; openPage: (
     const ctl = new AbortController();
     setItems((c) => ({ ...c, busy: true }));
     const t = setTimeout(() => {
-      getWithin<{ hits: AppItemHit[] }>(`/api/search/apps?q=${encodeURIComponent(term)}&limit=3`, 5000, ctl.signal)
+      getWithin<{ hits: AppItemHit[] }>(`/api/search/apps?q=${encodeURIComponent(term)}&limit=${appLimit}`, 5000, ctl.signal)
         .then((r) => setItems({ q: term, hits: r.hits ?? [], busy: false }))
         .catch(() => !ctl.signal.aborted && setItems({ q: term, hits: [], busy: false }));
     }, 250);
     return () => { clearTimeout(t); ctl.abort(); };
-  }, [q]);
+  }, [q, appLimit]);
+
+  // Help articles: the guide of the language in use, loaded at the first search.
+  const [guide, setGuide] = useState<HelpSection[] | null>(null);
+  const wantHelp = q.trim().length >= 2;
+  useEffect(() => {
+    if (!wantHelp || guide) return;
+    let live = true;
+    (lang === "fr" ? import("../../../docs/GUIDE.fr.md?raw") : import("../../../docs/GUIDE.md?raw"))
+      .then((m) => live && setGuide(parseGuide(m.default)), () => live && setGuide([]));
+    return () => { live = false; };
+  }, [wantHelp, guide]);
 
   const groups = useMemo(() => {
     const term = q.trim();
     if (!term) return [];
-    const by: Record<Group, Hit[]> = { apps: [], settings: [], shares: [], files: [], labeled: [], content: [], appdata: [], vms: [], docker: [], users: [] };
+    const by: Record<Group, Hit[]> = { apps: [], settings: [], shares: [], files: [], labeled: [], content: [], appdata: [], help: [], vms: [], docker: [], users: [] };
     for (const h of rank(term, statics)) by[h.group].push(h);
     by.shares = rank(term, (shares.data ?? []).map((s): Hit => ({
       key: "share-" + s.name, labels: [s.name], keywords: s.description ? [s.description] : [], sub: s.path, icon: <Share2 size={18} />,
@@ -415,6 +438,10 @@ function SearchPalette({ me, openPage, onClose, desktop }: { me: Me; openPage: (
         run: done(() => { openPage(path); postIntent({ page: "item", app: h.app, id: h.id }); }),
       }];
     }) : [];
+    by.help = guide && term.length >= 2 ? searchHelp(guide, term, 30).map(({ section, snippet }): Hit => ({
+      key: "help-" + section.anchor, labels: [section.title], sub: section.chapter ?? tr("User guide"), snippet, icon: <BookOpen size={18} />,
+      run: done(() => { openPage("/help"); postIntent({ page: "help", anchor: section.anchor }); }),
+    })) : [];
     if (admin) {
       by.vms = rank(term, [
         ...(vms.data?.vms ?? []).map((v): Hit => ({ key: "vm-" + v.name, labels: [v.name], keywords: [tr("virtual machine"), v.os ?? ""], sub: v.template ? tr("Template") : tr("Virtual machine"), icon: <Monitor size={18} />, run: done(() => { openPage("/vms"); postIntent({ page: "vms", kind: "vm", name: v.name }); }) })),
@@ -426,15 +453,25 @@ function SearchPalette({ me, openPage, onClose, desktop }: { me: Me; openPage: (
       }));
       by.users = rank(term, (users.data ?? []).map((u): Hit => ({ key: "user-" + u.username, labels: [u.username, u.fullName], keywords: u.email ? [u.email] : [], sub: u.fullName || u.email, icon: <UserIcon size={18} />, run: done(() => { openPage("/users"); postIntent({ page: "users", name: u.username }); }) })));
     }
-    return GROUPS.map((g) => ({ ...g, hits: by[g.id].slice(0, g.max) })).filter((g) => g.hits.length > 0);
-  }, [q, statics, shares.data, files, labeled, content, items, vms.data, lxc.data, docker.data, users.data, admin]);
+    // Under All, "More ›" when a group has more, or when the NAS gave as many as it was asked.
+    const asked: Partial<Record<Group, number>> = { files: 8, labeled: 6, content: 5 };
+    return GROUPS.filter((g) => inCategory(g.id, cat)).map((g) => ({
+      ...g,
+      hits: by[g.id].slice(0, groupLimit(g.max, cat)),
+      more: cat === "all" && (by[g.id].length > g.max || (!!asked[g.id] && by[g.id].length >= asked[g.id]!)),
+    })).filter((g) => g.hits.length > 0);
+  }, [q, cat, statics, shares.data, files, labeled, content, items, guide, vms.data, lxc.data, docker.data, users.data, admin]);
 
   const flat = groups.flatMap((g) => g.hits);
-  useEffect(() => setSel(0), [q]);
+  useEffect(() => setSel(0), [q, cat]);
   useEffect(() => {
     listRef.current?.querySelector(`[data-i="${sel}"]`)?.scrollIntoView({ block: "nearest" });
   }, [sel]);
   const loading = files.busy || labeled.busy || content.busy || items.busy || (q.trim().length > 0 && (shares.isLoading || (admin && (vms.isLoading || users.isLoading))));
+  // Grey rows while the NAS still searches what the chosen chip shows.
+  const under = (c: Category) => cat === "all" || cat === c;
+  const pending = q.trim().length >= 2 && ((under("files") && (files.busy || labeled.busy || content.busy)) || (under("apps") && items.busy) || (under("help") && !guide));
+  const chips: Record<Category, string> = { all: tr("All results"), files: tr("Files"), apps: tr("Apps"), settings: tr("Settings"), help: tr("Help"), system: tr("System") };
 
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key === "ArrowDown") { e.preventDefault(); setSel((s) => Math.min(flat.length - 1, s + 1)); }
@@ -447,10 +484,10 @@ function SearchPalette({ me, openPage, onClose, desktop }: { me: Me; openPage: (
   // In a portal: the desktop's top bar has a backdrop blur, which would make it
   // the containing block of this fixed overlay and squash it to the bar's height.
   return createPortal(
-    <div className="fixed inset-0 z-[10000] flex items-start justify-center bg-black/40 px-4 pt-[10vh] text-fg" onMouseDown={onClose}>
-      <div role="dialog" aria-modal="true" aria-label={tr("Search")} className="card flex max-h-[70vh] w-[640px] max-w-full flex-col overflow-hidden" onMouseDown={(e) => e.stopPropagation()}>
+    <div className="fixed inset-0 z-[10000] flex items-start justify-center bg-black/45 px-3 pt-[8vh] text-fg backdrop-blur-sm max-sm:pt-3" onMouseDown={onClose}>
+      <div role="dialog" aria-modal="true" aria-label={tr("Search")} data-search-overlay className="card card-raised flex max-h-[78vh] w-[720px] max-w-full flex-col overflow-hidden max-sm:max-h-[calc(100vh-1.5rem)]" onMouseDown={(e) => e.stopPropagation()}>
         <div className="flex items-center gap-2 border-b border-line px-4">
-          <Search size={17} className="shrink-0 text-muted" />
+          <Search size={18} className="shrink-0 text-muted" />
           <input
             autoFocus
             value={q}
@@ -462,16 +499,44 @@ function SearchPalette({ me, openPage, onClose, desktop }: { me: Me; openPage: (
             aria-expanded={flat.length > 0}
             aria-controls="global-search-results"
             aria-activedescendant={flat[sel] ? `gs-${sel}` : undefined}
-            className="h-12 min-w-0 flex-1 bg-transparent text-[14.5px] outline-none"
+            className="h-14 min-w-0 flex-1 bg-transparent text-[15px] outline-none"
           />
           {loading && <Loader2 size={16} className="animate-spin text-muted" />}
+          {admin && (
+            <button type="button" onClick={done(() => openPage("/system/indexing"))} title={tr("Search settings")} aria-label={tr("Search settings")} data-search-settings
+              className="rounded-md p-1.5 text-muted outline-none hover:bg-panel-2 hover:text-fg focus-visible:ring-2 focus-visible:ring-accent">
+              <Settings size={16} />
+            </button>
+          )}
         </div>
-        <div ref={listRef} id="global-search-results" role="listbox" className="overflow-y-auto p-2">
-          {!q.trim() && <div className="px-3 py-6 text-center text-muted text-[13px]">{tr("Type to search. ↑ ↓ to move, Enter to open, Esc to close.")}</div>}
-          {q.trim() && flat.length === 0 && !loading && <div className="px-3 py-6 text-center text-muted text-[13px]">{tr("No results")}</div>}
+        <div role="group" aria-label={tr("Search in")} className="flex gap-1.5 overflow-x-auto border-b border-line px-3 py-2 [scrollbar-width:none]">
+          {categoriesFor(admin).map((c) => (
+            <button key={c} type="button" aria-pressed={cat === c} data-search-chip={c} onClick={() => setCat(c)}
+              className={cx("shrink-0 rounded-full px-3 py-1 text-[12.5px] outline-none transition focus-visible:ring-2 focus-visible:ring-accent", cat === c ? "bg-accent text-white" : "bg-panel-2 text-muted hover:text-fg")}>
+              {chips[c]}
+            </button>
+          ))}
+        </div>
+        <div ref={listRef} id="global-search-results" role="listbox" aria-label={tr("Results")} className="min-h-0 flex-1 overflow-y-auto p-2">
+          {!q.trim() && (
+            <div className="flex flex-col items-center px-3 py-10 text-center text-muted">
+              <span className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-accent-soft text-accent"><Search size={26} /></span>
+              <div className="text-[14px] font-medium text-fg">{tr("Search everything on this NAS")}</div>
+              <div className="mt-1 text-[12.5px]">{tr("Type to search. ↑ ↓ to move, Enter to open, Esc to close.")}</div>
+            </div>
+          )}
+          {q.trim() && flat.length === 0 && !loading && !pending && <div className="px-3 py-6 text-center text-muted text-[13px]">{tr("No results")}</div>}
           {groups.map((g) => (
-            <div key={g.id} className="mb-1">
-              <div className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-muted">{g.label}</div>
+            <div key={g.id} className="mb-1" data-search-group={g.id}>
+              <div className="flex items-center px-3 pb-1 pt-2">
+                <span className="flex-1 text-[11px] font-semibold uppercase tracking-wider text-muted">{g.label}</span>
+                {g.more && (
+                  <button type="button" onClick={() => setCat(categoryOfGroup(g.id))} data-search-more={g.id}
+                    className="flex items-center rounded px-1.5 text-[12px] text-accent outline-none hover:underline focus-visible:ring-2 focus-visible:ring-accent">
+                    {tr("More")} <ChevronRight size={13} />
+                  </button>
+                )}
+              </div>
               {g.hits.map((h) => {
                 i++;
                 const n = i;
@@ -489,7 +554,7 @@ function SearchPalette({ me, openPage, onClose, desktop }: { me: Me; openPage: (
                   >
                     <span className="flex w-[26px] shrink-0 justify-center text-muted">{h.icon}</span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13.5px]">{/^(file|content|item)-/.test(h.key) ? <Marked text={h.title ?? h.labels[0]} q={q} /> : (h.title ?? h.labels[0])}</span>
+                      <span className="block truncate text-[13.5px]"><Marked text={h.title ?? h.labels[0]} q={q} /></span>
                       {h.sub && <span className={cx("block text-muted text-[11.5px]", !h.key.startsWith("other-") && "truncate")}>{h.sub}</span>}
                       {h.snippet && <span className="mt-0.5 line-clamp-2 block text-[12px] text-fg/80"><Marked text={h.snippet} q={q} /></span>}
                     </span>
@@ -498,6 +563,20 @@ function SearchPalette({ me, openPage, onClose, desktop }: { me: Me; openPage: (
               })}
             </div>
           ))}
+          {pending && (
+            <div aria-live="polite" data-search-pending>
+              <div className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-muted">{tr("Searching…")}</div>
+              {[0, 1, 2].map((k) => (
+                <div key={k} aria-hidden className="flex items-center gap-3 px-3 py-2">
+                  <span className="h-[26px] w-[26px] shrink-0 animate-pulse rounded-md bg-panel-2" />
+                  <span className="flex-1 space-y-1.5">
+                    <span className="block h-3 animate-pulse rounded bg-panel-2" style={{ width: `${60 - k * 12}%` }} />
+                    <span className="block h-2.5 animate-pulse rounded bg-panel-2/70" style={{ width: `${40 - k * 6}%` }} />
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </div>,

@@ -180,6 +180,7 @@
 99x-0230-b5-files.sh             3  # Files toolbar API: copy/move job, search in a folder, recycle bin (not measured yet)
 99x-0230-b9b-media.sh           30  # music genres and folders (ffmpeg, a scan); new frame in the bundle
 99x-0230-layout.sh              90  # browser (Playwright image): phone home, icon groups, Files paste, Control Panel, 2FA sign-in; estimate
+99x-0260-shell.sh               60  # browser (Playwright image): top bar pill, apps, widget edit mode, See all, Task Center, search overlay; estimate (not run yet)
 99x-0240-photos-fav.sh            8  with:015-photos.sh  # holidays photos and the photo index of 015; three reindexes
 99x-0240-accounts.sh             16  # restarts the daemon twice (state edited: password age, an expired link); accounts, group and rules removed or put back at the end
 99x-0240-accounts-browser.sh      9  # browser (Playwright image): password change asked at sign-in, invitation page on a phone
