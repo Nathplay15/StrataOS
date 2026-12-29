@@ -101,7 +101,7 @@ export default function Overview() {
                 </div>
               </div>
               <div className="mt-4 grid grid-cols-2 gap-2.5 @xl:grid-cols-4">
-                <Count to="/docker/stacks" icon={<Package size={14} />} label={tr("Projects")} value={`${projects.running}/${projects.total}`} sub={tr("running")} />
+                <Count to="/docker/stacks" icon={<Package size={14} />} label={tr("Compose stacks")} value={`${projects.running}/${projects.total}`} sub={tr("running")} />
                 <Count to="/docker/containers" icon={<ContainerIcon size={14} />} label={tr("Containers")} value={`${running.length}/${all.length}`} sub={tr("running")} />
                 <Count to="/docker/images" icon={<Layers size={14} />} label={tr("Images")} value={i?.Images ?? "—"} />
                 <Count to="/docker/settings" icon={<HardDrive size={14} />} label={tr("Data")} value={data ? bytes(data) : "—"} sub={tr("images, volumes and containers")} />
