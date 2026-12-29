@@ -4,29 +4,24 @@
 // stack backup. Backend: api/h_docker_stacks.go.
 import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Copy, FileUp } from "lucide-react";
+import { Copy, FileUp, Sparkles } from "lucide-react";
 import { api } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
 import { useJobs } from "../../lib/jobs";
 import { tr } from "../../lib/i18n";
 import { simpleMode, useUILevel } from "../../lib/uilevel";
 import { copyText } from "../../lib/clipboard";
-import { Badge, Button, Empty, Field, IconButton, Input, Modal, Notice, Spinner, Switch, Tabs, useUI } from "../../components/ui";
+import { Badge, Button, Checkbox, Empty, Field, IconButton, Input, Modal, Notice, Spinner, Switch, Tabs, useUI } from "../../components/ui";
 import { FolderPicker } from "../../components/FolderPicker";
 import { fromCron, ScheduleEditor, toCron, type Plan } from "../system/Schedules";
 import { ComposeEditor } from "./ComposeEditor";
 import type { ComposeIssue, ForeignProject } from "./stackTypes";
 import { stackNameOK } from "./stackTypes";
+import { exampleCompose, withDataDir } from "./dockerCards";
 
-const sample = `services:
-  web:
-    image: nginx:alpine
-    restart: unless-stopped
-    ports:
-      - "8081:80"
-    volumes:
-      - /srv/strata/web:/usr/share/nginx/html:ro
-`;
+/** The IDs of the signed-in account, for PUID/PGID (api/h_apps0260.go). */
+type AccountIDs = { user: string; found: boolean; uid?: number; gid?: number };
+
 
 type Mode = "write" | "url" | "git" | "run" | "adopt" | "restore";
 
@@ -91,8 +86,13 @@ export function NewStack({ onClose, onCreated }: { onClose: () => void; onCreate
   const { toast } = useUI();
   const [mode, setMode] = useState<Mode>("write");
   const [name, setName] = useState("");
-  const [compose, setCompose] = useState(sample);
+  const [compose, setCompose] = useState("");
   const [env, setEnv] = useState("");
+  // Where the project keeps its files (created if missing, DATA_DIR in .env), and whether it starts at once.
+  const [folder, setFolder] = useState("");
+  const [start, setStart] = useState(true);
+  const ids = useQuery({ queryKey: ["docker-ids"], queryFn: () => api.get<AccountIDs>("/api/docker/ids"), staleTime: Infinity });
+  const myIds = ids.data?.found && ids.data.uid !== undefined && ids.data.gid !== undefined ? { uid: ids.data.uid, gid: ids.data.gid } : null;
   const [issue, setIssue] = useState<ComposeIssue | null>(null);
   const [ek, setEk] = useState(0); // remounts the editor after a file is opened
   const [src, setSrc] = useState({ url: "", branch: "", path: "" });
@@ -106,13 +106,20 @@ export function NewStack({ onClose, onCreated }: { onClose: () => void; onCreate
   const envFile = useRef<HTMLInputElement>(null);
 
   const save = useAction(async (deploy: boolean) => {
-    const v = await api.post<{ ok: boolean; issue: ComposeIssue | null }>("/api/docker/stacks/validate", { name: "", compose, env });
+    const dir = folder.trim();
+    const e = withDataDir(env, dir);
+    const v = await api.post<{ ok: boolean; issue: ComposeIssue | null }>("/api/docker/stacks/validate", { name: "", compose, env: e });
     if (!v.ok) {
       setIssue(v.issue);
       throw new Error(v.issue?.message ?? tr("Invalid compose file"));
     }
-    return api.post("/api/docker/stacks", { name, compose, env, deploy });
+    return api.post("/api/docker/stacks", { name, compose, env: e, deploy, folder: dir });
   }, { success: tr("Stack saved"), onDone: () => onCreated(name) });
+  const insertExample = () => {
+    setCompose(exampleCompose(myIds, folder.trim()));
+    setEk((k) => k + 1);
+    setIssue(null);
+  };
   const doImport = useAction((deploy: boolean) => api.post<{ job: unknown; secret: string }>("/api/docker/stacks/import", {
     name, type: mode, url: src.url.trim(), branch: src.branch.trim(), path: src.path.trim(), env, autoPull: pull.on ? toCron(pull.plan) : "", webhook, deploy,
   }), { onDone: (r) => { track(r.job); if (r.secret) setSecret(r.secret); else onClose(); } });
@@ -142,9 +149,9 @@ export function NewStack({ onClose, onCreated }: { onClose: () => void; onCreate
   const nameOK = stackNameOK(name);
   const footer =
     mode === "write" ? <>
+      <span className="mr-auto"><Checkbox checked={start} onChange={setStart} label={tr("Start right after creating")} /></span>
       <Button onClick={onClose}>{tr("Cancel")}</Button>
-      <Button loading={save.isPending} disabled={!nameOK} onClick={() => save.mutate(false)}>{tr("Save")}</Button>
-      <Button variant="primary" loading={save.isPending} disabled={!nameOK} onClick={() => save.mutate(true)}>{tr("Save and deploy")}</Button>
+      <Button variant="primary" loading={save.isPending} disabled={!nameOK || !compose.trim()} onClick={() => save.mutate(start)} data-deploy>{start ? tr("Deploy") : tr("Save")}</Button>
     </> : mode === "url" || mode === "git" ? <>
       <Button onClick={onClose}>{tr("Cancel")}</Button>
       <Button loading={doImport.isPending} disabled={!nameOK || !src.url} onClick={() => doImport.mutate(false)}>{tr("Import")}</Button>
@@ -163,12 +170,21 @@ export function NewStack({ onClose, onCreated }: { onClose: () => void; onCreate
         {tabs.length > 1 && <Tabs value={mode} onChange={setMode} tabs={tabs} />}
         {mode === "write" && (
           <>
-            <div className="flex flex-wrap items-end gap-3">
-              <div className="min-w-[220px] flex-1"><NameField value={name} onChange={setName} /></div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <NameField value={name} onChange={setName} />
+              <Field label={tr("Data folder (optional)")} hint={tr("Where the app keeps its files; created if missing. In the compose file, write it {0}.", "${DATA_DIR}")}>
+                <FolderPicker value={folder} onChange={setFolder} allowShare={false} placeholder="/srv/strata/…" label={tr("Data folder (optional)")} />
+              </Field>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button icon={<Sparkles size={14} />} onClick={insertExample} data-insert-example>{tr("Insert an example")}</Button>
               <Button icon={<FileUp size={14} />} onClick={() => file.current?.click()}>{tr("Open a compose file…")}</Button>
               <Button icon={<FileUp size={14} />} onClick={() => envFile.current?.click()}>{tr("Open a .env file…")}</Button>
               <input ref={file} type="file" accept=".yml,.yaml,text/yaml,text/plain" className="hidden" onChange={(e) => { open(e.target.files?.[0], setCompose); e.target.value = ""; }} />
               <input ref={envFile} type="file" className="hidden" onChange={(e) => { open(e.target.files?.[0], setEnv); e.target.value = ""; }} />
+            </div>
+            <div className="text-[12.5px] text-muted" data-puid-hint>
+              {myIds ? tr("Apps that ask for PUID and PGID save their files as you with PUID={0} and PGID={1} (account {2}).", myIds.uid, myIds.gid, ids.data!.user) : tr("Apps that ask for PUID and PGID save their files as that user and group (1000 is the first account).")}
             </div>
             {runWarn.length > 0 && <Notice tone="warn">{tr("These options of the command were not carried over: {0}", runWarn.join(" "))}</Notice>}
             <ComposeEditor key={ek} stack="" compose={compose} env={env} onCompose={setCompose} onEnv={setEnv} issue={issue} onIssue={setIssue} height="42vh" />

@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { ArrowUpCircle, Box, CopyPlus, ExternalLink, FileText, Package, Pause, Pencil, Play, Plus, RotateCw, ShieldCheck, Square, SquareTerminal, Trash2, X } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowDown, ArrowUp, ArrowUpCircle, Box, CopyPlus, ExternalLink, FileText, Info, Package, Pause, Pencil, Play, Plus, RotateCw, ShieldCheck, SquareTerminal, Trash2, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { api, wsURL } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
 import type { Container, ContainerHealth, ContainerStats } from "../../lib/types";
 import { bytes, cx } from "../../lib/format";
-import { Badge, Button, Card, Checkbox, Empty, ErrorBox, Field, Health, IconButton, Input, Modal, Notice, PageHeader, Select, Spinner, Switch, useUI } from "../../components/ui";
+import { Badge, Button, Card, Checkbox, Empty, ErrorBox, Field, IconButton, Input, Modal, Notice, PageHeader, Select, Spinner, Switch, useUI } from "../../components/ui";
 import { useJobs } from "../../lib/jobs";
 import { secretName } from "../../lib/envfile";
 import { simpleMode, useUILevel } from "../../lib/uilevel";
@@ -17,6 +17,8 @@ import { GuestFirewallModal } from "../system/firewall/GuestFirewall";
 import { tr, locale } from "../../lib/i18n";
 import { useIntent } from "../../lib/intent";
 import { UpdateBadge, UpdatesBar, useApplyUpdate, useDockerUpdates } from "./updates";
+import { ItemMenu } from "../storage/ItemMenu";
+import { imageParts, nasShare, netRates, stateTone, switchOn } from "./dockerCards";
 
 export function DockerGuard({ children }: { children: React.ReactNode }) {
   const info = useQuery({ queryKey: ["docker-info"], queryFn: () => api.get<{ available: boolean; error?: string }>("/api/docker/info"), staleTime: 30000 });
@@ -297,6 +299,22 @@ function Detail({ id, onClose }: { id: string; onClose: () => void }) {
   );
 }
 
+type NetRate = Record<string, { rx: number; tx: number }>;
+
+/** One bar of a card (processor or memory). */
+function UseBar({ label, value, text }: { label: string; value: number; text: string }) {
+  return (
+    <div>
+      <div className="mb-1 flex justify-between gap-2 text-[11.5px]"><span className="text-muted">{label}</span><span className="tabular-nums">{text}</span></div>
+      <div className="h-1.5 overflow-hidden rounded-full bg-line" role="progressbar" aria-label={label} aria-valuenow={Math.round(value)} aria-valuemin={0} aria-valuemax={100}>
+        <div className={cx("h-full rounded-full transition-all", value >= 90 ? "bg-danger" : value >= 75 ? "bg-warn" : "bg-accent")} style={{ width: `${Math.max(0, Math.min(100, value))}%` }} />
+      </div>
+    </div>
+  );
+}
+
+const stateText = (s: string) => ({ running: tr("Running"), paused: tr("Paused"), restarting: tr("Restarting"), exited: tr("Stopped"), created: tr("Not started"), dead: tr("Broken"), removing: tr("Removing") })[s] ?? s;
+
 export default function Containers() {
   const { confirm } = useUI();
   const [logs, setLogs] = useState<Container | null>(null);
@@ -309,15 +327,31 @@ export default function Containers() {
   const advanced = !simpleMode(useUILevel());
   const [filter, setFilter] = useState("");
   useIntent("docker", (i) => setFilter(i.name));
+  const qc = useQueryClient();
   const { data, isLoading, error } = useQuery({ queryKey: ["containers"], queryFn: () => api.get<Container[]>("/api/docker/containers"), refetchInterval: 5000 });
   const stats = useQuery({ queryKey: ["container-stats"], queryFn: () => api.get<Record<string, ContainerStats>>("/api/docker/stats"), refetchInterval: 5000 });
+  const info = useQuery({ queryKey: ["docker-info"], queryFn: () => api.get<{ info?: { NCPU?: number } }>("/api/docker/info"), staleTime: 30000 });
   const health = useQuery({ queryKey: ["docker-health"], queryFn: () => api.get<ContainerHealth[]>("/api/docker/health"), refetchInterval: 30000 });
   const act = useAction((p: { id: string; action: string }) => api.post(`/api/docker/containers/${p.id}/${p.action}`));
+  // The switch of a card: the server brings the container to the asked state (nothing if it is already there).
+  const power = useAction((p: { id: string; on: boolean }) => api.post(`/api/docker/containers/${p.id}/power`, { on: p.on }), { onDone: () => qc.invalidateQueries({ queryKey: ["containers"] }) });
   const del = useAction((id: string) => api.del(`/api/docker/containers/${id}`), { success: tr("Container deleted") });
   const updates = useDockerUpdates();
   const update = useApplyUpdate();
   const host = location.hostname;
   const list = (data ?? []).filter((c) => !filter || name(c).includes(filter) || c.Image.includes(filter));
+  // Network speeds: the counters of two answers apart.
+  const [net, setNet] = useState<NetRate>({});
+  const prev = useRef<{ at: number; s: Record<string, ContainerStats> } | null>(null);
+  useEffect(() => {
+    if (!stats.data) return;
+    const at = stats.dataUpdatedAt;
+    const p = prev.current;
+    if (p && p.at === at) return;
+    setNet(netRates(p?.s, stats.data, p ? (at - p.at) / 1000 : 0));
+    prev.current = { at, s: stats.data };
+  }, [stats.data, stats.dataUpdatedAt]);
+  const ncpu = info.data?.info?.NCPU;
 
   return (
     <div>
@@ -328,67 +362,77 @@ export default function Containers() {
       <DockerGuard>
         <ErrorBox error={error} />
         <UpdatesBar />
-        <Card pad={false}>
-          {isLoading ? <Spinner /> : !list.length ? <Empty icon={<Box />} title={tr("No containers")} text={tr("Install an application from the App Center or create a container.")} /> : (
-            <div className="overflow-x-auto">
-              <table className="table">
-                <thead><tr><th>{tr("Name")}</th><th>{tr("Status")}</th><th>{tr("Image")}</th><th>{tr("Ports")}</th><th>CPU</th><th>{tr("Memory")}</th><th /></tr></thead>
-                <tbody>
-                  {list.map((c) => {
-                    const st = stats.data?.[c.Id];
-                    const running = c.State === "running";
-                    const bad = health.data?.find((h) => h.id === c.Id);
-                    const stack = c.Labels["com.docker.compose.project"];
-                    const upd = updates.data?.containers.find((u) => u.id === c.Id)?.status === "available";
-                    const ports = [...new Map(c.Ports.filter((p) => p.PublicPort).map((p) => [`${p.PublicPort}/${p.Type}`, p])).values()];
-                    return (
-                      <tr key={c.Id}>
-                        <td>
-                          <button className="whitespace-nowrap text-left font-medium hover:text-accent" onClick={() => setInspect(c.Id)}>{name(c)}</button>
-                          <div className="min-w-[180px] text-muted text-[11.5px]">{c.Status}{stack && <> {" "}{tr("· stack")}{" "}<b>{stack}</b></>}</div>
-                          {upd && <div className="mt-1"><UpdateBadge /></div>}
-                        </td>
-                        <td className="flex items-center gap-1.5"><Health value={c.State} />{bad && <Badge tone="warn" title={`${bad.reason}\n${bad.lastLogs}`}>{tr("Crashing")}</Badge>}</td>
-                        <td className="mono max-w-[260px] truncate text-muted" title={c.Image}>{c.Image}</td>
-                        <td>
-                          <div className="flex flex-wrap gap-1">
-                            {ports.map((p) => p.Type === "tcp" ? (
-                              <a key={`${p.PublicPort}${p.Type}`} href={`http://${host}:${p.PublicPort}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-md bg-accent-soft px-1.5 py-0.5 text-[11.5px] text-accent hover:underline">{p.PublicPort}<ExternalLink size={10} /></a>
-                            ) : <Badge key={`${p.PublicPort}${p.Type}`}>{p.PublicPort}/udp</Badge>)}
-                          </div>
-                        </td>
-                        <td className="text-[12.5px]">{st ? `${st.cpuPercent.toFixed(1)} %` : "—"}</td>
-                        <td className="text-[12.5px]">{st ? bytes(st.memUsage) : "—"}</td>
-                        <td className="text-right whitespace-nowrap">
-                          <IconButton title={tr("Firewall")} onClick={() => setFw(name(c))}><ShieldCheck size={15} /></IconButton>
-                          {running ? (
-                            <>
-                              <IconButton title={tr("Stop")} onClick={() => act.mutate({ id: c.Id, action: "stop" })}><Square size={15} /></IconButton>
-                              <IconButton title={tr("Restart")} onClick={() => act.mutate({ id: c.Id, action: "restart" })}><RotateCw size={15} /></IconButton>
-                              <IconButton title={tr("Pause")} onClick={() => act.mutate({ id: c.Id, action: "pause" })}><Pause size={15} /></IconButton>
-                              <IconButton title={tr("Console")} onClick={() => setShell(c)}><SquareTerminal size={15} /></IconButton>
-                            </>
-                          ) : c.State === "paused" ? (
-                            <IconButton title={tr("Resume")} onClick={() => act.mutate({ id: c.Id, action: "unpause" })}><Play size={15} /></IconButton>
-                          ) : (
-                            <IconButton title={tr("Start")} onClick={() => act.mutate({ id: c.Id, action: "start" })}><Play size={15} /></IconButton>
-                          )}
-                          {upd && <IconButton title={tr("Update")} className="!text-warn" onClick={() => update.mutate({ container: c.Id })}><ArrowUpCircle size={15} /></IconButton>}
-                          <IconButton title={tr("Logs")} onClick={() => setLogs(c)}><FileText size={15} /></IconButton>
-                          {advanced && !stack && <IconButton title={tr("Edit")} onClick={() => setEdit({ id: c.Id, mode: "edit" })}><Pencil size={15} /></IconButton>}
-                          {advanced && <IconButton title={tr("Duplicate")} onClick={() => setEdit({ id: c.Id, mode: "duplicate" })}><CopyPlus size={15} /></IconButton>}
-                          {advanced && !stack && <IconButton title={tr("Turn into a stack")} onClick={() => setToStack(c)}><Package size={15} /></IconButton>}
-                          <IconButton title={tr("Delete")} className="hover:!text-danger" onClick={async () => { if (await confirm({ title: tr("Delete {0}?", name(c)), text: stack ? tr("This container belongs to the stack \"{0}\": it will be recreated on the next deployment.", stack) : tr("The container will be stopped and deleted. Its named volumes are kept."), danger: true })) del.mutate(c.Id); }}><Trash2 size={15} /></IconButton>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </Card>
-        {act.isPending && <div className="mt-3"><Notice>{tr("Operation in progress…")}</Notice></div>}
+        {isLoading ? <Spinner /> : !list.length ? <Card><Empty icon={<Box />} title={tr("No containers")} text={tr("Install an application from the App Center or create a container.")} /></Card> : (
+          <div className="@container"><div className="grid gap-4 @2xl:grid-cols-2 @5xl:grid-cols-3" data-container-cards>
+            {list.map((c) => {
+              const st = stats.data?.[c.Id];
+              const running = c.State === "running";
+              const bad = health.data?.find((h) => h.id === c.Id);
+              const stack = c.Labels["com.docker.compose.project"];
+              const upd = updates.data?.containers.find((u) => u.id === c.Id)?.status === "available";
+              const ports = [...new Map(c.Ports.filter((p) => p.PublicPort).map((p) => [`${p.PublicPort}/${p.Type}`, p])).values()];
+              const img = imageParts(c.Image);
+              const cpu = st ? nasShare(st.cpuPercent, ncpu) : 0;
+              const mem = st && st.memLimit > 0 ? (st.memUsage / st.memLimit) * 100 : 0;
+              const n = net[c.Id];
+              const busy = power.isPending && power.variables?.id === c.Id;
+              const askDelete = async () => {
+                if (await confirm({ title: tr("Delete {0}?", name(c)), text: stack ? tr("This container belongs to the stack \"{0}\": it will be recreated on the next deployment.", stack) : tr("The container will be stopped and deleted. Its named volumes are kept."), danger: true })) del.mutate(c.Id);
+              };
+              return (
+                <Card key={c.Id} pad={false} data-container={name(c)} data-state={c.State}>
+                  <div className="p-4">
+                    <div className="flex items-start gap-3">
+                      <div className={cx("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl", running ? "bg-accent-soft text-accent" : "bg-panel-2 text-muted")}><Box size={19} /></div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button className="min-w-0 truncate text-left font-semibold hover:text-accent" onClick={() => setInspect(c.Id)} title={tr("Details")}>{name(c)}</button>
+                          <Badge tone={stateTone(c.State)} dot>{stateText(c.State)}</Badge>
+                          {bad && <Badge tone="warn" title={`${bad.reason}\n${bad.lastLogs}`}>{tr("Crashing")}</Badge>}
+                        </div>
+                        <div className="mt-0.5 truncate text-[12px] text-muted" title={c.Image} data-image-line>
+                          {img.name}{img.version && <> · {img.version}</>}{stack && <> · {stack}</>}
+                        </div>
+                      </div>
+                      <Switch checked={switchOn(c.State)} disabled={busy || c.State === "removing" || c.State === "dead"} aria-label={tr("Run {0}", name(c))} onChange={(on) => power.mutate({ id: c.Id, on })} />
+                    </div>
+                    {upd && <div className="mt-2"><UpdateBadge /></div>}
+                    <div className="mt-3 grid grid-cols-2 gap-3">
+                      <UseBar label={tr("Processor")} value={cpu} text={st ? `${cpu < 1 && cpu > 0 ? "< 1" : Math.round(cpu)} %` : "—"} />
+                      <UseBar label={tr("Memory")} value={mem} text={st ? bytes(st.memUsage) : "—"} />
+                    </div>
+                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-muted">
+                      <span className="inline-flex items-center gap-1" title={tr("Sent")}><ArrowUp size={12} />{running && n ? `${bytes(n.tx)}/s` : "—"}</span>
+                      <span className="inline-flex items-center gap-1" title={tr("Received")}><ArrowDown size={12} />{running && n ? `${bytes(n.rx)}/s` : "—"}</span>
+                      {ports.map((p) => p.Type === "tcp" ? (
+                        <a key={`${p.PublicPort}${p.Type}`} href={`http://${host}:${p.PublicPort}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-md bg-accent-soft px-1.5 py-0.5 text-[11.5px] text-accent hover:underline">{p.PublicPort}<ExternalLink size={10} /></a>
+                      ) : <Badge key={`${p.PublicPort}${p.Type}`}>{p.PublicPort}/udp</Badge>)}
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-end gap-1 border-t border-line bg-panel-2/50 px-3 py-1.5">
+                    {running && <IconButton title={tr("Terminal")} onClick={() => setShell(c)}><SquareTerminal size={15} /></IconButton>}
+                    <IconButton title={tr("Logs")} onClick={() => setLogs(c)}><FileText size={15} /></IconButton>
+                    {upd && <IconButton title={tr("Update")} className="!text-warn" onClick={() => update.mutate({ container: c.Id })}><ArrowUpCircle size={15} /></IconButton>}
+                    <ItemMenu label={name(c)} actions={[
+                      { label: tr("Terminal"), icon: <SquareTerminal size={15} />, hidden: !running, onClick: () => setShell(c) },
+                      { label: tr("Logs"), icon: <FileText size={15} />, onClick: () => setLogs(c) },
+                      { label: tr("Details"), icon: <Info size={15} />, onClick: () => setInspect(c.Id) },
+                      { label: tr("Restart"), icon: <RotateCw size={15} />, separator: true, hidden: !running, onClick: () => act.mutate({ id: c.Id, action: "restart" }) },
+                      { label: tr("Pause"), icon: <Pause size={15} />, hidden: !running || !advanced, onClick: () => act.mutate({ id: c.Id, action: "pause" }) },
+                      { label: tr("Resume"), icon: <Play size={15} />, separator: true, hidden: c.State !== "paused", onClick: () => act.mutate({ id: c.Id, action: "unpause" }) },
+                      { label: tr("Firewall"), icon: <ShieldCheck size={15} />, onClick: () => setFw(name(c)) },
+                      { label: tr("Edit"), icon: <Pencil size={15} />, hidden: !advanced || !!stack, onClick: () => setEdit({ id: c.Id, mode: "edit" }) },
+                      { label: tr("Duplicate"), icon: <CopyPlus size={15} />, hidden: !advanced, onClick: () => setEdit({ id: c.Id, mode: "duplicate" }) },
+                      { label: tr("Turn into a stack"), icon: <Package size={15} />, hidden: !advanced || !!stack, onClick: () => setToStack(c) },
+                      { label: tr("Delete"), icon: <Trash2 size={15} />, danger: true, separator: true, onClick: () => void askDelete() },
+                    ]} />
+                  </div>
+                </Card>
+              );
+            })}
+          </div></div>
+        )}
+        {(act.isPending || power.isPending) && <div className="mt-3"><Notice>{tr("Operation in progress…")}</Notice></div>}
       </DockerGuard>
       {logs && <LogsModal id={logs.Id} title={name(logs)} onClose={() => setLogs(null)} />}
       {shell && <ShellModal id={shell.Id} title={name(shell)} onClose={() => setShell(null)} />}
