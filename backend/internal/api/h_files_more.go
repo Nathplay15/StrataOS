@@ -193,18 +193,24 @@ func (s *Server) fileMoreRoutes() {
 	})
 
 	// Copy or move items into a folder, possibly on another share or volume.
-	// Names already taken get a " (2)" suffix: nothing is ever overwritten.
+	// Names already taken get a " (2)" suffix by default; conflict "skip"
+	// leaves them, "replace" puts the pasted item in their place (the old
+	// one to the recycle bin when the shared folder has one; h_files_paste.go).
 	s.user("POST /api/files/copy", func(r *http.Request) (any, error) {
 		var req struct {
-			Paths []string `json:"paths"`
-			To    string   `json:"to"`
-			Move  bool     `json:"move"`
+			Paths    []string `json:"paths"`
+			To       string   `json:"to"`
+			Move     bool     `json:"move"`
+			Conflict string   `json:"conflict"`
 		}
 		if err := decode(r, &req); err != nil {
 			return nil, err
 		}
 		if len(req.Paths) == 0 || len(req.Paths) > 1000 {
 			return nil, badRequest("nothing to copy")
+		}
+		if !validPasteMode(req.Conflict) {
+			return nil, badRequest("unknown conflict choice")
 		}
 		dst, err := s.locate(r, req.To)
 		if err != nil {
@@ -237,6 +243,25 @@ func (s *Server) fileMoreRoutes() {
 			if dst.abs == t.abs || strings.HasPrefix(dst.abs, t.abs+"/") {
 				return nil, badRequest("a folder cannot be copied into itself")
 			}
+			// Replace: the item it would replace must be one the caller may
+			// delete (rights, locks, closed sub-shares), checked now.
+			if old := filepath.Join(dst.abs, path.Base(t.rel)); req.Conflict == pasteReplace && old != t.abs {
+				if _, err := os.Lstat(old); err == nil {
+					if strings.HasPrefix(t.abs, old+"/") {
+						return nil, badRequest("a folder cannot be replaced by what it holds")
+					}
+					ot, err := s.locate(r, old)
+					if err != nil {
+						return nil, err
+					}
+					if !ot.removable() || ot.protected() {
+						return nil, &Error{Status: http.StatusForbidden, Msg: "cannot replace " + old}
+					}
+					if err := s.checkRemovableTree(userOf(r), isAdmin(r), ot); err != nil {
+						return nil, err
+					}
+				}
+			}
 			srcs = append(srcs, t)
 		}
 		user, admin := userOf(r), isAdmin(r)
@@ -261,10 +286,22 @@ func (s *Server) fileMoreRoutes() {
 				if err != nil {
 					return err
 				}
-				name, err := freeName(drt, dst.rel, path.Base(t.rel))
+				base := path.Base(t.rel)
+				if req.Conflict == pasteSkip || req.Conflict == pasteReplace {
+					if filepath.Join(dst.abs, base) == t.abs { // pasted where it already is
+						srt.Close()
+						continue
+					}
+				}
+				name, skip, replace, err := pastePlan(drt, dst.rel, base, req.Conflict)
 				if err != nil {
 					srt.Close()
 					return err
+				}
+				if skip {
+					j.Logf("%s: already in the destination, left as it is", base)
+					srt.Close()
+					continue
 				}
 				to := path.Join(dst.rel, name)
 				moved := false
@@ -328,6 +365,12 @@ func (s *Server) fileMoreRoutes() {
 					}
 				}
 				srt.Close()
+				if replace {
+					if _, err := s.pasteReplaceExisting(user, drt, dst.abs, dst.rel, name, base); err != nil {
+						return fmt.Errorf("%s: %w", base, err)
+					}
+					j.Logf("%s: the item already there was replaced", base)
+				}
 				j.SetProgress(float64(i+1) / float64(len(srcs)) * 100)
 			}
 			return nil
