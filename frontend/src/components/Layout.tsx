@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  LayoutGrid, ChevronDown, Database, FolderOpen, LayoutDashboard, ListChecks, History, LogOut, Menu, Moon, Power, RefreshCcw, Settings, ShieldCheck, Sun, User, X, Loader2, CheckCircle2, XCircle, CircleStop, KeyRound, Images, FingerprintPattern, Smartphone, TabletSmartphone, Palette, KeySquare, Mail,
+  LayoutGrid, ChevronDown, Database, FolderOpen, LayoutDashboard, History, LogOut, Menu, Moon, Power, RefreshCcw, Settings, ShieldCheck, Sun, User, X, KeyRound, Images, FingerprintPattern, Smartphone, TabletSmartphone, Palette, KeySquare, Mail,
 } from "lucide-react";
 import logo from "../logo.svg";
 import { setUIMode } from "../desktop/mode";
@@ -20,14 +20,12 @@ import { meets } from "../lib/passpolicy";
 import { MobileDevicesModal } from "./MobileDevices";
 import { SessionsModal } from "./Sessions";
 import { api, errorDetail } from "../lib/api";
-import { useJobs } from "../lib/jobs";
 import type { Me, Overview } from "../lib/types";
 import { NotificationCenter } from "./NotificationCenter";
-import { StopJobButton } from "./StopJob";
-import { useDismiss } from "../lib/a11y";
-import { cx, ago } from "../lib/format";
-import { Button, Field, Input, Modal, PageBoundary, Popover, Progress, useUI } from "./ui";
-import { tr, srv, jobLog } from "../lib/i18n";
+import { JobsMenu } from "./TaskCenter";
+import { cx } from "../lib/format";
+import { Button, Field, Input, Modal, PageBoundary, Popover, useUI } from "./ui";
+import { tr } from "../lib/i18n";
 import { LangSwitch } from "./LangSwitch";
 import { GlobalSearch } from "./GlobalSearch";
 import { AppearanceModal } from "./Appearance";
@@ -93,6 +91,9 @@ function PageTabs({ paths }: { paths: string[] }) {
   );
 }
 
+// The tasks menu moved to TaskCenter.tsx; still exported here for the desktop.
+export { JobsMenu };
+
 export function useTheme() {
   const [theme, setTheme] = useState<string>(savedTheme);
   useEffect(() => {
@@ -104,74 +105,6 @@ export function useTheme() {
     }
   }, [theme]);
   return [theme, setTheme] as const;
-}
-
-function JobIcon({ status }: { status: string }) {
-  if (status === "running") return <Loader2 size={16} className="mt-0.5 shrink-0 animate-spin text-accent" />;
-  if (status === "success") return <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-ok" />;
-  if (status === "cancelled") return <CircleStop size={16} className="mt-0.5 shrink-0 text-warn" />;
-  return <XCircle size={16} className="mt-0.5 shrink-0 text-danger" />;
-}
-
-export function JobsMenu() {
-  const { jobs } = useJobs();
-  const [open, setOpen] = useState(false);
-  const [detail, setDetail] = useState<string | null>(null);
-  const running = jobs.filter((j) => j.status === "running");
-  const ref = useRef<HTMLDivElement>(null);
-  useDismiss(ref, open && !detail, () => setOpen(false));
-  const { data: job } = useQuery({
-    queryKey: ["job", detail],
-    queryFn: () => api.get<import("../lib/types").Job>(`/api/jobs/${detail}`),
-    enabled: !!detail,
-    refetchInterval: (q) => (q.state.data?.status === "running" ? 1500 : false),
-  });
-  return (
-    <div className="relative" ref={ref}>
-      <button onClick={() => setOpen(!open)} aria-expanded={open} aria-label={running.length ? tr("Tasks ({0} running)", running.length) : tr("Tasks")} className="relative flex h-9 items-center gap-2 rounded-lg px-2.5 text-muted hover:bg-panel-2 hover:text-fg">
-        {running.length > 0 ? <Loader2 size={17} className="animate-spin text-accent" /> : <ListChecks size={17} />}
-        <span className="hidden text-[13px] sm:inline">{tr("Tasks")}</span>
-        {running.length > 0 && <span className="rounded-full bg-accent px-1.5 text-[11px] font-semibold text-white">{running.length}</span>}
-      </button>
-      {open && (
-        <div className="card absolute right-0 top-11 z-40 w-[380px] max-w-[calc(100vw-2rem)] p-2">
-          <div className="px-2 py-1.5 text-[12px] font-medium text-muted">{tr("Background tasks")}</div>
-          {jobs.length === 0 && <div className="px-2 py-6 text-center text-muted text-[13px]">{tr("No recent tasks")}</div>}
-          <div className="max-h-[420px] overflow-y-auto">
-            {jobs.slice(0, 20).map((j) => (
-              <div key={j.id} className="flex w-full items-start gap-1 rounded-lg hover:bg-panel-2">
-                <button onClick={() => setDetail(j.id)} className="flex min-w-0 flex-1 items-start gap-2.5 px-2 py-2 text-left">
-                  <JobIcon status={j.status} />
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-[13px]">{srv(j.title)}</div>
-                    <div className="text-[11.5px] text-muted">{ago(j.started)}{j.status === "cancelled" ? ` · ${tr("stopped by {0}", j.cancelledBy ?? "")}` : j.error ? ` · ${srv(j.error)}` : ""}</div>
-                    {j.status === "running" && <Progress className="mt-1.5" value={j.progress} indeterminate={j.progress < 0} />}
-                  </div>
-                </button>
-                {j.status === "running" && <StopJobButton job={j} className="mt-1.5 mr-1 shrink-0" />}
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-      <Modal open={!!detail} onClose={() => setDetail(null)} title={job ? srv(job.title) : tr("Task")} wide>
-        {job && (
-          <div className="space-y-3">
-            {job.status === "running" && (
-              <div className="flex items-center gap-3">
-                <Progress className="flex-1" value={job.progress} indeterminate={job.progress < 0} />
-                <StopJobButton job={job} variant="secondary" />
-              </div>
-            )}
-            {job.status === "running" && job.cancellable === false && job.cancelReason && <div className="text-muted text-[12.5px]">{srv(job.cancelReason)}</div>}
-            {job.status === "cancelled" && <div className="text-warn text-[13px]">{tr("Stopped by {0}", job.cancelledBy ?? "")}</div>}
-            {job.error && <div className="text-danger text-[13px]">{srv(job.error)}</div>}
-            <pre className="mono max-h-[50vh] overflow-auto whitespace-pre-wrap rounded-xl bg-[#0b0f1c] p-4 text-[#cbd3e6]">{jobLog(job.log, job.logKeys) || tr("(no output)")}</pre>
-          </div>
-        )}
-      </Modal>
-    </div>
-  );
 }
 
 export function PasswordModal({ open, onClose }: { open: boolean; onClose: () => void }) {

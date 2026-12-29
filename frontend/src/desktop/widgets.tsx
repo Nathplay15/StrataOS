@@ -1,16 +1,16 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, GripVertical, Ellipsis, Pencil, Pin, PinOff, RefreshCw, Settings2, Trash2, XCircle } from "lucide-react";
+import { AlertTriangle, Check, CheckCircle2, GripVertical, Ellipsis, Minus, Pencil, Pin, PinOff, Plus, RefreshCw, Settings2, Trash2, XCircle } from "lucide-react";
 import { api, errorDetail } from "../lib/api";
 import type { Container, Disk, Me, Overview, ScheduleRun, SystemInfo } from "../lib/types";
 import type { VMData } from "../pages/vms/types";
 import type { LXCData } from "../pages/vms/containers/types";
 import { ago, bytes, cx, duration, pct, rate } from "../lib/format";
-import { Button, Checkbox, MenuItem, Modal, Progress, useUI } from "../components/ui";
+import { MenuItem, Progress, useUI } from "../components/ui";
 import { tr, srv } from "../lib/i18n";
 import { usePrefs, useSavePrefs } from "../lib/appearance";
 import { useWM } from "./wm";
-import { ADMIN_WIDGETS, WIDGET_IDS, dropWidget, moveWidget, setWidgetOpt, shownWidgets, toggleWidget, visibleWidgets, type WidgetId } from "./widgetList";
+import { dropWidget, galleryGroups, moveWidget, setWidgetOpt, shownWidgets, toggleWidget, visibleWidgets, widgetLimit, type WidgetCategory, type WidgetId } from "./widgetList";
 import { ContextMenu, MenuSeparator, menuPoint } from "./ContextMenu";
 import { fetchStats } from "../lib/stats";
 import { shown, useUILevel } from "../lib/uilevel";
@@ -468,14 +468,121 @@ function WidgetSlot({ id, me, ov, onCustomize }: { id: WidgetId; me: Me; ov?: Ov
   );
 }
 
-/** The panel on the right of the desktop, below the top bar: open or closed with the top-bar button; pinned widgets always shown. */
-export function WidgetPanel({ me, ov, onCustomize }: { me: Me; ov?: Overview; onCustomize: () => void }) {
+
+/** One line about each widget, in the gallery of the edit mode. */
+export const WIDGET_DESCRIPTIONS: Record<WidgetId, string> = {
+  start: tr("The first steps to set up a new NAS."),
+  device: tr("Name, time running, processor, memory, space and temperature."),
+  activity: tr("Who is signed in, and from where."),
+  photos: tr("The latest pictures added to Photos."),
+  status: tr("Whether everything is fine, in one sentence."),
+  resources: tr("Processor and memory use, network speed."),
+  storage: tr("Space used and free on each volume."),
+  apps: tr("How many applications are running."),
+  network: tr("Download and upload speed over the last minutes."),
+  docker: tr("The containers and whether they run."),
+  vms: tr("Virtual machines and LXC containers that are running."),
+  ups: tr("Mains power or battery, and the charge left."),
+  backups: tr("The result of the last backups."),
+  temps: tr("The temperature of each disk."),
+  notifications: tr("The problems to look at now."),
+};
+
+const CATEGORY_LABELS: Record<WidgetCategory, string> = {
+  system: tr("System"),
+  storage: tr("Storage and backups"),
+  apps: tr("Applications"),
+  personal: tr("For me"),
+};
+
+/** One docked widget in edit mode: a round "−" badge removes it, it can be dragged or moved with the arrow keys of its handle. */
+function EditSlot({ id, index, count, dragging, onDragStart, onDragOver, onDragEnd, onMove, onRemove, children }: {
+  id: WidgetId;
+  index: number;
+  count: number;
+  dragging: boolean;
+  onDragStart: () => void;
+  onDragOver: () => void;
+  onDragEnd: () => void;
+  onMove: (delta: number) => void;
+  onRemove: () => void;
+  children: ReactNode;
+}) {
+  const name = WIDGET_LABELS[id];
+  return (
+    <div
+      draggable
+      onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", id); onDragStart(); }}
+      onDragOver={(e) => { e.preventDefault(); onDragOver(); }}
+      onDragEnd={onDragEnd}
+      onDrop={(e) => e.preventDefault()}
+      data-edit-widget={id}
+      className={cx("relative cursor-grab rounded-2xl ring-2 ring-white/50 transition active:cursor-grabbing", dragging && "opacity-50")}
+    >
+      {/* The card itself does nothing while editing: no click opens its app. */}
+      <div className="pointer-events-none select-none" aria-hidden inert>{children}</div>
+      <button type="button" onClick={onRemove} aria-label={tr("Remove {0}", name)} title={tr("Remove")}
+        className="absolute -left-2 -top-2 z-[1] flex h-6 w-6 items-center justify-center rounded-full bg-danger text-white shadow-md outline-none transition hover:scale-110 focus-visible:ring-2 focus-visible:ring-white">
+        <Minus size={15} strokeWidth={3} />
+      </button>
+      <button type="button" aria-label={tr("Move {0} (arrow keys, place {1} of {2})", name, index + 1, count)} title={tr("Drag to move")}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+            e.preventDefault();
+            onMove(e.key === "ArrowUp" ? -1 : 1);
+            const btn = e.currentTarget;
+            requestAnimationFrame(() => btn.focus());
+          }
+        }}
+        className="absolute right-2 top-2 z-[1] flex h-7 w-7 items-center justify-center rounded-lg bg-panel/90 text-muted shadow-sm outline-none hover:text-fg focus-visible:ring-2 focus-visible:ring-accent">
+        <GripVertical size={15} />
+      </button>
+    </div>
+  );
+}
+
+/** The panel on the right of the desktop, below the top bar: open or closed with the top-bar button; pinned widgets always shown.
+ *  In edit mode every chosen widget is shown, with its "−" badge, in an order that can be changed. */
+export function WidgetPanel({ me, ov, editing, onCustomize }: { me: Me; ov?: Overview; editing: boolean; onCustomize: () => void }) {
   const [open] = useWidgetsOpen();
-  const ids = useShownWidgets(me);
-  if (ids.length === 0) return null;
+  const shownNow = useShownWidgets(me);
+  const prefs = usePrefs();
+  const save = useSavePrefs();
+  const { toast } = useUI();
+  const admin = me.role === "admin";
+  const all = prefs.data ? shownWidgets(prefs.data.widgets, admin) : [];
+  // While dragging, the order on screen (saved when the drag ends).
+  const [order, setOrder] = useState<WidgetId[] | null>(null);
+  const [drag, setDrag] = useState<WidgetId | null>(null);
+  const fail = (e: unknown) => toast(srv((e as Error).message), "error", errorDetail(e));
+  const saveList = (list: WidgetId[]) => save({ widgets: list }).catch(fail);
+  if (editing) {
+    const list = order ?? all;
+    return (
+      <aside aria-label={tr("Widgets (editing)")} data-widget-panel="edit" className="absolute bottom-3 right-3 top-3 z-[8001] w-72 space-y-4 overflow-y-auto px-2 pb-8 pt-2 [scrollbar-width:none]">
+        {list.map((id, i) => (
+          <EditSlot key={id} id={id} index={i} count={list.length} dragging={drag === id}
+            onDragStart={() => { setDrag(id); setOrder(all); }}
+            onDragOver={() => { if (drag && drag !== id) setOrder(dropWidget(list, drag, id)); }}
+            onDragEnd={() => { if (order && order.join() !== all.join()) saveList(order); setDrag(null); setOrder(null); }}
+            onMove={(d) => { const next = moveWidget(all, id, d); if (next !== all) saveList(next); }}
+            onRemove={() => save({ widgets: all.filter((x) => x !== id), widgetOpts: setWidgetOpt(prefs.data?.widgetOpts, id, { size: "m", pinned: false }) }).catch(fail)}
+          >
+            <WidgetSlot id={id} me={me} ov={ov} onCustomize={onCustomize} />
+          </EditSlot>
+        ))}
+        {list.length === 0 && (
+          <div className="rounded-2xl border-2 border-dashed border-white/50 bg-black/20 px-4 py-8 text-center text-[13px] text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.6)]">
+            {tr("No widgets yet. Add some from the list on the left.")}
+          </div>
+        )}
+      </aside>
+    );
+  }
+  if (shownNow.length === 0) return null;
   return (
     <aside aria-label={tr("Widgets")} className="group/panel absolute bottom-3 right-3 top-3 z-[1] w-72 space-y-3 overflow-y-auto pb-8 [scrollbar-width:none]">
-      {ids.map((id) => <WidgetSlot key={id} id={id} me={me} ov={ov} onCustomize={onCustomize} />)}
+      {shownNow.map((id) => <WidgetSlot key={id} id={id} me={me} ov={ov} onCustomize={onCustomize} />)}
       {open && (
         <button type="button" onClick={onCustomize} className="mx-auto flex items-center gap-1.5 rounded-lg bg-panel/70 px-3 py-1.5 text-[12px] text-fg opacity-0 shadow-sm backdrop-blur transition hover:bg-panel focus-visible:opacity-100 group-hover/panel:opacity-100">
           <Settings2 size={14} /> {" "}{tr("Customize widgets")}
@@ -485,59 +592,117 @@ export function WidgetPanel({ me, ov, onCustomize }: { me: Me; ov?: Overview; on
   );
 }
 
-/** Choosing and ordering the widgets (drag, or the arrows). */
-export function WidgetsModal({ me, open, onClose }: { me: Me; open: boolean; onClose: () => void }) {
+/** A live, scaled-down widget in the gallery (refreshes only while it is on screen). */
+function Preview({ id, me, ov, large }: { id: WidgetId; me: Me; ov?: Overview; large: boolean }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const live = useInView(ref);
+  return (
+    <div ref={ref} aria-hidden className="pointer-events-none relative h-[132px] select-none overflow-hidden rounded-xl bg-field/60" inert>
+      <div className="absolute left-1/2 top-2 w-72 origin-top -translate-x-1/2 scale-[0.72]">
+        <WidgetBody id={id} me={me} ov={ov} live={live} large={large} />
+      </div>
+      <div className="absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-panel to-transparent" />
+    </div>
+  );
+}
+
+/** One entry of the gallery: preview, name, one line, the sizes, and Add (or Added). */
+function GalleryEntry({ id, me, ov, docked, size, onAdd, onSize, onRemove }: {
+  id: WidgetId;
+  me: Me;
+  ov?: Overview;
+  docked: boolean;
+  size: "m" | "l";
+  onAdd: (size: "m" | "l") => void;
+  onSize: (size: "m" | "l") => void;
+  onRemove: () => void;
+}) {
+  const [pick, setPick] = useState<"m" | "l">(size);
+  useEffect(() => setPick(size), [size]);
+  const cur = docked ? size : pick;
+  const choose = (s: "m" | "l") => (docked ? onSize(s) : setPick(s));
+  const seg = (s: "m" | "l", label: string) => (
+    <button type="button" role="radio" aria-checked={cur === s} onClick={() => choose(s)}
+      className={cx("rounded-md px-2 py-0.5 text-[11.5px] transition", cur === s ? "bg-panel text-fg shadow-sm" : "text-muted hover:text-fg")}>{label}</button>
+  );
+  return (
+    <li className="rounded-xl border border-line bg-panel-2/60 p-2.5" data-gallery-widget={id}>
+      <Preview id={id} me={me} ov={ov} large={cur === "l"} />
+      <div className="mt-2 flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-[13px] font-medium">{WIDGET_LABELS[id]}</div>
+          <div className="line-clamp-2 text-[11.5px] text-muted">{WIDGET_DESCRIPTIONS[id]}</div>
+        </div>
+        {docked ? (
+          <button type="button" onClick={onRemove} aria-label={tr("Remove {0}", WIDGET_LABELS[id])} title={tr("Remove")}
+            className="flex h-7 shrink-0 items-center gap-1 rounded-full bg-ok/15 px-2.5 text-[12px] font-medium text-ok hover:bg-danger/15 hover:text-danger">
+            <Check size={13} /> {" "}{tr("On the desktop")}
+          </button>
+        ) : (
+          <button type="button" onClick={() => onAdd(pick)} aria-label={tr("Add {0}", WIDGET_LABELS[id])}
+            className="flex h-7 shrink-0 items-center gap-1 rounded-full bg-accent px-2.5 text-[12px] font-medium text-white hover:opacity-90">
+            <Plus size={13} /> {" "}{tr("Add")}
+          </button>
+        )}
+      </div>
+      <div role="radiogroup" aria-label={tr("Size of {0}", WIDGET_LABELS[id])} className="mt-2 inline-flex gap-0.5 rounded-lg bg-field p-0.5">
+        {seg("m", tr("Medium"))}
+        {seg("l", tr("Large"))}
+      </div>
+    </li>
+  );
+}
+
+/**
+ * The edit mode of the widgets, in place on the desktop: the gallery on the
+ * left (grouped, each widget with a live preview, a line about it and its
+ * sizes), the chosen widgets on the right with their "−" badges (WidgetPanel
+ * with editing). Every change is saved at once; Done (or Esc) leaves.
+ */
+export function WidgetEditor({ me, ov, onClose }: { me: Me; ov?: Overview; onClose: () => void }) {
   const prefs = usePrefs();
   const save = useSavePrefs();
   const { toast } = useUI();
   const admin = me.role === "admin";
-  const [list, setList] = useState<WidgetId[] | null>(null);
-  const [drag, setDrag] = useState<WidgetId | null>(null);
+  const list = prefs.data ? shownWidgets(prefs.data.widgets, admin) : [];
+  const opts = prefs.data?.widgetOpts;
+  const fail = (e: unknown) => toast(srv((e as Error).message), "error", errorDetail(e));
+  const done = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    if (open && prefs.data) setList(shownWidgets(prefs.data.widgets, admin));
-    if (!open) setList(null);
-  }, [open, prefs.data, admin]);
-  if (!list) return null;
-  const others = WIDGET_IDS.filter((id) => !list.includes(id) && (admin || !ADMIN_WIDGETS.has(id)));
-  const submit = () => save({ widgets: list }).then(onClose, (e) => toast(srv((e as Error).message), "error", errorDetail(e)));
-  const row = "flex items-center gap-2 rounded-lg border border-line bg-panel-2 px-2.5 py-2 text-[13px]";
+    const h = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !document.querySelector("[role=menu]")) onClose();
+    };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, [onClose]);
+  useEffect(() => done.current?.focus(), []);
+  const limit = widgetLimit(admin);
   return (
-    <Modal open={open} onClose={onClose} title={tr("Desktop widgets")} footer={<>
-      <Button variant="ghost" className="mr-auto" onClick={() => setList(shownWidgets(null, admin))}>{tr("Default widgets")}</Button>
-      <Button onClick={onClose}>{tr("Cancel")}</Button>
-      <Button variant="primary" onClick={submit}>{tr("Save")}</Button>
-    </>}>
-      <p className="mb-3 text-muted text-[12.5px]">{tr("Shown on the right of the desktop. Drag them to change their order. Right-click a widget to change its size or pin it.")}</p>
-      <div className="space-y-1.5">
-        {list.map((id, i) => (
-          <div
-            key={id}
-            draggable
-            onDragStart={() => setDrag(id)}
-            onDragOver={(e) => { e.preventDefault(); if (drag && drag !== id) setList(dropWidget(list, drag, id)); }}
-            onDragEnd={() => setDrag(null)}
-            className={cx(row, "cursor-grab", drag === id && "opacity-50")}
-          >
-            <GripVertical size={15} className="text-muted" />
-            <Checkbox checked onChange={() => setList(toggleWidget(list, id, false))} label={WIDGET_LABELS[id]} />
-            <span className="ml-auto flex gap-1">
-              <button type="button" disabled={i === 0} onClick={() => setList(moveWidget(list, id, -1))} className="rounded p-1 text-muted hover:bg-panel hover:text-fg disabled:opacity-30" aria-label={tr("Move up")} title={tr("Move up")}><ArrowUp size={14} /></button>
-              <button type="button" disabled={i === list.length - 1} onClick={() => setList(moveWidget(list, id, 1))} className="rounded p-1 text-muted hover:bg-panel hover:text-fg disabled:opacity-30" aria-label={tr("Move down")} title={tr("Move down")}><ArrowDown size={14} /></button>
-            </span>
-          </div>
+    <section role="region" aria-label={tr("Edit the widgets")} data-widget-editor
+      className="card card-raised absolute bottom-3 left-3 top-3 z-[8001] flex w-[360px] max-w-[calc(100%-1.5rem)] flex-col overflow-hidden text-fg max-md:inset-x-3 max-md:top-auto max-md:h-[60%] max-md:w-auto">
+      <header className="flex items-center gap-2 border-b border-line px-4 py-3">
+        <h2 className="flex-1 text-[14.5px] font-semibold">{tr("Widgets")} <span className="font-normal text-muted tabular-nums" data-widget-count>({list.length}/{limit})</span></h2>
+        <button type="button" onClick={() => save({ widgets: shownWidgets(null, admin) }).catch(fail)} className="rounded-md px-2 py-1 text-[12px] text-muted hover:bg-panel-2 hover:text-fg">{tr("Default widgets")}</button>
+      </header>
+      <p className="px-4 pt-3 text-[12px] text-muted">{tr("Add widgets from this list. On the right, drag them to change their order, or remove them with −.")}</p>
+      <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
+        {galleryGroups(admin).map((g) => (
+          <section key={g.category} aria-label={CATEGORY_LABELS[g.category]}>
+            <h3 className="px-1 pb-1.5 pt-3 text-[11px] font-semibold uppercase tracking-wider text-muted">{CATEGORY_LABELS[g.category]}</h3>
+            <ul className="space-y-2">
+              {g.ids.map((id) => (
+                <GalleryEntry key={id} id={id} me={me} ov={ov} docked={list.includes(id)} size={opts?.[id]?.size === "l" ? "l" : "m"}
+                  onAdd={(size) => save({ widgets: toggleWidget(list, id, true), widgetOpts: setWidgetOpt(opts, id, { size }) }).catch(fail)}
+                  onSize={(size) => save({ widgetOpts: setWidgetOpt(opts, id, { size }) }).catch(fail)}
+                  onRemove={() => save({ widgets: toggleWidget(list, id, false), widgetOpts: setWidgetOpt(opts, id, { size: "m", pinned: false }) }).catch(fail)} />
+              ))}
+            </ul>
+          </section>
         ))}
-        {list.length === 0 && <div className="py-3 text-center text-muted text-[12.5px]">{tr("No widgets: the panel is hidden.")}</div>}
       </div>
-      {others.length > 0 && (
-        <>
-          <div className="mb-1.5 mt-4 text-[12px] font-medium text-muted">{tr("Available widgets")}</div>
-          <div className="space-y-1.5">
-            {others.map((id) => (
-              <div key={id} className={row}><Checkbox checked={false} onChange={() => setList(toggleWidget(list, id, true))} label={WIDGET_LABELS[id]} /></div>
-            ))}
-          </div>
-        </>
-      )}
-    </Modal>
+      <footer className="flex justify-center border-t border-line p-3">
+        <button ref={done} type="button" onClick={onClose} className="h-9 rounded-full bg-accent px-8 text-[13px] font-medium text-white shadow-sm outline-none hover:opacity-90 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2">{tr("Done")}</button>
+      </footer>
+    </section>
   );
 }

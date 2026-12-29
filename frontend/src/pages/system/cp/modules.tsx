@@ -14,6 +14,7 @@ import { LoginBackgroundCard } from "../../../components/LoginBackground";
 import { ApplianceConsoleCard, HDMIOutputCard, TvRemotePad } from "../../../components/ApplianceConsole";
 import { TvAccessoriesCard, TvAppsCard, TvCecCard, TvProfilesCard, TvScreensaverCard } from "../../../components/TvSettings";
 import { TvFlathubCard } from "../../../components/TvFlathub";
+import { NotificationHistory } from "../../../components/NotificationCenter";
 import { ConfigBackupCard } from "../ConfigBackup";
 import { EmailCard } from "../EmailAlerts";
 import {
@@ -113,7 +114,11 @@ function NotificationsCards() {
   );
 }
 
-const NOTIFICATIONS_TABS: CpTab[] = [{ id: "channels", label: tr("Notifications"), component: pg(NotificationsCards) }];
+const NOTIFICATIONS_TABS: CpTab[] = [
+  { id: "channels", label: tr("Notifications"), component: pg(NotificationsCards) },
+  // "See all" of the bell opens this tab.
+  { id: "history", label: tr("All notifications"), component: pg(NotificationHistory) },
+];
 
 export function NotificationsModule({ me }: { me: Me }) {
   return <CpModule id="notifications" title={tr("Notifications")} icon={<Bell size={20} />} me={me} tabs={NOTIFICATIONS_TABS} />;
