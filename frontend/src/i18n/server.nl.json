@@ -6401,5 +6401,14 @@
  "Ramener les données de Docker sur le disque système": "Gegevens van Docker terugzetten op de systeemschijf",
  "Le retour des données de Docker sur le disque système a échoué ; tout a été remis en place : {0}": "Het terugzetten van de gegevens van Docker op de systeemschijf is mislukt; alles is teruggezet: {0}",
  "Données de Docker ramenées sur le disque système": "Gegevens van Docker teruggezet op de systeemschijf",
- "Le disque ne garde aucun journal d'autotest : il ne donne aucun résultat": "De schijf houdt geen zelftestlogboek bij: hij geeft geen resultaat"
+ "Le disque ne garde aucun journal d'autotest : il ne donne aucun résultat": "De schijf houdt geen zelftestlogboek bij: hij geeft geen resultaat",
+ "ce chemin est un fichier, pas un dossier": "dit pad is een bestand, geen map",
+ "indiquez si le conteneur doit tourner (on : true ou false)": "geef aan of de container moet draaien (on: true of false)",
+ "Repérer le disque {0}": "Schijf {0} lokaliseren",
+ "ce disque ne peut pas être repéré": "deze schijf kan niet worden gelokaliseerd",
+ "ce conteneur est en cours de suppression ou en panne : il ne peut être ni démarré ni arrêté": "deze container wordt verwijderd of is defect: hij kan niet worden gestart of gestopt",
+ "état du conteneur inconnu": "onbekende containerstatus",
+ "choisissez un dossier dans un volume du NAS (sous /srv/strata)": "kies een map binnen een volume van de NAS (onder /srv/strata)",
+ "le nom du dossier contient un caractère non pris en charge ici ($, guillemets, barre oblique inverse)": "de mapnaam bevat een teken dat hier niet wordt ondersteund ($, aanhalingstekens, backslash)",
+ "ce dossier est un lien qui sort du stockage du NAS": "deze map is een koppeling die buiten de opslag van de NAS leidt"
 }
