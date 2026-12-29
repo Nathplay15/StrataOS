@@ -126,7 +126,9 @@ Storage is built in layers: **disks → RAID array or pool → volume → shared
 
 RAID is not a backup: it protects you from a disk failure, not from an accidental deletion, ransomware or a fire.
 
-**The Storage window** (desktop mode) opens on an **Overview**: one banner says how the storage is doing (*Storage is healthy*, *Something needs a look*, *Protection lost*, *Data at risk*), with each problem below it and a **Fix** link to the page that solves it, then cards for the volumes (space used, protected or not), the drives (how many, how many to watch, the warmest) and the external disks. The side menu lists **Volumes**, **Disks** and **External storage**, the space tools (**Space analyzer**, **Duplicates**), and under **Advanced** (advanced features only) RAID, ZFS, LVM, block storage (iSCSI), cluster storage (Ceph), cloud tiering and trends.
+**The Storage window** (desktop mode) opens on an **Overview**. At the top, a large block gives the state of the storage in one word: **Normal**, **Warning** (your data is safe, something needs a look) or **Danger** (a second copy is lost, or some data cannot be read), with each problem below it and a **Fix** link to the page that solves it. Below, **Hard drives** shows a simple drawing of the drive bays (each light in the colour of its drive's state) and one card per drive with its state and temperature; a click opens the Disks page. Then come cards you choose: **Volumes** (space used, protected or not) and **External storage** are there at first; remove one with its **×**, and add **Disk temperatures** or **Last backups** with **Add a widget** (the choice is kept in this browser). The side menu lists **Volumes**, **Disks** and **External storage**, the space tools (**Space analyzer**, **Duplicates**), and under **Advanced** (advanced features only) RAID, ZFS, LVM, block storage (iSCSI), cluster storage (Ceph), cloud tiering and trends.
+
+**Disks** lists one row per drive: its name, then chips for its state (Normal, Warning, Danger), its type (HDD, SSD, NVMe), its size, its temperature and the pool or volume it belongs to. The **…** button of a row offers **Details** (the health values and their history), **Quick test now** (and an extended test in advanced mode), **Locate**, **Replace**, the burn-in test and, after a line, **Erase** in red. **Locate** helps you find the drive in the box: when the bay has a locate light StrataOS can drive, it blinks until you choose **Stop locating**; otherwise the drive's own activity light blinks for 30 seconds (StrataOS reads from the drive, nothing is written).
 
 **Volumes** are shown one block per volume: its state, whether it survives a disk failure, the space used and free, and its disks. The **…** button of a block holds the rest: Btrfs tools, space used, quotas, **Remove from the list** (the volume is unmounted and forgotten, its data stays on the disks and can be imported again) and **Erase and delete**. **Create storage** goes in three steps (disks and protection, name, summary), then a last warning lists the disks that will be erased.
 
@@ -918,6 +920,18 @@ A Vaultwarden installed from the App Center before 0.19.1 appears on the Passwor
 **Nobody can recover a forgotten master password**: not the NAS, not an administrator. Write it down on paper and keep it at home. When the NAS uses its own (self-signed) certificate, phones and browsers do not trust it yet: install it once on each device ("Download the NAS certificate"), or better, give the vault a domain name.
 
 **Sign-in with the NAS account (single sign-on)** is not offered for the vault: Vaultwarden's SSO support is recent, needs the sign-in page to be reachable with a trusted certificate from every device, and even with it Bitwarden still asks for the master password to decrypt the vault, so it would add a step without removing one. It may come later.
+
+### Docker overview and projects
+
+The **Docker** app (advanced mode, or as soon as Docker is in use) opens on an **Overview**:
+
+- a **service status** block: whether Docker runs normally, sleeps (it starts by itself when an app needs it) or has a container that keeps restarting, then the stacks and containers running out of all, the number of images and the room Docker takes (images, volumes and containers); each counter opens its page;
+- a **Get started** card: install a ready-made app from the App Center, create a project from a compose file, or open this chapter;
+- two rings with the share of the processor and of the memory of the NAS used by the containers (and, in advanced mode, live charts and the busiest containers).
+
+**Containers** shows one card per container: its name and state, a line *image · version · stack*, bars for its processor and memory use, its network speed (↑ sent, ↓ received) and its ports as links. The **switch** of a card starts or stops the container; the NAS checks its state first, so a switch used twice, or by two people, does nothing more, and an app from a community catalog is checked again before it starts. The buttons open its **terminal** and its **logs**; the **…** menu holds **Details**, restart, pause, firewall, the advanced tools and **Delete** in red. Only administrators see Docker.
+
+**A new project** (Stacks → **New stack**, or **Create a project from a compose file** on the overview) asks for a name, an optional **data folder** inside a volume (created if missing, owned by your account; the compose file reaches it as `${DATA_DIR}`), and the compose file. **Insert an example** writes a small web server using that folder. Below the editor, StrataOS gives the **PUID** and **PGID** of your account: many apps ask for them to save their files as you. With **Start right after creating** ticked (the default), **Deploy** saves the project and starts it; unticked, the button saves it only.
 
 ### Docker stacks and containers, advanced
 

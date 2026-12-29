@@ -38,6 +38,8 @@ export const HELP_TOPICS: Record<string, HelpTopic> = {
   tiering: t(4, "Cloud tiering (old files to the cloud)", "Hiérarchisation vers le cloud (vieux fichiers dans le cloud)"),
   appcenter: t(14),
   docker: t(14, "Docker stacks and containers, advanced", "Stacks et conteneurs Docker, mode avancé"),
+  "docker/overview": t(14, "Docker overview and projects", "Vue d'ensemble de Docker et projets"),
+  "docker/containers": t(14, "Docker overview and projects", "Vue d'ensemble de Docker et projets"),
   storage: t(3),
   "storage/disks": t(3, "Replacing a disk", "Remplacer un disque"),
   "storage/analyzer": t(4),
