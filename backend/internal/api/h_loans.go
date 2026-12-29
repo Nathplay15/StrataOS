@@ -571,6 +571,9 @@ func (s *Server) loansPeople(l *loans.Loan) []store.User {
 // loansRemind sends the reminders due at now; it returns how many loans
 // were reminded.
 func (s *Server) loansRemind(now time.Time, send func(u store.User, key string, args []string)) int {
+	if !s.appInstalled("loans") {
+		return 0 // uninstalled: its background work stops (h_appstore.go)
+	}
 	off := false
 	s.store.Read(func(st *store.State) { off = st.LoansApp.Off })
 	if off {

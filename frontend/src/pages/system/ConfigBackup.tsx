@@ -38,6 +38,7 @@ const sectionNames: Record<string, string> = {
   vpn: tr("VPN server and devices"),
   ddns: tr("Dynamic DNS"),
   energy: tr("Energy"),
+  apps: tr("Installed apps"),
   guard: tr("Address blocking"),
   parental: tr("Parental control"),
   computerPlans: tr("Computer backup plans"),

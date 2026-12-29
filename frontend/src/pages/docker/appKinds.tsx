@@ -47,8 +47,15 @@ export function LicenseBadge({ license }: { license?: string }) {
  *  badges, its buttons (install, open, update, uninstall…), then what it
  *  is, how it is installed, its license and what to know first.
  *  Escape goes back to the list, unless a dialog is open. */
-export function AppDetailsPage({ onBack, title, icon, badges, description, kind, license, before, actions, children }: {
-  onBack: () => void; title: string; icon: ReactNode; badges?: ReactNode; description: string; kind: AppKind; license?: string; before?: string; actions?: ReactNode; children?: ReactNode;
+export function AppDetailsPage({ onBack, title, icon, badges, description, kind, license, before, actions, stats, stores, latest, children }: {
+  onBack: () => void; title: string; icon: ReactNode; badges?: ReactNode; description: string; kind: AppKind; license?: string; before?: string; actions?: ReactNode;
+  /** The row of facts under the title: version, size, developer, licence, place. */
+  stats?: { label: string; value: ReactNode }[];
+  /** What it keeps and where. */
+  stores?: ReactNode;
+  /** Its latest version (number, date, what changed). */
+  latest?: ReactNode;
+  children?: ReactNode;
 }) {
   const simple = simpleMode(useUILevel());
   useEffect(() => {
@@ -68,6 +75,16 @@ export function AppDetailsPage({ onBack, title, icon, badges, description, kind,
           </div>
           {actions && <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto" data-app-actions>{actions}</div>}
         </div>
+        {stats && stats.length > 0 && (
+          <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-line pt-4 sm:grid-cols-3 lg:grid-cols-5" data-app-stats>
+            {stats.map((x) => (
+              <div key={x.label} className="min-w-0">
+                <dt className="text-[11.5px] text-muted">{x.label}</dt>
+                <dd className="truncate text-[13px] font-medium">{x.value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
       </Card>
       <Card>
         <div className="space-y-4">
@@ -82,6 +99,18 @@ export function AppDetailsPage({ onBack, title, icon, badges, description, kind,
               <p className="text-muted">{proprietary(license) ? tr("Proprietary software: its code is closed; some features may need a paid account.") : tr("Open source ({0}).", license)}</p>
             </div>
           )}
+          {stores && (
+            <div data-app-stores>
+              <h3 className="mb-1 text-[13px] font-semibold">{tr("What it keeps and where")}</h3>
+              <div className="text-muted">{stores}</div>
+            </div>
+          )}
+          {latest && (
+            <div>
+              <h3 className="mb-1 text-[13px] font-semibold">{tr("Latest version")}</h3>
+              <div className="text-muted">{latest}</div>
+            </div>
+          )}
           {before && (
             <div>
               <h3 className="mb-1 text-[13px] font-semibold">{tr("Before installing")}</h3>
@@ -89,11 +118,18 @@ export function AppDetailsPage({ onBack, title, icon, badges, description, kind,
             </div>
           )}
           {children}
+          <div>
+            <h3 className="mb-1 text-[13px] font-semibold">{tr("Other information")}</h3>
+            <a className="text-accent hover:underline" href={REPORT_URL} target="_blank" rel="noreferrer" data-app-report>{tr("Report a problem")}</a>
+          </div>
         </div>
       </Card>
     </div>
   );
 }
+
+/** Where a problem with an app of the App Center is reported (public issue tracker). */
+export const REPORT_URL = "https://github.com/Nathplay15/StrataOS/issues";
 
 /** The apps most homes install first ("The essentials" row), from the catalog. */
 export const ESSENTIALS = ["jellyfin", "immich", "homeassistant", "nextcloud", "adguard", "vaultwarden"];
@@ -106,6 +142,9 @@ export const SHELVES: { id: string; label: string; categories: string[] }[] = [
   { id: "tools", label: tr("Everyday tools"), categories: ["Productivity", "AI", "Security"] },
   { id: "downloads", label: tr("Downloads"), categories: ["Downloads"] },
   { id: "expert", label: tr("For experts"), categories: ["Development", "Monitoring"] },
+  // StrataOS's own apps only (strataApps.ts).
+  { id: "family", label: tr("Family life"), categories: [] },
+  { id: "system", label: tr("System"), categories: [] },
 ];
 
 /** The shelf of a catalog category ("other" for one not listed above). */

@@ -192,6 +192,7 @@
 99x-0250-docker-sas.sh           60  # SMART short test on the SCSI disk 9 (STRATA-SSD-1): waits for the 2-min results loop (15 to 108 s measured); a scheduled quick test on it
 99x-0260-settings.sh             20  # connect ports, update check on open: one apt-get update at most, reused within 10 min
 99x-0260-apps.sh                 45  # estimate (not run yet); a whoami project in /srv/strata/main/e2e260-app (removed at the end), switch on/off, locate one VM disk (30 s of reads)
+99x-0260-store.sh                90  # estimate (not run yet): installs and uninstalls text recognition (OCR), put back when it was there; kitty and school apps uninstalled then restored
 z1-restore-points.sh            119
 z2-reboot.sh                     40  with:019-encrypted-shares.sh  # encrypted share Coffre of 019
 z3-missing-disks.sh             189

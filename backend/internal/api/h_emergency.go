@@ -560,7 +560,7 @@ func (s *Server) emergencyLoop() {
 		}
 		off := false
 		s.store.Read(func(st *store.State) { off = st.EmergencyApp.Off })
-		if off {
+		if off || !s.appInstalled("emergency") {
 			continue
 		}
 		db, err := s.emergencyDB()

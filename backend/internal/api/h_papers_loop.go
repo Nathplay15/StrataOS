@@ -31,6 +31,9 @@ var papersRecognize = ftsearch.RecognizeFile
 
 // papersReadPending reads the text of the papers waiting for it.
 func (s *Server) papersReadPending() {
+	if !s.appInstalled("papers") {
+		return // uninstalled: its background work stops (h_appstore.go)
+	}
 	if !s.papersUsed() {
 		return
 	}
@@ -93,6 +96,9 @@ func papersRemindText(lang string, r papers.Reminder) (subject, msg string) {
 // papersRemindPass sends the reminders due now; send delivers one to an
 // account (push to its devices, email).
 func (s *Server) papersRemindPass(now time.Time, send func(user, subject, msg string)) int {
+	if !s.appInstalled("papers") {
+		return 0 // uninstalled: its background work stops (h_appstore.go)
+	}
 	off := false
 	s.store.Read(func(st *store.State) { off = papersOff(st) })
 	if off || !s.papersUsed() {

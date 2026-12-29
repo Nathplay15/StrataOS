@@ -248,6 +248,9 @@ func (s *Server) parcelsCheck(ctx context.Context, db *parcels.Store, p parcels.
 // parcelsPoll checks the parcels due now (at most limit of them); it
 // returns how many were checked.
 func (s *Server) parcelsPoll(ctx context.Context, now time.Time, limit int) int {
+	if !s.appInstalled("parcels") {
+		return 0 // uninstalled: its background work stops (h_appstore.go)
+	}
 	set := s.parcelsSettingsNow()
 	if set.Off || set.NoFetch {
 		return 0

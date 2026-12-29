@@ -10,7 +10,7 @@ import { MenuItem, Progress, useUI } from "../components/ui";
 import { tr, srv } from "../lib/i18n";
 import { usePrefs, useSavePrefs } from "../lib/appearance";
 import { useWM } from "./wm";
-import { dropWidget, galleryGroups, moveWidget, setWidgetOpt, shownWidgets, toggleWidget, visibleWidgets, widgetLimit, type WidgetCategory, type WidgetId } from "./widgetList";
+import { dropWidget, galleryGroups, installedWidgets, moveWidget, setWidgetOpt, shownWidgets, toggleWidget, visibleWidgets, widgetLimit, type WidgetCategory, type WidgetId } from "./widgetList";
 import { ContextMenu, MenuSeparator, menuPoint } from "./ContextMenu";
 import { fetchStats } from "../lib/stats";
 import { shown, useUILevel } from "../lib/uilevel";
@@ -425,8 +425,9 @@ export function useWidgetsOpen(): [boolean, (v: boolean) => void] {
 export function useShownWidgets(me: Me): WidgetId[] {
   const prefs = usePrefs();
   const [open] = useWidgetsOpen();
+  const ui = useUILevel(me);
   if (!prefs.data) return [];
-  return visibleWidgets(shownWidgets(prefs.data.widgets, me.role === "admin"), prefs.data.widgetOpts, open);
+  return visibleWidgets(installedWidgets(shownWidgets(prefs.data.widgets, me.role === "admin"), ui.notInstalled), prefs.data.widgetOpts, open);
 }
 
 function WidgetSlot({ id, me, ov, onCustomize }: { id: WidgetId; me: Me; ov?: Overview; onCustomize: () => void }) {
@@ -677,6 +678,9 @@ export function WidgetEditor({ me, ov, onClose }: { me: Me; ov?: Overview; onClo
   }, [onClose]);
   useEffect(() => done.current?.focus(), []);
   const limit = widgetLimit(admin);
+  // Not the widgets of the apps uninstalled from the App Center.
+  const notInstalled = useUILevel(me).notInstalled;
+  const groups = galleryGroups(admin).map((g) => ({ ...g, ids: installedWidgets(g.ids, notInstalled) })).filter((g) => g.ids.length > 0);
   return (
     <section role="region" aria-label={tr("Edit the widgets")} data-widget-editor
       className="card card-raised absolute bottom-3 left-3 top-3 z-[8001] flex w-[360px] max-w-[calc(100%-1.5rem)] flex-col overflow-hidden text-fg max-md:inset-x-3 max-md:top-auto max-md:h-[60%] max-md:w-auto">
@@ -686,7 +690,7 @@ export function WidgetEditor({ me, ov, onClose }: { me: Me; ov?: Overview; onClo
       </header>
       <p className="px-4 pt-3 text-[12px] text-muted">{tr("Add widgets from this list. On the right, drag them to change their order, or remove them with −.")}</p>
       <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
-        {galleryGroups(admin).map((g) => (
+        {groups.map((g) => (
           <section key={g.category} aria-label={CATEGORY_LABELS[g.category]}>
             <h3 className="px-1 pb-1.5 pt-3 text-[11px] font-semibold uppercase tracking-wider text-muted">{CATEGORY_LABELS[g.category]}</h3>
             <ul className="space-y-2">

@@ -41,6 +41,8 @@ func newNASDefaults(st *store.State) {
 	// Common passwords ("password1", "azertyuiop"…) are refused from the
 	// start (an upgraded NAS keeps its rules: nothing new is refused there).
 	st.Settings.PasswordPolicy.NoCommon = true
+	// The starter set of StrataOS's apps; the others wait in the App Center.
+	newNASApps(st)
 }
 
 func (s *Server) setupNeeded() bool {

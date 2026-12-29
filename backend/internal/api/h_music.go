@@ -118,6 +118,7 @@ func (s *Server) musicLoop() {
 	for {
 		off := false
 		s.store.Read(func(st *store.State) { off = st.MusicApp.Off })
+		off = off || !s.appInstalled("music")
 		if x, _, err := s.musicData(); err == nil && !off && !x.Running() && s.backgroundIndexing() {
 			if roots := s.musicRoots(); len(roots) > 0 {
 				if _, err := x.Scan(context.Background(), roots, func(string, ...any) {}); err != nil {

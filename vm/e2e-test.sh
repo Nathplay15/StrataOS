@@ -79,6 +79,11 @@ check "wizard progress is for administrators" "$(curl -s -X PUT -H 'X-Strata: 1'
 check "wizard finished" "$(c PUT /api/setup/progress -d '{"postponed":false,"step":5,"done":true}' >/dev/null; c GET /api/me | py 'print("setup" in d)')" "False"
 # A new NAS starts in simple mode (an upgraded one keeps every feature: vm/upgrade-test.sh).
 check "new NAS in simple mode" "$(c GET /api/ui | py 'print(d["level"], d["assistant"])') $(c GET /api/me | py 'print(d["ui"]["level"])')" "simple False simple"
+# A new NAS installs a starter set of StrataOS's apps (the App Center offers
+# the others); the sections below test every app, so all are installed here
+# (one PUT: nothing is deleted). vm/e2e.d/99x-0260-store.sh tests the store.
+check "new NAS: starter apps only" "$(c GET /api/ui | py 'print("warranty" in d["notInstalled"], "notes" in d["notInstalled"])')" "True False"
+check "every StrataOS app installed for the tests" "$(c PUT /api/store/apps -d '{}' | py 'print(d.get("removed"), d.get("disabled"))')" "None None"
 check "getting started on a new NAS" "$(c GET /api/ui/start | py 'print(d["show"], d["storage"], d["share"], d["user"], d["backup"], d["notifications"])')" "True False False False False False"
 check "two-factor step waits for the storage" "$(c GET /api/me | py 'print(d.get("twoFactorPrompt"))')" "None"
 check "new NAS: updates installed automatically, address blocking on" "$(c GET /api/system/updates/auto | py 'print(d["strata"], d["security"], d["system"], repr(d["containers"]), d["hour"], d["reboot"])') $(c GET /api/guard | py 'print(d["config"]["enabled"], d["config"]["neverLan"], d["config"]["maxFailures"])')" "install install install '' 3 False True True 5"

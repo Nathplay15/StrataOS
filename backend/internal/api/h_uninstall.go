@@ -40,7 +40,7 @@ type componentPlan struct {
 	Name      string               `json:"name"`
 	Installed bool                 `json:"installed"`
 	Blockers  []components.Blocker `json:"blockers"`
-	Packages  []string             `json:"packages"` // purged
+	Packages  []string             `json:"packages"` // removed (purged with the data)
 	Orphans   []string             `json:"orphans"`  // pulled in by them, unused afterwards
 	Kept      []components.Kept    `json:"kept"`
 	Services  []string             `json:"services"` // stopped and disabled
@@ -571,16 +571,22 @@ func (s *Server) uninstallComponent(ctx context.Context, j *jobs.Job, id string,
 	_, _ = sys.Run("systemctl", "daemon-reload")
 	j.SetProgress(20)
 	if len(p.Packages) > 0 {
+		// Removed, their configuration files kept for a reinstall; purged
+		// (configuration too) only with the data.
+		verb := "remove"
+		if deleteData {
+			verb = "purge"
+		}
 		before, _ := aptSimulate(ctx, aptArgs("autoremove")...)
 		j.Logf(">> Removing %s", strings.Join(p.Packages, " "))
-		if _, err := sys.RunOpts(ctx, sys.Opts{Output: j, Env: aptEnv, Timeout: 30 * time.Minute}, "apt-get", append(aptArgs("purge", "-y"), p.Packages...)...); err != nil {
+		if _, err := sys.RunOpts(ctx, sys.Opts{Output: j, Env: aptEnv, Timeout: 30 * time.Minute}, "apt-get", append(aptArgs(verb, "-y"), p.Packages...)...); err != nil {
 			return err
 		}
 		after, _ := aptSimulate(ctx, aptArgs("autoremove")...)
 		orphans := s.orphansToRemove(components.Without(after, before), p.inUse, components.Protected(strataDepends()))
 		if len(orphans) > 0 {
 			j.Logf(">> Removing what they pulled in: %s", strings.Join(orphans, " "))
-			if _, err := sys.RunOpts(ctx, sys.Opts{Output: j, Env: aptEnv, Timeout: 30 * time.Minute}, "apt-get", append(aptArgs("purge", "-y"), orphans...)...); err != nil {
+			if _, err := sys.RunOpts(ctx, sys.Opts{Output: j, Env: aptEnv, Timeout: 30 * time.Minute}, "apt-get", append(aptArgs(verb, "-y"), orphans...)...); err != nil {
 				j.Logf("warning: %v", err)
 			}
 		}

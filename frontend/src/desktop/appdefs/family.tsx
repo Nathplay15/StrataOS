@@ -51,7 +51,7 @@ export const familyApps: AppDef[] = [
   { id: "chat", app: "chat", title: tr("Chat"), icon: MessagesSquare, colors: ["#34d399", "#059669"], admin: false, size: [980, 720], component: ChatPage as PageComponent, path: "/chat" },
   { id: "news", app: "news", title: tr("News"), icon: Newspaper, colors: ["#38bdf8", "#1d4ed8"], admin: false, size: [1200, 780], component: NewsPage as PageComponent, path: "/news" },
   { id: "meals", app: "meals", title: tr("Meal planning"), icon: UtensilsCrossed, colors: ["#fbbf24", "#ea580c"], admin: false, size: [1240, 800], component: MealsPage as PageComponent, path: "/meals" },
-  { id: "agenda", title: tr("Agenda"), icon: CalendarDays, colors: ["#f97316", "#ea580c"], admin: false, size: [1120, 760], component: AgendaPage as PageComponent, path: "/agenda" },
+  { id: "agenda", app: "agenda", title: tr("Agenda"), icon: CalendarDays, colors: ["#f97316", "#ea580c"], admin: false, size: [1120, 760], component: AgendaPage as PageComponent, path: "/agenda" },
   { id: "dashboard", app: "dashboard", title: tr("Family dashboard"), icon: MonitorSmartphone, colors: ["#38bdf8", "#6366f1"], admin: false, size: [1200, 800], component: FamilyDashboardPage as PageComponent, path: "/family-dashboard" },
   { id: "loans", app: "loans", title: tr("Loans"), icon: HandHelping, colors: ["#34d399", "#059669"], admin: false, size: [1040, 720], component: LoansPage as PageComponent, path: "/loans" },
   { id: "kitty", app: "kitty", title: tr("Kitty"), icon: PiggyBank, colors: ["#34d399", "#059669"], admin: false, size: [1080, 740], component: KittyPage as PageComponent, path: "/kitty" },

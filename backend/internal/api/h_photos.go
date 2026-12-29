@@ -231,7 +231,7 @@ func (s *Server) photoLoop() {
 	photos.Default.Load()
 	time.Sleep(2 * time.Minute)
 	for {
-		if f := s.photoFolders(); len(f) > 0 && !photos.Default.Running() && s.backgroundIndexing() {
+		if f := s.photoFolders(); len(f) > 0 && s.appRuns("photos") && !photos.Default.Running() && s.backgroundIndexing() {
 			if _, err := photos.Default.Scan(context.Background(), f, func(string, ...any) {}); err != nil {
 				slog.Warn("photo indexing", "err", err)
 			}

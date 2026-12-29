@@ -30,6 +30,13 @@ export function setWidgetOpt(opts: WidgetOpts | undefined, id: WidgetId, patch: 
   return out;
 }
 
+/** The StrataOS app a widget shows: the widget goes when the app is uninstalled (App Center). */
+export const WIDGET_APP: Partial<Record<string, string>> = { photos: "photos" };
+
+/** Without the widgets of the apps not installed. */
+export const installedWidgets = <T extends string>(list: T[], notInstalled: string[] | undefined): T[] =>
+  list.filter((id) => !WIDGET_APP[id] || !notInstalled?.includes(WIDGET_APP[id]!));
+
 /** The widgets on screen: all of them while the panel is open, else only the pinned ones. */
 export function visibleWidgets(list: WidgetId[], opts: WidgetOpts | undefined, open: boolean): WidgetId[] {
   return open ? list : list.filter((id) => opts?.[id]?.pinned);

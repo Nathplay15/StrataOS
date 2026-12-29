@@ -260,7 +260,7 @@ func (s *Server) newsFetchOne(ctx context.Context, db *news.Store, d news.Due, l
 // newsTick fetches the feeds that are due (a few at a time).
 func (s *Server) newsTick(ctx context.Context) {
 	l := s.newsLimits()
-	if l.off {
+	if l.off || !s.appInstalled("news") {
 		return
 	}
 	db, err := s.newsDB()

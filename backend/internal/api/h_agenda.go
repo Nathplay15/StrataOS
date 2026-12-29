@@ -492,6 +492,9 @@ func (s *Server) agendaRoutes() {
 
 // agendaPurgeDeleted removes the calendars deleted more than 30 days ago.
 func (s *Server) agendaPurgeDeleted(now time.Time) {
+	if !s.appInstalled("agenda") {
+		return // uninstalled: its background work stops (h_appstore.go)
+	}
 	trash := filepath.Join(s.agendaDir(), "deleted")
 	ents, _ := os.ReadDir(trash)
 	for _, e := range ents {

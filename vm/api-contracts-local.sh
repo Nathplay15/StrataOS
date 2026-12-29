@@ -37,6 +37,9 @@ c() { curl -s -b "$W/admin" -c "$W/admin" -H 'X-Strata: 1' "$@"; }
 c -X POST "$B/api/setup" -d '{"username":"admin","password":"Strata-Test-2026","fullName":"Test","hostname":"strata-ci"}' | grep -q '"role":"admin"' ||
   { echo "setup failed"; tail -20 "$W/strata.log"; exit 1; }
 c -X PUT "$B/api/setup/progress" -d '{"step":5,"done":true}' >/dev/null
+# Every StrataOS app installed (a new NAS has the starter set only): the
+# walk reaches every app's routes.
+c -X PUT "$B/api/store/apps" -d '{}' >/dev/null
 c -X POST "$B/api/users" -d '{"username":"alice","password":"Alice-Pass-1","role":"user"}' >/dev/null
 curl -s -c "$W/user" -H 'X-Strata: 1' -X POST "$B/api/login" -d '{"username":"alice","password":"Alice-Pass-1"}' >/dev/null
 st=0

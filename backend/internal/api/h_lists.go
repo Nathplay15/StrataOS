@@ -754,6 +754,9 @@ type listReminder struct {
 
 // listsRemind sends the reminders due at now, once per occurrence.
 func (s *Server) listsRemind(now time.Time) []listReminder {
+	if !s.appInstalled("lists") {
+		return nil // uninstalled: its background work stops (h_appstore.go)
+	}
 	if s.listsOff() {
 		return nil
 	}

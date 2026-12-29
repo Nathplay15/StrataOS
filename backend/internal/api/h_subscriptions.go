@@ -396,6 +396,9 @@ const (
 )
 
 func (s *Server) subsRemind(now time.Time) int {
+	if !s.appInstalled("subscriptions") {
+		return 0 // uninstalled: its background work stops (h_appstore.go)
+	}
 	off := false
 	s.store.Read(func(st *store.State) { off = st.SubscriptionsApp.Off })
 	if off {

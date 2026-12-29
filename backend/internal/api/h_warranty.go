@@ -591,6 +591,9 @@ func (s *Server) warrantyLoop() {
 const warrantyKey = "The warranty of {0} ends on {1} ({2} days left). Check that it works well, and keep the invoice at hand."
 
 func (s *Server) warrantyRemind(now time.Time) int {
+	if !s.appInstalled("warranty") {
+		return 0 // uninstalled: its background work stops (h_appstore.go)
+	}
 	off := false
 	s.store.Read(func(st *store.State) { off = st.WarrantyApp.Off })
 	if off {

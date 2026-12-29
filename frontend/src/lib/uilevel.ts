@@ -44,10 +44,16 @@ export function shown(ui: UIInfo, item: Leveled & { id?: string }): boolean {
 }
 
 /** A built-in app turned off by an administrator: out of the users' menus
- *  (administrators keep it, to turn it on again). */
+ *  (administrators keep it, to turn it on again). Not installed (App
+ *  Center): out of everyone's menus. */
 export function appOff(ui: UIInfo, app: string | undefined, admin: boolean): boolean {
-  return !!app && !admin && !!ui.appsOff?.includes(app);
+  if (!app) return false;
+  if (ui.notInstalled?.includes(app)) return true;
+  return !admin && !!ui.appsOff?.includes(app);
 }
+
+/** A StrataOS app is installed (true while the NAS has not said otherwise). */
+export const appInstalled = (ui: UIInfo, app: string) => !ui.notInstalled?.includes(app);
 
 /** The Assistant: shown once configured; before that only to administrators who see every feature. */
 export function assistantShown(ui: UIInfo, admin: boolean): boolean {
