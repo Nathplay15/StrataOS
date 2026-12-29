@@ -64,8 +64,14 @@ describe("favourites and preferences", () => {
     expect(loadFavorites("alice")).toEqual([]);
   });
   it("reads the view and hidden-files choice with safe defaults", () => {
-    expect(loadPrefs()).toEqual({ view: "list", hidden: false });
-    savePrefs({ view: "grid", hidden: true });
-    expect(loadPrefs()).toEqual({ view: "grid", hidden: true });
+    const defaults = { view: "list", hidden: false, conflict: "ask", sort: "name", desc: false };
+    expect(loadPrefs()).toEqual(defaults);
+    savePrefs({ view: "grid", hidden: true, conflict: "skip", sort: "size", desc: true });
+    expect(loadPrefs()).toEqual({ view: "grid", hidden: true, conflict: "skip", sort: "size", desc: true });
+    // Prefs saved by an older version, or broken values: the defaults.
+    store.set("strata-files-prefs", JSON.stringify({ view: "grid", hidden: true }));
+    expect(loadPrefs()).toEqual({ ...defaults, view: "grid", hidden: true });
+    store.set("strata-files-prefs", JSON.stringify({ conflict: "overwrite", sort: "colour", desc: "yes" }));
+    expect(loadPrefs()).toEqual(defaults);
   });
 });

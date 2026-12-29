@@ -5,7 +5,10 @@ export const ROOT = "/srv/strata";
 
 export type Favorite = { path: string; name: string };
 export type FilesView = "list" | "grid";
-export type FilesPrefs = { view: FilesView; hidden: boolean };
+/** What a paste does with a name already taken: ask each time, keep both, skip or replace. */
+export type PasteChoice = "ask" | "rename" | "skip" | "replace";
+export type SortKey = "name" | "size" | "modified" | "type";
+export type FilesPrefs = { view: FilesView; hidden: boolean; conflict: PasteChoice; sort: SortKey; desc: boolean };
 
 const favKey = (user: string) => `strata-files-favorites:${user}`;
 const PREFS_KEY = "strata-files-prefs";
@@ -38,7 +41,9 @@ export function toggleFavorite(list: Favorite[], f: Favorite): Favorite[] {
 
 export function loadPrefs(): FilesPrefs {
   const v = read<Partial<FilesPrefs>>(PREFS_KEY, {});
-  return { view: v.view === "grid" ? "grid" : "list", hidden: v.hidden === true };
+  const conflict: PasteChoice = v.conflict === "rename" || v.conflict === "skip" || v.conflict === "replace" ? v.conflict : "ask";
+  const sort: SortKey = v.sort === "size" || v.sort === "modified" || v.sort === "type" ? v.sort : "name";
+  return { view: v.view === "grid" ? "grid" : "list", hidden: v.hidden === true, conflict, sort, desc: v.desc === true };
 }
 
 export function savePrefs(p: FilesPrefs) {

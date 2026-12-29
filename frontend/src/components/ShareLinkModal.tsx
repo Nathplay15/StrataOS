@@ -57,11 +57,12 @@ export const linkPayload = (f: LinkForm) => ({
 });
 
 /** Creates a public link to a file, a folder or a photo album, or a file request on a folder. */
-export function ShareLinkModal({ path, album, dir, name, onClose }: { path?: string; album?: string; dir?: boolean; name: string; onClose: () => void }) {
+export function ShareLinkModal({ path, album, dir, name, request, onClose }: { path?: string; album?: string; dir?: boolean; name: string; /** Open on "Request files" (a folder). */ request?: boolean; onClose: () => void }) {
   const { toast } = useUI();
-  const [mode, setMode] = useState<"share" | "request">("share");
+  const asked = !!request && !!dir && !album;
+  const [mode, setMode] = useState<"share" | "request">(asked ? "request" : "share");
   const [access, setAccess] = useState({ download: true, upload: false });
-  const [f, setF] = useState<LinkForm>({ password: "", expires: inDays(7), maxDownloads: 0, title: "", message: "", askGuest: "", guestFolders: false, maxFileMb: 0, maxTotalMb: 0, notify: false });
+  const [f, setF] = useState<LinkForm>({ password: "", expires: inDays(asked ? 30 : 7), maxDownloads: 0, title: "", message: "", askGuest: "", guestFolders: false, maxFileMb: 0, maxTotalMb: 0, notify: asked });
   const [made, setMade] = useState<ShareLink | null>(null);
   const req = mode === "request" ? { download: false, upload: true } : access;
   const create = useAction(() => api.post<ShareLink>("/api/links", { path, album, ...req, ...linkPayload(f) }), { onDone: (l) => setMade(l) });

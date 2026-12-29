@@ -455,59 +455,25 @@ func (s *Server) fileRoutes() {
 			return nil, err
 		}
 		defer rt.Close()
-		dir, err := rt.Open(t.rel)
-		if err != nil {
-			return nil, notFound("folder not found")
-		}
-		entries, err := dir.ReadDir(-1)
-		dir.Close()
-		if err != nil {
-			return nil, notFound("not a folder")
-		}
-		out := []fileEntry{}
 		showHidden := r.URL.Query().Get("hidden") == "1"
-		tiered := s.tieringCovers(t.abs)
-		for _, e := range entries {
-			if !showHidden && strings.HasPrefix(e.Name(), ".") {
-				continue
-			}
-			// The bins of the other accounts are not listed (nor reachable, see otherBin).
-			if !isAdmin(r) && t.rel == ".recycle" && t.root != storage.MountRoot && e.Name() != userOf(r) {
-				continue
-			}
-			c := t.child(e.Name())
-			if t.acc.ancestor {
-				if _, err := s.locate(r, c.abs); err != nil {
-					continue
+		out, err := readListing(rt, t.rel, t.abs, listOpts{
+			hidden: showHidden, tiered: s.tieringCovers(t.abs), markE2E: t.acc.e2e == "",
+			keep: func(name string) bool {
+				// The bins of the other accounts are not listed (nor reachable, see otherBin).
+				if !isAdmin(r) && t.rel == ".recycle" && t.root != storage.MountRoot && name != userOf(r) {
+					return false
 				}
-			}
-			info, err := e.Info()
-			if err != nil {
-				continue
-			}
-			fe := fileEntry{Name: e.Name(), Path: c.abs, Dir: e.IsDir(), Size: info.Size(), Mode: info.Mode().String(), ModTime: info.ModTime(), Link: info.Mode()&fs.ModeSymlink != 0}
-			if fe.Link {
-				// Resolved inside the root only: links pointing outside show as plain entries.
-				if st, err := rt.Stat(c.rel); err == nil {
-					fe.Dir = st.IsDir()
+				if t.acc.ancestor {
+					if _, err := s.locate(r, t.child(name).abs); err != nil {
+						return false
+					}
 				}
-			}
-			if fe.Dir && !fe.Link && t.acc.e2e == "" {
-				if fi, err := rt.Lstat(path.Join(c.rel, e2eMarker)); err == nil && fi.Mode().IsRegular() {
-					fe.Encrypted = true
-				}
-			}
-			if tiered && !fe.Dir && info.Mode().IsRegular() {
-				fe.Offline = tiering.IsPlaceholder(c.abs)
-			}
-			out = append(out, fe)
-		}
-		sort.Slice(out, func(i, j int) bool {
-			if out[i].Dir != out[j].Dir {
-				return out[i].Dir
-			}
-			return strings.ToLower(out[i].Name) < strings.ToLower(out[j].Name)
+				return true
+			},
 		})
+		if err != nil {
+			return nil, err
+		}
 		res := map[string]any{"path": t.abs, "entries": out, "writable": t.acc.write, "encrypted": t.acc.e2e != ""}
 		s.listingExtras(r, t, out, res)
 		return res, nil
@@ -908,4 +874,75 @@ func sameHash(rt *os.Root, rel string, sum []byte) bool {
 		return false
 	}
 	return bytes.Equal(h.Sum(nil), sum)
+}
+
+// listOpts: what readListing keeps and works out for a folder listing.
+type listOpts struct {
+	hidden  bool // names starting with a dot too
+	tiered  bool // cloud tiering covers the folder: mark placeholders
+	markE2E bool // mark the end-to-end encrypted subfolders
+	keep    func(name string) bool
+}
+
+// readListing reads the folder rel of rt (abs on disk) for GET /api/files:
+// folders first, then by name without case. One directory read plus at
+// most two stats an entry, so a folder of thousands of entries stays quick
+// (TestReadListingLargeFolder).
+func readListing(rt *os.Root, rel, abs string, o listOpts) ([]fileEntry, error) {
+	dir, err := rt.Open(rel)
+	if err != nil {
+		return nil, notFound("folder not found")
+	}
+	entries, err := dir.ReadDir(-1)
+	dir.Close()
+	if err != nil {
+		return nil, notFound("not a folder")
+	}
+	out := make([]fileEntry, 0, len(entries))
+	for _, e := range entries {
+		if !o.hidden && strings.HasPrefix(e.Name(), ".") {
+			continue
+		}
+		if o.keep != nil && !o.keep(e.Name()) {
+			continue
+		}
+		info, err := e.Info()
+		if err != nil {
+			continue
+		}
+		crel, cabs := path.Join(rel, e.Name()), filepath.Join(abs, e.Name())
+		fe := fileEntry{Name: e.Name(), Path: cabs, Dir: e.IsDir(), Size: info.Size(), Mode: info.Mode().String(), ModTime: info.ModTime(), Link: info.Mode()&fs.ModeSymlink != 0}
+		if fe.Link {
+			// Resolved inside the root only: links pointing outside show as plain entries.
+			if st, err := rt.Stat(crel); err == nil {
+				fe.Dir = st.IsDir()
+			}
+		}
+		if fe.Dir && !fe.Link && o.markE2E {
+			if fi, err := rt.Lstat(path.Join(crel, e2eMarker)); err == nil && fi.Mode().IsRegular() {
+				fe.Encrypted = true
+			}
+		}
+		if o.tiered && !fe.Dir && info.Mode().IsRegular() {
+			fe.Offline = tiering.IsPlaceholder(cabs)
+		}
+		out = append(out, fe)
+	}
+	sortListing(out)
+	return out, nil
+}
+
+// sortListing puts folders first, then sorts by name without case (the
+// lower-case names are worked out once, not at every comparison).
+func sortListing(out []fileEntry) {
+	keys := make(map[string]string, len(out))
+	for _, e := range out {
+		keys[e.Name] = strings.ToLower(e.Name)
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].Dir != out[j].Dir {
+			return out[i].Dir
+		}
+		return keys[out[i].Name] < keys[out[j].Name]
+	})
 }
