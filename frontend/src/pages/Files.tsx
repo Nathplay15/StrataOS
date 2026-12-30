@@ -74,6 +74,9 @@ export default function Files() {
   const [settings, setSettings] = useState(false);
   const [placesOpen, setPlacesOpen] = useState(false);
   const placesBtn = useRef<HTMLDivElement>(null);
+  // The list keeps the keyboard after a dialog it opened (Ctrl+V again…).
+  const appRef = useRef<HTMLDivElement>(null);
+  const refocus = () => setTimeout(() => appRef.current?.focus({ preventScroll: true }), 0);
   // Copy / cut, then paste in another folder (a background job on the NAS).
   const [clip, setClip] = useState<{ paths: string[]; move: boolean } | null>(null);
   // Search in the current folder and its subfolders.
@@ -482,7 +485,7 @@ export default function Files() {
       </div>
     )}
     {!inWindow && !editing && <PageHeader title={tr("Files")} subtitle={viewShares ? tr("Your shared folders and their files") : tr("Browse and manage the files on your volumes")} icon={<FolderOpen size={20} />} />}
-    <div data-files-app tabIndex={-1} onKeyDown={onKey} className={cx("flex outline-none", editing && "hidden", inWindow ? "-m-5 h-[calc(100%+2.5rem)]" : "gap-4")}>
+    <div ref={appRef} data-files-app tabIndex={-1} onKeyDown={onKey} className={cx("flex outline-none", editing && "hidden", inWindow ? "-m-5 h-[calc(100%+2.5rem)]" : "gap-4")}>
       {sideNav(cx("hidden shrink-0 md:flex", inWindow ? "w-52 overflow-y-auto border-r border-line bg-panel p-2" : "card sticky top-4 max-h-[calc(100vh-8rem)] w-52 self-start overflow-y-auto p-2"))}
       <div className={cx("flex min-w-0 flex-1 flex-col", inWindow && "overflow-y-auto px-4 py-3")} onDragOver={(e) => { e.preventDefault(); if (writable) setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={onDrop}>
 
@@ -683,8 +686,8 @@ export default function Files() {
       {share && <ShareLinkModal path={share.path} name={share.name} dir={share.dir} request={share.request} onClose={() => setShare(null)} />}
       {chooser && <FolderChooser move={chooser.move} count={chooser.paths.length} start={path} shares={sharesList} onClose={() => setChooser(null)}
         onPick={(to) => { const c = chooser; setChooser(null); void runPaste(c.paths, c.move, to); }} />}
-      {conflict && <ConflictDialog names={conflict.names} folder={conflict.to.slice(conflict.to.lastIndexOf("/") + 1)} bin={conflict.bin} onClose={() => setConflict(null)}
-        onChoose={(c) => { const x = conflict; setConflict(null); void runPaste(x.paths, x.move, x.to, c); }} />}
+      {conflict && <ConflictDialog names={conflict.names} folder={conflict.to.slice(conflict.to.lastIndexOf("/") + 1)} bin={conflict.bin} onClose={() => { setConflict(null); refocus(); }}
+        onChoose={(c) => { const x = conflict; setConflict(null); refocus(); void runPaste(x.paths, x.move, x.to, c); }} />}
       {props && <PropertiesModal path={props.path} writable={!!data?.writable && !data?.encrypted} onClose={() => setProps(null)} />}
       {settings && <FilesSettings prefs={prefs} onChange={setPrefs} favorites={favs} onClearFavorites={() => { setFavs([]); saveFavorites(user, []); }} onClose={() => setSettings(false)} />}
       <Modal open={!!zip} onClose={() => setZip(null)} title={tr("Compress to ZIP")} footer={<>
