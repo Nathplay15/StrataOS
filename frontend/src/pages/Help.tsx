@@ -7,6 +7,11 @@ import { lang, tr } from "../lib/i18n";
 import { BRANDS, namesOf } from "../lib/otherNas";
 import { useIntent } from "../lib/intent";
 import { AppLink } from "../components/AppLink";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "../lib/api";
+import type { Me } from "../lib/types";
+import { useUILevel } from "../lib/uilevel";
+import { pageOff } from "../desktop/apps";
 
 // The guide exists in English and French.
 const guide = lang === "fr" ? guideFr : guideEn;
@@ -69,6 +74,10 @@ function Markdown({ src }: { src: string }) {
 /** "Coming from Synology, QNAP, UGREEN or TerraMaster": the names over
  *  there and the page here, from the table of the global search. */
 function OtherNas() {
+  // A page of an app not installed or turned off is left out, like in the menus.
+  const me = useQuery({ queryKey: ["me"], queryFn: () => api.get<Me>("/api/me"), staleTime: 60_000 }).data;
+  const ui = useUILevel(me);
+  const admin = me?.role === "admin";
   return (
     <Card id="autre-nas" className="mb-5 scroll-mt-4" title={tr("Coming from Synology, QNAP, UGREEN or TerraMaster")}>
       <p className="mb-3 text-muted text-[12.5px]">{tr("The names you know and where the same thing is here. The search (Ctrl K) knows them too.")}</p>
@@ -79,7 +88,7 @@ function OtherNas() {
             <table className="w-full text-[12.5px]">
               <thead><tr className="text-left text-muted"><th className="py-1 pr-2 font-medium">{tr("Name on {0}", b)}</th><th className="py-1 pr-2 font-medium">{tr("Here")}</th><th className="py-1 font-medium">{tr("Good to know")}</th></tr></thead>
               <tbody>
-                {namesOf(b, tr).map((n) => (
+                {namesOf(b, tr).filter((n) => !pageOff(ui, n.target, admin)).map((n) => (
                   <tr key={n.name} className="border-t border-line align-top">
                     <td className="py-1.5 pr-2 font-medium">{n.name}</td>
                     <td className="py-1.5 pr-2"><AppLink to={n.target.split("#")[0]} className="inline-flex items-center gap-1 text-accent hover:underline"><ArrowRight size={12} />{n.label}</AppLink></td>

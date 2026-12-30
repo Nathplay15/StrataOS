@@ -9,7 +9,7 @@ import { cx } from "../lib/format";
 import { english, lang, tr } from "../lib/i18n";
 import { rank, type Searchable } from "../lib/searchRank";
 import { openAccountDialog, postIntent, revealElement, type AccountDialog } from "../lib/intent";
-import { AppIcon, appById, appForPath, appsFor, hiddenBySimpleMode } from "../desktop/apps";
+import { AppIcon, appById, appForPath, appsFor, hiddenBySimpleMode, pageOff } from "../desktop/apps";
 import { placeOfCard } from "../pages/system/cp/places";
 import { otherNames } from "../lib/otherNas";
 import { simpleMode, useUILevel } from "../lib/uilevel";
@@ -263,7 +263,8 @@ function SearchPalette({ me, openPage, onClose, desktop }: { me: Me; openPage: (
     otherNames(tr).forEach((n, i) => {
       const [path, anchor] = n.target.split("#");
       const hit = appForPath(path);
-      if (!hit || (hit.app.admin && !admin)) return;
+      // Not for this user, or its app not installed or turned off (App Center).
+      if (!hit || (hit.app.admin && !admin) || pageOff(ui, path, admin)) return;
       const hidden = hiddenBySimpleMode(ui, hit.app, hit.section);
       const what = !n.brand ? n.label : n.name === n.brand ? "" : tr("{0} on {1} is {2} here", n.name, n.brand, n.label);
       out.push({

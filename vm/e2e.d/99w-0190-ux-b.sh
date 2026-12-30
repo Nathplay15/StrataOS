@@ -57,10 +57,13 @@ if command -v docker >/dev/null && { docker image inspect "$PW_IMAGE" >/dev/null
     mkdir -p "$TMP/pw" && docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$TMP/pw:/pw" -w /pw "$PW_IMAGE" npm i --no-save --no-audit --no-fund playwright@1.65.1 >/dev/null 2>&1
     PWM=$TMP/pw/node_modules
   fi
-  SR=$(docker run --rm --network host --ipc=host -u "$(id -u):$(id -g)" -e HOME=/tmp -e STRATA_URL="$B" -e SEARCH_LOGIN=e2esearch:Search-Pass-2026 \
-    -v "$PWM:/pw/node_modules:ro" -v "$PWD/vm/browser/search-names.cjs:/pw/search-names.cjs:ro" -w /pw "$PW_IMAGE" \
-    node search-names.cjs "en=Hyper Backup,QuickConnect,myQNAPcloud,Container Station,UGREENlink,TNAS.online,Duple Backup,trash" \
-    "fr=Centre de paquets,QuMagie,Hybrid Backup Sync,UGREENlink,TNAS.online,Download Station,corbeille,disque plein" 2>&1)
+  search_names() {
+    docker run --rm --network host --ipc=host -u "$(id -u):$(id -g)" -e HOME=/tmp -e STRATA_URL="$B" -e SEARCH_LOGIN=e2esearch:Search-Pass-2026 \
+      -v "$PWM:/pw/node_modules:ro" -v "$PWD/vm/browser/search-names.cjs:/pw/search-names.cjs:ro" -w /pw "$PW_IMAGE" \
+      node search-names.cjs "$@" 2>&1
+  }
+  SR=$(search_names "en=Hyper Backup,QuickConnect,myQNAPcloud,Container Station,UGREENlink,TNAS.online,Duple Backup,trash" \
+    "fr=Centre de paquets,QuMagie,Hybrid Backup Sync,UGREENlink,TNAS.online,Download Station,corbeille,disque plein")
   while IFS='|' read -r lang name want; do
     check "search ($lang) “$name” opens $want" "$(echo "$SR" | grep -F "$lang|$name|" | head -1)" "$lang|$name|$want"
   done <<'LIST'
@@ -81,6 +84,13 @@ fr|Download Station|/downloads
 fr|corbeille|/files
 fr|disque plein|/storage/analyzer
 LIST
+  # 0.26.1: the page of an app not installed (App Center) is not offered
+  # through these names either (administrators included), like in the menus.
+  c POST /api/store/builtin/downloads/uninstall -d '{}' >/dev/null
+  SR=$(search_names "en=Download Station" "fr=Download Station")
+  check "search: both languages tried with Downloads not installed" "$(echo "$SR" | grep -c '^\(en\|fr\)|Download Station|')" "2"
+  check "search: “Download Station” does not open Downloads while it is not installed" "$(echo "$SR" | grep -c '|/downloads$')" "0"
+  check "Downloads installed again" "$(c POST /api/store/builtin/downloads/install | py 'print([x["installed"] for x in d if x["id"]=="downloads"][0])')" "True"
   c DELETE /api/users/e2esearch >/dev/null
 else
   printf '  \033[33m- search in a browser skipped: no Docker or no Playwright image\033[0m\n'

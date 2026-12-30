@@ -61,6 +61,13 @@ export function appForPath(path: string): { app: AppDef; section?: string } | un
   return undefined;
 }
 
+/** The page behind a link (search shortcuts, Help's "Coming from…" table)
+ *  belongs to an app that is not installed, or turned off for this user:
+ *  left out like in the menus (appOff). */
+export function pageOff(ui: UIInfo, path: string, admin: boolean): boolean {
+  return appOff(ui, appForPath(path)?.app.app, admin);
+}
+
 /** Classic route of an app window (of its section for a suite). */
 export function pathOfApp(id: string, section?: string): string | undefined {
   const app = appById(id);
