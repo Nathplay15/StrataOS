@@ -178,10 +178,10 @@
 99x-0240-disks.sh                16  # USB disk plugged, made a volume, a 40 MB backup at 1 MB/s stopped, ejected
 99x-0230-b6-users.sh             8  # group, share, imported account (all removed at the end); SMB as alice and the imported account
 99x-0230-b5-files.sh             3  # Files toolbar API: copy/move job, search in a folder, recycle bin (not measured yet)
-99x-0260-files.sh                 5  # paste skip/replace (jobs, recycle bin) and a 5,000-entry folder listed; not measured yet
+99x-0260-files.sh                 6  # paste skip/replace (jobs, recycle bin) and a 5,000-entry folder listed (2 to 6 s measured)
 99x-0230-b9b-media.sh           30  # music genres and folders (ffmpeg, a scan); new frame in the bundle
 99x-0230-layout.sh              90  # browser (Playwright image): phone home, icon groups, Files paste, Control Panel, 2FA sign-in; estimate
-99x-0260-shell.sh               60  # browser (Playwright image): top bar pill, apps, widget edit mode, See all, Task Center, search overlay; estimate (not run yet)
+99x-0260-shell.sh                16  # browser (Playwright image): top bar pill, apps, widget edit mode, See all, Task Center, search overlay (15 to 16 s measured)
 99x-0240-photos-fav.sh            8  with:015-photos.sh  # holidays photos and the photo index of 015; three reindexes
 99x-0240-accounts.sh             16  # restarts the daemon twice (state edited: password age, an expired link); accounts, group and rules removed or put back at the end
 99x-0240-accounts-browser.sh      9  # browser (Playwright image): password change asked at sign-in, invitation page on a phone
@@ -190,9 +190,9 @@
 99x-0220-cloudsmith.sh           3  # the real backup APT source (Cloudsmith); three update checks (Debian mirrors)
 99x-0240-perms-sub.sh             5  # share PermSub (removed at the end), three apply jobs, SMB and API as alice
 99x-0250-docker-sas.sh           60  # SMART short test on the SCSI disk 9 (STRATA-SSD-1): waits for the 2-min results loop (15 to 108 s measured); a scheduled quick test on it
-99x-0260-settings.sh             20  # connect ports, update check on open: one apt-get update at most, reused within 10 min
-99x-0260-apps.sh                 45  # estimate (not run yet); a whoami project in /srv/strata/main/e2e260-app (removed at the end), switch on/off, locate one VM disk (30 s of reads)
-99x-0260-store.sh                90  # estimate (not run yet): installs and uninstalls text recognition (OCR), put back when it was there; kitty and school apps uninstalled then restored
+99x-0260-settings.sh              2  # connect ports, update check on open: one apt-get update at most, reused within 10 min (0 to 2 s measured)
+99x-0260-apps.sh                 10  # a whoami project in /srv/strata/main/e2e260-app (removed at the end), switch on/off, locate one VM disk (8 to 10 s measured)
+99x-0260-store.sh                56  # installs and uninstalls text recognition (OCR), put back when it was there; kitty and school apps uninstalled then restored (23 s with OCR already there, 56 s when it installs it)
 z1-restore-points.sh            119
 z2-reboot.sh                     40  with:019-encrypted-shares.sh  # encrypted share Coffre of 019
 z3-missing-disks.sh             189
