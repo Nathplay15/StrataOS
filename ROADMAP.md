@@ -379,12 +379,12 @@ Done in 0.24.5 (ticked; 0.24.0 to 0.24.4 were tagged but not published).
 Not verified for 0.24.0:
 
 - [ ] Moving Docker to a ZFS volume; a real SMART failure; real USB hardware for eject (VM USB disks only).
-- [x] An account whose password change is due can still pair the phone or desktop app with the old password (fixed in 0.25.0).
-- [x] SAS/SCSI disks report no self-test result (fixed in 0.25.0).
+- [x] An account whose password change is due can still pair the phone or desktop app with the old password (fixed in 0.25.1).
+- [x] SAS/SCSI disks report no self-test result (fixed in 0.25.1).
 
 ## 0.25 — pairing gate, Docker back to the system disk, SAS self-tests, backup update source
 
-Done in 0.25.0 (with StrataOS Android 0.17.0).
+Done in 0.25.1 (with StrataOS Android 0.17.0; 0.25.0 was tagged but not published: two release-test checks failed by chance on the CI runners, made more reliable in 0.25.1).
 
 - [x] **Pairing waits for a due password change** (the phone and desktop apps refuse the old password and pairing codes until the web sign-in changes it).
 - [x] **Docker's data back to the system disk**, with the same checked copy and roll-back as the move to a volume.
@@ -393,7 +393,7 @@ Done in 0.25.0 (with StrataOS Android 0.17.0).
 - [x] **Android favourites** (Photos, Cinema, Favorites tab).
 - [x] Fixed: desktop sync no longer brings back files moved to the cloud by cloud tiering.
 
-Not verified for 0.25.0:
+Not verified for 0.25.1:
 
 - [ ] The "main server unreachable, backup used" path against the real Cloudsmith repository; real SAS hardware; Android Cinema favourites on a device.
 
