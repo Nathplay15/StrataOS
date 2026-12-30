@@ -29,6 +29,9 @@ type fakeNAS struct {
 	read    int64 // bytes served
 	ranges  []string
 	wake    chan struct{}
+	// afterUpload, when set, runs once a conditional upload is written on
+	// the NAS, before the answer reaches the computer.
+	afterUpload func(rel string)
 }
 
 type fakeFile struct {
@@ -181,7 +184,13 @@ func (f *fakeNAS) Upload(ctx context.Context, folder string, u engine.UploadReq)
 	f.ino++
 	f.files[u.Rel] = &fakeFile{data: b, ver: f.ino}
 	f.touch(u.Rel)
-	return f.entry(u.Rel, f.files[u.Rel]), nil
+	e := f.entry(u.Rel, f.files[u.Rel])
+	if h := f.afterUpload; h != nil {
+		f.mu.Unlock()
+		h(u.Rel)
+		f.mu.Lock()
+	}
+	return e, nil
 }
 
 func (f *fakeNAS) Commit(ctx context.Context, folder, id, rel, ifMatch string) (engine.RemoteEntry, error) {
@@ -492,5 +501,47 @@ func TestServiceEviction(t *testing.T) {
 	}
 	if _, err := os.Stat(s2.cacheFile(s2.files["Docs/f3"].Key)); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// An editor saving through a temporary file while the previous save is still
+// being answered by the NAS (the file is written there, the answer not yet
+// here): the new content still reaches the NAS, without a conflict copy.
+func TestServiceReplaceDuringSend(t *testing.T) {
+	nas := newNAS()
+	nas.put("a.txt", []byte("hello\n"))
+	s := newService(t, nas)
+	waitFor(t, "listing", s.Ready)
+	ctx := context.Background()
+	var once sync.Once
+	nas.afterUpload = func(rel string) {
+		if rel != "a.txt" {
+			return
+		}
+		once.Do(func() {
+			h, err := s.Create(ctx, "Docs/.a.txt.swp")
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			h.WriteAt([]byte("rewritten\n"), 0)
+			h.Close()
+			if err := s.Replace(ctx, "Docs/.a.txt.swp", "Docs/a.txt"); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	h, err := s.OpenFile(ctx, "Docs/a.txt", true, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.WriteAt([]byte("world\n"), 6)
+	h.Close()
+	waitFor(t, "rewritten on the NAS", func() bool { return string(nas.data("a.txt")) == "rewritten\n" })
+	l, _ := s.List("Docs")
+	for _, it := range l {
+		if strings.Contains(it.Name, "conflict") || strings.HasSuffix(it.Name, ".swp") {
+			t.Fatal("left on the NAS:", it.Name)
+		}
 	}
 }

@@ -21,7 +21,7 @@ if command -v docker >/dev/null && { docker image inspect "$PW_IMAGE" >/dev/null
   AR=$(docker run --rm --network host --ipc=host -u "$(id -u):$(id -g)" -e HOME=/tmp -e STRATA_URL="$B" \
     -e ACC_FORCE=e2ebrpw:Browser-Old-Pass-1:Browser-New-Pass-2026 -e ACC_INVITE="$TOKB:e2ebrinv:Browser-Inv-Pass-2026" "${SHOTARGS[@]}" \
     -v "$PWM:/pw/node_modules:ro" -v "$PWD/vm/browser/accounts-0240.cjs:/pw/accounts-0240.cjs:ro" -w /pw "$PW_IMAGE" node accounts-0240.cjs 2>&1)
-  echo "$AR" | grep -i "error" | head -5 | sed 's/^/    /'
+  echo "$AR" | grep -iE "error|^gate_note=" | head -5 | sed 's/^/    /'
   val() { echo "$AR" | grep "^$1=" | head -1 | cut -d= -f2-; }
   check "sign-in leads to the password change" "$(val gate)" "required"
   check "nothing else answers meanwhile" "$(val gate_blocked)" "403"
