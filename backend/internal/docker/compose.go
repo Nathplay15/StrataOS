@@ -284,15 +284,99 @@ func StackAction(ctx context.Context, name, action string, out io.Writer) error 
 	case "pull":
 		args = []string{"pull"}
 	case "update":
-		if _, err := compose(ctx, name, out, "pull"); err != nil {
+		if err := composePulling(ctx, name, out, "pull"); err != nil {
 			return err
 		}
 		args = []string{"up", "-d", "--remove-orphans"}
 	default:
 		return fmt.Errorf("unknown stack action %q", action)
 	}
-	_, err := compose(ctx, name, out, args...)
+	if action == "up" || action == "pull" || action == "update" {
+		return composePulling(ctx, name, out, args...)
+	}
+	_, err := runCompose(ctx, name, out, args...)
 	return err
+}
+
+// runCompose runs compose for a stack (a seam for the tests).
+var runCompose = compose
+
+// pullWaits are the pauses before each new try of a compose command whose
+// image download failed for a passing reason (four tries over about 1 min
+// 40 s): a busy or rate-limited registry (Docker Hub's "toomanyrequests"),
+// a timeout, a dropped connection.
+var pullWaits = []time.Duration{10 * time.Second, 30 * time.Second, time.Minute}
+
+// composePulling runs a compose command that downloads images (up, pull),
+// trying again when the download failed for a passing reason. Nothing is
+// created before the images are there, so a new try starts clean.
+func composePulling(ctx context.Context, name string, out io.Writer, args ...string) error {
+	for try := 0; ; try++ {
+		_, err := runCompose(ctx, name, out, args...)
+		if err == nil || !TransientPullError(err) || ctx.Err() != nil {
+			return err
+		}
+		if try == len(pullWaits) {
+			return fmt.Errorf("the image download failed %d times (the registry is busy or unreachable; try again later): %w", try+1, err)
+		}
+		if out != nil {
+			fmt.Fprintf(out, "\nThe image download failed (%s); trying again in %s.\n", pullReason(err), pullWaits[try])
+		}
+		select {
+		case <-ctx.Done():
+			return err
+		case <-time.After(pullWaits[try]):
+		}
+	}
+}
+
+// TransientPullError tells whether a compose error is an image download
+// that failed for a passing reason (worth trying again), not a mistake in
+// the stack (unknown image, port in use, bad file).
+func TransientPullError(err error) bool {
+	if err == nil {
+		return false
+	}
+	m := strings.ToLower(err.Error())
+	pulling := false
+	for _, w := range []string{"pull", "registry", "manifest", "blob", "layer", "image"} {
+		if strings.Contains(m, w) {
+			pulling = true
+			break
+		}
+	}
+	return pulling && pullReason(err) != ""
+}
+
+// pullReason is the passing reason of a failed download, in a few words
+// ("" when the failure does not look passing).
+func pullReason(err error) string {
+	m := strings.ToLower(err.Error())
+	for _, r := range []struct{ w, why string }{
+		{"toomanyrequests", "too many downloads: the registry's rate limit"},
+		{"rate limit", "too many downloads: the registry's rate limit"},
+		{"429 too many", "too many downloads: the registry's rate limit"},
+		{"timeout", "timed out"},
+		{"timed out", "timed out"},
+		{"deadline exceeded", "timed out"},
+		{"connection reset", "connection lost"},
+		{"connection refused", "connection refused"},
+		{"broken pipe", "connection lost"},
+		{"unexpected eof", "connection lost"},
+		{"tls handshake", "secure connection failed"},
+		{"temporary failure in name resolution", "name resolution failed"},
+		{"i/o timeout", "timed out"},
+		{"502 bad gateway", "the registry is unavailable"},
+		{"503 service unavailable", "the registry is unavailable"},
+		{"504 gateway", "the registry is unavailable"},
+		{"500 internal server error", "the registry is unavailable"},
+		{"service unavailable", "the registry is unavailable"},
+	} {
+		if strings.Contains(m, r.w) {
+			return r.why
+		}
+	}
+	return ""
 }
 
 // StackLogs returns the last lines of the logs of a stack, or of one of its
