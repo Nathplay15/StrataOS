@@ -10,7 +10,8 @@ DIR=/srv/strata/main/e2e260-app
 jsn() { python3 -c 'import json,sys; print(json.dumps({k: (v == "true" if v in ("true", "false") else v) for k, v in (a.split("=", 1) for a in sys.argv[1:])}))' "$@"; }
 jobof() { echo "$1" | py "import json; print(json.dumps(d.get('$2') or d or {}))"; }
 WEB=$'services:\n  web:\n    image: traefik/whoami:latest\n    ports:\n      - "8260:80"\n    volumes:\n      - ${DATA_DIR}:/data\n'
-vm "sudo docker pull -q traefik/whoami:latest >/dev/null; sudo rm -rf $DIR" >/dev/null
+pull_image traefik/whoami:latest
+vm "sudo rm -rf $DIR" >/dev/null
 
 # ---- Account IDs ----
 check "admin gets the IDs of the account" "$(c GET /api/docker/ids | py 'print(d["user"], d["found"], d["uid"] >= 0, d["gid"] >= 0)')" "admin True True True"
