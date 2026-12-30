@@ -39,6 +39,8 @@ wait_reboot() { # wait_reboot <boot id before>
 }
 section() { printf '\n\033[1;36m== %s\033[0m\n' "$1"; }
 . vm/e2e-contracts.sh
+# pull_image <image>… (images downloaded with retries before an install).
+. vm/e2e-images.sh
 
 P=/srv/strata/main/Photos
 c POST /api/login -d "{\"username\":\"$ADMIN_USER\",\"password\":\"$ADMIN_PASS\"}" >/dev/null

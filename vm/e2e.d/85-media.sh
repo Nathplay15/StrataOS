@@ -65,6 +65,7 @@ check "DLNA disabled" "$(c PUT /api/media/dlna -d '{"enabled":false,"name":"E2E 
 check "port 8200 closed" "$(vm "curl -s -m 2 -o /dev/null -w '%{http_code}' http://127.0.0.1:8200/rootDesc.xml")" "000"
 
 # ---- Music: OwnTone ----
+pull_image docker.io/owntone/owntone:latest
 check "OwnTone app installed" "$(job "$(c POST /api/apps/owntone/install -d '{"name":"owntone","values":{"CONFIG_DIR":"/srv/strata/main/apps/owntone/config","CACHE_DIR":"/srv/strata/main/apps/owntone/cache"}}')")" "success"
 check "music page sees it" "$(c GET /api/media/music | py 'print(d["installed"], d["allowed"])')" "True True"
 check "unknown music share refused" "$(c PUT /api/media/music -d '{"shares":["Nope"]}')" "unknown shared folder"

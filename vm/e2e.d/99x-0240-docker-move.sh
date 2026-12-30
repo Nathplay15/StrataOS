@@ -39,7 +39,8 @@ else
   # ---- A small app with its data folder and a Docker volume ----
   S=e2e240
   APPDIR=$FROMVOL/apps/$S
-  vm "sudo docker pull -q busybox:latest >/dev/null; sudo mkdir -p '$APPDIR/www' && echo 'e2e-240-data' | sudo tee '$APPDIR/www/index.html' >/dev/null" >/dev/null
+  pull_image busybox:latest
+  vm "sudo mkdir -p '$APPDIR/www' && echo 'e2e-240-data' | sudo tee '$APPDIR/www/index.html' >/dev/null" >/dev/null
   COMPOSE=$'services:\n  web:\n    image: busybox:latest\n    command: ["httpd", "-f", "-p", "80", "-h", "/www"]\n    restart: unless-stopped\n    ports:\n      - "8240:80"\n    volumes:\n      - ${WWW}:/www\n      - e2evol:/vol\nvolumes:\n  e2evol:\n'
   R=$(c POST /api/docker/stacks/import -d "$(python3 -c 'import json,sys; print(json.dumps({"name":sys.argv[1],"type":"file","compose":sys.argv[2],"env":"WWW=\""+sys.argv[3]+"\"\n","deploy":True}))' $S "$COMPOSE" "$APPDIR/www")")
   check "app installed" "$(dmjob "$(echo "$R" | py 'print(json.dumps(d.get("job") or {}))')")" "success"

@@ -811,7 +811,7 @@ A copy of the OS packages on Cloudsmith, used by installed systems only behind t
 
 **Channels**: one Cloudsmith distribution, `debian/trixie`, two components, like the two suites of `make-repo.sh`: a final release goes to `main` (version without `~`), a pre-release to `testing`. A NAS on the stable channel reads `main` only; on the beta channel `main testing` (the union is what `testing` holds on Pages). `trixie` is the name of the Cloudsmith distribution, not the Debian release running: a release upgrade leaves it alone (`distSourceFiles` skips the file). Cloudsmith keeps every version (no 4-release limit); its retention rules can be set on the repository if storage runs short.
 
-**Trust**: Cloudsmith signs its indexes with **its own key** (our archive key is never uploaded). The package carries that public key only when the coordinator added both build-time files, which are absent until then:
+**Trust**: Cloudsmith signs its indexes with **its own key** (our archive key is never uploaded). The package carries that public key only when both build-time files are there (since 0.25, for `strata/strataos`):
 
 - `packaging/mirror/cloudsmith.conf`: `URL=https://dl.cloudsmith.io/public/<workspace>/<repo>/deb/debian` and `FINGERPRINT=<full fingerprint of the repository's signing key>`;
 - `packaging/mirror/cloudsmith-archive.gpg`: that public key (armored or binary).
@@ -829,7 +829,7 @@ How apt behaves with these files (checked with apt 3.0 in a `debian:trixie` cont
 
 **Different files under the same version**: apt then lists two versions with the same number, and `apt-get install strataos=<version>` (staged rollout, downgrade) takes the first one listed, that of the first sources file read: the mirror's file sorts after `strataos.sources` (`_` after `.`) so the Pages copy comes first, and after every refresh `mirrorConflict` looks for a version number listed twice in `apt-cache policy strataos`; it then removes the mirror's files, refreshes again, and warns (log and notification). The backup is written again at the next refresh and checked again.
 
-Not verified for real before the repository exists: the CLI upload itself, Cloudsmith's Origin field for our repository (seen as `cloudsmith/<workspace>/<repo>` on public repositories), that Cloudsmith serves the uploaded `.deb` unchanged (same SHA-256, one version per number) and keeps the `Strata-Released`/`Strata-Security` fields in its `Packages` (without them the staged rollout uses the primary's, or when the NAS first saw the version).
+Checked on the real repository (`strata/strataos`, 0.24.5 uploaded by the workflow): the CLI upload works; the Origin field is `cloudsmith/strata/strataos`; Cloudsmith serves the uploaded `.deb` unchanged (same SHA-256 as the release's `SHA256SUMS`) and keeps `Strata-Released` in its `Packages`; `dists/trixie/InRelease` verifies with the pinned key (`029D169AEEBD5305F0F558C560D22BE0AFF8476E`, the same as `https://api.cloudsmith.io/v1/repos/strata/strataos/gpg/`). The component `testing` exists only once a pre-release has been uploaded.
 
 ## Website and documentation
 

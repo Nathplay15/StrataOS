@@ -33,6 +33,7 @@ check "not installed: no setup" "$(c POST /api/mediaservers/jellyfin/setup)" "no
 check "a bad Plex claim code is refused" "$(c POST /api/mediaservers/plex/claim -d '{"code":"nope"}')" "plex.tv/claim"
 
 # ---- Jellyfin as an App Center container, set up on install ----
+pull_image jellyfin/jellyfin:latest
 check "Jellyfin installed as an app" "$(jobw "$(c POST /api/apps/jellyfin/install -d "{\"name\":\"jellyfin\",\"values\":{\"CONFIG_DIR\":\"/srv/strata/main/apps/jellyfin/config\",\"MEDIA_DIR\":\"$MEDIA\"}}")")" "success"
 check "set up in its container" "$(ms jellyfin 'print(m["mode"], m["stack"], m["connected"], m["admin"], sorted(x for x in m["libraries"] if x in '"$FS"'), m.get("problem", ""))')" "container jellyfin True admin ['Films', 'Séries'] "
 check "the share is at the same path in the container" "$(vm "sudo cat /var/lib/strata/stacks/jellyfin/compose.media.yaml")" "target: \"$MEDIA\""

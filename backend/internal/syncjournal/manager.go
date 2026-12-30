@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"sync"
 	"time"
+
+	"strataos/internal/tiering"
 )
 
 // Manager keeps the indexes of the folders clients follow: loaded and
@@ -215,20 +217,34 @@ func (m *Manager) hashLoop() {
 		m.mu.Unlock()
 		did := false
 		for _, j := range js {
-			for _, e := range j.Unhashed(32) {
-				if e.Size > backgroundHashMax {
-					continue // hashed when a client asks
-				}
-				if _, err := HashFile(j, e.Path); err == nil {
-					did = true
-				}
-				time.Sleep(5 * time.Millisecond)
+			if hashPending(j, 32) {
+				did = true
 			}
 		}
 		if !did {
 			time.Sleep(10 * time.Second)
 		}
 	}
+}
+
+// cloudPlaceholder tells whether a file is kept in the cloud by cloud
+// tiering (its extended attribute; reading it does not open the file).
+var cloudPlaceholder = tiering.IsPlaceholder
+
+// hashPending hashes up to n files of j that have no hash yet, and answers
+// whether it hashed any. Files kept in the cloud by cloud tiering are left
+// out: opening one brings it back from the cloud, so the background hashing
+// would bring back every file of a synchronized folder that cloud tiering
+// moved out. Their hash is computed when a client asks for it.
+func hashPending(j *Journal, n int) bool {
+	did := false
+	for _, e := range j.unhashed(n, func(rel string) bool { return cloudPlaceholder(filepath.Join(j.Root, rel)) }) {
+		if _, err := HashFile(j, e.Path); err == nil {
+			did = true
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	return did
 }
 
 // backgroundHashMax: larger files are hashed on demand only.

@@ -42,7 +42,11 @@ u POST /api/files/recycle/empty -d "{\"share\":\"$SP\"}" >/dev/null
 vm "sudo rm -rf $SP/e2e-docs $SP/e2e-old /tmp/a.txt /tmp/b.txt"
 
 # Video compression: a lossless H.264 clip owned by the user, with an ACL.
-vm "command -v ffmpeg >/dev/null || sudo apt-get install -y -qq ffmpeg acl >/dev/null 2>&1; sudo mkdir -p $SP/e2e-vid && sudo ffmpeg -v error -y -f lavfi -i testsrc2=size=320x240:rate=25:duration=3 -c:v libx264 -qp 0 $SP/e2e-vid/clip.mp4 && sudo chown $USER_NAME:famille $SP/e2e-vid/clip.mp4 && sudo chmod 640 $SP/e2e-vid/clip.mp4 && sudo setfacl -m u:nobody:r $SP/e2e-vid/clip.mp4"
+# It needs the media tools component (ffmpeg alone is not enough: the NAS
+# asks for the component); 015-photos or 81-files-viewers install it, but
+# they may run in another shard, so this section installs it too.
+check "media tools present" "$(job "$(c POST /api/system/components/photos/install)")" "success"
+vm "command -v setfacl >/dev/null || sudo apt-get install -y -qq acl >/dev/null 2>&1; sudo mkdir -p $SP/e2e-vid && sudo ffmpeg -v error -y -f lavfi -i testsrc2=size=320x240:rate=25:duration=3 -c:v libx264 -qp 0 $SP/e2e-vid/clip.mp4 && sudo chown $USER_NAME:famille $SP/e2e-vid/clip.mp4 && sudo chmod 640 $SP/e2e-vid/clip.mp4 && sudo setfacl -m u:nobody:r $SP/e2e-vid/clip.mp4"
 SUM=$(vm "sudo sha256sum $SP/e2e-vid/clip.mp4 | cut -c1-64")
 # The shares have default ACLs: the group bits shown are the ACL mask.
 META=$(vm "sudo stat -c '%U:%G %a' $SP/e2e-vid/clip.mp4")

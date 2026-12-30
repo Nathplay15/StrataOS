@@ -21,6 +21,7 @@ check "no Ollama link before Ollama" "$(c GET /api/apps | py 'print("openwebui" 
 check "bad device refused" "$(c POST /api/apps/zigbee2mqtt/install -d '{"name":"z2m","values":{"ZIGBEE_DEVICE":"/etc/shadow","MQTT_PASSWORD":"xxxxxxxxxx"}}')" "device under /dev"
 
 # One new catalog app: install, answer, remove.
+pull_image amir20/dozzle:latest
 check "install Dozzle" "$(job "$(c POST /api/apps/dozzle/install -d '{"name":"dozzle","values":{"WEB_PORT":"8888"}}')")" "success"
 check "Dozzle installed and its port reported" "$(c GET /api/apps | py 'print(d["installed"].get("dozzle"), d["ports"].get("dozzle"))')" "dozzle 8888"
 check "Dozzle answers" "$(web_code 8888)" "200"

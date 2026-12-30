@@ -187,7 +187,7 @@
 99x-0240-accounts-browser.sh      9  # browser (Playwright image): password change asked at sign-in, invitation page on a phone
 99x-0250-accounts-gate.sh         3  # one account (made and removed here), two app pairings; no restart
 99x-0240-docker-move.sh         151  # busybox app moved with Docker's data to the volume fast and back to the system disk (0.25: two copies and checksums of the whole Docker folder); Docker ends on the system disk as before
-99x-0220-cloudsmith.sh           3  # imitates a package with the backup APT source; three update checks (Debian mirrors)
+99x-0220-cloudsmith.sh           3  # the real backup APT source (Cloudsmith); three update checks (Debian mirrors)
 99x-0240-perms-sub.sh             5  # share PermSub (removed at the end), three apply jobs, SMB and API as alice
 99x-0250-docker-sas.sh           60  # SMART short test on the SCSI disk 9 (STRATA-SSD-1): waits for the 2-min results loop (15 to 108 s measured); a scheduled quick test on it
 99x-0260-settings.sh             20  # connect ports, update check on open: one apt-get update at most, reused within 10 min

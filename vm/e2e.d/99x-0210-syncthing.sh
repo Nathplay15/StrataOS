@@ -29,6 +29,7 @@ check "not installed: no setup" "$(c POST /api/syncthing/setup)" "not installed"
 check "not installed: no link to its interface" "$(c POST /api/syncthing/open)" "not installed"
 
 # ---- First as an App Center container, with a folder of its own ----
+pull_image lscr.io/linuxserver/syncthing:latest
 check "Syncthing installed as an app" "$(jobw "$(c POST /api/apps/syncthing/install -d "{\"name\":\"syncthing\",\"values\":{\"WEB_PORT\":\"8384\",\"DATA_DIR\":\"$STDATA\"}}")")" "success"
 for _ in $(seq 1 60); do [ -n "$(ckey)" ] && break; sleep 2; done
 for _ in $(seq 1 60); do [ -n "$(capi http://127.0.0.1:8384/rest/system/status | py 'print(d["myID"])' 2>/dev/null)" ] && break; sleep 2; done

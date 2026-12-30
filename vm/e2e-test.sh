@@ -65,6 +65,8 @@ wait_reboot() { # wait_reboot <boot id before>
 section() { printf '\n\033[1;36m== %s\033[0m\n' "$1"; }
 # contracts <label> <cookie jar> <least routes> [sample URL…] (API contracts).
 . vm/e2e-contracts.sh
+# pull_image <image>… (images downloaded with retries before an install).
+. vm/e2e-images.sh
 
 section "Setup & auth"
 check "setup wizard" "$(c POST /api/setup -d "{\"username\":\"$ADMIN_USER\",\"password\":\"$ADMIN_PASS\",\"fullName\":\"Test\",\"hostname\":\"strata-vm\"}")" '"role":"admin"'

@@ -22,6 +22,7 @@ check "DLNA server installed" "$(job "$(c POST /api/system/components/dlna/insta
 check "temporary share" "$(c POST /api/shares -d "{\"name\":\"E2EDlnaTmp\",\"path\":\"$TMPDIR_SH\",\"smb\":true,\"browseable\":true}")" '"name":"E2EDlnaTmp"'
 check "DLNA on Media and the temporary share" "$(c PUT /api/media/dlna -d '{"enabled":true,"name":"E2E NAS","folders":[{"share":"Media","type":"video"},{"share":"E2EDlnaTmp"}]}')" '"ok":true'
 check "both folders published" "$(vm "grep media_dir /etc/strata-minidlna.conf | tr '\n' ' '")" "media_dir=$TMPDIR_SH"
+pull_image docker.io/owntone/owntone:latest
 check "OwnTone app installed" "$(job "$(c POST /api/apps/owntone/install -d '{"name":"owntone","values":{"CONFIG_DIR":"/srv/strata/main/apps/owntone/config","CACHE_DIR":"/srv/strata/main/apps/owntone/cache"}}')")" "success"
 check "music folders applied" "$(job "$(c PUT /api/media/music -d '{"shares":["Media"],"users":false}')")" "success"
 OTCONF=/srv/strata/main/apps/owntone/config/owntone.conf

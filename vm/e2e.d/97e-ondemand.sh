@@ -68,8 +68,13 @@ odx "echo 'world' >> '$D/hello.txt'"
 for _ in $(seq 1 20); do [ "$(vm "sudo cat '$OP/hello.txt' | wc -l")" = 2 ] && break; sleep 1; done
 check "edit sent" "$(vm "sudo cat '$OP/hello.txt' | tr '\n' ' '")" "hello world"
 odx "printf 'rewritten\n' > '$D/.hello.txt.swp' && mv '$D/.hello.txt.swp' '$D/hello.txt'"
-for _ in $(seq 1 20); do [ "$(vm "sudo cat '$OP/hello.txt'")" = "rewritten" ] && break; sleep 1; done
-check "editor's save through a temporary file" "$(vm "sudo cat '$OP/hello.txt'; ls -a '$OP' | grep -c swp")" "rewritten"
+# Up to 40 s: past the client's own round every 30 s, should a nudge be missed
+# on a slow runner.
+for _ in $(seq 1 40); do [ "$(vm "sudo cat '$OP/hello.txt'")" = "rewritten" ] && break; sleep 1; done
+# On a failure the message shows the NAS file and folder (a conflict copy, the
+# temporary file left), and the daemon's log is printed after the section.
+REWRITE=$(vm "sudo cat '$OP/hello.txt' | tr '\n' ' '; echo '| NAS folder:' \$(ls -a '$OP')")
+check "editor's save through a temporary file" "$REWRITE" "rewritten | NAS"
 odx "mkdir '$D/made' && mv '$D/new.txt' '$D/made/moved.txt'"
 check "folder and move on the NAS" "$(vm "sudo cat '$OP/made/moved.txt'")" "from the mount"
 odx "rm '$D/made/moved.txt' && rmdir '$D/made'"
@@ -86,6 +91,7 @@ wait_od "test -f '$D/sub/later.txt'"
 check "NAS new file in a kept folder" "$(odx "cat '$D/sub/later.txt'")" "brand new"
 
 od_stop
+case "$REWRITE" in rewritten*) ;; *) echo "    daemon log (editor's save):"; tail -40 "$TMP/od-daemon.log" | sed 's/^/      /' ;; esac
 check "turned off" "$(STRATA_LANG=en "$S" --config "$OC" ondemand off 2>&1)" "files on demand: false"
 "$S" --config "$OC" unpair >/dev/null 2>&1
 vm "sudo rm -rf '$OP'"
