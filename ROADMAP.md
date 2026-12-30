@@ -398,6 +398,24 @@ Not verified for 0.25.2:
 
 - [ ] The "main server unreachable, backup used" path against the real Cloudsmith repository; real SAS hardware; Android Cinema favourites on a device.
 
+## 0.26 — a real App Center, Files, widgets in place, help with real addresses
+
+Done in 0.26.0.
+
+- [x] **App Center as a store**: install, disable, enable and uninstall for every app, StrataOS's own included (data kept or deleted after a password check); core apps "Built in"; a new NAS starts with a starter set and a "Recommended to start" banner; packages removed or purged as Task Center tasks.
+- [x] **Files**: right-click menu with quick buttons and shortcuts, keyboard shortcuts, a name-conflict dialog (keep both, skip, replace) with a default, pages of 200 items, sorting, favourite star, empty-folder state.
+- [x] **Desktop**: widgets edited in place, open windows in the top bar, grouped notifications, Task Center tabs, search chips with help results.
+- [x] **Control Panel**: "What it does / How to use it" blocks with the NAS's real addresses, one tab per file protocol, hardware rows, update check on open, account security rows, Apply/Cancel at the bottom.
+- [x] **Docker and Storage overviews**: container cards with a power switch, new project with a data folder, storage state in one word, bay drawing, disk rows and Locate.
+- [x] Fixed: text recognition installs reported as failed; VPN server device list shown twice.
+- [x] Development: tests can no longer stop the build machine's services (commands that change the system refuse to run unless StrataOS runs as real root).
+
+Not verified for 0.26.0:
+
+- [ ] Locate on a real enclosure (LED or activity light); the screens on a phone-sized browser.
+- [ ] Search shortcuts "names from other NAS" can still list the page of an uninstalled app.
+- [ ] Computer app with the updated D-Bus library (zbus 5.19.2) waits for the next desktop app release.
+
 ## Later
 
 - [x] **Ceph across sites.** Erasure coding and replication between buildings (0.21.0; not yet tried with several NAS, see 0.21).
