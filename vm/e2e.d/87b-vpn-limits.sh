@@ -64,7 +64,9 @@ check "IPv6 back after the test" "$(vm "sudo docker exec vpntest6 wget -q -T 8 -
 
 # ---- App recreated (update): back on the routed network at once ----
 vm "sudo docker rm -f vpntest6 >/dev/null; sudo docker run -d --name vpntest6 strata-wgtest sleep 900 >/dev/null"
-check "recreated app back on the routed network within 5 s" "$(vm "for i in \$(seq 1 20); do sudo docker inspect -f '{{range \$k, \$v := .NetworkSettings.Networks}}{{\$k}} {{end}}' vpntest6 | grep -q strata-vpn && { echo attached; break; }; sleep 0.25; done")" "attached"
+# Docker's event for the new container reaches strata at once on a laptop;
+# a slow CI runner can take several seconds: up to 20 s, the networks said.
+check "recreated app back on the routed network by itself (20 s at most)" "$(vm "n=''; for i in \$(seq 1 80); do n=\$(sudo docker inspect -f '{{range \$k, \$v := .NetworkSettings.Networks}}{{\$k}} {{end}}' vpntest6); case \"\$n\" in *strata-vpn*) echo \"attached after ~\$((i / 4)) s\"; exit 0;; esac; sleep 0.25; done; echo \"still off the routed network after 20 s, networks: \$n\"")" "attached after"
 check "recreated app through the tunnel" "$(vm "sudo docker exec vpntest6 wget -q -T 8 -O - 'http://[2001:db8:66::1]:8080/'" | ipn)" "fd66::2"
 
 # ---- Tunnel without IPv6: IPv6 of the routed apps blocked ----

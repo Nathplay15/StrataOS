@@ -34,7 +34,7 @@ check "its API answers 404 to a user" "$(code GET /api/kitty) $(u GET /api/kitty
 check "…and to an administrator" "$(c GET /api/kitty | py 'print(d["error"])')" "app not installed"
 check "out of everyone's menus" "$(u GET /api/ui | py 'print("kitty" in d["notInstalled"], "kitty" in d["appsOff"])') $(c GET /api/ui | py 'print("kitty" in d["notInstalled"])')" "True True True"
 check "its desktop icon removed" "$(u GET /api/me/desktop | py 'print(sorted((d.get("icons") or {}).keys()))')" "['files']"
-check "its data kept on the NAS" "$(vm "test -d /var/lib/strata/kitty && echo kept")" "kept"
+check "its data kept on the NAS" "$(vm "sudo test -d /var/lib/strata/kitty && echo kept")" "kept"
 check "installed again" "$(c POST /api/store/builtin/kitty/install | py 'print([x["installed"] for x in d if x["id"]=="kitty"][0])') $(code GET /api/kitty)" "True 200"
 check "it finds its data" "$(u GET /api/kitty | py 'print("Vacances e2e store" in str(d))')" "True"
 
@@ -49,7 +49,7 @@ check "an app without a switch of its own: disabled" "$(c POST /api/store/builti
 check "deleting the data needs the password" "$(c POST /api/store/builtin/kitty/uninstall -d '{"deleteData":true,"password":"wrong"}' | py 'print(d["error"])')" "incorrect password"
 check "still installed after a wrong password" "$(st kitty)" "True True"
 check "uninstalled with its data" "$(c POST /api/store/builtin/kitty/uninstall -d "{\"deleteData\":true,\"password\":\"$ADMIN_PASS\"}" | py 'print([x["installed"] for x in d if x["id"]=="kitty"][0])')" "False"
-check "its folder deleted" "$(vm "test -e /var/lib/strata/kitty && echo there || echo gone")" "gone"
+check "its folder deleted" "$(vm "sudo test -e /var/lib/strata/kitty && echo there || echo gone")" "gone"
 check "installed again, empty" "$(c POST /api/store/builtin/kitty/install >/dev/null; u GET /api/kitty | py 'print("Vacances e2e store" in str(d))')" "False"
 
 # ---- The core of the NAS ----

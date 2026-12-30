@@ -10,4 +10,3 @@ apt-get update
 apt-get install -y --no-install-recommends \
   tesseract-ocr tesseract-ocr-eng tesseract-ocr-fra poppler-utils
 echo ">> Text recognition (OCR) is installed"
-ha-notify

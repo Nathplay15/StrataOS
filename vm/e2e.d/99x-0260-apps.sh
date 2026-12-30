@@ -24,7 +24,7 @@ check "a volume root refused" "$(c POST /api/docker/stacks -d "$(jsn name=$S com
 check "dot-dot refused" "$(c POST /api/docker/stacks -d "$(jsn name=$S compose="$WEB" folder=/srv/strata/main/../../etc/x)")" "inside a volume"
 # shellcheck disable=SC2016 # a literal $ in the folder name
 check "dollar refused" "$(c POST /api/docker/stacks -d "$(jsn name=$S compose="$WEB" folder='/srv/strata/main/$HOME')")" "not supported"
-check "nothing created by the refusals" "$(vm "test -e /etc/e2e260 && echo yes || echo no")" "no"
+check "nothing created by the refusals" "$(vm "sudo test -e /etc/e2e260 && echo yes || echo no")" "no"
 vm "sudo ln -sfn /etc /srv/strata/main/e2e260-link" >/dev/null
 check "a link out of the storage refused" "$(c POST /api/docker/stacks -d "$(jsn name=$S compose="$WEB" folder=/srv/strata/main/e2e260-link/x)")" "leads out"
 vm "sudo rm -f /srv/strata/main/e2e260-link" >/dev/null
@@ -34,7 +34,7 @@ check "folder created, owned by the account" "$(vm "stat -c %U $DIR")" "admin"
 check "DATA_DIR written in the .env" "$(vm "sudo grep DATA_DIR= /var/lib/strata/stacks/$S/.env")" "DATA_DIR=$DIR"
 check "the container mounts it" "$(vm "sudo docker inspect -f '{{range .Mounts}}{{.Source}}{{end}}' \$(sudo docker ps -q --filter label=com.docker.compose.project=$S)")" "$DIR"
 check "a user cannot create a project" "$(u POST /api/docker/stacks -d "$(jsn name=e2e260u compose="$WEB" folder=$DIR/u)")" "administrator rights required"
-check "no folder made for the user" "$(vm "test -e $DIR/u && echo yes || echo no")" "no"
+check "no folder made for the user" "$(vm "sudo test -e $DIR/u && echo yes || echo no")" "no"
 
 # ---- Start/stop switch ----
 ID=$(vm "sudo docker ps -q --filter label=com.docker.compose.project=$S" | head -1)
@@ -60,5 +60,6 @@ check "locate a drive" "$(c POST /api/storage/disks/locate -d "{\"device\":\"$DE
 check "stop locating" "$(c POST /api/storage/disks/locate -d "{\"device\":\"$DEV\",\"on\":false}" | py 'print(d["method"] in ("led", "activity"))')" "True"
 
 # ---- Clean up ----
-check "project removed" "$(job "$(c DELETE "/api/docker/stacks/$S?volumes=1")")" "success"
+check "project removed" "$(c DELETE "/api/docker/stacks/$S?volumes=1")" '"ok":true'
+check "its container gone" "$(vm "sudo docker ps -aq --filter label=com.docker.compose.project=$S" | wc -l)" "0"
 vm "sudo rm -rf $DIR" >/dev/null

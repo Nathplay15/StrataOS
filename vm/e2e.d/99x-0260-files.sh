@@ -29,7 +29,9 @@ check "default: a name already taken still gets (2)" "$(job "$(u POST /api/files
 check "a folder cannot be replaced by what it holds" "$(u POST /api/files/mkdir -d "{\"path\":\"$FP/To/To\"}" >/dev/null; u POST /api/files/copy -d "{\"paths\":[\"$FP/To/To\"],\"to\":\"$FP\",\"conflict\":\"replace\"}")" "replaced by what it holds"
 
 # A folder of 5,000 entries: listed whole, sorted, in well under 5 s.
-vm "sudo mkdir -p '$FP/Big' && cd '$FP/Big' && seq -f 'file-%04g.txt' 1 5000 | sudo xargs touch" >/dev/null
+# (full paths: the share folder is not open to the VM's login account, so no cd)
+vm "sudo mkdir -p '$FP/Big' && seq -f '$FP/Big/file-%04g.txt' 1 5000 | sudo xargs touch" >/dev/null
+check "5,000 files made in the folder" "$(vm "sudo find '$FP/Big' -type f | wc -l")" "5000"
 T0=$(date +%s%N)
 BIG=$(u GET "/api/files?path=$FP/Big" | py 'print(len(d["entries"]), d["entries"][0]["name"], d["entries"][-1]["name"])')
 T1=$(date +%s%N)
