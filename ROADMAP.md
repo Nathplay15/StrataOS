@@ -413,8 +413,8 @@ Done in 0.26.0.
 Not verified for 0.26.0:
 
 - [ ] Locate on a real enclosure (LED or activity light); the screens on a phone-sized browser.
-- [ ] Search shortcuts "names from other NAS" can still list the page of an uninstalled app.
-- [ ] Computer app with the updated D-Bus library (zbus 5.19.2) waits for the next desktop app release.
+- [x] Search shortcuts "names from other NAS" can still list the page of an uninstalled app. *(Fixed in 0.26.1, also in Help's "Coming from…" table.)*
+- [x] Computer app with the updated D-Bus library (zbus 5.19.2) waits for the next desktop app release. *(Desktop app 0.18.1.)*
 
 ## Later
 
