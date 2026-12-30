@@ -19,6 +19,7 @@ image_of() { vm "sudo docker inspect -f '{{.Image}}' $1" | tr -d '\r'; }
 upd_status() { c GET /api/docker/updates | py "print([x['status'] for x in d['containers'] if x['name']=='$1'])"; }
 web_ok() { vm "for i in \$(seq 1 20); do curl -s -m 3 http://127.0.0.1:$1/ | grep -q Hostname && echo up && break; sleep 1; done"; }
 
+pull_image registry:2 traefik/whoami:latest
 vm "sudo docker rm -f e2e-registry >/dev/null 2>&1; sudo docker run -d --name e2e-registry -p 127.0.0.1:5000:5000 registry:2 >/dev/null
   for i in \$(seq 1 30); do curl -s http://127.0.0.1:5000/v2/ >/dev/null && break; sleep 1; done
   sudo docker pull -q traefik/whoami:latest >/dev/null; sudo docker tag traefik/whoami:latest $R; sudo docker push -q $R >/dev/null" >/dev/null

@@ -7,7 +7,7 @@
 # no outside account). Pulls traefik/whoami and registry:2 (~20 MB).
 section "Docker: stacks, advanced (0.19.1)"
 
-vm "sudo docker pull -q traefik/whoami:latest >/dev/null; sudo docker pull -q registry:2 >/dev/null" >/dev/null
+pull_image traefik/whoami:latest registry:2
 # jsn KEY=VALUE…: a JSON object of strings (values from the environment, so
 # that newlines and quotes need no escaping here).
 jsn() { python3 -c 'import json,sys; print(json.dumps({k: v for k, v in (a.split("=", 1) for a in sys.argv[1:])}))' "$@"; }
