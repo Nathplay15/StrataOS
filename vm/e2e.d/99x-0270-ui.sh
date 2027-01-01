@@ -52,3 +52,19 @@ used270=$(c GET /api/storage/volumes | py 'v=next(v for v in d if v["name"]=="ma
 check "and listed with the volume" "$used270" "50 "
 check "the alert follows it" "$(full270)" "${used270#50 }"
 check "back to the level of the NAS" "$(c PUT "/api/storage/volumes/$V270/settings" -d '{"fullPct":0}' -o /dev/null -w '%{http_code}')" "20"
+
+section "Backup: files left out by a new task, weekday schedules"
+P270=/srv/strata/main/e2e0270
+vm "sudo mkdir -p $P270 && cd $P270 && sudo touch keep.txt Thumbs.db .DS_Store x.tmp '~\$doc.docx'"
+EX270='["Thumbs.db",".DS_Store","*.tmp","~$*"]' # lib/excludes.ts
+BK270=$(c POST /api/backups -d "{\"name\":\"e2e0270\",\"kind\":\"rsync\",\"sources\":[\"$P270\"],\"destType\":\"local\",\"destPath\":\"/srv/strata/fast/e2e0270\",\"cron\":\"0 2 * * 1-5\",\"excludes\":$EX270,\"enabled\":true}" | py 'print(d["id"])')
+check "the copy leaves them out" "$(job "$(c POST "/api/backups/$BK270/run")")" "success"
+check "only the real file is copied" "$(vm "sudo find /srv/strata/fast/e2e0270 -type f -printf '%f '")" "keep.txt "
+check "weekdays only in the next runs" "$(c GET '/api/schedules/preview?cron=0%202%20*%20*%201-5' | py 'import datetime; print(all(datetime.date.fromisoformat(x[:10]).weekday()<5 for x in d))')" "True"
+check "and weekends" "$(c GET '/api/schedules/preview?cron=0%202%20*%20*%200,6' | py 'import datetime; print(all(datetime.date.fromisoformat(x[:10]).weekday()>4 for x in d))')" "True"
+c DELETE "/api/backups/$BK270" >/dev/null
+BK270=$(c POST /api/backups -d "{\"name\":\"e2e0270r\",\"kind\":\"restic\",\"sources\":[\"$P270\"],\"destType\":\"local\",\"destPath\":\"/srv/strata/fast/e2e0270r\",\"password\":\"Restic-Test-Pass\",\"cron\":\"\",\"excludes\":$EX270,\"enabled\":true}" | py 'print(d["id"])')
+check "a versioned backup too" "$(job "$(c POST "/api/backups/$BK270/run")")" "success"
+check "and leaves the same files out" "$(vm "sudo env RESTIC_PASSWORD=Restic-Test-Pass restic -r /srv/strata/fast/e2e0270r ls latest --no-lock 2>/dev/null" | grep -cE 'Thumbs|DS_Store|x.tmp|doc.docx')" "0"
+c DELETE "/api/backups/$BK270" >/dev/null
+vm "sudo rm -rf $P270 /srv/strata/fast/e2e0270 /srv/strata/fast/e2e0270r"

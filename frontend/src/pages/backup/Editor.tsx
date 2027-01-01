@@ -13,6 +13,8 @@ import { TLSTrustField, trustOf } from "../../components/TLSTrust";
 import { BackupVMPicker } from "../system/BackupVMs";
 import { useDatastores } from "../system/Datastores";
 import { FolderPicker } from "../../components/FolderPicker";
+import { ExcludeChips } from "../../components/ExcludeChips";
+import { DEFAULT_EXCLUDES } from "../../lib/excludes";
 import { AdvancedOptions } from "../../components/AdvancedOptions";
 import { sourceLabel } from "../../lib/shares";
 import { blank, bulkyFolder, cardOf, kinds, shareFolders, SpaceCheck, UsbPicker, type CardKind, type Sources } from "./shared";
@@ -135,8 +137,8 @@ export function Editor({ initial, preset, start, sources, onClose }: { initial: 
   // A copy to a USB disk that does not fit is not created.
   const [fits, setFits] = useState(true);
   const [scheduled, setScheduled] = useState(!!(initial ?? blank).cron);
-  const [plan, setPlan] = useState<Plan>(fromCron((initial ?? blank).cron || "0 1 * * *"));
-  const [excludes, setExcludes] = useState((initial?.excludes ?? []).join("\n"));
+  const [plan, setPlan] = useState<Plan>(fromCron((initial ?? blank).cron || "0 2 * * *"));
+  const [excludes, setExcludes] = useState<string[]>(initial ? initial.excludes ?? [] : preset?.excludes ?? DEFAULT_EXCLUDES);
   const [remoteSources, setRemoteSources] = useState(initial?.sourceType && initial.kind === "rsync" ? initial.sources.join("\n") : "");
   const set = (k: Partial<BackupTask>) => setB((p) => ({ ...p, ...k }));
   const card = cardOf(b);
@@ -145,7 +147,7 @@ export function Editor({ initial, preset, start, sources, onClose }: { initial: 
     ...b,
     sources: card === "pull" ? remoteSources.split("\n").map((x) => x.trim()).filter(Boolean) : b.sources,
     cron: scheduled ? toCron(plan) : "",
-    excludes: excludes.split("\n").map((x) => x.trim()).filter(Boolean),
+    excludes: b.kind === "zfs" ? b.excludes : excludes,
   });
   const save = useAction(() => (editing ? api.put(`/api/backups/${b.id}`, payload()) : api.post("/api/backups", payload())), { success: editing ? tr("Backup updated") : tr("Backup created"), onDone: onClose });
   const test = useAction(() => api.post<{ message: string }>("/api/backups/test", payload()), { success: (r) => srv(r.message) });
@@ -376,10 +378,10 @@ export function Editor({ initial, preset, start, sources, onClose }: { initial: 
         )}
 
         <Switch checked={scheduled} onChange={setScheduled} label={tr("Run automatically")} hint={scheduled ? describeCron(toCron(plan)) : tr("Otherwise, only on demand")} />
-        <AdvancedOptions open={editing && (!!excludes.trim() || !!b.bwLimit || !!b.offsite || (scheduled && plan.freq !== "daily"))} summary={tr("Schedule, exclusions, bandwidth")}>
-          {scheduled && <ScheduleEditor plan={plan} onChange={setPlan} />}
+        <AdvancedOptions open={editing && (excludes.length > 0 || !!b.bwLimit || !!b.offsite || (scheduled && plan.freq !== "daily"))} summary={tr("Schedule, exclusions, bandwidth")}>
+          {scheduled && <ScheduleEditor presets plan={plan} onChange={setPlan} />}
           {mode === "usb" && <Switch checked={!!b.delete} onChange={(v) => set({ delete: v })} label={tr("Exact mirror")} hint={tr("Deletes from the destination the files deleted at the source. Without this option, nothing is ever erased from the copy.")} />}
-          {(b.kind === "rsync" || b.kind === "sync" || b.kind === "restic") && <Field label={tr("Exclusions (one per line)")} hint={b.kind === "sync" ? tr("e.g. *.tmp, Thumbs.db, cache/**") : tr("e.g. *.tmp, Thumbs.db, cache/")}><textarea className="input mono h-16" value={excludes} onChange={(e) => setExcludes(e.target.value)} /></Field>}
+          {(b.kind === "rsync" || b.kind === "sync" || b.kind === "restic") && <ExcludeChips value={excludes} onChange={setExcludes} hint={b.kind === "sync" ? tr("e.g. *.tmp, Thumbs.db, cache/**") : tr("e.g. *.tmp, Thumbs.db, cache/")} />}
           {(b.kind === "rsync" || b.kind === "sync") && <Field label={tr("Bandwidth limit")} hint={tr("e.g. 10M (per second); empty: no limit")}><Input className="!w-40" value={b.bwLimit ?? ""} onChange={(e) => set({ bwLimit: e.target.value.trim() })} placeholder={tr("None")} /></Field>}
           {mode === "usb" && <Switch checked={!!b.offsite} onChange={(v) => set({ offsite: v })} label={tr("Kept off-site")} hint={tr("A USB disk you take away from the NAS between backups: it then counts as the off-site copy of the 3-2-1 rule.")} />}
         </AdvancedOptions>
