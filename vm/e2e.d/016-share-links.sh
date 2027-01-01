@@ -39,4 +39,13 @@ check "album photo downloaded" "$(curl -s -o /dev/null -w '%{http_code}' "$B/api
 check "photo outside the album refused" "$(curl -s -o /dev/null -w '%{http_code}' "$B/api/s/$LA/download?path=/srv/strata/main/Photos/holidays/clip.mp4")" "404"
 u DELETE /api/photos/albums/$AL >/dev/null
 check "deleting the album removes its link" "$(curl -s -o /dev/null -w '%{http_code}' $B/api/s/$LA)" "410"
+# A symlink planted in a folder an administrator shared (SFTP, sync) leads nowhere else.
+vm "sudo mkdir -p /srv/strata/main/Photos/adm-link; echo inside | sudo tee /srv/strata/main/Photos/adm-link/in.txt >/dev/null; sudo ln -sfn .. /srv/strata/main/Photos/adm-link/up; sudo ln -sfn ../link.txt /srv/strata/main/Photos/adm-link/up.txt"
+LX=$(c POST /api/links -d '{"path":"/srv/strata/main/Photos/adm-link","download":true}' | py 'print(d["id"])')
+check "admin folder link serves its own files" "$(curl -s "$B/api/s/$LX/download?path=in.txt")" "inside"
+check "symlinked folder in an admin link leads nowhere" "$(curl -s -o /dev/null -w '%{http_code}' "$B/api/s/$LX/download?path=up/link.txt")" "404"
+check "symlinked file in an admin link leads nowhere" "$(curl -s -o /dev/null -w '%{http_code}' "$B/api/s/$LX/download?path=up.txt")" "404"
+check "symlinked folder in an admin link not listed through" "$(curl -s "$B/api/s/$LX/files?path=up" | head -c 300)" "error"
+c DELETE /api/links/$LX >/dev/null
+vm "sudo rm -rf /srv/strata/main/Photos/adm-link"
 rm -f "$L3"

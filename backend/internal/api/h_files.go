@@ -710,6 +710,12 @@ func (s *Server) fileRoutes() {
 			// A photo of an album shared with me is sent on its own, as its
 			// owner can read it now: no folder list, nothing else.
 			st, ok := s.sharedTarget(r, filepath.Clean("/"+p))
+			if ok {
+				// Rooted at the photo's folder (see confineTarget).
+				var cerr error
+				st, cerr = confineTarget(st, filepath.Dir(st.abs))
+				ok = cerr == nil
+			}
 			if !ok {
 				writeErr(w, firstErr(err, errForbidden))
 				return

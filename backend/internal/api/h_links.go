@@ -162,6 +162,28 @@ func (s *Server) linkTarget(l *store.ShareLink, admin bool, sub string) (target,
 	if err != nil || !t.acc.read || t.acc.ancestor {
 		return target{}, errLinkGone
 	}
+	base := l.Path
+	if !l.Dir {
+		base = filepath.Dir(l.Path)
+	}
+	if t, err = confineTarget(t, base); err != nil {
+		return target{}, errLinkGone
+	}
+	return t, nil
+}
+
+// confineTarget roots t at base, the folder a link gives access to: a
+// symlink planted inside it then cannot lead anywhere else, whatever the
+// rights of the link's owner (an administrator's target is rooted at the
+// whole storage). base itself must not be or go through a symlink.
+func confineTarget(t target, base string) (target, error) {
+	if real, err := filepath.EvalSymlinks(base); err != nil || real != base {
+		return target{}, errLinkGone
+	}
+	if t.abs != base && !strings.HasPrefix(t.abs, base+"/") {
+		return target{}, errLinkGone
+	}
+	t.root, t.rel = base, relTo(base, t.abs)
 	return t, nil
 }
 
@@ -572,6 +594,11 @@ func (s *Server) linkRoutes() {
 			var ok bool
 			if t, ok = s.albumPhotoTarget(&a, p, groupCache{}, s.familyOff()); !ok {
 				writeErr(w, errLinkGone)
+				return
+			}
+			// Rooted at the photo's folder (see confineTarget).
+			if t, err = confineTarget(t, filepath.Dir(t.abs)); err != nil {
+				writeErr(w, err)
 				return
 			}
 		} else if t, err = s.linkTarget(&l, admin, r.URL.Query().Get("path")); err != nil {
