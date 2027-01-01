@@ -8,7 +8,7 @@ import type { BackupTask } from "../../lib/types";
 import { cx } from "../../lib/format";
 import { Button, Checkbox, ErrorBox, Field, IconButton, Input, Modal, Notice, Select, Switch, useUI } from "../../components/ui";
 import { ScheduleEditor, describeCron, fromCron, toCron, type Plan } from "../system/Schedules";
-import { tr, srv } from "../../lib/i18n";
+import { tr, trn, srv } from "../../lib/i18n";
 import { TLSTrustField, trustOf } from "../../components/TLSTrust";
 import { BackupVMPicker } from "../system/BackupVMs";
 import { useDatastores } from "../system/Datastores";
@@ -17,7 +17,8 @@ import { ExcludeChips } from "../../components/ExcludeChips";
 import { DEFAULT_EXCLUDES } from "../../lib/excludes";
 import { AdvancedOptions } from "../../components/AdvancedOptions";
 import { sourceLabel } from "../../lib/shares";
-import { blank, bulkyFolder, cardOf, kinds, shareFolders, SpaceCheck, UsbPicker, type CardKind, type Sources } from "./shared";
+import { editorSteps, hasDestination, reachable, stepReady, type StepId } from "./steps";
+import { blank, bulkyFolder, cardOf, kinds, plainDest, shareFolders, SpaceCheck, UsbPicker, type CardKind, type Sources } from "./shared";
 
 // The dialog that creates or edits a backup task: two plain choices first
 // (a USB disk, the cloud or another NAS), every kind behind "Other types".
@@ -126,6 +127,24 @@ function guidedStart(m: "usb" | "cloud", sources: Sources): Partial<BackupTask> 
   return { kind: "restic", sourceType: "", destType: "s3", destPath: "", sources: shares, keepLast: 7, keepDaily: 7, keepWeekly: 4, keepMonthly: 12, name: tr("Copy in the cloud") };
 }
 
+/** The numbered steps: a click goes to any step already within reach. */
+function StepBar({ steps, at, reach, onGo }: { steps: StepId[]; at: number; reach: number; onGo: (i: number) => void }) {
+  const label: Record<StepId, string> = { type: tr("Type"), what: tr("What"), where: tr("Where"), when: tr("When"), summary: tr("Summary") };
+  return (
+    <ol className="flex flex-wrap items-center gap-x-1 gap-y-2" data-backup-steps>
+      {steps.map((id, i) => (
+        <li key={id} className="flex items-center gap-1">
+          {i > 0 && <span className="h-px w-3 bg-line sm:w-6" aria-hidden />}
+          <button type="button" disabled={i > reach} aria-current={i === at ? "step" : undefined} onClick={() => onGo(i)} className={cx("flex items-center gap-1.5 rounded-full px-1.5 py-1 text-[12.5px] disabled:opacity-50", i === at ? "font-semibold" : "text-muted enabled:hover:text-fg")}>
+            <span className={cx("flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11.5px] font-semibold", i === at ? "bg-accent text-white" : "bg-panel-2")} aria-hidden>{i + 1}</span>
+            <span className={cx(i !== at && "max-sm:sr-only")}>{label[id]}</span>
+          </button>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 export function Editor({ initial, preset, start, sources, onClose }: { initial: BackupTask | null; preset?: Partial<BackupTask>; start?: EditorStart; sources: Sources; onClose: () => void }) {
   const editing = !!initial;
   // A new backup starts with two plain choices; editing a task, a preset or
@@ -149,8 +168,12 @@ export function Editor({ initial, preset, start, sources, onClose }: { initial: 
     cron: scheduled ? toCron(plan) : "",
     excludes: b.kind === "zfs" ? b.excludes : excludes,
   });
-  const save = useAction(() => (editing ? api.put(`/api/backups/${b.id}`, payload()) : api.post("/api/backups", payload())), { success: editing ? tr("Backup updated") : tr("Backup created"), onDone: onClose });
-  const test = useAction(() => api.post<{ message: string }>("/api/backups/test", payload()), { success: (r) => srv(r.message) });
+  const run = useAction((id: string) => api.post(`/api/backups/${id}/run`));
+  const save = useAction(() => (editing ? api.put<BackupTask | null>(`/api/backups/${b.id}`, payload()) : api.post<BackupTask>("/api/backups", payload())), {
+    success: editing ? tr("Backup updated") : tr("Backup created"),
+    onDone: (r) => { if (!editing && runNow && b.enabled && r?.id) run.mutate(r.id); onClose(); },
+  });
+  const test = useAction(() => api.post<{ message: string }>("/api/backups/test", { ...payload(), name: b.name || tr("New backup") }), { success: (r) => srv(r.message) });
   const remote = !pull && (b.destType === "ssh" || b.destType === "sftp");
   const stores = useDatastores();
   const destTypes = b.kind === "restic" ? [["datastore", tr("Backup repository (VMs as deduplicated images)")], ["local", tr("Local folder / USB disk")], ["sftp", tr("SFTP server (SSH)")], ["s3", tr("S3 / B2 / MinIO")], ["rest", tr("restic REST server")], ["strataos", tr("Vault of another StrataOS NAS")]] : [["local", b.kind === "zfs" ? tr("Local pool") : tr("Local folder / USB disk")], ["ssh", tr("Remote server (SSH)")]];
@@ -164,34 +187,57 @@ export function Editor({ initial, preset, start, sources, onClose }: { initial: 
   const startGuided = (m: "usb" | "cloud") => {
     set(guidedStart(m, sources));
     setMode(m);
+    setIndex(1);
   };
-  const hasDest = card === "sync" || b.destType === "strataos" ? true : b.destType === "datastore" ? !!b.datastore : !!b.destPath;
   const hasSources = card === "pull" ? !!remoteSources.trim() : b.sources.length + (b.vms?.length ?? 0) + (b.containers?.length ?? 0) + (b.stacks?.length ?? 0) > 0;
+  const steps = editorSteps(editing);
+  const state = { typed: mode !== "choose", sources: hasSources, dest: hasDestination(b), fits: mode !== "usb" || fits, name: b.name };
+  const reach = reachable(steps, state);
+  // A menu entry that already chose the type opens on the next step.
+  const [index, setIndex] = useState(!editing && (first !== "choose" && first !== "full" || preset) ? 1 : 0);
+  const step = steps[index];
+  const at = (id: StepId) => step === id && mode !== "choose";
+  const [runNow, setRunNow] = useState(true);
+  const last = step === "summary";
+  const complete = reach === steps.length - 1 && !!b.name.trim();
+  const folders = (paths: string[]) => paths.map((p) => { const f = sources.folders.find((x) => x.path === p); return f ? sourceLabel(f) : p; });
+  const machines = (b.vms?.length ?? 0) + (b.containers?.length ?? 0) + (b.stacks?.length ?? 0);
+  const what = [...(card === "pull" ? remoteSources.split("\n").map((x) => x.trim()).filter(Boolean).map((x) => `${b.host ?? ""}: ${x}`) : folders(b.sources)), ...(machines ? [trn(machines, "{n} virtual machine or app", "{n} virtual machines and apps")] : [])];
+  const recap: { label: string; value: string; step: StepId }[] = [
+    { label: tr("Type"), value: kinds[card].label, step: "type" },
+    { label: tr("What"), value: what.join(", ") || "—", step: "what" },
+    { label: tr("Where"), value: plainDest(b, stores.data, sources) || b.destPath || "—", step: "where" },
+    { label: tr("When"), value: scheduled ? describeCron(toCron(plan)) : tr("Only on demand"), step: "when" },
+    ...(b.kind !== "zfs" && excludes.length ? [{ label: tr("Files left out"), value: excludes.join(", "), step: "when" as const }] : []),
+  ];
 
   return (
-    <Modal open onClose={onClose} title={editing ? tr("Edit \"{0}\"", b.name) : tr("New backup")} wide footer={mode === "choose" ? <Button onClick={onClose}>{tr("Cancel")}</Button> : <>
-      <Button className="mr-auto" loading={test.isPending} onClick={() => test.mutate()}>{pull || card === "sync" ? tr("Test connection") : tr("Test destination")}</Button>
-      <Button onClick={onClose}>{tr("Cancel")}</Button>
-      <Button variant="primary" loading={save.isPending} disabled={!b.name || !hasSources || !hasDest || (card === "sync" && !b.destPath) || (mode === "usb" && !fits)} onClick={() => save.mutate()}>{editing ? tr("Save") : tr("Create")}</Button>
+    <Modal open onClose={onClose} title={editing ? tr("Edit \"{0}\"", b.name) : tr("New backup")} wide footer={<>
+      {(step === "where" || last) && mode !== "choose" && <Button className="mr-auto" loading={test.isPending} disabled={!state.dest} onClick={() => test.mutate()}>{pull || card === "sync" ? tr("Test connection") : tr("Test destination")}</Button>}
+      {index > 0 ? <Button onClick={() => setIndex(index - 1)}>{tr("Back")}</Button> : <Button onClick={onClose}>{tr("Cancel")}</Button>}
+      {!last && <Button variant={editing ? "secondary" : "primary"} data-backup-next disabled={!stepReady(step, state)} onClick={() => setIndex(index + 1)}>{tr("Next")}</Button>}
+      {(last || editing) && <Button variant="primary" data-backup-save loading={save.isPending} disabled={!complete} onClick={() => save.mutate()}>{editing ? tr("Save") : runNow && b.enabled ? tr("Create and run") : tr("Create")}</Button>}
     </>}>
-      {mode === "choose" ? (
-        <div className="space-y-4">
-          <p className="text-[13px]">{tr("Where should the copy of your folders go? Keep it on other disks than the NAS's own: a USB disk, the cloud or another NAS.")}</p>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <button type="button" onClick={() => startGuided("usb")} className="flex items-start gap-3 rounded-2xl border border-line bg-panel-2 p-4 text-left transition hover:border-accent/50">
-              <HardDrive size={26} className="mt-0.5 shrink-0 text-accent" />
-              <span><span className="block text-[15px] font-semibold">{tr("To a USB disk")}</span><span className="mt-1 block text-[12.5px] text-muted">{tr("A disk plugged into the NAS. The files stay readable on any computer.")}</span></span>
-            </button>
-            <button type="button" onClick={() => startGuided("cloud")} className="flex items-start gap-3 rounded-2xl border border-line bg-panel-2 p-4 text-left transition hover:border-accent/50">
-              <Cloud size={26} className="mt-0.5 shrink-0 text-accent" />
-              <span><span className="block text-[15px] font-semibold">{tr("To the cloud or another NAS")}</span><span className="mt-1 block text-[12.5px] text-muted">{tr("Away from home, safe from a fire or a theft. Encrypted, with earlier versions kept.")}</span></span>
-            </button>
+      <div className="space-y-5" data-backup-step={step}>
+        <StepBar steps={steps} at={index} reach={reach} onGo={setIndex} />
+        {step === "type" && mode !== "full" && (
+          <div className="space-y-4">
+            <p className="text-[13px]">{tr("Where should the copy of your folders go? Keep it on other disks than the NAS's own: a USB disk, the cloud or another NAS.")}</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <button type="button" onClick={() => startGuided("usb")} className="flex items-start gap-3 rounded-2xl border border-line bg-panel-2 p-4 text-left transition hover:border-accent/50">
+                <HardDrive size={26} className="mt-0.5 shrink-0 text-accent" />
+                <span><span className="block text-[15px] font-semibold">{tr("To a USB disk")}</span><span className="mt-1 block text-[12.5px] text-muted">{tr("A disk plugged into the NAS. The files stay readable on any computer.")}</span></span>
+              </button>
+              <button type="button" onClick={() => startGuided("cloud")} className="flex items-start gap-3 rounded-2xl border border-line bg-panel-2 p-4 text-left transition hover:border-accent/50">
+                <Cloud size={26} className="mt-0.5 shrink-0 text-accent" />
+                <span><span className="block text-[15px] font-semibold">{tr("To the cloud or another NAS")}</span><span className="mt-1 block text-[12.5px] text-muted">{tr("Away from home, safe from a fire or a theft. Encrypted, with earlier versions kept.")}</span></span>
+              </button>
+            </div>
+            <button type="button" className="text-[13px] text-accent" onClick={() => setMode("full")}>{tr("Other types")} →</button>
           </div>
-          <button type="button" className="text-[13px] text-accent" onClick={() => setMode("full")}>{tr("Other types")} →</button>
-        </div>
-      ) : (
-      <div className="space-y-5">
-        {mode === "full" && <div className="grid gap-2 sm:grid-cols-3">
+        )}
+        {step === "type" && mode === "full" && <button type="button" className="text-[12.5px] text-accent" onClick={() => setMode("choose")}>← {tr("Back to the two simple choices")}</button>}
+        {step === "type" && mode === "full" && <div className="grid gap-2 sm:grid-cols-3">
           {(Object.keys(kinds) as CardKind[]).map((k) => (
             <button key={k} type="button" disabled={editing} onClick={() => pickKind(k)} className={cx("flex items-start gap-2.5 rounded-xl border px-3 py-2.5 text-left transition disabled:opacity-60", card === k ? "border-accent bg-accent-soft" : "border-line bg-panel-2 hover:border-accent/40")}>
               <span className="mt-0.5 text-accent">{kinds[k].icon}</span>
@@ -199,10 +245,7 @@ export function Editor({ initial, preset, start, sources, onClose }: { initial: 
             </button>
           ))}
         </div>}
-        {guided && !editing && <button type="button" className="text-[12.5px] text-accent" onClick={() => setMode("choose")}>← {tr("Back")}</button>}
-        <Field label={tr("Name")}><Input value={b.name} onChange={(e) => set({ name: e.target.value })} placeholder={card === "pull" ? tr("e.g. Office NAS to this NAS") : tr("e.g. Photos to USB disk")} /></Field>
-
-        {card === "pull" && (
+        {at("what") && card === "pull" && (
           <div className="space-y-4 rounded-xl border border-line p-4">
             <div className="font-medium text-[13px]">{tr("Source: the other NAS")}</div>
             <Field label={tr("Protocol")}>
@@ -223,25 +266,16 @@ export function Editor({ initial, preset, start, sources, onClose }: { initial: 
             {b.sourceType === "ssh" && <SSHAuth b={b} set={set} />}
           </div>
         )}
-
-        {card === "sync" && (
+        {at("what") && card === "sync" && (
           <div className="space-y-4">
             <Notice tone="warn">{tr("Deletions propagate both ways: a file deleted on one NAS is deleted on the other at the next run. A snapshot of the local folder is taken before each run (Btrfs or ZFS volume), so a mistake can be recovered from Snapshots / Previous versions.")}</Notice>
             <Field label={tr("Folder of this NAS")}>
               <FolderPicker value={b.sources[0] ?? ""} onChange={(v) => set({ sources: v ? [v] : [] })} label={tr("Folder of this NAS")} quick={sources.folders} quickLabel={tr("Choose…")} />
             </Field>
-            <div className="space-y-4 rounded-xl border border-line p-4">
-              <div className="font-medium text-[13px]">{tr("The other NAS (SFTP)")}</div>
-              <RemoteFields b={b} set={set} userLabel={tr("SSH user")} />
-              <Field label={tr("Remote folder")} hint={tr("Absolute path, e.g. /volume1/shared. On another StrataOS NAS, an account without SSH access sees the volumes at the root: /main/Shared")}><Input className="mono" value={b.destPath} onChange={(e) => set({ destPath: e.target.value })} /></Field>
-              <SSHAuth b={b} set={set} />
-            </div>
-            <p className="text-muted text-[12px]">{tr("The first run merges both folders without deleting anything. A file changed on both sides is kept twice (both versions, renamed). Two-way sync works on files, on any file system.")}</p>
           </div>
         )}
-        {card !== "pull" && card !== "sync" && b.kind !== "zfs" && !guided && <BackupVMPicker b={b} set={set} />}
-
-        {card !== "pull" && card !== "sync" && (
+        {at("what") && card !== "pull" && card !== "sync" && b.kind !== "zfs" && !guided && <BackupVMPicker b={b} set={set} />}
+        {at("what") && card !== "pull" && card !== "sync" && (
           <div>
             {b.kind === "zfs" && (
               <Field label={tr("Direction")} className="mb-3">
@@ -282,15 +316,9 @@ export function Editor({ initial, preset, start, sources, onClose }: { initial: 
             )}
           </div>
         )}
-
-        {mode === "usb" && (
-          <div className="space-y-3 rounded-xl border border-line p-4">
-            <div className="font-medium text-[13px]">{tr("USB disk")}</div>
-            <UsbPicker sources={sources} value={b.destPath} onPick={(m) => set({ destPath: `${m}/${tr("NAS backup")}` })} />
-            <SpaceCheck sources={b.sources} disk={(sources.usb ?? []).find((d) => d.path && b.destPath.startsWith(d.path + "/"))} onFit={setFits} />
-          </div>
-        )}
-        {mode === "cloud" && (
+        {/* Ticking more folders after choosing the disk may no longer fit. */}
+        {mode === "usb" && (at("what") || at("summary")) && <SpaceCheck sources={b.sources} disk={(sources.usb ?? []).find((d) => d.path && b.destPath.startsWith(d.path + "/"))} onFit={setFits} />}
+        {at("where") && mode === "cloud" && (
           <div className="grid gap-2 sm:grid-cols-3">
             {([["s3", tr("A cloud storage"), tr("Backblaze B2, Amazon S3, Wasabi…")], ["strataos", tr("Another StrataOS NAS"), tr("At a friend's or family's home")], ["sftp", tr("Another NAS or server"), tr("Synology, QNAP, a Linux server… (SFTP)")]] as const).map(([v, l, sub]) => (
               <button key={v} type="button" onClick={() => set({ destType: v, destPath: "", port: 22 })} className={cx("rounded-xl border px-3 py-2.5 text-left", b.destType === v ? "border-accent bg-accent-soft" : "border-line bg-panel-2 hover:border-accent/40")}>
@@ -299,7 +327,25 @@ export function Editor({ initial, preset, start, sources, onClose }: { initial: 
             ))}
           </div>
         )}
-        {card !== "sync" && mode !== "usb" && (
+        {at("where") && mode === "usb" && (
+          <div className="space-y-3 rounded-xl border border-line p-4">
+            <div className="font-medium text-[13px]">{tr("USB disk")}</div>
+            <UsbPicker sources={sources} value={b.destPath} onPick={(m) => set({ destPath: `${m}/${tr("NAS backup")}` })} />
+            <SpaceCheck sources={b.sources} disk={(sources.usb ?? []).find((d) => d.path && b.destPath.startsWith(d.path + "/"))} onFit={setFits} />
+          </div>
+        )}
+        {at("where") && card === "sync" && (
+          <div className="space-y-4">
+            <div className="space-y-4 rounded-xl border border-line p-4">
+              <div className="font-medium text-[13px]">{tr("The other NAS (SFTP)")}</div>
+              <RemoteFields b={b} set={set} userLabel={tr("SSH user")} />
+              <Field label={tr("Remote folder")} hint={tr("Absolute path, e.g. /volume1/shared. On another StrataOS NAS, an account without SSH access sees the volumes at the root: /main/Shared")}><Input className="mono" value={b.destPath} onChange={(e) => set({ destPath: e.target.value })} /></Field>
+              <SSHAuth b={b} set={set} />
+            </div>
+            <p className="text-muted text-[12px]">{tr("The first run merges both folders without deleting anything. A file changed on both sides is kept twice (both versions, renamed). Two-way sync works on files, on any file system.")}</p>
+          </div>
+        )}
+        {at("where") && card !== "sync" && mode !== "usb" && (
           <div className="space-y-4 rounded-xl border border-line p-4">
             <div className="font-medium text-[13px]">{tr("Destination")}{pull ? ` ${tr("(this NAS)")}` : ""}</div>
             {!pull && !guided && (
@@ -339,25 +385,30 @@ export function Editor({ initial, preset, start, sources, onClose }: { initial: 
             {remote && <SSHAuth b={b} set={set} />}
           </div>
         )}
-
-        {b.kind === "rsync" && (
+        {at("where") && b.kind === "restic" && b.destType !== "datastore" && (
+          <div className="space-y-3 rounded-xl border border-line p-4">
+            {<Field label={tr("Repository password")} hint={tr("Encrypts all data. Without it, the backup is unrecoverable: keep it outside the NAS.")}><Input type="password" value={b.password ?? ""} onChange={(e) => set({ password: e.target.value })} /></Field>}
+          </div>
+        )}
+        {at("when") && (
           <div className="space-y-3">
-            {mode !== "usb" && <Switch checked={!!b.delete} onChange={(v) => set({ delete: v })} label={tr("Exact mirror")} hint={pull ? tr("Deletes from the copy the files deleted on the other NAS (snapshots still keep them). Without this option, nothing is ever erased from the copy.") : tr("Deletes from the destination the files deleted at the source. Without this option, nothing is ever erased from the copy.")} />}
+            <Switch checked={scheduled} onChange={setScheduled} label={tr("Run automatically")} hint={scheduled ? describeCron(toCron(plan)) : tr("Otherwise, only on demand")} />
+            {scheduled && <ScheduleEditor presets plan={plan} onChange={setPlan} />}
+          </div>
+        )}
+        {at("when") && b.kind === "rsync" && (
+          <div className="space-y-3">
+            {<Switch checked={!!b.delete} onChange={(v) => set({ delete: v })} label={tr("Exact mirror")} hint={pull ? tr("Deletes from the copy the files deleted on the other NAS (snapshots still keep them). Without this option, nothing is ever erased from the copy.") : tr("Deletes from the destination the files deleted at the source. Without this option, nothing is ever erased from the copy.")} />}
             {pull && <VersionsFields b={b} set={set} />}
           </div>
         )}
-        {card === "sync" && (
+        {at("when") && card === "sync" && (
           <div className="space-y-3">
             <div className="text-[12.5px] font-medium text-muted">{tr("Snapshots of the local folder before each run")}</div>
             <VersionsFields b={b} set={set} always />
           </div>
         )}
-        {b.kind === "restic" && b.destType !== "datastore" && (
-          <div className="space-y-3 rounded-xl border border-line p-4">
-            {<Field label={tr("Repository password")} hint={tr("Encrypts all data. Without it, the backup is unrecoverable: keep it outside the NAS.")}><Input type="password" value={b.password ?? ""} onChange={(e) => set({ password: e.target.value })} /></Field>}
-          </div>
-        )}
-        {b.kind === "restic" && (
+        {at("when") && b.kind === "restic" && (
           <AdvancedOptions label={tr("Versions kept")} open={!guided} summary={tr("{0} daily, {1} weekly, {2} monthly", b.keepDaily ?? 0, b.keepWeekly ?? 0, b.keepMonthly ?? 0)}>
             <div className="grid grid-cols-3 gap-3 sm:grid-cols-6">
               <Field label={tr("Latest")}><Input type="number" min={0} value={b.keepLast ?? 0} onChange={(e) => set({ keepLast: +e.target.value })} /></Field>
@@ -370,25 +421,38 @@ export function Editor({ initial, preset, start, sources, onClose }: { initial: 
             {b.destType === "datastore" && <p className="text-muted text-[12px]">{tr("Each VM, container and the folders keep their own versions by these rules; the data no version uses any more is removed by the repository's daily cleanup.")}</p>}
           </AdvancedOptions>
         )}
-        {b.kind === "zfs" && (
+        {at("when") && b.kind === "zfs" && (
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label={tr("Replication points kept")}><Input type="number" min={1} value={b.keepLast ?? 7} onChange={(e) => set({ keepLast: Math.max(1, +e.target.value) })} /></Field>
             <div className="pt-6"><Switch checked={!!b.recursive} onChange={(v) => set({ recursive: v })} label={tr("Include child datasets")} /></div>
           </div>
         )}
-
-        <Switch checked={scheduled} onChange={setScheduled} label={tr("Run automatically")} hint={scheduled ? describeCron(toCron(plan)) : tr("Otherwise, only on demand")} />
-        <AdvancedOptions open={editing && (excludes.length > 0 || !!b.bwLimit || !!b.offsite || (scheduled && plan.freq !== "daily"))} summary={tr("Schedule, exclusions, bandwidth")}>
-          {scheduled && <ScheduleEditor presets plan={plan} onChange={setPlan} />}
-          {mode === "usb" && <Switch checked={!!b.delete} onChange={(v) => set({ delete: v })} label={tr("Exact mirror")} hint={tr("Deletes from the destination the files deleted at the source. Without this option, nothing is ever erased from the copy.")} />}
-          {(b.kind === "rsync" || b.kind === "sync" || b.kind === "restic") && <ExcludeChips value={excludes} onChange={setExcludes} hint={b.kind === "sync" ? tr("e.g. *.tmp, Thumbs.db, cache/**") : tr("e.g. *.tmp, Thumbs.db, cache/")} />}
-          {(b.kind === "rsync" || b.kind === "sync") && <Field label={tr("Bandwidth limit")} hint={tr("e.g. 10M (per second); empty: no limit")}><Input className="!w-40" value={b.bwLimit ?? ""} onChange={(e) => set({ bwLimit: e.target.value.trim() })} placeholder={tr("None")} /></Field>}
-          {mode === "usb" && <Switch checked={!!b.offsite} onChange={(v) => set({ offsite: v })} label={tr("Kept off-site")} hint={tr("A USB disk you take away from the NAS between backups: it then counts as the off-site copy of the 3-2-1 rule.")} />}
-        </AdvancedOptions>
-        {!guided && <Switch checked={b.enabled} onChange={(v) => set({ enabled: v })} label={tr("Backup active")} />}
+        {at("when") && (b.kind === "rsync" || b.kind === "sync" || b.kind === "restic") && <ExcludeChips value={excludes} onChange={setExcludes} hint={b.kind === "sync" ? tr("e.g. *.tmp, Thumbs.db, cache/**") : tr("e.g. *.tmp, Thumbs.db, cache/")} />}
+        {at("when") && (b.kind === "rsync" || b.kind === "sync") && (
+          <AdvancedOptions open={editing && (!!b.bwLimit || !!b.offsite)} summary={tr("Bandwidth limit")}>
+            <Field label={tr("Bandwidth limit")} hint={tr("e.g. 10M (per second); empty: no limit")}><Input className="!w-40" value={b.bwLimit ?? ""} onChange={(e) => set({ bwLimit: e.target.value.trim() })} placeholder={tr("None")} /></Field>
+            {mode === "usb" && <Switch checked={!!b.offsite} onChange={(v) => set({ offsite: v })} label={tr("Kept off-site")} hint={tr("A USB disk you take away from the NAS between backups: it then counts as the off-site copy of the 3-2-1 rule.")} />}
+          </AdvancedOptions>
+        )}
+        {at("summary") && (
+          <div className="space-y-5">
+            <Field label={tr("Name of the backup")}><Input value={b.name} onChange={(e) => set({ name: e.target.value })} placeholder={card === "pull" ? tr("e.g. Office NAS to this NAS") : tr("e.g. Photos to USB disk")} /></Field>
+            <dl className="divide-y divide-line rounded-xl border border-line text-[13px]" data-backup-summary>
+              {recap.map((r) => (
+                <div key={r.label} className="flex items-start gap-3 px-4 py-2.5">
+                  <dt className="w-28 shrink-0 text-muted">{r.label}</dt>
+                  <dd className="min-w-0 flex-1 break-words">{r.value}</dd>
+                  {steps.includes(r.step) && <button type="button" className="shrink-0 text-[12.5px] text-accent" aria-label={tr("Change: {0}", r.label)} onClick={() => setIndex(steps.indexOf(r.step))}>{tr("Change")}</button>}
+                </div>
+              ))}
+            </dl>
+            {(editing || !guided) && <Switch checked={b.enabled} onChange={(v) => set({ enabled: v })} label={tr("Backup active")} />}
+            {!editing && b.enabled && <Checkbox checked={runNow} onChange={setRunNow} label={tr("Run it now, as soon as it is created")} />}
+            {!editing && runNow && b.enabled && <p className="text-[12px] text-muted">{tr("The first copy takes the longest: everything is copied. The following ones only take what changed. You can close this page meanwhile.")}</p>}
+          </div>
+        )}
         <ErrorBox error={save.error || test.error} />
       </div>
-      )}
     </Modal>
   );
 }
