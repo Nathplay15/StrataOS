@@ -23,9 +23,21 @@ svc() { echo "$ports" | py "print(next((s for s in d['services'] if s['id']=='$1
 check "the web interface is listed as in use" "$(svc web on)" "True"
 check "its ports are the real ones" "$(echo "$ports" | py 'print(next(s for s in d["services"] if s["id"]=="web")["ports"][0]["ports"])')" "7070,7443"
 check "the shared folders (SMB) too" "$(svc smb on)" "True"
-vm "systemd-run --unit=e2e0270-lo python3 -m http.server 18181 --bind 127.0.0.1; systemd-run --unit=e2e0270-net python3 -m http.server 18182"
+vm "sudo systemd-run --unit=e2e0270-lo python3 -m http.server 18181 --bind 127.0.0.1; sudo systemd-run --unit=e2e0270-net python3 -m http.server 18182"
 sleep 3
 others=$(c GET /api/system/ports | py 'print([p["host"] for a in d["others"] for p in a["ports"]])')
 check "another program listening on the network is listed" "$others" "18182"
 check "one listening on this machine only is not" "$(echo "$others" | grep -c 18181)" "0"
-vm "systemctl stop e2e0270-lo e2e0270-net"
+vm "sudo systemctl stop e2e0270-lo e2e0270-net"
+
+section "Task Manager: per network port, drive and volume"
+c GET /api/system/stats/devices >/dev/null; sleep 5
+dv=$(c GET /api/system/stats/devices)
+check "the network ports with their address" "$(echo "$dv" | py 'print(any(p["up"] and p["ips"] and p["rxTotal"]>0 for p in d["ports"]))')" "True"
+check "the drives" "$(echo "$dv" | py 'print(len(d["disks"])>0 and all(x["name"] for x in d["disks"]))')" "True"
+check "the volume main" "$(echo "$dv" | py 'print([x["name"] for x in d["volumes"]])')" "main"
+check "no history without a choice" "$(echo "$dv" | py 'print(len(d["history"]))')" "0"
+vm "sudo dd if=/dev/zero of=/srv/strata/main/e2e0270.bin bs=1M count=200 oflag=direct status=none; sudo rm -f /srv/strata/main/e2e0270.bin"
+sleep 3
+check "writing shows in the history of the volume" "$(c GET '/api/system/stats/devices?volume=main' | py 'print(max([x["b"] for x in d["history"]] or [0]) > 1e6)')" "True"
+check "a plain user does not see it" "$(u GET /api/system/stats/devices -o /dev/null -w '%{http_code}')" "403"

@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Activity, Cpu, Database, Gauge, HardDrive, ListChecks, MemoryStick, MonitorPlay, Network, Thermometer } from "lucide-react";
 import { api } from "../../lib/api";
 import type { Disk, Overview, Sample, SystemInfo } from "../../lib/types";
 import { bytes, duration, pct, rate } from "../../lib/format";
-import { Badge, Card, Empty, Progress, Tabs } from "../../components/ui";
+import { Badge, Card, Empty, Progress, Select, Tabs } from "../../components/ui";
 import { AreaChart, Ring } from "../../components/charts";
 import { tr } from "../../lib/i18n";
 import { fetchStats } from "../../lib/stats";
@@ -14,14 +14,24 @@ import { SideMenuApp, Tile } from "./module";
 
 // Task Manager (route /system/monitor): Performance, with tabs Overview, CPU,
 // GPU, Memory, Network, Drives and Volumes; and Services. The live figures
-// are the 6-minute history of /api/system/stats (2 s apart). There is no
-// per-drive throughput or process list in the API: the Drives tab shows the
-// total read/write and each drive's temperature and health.
+// are the 6-minute history of /api/system/stats (2 s apart); the Network,
+// Drives and Volumes tabs add the figures of each port, drive and volume
+// (/api/system/stats/devices).
 
 const useStats = () => useQuery({ queryKey: ["stats"], queryFn: fetchStats, refetchInterval: 2000 });
 const useInfo = () => useQuery({ queryKey: ["sysinfo"], queryFn: () => api.get<SystemInfo>("/api/system/info"), refetchInterval: 10000 });
 const useDisks = () => useQuery({ queryKey: ["disks"], queryFn: () => api.get<Disk[]>("/api/storage/disks"), refetchInterval: 60000, retry: false });
 const useOverview = () => useQuery({ queryKey: ["overview"], queryFn: () => api.get<Overview>("/api/system/overview"), refetchInterval: 15000 });
+
+type NetPort = { name: string; up: boolean; mbps?: number; ips: string[]; rx: number; tx: number; rxTotal: number; txTotal: number };
+type BlockStat = { name: string; read: number; write: number };
+type DeviceStats = { ports: NetPort[]; disks: BlockStat[]; volumes: BlockStat[]; history: { t: number; a: number; b: number }[] };
+/** The figures per device, with the history of one of them ("disk=sda"). */
+const useDevices = (kind?: "net" | "disk" | "volume", name = "") => useQuery({
+  queryKey: ["stats-devices", name ? kind : "", name],
+  queryFn: () => api.get<DeviceStats>(`/api/system/stats/devices${kind && name ? `?${kind}=${encodeURIComponent(name)}` : ""}`),
+  refetchInterval: 2000, retry: false, placeholderData: keepPreviousData,
+});
 
 const tone = (v: number): "ok" | "warn" | "danger" => (v >= 90 ? "danger" : v >= 75 ? "warn" : "ok");
 const tempTone = (t: number): "ok" | "warn" | "danger" => (t > 80 ? "danger" : t > 65 ? "warn" : "ok");
@@ -186,42 +196,96 @@ function MemoryTab() {
   );
 }
 
+/** Which device the chart above shows; "" = all of them together. */
+function Pick({ label, all, value, options, onChange }: { label: string; all: string; value: string; options: { value: string; label: string }[]; onChange: (v: string) => void }) {
+  return (
+    <Select aria-label={label} className="!w-auto max-w-full !py-1 !text-[12.5px]" value={value} onChange={(e) => onChange(e.target.value)}>
+      <option value="">{all}</option>
+      {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+    </Select>
+  );
+}
+
+const linkSpeed = (mbps: number) => (mbps >= 1000 ? `${mbps / 1000} Gbit/s` : `${mbps} Mbit/s`);
+
 function NetworkTab() {
-  const h = useStats().data?.history ?? [];
-  const s = last(h);
+  const all = useStats().data?.history ?? [];
+  const [port, setPort] = useState("");
+  const dev = useDevices("net", port).data;
+  const ports = dev?.ports ?? [];
+  const one = ports.find((p) => p.name === port);
+  const h = one ? dev!.history.map((x) => ({ rx: x.a, tx: x.b })) : all.map((x) => ({ rx: x.netRx, tx: x.netTx }));
+  const s = h[h.length - 1];
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-2 gap-3">
-        <Tile label={tr("Download speed")} value={s ? rate(s.netRx) : "—"} />
-        <Tile label={tr("Upload speed")} value={s ? rate(s.netTx) : "—"} />
+        <Tile label={tr("Download speed")} value={s ? rate(s.rx) : "—"} />
+        <Tile label={tr("Upload speed")} value={s ? rate(s.tx) : "—"} />
       </div>
-      <Card title={tr("Network")}>
-        <AreaChart height={200} format={rate} series={[{ label: tr("Receive"), color: "var(--accent)", values: h.map((x) => x.netRx) }, { label: tr("Transmit"), color: "var(--accent-2)", values: h.map((x) => x.netTx) }]} />
+      <Card title={tr("Network")} actions={ports.length > 1 && <Pick label={tr("Network port shown")} all={tr("All network ports")} value={one ? port : ""} options={ports.map((p) => ({ value: p.name, label: p.name }))} onChange={setPort} />}>
+        <AreaChart height={200} format={rate} series={[{ label: tr("Receive"), color: "var(--accent)", values: h.map((x) => x.rx) }, { label: tr("Transmit"), color: "var(--accent-2)", values: h.map((x) => x.tx) }]} />
       </Card>
+      {ports.length > 0 && (
+        <Card title={tr("Network ports")} pad={false}>
+          <div className="overflow-x-auto" data-net-ports><table className="table">
+            <thead><tr><th>{tr("Name")}</th><th>{tr("Receive")}</th><th>{tr("Transmit")}</th><th>{tr("Link")}</th><th>{tr("IP address")}</th><th>{tr("Since the start")}</th></tr></thead>
+            <tbody>{ports.map((p) => (
+              <tr key={p.name}>
+                <td className="mono">{p.name}</td>
+                <td className="whitespace-nowrap">{p.up ? rate(p.rx) : "—"}</td>
+                <td className="whitespace-nowrap">{p.up ? rate(p.tx) : "—"}</td>
+                <td className="whitespace-nowrap">{p.up ? <Badge tone="ok" dot>{p.mbps ? linkSpeed(p.mbps) : tr("Connected")}</Badge> : <Badge>{tr("Not connected")}</Badge>}</td>
+                <td className="mono text-[12px]">{p.ips.join(", ") || "—"}</td>
+                <td className="whitespace-nowrap text-muted">↓ {bytes(p.rxTotal)} · ↑ {bytes(p.txTotal)}</td>
+              </tr>
+            ))}</tbody>
+          </table></div>
+        </Card>
+      )}
     </div>
   );
 }
 
-function DrivesTab() {
-  const h = useStats().data?.history ?? [];
-  const disks = useDisks();
-  const s = last(h);
+/** Read and write speeds of all the drives, or of the one picked. */
+function IoCards({ kind, title, all, list, label }: { kind: "disk" | "volume"; title: string; all: string; list: (d: DeviceStats) => BlockStat[]; label: (name: string) => string }) {
+  const total = useStats().data?.history ?? [];
+  const [name, setName] = useState("");
+  const dev = useDevices(kind, name).data;
+  const items = dev ? list(dev) : [];
+  const one = items.find((x) => x.name === name);
+  const h = one ? dev!.history.map((x) => ({ r: x.a, w: x.b })) : total.map((x) => ({ r: x.diskRead, w: x.diskWrite }));
+  const s = h[h.length - 1];
   return (
-    <div className="space-y-5">
+    <>
       <div className="grid grid-cols-2 gap-3">
-        <Tile label={tr("Read")} value={s ? rate(s.diskRead) : "—"} />
-        <Tile label={tr("Write")} value={s ? rate(s.diskWrite) : "—"} />
+        <Tile label={tr("Read")} value={s ? rate(s.r) : "—"} />
+        <Tile label={tr("Write")} value={s ? rate(s.w) : "—"} />
       </div>
-      <Card title={tr("All drives")}>
-        <AreaChart height={170} format={rate} series={[{ label: tr("Read"), color: "var(--ok)", values: h.map((x) => x.diskRead) }, { label: tr("Write"), color: "var(--warn)", values: h.map((x) => x.diskWrite) }]} />
+      <Card title={one ? label(name) : all} actions={items.length > 0 && <Pick label={title} all={all} value={one ? name : ""} options={items.map((x) => ({ value: x.name, label: label(x.name) }))} onChange={setName} />}>
+        <AreaChart height={170} format={rate} series={[{ label: tr("Read"), color: "var(--ok)", values: h.map((x) => x.r) }, { label: tr("Write"), color: "var(--warn)", values: h.map((x) => x.w) }]} />
       </Card>
+    </>
+  );
+}
+
+function DrivesTab() {
+  const disks = useDisks();
+  const label = (n: string) => { const d = disks.data?.find((x) => x.name === n); return d?.model ? `${d.model} (${n})` : n; };
+  return (
+    <div className="space-y-5" data-drives-tab>
+      <IoCards kind="disk" title={tr("Drive shown")} all={tr("All drives")} list={(d) => d.disks} label={label} />
       <Card title={tr("Drives")}><DriveList disks={disks.data} /></Card>
     </div>
   );
 }
 
 function VolumesTab() {
-  return <Card title={tr("Volumes")}><VolumeList ov={useOverview().data} /></Card>;
+  return (
+    <div className="space-y-5" data-volumes-tab>
+      <IoCards kind="volume" title={tr("Volume shown")} all={tr("All drives")} list={(d) => d.volumes} label={(n) => n} />
+      <Card title={tr("Volumes")}><VolumeList ov={useOverview().data} /></Card>
+    </div>
+  );
 }
 
 function healthBadge(d: Disk) {

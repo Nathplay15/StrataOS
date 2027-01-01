@@ -45,6 +45,10 @@ type Monitor struct {
 	prevT     time.Time
 	cores     []float64
 	prevCores [][2]uint64
+
+	// The same history per device (monitor_devices.go).
+	devices             []devSample
+	prevNets, prevDisks map[string][2]uint64
 }
 
 func NewMonitor() *Monitor {
@@ -76,7 +80,7 @@ func (m *Monitor) loop() {
 			// The history of before the pause would draw as if it were
 			// continuous with what follows: start again from nothing.
 			m.mu.Lock()
-			m.history, m.prevT = nil, time.Time{}
+			m.history, m.devices, m.prevT = nil, nil, time.Time{}
 			m.mu.Unlock()
 			select {
 			case <-m.wake:
@@ -144,28 +148,15 @@ func readCPU() (total, idle uint64, cores [][2]uint64) {
 	return
 }
 
-func readNet() (rx, tx uint64) {
+func readNet() (rx, tx uint64, ports map[string][2]uint64) {
 	data, err := os.ReadFile("/proc/net/dev")
 	if err != nil {
 		return
 	}
-	for _, l := range strings.Split(string(data), "\n")[2:] {
-		name, rest, ok := strings.Cut(l, ":")
-		if !ok {
-			continue
-		}
-		name = strings.TrimSpace(name)
-		if !physicalIface(name) {
-			continue
-		}
-		f := strings.Fields(rest)
-		if len(f) < 9 {
-			continue
-		}
-		r, _ := strconv.ParseUint(f[0], 10, 64)
-		t, _ := strconv.ParseUint(f[8], 10, 64)
-		rx += r
-		tx += t
+	ports = netCounters(string(data), physicalIface)
+	for _, c := range ports {
+		rx += c[0]
+		tx += c[1]
 	}
 	return
 }
@@ -178,25 +169,18 @@ func physicalIface(name string) bool {
 	return err == nil || strings.HasPrefix(name, "bond") || strings.HasPrefix(name, "br")
 }
 
-func readDisk() (rd, wr uint64) {
+func readDisk() (rd, wr uint64, devices map[string][2]uint64) {
 	data, err := os.ReadFile("/proc/diskstats")
 	if err != nil {
 		return
 	}
-	for _, l := range strings.Split(string(data), "\n") {
-		f := strings.Fields(l)
-		if len(f) < 10 {
-			continue
-		}
-		name := f[2]
+	devices = diskCounters(string(data))
+	for name, c := range devices {
 		// Only whole physical disks to avoid double counting partitions/md/dm.
-		if _, err := os.Stat(filepath.Join("/sys/block", name, "device")); err != nil {
-			continue
+		if wholeDisk(name) {
+			rd += c[0]
+			wr += c[1]
 		}
-		r, _ := strconv.ParseUint(f[5], 10, 64)
-		w, _ := strconv.ParseUint(f[9], 10, 64)
-		rd += r * 512
-		wr += w * 512
 	}
 	return
 }
@@ -226,8 +210,8 @@ func MemInfo() map[string]int64 {
 func (m *Monitor) sample() {
 	now := time.Now()
 	total, idle, cores := readCPU()
-	rx, tx := readNet()
-	rd, wr := readDisk()
+	rx, tx, nets := readNet()
+	rd, wr, disks := readDisk()
 	mem := MemInfo()
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -253,10 +237,15 @@ func (m *Monitor) sample() {
 		if len(m.history) > m.max {
 			m.history = m.history[len(m.history)-m.max:]
 		}
+		m.devices = append(m.devices, devSample{t: s.Time, net: speeds(m.prevNets, nets, dt), disk: speeds(m.prevDisks, disks, dt)})
+		if len(m.devices) > m.max {
+			m.devices = m.devices[len(m.devices)-m.max:]
+		}
 	}
 	m.prevCPU = [2]uint64{total, idle}
 	m.prevNet = [2]uint64{rx, tx}
 	m.prevDsk = [2]uint64{rd, wr}
+	m.prevNets, m.prevDisks = nets, disks
 	m.prevCores = cores
 	m.prevT = now
 }
