@@ -73,3 +73,9 @@ export function addressList(a: { name: string; local: string; ip: string }, labe
   add(labels.ip, a.ip);
   return out;
 }
+
+/** The addresses of the web interface at home: the .local name, then every
+ *  IP address of the NAS (one per network port). */
+export function homeAddresses(info: ConnectInfo): { name: string; ips: string[] } {
+  return { name: addressesFor("web", info).local, ips: info.ips.map((ip) => addressesFor("web", { ...info, ips: [ip] }).ip) };
+}

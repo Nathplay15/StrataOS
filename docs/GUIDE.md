@@ -807,7 +807,7 @@ Limits: LVM thin snapshots cannot be locked, and they are mounted read-only only
 
 ## 13. Remote access
 
-The **Remote access** page has tabs: **Overview** (the assistant that recommends a method, and the dynamic DNS name), **VPN server** (WireGuard and its devices, sites and outgoing tunnels), **Tailscale**, and in advanced mode **Cloudflare Tunnel** and **App domains**.
+The **Remote access** page has tabs: **Overview** (the addresses to open **On your home network**, its `.local` name and its IP addresses with a **Copy** button; the assistant that recommends a method, and the dynamic DNS name), **VPN server** (WireGuard and its devices, sites and outgoing tunnels), **Tailscale**, and in advanced mode **Cloudflare Tunnel** and **App domains**.
 
 The safest option is the **WireGuard VPN** (Remote access): add a device, scan the QR code with the WireGuard app, and you can reach the NAS as if you were at home. You need to forward the UDP port shown on your internet router and, if your public address changes, turn on **Dynamic DNS**. Avoid exposing the web interface directly to the internet; if you do, turn on address blocking and two-factor authentication.
 

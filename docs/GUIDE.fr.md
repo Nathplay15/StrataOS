@@ -807,7 +807,7 @@ Limites : les instantanés LVM thin ne peuvent pas être verrouillés, ne sont m
 
 ## 13. Accès à distance
 
-La page **Accès à distance** a des onglets : **Vue d'ensemble** (l'assistant qui recommande une méthode, et le nom DNS dynamique), **Serveur VPN** (WireGuard et ses appareils, sites et tunnels sortants), **Tailscale**, et en mode avancé **Cloudflare Tunnel** et **Domaines des apps**.
+La page **Accès à distance** a des onglets : **Vue d'ensemble** (les adresses à ouvrir **Sur votre réseau local**, son nom en `.local` et ses adresses IP avec un bouton **Copier** ; l'assistant qui recommande une méthode, et le nom DNS dynamique), **Serveur VPN** (WireGuard et ses appareils, sites et tunnels sortants), **Tailscale**, et en mode avancé **Cloudflare Tunnel** et **Domaines des apps**.
 
 Le plus sûr est le **VPN WireGuard** (Accès à distance) : ajoutez un appareil, scannez le QR code avec l'application WireGuard, et vous accédez au NAS comme chez vous. Il faut rediriger le port UDP indiqué sur votre box et, si votre adresse change, activer le **DNS dynamique**. Évitez d'exposer directement l'interface web sur Internet ; si vous le faites, activez le blocage d'adresses et la double authentification.
 

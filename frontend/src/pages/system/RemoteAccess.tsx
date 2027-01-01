@@ -10,6 +10,7 @@ import { ModulePage } from "./module";
 import { srv, tr } from "../../lib/i18n";
 import { AppDomains, CloudflareTunnel, Tailscale } from "./RemoteExtras";
 import { RemoteAssistant } from "./RemoteAssistant";
+import { HomeNetworkCard } from "../../components/HomeNetworkCard";
 import { RemoteHelp } from "../../components/ProtocolHelp";
 import { modes, WireGuardTabs, type Mode, type WGConfig, type WGData } from "./WireGuard";
 
@@ -53,6 +54,7 @@ function Overview() {
             <Button variant="primary" onClick={() => setAssistant(true)}>{tr("Start the assistant")}</Button>
           </div>
         </Card>
+        <HomeNetworkCard />
         <RemoteAssistant open={assistant} onClose={() => setAssistant(false)} />
         <Card title={<span className="flex items-center gap-2"><Globe size={16} className="text-accent" />{tr("Dynamic DNS")}</span>} actions={<Button size="sm" variant="primary" loading={saveDDNS.isPending} onClick={() => saveDDNS.mutate()}>{tr("Save")}</Button>}>
           <div className="space-y-4">
