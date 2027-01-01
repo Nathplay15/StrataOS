@@ -640,6 +640,8 @@ export interface Settings {
   smtpTls?: TLSTrust;
   notifyChannels?: Partial<Record<NotifyChannelId, NotifyChannel>>;
   quietHours?: QuietHours;
+  /** Kinds of notifications turned off (components/NotificationKinds). */
+  notifyKindsOff?: string[];
   smbMinProtocol: string;
   trashDays: number;
   /** Conversational assistant: OpenAI-compatible endpoint (base URL), key and

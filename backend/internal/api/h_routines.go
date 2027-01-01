@@ -278,14 +278,14 @@ func (s *Server) fireRoutine(rt *store.Routine, detail string) {
 	for _, a := range rt.Actions {
 		switch a.Kind {
 		case "notify":
-			s.notify("warning", rt.Name, routineText(a.Message, rt, detail))
+			s.notifyAsked("warning", rt.Name, routineText(a.Message, rt, detail))
 		case "webhook":
 			s.bg.Go(func() { s.routineWebhook(rt, a, detail) })
 		default:
 			if routineActs[a.Kind] {
 				if err := s.routineAct(rt, a); err != nil {
 					s.store.Log("error", "routines", routineUser(rt), fmt.Sprintf("Routine %s: %s failed: %v", rt.Name, routineJobTitle(a), err))
-					s.notify("error", rt.Name, fmt.Sprintf("Routine %s: %s failed: %v", rt.Name, routineJobTitle(a), err))
+					s.notifyAsked("error", rt.Name, fmt.Sprintf("Routine %s: %s failed: %v", rt.Name, routineJobTitle(a), err))
 				}
 			}
 		}

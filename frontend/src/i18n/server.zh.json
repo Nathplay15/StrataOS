@@ -3657,6 +3657,7 @@
  "type de contenu invalide (video, audio, pictures ou vide pour tout)": "内容类型无效（video、audio、pictures，或留空表示全部）",
  "type de fichier non pris en charge (OVA, OVF, VMDK, qcow2, raw/img, VHD, VHDX ou VDI)": "不支持的文件类型（OVA、OVF、VMDK、qcow2、raw/img、VHD、VHDX 或 VDI）",
  "type de mise à jour invalide": "无效的更新类型",
+ "type de notification inconnu {0}": "未知的通知类型 {0}",
  "type de pair invalide": "对等端类型无效",
  "type de pool inconnu": "未知的存储池类型",
  "tâche d'instantanés inconnue": "未知的快照任务",

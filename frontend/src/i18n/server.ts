@@ -6573,4 +6573,5 @@ export const serverTexts: [string, string][] = [
   ["App {0} désinstallée (données gardées)", "App {0} uninstalled (data kept)"],
   ["App {0} désinstallée avec ses données", "App {0} uninstalled with its data"],
   ["Apps installées restaurées", "Installed apps restored"],
+  ["type de notification inconnu {0}", "unknown notification kind {0}"],
 ];

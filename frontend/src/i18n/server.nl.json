@@ -3657,6 +3657,7 @@
  "type de contenu invalide (video, audio, pictures ou vide pour tout)": "ongeldig inhoudstype (video, audio, afbeeldingen of leeg voor alle)",
  "type de fichier non pris en charge (OVA, OVF, VMDK, qcow2, raw/img, VHD, VHDX ou VDI)": "niet-ondersteund bestandstype (OVA, OVF, VMDK, qcow2, raw/img, VHD, VHDX of VDI)",
  "type de mise à jour invalide": "ongeldig updatetype",
+ "type de notification inconnu {0}": "onbekende meldingssoort {0}",
  "type de pair invalide": "ongeldig peertype",
  "type de pool inconnu": "onbekend pooltype",
  "tâche d'instantanés inconnue": "onbekende snapshottaak",

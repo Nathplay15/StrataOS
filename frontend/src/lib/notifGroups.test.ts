@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupNotes, kindsOf } from "./notifGroups";
+import { groupNotes, kindsOf, kindsOff, toggleKind } from "./notifGroups";
 
 const n = (id: number, kind: string | undefined, level = "info") => ({ id, time: new Date(id * 1000).toISOString(), level, kind });
 const known = (k: string) => ["update", "backup", "storage", "system"].includes(k);
@@ -26,5 +26,15 @@ describe("notification groups", () => {
 
   it("returns nothing for no notifications", () => {
     expect(groupNotes([], known, 0)).toEqual([]);
+  });
+});
+
+describe("kinds turned off", () => {
+  it("are none by default, and toggle one by one", () => {
+    expect(kindsOff({})).toEqual([]);
+    expect(kindsOff({ notifyKindsOff: null })).toEqual([]);
+    expect(toggleKind(["vm"], "storage", false)).toEqual(["vm", "storage"]);
+    expect(toggleKind(["vm"], "vm", false)).toEqual(["vm"]);
+    expect(toggleKind(["vm", "storage"], "vm", true)).toEqual(["storage"]);
   });
 });

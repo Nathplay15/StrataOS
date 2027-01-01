@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Bell, CheckCheck, ChevronDown, ChevronRight, Cctv, Container, DatabaseBackup, Download, FileText, HardDrive, Info, Monitor, Network, Plug, Server, Settings, ShieldCheck, Trash2, XCircle, type LucideIcon } from "lucide-react";
+import { AlertTriangle, Bell, CheckCheck, ChevronDown, ChevronRight, Info, Server, Settings, Trash2, XCircle } from "lucide-react";
 import { api } from "../lib/api";
 import type { Me, Overview } from "../lib/types";
 import { ago, cx } from "../lib/format";
@@ -9,6 +9,7 @@ import { useDismiss } from "../lib/a11y";
 import { AlertKnownButton, KnownBadge } from "./AlertKnown";
 import { DetailedText, itemFullText, summary, SummaryIcon, toneText } from "./StatusBanner";
 import { groupNotes, kindsOf, type NoteGroup } from "../lib/notifGroups";
+import { KIND_ICONS, KINDS } from "./NotificationKinds";
 import { requestTab } from "../pages/system/cp/tabs";
 import { useOpenPage } from "./AppLink";
 
@@ -32,20 +33,6 @@ export function noteTexts(n: Pick<Note, "subject" | "message" | "subjectEn" | "m
 }
 type Notes = { items: Note[]; unread: number; read: number };
 
-const KINDS: Record<string, string> = {
-  update: tr("Updates"),
-  storage: tr("Storage"),
-  backup: tr("Backups"),
-  security: tr("Security"),
-  vm: tr("Virtual machines"),
-  docker: tr("Containers"),
-  surveillance: tr("Surveillance"),
-  network: tr("Network"),
-  power: tr("Power"),
-  report: tr("Reports"),
-  system: tr("System"),
-};
-
 const ACTIONS: Record<string, string> = {
   update: tr("Update"),
   disk: tr("Open disk"),
@@ -60,11 +47,6 @@ function LevelIcon({ level }: { level: string }) {
   if (level === "warning") return <AlertTriangle size={15} className="mt-0.5 shrink-0 text-warn" aria-label={tr("Warning")} />;
   return <Info size={15} className="mt-0.5 shrink-0 text-accent" aria-label={tr("Information")} />;
 }
-
-const KIND_ICONS: Record<string, LucideIcon> = {
-  update: Download, storage: HardDrive, backup: DatabaseBackup, security: ShieldCheck, vm: Monitor, docker: Container,
-  surveillance: Cctv, network: Network, power: Plug, report: FileText, system: Server,
-};
 
 const knownKind = (k: string) => !!KINDS[k];
 

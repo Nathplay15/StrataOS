@@ -3657,6 +3657,7 @@
  "type de contenu invalide (video, audio, pictures ou vide pour tout)": "Ungültiger Inhaltstyp (Video, Audio, Bilder oder leer für alle)",
  "type de fichier non pris en charge (OVA, OVF, VMDK, qcow2, raw/img, VHD, VHDX ou VDI)": "Nicht unterstützter Dateityp (OVA, OVF, VMDK, qcow2, raw/img, VHD, VHDX oder VDI)",
  "type de mise à jour invalide": "ungültiger Update-Typ",
+ "type de notification inconnu {0}": "unbekannte Benachrichtigungsart {0}",
  "type de pair invalide": "Ungültiger Peer-Typ",
  "type de pool inconnu": "Unbekannte Pool-Art",
  "tâche d'instantanés inconnue": "unbekannte Snapshot-Aufgabe",

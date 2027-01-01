@@ -496,7 +496,7 @@ func (s *Server) reportRoutes() {
 		}
 		subject, body := s.healthReport(period)
 		shown := i18n.Lines(lang, body)
-		if _, err := s.sendNotification("", subject, body); err != nil {
+		if _, err := s.sendNotificationEx("", subject, body, &notifMedia{Asked: true}); err != nil {
 			return map[string]string{"report": shown, "warning": err.Error()}, nil
 		}
 		return map[string]string{"report": shown}, nil

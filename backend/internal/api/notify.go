@@ -450,6 +450,9 @@ type notifMedia struct {
 	// sendNotificationEx.
 	SubjectEn, MessageEn, MessageKey string
 	Args                             []string
+	// Asked: the administrator asked for this very notification (a routine,
+	// an alert rule, "Send now"): it goes out even when its kind is off.
+	Asked bool
 }
 
 // notifyKey is notify with the message given as a key of the server text
@@ -472,6 +475,16 @@ func fillKey(key string, args []string) string {
 			return args[i]
 		}
 		return ""
+	})
+}
+
+// notifyAsked is notify for something the administrator asked to be told
+// (a routine, an alert rule): the kinds turned off do not hold it back.
+func (s *Server) notifyAsked(level, subject, msg string) {
+	s.bg.Go(func() {
+		if _, err := s.sendNotificationEx(level, subject, msg, &notifMedia{Asked: true}); err != nil && !errors.Is(err, errNoChannel) {
+			slog.Warn("notification failed", "err", err)
+		}
 	})
 }
 
@@ -506,6 +519,9 @@ func (s *Server) sendNotificationEx(level, subject, msg string, media *notifMedi
 	} else {
 		c := *media
 		media = &c
+	}
+	if !media.Asked && kindHeldBack(set.NotifyKindsOff, kind.Kind, level) {
+		return nil, nil
 	}
 	media.SubjectEn, media.MessageEn = subject, msg
 	subject = i18n.Lines(lang, subject)

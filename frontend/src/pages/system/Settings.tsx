@@ -22,6 +22,7 @@ import { AssistantProvidersCard } from "../../components/AssistantProviders";
 import { recentReveal, revealElement } from "../../lib/intent";
 import { AppLink } from "../../components/AppLink";
 import { EmailCard } from "./EmailAlerts";
+import { NotificationKinds } from "../../components/NotificationKinds";
 import { SetupGuide } from "../../components/SetupGuide";
 import { useUILevel } from "../../lib/uilevel";
 import { bytes } from "../../lib/format";
@@ -258,6 +259,7 @@ export function NotificationsCard({ s, set, setS, saved }: FormProps & { setS: (
           </Select>
         </Field>
       </div>
+      <NotificationKinds s={s} set={set} />
       <NotifyDelivery s={s} set={set} />
       <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-line p-4">
         <Field label={tr("Health report")} className="flex-1" hint={tr("Disk health and trends, space and growth, backups, updates, security score, notable events. Weekly: Monday at 8 AM; monthly: the 1st at 8 AM.")}>

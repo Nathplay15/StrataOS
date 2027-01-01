@@ -245,6 +245,9 @@ type Settings struct {
 	// Per-channel switch and minimum level, and quiet hours (store/notify.go).
 	NotifyChannels NotifyChannels `json:"notifyChannels"`
 	QuietHours     QuietHours     `json:"quietHours"`
+	// NotifyKindsOff: the kinds of notifications turned off (api/notif_kinds.go);
+	// empty, as before 0.27: every kind is sent.
+	NotifyKindsOff []string `json:"notifyKindsOff,omitempty"`
 	// MetricsToken enables /metrics (Prometheus) for clients sending it.
 	MetricsToken string `json:"metricsToken,omitempty"`
 	// PasswordPolicy: the password rules (Users and groups › Advanced,
