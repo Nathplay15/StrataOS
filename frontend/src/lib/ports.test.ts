@@ -4,7 +4,7 @@ import type { Rule } from "../pages/system/firewall/types";
 // i18n.ts reads the browser at import time: pin English.
 vi.mock("./i18n", () => ({ tr: (s: string) => s }));
 
-import { appSets, GUEST_SERVICES, portsText, serviceName, serviceRules, withRules } from "./ports";
+import { appSets, GUEST_SERVICES, portRows, portsAsText, portsText, serviceName, serviceRules, withRules } from "./ports";
 
 describe("ports of the services", () => {
   it("makes one allow rule per protocol", () => {
@@ -39,5 +39,16 @@ describe("ports of the services", () => {
     expect(appSets(a)).toEqual([{ proto: "tcp", ports: "8443,9000" }, { proto: "udp", ports: "53" }]);
     expect(appSets(a, true)[0].ports).toBe("80,443");
     expect(portsText(appSets(a))).toBe("TCP 8443, 9000 · UDP 53");
+  });
+
+  it("lists what runs, one line per protocol", () => {
+    const rows = portRows({
+      services: [{ id: "dlna", on: true, ports: [{ proto: "tcp", ports: "8200" }, { proto: "udp", ports: "1900" }] }, { id: "nfs", on: false, ports: [{ proto: "tcp", ports: "111,2049" }] }],
+      apps: [{ name: "wiki", ports: [{ host: 8080, container: 80, proto: "tcp", in: "wiki-1" }] }],
+      others: [{ name: "", ports: [{ host: 9999, proto: "udp" }] }],
+    });
+    expect(rows.map((r) => [r.ports, r.proto, !!r.app])).toEqual([["8200", "TCP", false], ["1900", "UDP", false], ["8080", "TCP", true], ["9999", "UDP", false]]);
+    expect(portsAsText(rows).split("\n")).toHaveLength(4);
+    expect(portsAsText(rows)).toContain("?\t9999\tUDP");
   });
 });

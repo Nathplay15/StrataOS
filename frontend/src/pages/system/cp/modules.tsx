@@ -9,6 +9,7 @@ import { Card, ErrorBox, Spinner } from "../../../components/ui";
 import { AdvancedFeaturesCard } from "../../../components/AdvancedFeatures";
 import { AdminTwoFactorPolicy } from "../../../components/AdminTwoFactorPolicy";
 import { AccountSecurityRows } from "../../../components/AccountSecurityRows";
+import { PortsInUse } from "../../../components/PortsInUse";
 import { SignInProviders } from "../../../components/SignInProviders";
 import { OfficeSettingsCard } from "../../../components/OfficeSettings";
 import { LoginBackgroundCard } from "../../../components/LoginBackground";
@@ -206,6 +207,7 @@ function MonitoringCards() {
 
 const ABOUT_TABS: CpTab[] = [
   { id: "general", label: tr("General"), component: AboutGeneral },
+  { id: "ports", label: tr("Ports in use"), component: grid(PortsInUse) },
   { id: "components", label: tr("Components"), component: grid(ComponentsCard) },
   { id: "monitoring", label: tr("Monitoring"), component: pg(MonitoringCards) },
   ];

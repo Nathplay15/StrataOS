@@ -73,3 +73,19 @@ export function withRules(rules: Rule[], add: Rule[]): Rule[] {
   while (at > 0 && !rules[at - 1].disabled && rules[at - 1].action !== "accept" && rules[at - 1].dir === "in" && !limits(rules[at - 1])) at--;
   return [...rules.slice(0, at), ...fresh, ...rules.slice(at)];
 }
+
+export type PortRow = { name: string; ports: string; proto: string; app?: boolean };
+
+/** The table of About › Ports in use: the running services, the Docker apps,
+ *  then the other programs; one line per protocol. */
+export function portRows(d: PortsInfo): PortRow[] {
+  const rows = (name: string, sets: PortSet[], app?: boolean) => sets.map((s) => ({ name, ports: s.ports.replaceAll(",", ", "), proto: s.proto.toUpperCase(), ...(app ? { app } : {}) }));
+  return [
+    ...d.services.filter((s) => s.on).flatMap((s) => rows(serviceName(s.id), s.ports)),
+    ...d.apps.flatMap((a) => rows(a.name, appSets(a), true)),
+    ...d.others.flatMap((a) => rows(a.name, appSets(a))),
+  ];
+}
+
+/** The same table as text, to paste in a note or a message. */
+export const portsAsText = (rows: PortRow[]) => rows.map((r) => `${r.name || "?"}\t${r.ports}\t${r.proto}`).join("\n");
