@@ -2374,6 +2374,7 @@
  "Repeat: off": "重复：关闭",
  "Repeat: this song": "重复：单曲",
  "Scan the library now": "立即扫描音乐库",
+ "Scan this code with the camera of a phone to open the link.": "用手机相机扫描此二维码即可打开链接。",
  "Search the music": "搜索音乐",
  "Send to the speakers": "发送到音箱",
  "Sends the queue to the music server of the speakers (AirPlay and Chromecast, several rooms in sync). Choose the speakers and the volume in Media → Music & speakers.": "将播放队列发送到音箱的音乐服务器（AirPlay 和 Chromecast，多个房间同步）。在“媒体 → 音乐与音箱”中选择音箱和音量。",
