@@ -1,7 +1,9 @@
-import { useId } from "react";
-import { ArrowDown, ArrowUp, Layers, Plus, Trash2 } from "lucide-react";
+import { useId, useState } from "react";
+import { ArrowDown, ArrowUp, Layers, ListPlus, Plus, Trash2 } from "lucide-react";
 import { Button, Checkbox, IconButton, Input, Select } from "../../../components/ui";
 import { tr } from "../../../lib/i18n";
+import { withRules } from "../../../lib/ports";
+import { ServicePicker } from "./ServicePicker";
 import type { Rule } from "./types";
 
 const cell = "!py-1 !text-[12.5px]";
@@ -25,7 +27,8 @@ function AddrInput({ value, sets, onChange, label }: { value: string; sets: stri
  * Ordered rule list: the first rule that matches decides. Rules naming a
  * security group stand for the group's rules, in place.
  */
-export function RulesEditor({ rules, onChange, sets, groups, hostOnly, inGroup }: { rules: Rule[]; onChange: (r: Rule[]) => void; sets: string[]; groups: string[]; hostOnly?: boolean; inGroup?: boolean }) {
+export function RulesEditor({ rules, onChange, sets, groups, hostOnly, inGroup, app }: { rules: Rule[]; onChange: (r: Rule[]) => void; sets: string[]; groups: string[]; hostOnly?: boolean; inGroup?: boolean; /** The Docker container the rules are for. */ app?: string }) {
+  const [pick, setPick] = useState(false);
   const set = (i: number, x: Partial<Rule>) => onChange(rules.map((r, k) => (k === i ? { ...r, ...x } : r)));
   const move = (i: number, d: number) => {
     const j = i + d;
@@ -95,6 +98,7 @@ export function RulesEditor({ rules, onChange, sets, groups, hostOnly, inGroup }
         </div>
       )}
       <div className="flex flex-wrap items-center gap-2">
+        <Button size="sm" icon={<ListPlus size={14} />} onClick={() => setPick(true)}>{tr("Allow services…")}</Button>
         <Button size="sm" icon={<Plus size={14} />} onClick={() => onChange([...rules, { dir: "in", action: "accept", proto: "tcp", ports: "" }])}>{tr("Add a rule")}</Button>
         {!inGroup && free.length > 0 && (
           <Select aria-label={tr("Add a security group")} className="!w-auto !py-1 !text-[12.5px]" value="" onChange={(e) => e.target.value && onChange([...rules, { dir: "in", action: "accept", group: e.target.value }])}>
@@ -103,6 +107,7 @@ export function RulesEditor({ rules, onChange, sets, groups, hostOnly, inGroup }
           </Select>
         )}
       </div>
+      {pick && <ServicePicker host={!!hostOnly} app={app} onClose={() => setPick(false)} onAdd={(add) => onChange(withRules(rules, add))} />}
     </div>
   );
 }

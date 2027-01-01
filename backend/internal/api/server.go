@@ -520,6 +520,7 @@ func (s *Server) routes() {
 	s.ejectRoutes()
 	s.storagePlanRoutes()
 	s.connectRoutes()
+	s.portRoutes()
 	s.updateCheckRoutes()
 	s.userRoutes()
 	s.passPolicyRoutes()

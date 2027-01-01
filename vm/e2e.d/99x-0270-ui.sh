@@ -16,3 +16,16 @@ check "a kind turned off does not reach the bell" "$(c GET /api/notifications | 
 check "and back on" "$(set0270 'd["notifyKindsOff"]=[]')" "200"
 c POST /api/settings/test-notification -d '{"level":"warning"}' >/dev/null
 check "the bell gets it again" "$(c GET /api/notifications | py "print(len([x for x in d['items'] if x['id']>$before and x['kind']=='system']) >= 1)")" "True"
+
+section "Ports by service (firewall picker, About)"
+ports=$(c GET /api/system/ports)
+svc() { echo "$ports" | py "print(next((s for s in d['services'] if s['id']=='$1'),{}).get('$2'))"; }
+check "the web interface is listed as in use" "$(svc web on)" "True"
+check "its ports are the real ones" "$(echo "$ports" | py 'print(next(s for s in d["services"] if s["id"]=="web")["ports"][0]["ports"])')" "7070,7443"
+check "the shared folders (SMB) too" "$(svc smb on)" "True"
+vm "systemd-run --unit=e2e0270-lo python3 -m http.server 18181 --bind 127.0.0.1; systemd-run --unit=e2e0270-net python3 -m http.server 18182"
+sleep 3
+others=$(c GET /api/system/ports | py 'print([p["host"] for a in d["others"] for p in a["ports"]])')
+check "another program listening on the network is listed" "$others" "18182"
+check "one listening on this machine only is not" "$(echo "$others" | grep -c 18181)" "0"
+vm "systemctl stop e2e0270-lo e2e0270-net"

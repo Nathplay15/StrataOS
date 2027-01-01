@@ -80,7 +80,7 @@ export function GuestFirewall({ kind, name, onSaved }: { kind: GuestKind; name: 
       <Card title={tr("Rules")}>
         <div className="space-y-3">
           <div className="text-muted text-[12px]">{tr("In: traffic towards the guest. Out: traffic it sends. Replies of allowed connections always pass; reject acts as drop for incoming traffic.")}</div>
-          <RulesEditor rules={g.rules} onChange={(rules) => setG({ ...g, rules })} sets={q.data.sets} groups={q.data.groups} />
+          <RulesEditor rules={g.rules} onChange={(rules) => setG({ ...g, rules })} sets={q.data.sets} groups={q.data.groups} app={kind === "docker" ? name : undefined} />
           <AddrHelp />
         </div>
       </Card>
