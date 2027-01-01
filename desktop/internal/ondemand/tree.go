@@ -20,6 +20,15 @@ type Tree struct {
 	kids   map[string]map[string]bool // folder → names below it ("" = the root)
 	hidden map[string]bool            // encrypted folders left out
 	cursor string
+	// own: files this computer wrote on the NAS whose change feed may
+	// still describe them as before (the NAS notes a change a moment after
+	// the write answered): the versions it replaced, never taken back.
+	own map[string]*ownWrite
+}
+
+type ownWrite struct {
+	latest string          // the version the NAS answered for the write
+	old    map[string]bool // the versions it replaced
 }
 
 // Node is an item of the tree.
@@ -143,6 +152,12 @@ func (t *Tree) Apply(c engine.Changes, reset bool) []Change {
 		if seen != nil {
 			seen[e.Path] = true
 		}
+		if w := t.own[e.Path]; w != nil {
+			if !e.Dir && w.old[e.Version] {
+				continue // older than this computer's own write: not yet seen by the feed
+			}
+			delete(t.own, e.Path) // the feed caught up, or someone else wrote it since
+		}
 		old, ok := t.nodes[e.Path]
 		switch {
 		case !ok:
@@ -161,6 +176,7 @@ func (t *Tree) Apply(c engine.Changes, reset bool) []Change {
 		if _, ok := t.nodes[d]; ok && t.nodes[d].Local {
 			continue
 		}
+		delete(t.own, d)
 		delete(t.hidden, d)
 		t.removeLocked(d, &out)
 	}
@@ -180,6 +196,34 @@ func (t *Tree) Apply(c engine.Changes, reset bool) []Change {
 		t.cursor = c.Cursor
 	}
 	return out
+}
+
+// Wrote records that this computer replaced version old of file p on the
+// NAS by version now (a conditional upload): until the change feed gives
+// another version, one still giving old (or an earlier own version) is a
+// change the feed has not caught up with, and is not applied. Applying it
+// took the file back to the replaced version, and the next save through a
+// temporary file was then sent against it and kept as a conflict copy.
+func (t *Tree) Wrote(p, old, now string) {
+	if old == "" || old == now {
+		return
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.own == nil {
+		t.own = map[string]*ownWrite{}
+	}
+	w := t.own[p]
+	if w == nil {
+		w = &ownWrite{old: map[string]bool{}}
+		t.own[p] = w
+	}
+	w.old[old] = true
+	if w.latest != "" && w.latest != now {
+		w.old[w.latest] = true
+	}
+	w.latest = now
+	delete(w.old, now)
 }
 
 // Get returns an item ("" is the root folder).

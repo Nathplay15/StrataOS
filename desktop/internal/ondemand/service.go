@@ -714,6 +714,7 @@ func (s *Service) Upload(ctx context.Context, p string, body io.ReaderAt, size, 
 		return Item{}, mapErr(err)
 	}
 	x.tree.Put(Node{RemoteEntry: e})
+	x.tree.Wrote(e.Path, ifMatch, e.Version)
 	s.saveNodes(x, e.Path)
 	s.changed([]Change{{Path: x.share.Name + "/" + e.Path, Kind: Modified}})
 	return item(x, e.Path, Node{RemoteEntry: e}), nil

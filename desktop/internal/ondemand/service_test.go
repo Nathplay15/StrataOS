@@ -32,6 +32,9 @@ type fakeNAS struct {
 	// afterUpload, when set, runs once a conditional upload is written on
 	// the NAS, before the answer reaches the computer.
 	afterUpload func(rel string)
+	// lag: files whose change feed still gives this entry (the NAS notes a
+	// write a moment after it answered it).
+	lag map[string]engine.RemoteEntry
 }
 
 type fakeFile struct {
@@ -76,6 +79,14 @@ func (f *fakeNAS) entry(p string, x *fakeFile) engine.RemoteEntry {
 	return e
 }
 
+// feedEntry is the entry the change feed gives for p (lag first).
+func (f *fakeNAS) feedEntry(p string, x *fakeFile) engine.RemoteEntry {
+	if e, ok := f.lag[p]; ok {
+		return e
+	}
+	return f.entry(p, x)
+}
+
 func (f *fakeNAS) Changes(ctx context.Context, folder, cursor string, wait time.Duration) (engine.Changes, error) {
 	for {
 		f.mu.Lock()
@@ -84,7 +95,7 @@ func (f *fakeNAS) Changes(ctx context.Context, folder, cursor string, wait time.
 		if cursor == "" || from > f.seq {
 			c := engine.Changes{Cursor: fmt.Sprint(f.seq), Reset: true}
 			for p, x := range f.files {
-				c.Entries = append(c.Entries, f.entry(p, x))
+				c.Entries = append(c.Entries, f.feedEntry(p, x))
 			}
 			f.mu.Unlock()
 			return c, nil
@@ -98,7 +109,7 @@ func (f *fakeNAS) Changes(ctx context.Context, folder, cursor string, wait time.
 				}
 				seen[p] = true
 				if x := f.files[p]; x != nil {
-					c.Entries = append(c.Entries, f.entry(p, x))
+					c.Entries = append(c.Entries, f.feedEntry(p, x))
 				} else {
 					c.Deleted = append(c.Deleted, p)
 				}
@@ -543,5 +554,63 @@ func TestServiceReplaceDuringSend(t *testing.T) {
 		if strings.Contains(it.Name, "conflict") || strings.HasSuffix(it.Name, ".swp") {
 			t.Fatal("left on the NAS:", it.Name)
 		}
+	}
+}
+
+// The change feed may still describe a file as it was before this
+// computer's own save (the NAS notes the write a moment after answering
+// it). That late page must not take the file back: an editor's next save
+// through a temporary file was then sent against the replaced version and
+// kept as a conflict copy, the NAS file unchanged (the v0.25.0 tag run,
+// "editor's save through a temporary file").
+func TestServiceFeedLateAfterOwnSave(t *testing.T) {
+	nas := newNAS()
+	nas.put("a.txt", []byte("hello\n"))
+	s := newService(t, nas)
+	waitFor(t, "listing", s.Ready)
+	ctx := context.Background()
+	nas.mu.Lock()
+	nas.lag = map[string]engine.RemoteEntry{"a.txt": nas.entry("a.txt", nas.files["a.txt"])}
+	nas.mu.Unlock()
+	h, err := s.OpenFile(ctx, "Docs/a.txt", true, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.WriteAt([]byte("world\n"), 6)
+	h.Close()
+	waitFor(t, "sent", func() bool {
+		it, err := s.Stat("Docs/a.txt")
+		return string(nas.data("a.txt")) == "hello\nworld\n" && err == nil && it.Status != StDirty
+	})
+	// The late page: the feed gives a.txt as it was.
+	nas.mu.Lock()
+	nas.touch("a.txt")
+	seq := fmt.Sprint(nas.seq)
+	nas.mu.Unlock()
+	waitFor(t, "late page read", func() bool { return s.src("Docs").tree.Cursor() == seq })
+	hs, err := s.Create(ctx, "Docs/.a.txt.swp")
+	if err != nil {
+		t.Fatal(err)
+	}
+	hs.WriteAt([]byte("rewritten\n"), 0)
+	hs.Close()
+	if err := s.Replace(ctx, "Docs/.a.txt.swp", "Docs/a.txt"); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "rewritten on the NAS", func() bool { return string(nas.data("a.txt")) == "rewritten\n" })
+	l, _ := s.List("Docs")
+	for _, it := range l {
+		if strings.Contains(it.Name, "conflict") || strings.HasSuffix(it.Name, ".swp") {
+			t.Fatal("left on the NAS:", it.Name)
+		}
+	}
+	// The feed catches up: nothing goes back.
+	nas.mu.Lock()
+	nas.lag = nil
+	nas.touch("a.txt")
+	nas.mu.Unlock()
+	time.Sleep(300 * time.Millisecond)
+	if got := string(nas.data("a.txt")); got != "rewritten\n" {
+		t.Fatalf("NAS file after the feed caught up: %q", got)
 	}
 }
