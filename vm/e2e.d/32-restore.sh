@@ -24,7 +24,7 @@ done
 check "retention preview" "$(c GET /api/schedules/$SCH/snapshots | py 'print(" ".join(s["name"][-15:]+("+" if s["keep"] else "-") for s in d))')" "20260201-120000+ 20260102-120000+ 20260101-030000- 20260101-020000- 20260101-010000-"
 vm "sudo mkdir -p $FAST/rtest/sub && echo version-one | sudo tee $FAST/rtest/doc.txt >/dev/null && echo keep | sudo tee $FAST/rtest/sub/other.txt >/dev/null"
 check "snapshot task run" "$(job "$(c POST /api/schedules/$SCH/run)")" "success"
-check "pruned by calendar retention" "$(vm "sudo ls $FAST/.snapshots | grep 'root@auto-$SCH-' | sed 's/.*-\([0-9]*-[0-9]*\)$/\1/' | sort | tr '\n' ' '")" "20260102-120000 20260201-120000 2026"
+check "pruned by calendar retention" "$(vm "sudo ls $FAST/.snapshots | grep 'root@auto-$SCH-' | sed 's/.*-\([0-9]*-[0-9]*\)$/\1/' | sort | tr '\n' ' '")" "20260102-120000 20260201-120000 $(vm "date +%Y" | tr -d '\r')"
 check "three kept" "$(vm "sudo ls $FAST/.snapshots | grep -c 'root@auto-$SCH-'")" "3"
 NEWSNAP=$(vm "sudo ls $FAST/.snapshots | grep 'root@auto-$SCH-' | sort | tail -1" | tr -d '\r')
 
