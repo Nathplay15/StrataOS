@@ -547,6 +547,9 @@ func (s *Server) systemRoutes() {
 			return nil, badRequest("unknown component")
 		}
 		if name == "android" {
+			if err := s.needExperimental(); err != nil {
+				return nil, err
+			}
 			// The hardware first: installing cannot give it memory or binder.
 			if why := waydroid.Refusal(waydroid.Checks(waydroid.System())); why != "" {
 				return nil, &Error{Status: http.StatusConflict, Msg: why}

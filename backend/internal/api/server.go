@@ -174,6 +174,8 @@ func New(c Config) *Server {
 		fwKick()
 	}
 	network.Recover()
+	// 0.27: a NAS that already used an experimental feature keeps it.
+	s.migrateExperimental()
 	s.routes()
 	reportServer.Store(s)
 	go s.applyProfile()

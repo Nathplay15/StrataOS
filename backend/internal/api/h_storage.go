@@ -350,6 +350,12 @@ func (s *Server) storageRoutes() {
 		if err := storage.ValidateFilesystemRequest(req); err != nil {
 			return nil, badErr(err)
 		}
+		// Btrfs RAID 5/6 is experimental (h_experimental.go).
+		if req.FSType == "btrfs" && experimentalProfile(req.DataProfile) {
+			if err := s.needExperimental(); err != nil {
+				return nil, err
+			}
+		}
 		if err := storage.ValidateFreeDisks(req.Devices, false); err != nil {
 			return nil, badErr(err)
 		}
@@ -615,6 +621,11 @@ func (s *Server) storageRoutes() {
 				})
 			}), nil
 		case "balance":
+			if experimentalProfile(req.DataProfile) {
+				if err := s.needExperimental(); err != nil {
+					return nil, err
+				}
+			}
 			return s.jobs.Start("btrfs", "Balance "+v.Name, userOf(r), func(ctx context.Context, j *jobs.Job) error {
 				return storage.BtrfsBalance(ctx, v.MountPoint, req.DataProfile, req.MetaProfile, j.Logf)
 			}), nil

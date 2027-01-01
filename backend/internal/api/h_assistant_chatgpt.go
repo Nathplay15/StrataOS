@@ -610,6 +610,9 @@ func strClaim(claims map[string]any, name string) string {
 // account is for ("" or unknown: a new "ChatGPT" provider).
 func (s *Server) chatgptRoutes() {
 	s.admin("POST /api/assistant/chatgpt/start", func(r *http.Request) (any, error) {
+		if err := s.needExperimental(); err != nil {
+			return nil, err
+		}
 		var req struct {
 			Provider string `json:"provider"`
 		}
@@ -618,6 +621,9 @@ func (s *Server) chatgptRoutes() {
 	})
 
 	s.admin("POST /api/assistant/chatgpt/finish", func(r *http.Request) (any, error) {
+		if err := s.needExperimental(); err != nil {
+			return nil, err
+		}
 		var req struct {
 			URL string `json:"url"`
 		}

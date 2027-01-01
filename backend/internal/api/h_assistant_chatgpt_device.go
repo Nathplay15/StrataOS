@@ -190,6 +190,9 @@ func (s *Server) chatgptDeviceDrop(id string) {
 
 func (s *Server) chatgptDeviceRoutes() {
 	s.admin("POST /api/assistant/chatgpt/device/start", func(r *http.Request) (any, error) {
+		if err := s.needExperimental(); err != nil {
+			return nil, err
+		}
 		var req struct {
 			Provider string `json:"provider"`
 		}
@@ -210,6 +213,9 @@ func (s *Server) chatgptDeviceRoutes() {
 	})
 
 	s.admin("POST /api/assistant/chatgpt/device/poll", func(r *http.Request) (any, error) {
+		if err := s.needExperimental(); err != nil {
+			return nil, err
+		}
 		var req struct {
 			ID string `json:"id"`
 		}

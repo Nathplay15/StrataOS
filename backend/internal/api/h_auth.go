@@ -267,6 +267,8 @@ func (s *Server) authRoutes() {
 			st.UI.Level = store.UILevelSimple
 			// …with the getting-started list on the Overview (h_start.go).
 			st.UI.Start = "show"
+			// …and without the experimental features (h_experimental.go).
+			st.UI.ExperimentalChecked = true
 			st.SetupClaim = nil
 			newNASDefaults(st)
 			return nil

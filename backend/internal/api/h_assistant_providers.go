@@ -12,6 +12,7 @@ package api
 import (
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -230,6 +231,10 @@ func (s *Server) assistantProviderRoutes() {
 			if err := mergeAssistantProviders(&next, st.Settings); err != nil {
 				return err
 			}
+			// A new ChatGPT account is experimental (h_experimental.go).
+			if !st.UI.Experimental && newChatGPTProvider(next.AssistantProviders, st.Settings.AssistantProviders) {
+				return errExperimentalOff
+			}
 			st.Settings.AssistantProviders, st.Settings.AssistantDefault = next.AssistantProviders, next.AssistantDefault
 			saved = st.Settings
 			return nil
@@ -241,4 +246,18 @@ func (s *Server) assistantProviderRoutes() {
 		maskAssistantProviders(&saved)
 		return map[string]any{"providers": saved.AssistantProviders, "default": saved.AssistantDefault}, nil
 	})
+}
+
+// newChatGPTProvider: the list adds a ChatGPT account provider that was not
+// one before.
+func newChatGPTProvider(next, cur []store.AssistantProvider) bool {
+	for _, p := range next {
+		if p.Kind != "chatgpt" {
+			continue
+		}
+		if !slices.ContainsFunc(cur, func(q store.AssistantProvider) bool { return q.ID == p.ID && q.Kind == "chatgpt" }) {
+			return true
+		}
+	}
+	return false
 }

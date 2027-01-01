@@ -6573,4 +6573,11 @@ export const serverTexts: [string, string][] = [
   ["App {0} désinstallée (données gardées)", "App {0} uninstalled (data kept)"],
   ["App {0} désinstallée avec ses données", "App {0} uninstalled with its data"],
   ["Apps installées restaurées", "Installed apps restored"],
+  // Experimental features (0.27)
+  ["C'est une fonction expérimentale : un administrateur peut activer Paramètres → Fonctions expérimentales pour l'utiliser", "This is an experimental feature: an administrator can turn on Settings → Experimental features to use it"],
+  ["Les applications Android sont encore activées pour la TV : désactivez-les d'abord (TV et HDMI → Applications sur la TV)", "Android apps are still turned on for the TV: turn them off first (TV and HDMI → Apps on the TV)"],
+  ["Un compte ChatGPT est encore configuré pour l'assistant : supprimez-le d'abord (Réglages des applications → Assistant (IA))", "A ChatGPT account is still set up for the assistant: remove it first (App settings → Assistant (AI))"],
+  ["Fonctions expérimentales activées", "Experimental features turned on"],
+  ["Fonctions expérimentales désactivées", "Experimental features turned off"],
+  ["Fonctions expérimentales gardées actives : ce NAS les utilise déjà ({0})", "Experimental features kept on: this NAS already uses them ({0})"],
 ];

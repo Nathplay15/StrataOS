@@ -614,6 +614,11 @@ func (s *Server) hdmiAppsRoutes() {
 		if err := decode(r, &req); err != nil {
 			return nil, err
 		}
+		if req.Android != nil && *req.Android {
+			if err := s.needExperimental(); err != nil {
+				return nil, err
+			}
+		}
 		var row []store.HDMIApp
 		if req.Row != nil {
 			if len(*req.Row) > maxRow {
