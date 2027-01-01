@@ -156,7 +156,7 @@ The **[documentation](https://nathplay15.github.io/StrataOS/docs/)** (in English
 
 ## Updates
 
-StrataOS updates itself from its signed package repository, hosted on [GitHub Pages](https://nathplay15.github.io/StrataOS/). Go to **Updates → Update StrataOS** in the web interface. A restore point is taken before each update, so you can roll back with one restart if something goes wrong. Your settings and data are never touched by a rollback.
+StrataOS updates itself from its signed package repository, hosted on [GitHub Pages](https://nathplay15.github.io/StrataOS/). Go to **Updates → Update StrataOS** in the web interface. A restore point is taken before each update, so you can roll back with one restart if something goes wrong. Your settings and data are never touched by a rollback. [docs/UPGRADING.md](docs/UPGRADING.md) says which versions update directly, what is kept and how to go back.
 
 Updates can also install themselves: **Updates → Automatic updates** chooses, separately, what happens to StrataOS, to the Debian security updates and to the other system updates (nothing, a notification, or installation in a maintenance window), with a restore point before and an optional restart after. Tasks in progress (backups, scrubs…) postpone it.
 
