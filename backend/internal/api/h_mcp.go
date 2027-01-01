@@ -104,8 +104,9 @@ func (s *Server) mcpApprovalRoutes() {
 // mcpHandler builds the MCP server and its tools once.
 func (s *Server) mcpHandler() http.Handler {
 	s.mcpOnce.Do(func() {
-		srv := mcp.NewServer(&mcp.Implementation{Name: "strataos", Title: "StrataOS NAS", Version: s.version}, nil)
+		srv := mcp.NewServer(&mcp.Implementation{Name: "strataos", Title: "StrataOS NAS", Version: s.version}, &mcp.ServerOptions{Instructions: mcpInstructions})
 		s.mcpAddReadTools(srv)
+		s.mcpAddStateTools(srv)
 		s.mcpAddWriteTools(srv)
 		s.mcpHTTP = mcp.NewStreamableHTTPHandler(func(r *http.Request) *mcp.Server { return srv },
 			&mcp.StreamableHTTPOptions{SessionTimeout: mcpSessionTimeout})
@@ -148,6 +149,30 @@ func mcpCheckWrite(tool string, in mcpWriteIn) (mcpWriteIn, error) {
 			return in, fmt.Errorf("unknown action: use start, shutdown, reboot, destroy, suspend or resume")
 		}
 		in.Action = a
+	case "app_action":
+		if !mcpStackRe.MatchString(in.ID) {
+			return in, fmt.Errorf("invalid app: give the stack name listed by list_apps")
+		}
+		a, ok := mcpAppActions[in.Action]
+		if !ok {
+			return in, fmt.Errorf("unknown action: use start, stop or restart")
+		}
+		in.Action = a
+	case "run_backup":
+		if !mcpNameRe.MatchString(in.ID) {
+			return in, fmt.Errorf("invalid backup id: give the id listed by list_backups")
+		}
+	case "start_scrub":
+		switch in.TargetKind {
+		case "zfs", "raid", "btrfs":
+		default:
+			return in, fmt.Errorf("targetKind must be zfs (a pool), raid (an array, checked) or btrfs (a volume)")
+		}
+		if !mcpNameRe.MatchString(in.Target) {
+			return in, fmt.Errorf("invalid target name")
+		}
+	case "check_updates":
+		in = mcpWriteIn{}
 	case "create_zfs_snapshot":
 		if in.Dataset == "" || in.SnapshotName == "" {
 			return in, fmt.Errorf("a dataset and a snapshot name are required")
@@ -177,6 +202,13 @@ func mcpCheckWrite(tool string, in mcpWriteIn) (mcpWriteIn, error) {
 }
 
 var mcpNameRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$`)
+
+// mcpStackRe: an app's compose project name (docker.ValidStack).
+var mcpStackRe = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
+
+// mcpAppActions are the app actions an assistant may ask for: "start"
+// brings the app up (its containers are created again if needed).
+var mcpAppActions = map[string]string{"start": "up", "up": "up", "stop": "stop", "restart": "restart"}
 
 // apiCall runs one API request in-process as the caller's session: the same
 // mux, the same permissions, the same audit trail.
@@ -261,7 +293,12 @@ func (s *Server) mcpGet(r *http.Request, path string) (*mcp.CallToolResult, any,
 		return nil, nil, fmt.Errorf("internal error calling %s", path)
 	}
 	if status/100 != 2 {
-		return textErr(path, status, out)
+		return textErr(path, status, mcpRedact(out))
+	}
+	// The files a user reads are theirs, as they are; every other answer
+	// has its credentials masked, like the state tools.
+	if !strings.HasPrefix(path, "/api/files") {
+		out = mcpRedact(out)
 	}
 	return textResult(out)
 }
@@ -275,7 +312,7 @@ func (s *Server) mcpCall(r *http.Request, method, path string, body any) (*mcp.C
 	if status/100 != 2 {
 		return textErr(path, status, out)
 	}
-	return textResult(out)
+	return textResult(mcpRedact(out))
 }
 
 func (s *Server) mcpAddReadTools(srv *mcp.Server) {
@@ -444,6 +481,53 @@ func (s *Server) mcpAddWriteTools(srv *mcp.Server) {
 		func(in mcpWriteIn) string { return "Create the ZFS snapshot " + in.Dataset + "@" + in.SnapshotName },
 		func(r *http.Request, in mcpWriteIn) (*mcp.CallToolResult, any, error) {
 			return s.mcpCall(r, http.MethodPost, "/api/storage/zfs-snapshots", map[string]any{"dataset": in.Dataset, "name": in.SnapshotName})
+		})
+	gated("app_action", "Start, stop or restart an installed app (id: its stack name from list_apps or nas_overview, action: start, stop or restart).",
+		func(in mcpWriteIn) string {
+			verb := map[string]string{"up": "start", "stop": "stop", "restart": "restart"}[in.Action]
+			return "App " + in.ID + ": " + verb
+		},
+		func(r *http.Request, in mcpWriteIn) (*mcp.CallToolResult, any, error) {
+			return s.mcpCall(r, http.MethodPost, "/api/docker/stacks/"+url.PathEscape(in.ID)+"/"+url.PathEscape(in.Action), nil)
+		})
+	gated("run_backup", "Run a backup task now (id: the task id from list_backups or nas_overview). Returns the background task to follow with list_tasks.",
+		func(in mcpWriteIn) string {
+			name := in.ID
+			s.store.Read(func(st *store.State) {
+				if b := st.Backup(in.ID); b != nil {
+					name = "« " + b.Name + " » (" + in.ID + ")"
+				}
+			})
+			return "Run the backup " + name + " now"
+		},
+		func(r *http.Request, in mcpWriteIn) (*mcp.CallToolResult, any, error) {
+			return s.mcpCall(r, http.MethodPost, "/api/backups/"+url.PathEscape(in.ID)+"/run", nil)
+		})
+	gated("start_scrub", "Start a data integrity check now: targetKind zfs (target: pool name, a scrub), raid (target: array name such as md0, a RAID check) or btrfs (target: volume name, a scrub). The check runs in the background; follow it with storage_status.",
+		func(in mcpWriteIn) string {
+			return map[string]string{"zfs": "Scrub the ZFS pool ", "raid": "Check the RAID array ", "btrfs": "Scrub the Btrfs volume "}[in.TargetKind] + in.Target
+		},
+		func(r *http.Request, in mcpWriteIn) (*mcp.CallToolResult, any, error) {
+			switch in.TargetKind {
+			case "zfs":
+				return s.mcpCall(r, http.MethodPost, "/api/storage/zfs/"+url.PathEscape(in.Target)+"/scrub", nil)
+			case "raid":
+				return s.mcpCall(r, http.MethodPost, "/api/storage/raid/"+url.PathEscape(in.Target)+"/check", nil)
+			}
+			id := in.Target
+			s.store.Read(func(st *store.State) {
+				for _, v := range st.Volumes {
+					if v.Name == in.Target {
+						id = v.ID
+					}
+				}
+			})
+			return s.mcpCall(r, http.MethodPost, "/api/storage/volumes/"+url.PathEscape(id)+"/btrfs/scrub", nil)
+		})
+	gated("check_updates", "Look for StrataOS and system updates now (the list is then read with updates_status). Installs nothing.",
+		func(in mcpWriteIn) string { return "Check for updates" },
+		func(r *http.Request, in mcpWriteIn) (*mcp.CallToolResult, any, error) {
+			return s.mcpCall(r, http.MethodPost, "/api/system/updates/refresh", nil)
 		})
 	gated("memory_remember", "Save a note in the assistant memory of the token's account (note: one or two sentences).",
 		func(in mcpWriteIn) string { return "Remember: " + in.Note },
