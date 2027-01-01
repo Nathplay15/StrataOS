@@ -416,6 +416,11 @@ Not verified for 0.26.0:
 - [x] Search shortcuts "names from other NAS" can still list the page of an uninstalled app. *(Fixed in 0.26.1, also in Help's "Coming from…" table.)*
 - [x] Computer app with the updated D-Bus library (zbus 5.19.2) waits for the next desktop app release. *(Desktop app 0.18.1.)*
 
+Done in 0.26.2:
+
+- [x] Security: a reverse proxy on the NAS published in plain HTTP no longer lets visitors sign in over plain HTTP when plain HTTP access is set to "Local network only" or "HTTPS only".
+- [x] Dependencies: web interface, computer app interface, Android build and workflows updated.
+
 ## Later
 
 - [x] **Ceph across sites.** Erasure coding and replication between buildings (0.21.0; not yet tried with several NAS, see 0.21).
