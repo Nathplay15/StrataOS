@@ -35,7 +35,7 @@ func mcpStateServer(t *testing.T) (s *Server, url, bobTok, adminTok, adminMCPOnl
 		)
 		st.Backups = append(st.Backups, &store.BackupTask{ID: "b1", Name: "Nightly offsite", Kind: "restic", DestType: "s3",
 			Password: "repo-pass-4242", SecretKey: "s3-secret-4242", Cron: "0 2 * * *", Enabled: true,
-			History: []store.ScheduleRun{{Status: "failed", Message: "repository unreachable"}}})
+			History: []store.ScheduleRun{{Status: "failed", Message: "repository unreachable"}, {Status: "success", Message: "older good run"}}})
 		return nil
 	})
 	adminTok = createToken(t, s, "root1", []string{"mcp", "admin"}, 0)
@@ -55,7 +55,7 @@ var mcpStubAnswers = map[string]string{
 	"/api/storage/raid":            `[{"name":"md0","device":"/dev/md0","label":"data","level":"raid5","size":3000000000000,"state":"clean, degraded, recovering","health":"rebuilding","raidDevices":4,"activeDevices":3,"failedDevices":0,"spareDevices":1,"syncAction":"recovery","syncProgress":42.5,"syncFinish":"37.2min","syncSpeed":"120000K/sec","members":[{"device":"/dev/sda1"}]}]`,
 	"/api/storage/zfs":             `{"available":true,"pools":[{"name":"tank","health":"ONLINE","size":2000000000000,"alloc":500000000000,"free":1500000000000,"fragmentation":"3%","status":"raw zpool status text","scan":{"kind":"scrub","progress":12.5}}]}`,
 	"/api/storage/disks":           `[{"name":"sda","path":"/dev/sda","model":"Red 4TB","serial":"S1","temperature":41,"healthy":true},{"name":"sdb","path":"/dev/sdb","model":"Old 2TB","serial":"S2","temperature":47,"healthy":false,"warnings":["12 reallocated sectors"]}]`,
-	"/api/storage/ssd-wear":        `[{"device":"/dev/nvme0n1","model":"Fast SSD","kind":"nvme","caches":[{"kind":"lvm","name":"data/vol","mode":"writethrough","hitRatio":0.82}],"advice":[]}]`,
+	"/api/storage/ssd-wear":        `[{"device":"/dev/nvme0n1","model":"Fast SSD","kind":"nvme","caches":[{"kind":"lvm","name":"data/vol","mode":"writethrough","hitRatio":82.04}],"advice":[]}]`,
 	"/api/storage/lvm":             `[]`,
 	"/api/tiering":                 `{"enabled":false}`,
 	"/api/apps":                    `{"apps":[{"id":"jellyfin","name":"Jellyfin media"}],"installed":{"jellyfin":"jellyfin"},"ports":{"jellyfin":"8096"},"urls":{},"exposure":{"jellyfin":{"mode":"local"}},"custom":[]}`,
@@ -72,7 +72,7 @@ var mcpStubAnswers = map[string]string{
 	"/api/lxc":                     `{"installed":false,"containers":[]}`,
 	"/api/s3":                      `{"enabled":true,"running":true,"buckets":[{"name":"b"}]}`,
 	"/api/iscsi":                   `{"enabled":false,"targets":[]}`,
-	"/api/schedules":               `[{"name":"Snapshots Finance","enabled":true,"history":[{"status":"failed","message":"dataset busy"}]}]`,
+	"/api/schedules":               `[{"name":"Snapshots Finance","enabled":true,"history":[{"status":"failed","message":"dataset busy"},{"status":"success","message":"run 2"},{"status":"success","message":"run 3"},{"status":"success","message":"run 4"},{"status":"success","message":"run 5"},{"status":"success","message":"oldest run"}]}]`,
 	"/api/hardware":                `{"fanProfile":"bios","sensors":[]}`,
 	"/api/energy":                  `{"watts":31}`,
 	"/api/mediaservers":            `[]`,
@@ -143,7 +143,7 @@ func TestMCPOverviewAdmin(t *testing.T) {
 	}
 	for _, want := range []string{`"Finance"`, `"Public"`, `"Bobs"`, `"Time Machine"`, `"NFS"`, "Nightly offsite", "repository unreachable", `"hostname"`, `"fileServices"`,
 		// RAID rebuild, pool scrub, SSD cache, disks needing attention.
-		`"action": "recovery"`, `"progressPercent": 42.5`, `"timeLeft": "37.2min"`, `"3 of 4 active"`, `"kind": "scrub"`, `"mode": "writethrough"`, "sdb (Old 2TB): SMART test failed; 12 reallocated sectors", "sdb 47 °C",
+		`"action": "recovery"`, `"progressPercent": 42.5`, `"timeLeft": "37.2min"`, `"3 of 4 active"`, `"kind": "scrub"`, `"mode": "writethrough"`, `"hitRatioPercent": 82`, "sdb (Old 2TB): SMART test failed; 12 reallocated sectors", "sdb 47 °C",
 		// Apps, updates, security, UPS, VMs, schedules.
 		`"app": "Jellyfin media"`, `"containers": "1 of 1 running"`, `"updateAvailable": true`, "tools (compose project)", `"photos"`, `"music"`, `"channel": "stable"`,
 		"high: SSH accepts passwords", `"blockedAddresses": 1`, `"mode": "usb"`, "win (running)", "Snapshots Finance: dataset busy"} {
@@ -184,6 +184,10 @@ func TestMCPDomainToolsRedact(t *testing.T) {
 		if strings.Contains(txt, "-4242") {
 			t.Errorf("%s leaks a secret:\n%s", tool, txt)
 		}
+	}
+	// Histories are newest first: the latest runs are the ones kept.
+	if txt, _ := callText(t, admin, "data_protection", nil); !strings.Contains(txt, "dataset busy") || strings.Contains(txt, "oldest run") {
+		t.Errorf("data_protection must keep the latest runs:\n%s", txt)
 	}
 	// Filters.
 	txt, _ := callText(t, admin, "storage_status", map[string]any{"name": "tank"})

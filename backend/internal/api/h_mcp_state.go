@@ -562,7 +562,7 @@ func (s *Server) mcpOverview(r *http.Request) map[string]any {
 				cm := jm(c)
 				e := map[string]any{"ssd": m["device"], "kind": cm["kind"], "for": cm["name"], "mode": cm["mode"]}
 				if hr := jf(cm["hitRatio"]); hr >= 0 && cm["hitRatio"] != nil {
-					e["hitRatio"] = hr
+					e["hitRatioPercent"] = math.Round(hr*10) / 10
 				}
 				caches = append(caches, e)
 			}
@@ -770,8 +770,8 @@ func (s *Server) mcpOverview(r *http.Request) map[string]any {
 			if jb(m["enabled"]) {
 				n++
 			}
-			if h := ja(m["history"]); len(h) > 0 && js(jm(h[len(h)-1])["status"]) == "failed" {
-				failing = append(failing, js(m["name"])+": "+mcpClip(js(jm(h[len(h)-1])["message"]), 160))
+			if h := ja(m["history"]); len(h) > 0 && js(jm(h[0])["status"]) == "failed" { // newest first
+				failing = append(failing, js(m["name"])+": "+mcpClip(js(jm(h[0])["message"]), 160))
 			}
 		}
 		sc := map[string]any{"enabled": n}
@@ -914,7 +914,7 @@ func mcpBackupLine(m map[string]any) map[string]any {
 		e["nextRun"] = n
 	}
 	if h := ja(m["history"]); len(h) > 0 {
-		last := jm(h[len(h)-1])
+		last := jm(h[0]) // newest first
 		e["lastRun"] = map[string]any{"started": last["started"], "status": last["status"], "message": mcpClip(js(last["message"]), 200)}
 	} else {
 		e["lastRun"] = "never"
@@ -1023,6 +1023,7 @@ type mcpSection struct {
 	// context: readable by any user, added to the administrator sections
 	// (not enough on its own for the tool to answer).
 	context bool
+	maxList int // items kept per list (0: the default of mcpTrim)
 }
 
 // mcpStateIn gathers the optional arguments of the state tools (each tool
@@ -1074,7 +1075,7 @@ func (s *Server) mcpDomain(r *http.Request, in mcpStateIn, sections []mcpSection
 		if sc.shape != nil {
 			v = sc.shape(v, in)
 		}
-		out[sc.key] = mcpTrim(v, mcpTrimOpts{drop: mcpDrop(sc.drop...)})
+		out[sc.key] = mcpTrim(v, mcpTrimOpts{drop: mcpDrop(sc.drop...), maxList: sc.maxList})
 	}
 	if answered == 0 && forbidden > 0 {
 		return &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{
@@ -1254,7 +1255,7 @@ func (s *Server) mcpAddStateTools(srv *mcp.Server) {
 			for _, x := range l {
 				if m := jm(x); m != nil {
 					if h := ja(m["history"]); len(h) > 5 {
-						m["history"] = h[len(h)-5:]
+						m["history"] = h[:5] // newest first
 					}
 				}
 			}
@@ -1313,7 +1314,7 @@ func (s *Server) mcpAddStateTools(srv *mcp.Server) {
 			return l
 		}},
 	)
-	add("read_system_logs", "Read the system journal of the NAS (newest last). Optional unit (e.g. smbd.service), priority (0-7, default 6 info), lines (default 100, max 300) and grep. Administrator only.",
+	add("read_system_logs", "Read the system journal of the NAS (newest first). Optional unit (e.g. smbd.service), priority (0-7, default 6 info), lines (default 100, max 300) and grep. Administrator only.",
 		func(r *http.Request, in mcpStateIn) (*mcp.CallToolResult, any, error) {
 			q := url.Values{}
 			if in.Unit != "" {
@@ -1334,7 +1335,7 @@ func (s *Server) mcpAddStateTools(srv *mcp.Server) {
 			}
 			// The lines go through the redaction too (a private key or an
 			// API token printed by a program is masked).
-			return s.mcpDomain(r, mcpStateIn{}, []mcpSection{{key: "logs", path: "/api/system/logs?" + q.Encode()}})
+			return s.mcpDomain(r, mcpStateIn{}, []mcpSection{{key: "logs", path: "/api/system/logs?" + q.Encode(), maxList: 300}})
 		})
 	domain("get_settings", "The general settings of the NAS (name, language, time zone, notifications, thresholds, assistant, sign-in page…). Credentials are never returned. Optional name: only the settings whose name contains it. Administrator only.",
 		mcpSection{key: "settings", path: "/api/settings", shape: func(v any, in mcpStateIn) any {
