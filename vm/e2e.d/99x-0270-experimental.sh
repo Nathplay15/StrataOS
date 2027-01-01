@@ -29,7 +29,7 @@ check "Android apps can be turned on" "$(c PUT /api/system/hdmi/apps -d '{"andro
 check "not turned off while Android apps run" "$(c PUT /api/ui/experimental -d '{"enabled":false}' -w ' %{http_code}' | tr -d '\n')" "turn them off first (TV and HDMI → Apps on the TV)\"} 409"
 c PUT /api/system/hdmi/apps -d '{"android":false}' >/dev/null
 check "turned off again" "$(c PUT /api/ui/experimental -d '{"enabled":false}' | py 'print(d["experimental"])') $(code GET /api/vms/macos)" "False 409"
-check "both changes in the history" "$(c GET '/api/system/events?limit=50' | py 'print(sum(1 for e in d if "Experimental features turned" in e["message"]))')" "2"
+check "both changes in the history" "$(c GET '/api/system/events?limit=50' | py 'print([e["message"] for e in d if "Experimental features turned" in e["message"]][:2])')" "['Experimental features turned off', 'Experimental features turned on']"
 
 # ---- In a browser ----
 PW_IMAGE=mcr.microsoft.com/playwright:v1.65.1-noble
