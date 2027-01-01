@@ -444,6 +444,13 @@ func (s *Server) public(pattern string, h handler) {
 	s.record(pattern, "public")
 	s.mux.Handle(pattern, s.wrap(h))
 }
+
+// publicForm is public for a form of the web interface (no session yet):
+// requests another site makes a browser send are refused (sameOriginOnly).
+func (s *Server) publicForm(pattern string, h handler) {
+	s.record(pattern, "public")
+	s.mux.Handle(pattern, sameOriginOnly(s.wrap(h).ServeHTTP))
+}
 func (s *Server) user(pattern string, h handler) {
 	s.record(pattern, "user")
 	s.mux.Handle(pattern, s.authenticate(s.wrap(h), false))

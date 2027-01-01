@@ -318,7 +318,7 @@ func (s *Server) secondFactorRoutes() {
 		return map[string]any{"pending": true, "methods": s.methodsOf(r, u), "via": pl.via}, nil
 	}))
 
-	s.mux.Handle("POST /api/login/2fa", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	s.mux.Handle("POST /api/login/2fa", sameOriginOnly(func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, maxAuthBody)
 		ip := clientIP(r)
 		var req struct {

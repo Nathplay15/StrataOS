@@ -25,14 +25,14 @@ RA=rescueadm RA_OLD=Rescue-Old-1 RA_NEW=Rescue-New-2
 check "test administrator" "$(c POST /api/users -d "{\"username\":\"$RA\",\"password\":\"$RA_OLD\",\"role\":\"admin\"}")" '"ok":true'
 RC=$(sock POST /recovery | py 'print(d["code"])')
 check "code generated on the console" "$RC" "-"
-check "wrong code refused" "$(curl -s -X POST -H 'Content-Type: application/json' $B/api/login/recovery/check -d '{"code":"AAAA-AAAA-AAAA"}')" "invalid or expired recovery code"
-check "code lists the administrators" "$(curl -s -X POST -H 'Content-Type: application/json' $B/api/login/recovery/check -d "{\"code\":\"$RC\"}" | py 'print(sorted(a["username"] for a in d["admins"]), d["canCreate"])')" "['$ADMIN_USER', '$RA'] False"
-check "weak password refused" "$(curl -s -X POST -H 'Content-Type: application/json' $B/api/login/recovery/reset -d "{\"code\":\"$RC\",\"username\":\"$RA\",\"password\":\"x\"}")" "error"
-check "non-administrator refused" "$(curl -s -X POST -H 'Content-Type: application/json' $B/api/login/recovery/reset -d "{\"code\":\"$RC\",\"username\":\"$USER_NAME\",\"password\":\"$RA_NEW\"}")" "not an administrator"
-check "password reset with the code" "$(curl -s -X POST -H 'Content-Type: application/json' $B/api/login/recovery/reset -d "{\"code\":\"$(echo "$RC" | tr 'A-Z-' 'a-z ')\",\"username\":\"$RA\",\"password\":\"$RA_NEW\"}")" '"ok":true'
-check "code used once" "$(curl -s -X POST -H 'Content-Type: application/json' $B/api/login/recovery/reset -d "{\"code\":\"$RC\",\"username\":\"$RA\",\"password\":\"$RA_OLD\"}")" "invalid or expired recovery code"
-check "old password refused" "$(curl -s -X POST -H 'Content-Type: application/json' $B/api/login -d "{\"username\":\"$RA\",\"password\":\"$RA_OLD\"}")" "invalid username or password"
-check "new password signs in" "$(curl -s -X POST -H 'Content-Type: application/json' $B/api/login -d "{\"username\":\"$RA\",\"password\":\"$RA_NEW\"}")" '"role":"admin"'
+check "wrong code refused" "$(curl -s -X POST -H 'X-Strata: 1' -H 'Content-Type: application/json' $B/api/login/recovery/check -d '{"code":"AAAA-AAAA-AAAA"}')" "invalid or expired recovery code"
+check "code lists the administrators" "$(curl -s -X POST -H 'X-Strata: 1' -H 'Content-Type: application/json' $B/api/login/recovery/check -d "{\"code\":\"$RC\"}" | py 'print(sorted(a["username"] for a in d["admins"]), d["canCreate"])')" "['$ADMIN_USER', '$RA'] False"
+check "weak password refused" "$(curl -s -X POST -H 'X-Strata: 1' -H 'Content-Type: application/json' $B/api/login/recovery/reset -d "{\"code\":\"$RC\",\"username\":\"$RA\",\"password\":\"x\"}")" "error"
+check "non-administrator refused" "$(curl -s -X POST -H 'X-Strata: 1' -H 'Content-Type: application/json' $B/api/login/recovery/reset -d "{\"code\":\"$RC\",\"username\":\"$USER_NAME\",\"password\":\"$RA_NEW\"}")" "not an administrator"
+check "password reset with the code" "$(curl -s -X POST -H 'X-Strata: 1' -H 'Content-Type: application/json' $B/api/login/recovery/reset -d "{\"code\":\"$(echo "$RC" | tr 'A-Z-' 'a-z ')\",\"username\":\"$RA\",\"password\":\"$RA_NEW\"}")" '"ok":true'
+check "code used once" "$(curl -s -X POST -H 'X-Strata: 1' -H 'Content-Type: application/json' $B/api/login/recovery/reset -d "{\"code\":\"$RC\",\"username\":\"$RA\",\"password\":\"$RA_OLD\"}")" "invalid or expired recovery code"
+check "old password refused" "$(curl -s -X POST -H 'X-Strata: 1' -H 'Content-Type: application/json' $B/api/login -d "{\"username\":\"$RA\",\"password\":\"$RA_OLD\"}")" "invalid username or password"
+check "new password signs in" "$(curl -s -X POST -H 'X-Strata: 1' -H 'Content-Type: application/json' $B/api/login -d "{\"username\":\"$RA\",\"password\":\"$RA_NEW\"}")" '"role":"admin"'
 check "Samba password changed too" "$(vm "smbclient -g -L localhost -U '$RA%$RA_NEW' 2>&1")" "Disk|Photos"
 check "audited" "$(c GET /api/system/events | py 'm=[e["message"] for e in d[:30]]; print(any("recovery code generated on the NAS console" in x for x in m), any(x.startswith("Password of administrator '"$RA"' reset with a recovery code") for x in m))')" "True True"
 check "codes can be forbidden" "$(c PUT /api/system/console -d '{"enabled":true,"recovery":false}'; sock POST /recovery)" "disabled in Settings"

@@ -168,7 +168,7 @@ func (s *Server) authRoutes() {
 	// loser gets 409 here and changes nothing. A pre-existing Linux account
 	// of the same name is refused (no adoption, no password reset), and any
 	// failure after the reservation rolls the account back completely.
-	s.mux.Handle("POST /api/setup", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	s.mux.Handle("POST /api/setup", sameOriginOnly(func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, maxAuthBody)
 		ip := clientIP(r)
 		if !s.limiter.attempt(limitKey("setup", ip, "")) {
@@ -365,7 +365,7 @@ func (s *Server) authRoutes() {
 		return out, nil
 	})
 
-	s.mux.Handle("POST /api/login", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	s.mux.Handle("POST /api/login", sameOriginOnly(func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, maxAuthBody)
 		ip := clientIP(r)
 		var req struct {

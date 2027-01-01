@@ -74,7 +74,9 @@ func TestAuthBodiesAreBounded(t *testing.T) {
 	big := `{"username":"` + strings.Repeat("a", 1<<20) + `","password":"x"}`
 	for _, p := range []string{"/api/login", "/api/setup"} {
 		rec := httptest.NewRecorder()
-		s.mux.ServeHTTP(rec, httptest.NewRequest("POST", p, strings.NewReader(big)))
+		req := httptest.NewRequest("POST", p, strings.NewReader(big))
+		req.Header.Set("X-Strata", "1")
+		s.mux.ServeHTTP(rec, req)
 		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "too large") {
 			t.Errorf("%s: got %d %s, want 400 body too large", p, rec.Code, rec.Body.String())
 		}
