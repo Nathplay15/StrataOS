@@ -806,7 +806,7 @@ func (s *Server) serveTarget(w http.ResponseWriter, r *http.Request, t target, a
 		if err != nil {
 			return err
 		}
-		src, err := rfs.Open(p)
+		src, err := openListed(rfs, p, info)
 		if err != nil {
 			return nil
 		}
@@ -814,6 +814,21 @@ func (s *Server) serveTarget(w http.ResponseWriter, r *http.Request, t target, a
 		src.Close()
 		return err
 	})
+}
+
+// openListed opens p, listed by a walk as info, refusing anything else
+// found there now: an entry or a folder on its way swapped for a symlink
+// between the listing and the open would otherwise be followed.
+func openListed(rfs fs.FS, p string, info fs.FileInfo) (fs.File, error) {
+	f, err := rfs.Open(p)
+	if err != nil {
+		return nil, err
+	}
+	if st, err := f.Stat(); err != nil || !os.SameFile(st, info) {
+		f.Close()
+		return nil, fs.ErrNotExist
+	}
+	return f, nil
 }
 
 func firstErr(errs ...error) error {
