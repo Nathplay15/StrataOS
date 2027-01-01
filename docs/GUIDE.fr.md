@@ -122,7 +122,7 @@ Le stockage s'organise en couches : **disques → grappe RAID ou pool → volume
    - grappe **RAID mdadm** (RAID 1 avec 2 disques, RAID 5 avec 3 ou plus, RAID 6 avec 4 ou plus), puis un volume ext4 ou XFS dessus ;
    - ou un volume **Btrfs** sur plusieurs disques (profil RAID 1 ou 10) ;
    - ou un **pool ZFS** (Stockage → ZFS, installation en un clic), miroir ou RAIDZ.
-3. **Volume** : il est monté dans `/srv/strata/<nom>`. Un volume sur un seul périphérique peut recevoir un **cache SSD** dès sa création.
+3. **Volume** : il est monté dans `/srv/strata/<nom>`. Un volume sur un seul périphérique peut recevoir un **cache SSD** dès sa création. Par la suite, **…** → **Cache SSD** sur le volume dit quand un cache vaut la peine et en ajoute un en trois étapes (est-ce utile, quel SSD, sécurité et résumé) pendant que le volume reste utilisable, ou montre l'efficacité de celui qu'il a et le retire ; pour un volume créé sans la couche dont un cache a besoin (LVM), il explique comment en avoir un.
 
 Le RAID ne remplace pas une sauvegarde : il protège d'une panne de disque, pas d'une suppression, d'un rançongiciel ou d'un incendie.
 

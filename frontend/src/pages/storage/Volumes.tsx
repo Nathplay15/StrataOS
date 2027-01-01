@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, BellRing, Camera, Database, FolderPlus, Gauge, HardDrive, Import, ListX, PieChart, Plus, Plug, RefreshCw, Replace, ShieldCheck, ShieldOff, Trash2, Lock, Wrench } from "lucide-react";
+import { AlertTriangle, BellRing, Camera, Database, FolderPlus, Gauge, HardDrive, Import, ListX, PieChart, Plus, Plug, RefreshCw, Replace, ShieldCheck, ShieldOff, Trash2, Lock, Wrench, Zap } from "lucide-react";
 import { useOpenPage } from "../../components/AppLink";
 import { api } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
@@ -13,6 +13,7 @@ import { Badge, Button, Card, Empty, ErrorBox, Field, Health, Input, Modal, Noti
 import { DiskPicker } from "../../components/DiskPicker";
 import { DangerDialog } from "../../components/DangerDialog";
 import { ItemMenu } from "./ItemMenu";
+import { CacheWizard } from "./CacheWizard";
 import { VolumeWarning } from "./VolumeWarning";
 import { fillTone } from "./status";
 import { tr } from "../../lib/i18n";
@@ -248,6 +249,7 @@ export default function Volumes() {
   const [imp, setImp] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const [warn, setWarn] = useState<Volume | null>(null);
+  const [cacheOf, setCacheOf] = useState<Volume | null>(null);
   const [erase, setErase] = useState<Volume | null>(null);
   const { data, isLoading, error } = useQuery({ queryKey: ["volumes"], queryFn: () => api.get<Volume[]>("/api/storage/volumes"), refetchInterval: 10000 });
   const raids = useQuery({ queryKey: ["raid"], queryFn: () => api.get<RaidArray[]>("/api/storage/raid") });
@@ -307,6 +309,7 @@ export default function Volumes() {
                     { label: open === v.id ? tr("Hide Btrfs tools") : tr("Btrfs tools"), icon: <Wrench size={15} />, onClick: () => setOpen(open === v.id ? null : v.id), hidden: !(v.fsType === "btrfs" && v.mounted) },
                     { label: tr("Space used"), icon: <PieChart size={15} />, onClick: () => nav("/storage/analyzer"), hidden: !v.mounted },
                     { label: tr("Enable quotas"), icon: <Gauge size={15} />, hidden: !(q?.supported && !q.enabled && v.mounted), onClick: async () => { if (await confirm({ title: tr("Enable quotas on {0}?", v.name), text: tr("The volume is unmounted for a few seconds: close open files and stop the applications using it. Shares resume automatically."), confirm: tr("Enable") })) enableQuota.mutate(v.id); } },
+                    { label: tr("SSD cache"), icon: <Zap size={15} />, onClick: () => setCacheOf(v), hidden: !v.mounted || !!v.usb },
                     { label: tr("Low-space warning"), icon: <BellRing size={15} />, onClick: () => setWarn(v) },
                     { label: tr("Remove from the list"), icon: <ListX size={15} />, onClick: () => remove(v) },
                     { label: tr("Erase and delete"), icon: <Trash2 size={15} />, danger: true, onClick: () => setErase(v) },
@@ -334,6 +337,7 @@ export default function Volumes() {
       )}
       {guided && <StorageAssistant onClose={() => setGuided(false)} onAdvanced={() => { setGuided(false); setCreate(true); }} />}
       {create && <CreateModal onClose={() => setCreate(false)} />}
+      {cacheOf && <CacheWizard v={cacheOf} onClose={() => setCacheOf(null)} />}
       {warn && <VolumeWarning v={warn} onClose={() => setWarn(null)} />}
       {imp && <ImportModal onClose={() => setImp(false)} />}
       <DangerDialog open={!!erase} onClose={() => setErase(null)}

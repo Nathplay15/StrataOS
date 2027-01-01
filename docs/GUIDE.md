@@ -122,7 +122,7 @@ Storage is built in layers: **disks → RAID array or pool → volume → shared
    - an **mdadm RAID array** (RAID 1 with 2 disks, RAID 5 with 3 or more, RAID 6 with 4 or more), with an ext4 or XFS volume on top;
    - or a **Btrfs** volume across several disks (RAID 1 or RAID 10 profile);
    - or a **ZFS pool** (Storage → ZFS, one-click install), as a mirror or RAIDZ.
-3. **Volume**: it is mounted at `/srv/strata/<name>`. A volume on a single device can get an **SSD cache** when you create it.
+3. **Volume**: it is mounted at `/srv/strata/<name>`. A volume on a single device can get an **SSD cache** when you create it. Afterwards, **…** → **SSD cache** on the volume says when a cache is worth it and adds one in three steps (is it useful, which SSD, safety and summary) while the volume stays in use, or shows how well the one it has works and removes it; for a volume created without the layer a cache needs (LVM), it explains how to get one.
 
 RAID is not a backup: it protects you from a disk failure, not from an accidental deletion, ransomware or a fire.
 
