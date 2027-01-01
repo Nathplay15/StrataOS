@@ -194,7 +194,10 @@ type Volume struct {
 	// USB: seen on a USB disk (a backup disk). Remembered, so that once the
 	// disk is unplugged its volume stays a backup disk that is away, not a
 	// data volume gone (api/usb_volumes.go).
-	USB       bool      `json:"usb,omitempty"`
+	USB bool `json:"usb,omitempty"`
+	// FullPct: the fill level above which this volume is alerted as full
+	// (50 to 99); 0 follows Settings.VolumeFullPct.
+	FullPct   int       `json:"fullPct,omitempty"`
 	CreatedAt time.Time `json:"createdAt"`
 }
 

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { Disk, RaidArray, Volume } from "../../lib/types";
 
 vi.mock("../../lib/i18n", () => ({ tr: (s: string, ...a: unknown[]) => s.replace(/\{(\d)\}/g, (_, i) => String(a[+i])) }));
-const { storageStatus, isExternal } = await import("./status");
+const { fillTone, storageStatus, isExternal } = await import("./status");
 
 const vol = (o: Partial<Volume> = {}): Volume => ({ id: "v1", name: "volume1", devices: ["/dev/sdb"], fsType: "btrfs", uuid: "u", mountPoint: "/srv/strata/volume1", createdAt: "", mounted: true, usage: { total: 100, used: 10, free: 90 }, shares: [], health: "healthy", ...o });
 const disk = (o: Partial<Disk> = {}): Disk => ({ name: "sdb", path: "/dev/sdb", type: "disk", size: 1, model: "WD Red", serial: "S1", vendor: "", rotational: true, transport: "sata", fsType: "", label: "", uuid: "", mountpoints: [], removable: false, temperature: 30, healthy: true, powerOnHours: 1, ...o });
@@ -64,5 +64,11 @@ describe("plain words", () => {
     expect(diskLevel(disk({ warnings: ["reallocated sectors"] }))).toBe("warning");
     expect(diskLevel(disk({ temperature: 58 }))).toBe("warning");
     expect(diskLevel(disk({ temperature: 58, standby: true }))).toBe("normal");
+  });
+
+  it("follows the low-space warning of the volume", () => {
+    const at = (used: number, fullPct?: number) => storageStatus([vol({ usage: { total: 100, used, free: 100 - used }, fullPct })], [], []).issues.length;
+    expect([at(91), at(89), at(91, 95), at(72, 70)]).toEqual([1, 0, 0, 1]);
+    expect([fillTone(79), fillTone(80), fillTone(90), fillTone(91, 95), fillTone(95, 95), fillTone(72, 70)]).toEqual([undefined, "warn", "danger", "warn", "danger", "danger"]);
   });
 });

@@ -6574,4 +6574,5 @@ export const serverTexts: [string, string][] = [
   ["App {0} désinstallée avec ses données", "App {0} uninstalled with its data"],
   ["Apps installées restaurées", "Installed apps restored"],
   ["type de notification inconnu {0}", "unknown notification kind {0}"],
+  ["Alerte d'espace faible du volume {0} modifiée", "Changed the low-space warning of volume {0}"],
 ];

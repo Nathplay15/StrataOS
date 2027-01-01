@@ -17,6 +17,14 @@ const rank: Record<StorageLevel, number> = { normal: 0, warning: 1, critical: 2,
 
 /** A volume is nearly full from this share of its space. */
 export const FULL_AT = 0.9;
+/** … or from its own low-space warning, when it has one. */
+export const fullAt = (v: Volume) => (v.fullPct ? v.fullPct / 100 : FULL_AT);
+
+/** The colour of a volume's space bar: red from its warning level, orange
+ *  from ten points below. */
+export function fillTone(usedPct: number, fullPct = FULL_AT * 100): "danger" | "warn" | undefined {
+  return usedPct >= fullPct ? "danger" : usedPct >= fullPct - 10 ? "warn" : undefined;
+}
 
 /** External disks (USB or removable, not the system's). */
 export const isExternal = (d: Disk) => !d.system && (d.transport === "usb" || d.removable);
@@ -34,7 +42,7 @@ export function storageStatus(volumes: Volume[], disks: Disk[], raids: RaidArray
     } else if (!v.mounted && !v.usb) {
       issues.push({ level: "warning", to: "/storage/volumes", text: tr("Volume {0} is not mounted", v.name) });
     }
-    if (v.mounted && v.usage.total > 0 && v.usage.used / v.usage.total >= FULL_AT) {
+    if (v.mounted && v.usage.total > 0 && v.usage.used / v.usage.total >= fullAt(v)) {
       issues.push({ level: "warning", to: "/storage/analyzer", text: tr("Volume {0} is almost full", v.name) });
     }
   }

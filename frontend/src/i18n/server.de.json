@@ -170,6 +170,7 @@
  "Ajoutez au moins un LUN": "Fügen Sie mindestens eine LUN hinzu",
  "Album introuvable": "Album nicht gefunden",
  "Alerte": "Warnung",
+ "Alerte d'espace faible du volume {0} modifiée": "Warnung bei wenig Speicherplatz des Volumes {0} geändert",
  "Allumage programmé": "Geplantes Einschalten",
  "Amazon S3 / compatible S3 (Wasabi, MinIO, Cloudflare R2, OVH…)": "Amazon S3 / S3-kompatibel (Wasabi, MinIO, Cloudflare R2, OVH …)",
  "Analyse de l'espace de {0}": "Speicherplatzanalyse von {0}",

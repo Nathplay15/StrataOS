@@ -41,3 +41,14 @@ vm "sudo dd if=/dev/zero of=/srv/strata/main/e2e0270.bin bs=1M count=200 oflag=d
 sleep 3
 check "writing shows in the history of the volume" "$(c GET '/api/system/stats/devices?volume=main' | py 'print(max([x["b"] for x in d["history"]] or [0]) > 1e6)')" "True"
 check "a plain user does not see it" "$(u GET /api/system/stats/devices -o /dev/null -w '%{http_code}')" "403"
+
+section "Low-space warning per volume"
+V270=$(c GET /api/storage/volumes | py 'print(next(v["id"] for v in d if v["name"]=="main"))')
+full270() { c GET /api/system/overview | py 'print(len([a for a in d["alerts"] if a["message"].startswith("Volume main is")]))'; }
+check "a volume follows the level of the NAS by default" "$(c GET /api/storage/volumes | py 'print(next(v.get("fullPct") for v in d if v["name"]=="main"))')" "None"
+check "49 % is refused" "$(c PUT "/api/storage/volumes/$V270/settings" -d '{"fullPct":49}' -o /dev/null -w '%{http_code}')" "400"
+check "its own level is saved" "$(c PUT "/api/storage/volumes/$V270/settings" -d '{"fullPct":50}' -o /dev/null -w '%{http_code}')" "20"
+used270=$(c GET /api/storage/volumes | py 'v=next(v for v in d if v["name"]=="main"); print(v["fullPct"], int(100*v["usage"]["used"]/v["usage"]["total"]>50))')
+check "and listed with the volume" "$used270" "50 "
+check "the alert follows it" "$(full270)" "${used270#50 }"
+check "back to the level of the NAS" "$(c PUT "/api/storage/volumes/$V270/settings" -d '{"fullPct":0}' -o /dev/null -w '%{http_code}')" "20"

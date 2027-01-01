@@ -225,6 +225,8 @@ export interface Volume {
   missing?: VolumeMissing;
   /** On a USB disk (a backup disk), apart from the data volumes. */
   usb?: boolean;
+  /** Its own low-space warning, in % (none: the one of the NAS). */
+  fullPct?: number;
 }
 
 export interface VolumeMissing {

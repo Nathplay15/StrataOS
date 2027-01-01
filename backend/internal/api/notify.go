@@ -67,6 +67,8 @@ type volumeSummary struct {
 	// USB: a USB disk mounted as a volume (kept for backups, not counted
 	// in the space of the NAS).
 	USB bool `json:"usb,omitempty"`
+	// FullPct: the volume's own low-space limit (0: the one of the NAS).
+	FullPct int `json:"fullPct,omitempty"`
 }
 
 // overview is the dashboard summary; admin adds what only administrators
@@ -120,7 +122,7 @@ func (s *Server) volumeSummaries(raids []storage.RaidArray, pools []storage.ZPoo
 	var seenUSB []string
 	defer func() { s.rememberUSB(seenUSB) }()
 	for _, v := range vols {
-		vs := volumeSummary{Name: v.Name, Kind: v.FSType, MountPoint: v.MountPoint, Health: "healthy", USB: usb.isUSB(v)}
+		vs := volumeSummary{Name: v.Name, Kind: v.FSType, MountPoint: v.MountPoint, Health: "healthy", USB: usb.isUSB(v), FullPct: v.FullPct}
 		if vs.USB && !v.USB {
 			seenUSB = append(seenUSB, v.ID)
 		}
@@ -293,7 +295,11 @@ func storageAlerts(raids []storage.RaidArray, pools []storage.ZPool, vols []volu
 		if v.Health == "unmounted" && !v.USB { // a backup disk unplugged: see backupItems
 			out = append(out, alert{Level: "warning", Message: fmt.Sprintf("Volume %s is not mounted", v.Name)})
 		}
-		if v.Total > 0 && float64(v.Used)/float64(v.Total)*100 > float64(fullPct) {
+		limit := fullPct
+		if v.FullPct > 0 {
+			limit = v.FullPct
+		}
+		if v.Total > 0 && float64(v.Used)/float64(v.Total)*100 > float64(limit) {
 			// Nearly no space left (98 %): an error, so the alert told
 			// once as a warning is told again (alert_memory.go).
 			level := "warning"

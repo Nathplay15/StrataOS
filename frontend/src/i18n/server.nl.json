@@ -170,6 +170,7 @@
  "Ajoutez au moins un LUN": "voeg minstens één LUN toe",
  "Album introuvable": "Album niet gevonden",
  "Alerte": "Waarschuwing",
+ "Alerte d'espace faible du volume {0} modifiée": "Waarschuwing bij weinig ruimte van volume {0} gewijzigd",
  "Allumage programmé": "Geplande inschakeling",
  "Amazon S3 / compatible S3 (Wasabi, MinIO, Cloudflare R2, OVH…)": "Amazon S3 / S3-compatibel (Wasabi, MinIO, Cloudflare R2, OVH…)",
  "Analyse de l'espace de {0}": "Ruimteanalyse van {0}",
