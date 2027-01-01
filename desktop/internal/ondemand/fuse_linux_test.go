@@ -56,8 +56,8 @@ func TestFUSE(t *testing.T) {
 	}
 	// Sizes without downloading; no space used.
 	st, err := os.Stat(filepath.Join(docs, "Videos/film.bin"))
-	if err != nil || st.Size() != int64(len(big)) || st.Sys().(*syscall.Stat_t).Blocks != 0 || nas.read != 0 {
-		t.Fatal("stat", err, nas.read)
+	if err != nil || st.Size() != int64(len(big)) || st.Sys().(*syscall.Stat_t).Blocks != 0 || nas.bytesRead() != 0 {
+		t.Fatal("stat", err, nas.bytesRead())
 	}
 	attr := func(p, name string) string {
 		b := make([]byte, 64)
@@ -80,8 +80,8 @@ func TestFUSE(t *testing.T) {
 		t.Fatal("read", err)
 	}
 	f.Close()
-	if nas.read >= int64(len(big)) {
-		t.Fatal("whole file downloaded for 16 bytes", nas.read)
+	if nas.bytesRead() >= int64(len(big)) {
+		t.Fatal("whole file downloaded for 16 bytes", nas.bytesRead())
 	}
 	if a := attr(filepath.Join(docs, "Videos/film.bin"), xattrStatus); a != "partial" {
 		t.Fatal(a)

@@ -44,6 +44,13 @@ type fakeFile struct {
 	e2e  bool
 }
 
+// bytesRead is how many bytes the NAS served.
+func (f *fakeNAS) bytesRead() int64 {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.read
+}
+
 func newNAS() *fakeNAS {
 	return &fakeNAS{files: map[string]*fakeFile{}, uploads: map[string]engine.UploadReq{}, upData: map[string][]byte{}, wake: make(chan struct{})}
 }
@@ -325,8 +332,8 @@ func TestServiceOnDemand(t *testing.T) {
 	if n, err := h.ReadAt(context.Background(), b, 1<<20); err != nil || n != 100 || !bytes.Equal(b, big[1<<20:1<<20+100]) {
 		t.Fatal("read", n, err)
 	}
-	if nas.read != fetchAlign {
-		t.Fatalf("downloaded %d bytes for a 100-byte read", nas.read)
+	if n := nas.bytesRead(); n != fetchAlign {
+		t.Fatalf("downloaded %d bytes for a 100-byte read", n)
 	}
 	if it, _ := s.Stat("Docs/film.bin"); it.Status != StPartial {
 		t.Fatal(it.Status)

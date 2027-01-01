@@ -175,7 +175,7 @@ func StartProvider(s *Service, o ProviderOptions) (Provider, error) {
 	p.ctxID = cbNext
 	cbProviders[p.ctxID] = p
 	cbMu.Unlock()
-	s.OnChange = p.onRemote
+	s.SetOnChange(p.onRemote)
 	go p.run()
 	return p, nil
 }
@@ -205,7 +205,7 @@ func (p *cfProvider) Registered() error {
 }
 
 func (p *cfProvider) Close() error {
-	p.s.OnChange = nil
+	p.s.SetOnChange(nil)
 	p.cancel()
 	<-p.done
 	cbMu.Lock()

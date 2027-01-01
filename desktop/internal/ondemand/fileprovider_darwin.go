@@ -147,7 +147,7 @@ func StartProvider(s *Service, o ProviderOptions) (Provider, error) {
 	}
 	p := &fpProvider{s: s, account: o.Account, root: root}
 	p.sig = &debouncer{delay: time.Second, f: p.signal}
-	s.OnChange = func([]Change) { p.sig.call() }
+	s.SetOnChange(func([]Change) { p.sig.call() })
 	setRoot(o.Account, root)
 	p.sig.call() // what changed while the agent was not running
 	return p, nil
@@ -179,6 +179,6 @@ func (p *fpProvider) Pin(string, bool) error { return ErrUnsupported }
 // Close stops following; the domain stays (Finder keeps showing it, and
 // its downloaded files) until RemoveDomain.
 func (p *fpProvider) Close() error {
-	p.s.OnChange = nil
+	p.s.SetOnChange(nil)
 	return nil
 }
