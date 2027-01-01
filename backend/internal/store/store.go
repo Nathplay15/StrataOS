@@ -1202,6 +1202,8 @@ type Store struct {
 	path  string
 	st    State
 	saved []byte // the state as last written (or read): restored when a write fails
+	// olderNote: set when a newer state was put aside (olderLayout).
+	olderNote string
 
 	chMu    sync.Mutex
 	changed chan struct{} // closed by the next saved Update
@@ -1228,8 +1230,83 @@ func (s *Store) signalChanged() {
 	s.chMu.Unlock()
 }
 
-// schema is the current layout version of the state file.
+// schema is the layout version of state.json that this version reads and
+// writes. Bump it, with one more step in migrations, whenever a change of
+// the state is not readable as it is by the code before it: a field
+// renamed, moved, split or given another meaning. A new field whose zero
+// value means "as before" needs no bump. See docs/UPGRADING.md.
 const schema = 1
+
+// migrations[n] turns a state of layout n into layout n+1. Open runs the
+// steps a state needs, in order, once: the state is then saved with the
+// current layout. Steps are never removed or reordered (a NAS may skip
+// many versions in one upgrade).
+var migrations = []func(st *State){
+	// 0 → 1 (0.5): notifications were in French by default before.
+	func(st *State) {
+		if st.Settings.NotifyLang == "" && len(st.Users) > 0 {
+			st.Settings.NotifyLang = "fr"
+		}
+	},
+}
+
+// migrateState brings st from layout from to the layout len(steps).
+func migrateState(st *State, from int, steps []func(*State)) {
+	for v := max(from, 0); v < len(steps); v++ {
+		steps[v](st)
+	}
+	st.Schema = len(steps)
+}
+
+// NewerStateError: state.json was written by a newer StrataOS, with a
+// layout this version does not know. It is left untouched (reading it and
+// saving it again would drop or misread what the newer version wrote).
+type NewerStateError struct {
+	Path           string
+	Found, Support int
+}
+
+func (e *NewerStateError) Error() string {
+	return fmt.Sprintf("%s was written by a newer version of StrataOS (settings format %d, this version reads up to %d). "+
+		"Nothing was changed: install that newer version (or a later one) again to start StrataOS with these settings", e.Path, e.Found, e.Support)
+}
+
+// stateSchema reads only the layout version of a state file.
+func stateSchema(data []byte) (int, error) {
+	var h struct {
+		Schema int `json:"schema"`
+	}
+	err := json.Unmarshal(data, &h)
+	return h.Schema, err
+}
+
+// layoutCopy is the copy of the state kept in layout n before it is
+// migrated further: an older version that finds a newer state (after going
+// back to it) starts from it instead of refusing to start.
+func (s *Store) layoutCopy(n int) string { return fmt.Sprintf("%s.schema%d", s.path, n) }
+
+// olderLayout handles a state written in a newer layout: back to the copy
+// of this layout kept before the upgrade (the newer state is kept aside, as
+// state.json.schema<N>), or a NewerStateError when there is none.
+func (s *Store) olderLayout(data []byte, found int) ([]byte, error) {
+	prev, err := os.ReadFile(s.layoutCopy(schema))
+	if err != nil {
+		return nil, &NewerStateError{Path: s.path, Found: found, Support: schema}
+	}
+	if v, err := stateSchema(prev); err != nil || v != schema {
+		return nil, &NewerStateError{Path: s.path, Found: found, Support: schema}
+	}
+	if err := sys.WriteFileAtomic(s.layoutCopy(found), data, 0o600); err != nil {
+		return nil, err
+	}
+	if err := sys.WriteFileAtomic(s.path, prev, 0o600); err != nil {
+		return nil, err
+	}
+	slog.Warn("state.json was written by a newer version: the settings as they were before that upgrade are used",
+		"newer", s.layoutCopy(found), "format", found)
+	s.olderNote = fmt.Sprintf("Settings written by a newer version of StrataOS (format %d) found: the settings as they were before that upgrade are used. Changes made since are kept aside in %s.", found, s.layoutCopy(found))
+	return prev, nil
+}
 
 func Open(dir string) (*Store, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -1245,6 +1322,12 @@ func Open(dir string) (*Store, error) {
 	defaults := s.st.Settings
 	data, err := os.ReadFile(s.path)
 	if err == nil {
+		// A state from a newer version is never read, let alone saved again.
+		if v, err := stateSchema(data); err == nil && v > schema {
+			if data, err = s.olderLayout(data, v); err != nil {
+				return nil, err
+			}
+		}
 		s.st.Schema = 0
 		if err := json.Unmarshal(data, &s.st); err != nil {
 			// Damaged: kept aside, and the copy of the last good start used.
@@ -1253,6 +1336,9 @@ func Open(dir string) (*Store, error) {
 			prev, perr := os.ReadFile(s.path + ".prev")
 			if perr != nil {
 				return nil, bad
+			}
+			if v, err := stateSchema(prev); err == nil && v > schema {
+				return nil, &NewerStateError{Path: s.path + ".prev", Found: v, Support: schema}
 			}
 			s.st = State{Settings: defaults}
 			if err := json.Unmarshal(prev, &s.st); err != nil {
@@ -1264,15 +1350,23 @@ func Open(dir string) (*Store, error) {
 		s.saved = data
 		// The copy of a good state, for a damaged state.json.
 		_ = sys.WriteFileAtomic(s.path+".prev", data, 0o600)
-		// Before 0.5, notifications were in French by default.
-		if s.st.Schema < 1 && s.st.Settings.NotifyLang == "" && len(s.st.Users) > 0 {
-			s.st.Settings.NotifyLang = "fr"
+		if from := s.st.Schema; from < schema {
+			// The state as it was, for going back to the version before.
+			if err := sys.WriteFileAtomic(s.layoutCopy(from), data, 0o600); err != nil {
+				return nil, fmt.Errorf("copy of the settings before their migration: %w", err)
+			}
+			migrateState(&s.st, from, migrations)
+			slog.Info("settings migrated", "from", from, "to", schema)
 		}
-		// 0.15.6: the single assistant setting becomes the first provider.
+		// 0.15.6: the single assistant setting becomes the first provider
+		// (every start: a downgrade writes the single setting again).
 		s.st.Settings.MigrateAssistant()
 		s.st.Schema = schema
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return nil, err
+	}
+	if s.olderNote != "" {
+		s.st.Events = append(s.st.Events, Event{Time: time.Now(), Level: "warning", Category: "system", Message: s.olderNote})
 	}
 	return s, nil
 }
