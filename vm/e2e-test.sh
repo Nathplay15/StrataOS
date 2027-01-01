@@ -67,6 +67,9 @@ section() { printf '\n\033[1;36m== %s\033[0m\n' "$1"; }
 . vm/e2e-contracts.sh
 # pull_image <image>… (images downloaded with retries before an install).
 . vm/e2e-images.sh
+# diag_begin/diag_end: the NAS's logs after a section with a failed check.
+. vm/e2e-diag.sh
+diag_begin setup
 
 section "Setup & auth"
 check "setup wizard" "$(c POST /api/setup -d "{\"username\":\"$ADMIN_USER\",\"password\":\"$ADMIN_PASS\",\"fullName\":\"Test\",\"hostname\":\"strata-vm\"}")" '"role":"admin"'
@@ -180,6 +183,7 @@ check "cross-origin websocket refused" "$(curl -s -o /dev/null -w '%{http_code}'
 
 
 printf '  (time) setup %s s\n' "$SECONDS"
+diag_end
 
 # The other sections, in their own files and in name order (vm/e2e.d/README.md):
 # 0NN- the main ones (Docker, ZFS pool tank and share Media first), then the
@@ -194,9 +198,11 @@ for f in vm/e2e.d/*.sh; do
     [ -n "$want" ] || continue
   fi
   E2E_NAME=$(basename "$f") E2E_T0=$SECONDS # a section may set f
+  diag_begin "$E2E_NAME"
   # shellcheck source=/dev/null
   . "$f"
   printf '  (time) %s %s s\n' "$E2E_NAME" $((SECONDS - E2E_T0))
+  diag_end
 done
 
 if [ -n "$SMOKE" ]; then
