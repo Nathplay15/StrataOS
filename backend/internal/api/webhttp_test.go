@@ -86,3 +86,41 @@ func TestPlainHTTPAllowed(t *testing.T) {
 		}
 	}
 }
+
+// A proxy on the NAS that says the hop before it was plain HTTP
+// (X-Forwarded-Proto: http) carried the visitor's request in cleartext: the
+// loopback peer is then judged by the forwarded client like any other, so a
+// visitor of a plain-HTTP proxy is refused as before 0.18.7, while a tunnel
+// (https, or no header) still passes.
+func TestPlainHTTPLoopbackProxyOverHTTP(t *testing.T) {
+	s := newTestServer(t)
+	cases := []struct {
+		mode, fwdFor, proto, method string
+		want                        bool
+	}{
+		{"local", "203.0.113.9", "http", "GET", false},
+		{"local", "203.0.113.9", "HTTP", "POST", false},
+		{"https", "203.0.113.9", "http", "GET", false},
+		{"local", "192.168.1.20", "http", "POST", false}, // a private forwarded address is not believed (clientIP)
+		{"https", "192.168.1.20", "http", "GET", false},
+		{"local", "203.0.113.9", "https", "POST", true}, // tunnel: TLS up to the edge
+		{"https", "203.0.113.9", "https", "GET", true},
+		{"local", "203.0.113.9", "", "POST", true}, // no claim about the hop
+		{"any", "203.0.113.9", "http", "POST", true},
+	}
+	for _, c := range cases {
+		if err := s.store.Update(func(st *store.State) error { st.Settings.WebHTTP = c.mode; return nil }); err != nil {
+			t.Fatal(err)
+		}
+		r := httptest.NewRequest(c.method, "http://nas.example:7070/api/settings", nil)
+		r.RemoteAddr = "127.0.0.1:41000"
+		r.Header.Set("X-Forwarded-For", c.fwdFor)
+		if c.proto != "" {
+			r.Header.Set("X-Forwarded-Proto", c.proto)
+		}
+		w := httptest.NewRecorder()
+		if got := s.plainHTTPAllowed(w, r); got != c.want {
+			t.Errorf("mode %q for %s proto %q %s: got %v, want %v", c.mode, c.fwdFor, c.proto, c.method, got, c.want)
+		}
+	}
+}
