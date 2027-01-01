@@ -30,6 +30,21 @@ func TestOpenRegularNoFollow(t *testing.T) {
 	if _, _, err := OpenRegularNoFollow(dir); err == nil {
 		t.Fatal("a folder was accepted")
 	}
+	// A folder on the way swapped for a link (after the file was indexed
+	// or authorized) is not followed either.
+	other := filepath.Join(dir, "other")
+	if err := os.MkdirAll(other, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(other, "real.jpg"), []byte("closed"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(other, filepath.Join(dir, "pics")); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := OpenRegularNoFollow(filepath.Join(dir, "pics", "real.jpg")); err == nil {
+		t.Fatal("a symbolic link on the way was followed")
+	}
 }
 
 func TestCopyToSandboxLimit(t *testing.T) {
