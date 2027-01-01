@@ -11,6 +11,8 @@ if [ "${E2E_MACOS:-}" != 1 ]; then
   section "macOS virtual machines (skipped: E2E_MACOS=1 downloads from Apple)"
 else
 section "macOS virtual machines: Apple recovery, OpenCore, shared cache, overlays"
+# An experimental feature (0.27): turned on here, off again at the end.
+c PUT /api/ui/experimental -d '{"enabled":true}' >/dev/null
 MV=${E2E_MACOS_VERSION:-tahoe}
 VMDIR=/srv/strata/main/Photos
 MCACHE=/srv/strata/main/.strata-cloud-images
@@ -106,4 +108,5 @@ check "its folder removed" "$(vm "sudo ls -d $VMDIR/e2e-mac2 2>&1")" "No such fi
 check "shared cache intact (same files, sizes, dates)" "$(vm "sudo stat -c '%n %s %Y' $MCACHE/$OC $MCACHE/BaseSystem-$MV.img")" "$SUM"
 vm "sudo rm -f $MCACHE/BaseSystem-$MV.img $MCACHE/$OC; sudo rmdir $MCACHE 2>/dev/null"
 check "all macOS test VMs removed" "$(c GET /api/vms | py 'print([v["name"] for v in d["vms"] if v["name"].startswith("e2e-mac")])')" "[]"
+c PUT /api/ui/experimental -d '{"enabled":false}' >/dev/null
 fi

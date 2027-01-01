@@ -6,6 +6,7 @@ import { api } from "../../lib/api";
 import { useAction } from "../../lib/hooks";
 import type { Me, NotifyChannel, NotifyChannelId, NotifyLevel, Settings, SystemInfo, User } from "../../lib/types";
 import { AdvancedFeaturesCard } from "../../components/AdvancedFeatures";
+import { ExperimentalBadge, ExperimentalFeaturesCard } from "../../components/Experimental";
 import { Badge, Button, Card, ErrorBox, Field, Input, Modal, Notice, PageHeader, Select, Spinner, Switch, Tabs, useUI } from "../../components/ui";
 import { tr, locale, languages } from "../../lib/i18n";
 import { ConfigBackupCard } from "./ConfigBackup";
@@ -23,7 +24,7 @@ import { recentReveal, revealElement } from "../../lib/intent";
 import { AppLink } from "../../components/AppLink";
 import { EmailCard } from "./EmailAlerts";
 import { SetupGuide } from "../../components/SetupGuide";
-import { useUILevel } from "../../lib/uilevel";
+import { experimentalOn, useUILevel } from "../../lib/uilevel";
 import { bytes } from "../../lib/format";
 import { normalizeWebHttp, recommendedHttpsUrl, type WebHttpMode } from "../../lib/webAccess";
 
@@ -172,7 +173,7 @@ export function MetricsCard({ enabled }: { enabled: boolean }) {
 }
 
 // Components whose key is not self-explanatory.
-const componentLabel: Record<string, string> = { lxc: tr("Containers (LXC)"), docpreview: tr("Document previews (≈ 400 MB)"), stt: tr("Speech to text"), photos: tr("Media tools (ffmpeg, libvips)"), detect: tr("Person and vehicle detection (local)"), faces: tr("Face recognition for the cameras (local)"), ocr: tr("Text recognition (OCR)"), tv: tr("TV remote and accessories (HDMI-CEC, Bluetooth)"), kiosk: tr("HDMI kiosk (browser and Xorg)"), wifiap: tr("WiFi access point (hostapd, dnsmasq)"), kodi: "Kodi", retroarch: tr("RetroArch (retro games)"), android: tr("Android apps (experimental)"), flatpak: tr("Apps from Flathub (Flatpak)") };
+const componentLabel: Record<string, string> = { android: tr("Android apps"), lxc: tr("Containers (LXC)"), docpreview: tr("Document previews (≈ 400 MB)"), stt: tr("Speech to text"), photos: tr("Media tools (ffmpeg, libvips)"), detect: tr("Person and vehicle detection (local)"), faces: tr("Face recognition for the cameras (local)"), ocr: tr("Text recognition (OCR)"), tv: tr("TV remote and accessories (HDMI-CEC, Bluetooth)"), kiosk: tr("HDMI kiosk (browser and Xorg)"), wifiap: tr("WiFi access point (hostapd, dnsmasq)"), kodi: "Kodi", retroarch: tr("RetroArch (retro games)"), flatpak: tr("Apps from Flathub (Flatpak)") };
 
 // Period of the health report; before 0.9.1 only the monthly switch existed.
 const reportPeriod = (s: Settings) => (s.report === "weekly" || s.report === "monthly" ? s.report : s.report === "off" ? "" : s.monthlyReport ? "monthly" : "");
@@ -326,7 +327,8 @@ export function SmbCard({ s, set }: FormProps) {
 export function AssistantSettingsCard({ s, set, me }: FormProps & { me?: Me }) {
   const users = useQuery({ queryKey: ["users"], queryFn: () => api.get<User[]>("/api/users"), enabled: me?.role === "admin" });
   // An assistant provider is ready (api/h_uilevel.go).
-  const assistantReady = useUILevel(me).assistant;
+  const ui = useUILevel(me);
+  const assistantReady = ui.assistant;
   // Account sign-in by OAuth device flow (Mistral): the NAS asks the
   // provider for a code, the admin approves it in a browser, the NAS polls.
   const qcSettings = useQueryClient();
@@ -340,7 +342,9 @@ export function AssistantSettingsCard({ s, set, me }: FormProps & { me?: Me }) {
         </div>
       )}
       <SetupGuide configured={assistantReady} benefit={tr("Answers questions about this NAS in plain words and helps with the settings.")} steps={[
-        tr("Choose where the answers come from: a local model (no account, slower on a small NAS), your ChatGPT account, or a service with an API key (Mistral, OpenAI…)."),
+        experimentalOn(ui)
+          ? tr("Choose where the answers come from: a local model (no account, slower on a small NAS), your ChatGPT account, or a service with an API key (Mistral, OpenAI…).")
+          : tr("Choose where the answers come from: a local model (no account, slower on a small NAS) or a service with an API key (Mistral, OpenAI…)."),
         tr("Click its name below and paste its API key: the address and the model are filled in for you."),
         tr("Save the providers, then open the Assistant."),
       ]}>
@@ -413,12 +417,14 @@ export function ComponentsCard() {
   const comps = useQuery({ queryKey: ["components"], queryFn: () => api.get<Record<string, boolean>>("/api/system/components") });
   const install = useAction((c: string) => api.post(`/api/system/components/${c}/install`));
   const [uninstall, setUninstall] = useState("");
+  // Android apps are experimental: listed once turned on, or installed.
+  const exp = experimentalOn(useUILevel());
   return (
     <Card id="settings-components" title={<span className="flex items-center gap-2"><Wrench size={16} /> {" "}{tr("Components")}</span>} className="@4xl:col-span-2">
       <div className="@container"><div className="grid gap-2 @xl:grid-cols-2 @3xl:grid-cols-5">
-        {Object.entries(comps.data ?? {}).map(([k, v]) => (
+        {Object.entries(comps.data ?? {}).filter(([k, v]) => k !== "android" || v || exp).map(([k, v]) => (
           <div key={k} className="flex items-center justify-between rounded-xl bg-panel-2 px-3 py-2.5">
-            <span className="font-medium capitalize">{componentLabel[k] ?? k}</span>
+            <span className="flex flex-wrap items-center gap-1.5 font-medium capitalize">{componentLabel[k] ?? k}{k === "android" && <ExperimentalBadge />}</span>
             {v ? <span className="flex items-center gap-1.5"><Badge tone="ok" dot>{tr("Installed")}</Badge>{uninstallable.includes(k) && <Button size="sm" variant="ghost" className="text-danger" onClick={() => setUninstall(k)}>{tr("Uninstall")}</Button>}</span> : (k === "zfs" || k === "docker" || k === "docpreview" || k === "photos" || k === "ocr" || k === "stt" || k === "tv" || k === "kiosk" || k === "wifiap" || k === "kodi" || k === "retroarch" || k === "flatpak") ? <Button size="sm" loading={install.isPending} onClick={() => install.mutate(k)}>{tr("Install")}</Button> : <Badge tone="warn">{tr("Absent")}</Badge>}
           </div>
         ))}
@@ -442,7 +448,7 @@ type SettingsTab = "general" | "notifications" | "security" | "advanced";
 
 /** The tab of each card (search results, links with #id). */
 const TAB_OF: Record<string, SettingsTab> = {
-  "settings-advanced-features": "general", "settings-login-page": "general", "settings-time": "general", "settings-console": "general", "settings-configbackup": "general", "settings-stt": "general",
+  "settings-advanced-features": "general", "settings-experimental": "general", "settings-login-page": "general", "settings-time": "general", "settings-console": "general", "settings-configbackup": "general", "settings-stt": "general",
   "settings-hdmi": "general", "settings-tv-cec": "general", "settings-tv-accessories": "general", "settings-tv-saver": "general", "settings-tv-apps": "general", "settings-tv-profiles": "general",
   "settings-email": "notifications", "settings-notifications": "notifications",
   "settings-security": "security", "settings-2fa": "security",
@@ -480,6 +486,7 @@ export default function SettingsPage({ me }: { me?: Me }) {
       <div className="@container"><div className="grid gap-5 @4xl:grid-cols-2">
         {tab === "general" && <>
           {me && <AdvancedFeaturesCard me={me} />}
+          {me && <ExperimentalFeaturesCard me={me} />}
           {me?.role === "admin" && <LoginBackgroundCard />}
           <TimeCard />
           <ApplianceConsoleCard />

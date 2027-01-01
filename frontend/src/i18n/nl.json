@@ -12020,5 +12020,21 @@
  "Whether everything is fine, in one sentence.": "Of alles in orde is, in één zin.",
  "Who is signed in, and from where.": "Wie is aangemeld, en vanaf waar.",
  "Widgets (editing)": "Widgets (bewerken)",
- "{0} unread": "{0} ongelezen"
+ "{0} unread": "{0} ongelezen",
+ "Adds features that are not finished yet, marked “Experimental”: Android apps on the TV, macOS virtual machines, sign-in with a ChatGPT account, Btrfs RAID 5 and 6. They may change or stop working. Applies to everyone on this NAS.": "Voegt functies toe die nog niet af zijn, gemarkeerd als „Experimenteel”: Android-apps op de tv, virtuele macOS-machines, aanmelden met een ChatGPT-account, Btrfs RAID 5 en 6. Ze kunnen veranderen of ophouden te werken. Geldt voor iedereen op deze NAS.",
+ "Android apps": "Android-apps",
+ "Android apps on the TV": "Android-apps op de tv",
+ "Btrfs RAID 5 and RAID 6 volumes": "Btrfs-volumes met RAID 5 en RAID 6",
+ "Choose where the answers come from: a local model (no account, slower on a small NAS) or a service with an API key (Mistral, OpenAI…).": "Kies waar de antwoorden vandaan komen: een lokaal model (geen account, trager op een kleine NAS) of een dienst met een API-sleutel (Mistral, OpenAI…).",
+ "Experimental": "Experimenteel",
+ "Experimental features": "Experimentele functies",
+ "Experimental features hidden": "Experimentele functies verborgen",
+ "Experimental features shown": "Experimentele functies getoond",
+ "In use on this NAS: {0}.": "In gebruik op deze NAS: {0}.",
+ "No AI provider yet: add one below (a local model on the NAS or an API key).": "Nog geen AI-aanbieder: voeg er hieronder een toe (een lokaal model op de NAS of een API-sleutel).",
+ "Not finished yet: it may change or stop working.": "Nog niet af: kan veranderen of ophouden te werken.",
+ "Show experimental features": "Experimentele functies tonen",
+ "Sign-in with a ChatGPT account for the assistant": "Aanmelden met een ChatGPT-account voor de assistent",
+ "experimental beta preview unfinished android waydroid macos chatgpt raid5 raid6": "experimenteel bèta voorbeeld onaf android waydroid macos chatgpt raid5 raid6",
+ "macOS virtual machines": "Virtuele macOS-machines"
 }

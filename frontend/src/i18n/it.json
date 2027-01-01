@@ -12020,5 +12020,21 @@
  "Whether everything is fine, in one sentence.": "Se tutto va bene, in una frase.",
  "Who is signed in, and from where.": "Chi ha effettuato l'accesso e da dove.",
  "Widgets (editing)": "Widget (modifica)",
- "{0} unread": "{0} da leggere"
+ "{0} unread": "{0} da leggere",
+ "Adds features that are not finished yet, marked “Experimental”: Android apps on the TV, macOS virtual machines, sign-in with a ChatGPT account, Btrfs RAID 5 and 6. They may change or stop working. Applies to everyone on this NAS.": "Aggiunge le funzioni non ancora finite, segnate «Sperimentale»: app Android sulla TV, macchine virtuali macOS, accesso con un account ChatGPT, Btrfs RAID 5 e 6. Possono cambiare o smettere di funzionare. Vale per tutti su questo NAS.",
+ "Android apps": "App Android",
+ "Android apps on the TV": "App Android sulla TV",
+ "Btrfs RAID 5 and RAID 6 volumes": "Volumi Btrfs in RAID 5 e RAID 6",
+ "Choose where the answers come from: a local model (no account, slower on a small NAS) or a service with an API key (Mistral, OpenAI…).": "Scegli da dove vengono le risposte: un modello locale (senza account, più lento su un piccolo NAS) o un servizio con una chiave API (Mistral, OpenAI…).",
+ "Experimental": "Sperimentale",
+ "Experimental features": "Funzioni sperimentali",
+ "Experimental features hidden": "Funzioni sperimentali nascoste",
+ "Experimental features shown": "Funzioni sperimentali mostrate",
+ "In use on this NAS: {0}.": "In uso su questo NAS: {0}.",
+ "No AI provider yet: add one below (a local model on the NAS or an API key).": "Nessun fornitore di IA per ora: aggiungine uno qui sotto (un modello locale sul NAS o una chiave API).",
+ "Not finished yet: it may change or stop working.": "Non ancora finito: può cambiare o smettere di funzionare.",
+ "Show experimental features": "Mostra le funzioni sperimentali",
+ "Sign-in with a ChatGPT account for the assistant": "Accesso con un account ChatGPT per l'assistente",
+ "experimental beta preview unfinished android waydroid macos chatgpt raid5 raid6": "sperimentale beta anteprima incompiuto android waydroid macos chatgpt raid5 raid6",
+ "macOS virtual machines": "Macchine virtuali macOS"
 }

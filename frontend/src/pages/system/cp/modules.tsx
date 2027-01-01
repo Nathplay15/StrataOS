@@ -7,6 +7,7 @@ import { tr } from "../../../lib/i18n";
 import { bytes, duration } from "../../../lib/format";
 import { Card, ErrorBox, Spinner } from "../../../components/ui";
 import { AdvancedFeaturesCard } from "../../../components/AdvancedFeatures";
+import { ExperimentalFeaturesCard } from "../../../components/Experimental";
 import { AdminTwoFactorPolicy } from "../../../components/AdminTwoFactorPolicy";
 import { AccountSecurityRows } from "../../../components/AccountSecurityRows";
 import { SignInProviders } from "../../../components/SignInProviders";
@@ -194,6 +195,7 @@ function AboutGeneral({ me }: { me: Me }) {
         )}
       </Card>
       <AdvancedFeaturesCard me={me} />
+      <ExperimentalFeaturesCard me={me} />
     </CardGrid>
   );
 }

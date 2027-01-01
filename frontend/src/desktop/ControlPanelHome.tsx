@@ -21,6 +21,7 @@ import { useWM } from "./wm";
 /** The Settings cards, findable by their title from the home's search. */
 const CARDS: [string, string][] = [
   ["settings-advanced-features", tr("Show advanced features")],
+  ["settings-experimental", tr("Experimental features")],
   ["settings-time", tr("Date and time")],
   ["settings-email", tr("Alerts by e-mail")],
   ["settings-notifications", tr("Other channels and delivery")],

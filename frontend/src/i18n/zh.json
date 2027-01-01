@@ -12020,5 +12020,21 @@
  "Whether everything is fine, in one sentence.": "一句话说明是否一切正常。",
  "Who is signed in, and from where.": "谁已登录，以及从哪里登录。",
  "Widgets (editing)": "小组件（编辑中）",
- "{0} unread": "{0} 条未读"
+ "{0} unread": "{0} 条未读",
+ "Adds features that are not finished yet, marked “Experimental”: Android apps on the TV, macOS virtual machines, sign-in with a ChatGPT account, Btrfs RAID 5 and 6. They may change or stop working. Applies to everyone on this NAS.": "加入尚未完成的功能，并标为“实验性”：电视上的 Android 应用、macOS 虚拟机、用 ChatGPT 账户登录、Btrfs RAID 5 和 6。它们可能会改变或停止工作。对此 NAS 上的所有人生效。",
+ "Android apps": "Android 应用",
+ "Android apps on the TV": "电视上的 Android 应用",
+ "Btrfs RAID 5 and RAID 6 volumes": "Btrfs RAID 5 和 RAID 6 卷",
+ "Choose where the answers come from: a local model (no account, slower on a small NAS) or a service with an API key (Mistral, OpenAI…).": "选择回答的来源：本地模型（无需账户，在小型 NAS 上较慢）或带 API 密钥的服务（Mistral、OpenAI…）。",
+ "Experimental": "实验性",
+ "Experimental features": "实验性功能",
+ "Experimental features hidden": "已隐藏实验性功能",
+ "Experimental features shown": "已显示实验性功能",
+ "In use on this NAS: {0}.": "此 NAS 上正在使用：{0}。",
+ "No AI provider yet: add one below (a local model on the NAS or an API key).": "还没有 AI 提供方：请在下方添加一个（NAS 上的本地模型或 API 密钥）。",
+ "Not finished yet: it may change or stop working.": "尚未完成：可能会改变或停止工作。",
+ "Show experimental features": "显示实验性功能",
+ "Sign-in with a ChatGPT account for the assistant": "用 ChatGPT 账户为助手登录",
+ "experimental beta preview unfinished android waydroid macos chatgpt raid5 raid6": "实验性 测试版 预览 未完成 android waydroid macos chatgpt raid5 raid6",
+ "macOS virtual machines": "macOS 虚拟机"
 }

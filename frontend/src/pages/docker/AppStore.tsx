@@ -16,6 +16,7 @@ import { shown, simpleMode, useUILevel } from "../../lib/uilevel";
 import { AppDetailsPage, ESSENTIALS, KindBadge, LicenseBadge, SHELVES, kindLabel, kindMatches, shelfOf, type KindFilter } from "./appKinds";
 import { CatalogMenu, RecommendedBanner, StateBadge, StrataActions, StrataStores, strataState, strataStats, useBuiltinStates, useStrataVersion } from "./storeParts";
 import { STRATA_APPS, type StrataApp } from "../../lib/strataApps";
+import { ExperimentalBadge } from "../../components/Experimental";
 import { AppUninstallModal } from "../../components/Uninstall";
 import { AppSSOButton } from "../../components/AppSSO";
 import { AppGPUButton } from "../system/GPU";
@@ -402,7 +403,7 @@ export default function AppStore() {
   const strataDetails = (a: StrataApp) => {
     const st = stateOf(a), b = builtin.map.get(a.id);
     return <AppDetailsPage onBack={() => setDetails(null)} title={a.name} icon={<StrataIcon app={a} size={64} />} description={a.description} kind={a.kind} license={a.license}
-      badges={<>{shelfLabel(a.category) && <Badge>{shelfLabel(a.category)}</Badge>}<StateBadge state={st} /></>}
+      badges={<>{a.experimental && <ExperimentalBadge />}{shelfLabel(a.category) && <Badge>{shelfLabel(a.category)}</Badge>}<StateBadge state={st} /></>}
       actions={<StrataActions app={a} state={st} builtin={b} />}
       stats={strataStats(a, st, b, version)} stores={<StrataStores app={a} builtin={b} />}
       latest={a.kind === "builtin" && version ? tr("Version {0}: updated with StrataOS, its changes are in the release notes of the NAS.", version) : tr("Updated with the system updates of the NAS.")} />;
@@ -476,7 +477,7 @@ export default function AppStore() {
                         const st = stateOf(a);
                         return (
                           <AppCard key={a.id} data-strata-app={a.id} data-store-item={st} icon={<StrataIcon app={a} />} name={a.name} summary={a.description} onDetails={() => setDetails({ strata: a })}
-                            badges={<>{shelfLabel(a.category) && <Badge>{shelfLabel(a.category)}</Badge>}<KindBadge kind={a.kind} /><LicenseBadge license={a.license} /></>}
+                            badges={<>{a.experimental && <ExperimentalBadge />}{shelfLabel(a.category) && <Badge>{shelfLabel(a.category)}</Badge>}<KindBadge kind={a.kind} /><LicenseBadge license={a.license} /></>}
                             footer={<StrataActions app={a} state={st} builtin={builtin.map.get(a.id)} />} />
                         );
                       })}</div>
