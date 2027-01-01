@@ -239,6 +239,10 @@ Control Panel → Power → **Energy report** shows the energy used each month a
 
 Apps and containers are updated separately from StrataOS. Every 12 hours StrataOS checks whether a newer image exists; the app or container then shows **Update available**, and **Update** (or **Update all**) recreates it with the same settings, putting the previous version back if the new one doesn't start. Updates can also run on a schedule (Scheduled tasks).
 
+### Where are the Android apps, macOS virtual machines and ChatGPT sign-in?
+
+They are **experimental features**: not finished yet, so hidden by default. An administrator turns them on in Settings → **Experimental features** (the search finds it); they then show an *Experimental* badge, with Btrfs RAID 5/6 too. They may change or stop working in a later version. A NAS that already used one of them before 0.27 keeps them turned on.
+
 ## Coming from another NAS
 
 ### I have a Synology / QNAP / UGREEN. How do I move my files?

@@ -77,12 +77,13 @@ Result: [ ] OK  [ ] Problem: ______________________
 
 Device: a 64-bit NAS or TV box with 3 GB of memory or more.
 
-1. Settings → General → **Apps on the TV** → **Android apps**: read the
+1. Settings → **Experimental features**: turn them on (off by default since 0.27).
+2. Settings → General → **Apps on the TV** → **Android apps**: read the
    list of prerequisites, then install (this downloads Android, several
    hundred MB).
-2. Add **F-Droid** to the TV row, open it on the TV, install a small app
+3. Add **F-Droid** to the TV row, open it on the TV, install a small app
    (for example "NewPipe"), open that app.
-3. Copy an `.apk` file into a shared folder, then **Install an APK file of
+4. Copy an `.apk` file into a shared folder, then **Install an APK file of
    the NAS** and open it.
 
 Expected: Android starts in under a minute, F-Droid lists apps, both apps
