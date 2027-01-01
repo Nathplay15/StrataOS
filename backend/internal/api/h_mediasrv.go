@@ -285,6 +285,11 @@ func writeKeepOwner(path string, data []byte) error {
 	return os.Rename(tmp, path)
 }
 
+// mediaReadyWait is how long a media server is given to answer after a
+// start: the first start of Jellyfin (database, migrations of a moved
+// install) took more than 5 minutes on a small or busy machine.
+const mediaReadyWait = 10 * time.Minute
+
 // mediaStop and mediaStart stop or start the server where it runs.
 func mediaStop(ctx context.Context, d *mediasrv.Def, pl mediaPlace, j *jobs.Job) error {
 	if pl.Mode == mediasrv.ModeContainer {
@@ -298,6 +303,10 @@ func mediaStart(ctx context.Context, d *mediasrv.Def, pl mediaPlace, j *jobs.Job
 	if pl.Mode == mediasrv.ModeContainer {
 		return docker.StackAction(ctx, pl.Stack, "up", j)
 	}
+	// A service that failed to start repeatedly (the package's own start
+	// while the container still held the port) is refused by systemd
+	// ("start of the service was attempted too often") until reset.
+	_, _ = sys.RunOpts(ctx, sys.Opts{AllowCodes: []int{1, 5}}, "systemctl", "reset-failed", d.Service)
 	_, err := sys.RunOpts(ctx, sys.Opts{Output: j}, "systemctl", "restart", d.Service)
 	return err
 }
@@ -410,7 +419,7 @@ func (s *Server) mediaLang() (string, string) {
 func (s *Server) jellyfinSetup(ctx context.Context, j *jobs.Job, d *mediasrv.Def, base string, binds []mediasrv.Bind, admin string) error {
 	c := &mediasrv.Jellyfin{Base: base}
 	j.Logf("Waiting for Jellyfin to start...")
-	info, err := c.WaitReady(ctx, 5*time.Minute)
+	info, err := c.WaitReady(ctx, mediaReadyWait)
 	if err != nil {
 		return err
 	}
@@ -483,7 +492,7 @@ func (s *Server) jellyfinSetup(ctx context.Context, j *jobs.Job, d *mediasrv.Def
 func (s *Server) plexSetup(ctx context.Context, j *jobs.Job, pl mediaPlace, base string, binds []mediasrv.Bind) error {
 	c := &mediasrv.Plex{Base: base}
 	j.Logf("Waiting for Plex to start...")
-	if err := c.WaitReady(ctx, 5*time.Minute); err != nil {
+	if err := c.WaitReady(ctx, mediaReadyWait); err != nil {
 		return err
 	}
 	prefs, err := s.plexPrefs(pl)
@@ -605,20 +614,28 @@ func (s *Server) mediaMigrate(ctx context.Context, j *jobs.Job, d *mediasrv.Def)
 	if !ok {
 		return errors.New("the settings of " + d.Name + " are not in a folder of the NAS: they cannot be moved")
 	}
+	// The container is stopped first: the package starts its service as it
+	// installs, and with the container holding the port that service fails
+	// again and again until systemd refuses to start it at all.
+	j.Logf("Stopping the container...")
+	if err := docker.StackAction(ctx, stack, "stop", j); err != nil {
+		return err
+	}
 	if pl.Mode != mediasrv.ModeNative {
 		j.Logf("Installing %s from its official repository...", d.Name)
 		componentMu.Lock()
 		_, err := sys.RunOpts(ctx, sys.Opts{Output: j, Timeout: time.Hour, Env: aptEnv}, "/bin/bash", scriptsDir+"/"+d.Script)
 		componentMu.Unlock()
 		if err != nil {
+			j.Logf("The package could not be installed: starting the container again")
+			if uerr := docker.StackAction(context.WithoutCancel(ctx), stack, "up", j); uerr != nil {
+				j.Logf("The container did not start again: %v", uerr)
+			}
 			return err
 		}
 	}
 	native := mediaPlace{mediasrv.ModeNative, "", d.Port}
-	j.Logf("Stopping the container and the package...")
-	if err := docker.StackAction(ctx, stack, "stop", j); err != nil {
-		return err
-	}
+	j.Logf("Stopping the package before its data is replaced...")
 	if err := mediaStop(ctx, d, native, j); err != nil {
 		return err
 	}
@@ -999,7 +1016,7 @@ func (s *Server) mediaServerRoutes() {
 					return err
 				}
 				time.Sleep(5 * time.Second)
-				if _, err := c.WaitReady(ctx, 5*time.Minute); err != nil {
+				if _, err := c.WaitReady(ctx, mediaReadyWait); err != nil {
 					return err
 				}
 			}

@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -64,8 +65,8 @@ func (c *Jellyfin) do(ctx context.Context, method, path string, q url.Values, bo
 		payload = b
 	}
 	// Jellyfin answers 503 while it starts (its page "server is starting"),
-	// also after it answered once when its container was just recreated:
-	// asked again for a while.
+	// also after it answered once when its container was just recreated,
+	// and refuses connections while it restarts: asked again for a while.
 	deadline := time.Now().Add(jellyfinStartWait)
 	for {
 		var rd io.Reader
@@ -82,6 +83,16 @@ func (c *Jellyfin) do(ctx context.Context, method, path string, q url.Values, bo
 		}
 		res, err := c.client().Do(req)
 		if err != nil {
+			// Refused: Jellyfin is (re)starting and the request never
+			// reached it, so it is safe to send again.
+			if errors.Is(err, syscall.ECONNREFUSED) && time.Now().Before(deadline) {
+				select {
+				case <-ctx.Done():
+					return ctx.Err()
+				case <-time.After(2 * time.Second):
+				}
+				continue
+			}
 			return err
 		}
 		data, _ := io.ReadAll(io.LimitReader(res.Body, 8<<20))
@@ -107,7 +118,8 @@ func (c *Jellyfin) do(ctx context.Context, method, path string, q url.Values, bo
 	}
 }
 
-// jellyfinStartWait is how long a 503 (Jellyfin starting) is waited out.
+// jellyfinStartWait is how long a 503 or a refused connection (Jellyfin
+// starting) is waited out.
 var jellyfinStartWait = 2 * time.Minute
 
 // JellyfinInfo is GET /System/Info/Public.
