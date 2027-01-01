@@ -193,6 +193,7 @@
 99x-0260-settings.sh              2  # connect ports, update check on open: one apt-get update at most, reused within 10 min (0 to 2 s measured)
 99x-0260-apps.sh                 10  # a whoami project in /srv/strata/main/e2e260-app (removed at the end), switch on/off, locate one VM disk (8 to 10 s measured)
 99x-0260-store.sh                56  # installs and uninstalls text recognition (OCR), put back when it was there; kitty and school apps uninstalled then restored (23 s with OCR already there, 56 s when it installs it)
+99x-0270-mcp.sh                  40  # MCP tokens of admin and alice, share McpE2E (removed at the end); compares nas_overview with the API (RAID of the setup, pool tank of 002, app of 001 running); an update check approved
 z1-restore-points.sh            119
 z2-reboot.sh                     40  with:019-encrypted-shares.sh  # encrypted share Coffre of 019
 z3-missing-disks.sh             189

@@ -139,6 +139,7 @@ export function ApiTokensModal({ open, onClose }: { open: boolean; onClose: () =
                 <p className="opacity-70">{tr("In your MCP client (Claude Desktop, Cursor…), add this server:")}</p>
                 <pre className="mono overflow-x-auto rounded-lg bg-panel-2 p-2.5 text-[12px]">{mcpPreset(`${location.origin}/api/mcp`, "YOUR_TOKEN")}</pre>
                 <p className="opacity-70">{tr("Write tools need your approval before each change: approve the requests on the Assistant page. Give the write scope only to assistants you trust.")}</p>
+                <p className="opacity-70">{tr("To let the assistant see the whole NAS (storage, services, apps, updates, security), create the token from an administrator account and tick the Administrator scope too; without it, the assistant sees what a regular user sees. That scope also lets anyone holding the token manage the NAS: keep such a token private.")}</p>
               </div>
             )}
             <ConfirmPassword value={password} onChange={setPassword} />

@@ -8474,6 +8474,7 @@
  "Write this password down outside the NAS and keep it safe: without it, the copy in the cloud can never be read again, by anyone.": "请把这个密码记在 NAS 之外并妥善保管：没有它，云端的副本将永远无法被任何人再次读取。",
  "Write tools ask for a confirmation before each change; give the write scope only to assistants you trust.": "写入工具在每次更改前都会请求确认；只将写入范围授予您信任的助手。",
  "Write tools need your approval before each change: approve the requests on the Assistant page. Give the write scope only to assistants you trust.": "写入工具在每次更改前都需要您的批准：请在“助手”页面批准请求。只向您信任的助手授予写入权限。",
+ "To let the assistant see the whole NAS (storage, services, apps, updates, security), create the token from an administrator account and tick the Administrator scope too; without it, the assistant sees what a regular user sees. That scope also lets anyone holding the token manage the NAS: keep such a token private.": "要让助手看到整个 NAS（存储、服务、应用、更新、安全），请用管理员账户创建令牌，并同时勾选“管理员”范围；没有该范围时，助手只能看到普通用户能看到的内容。该范围也让持有令牌的任何人都能管理 NAS：请妥善保管此类令牌。",
  "Write-back: also speeds up writes": "回写：同时加速写入",
  "Write-through (recommended): speeds up reads, risk-free": "直写（推荐）：加速读取，无风险",
  "Writes and checks 4 patterns on every block: the most thorough test, about 8 times longer than a full read.": "对每个块写入并检查 4 种模式：最彻底的测试，耗时约为完整读取的 8 倍。",
