@@ -264,3 +264,67 @@ func TestSchoolBackupAndUserGone(t *testing.T) {
 		t.Fatalf("restored: %v %+v", err, got)
 	}
 }
+
+// The School calendar in the Agenda is a copy its owner's School app keeps:
+// the readers of a child (read only there, the child itself) cannot write
+// in it through the Agenda or CalDAV.
+func TestSchoolAgendaCalendarReadOnly(t *testing.T) {
+	s, c := schoolServer(t)
+	mum, dad, lea := c["mum"], c["dad"], c["lea"]
+	code, ch := mum.do("POST", "/api/school", map[string]any{"name": "Léa", "account": "lea"})
+	if code != http.StatusOK {
+		t.Fatalf("create: %d %v", code, ch)
+	}
+	id := ch["id"].(string)
+	if code, out := mum.do("POST", "/api/school/"+id+"/events", map[string]any{"kind": "trip", "title": "Musée", "day": "2027-01-15"}); code != http.StatusOK {
+		t.Fatalf("event: %d %v", code, out)
+	}
+	if code, out := mum.do("PUT", "/api/school/"+id+"/share", map[string]any{"groups": []string{"parents"}}); code != http.StatusOK {
+		t.Fatalf("share: %d %v", code, out)
+	}
+	var cal string
+	s.store.Read(func(st *store.State) {
+		for _, x := range st.Agenda.Calendars {
+			if x.Owner == "mum" {
+				cal = x.ID
+			}
+		}
+	})
+	if cal == "" {
+		t.Fatal("no school calendar")
+	}
+	evs := agendaList(t, dad, "/api/agenda/events?start=2027-01-01&end=2027-02-01")
+	if len(evs) != 1 {
+		t.Fatalf("dad sees %v", evs)
+	}
+	name, _ := evs[0]["id"].(string)
+	ev := map[string]any{"title": "x", "start": "2027-01-10T12:00:00+01:00", "end": "2027-01-10T13:00:00+01:00"}
+	for _, who := range []*jarClient{dad, lea} {
+		for _, rq := range []struct{ m, p string }{
+			{"POST", "/api/agenda/calendars/" + cal + "/events"},
+			{"PUT", "/api/agenda/calendars/" + cal + "/events/" + name},
+			{"DELETE", "/api/agenda/calendars/" + cal + "/events/" + name},
+			{"POST", "/api/agenda/calendars/" + cal + "/import"},
+		} {
+			if code, out := who.do(rq.m, rq.p, map[string]any{"event": ev, "data": "BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n"}); code != http.StatusForbidden {
+				t.Errorf("%s %s by a reader: %d %v", rq.m, rq.p, code, out)
+			}
+		}
+	}
+	// Moving one of dad's own events into it is refused too.
+	code, out := dad.do("POST", "/api/agenda/calendars/personal/events", map[string]any{"event": ev})
+	if code != http.StatusOK {
+		t.Fatalf("own event: %d %v", code, out)
+	}
+	if code, out := dad.do("PUT", "/api/agenda/calendars/personal/events/"+out["id"].(string), map[string]any{"event": ev, "calendar": cal}); code != http.StatusForbidden {
+		t.Errorf("move into the school calendar: %d %v", code, out)
+	}
+	if titles := schoolAgendaTitles(t, lea); len(titles) != 1 {
+		t.Errorf("school calendar changed: %v", titles)
+	}
+	for _, dc := range s.agendaDAVCalendars("dad") {
+		if dc.ID == cal && !dc.ReadOnly {
+			t.Error("school calendar writable over CalDAV")
+		}
+	}
+}

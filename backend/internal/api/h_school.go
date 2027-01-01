@@ -175,7 +175,7 @@ func (s *Server) schoolCalendarMembers(c school.Child) {
 	users, groups := c.Readers()
 	_ = s.store.Update(func(st *store.State) error {
 		if x := st.AgendaCalendar(c.Calendar); x != nil && x.Owner == c.Owner {
-			x.Users, x.Groups, x.Everyone = users, groups, false
+			x.Users, x.Groups, x.Everyone, x.AppOnly = users, groups, false, true
 		}
 		return nil
 	})
@@ -208,11 +208,11 @@ func (s *Server) schoolSyncAgenda(db *school.Store, c school.Child) {
 	cal := c.Calendar
 	err := s.store.Update(func(st *store.State) error {
 		if x := st.AgendaCalendar(cal); cal != "" && x != nil && x.Owner == c.Owner {
-			x.Users, x.Groups, x.Everyone = users, groups, false
+			x.Users, x.Groups, x.Everyone, x.AppOnly = users, groups, false, true
 			return nil
 		}
 		cal = newAgendaID()
-		st.Agenda.Calendars = append(st.Agenda.Calendars, &store.AgendaCalendar{ID: cal, Name: name, Color: color, Owner: c.Owner, Users: users, Groups: groups, Created: time.Now()})
+		st.Agenda.Calendars = append(st.Agenda.Calendars, &store.AgendaCalendar{ID: cal, Name: name, Color: color, Owner: c.Owner, Users: users, Groups: groups, AppOnly: true, Created: time.Now()})
 		return nil
 	})
 	if err != nil {

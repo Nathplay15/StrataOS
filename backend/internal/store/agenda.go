@@ -27,6 +27,9 @@ type AgendaCalendar struct {
 	Everyone bool     `json:"everyone,omitempty"`
 	Users    []string `json:"users,omitempty"`
 	Groups   []string `json:"groups,omitempty"`
+	// AppOnly: kept by another app of its owner (School): the others see
+	// it but do not write in it.
+	AppOnly bool `json:"appOnly,omitempty"`
 	// Muted: accounts that do not want its reminders.
 	Muted   []string  `json:"muted,omitempty"`
 	Created time.Time `json:"created"`
