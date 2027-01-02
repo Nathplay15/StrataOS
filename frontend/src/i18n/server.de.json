@@ -6436,5 +6436,7 @@
  "Un compte ChatGPT est encore configuré pour l'assistant : supprimez-le d'abord (Réglages des applications → Assistant (IA))": "Für den Assistenten ist noch ein ChatGPT-Konto eingerichtet: entfernen Sie es zuerst (App-Einstellungen → Assistent (KI))",
  "Fonctions expérimentales activées": "Experimentelle Funktionen eingeschaltet",
  "Fonctions expérimentales désactivées": "Experimentelle Funktionen ausgeschaltet",
- "Fonctions expérimentales gardées actives : ce NAS les utilise déjà ({0})": "Experimentelle Funktionen bleiben eingeschaltet: dieses NAS nutzt sie bereits ({0})"
+ "Fonctions expérimentales gardées actives : ce NAS les utilise déjà ({0})": "Experimentelle Funktionen bleiben eingeschaltet: dieses NAS nutzt sie bereits ({0})",
+ "Alerte du journal": "Protokollalarm",
+ "Alertes du journal modifiées": "Protokollalarme geändert"
 }

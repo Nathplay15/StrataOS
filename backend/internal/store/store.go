@@ -217,6 +217,18 @@ type Event struct {
 	User     string    `json:"user,omitempty"`
 }
 
+// LogAlert is the rule of Logs › Alerts. Empty filters match every event.
+type LogAlert struct {
+	Enabled bool `json:"enabled"`
+	// MinLevel: info, warning or error.
+	MinLevel   string   `json:"minLevel"`
+	Categories []string `json:"categories,omitempty"`
+	User       string   `json:"user,omitempty"`
+	Keyword    string   `json:"keyword,omitempty"`
+	// Recent: the last events told, the newest last.
+	Recent []Event `json:"recent,omitempty"`
+}
+
 type Settings struct {
 	Workgroup    string `json:"workgroup"`
 	ServerString string `json:"serverString"`
@@ -1140,6 +1152,9 @@ type State struct {
 	// ConfigBackup: automatic exports of this configuration.
 	ConfigBackup ConfigBackup `json:"configBackup,omitzero"`
 	Events       []Event      `json:"events"`
+	// LogAlert: the events the administrator asked to be told about, and the
+	// last ones told (api/log_alerts.go).
+	LogAlert LogAlert `json:"logAlert,omitzero"`
 	// Logins: the last sign-in attempts, successful or not (store/logins.go).
 	Logins []Login `json:"logins,omitempty"`
 	// Devices: the browser/app signatures already seen per account (sign-ins),
@@ -1213,6 +1228,10 @@ type Store struct {
 
 	chMu    sync.Mutex
 	changed chan struct{} // closed by the next saved Update
+
+	// OnEvent is called with every event recorded, the lock held: it must not
+	// block nor use the store. Set before the store is shared.
+	OnEvent func(Event)
 }
 
 // Changed returns a channel closed when the state is next changed (a saved
@@ -1445,19 +1464,20 @@ func (s *Store) Update(fn func(st *State) error) error {
 
 // LogLocked records an event from inside an Update callback (the lock is held).
 func (s *Store) LogLocked(st *State, level, category, user, msg string) {
-	st.Events = append(st.Events, Event{Time: time.Now(), Level: level, Category: category, User: user, Message: msg})
+	ev := Event{Time: time.Now(), Level: level, Category: category, User: user, Message: msg}
+	st.Events = append(st.Events, ev)
 	if len(st.Events) > maxEvents {
 		st.Events = st.Events[len(st.Events)-maxEvents:]
+	}
+	if s.OnEvent != nil {
+		s.OnEvent(ev)
 	}
 }
 
 // Log records an audit/system event.
 func (s *Store) Log(level, category, user, msg string) {
 	_ = s.Update(func(st *State) error {
-		st.Events = append(st.Events, Event{Time: time.Now(), Level: level, Category: category, User: user, Message: msg})
-		if len(st.Events) > maxEvents {
-			st.Events = st.Events[len(st.Events)-maxEvents:]
-		}
+		s.LogLocked(st, level, category, user, msg)
 		return nil
 	})
 }

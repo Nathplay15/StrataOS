@@ -12,3 +12,5 @@ file:internal/console/
 "busy"
 "not a picture"
 "noopener noreferrer nofollow"
+# Tool descriptions read by AI clients (MCP), and labels of their answers.
+file:internal/api/h_mcp_state.go

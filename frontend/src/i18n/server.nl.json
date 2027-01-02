@@ -6436,5 +6436,7 @@
  "Un compte ChatGPT est encore configuré pour l'assistant : supprimez-le d'abord (Réglages des applications → Assistant (IA))": "Er is nog een ChatGPT-account ingesteld voor de assistent: verwijder het eerst (App-instellingen → Assistent (AI))",
  "Fonctions expérimentales activées": "Experimentele functies ingeschakeld",
  "Fonctions expérimentales désactivées": "Experimentele functies uitgeschakeld",
- "Fonctions expérimentales gardées actives : ce NAS les utilise déjà ({0})": "Experimentele functies blijven aan: deze NAS gebruikt ze al ({0})"
+ "Fonctions expérimentales gardées actives : ce NAS les utilise déjà ({0})": "Experimentele functies blijven aan: deze NAS gebruikt ze al ({0})",
+ "Alerte du journal": "Logboekwaarschuwing",
+ "Alertes du journal modifiées": "Logboekwaarschuwingen gewijzigd"
 }

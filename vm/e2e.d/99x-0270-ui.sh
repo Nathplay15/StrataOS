@@ -68,3 +68,18 @@ check "a versioned backup too" "$(job "$(c POST "/api/backups/$BK270/run")")" "s
 check "and leaves the same files out" "$(vm "sudo env RESTIC_PASSWORD=Restic-Test-Pass restic -r /srv/strata/fast/e2e0270r ls latest --no-lock 2>/dev/null" | grep -cE 'Thumbs|DS_Store|x.tmp|doc.docx')" "0"
 c DELETE "/api/backups/$BK270" >/dev/null
 vm "sudo rm -rf $P270 /srv/strata/fast/e2e0270 /srv/strata/fast/e2e0270r"
+
+section "Logs: alert me when"
+la270() { c PUT /api/system/log-alert -d "$1" -o /dev/null -w '%{http_code}'; }
+check "log alerts are off by default" "$(c GET /api/system/log-alert | py 'print(d["enabled"], d["minLevel"])')" "False warning"
+check "an unknown level is refused" "$(la270 '{"enabled":true,"minLevel":"loud"}')" "400"
+check "the rule is saved" "$(la270 '{"enabled":true,"minLevel":"info","categories":["shares"],"keyword":"E2eAlert"}')" "20"
+before=$(c GET /api/notifications | py 'print(max([x["id"] for x in d["items"]] or [0]))')
+c POST /api/shares -d '{"name":"E2eAlert","path":"/srv/strata/main/e2e-alert","smb":true,"browseable":true,"permissions":{}}' >/dev/null
+sleep 3
+check "a matching event is kept in the last alerts" "$(c GET /api/system/log-alert | py 'print([x["message"] for x in d["recent"]])')" "E2eAlert"
+check "and reaches the bell" "$(c GET /api/notifications | py "print(len([x for x in d['items'] if x['id']>$before and 'E2eAlert' in json.dumps(x)]) >= 1)")" "True"
+check "a plain user cannot read the rule" "$(u GET /api/system/log-alert -o /dev/null -w '%{http_code}')" "403"
+check "log alerts turned off again" "$(la270 '{"enabled":false,"minLevel":"warning"}')" "20"
+c DELETE "/api/shares/E2eAlert" >/dev/null
+vm "sudo rm -rf /srv/strata/main/e2e-alert"

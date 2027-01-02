@@ -178,6 +178,7 @@ func New(c Config) *Server {
 	s.migrateExperimental()
 	s.routes()
 	reportServer.Store(s)
+	s.watchLogAlerts()
 	go s.applyProfile()
 	go func() {
 		// Speech-to-text models out of the daemon's 0700 folder (0.18.7).
@@ -523,6 +524,7 @@ func (s *Server) audit(r *http.Request, category, msg string) {
 func (s *Server) routes() {
 	s.authRoutes()
 	s.systemRoutes()
+	s.logAlertRoutes()
 	s.wifiRoutes()
 	s.storageRoutes()
 	s.smartPlanRoutes()

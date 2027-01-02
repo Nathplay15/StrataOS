@@ -12141,5 +12141,19 @@
  "Show experimental features": "Experimentele functies tonen",
  "Sign-in with a ChatGPT account for the assistant": "Aanmelden met een ChatGPT-account voor de assistent",
  "experimental beta preview unfinished android waydroid macos chatgpt raid5 raid6": "experimenteel bèta voorbeeld onaf android waydroid macos chatgpt raid5 raid6",
- "macOS virtual machines": "Virtuele macOS-machines"
+ "macOS virtual machines": "Virtuele macOS-machines",
+ "Alert me when…": "Waarschuw mij wanneer…",
+ "Notify me of the events below": "Mij op de hoogte stellen van onderstaande gebeurtenissen",
+ "In addition to the usual notifications. At most 10 every 10 minutes.": "Naast de gebruikelijke meldingen. Maximaal 10 per 10 minuten.",
+ "Containing the words": "Bevat de woorden",
+ "Any message": "Elk bericht",
+ "Choose there how you receive them: in the web interface, by email or on your phone.": "Kies daar hoe u ze ontvangt: in de webinterface, per e-mail of op uw telefoon.",
+ "Last alerts": "Laatste waarschuwingen",
+ "No alerts yet": "Nog geen waarschuwingen",
+ "Network access": "Netwerktoegang",
+ "NFS clients: {0}": "NFS-clients: {0}",
+ "NFS is open to every computer of the network.": "NFS staat open voor elke computer in het netwerk.",
+ "Encrypted folder": "Versleutelde map",
+ "Not encrypted": "Niet versleuteld",
+ "Encryption is chosen when a shared folder is created: create an encrypted one and move the files into it.": "Versleuteling kiest u bij het aanmaken van een gedeelde map: maak een versleutelde map en verplaats de bestanden erheen."
 }

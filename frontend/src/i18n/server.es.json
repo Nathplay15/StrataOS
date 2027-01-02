@@ -6436,5 +6436,7 @@
  "Un compte ChatGPT est encore configuré pour l'assistant : supprimez-le d'abord (Réglages des applications → Assistant (IA))": "Todavía hay una cuenta de ChatGPT configurada para el asistente: elimínela primero (Ajustes de las aplicaciones → Asistente (IA))",
  "Fonctions expérimentales activées": "Funciones experimentales activadas",
  "Fonctions expérimentales désactivées": "Funciones experimentales desactivadas",
- "Fonctions expérimentales gardées actives : ce NAS les utilise déjà ({0})": "Funciones experimentales mantenidas activas: este NAS ya las usa ({0})"
+ "Fonctions expérimentales gardées actives : ce NAS les utilise déjà ({0})": "Funciones experimentales mantenidas activas: este NAS ya las usa ({0})",
+ "Alerte du journal": "Alerta del registro",
+ "Alertes du journal modifiées": "Alertas del registro modificadas"
 }

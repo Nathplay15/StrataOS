@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, Info, ShieldPlus, Trash2 } from "lucide-react";
 import { api, q } from "../lib/api";
@@ -9,8 +9,10 @@ import { Button, ErrorBox, Input, Modal, Select, Spinner, Tabs, useUI } from "./
 import { VersionsView } from "./VersionsModal";
 import { SnapshotsView } from "./files/Snapshots";
 import { locale, tr } from "../lib/i18n";
-import type { Me } from "../lib/types";
+import type { Me, Share } from "../lib/types";
 import { FolderRights } from "./files/FolderRights";
+
+const ShareModal = lazy(() => import("./ShareModal").then((m) => ({ default: m.ShareModal })));
 
 export type FileProps = {
   name: string;
@@ -81,6 +83,12 @@ export function PropertiesModal({ path, writable, onClose }: { path: string; wri
   });
   const me = useQuery({ queryKey: ["me"], queryFn: () => api.get<Me>("/api/me") }).data;
   const p = data;
+  // On a shared folder itself: how the network reaches it, and its editor.
+  const admin = me?.role === "admin";
+  const shares = useQuery({ queryKey: ["shares"], queryFn: () => api.get<Share[]>("/api/shares"), enabled: admin && !!p?.dir });
+  const share = admin && p?.dir ? shares.data?.find((s) => s.path === p.path) : undefined;
+  const [editShare, setEditShare] = useState(false);
+  if (editShare && share) return <Suspense fallback={null}><ShareModal initial={share} tab="advanced" onClose={() => setEditShare(false)} /></Suspense>;
   return (
     <Modal open onClose={onClose} wide={tab === "versions"} title={<span className="flex items-center gap-2"><Info size={17} />{tr("Properties")}</span>} footer={<Button onClick={onClose}>{tr("Close")}</Button>}>
       <ErrorBox error={error} />
@@ -107,6 +115,16 @@ export function PropertiesModal({ path, writable, onClose }: { path: string; wri
             <Row label={tr("Modified")}>{dateTime(p.modTime)}</Row>
             <Row label={tr("Owner")}>{p.owner}</Row>
             <Row label={tr("Group")}>{p.group}</Row>
+            {share && (
+              <Row label={tr("Network access")}>
+                <span className="flex flex-wrap items-center gap-2" data-props-network>
+                  <span>{[share.smb && "SMB", share.nfs && "NFS"].filter(Boolean).join(", ") || tr("None")}</span>
+                  <Button size="sm" variant="ghost" onClick={() => setEditShare(true)}>{tr("Change")}</Button>
+                </span>
+                {share.nfs && <span className="block text-[12px] text-muted">{share.nfsClients ? tr("NFS clients: {0}", share.nfsClients) : tr("NFS is open to every computer of the network.")}</span>}
+              </Row>
+            )}
+            {share && <Row label={tr("Encryption")}>{share.encrypted ? tr("Encrypted folder") : <>{tr("Not encrypted")}<span className="block text-[12px] text-muted">{tr("Encryption is chosen when a shared folder is created: create an encrypted one and move the files into it.")}</span></>}</Row>}
             {p.link && <Row label={tr("Symlink target")}>{p.linkTarget || "?"}</Row>}
             {!p.dir && !p.link && (
               <Row label={tr("SHA-256 checksum")}>

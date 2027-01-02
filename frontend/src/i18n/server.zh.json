@@ -6436,5 +6436,7 @@
  "Un compte ChatGPT est encore configuré pour l'assistant : supprimez-le d'abord (Réglages des applications → Assistant (IA))": "助手仍设置了 ChatGPT 账户：请先移除它（应用设置 → 助手（AI））",
  "Fonctions expérimentales activées": "已开启实验性功能",
  "Fonctions expérimentales désactivées": "已关闭实验性功能",
- "Fonctions expérimentales gardées actives : ce NAS les utilise déjà ({0})": "实验性功能保持开启：此 NAS 已在使用它们（{0}）"
+ "Fonctions expérimentales gardées actives : ce NAS les utilise déjà ({0})": "实验性功能保持开启：此 NAS 已在使用它们（{0}）",
+ "Alerte du journal": "日志提醒",
+ "Alertes du journal modifiées": "日志提醒已更改"
 }

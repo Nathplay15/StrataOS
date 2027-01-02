@@ -12141,5 +12141,19 @@
  "Show experimental features": "显示实验性功能",
  "Sign-in with a ChatGPT account for the assistant": "用 ChatGPT 账户为助手登录",
  "experimental beta preview unfinished android waydroid macos chatgpt raid5 raid6": "实验性 测试版 预览 未完成 android waydroid macos chatgpt raid5 raid6",
- "macOS virtual machines": "macOS 虚拟机"
+ "macOS virtual machines": "macOS 虚拟机",
+ "Alert me when…": "在以下情况提醒我…",
+ "Notify me of the events below": "将以下事件通知我",
+ "In addition to the usual notifications. At most 10 every 10 minutes.": "在常规通知之外发送。每 10 分钟最多 10 条。",
+ "Containing the words": "包含文字",
+ "Any message": "任意消息",
+ "Choose there how you receive them: in the web interface, by email or on your phone.": "在那里选择接收方式：网页界面、电子邮件或手机。",
+ "Last alerts": "最近的提醒",
+ "No alerts yet": "暂无提醒",
+ "Network access": "网络访问",
+ "NFS clients: {0}": "NFS 客户端：{0}",
+ "NFS is open to every computer of the network.": "NFS 对网络中的所有计算机开放。",
+ "Encrypted folder": "加密文件夹",
+ "Not encrypted": "未加密",
+ "Encryption is chosen when a shared folder is created: create an encrypted one and move the files into it.": "加密在创建共享文件夹时选择：请创建一个加密的共享文件夹，再将文件移入其中。"
 }

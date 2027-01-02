@@ -12141,5 +12141,19 @@
  "Show experimental features": "Experimentelle Funktionen anzeigen",
  "Sign-in with a ChatGPT account for the assistant": "Anmeldung mit einem ChatGPT-Konto für den Assistenten",
  "experimental beta preview unfinished android waydroid macos chatgpt raid5 raid6": "experimentell beta vorschau unfertig android waydroid macos chatgpt raid5 raid6",
- "macOS virtual machines": "Virtuelle macOS-Maschinen"
+ "macOS virtual machines": "Virtuelle macOS-Maschinen",
+ "Alert me when…": "Benachrichtigen, wenn…",
+ "Notify me of the events below": "Über die folgenden Ereignisse benachrichtigen",
+ "In addition to the usual notifications. At most 10 every 10 minutes.": "Zusätzlich zu den üblichen Benachrichtigungen. Höchstens 10 alle 10 Minuten.",
+ "Containing the words": "Enthält die Wörter",
+ "Any message": "Beliebige Meldung",
+ "Choose there how you receive them: in the web interface, by email or on your phone.": "Dort wählen Sie, wie Sie sie erhalten: in der Weboberfläche, per E-Mail oder auf dem Smartphone.",
+ "Last alerts": "Letzte Alarme",
+ "No alerts yet": "Noch keine Alarme",
+ "Network access": "Netzwerkzugriff",
+ "NFS clients: {0}": "NFS-Clients: {0}",
+ "NFS is open to every computer of the network.": "NFS ist für jeden Computer im Netzwerk offen.",
+ "Encrypted folder": "Verschlüsselter Ordner",
+ "Not encrypted": "Nicht verschlüsselt",
+ "Encryption is chosen when a shared folder is created: create an encrypted one and move the files into it.": "Die Verschlüsselung wird beim Erstellen eines freigegebenen Ordners gewählt: Erstellen Sie einen verschlüsselten und verschieben Sie die Dateien dorthin."
 }
