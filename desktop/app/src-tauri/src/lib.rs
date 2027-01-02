@@ -118,6 +118,7 @@ fn take_pending_save(path: &str, window: &str) -> Result<(), String> {
 /// to the renderer for its other calls; this keeps the destination choice
 /// in the shell, like `pick_save`.)
 #[tauri::command]
+#[allow(clippy::too_many_arguments)] // the fields of one call from the interface
 fn download_to_computer(
     app: AppHandle,
     window: tauri::WebviewWindow,
