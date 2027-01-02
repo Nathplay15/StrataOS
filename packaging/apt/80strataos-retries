@@ -1,0 +1,5 @@
+// StrataOS: a package download that fails for a moment (a mirror resetting
+// the connection, a timeout) is tried again, up to 3 more times with a
+// growing pause, instead of failing the installation or the update that
+// needed it (component installs, updates, the media server packages...).
+Acquire::Retries "3";

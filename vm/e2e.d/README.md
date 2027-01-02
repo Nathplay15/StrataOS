@@ -18,3 +18,14 @@ Clean up what you create. A section that needs the state of another one
 (`with:<file>`), so the sharded CI run keeps both in the same shard, in this
 order. Give a new section its duration there too (the `(time)` line the test
 prints after it); without one it counts as 60 s.
+
+When a check of a section fails, `vm/e2e-diag.sh` prints the NAS's side
+right after it (lines starting with `    | `, also a "NAS diagnostics"
+annotation in CI): the StrataOS daemon's journal since the section began,
+the failed units and the errors of every service. A section whose feature
+has its own service or container adds a command run in the VM for it:
+`E2E_DIAG="sudo journalctl -u jellyfin --no-pager -n 40"` at its top.
+
+Wait for the real condition (a job's end, a service answering, a file
+present) in a bounded loop rather than sleeping a fixed time: the CI
+runners are shared and much slower at times than a workstation.

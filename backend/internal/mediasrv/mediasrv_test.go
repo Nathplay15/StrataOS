@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -11,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 func TestAdvise(t *testing.T) {
@@ -415,5 +417,40 @@ func TestCulture(t *testing.T) {
 		if c, cc := Culture(lang); c != want[0] || cc != want[1] {
 			t.Errorf("%s: %s %s", lang, c, cc)
 		}
+	}
+}
+
+// A request sent while Jellyfin restarts (connection refused) is sent again
+// once it listens, instead of failing the setup.
+func TestJellyfinRefusedWhileStarting(t *testing.T) {
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := l.Addr().String()
+	l.Close() // nothing listens: refused
+	started := make(chan *http.Server, 1)
+	go func() {
+		time.Sleep(3 * time.Second)
+		l, err := net.Listen("tcp", addr)
+		if err != nil {
+			started <- nil
+			return
+		}
+		srv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Write([]byte(`{"ServerName":"nas","StartupWizardCompleted":true}`))
+		})}
+		started <- srv
+		srv.Serve(l)
+	}()
+	c := &Jellyfin{Base: "http://" + addr}
+	i, err := c.Info(context.Background())
+	if srv := <-started; srv != nil {
+		defer srv.Close()
+	} else {
+		t.Skip("port taken again meanwhile")
+	}
+	if err != nil || i.ServerName != "nas" {
+		t.Fatalf("info after a refused connection: %+v %v", i, err)
 	}
 }

@@ -31,6 +31,8 @@ install -Dm644 packaging/journald/60-strataos.conf "$ROOT/usr/lib/systemd/journa
 install -Dm644 packaging/avahi/strata.service "$ROOT/etc/avahi/services/strata.service"
 # Keeps the EFI system partitions of a mirrored system disk identical (esp-sync).
 install -Dm644 packaging/apt/99strataos-esp-sync "$ROOT/etc/apt/apt.conf.d/99strataos-esp-sync"
+# Package downloads tried again after a passing network failure.
+install -Dm644 packaging/apt/80strataos-retries "$ROOT/etc/apt/apt.conf.d/80strataos-retries"
 # Every helper script (component installers, HA and UPS hooks).
 for f in packaging/scripts/*; do install -Dm755 "$f" "$ROOT/usr/lib/strata/scripts/$(basename "$f")"; done
 # Raspberry Pi boot and APT files of the image, for the switch of older
@@ -102,7 +104,7 @@ if [ "${SECURITY_RELEASE:-}" = 1 ] || { [ -f "$NOTES" ] && grep -qx '<!-- strata
   echo "Strata-Security: yes" >> "$ROOT/DEBIAN/control"
 fi
 install -m755 packaging/debian/postinst packaging/debian/prerm packaging/debian/postrm "$ROOT/DEBIAN/"
-printf '%s\n' /etc/avahi/services/strata.service /etc/apt/apt.conf.d/99strataos-esp-sync > "$ROOT/DEBIAN/conffiles"
+printf '%s\n' /etc/avahi/services/strata.service /etc/apt/apt.conf.d/99strataos-esp-sync /etc/apt/apt.conf.d/80strataos-retries > "$ROOT/DEBIAN/conffiles"
 [ -f "$ROOT/etc/apt/sources.list.d/strataos.sources" ] && echo "/etc/apt/sources.list.d/strataos.sources" >> "$ROOT/DEBIAN/conffiles"
 mkdir -p dist
 OUT="dist/strataos_${VERSION}_${ARCH}.deb"

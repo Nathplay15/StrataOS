@@ -81,8 +81,10 @@ type Service struct {
 	Budget int64
 	// Notify tells the user (conflicts, errors).
 	Notify func(engine.Event)
-	// OnChange tells the file manager what changed on the NAS.
-	OnChange func([]Change)
+	// onChange tells the file manager what changed on the NAS (SetOnChange:
+	// the provider sets it once the service runs, and clears it on close).
+	cbMu     sync.Mutex
+	onChange func([]Change)
 	// Cache: keep downloaded bytes in Dir/cache (Linux); off elsewhere,
 	// where the system keeps the files itself.
 	Cache bool
@@ -559,9 +561,19 @@ func (s *Service) changed(ch []Change) {
 		return
 	}
 	s.log.add(ch)
-	if s.OnChange != nil {
-		s.OnChange(ch)
+	s.cbMu.Lock()
+	f := s.onChange
+	s.cbMu.Unlock()
+	if f != nil {
+		f(ch)
 	}
+}
+
+// SetOnChange sets (nil: clears) the function told what changed on the NAS.
+func (s *Service) SetOnChange(f func([]Change)) {
+	s.cbMu.Lock()
+	s.onChange = f
+	s.cbMu.Unlock()
 }
 
 // ChangesSince returns the paths changed after anchor (macOS enumerators);
@@ -714,6 +726,7 @@ func (s *Service) Upload(ctx context.Context, p string, body io.ReaderAt, size, 
 		return Item{}, mapErr(err)
 	}
 	x.tree.Put(Node{RemoteEntry: e})
+	x.tree.Wrote(e.Path, ifMatch, e.Version)
 	s.saveNodes(x, e.Path)
 	s.changed([]Change{{Path: x.share.Name + "/" + e.Path, Kind: Modified}})
 	return item(x, e.Path, Node{RemoteEntry: e}), nil

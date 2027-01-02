@@ -76,12 +76,12 @@ func StartProvider(s *Service, o ProviderOptions) (Provider, error) {
 		return nil, fmt.Errorf("mount %s: %w", o.Root, err)
 	}
 	p.srv = srv
-	s.OnChange = func(ch []Change) {
+	s.SetOnChange(func(ch []Change) {
 		select {
 		case p.notes <- ch:
 		default: // the timeouts catch up
 		}
-	}
+	})
 	go p.notifyLoop()
 	return p, nil
 }
@@ -128,7 +128,7 @@ func (p *fuseProvider) Info() ProviderInfo {
 func (p *fuseProvider) Pin(path string, on bool) error { return p.s.Pin(path, on) }
 
 func (p *fuseProvider) Close() error {
-	p.s.OnChange = nil
+	p.s.SetOnChange(nil)
 	close(p.done)
 	err := p.srv.Unmount()
 	if err != nil {

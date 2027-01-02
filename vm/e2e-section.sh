@@ -41,13 +41,17 @@ section() { printf '\n\033[1;36m== %s\033[0m\n' "$1"; }
 . vm/e2e-contracts.sh
 # pull_image <image>… (images downloaded with retries before an install).
 . vm/e2e-images.sh
+# diag_begin/diag_end: the NAS's logs after a section with a failed check.
+. vm/e2e-diag.sh
 
 P=/srv/strata/main/Photos
 c POST /api/login -d "{\"username\":\"$ADMIN_USER\",\"password\":\"$ADMIN_PASS\"}" >/dev/null
 u POST /api/login -d "{\"username\":\"$USER_NAME\",\"password\":\"$USER_PASS\"}" >/dev/null
 for f in "$@"; do
+  diag_begin "$f"
   # shellcheck source=/dev/null
   . "$f"
+  diag_end
 done
 printf '\n%s passed, %s failed\n' "$PASSES" "$FAILS"
 [ "$FAILS" -eq 0 ]

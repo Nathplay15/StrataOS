@@ -404,6 +404,17 @@ func (s *Server) watchDockerEvents() {
 		return
 	}
 	defer body.Close()
+	// A container recreated while no stream was open (the pause before this
+	// one, a Docker restart) sent its events to nobody: catch up once now
+	// that they are followed, instead of waiting for vpnLoop's next round.
+	if c, _ := s.vpnState(); vpn.ClientActive(c.Client) {
+		vpnMu.Lock()
+		err := s.routeApps(c.Client)
+		vpnMu.Unlock()
+		if err != nil {
+			slog.Warn("vpn apps", "event", "follow", "err", err)
+		}
+	}
 	dec := json.NewDecoder(body)
 	for {
 		var ev struct {

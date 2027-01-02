@@ -103,7 +103,8 @@ check "cleanup (prune) runs" "$(job "$(c POST /api/datastores/$DS/prune)")" "suc
 PACK=$(vm "sudo find $DSREPO/data -type f -size +1M -printf '%s %p\n' | sort -n | tail -1 | cut -d' ' -f2")
 vm "sudo chmod u+w $PACK && printf 'CORRUPTED-BY-E2E' | sudo dd of=$PACK bs=1 seek=4096 conv=notrunc 2>/dev/null"
 check "full check finds the damaged pack" "$(job "$(c POST /api/datastores/$DS/verify -d '{"full":true}')")" "failed"
-check "damaged pack and affected snapshots recorded" "$(c GET /api/datastores | py "v=[s for s in d if s['id']=='$DS'][0]['verifies'][0]; print(v['subset'], [b[:12] for b in v.get('broken', [])], len(v.get('affected', [])) > 0)")" "all ['$(basename "$PACK" | cut -c1-12)'] True"
+# The check's message and first errors follow: a failure says what restic saw.
+check "damaged pack and affected snapshots recorded" "$(c GET /api/datastores | py "v=[s for s in d if s['id']=='$DS'][0]['verifies'][0]; print(v['subset'], [b[:12] for b in v.get('broken', [])], len(v.get('affected', [])) > 0, '|', v.get('message'), (v.get('errors') or [])[:3])")" "all ['$(basename "$PACK" | cut -c1-12)'] True |"
 check "advisor: repository check failed" "$(c POST /api/security/advisor/run | py 'print([i["id"] for i in d["items"]])')" "datastore-verify-failed"
 check "failure in the event log" "$(c GET /api/system/events | py 'print([e["message"] for e in d][:50])')" "Integrity check of the backup repository e2e repository failed"
 

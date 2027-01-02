@@ -128,8 +128,32 @@ type pairRun struct {
 	wg      sync.WaitGroup
 	cancel  context.CancelFunc
 	wmu     sync.Mutex // guards watcher and watched
-	watcher *fsnotify.Watcher
+	watcher fsWatcher
 	watched map[string]bool
+}
+
+// fsWatcher is what the engine uses of an fsnotify watcher (a seam for the
+// tests: fsnotify's Windows reader serves Add, Remove and Close only between
+// two events it has delivered).
+type fsWatcher interface {
+	Add(name string) error
+	Remove(name string) error
+	Close() error
+	events() <-chan fsnotify.Event
+	errs() <-chan error
+}
+
+type notifyWatcher struct{ *fsnotify.Watcher }
+
+func (w notifyWatcher) events() <-chan fsnotify.Event { return w.Events }
+func (w notifyWatcher) errs() <-chan error            { return w.Errors }
+
+var newWatcher = func() (fsWatcher, error) {
+	w, err := fsnotify.NewWatcher()
+	if err != nil {
+		return nil, err
+	}
+	return notifyWatcher{w}, nil
 }
 
 // New opens the state database.
@@ -397,7 +421,7 @@ func (pr *pairRun) start(ctx context.Context) {
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	pr.cancel = cancel
-	if w, err := fsnotify.NewWatcher(); err == nil {
+	if w, err := newWatcher(); err == nil {
 		pr.wmu.Lock()
 		pr.watcher, pr.watched = w, map[string]bool{}
 		pr.wmu.Unlock()
@@ -509,17 +533,22 @@ func sleep(ctx context.Context, d time.Duration) {
 	}
 }
 
-// watch follows local changes (folders only: one watch each).
-func (pr *pairRun) watch(ctx context.Context, w *fsnotify.Watcher) {
+// watch follows local changes (folders only: one watch each). It reads the
+// watcher until stop closes it, also once ctx is cancelled: on Windows the
+// watcher's reader goroutine blocks on an event nobody reads, and Add or
+// Remove (the round in progress, holding pr.mu) wait for that goroutine, so
+// returning early deadlocked stop (it waits for pr.mu) and the long poll.
+func (pr *pairRun) watch(ctx context.Context, w fsWatcher) {
+	events, errs, done := w.events(), w.errs(), ctx.Done()
 	for {
 		select {
-		case <-ctx.Done():
-			return
-		case ev, ok := <-w.Events:
+		case <-done:
+			done = nil // stopping: keep draining until the watcher is closed
+		case ev, ok := <-events:
 			if !ok {
-				return
+				return // closed by stop
 			}
-			if strings.HasPrefix(filepath.Base(ev.Name), partPrefix) {
+			if done == nil || strings.HasPrefix(filepath.Base(ev.Name), partPrefix) {
 				continue
 			}
 			// The engine's own chmod of a locked file is no change.
@@ -527,11 +556,14 @@ func (pr *pairRun) watch(ctx context.Context, w *fsnotify.Watcher) {
 				continue
 			}
 			pr.trigger()
-		case _, ok := <-w.Errors:
+		case _, ok := <-errs:
 			if !ok {
-				return
+				errs = nil
+				continue
 			}
-			pr.trigger() // events lost (overflow): look at everything
+			if done != nil {
+				pr.trigger() // events lost (overflow): look at everything
+			}
 		}
 	}
 }

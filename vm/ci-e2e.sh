@@ -34,7 +34,7 @@ export VM_DISKS=13
 # The Debian mirror sometimes fails for a moment (apt exits 100): try again
 # before giving up, so a mirror hiccup does not stop a release.
 for try in 1 2 3 4; do
-  ./vm/vm.sh ssh 'sudo apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get -y -qq -o Dpkg::Options::=--force-confold full-upgrade' && break
+  ./vm/vm.sh ssh 'sudo apt-get -o Acquire::Retries=3 update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get -y -qq -o Acquire::Retries=3 -o Dpkg::Options::=--force-confold full-upgrade' && break
   [ "$try" = 4 ] && { echo "::error::apt upgrade in the test VM failed 4 times"; exit 1; }
   echo "apt upgrade in the test VM failed (try $try), again in $((try * 30)) s"
   sleep $((try * 30))
@@ -45,5 +45,5 @@ done
 set +e
 bash ./vm/e2e-test.sh | tee vm/last-test.log
 rc=${PIPESTATUS[0]}
-grep -E "FAIL|passed" vm/last-test.log | tail -20 | while IFS= read -r line; do echo "::error::$line"; done
+grep -v '^    | ' vm/last-test.log | grep -E "FAIL|passed, [0-9]+ failed" | tail -20 | while IFS= read -r line; do echo "::error::$line"; done
 exit "$rc"

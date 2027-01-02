@@ -8,6 +8,8 @@
 # pinned, sandbox, claim needed, proprietary. Needs Internet (both
 # repositories, the Jellyfin image) and the share Media of 002-zfs.
 section "Media servers: Jellyfin and Plex"
+# Printed after the section if a check failed (vm/e2e-test.sh).
+E2E_DIAG="systemctl status --no-pager -n 0 jellyfin 2>&1 | head -5; sudo journalctl -u jellyfin --no-pager -n 40; for c in \$(sudo docker ps -aq --filter label=com.docker.compose.project=jellyfin); do sudo docker logs --tail 40 \$c 2>&1; done"
 MEDIA=/srv/strata/tank/media
 # jobw: like job, for long installs (image pull, packages): up to 30 minutes.
 jobw() {
@@ -20,7 +22,7 @@ jobw() {
 }
 ms() { c GET /api/mediaservers | py "m={x['id']:x for x in d}['$1']; $2"; }
 jfauth='Authorization: MediaBrowser Client="e2e", Device="e2e", DeviceId="e2e-native-media", Version="1.0"'
-jflogin() { vm "curl -s -X POST http://127.0.0.1:8096/Users/AuthenticateByName -H '$jfauth' -H 'Content-Type: application/json' -d '{\"Username\":\"$1\",\"Pw\":\"$2\"}'" | py 'print("token" if d.get("AccessToken") else d)' 2>/dev/null || echo refused; }
+jflogin() { vm "curl -s -m 20 -X POST http://127.0.0.1:8096/Users/AuthenticateByName -H '$jfauth' -H 'Content-Type: application/json' -d '{\"Username\":\"$1\",\"Pw\":\"$2\"}'" | py 'print("token" if d.get("AccessToken") else d)' 2>/dev/null || echo refused; }
 vm "sudo mkdir -p '$MEDIA/Films' '$MEDIA/Séries'"
 # Films and series only: the share may also hold the photos of 015-photos.
 FS='("Films", "Séries")'
@@ -35,7 +37,8 @@ check "a bad Plex claim code is refused" "$(c POST /api/mediaservers/plex/claim 
 # ---- Jellyfin as an App Center container, set up on install ----
 pull_image jellyfin/jellyfin:latest
 check "Jellyfin installed as an app" "$(jobw "$(c POST /api/apps/jellyfin/install -d "{\"name\":\"jellyfin\",\"values\":{\"CONFIG_DIR\":\"/srv/strata/main/apps/jellyfin/config\",\"MEDIA_DIR\":\"$MEDIA\"}}")")" "success"
-check "set up in its container" "$(ms jellyfin 'print(m["mode"], m["stack"], m["connected"], m["admin"], sorted(x for x in m["libraries"] if x in '"$FS"'), m.get("problem", ""))')" "container jellyfin True admin ['Films', 'Séries'] "
+# .get: a setup that did not finish prints its problem instead of nothing.
+check "set up in its container" "$(ms jellyfin 'print(m["mode"], m.get("stack"), m["connected"], m.get("admin"), sorted(x for x in m["libraries"] if x in '"$FS"'), m.get("problem", ""))')" "container jellyfin True admin ['Films', 'Séries'] "
 check "the share is at the same path in the container" "$(vm "sudo cat /var/lib/strata/stacks/jellyfin/compose.media.yaml")" "target: \"$MEDIA\""
 PW=$(c GET /api/mediaservers/jellyfin/admin | py 'print(d["password"])')
 check "the administrator signs in to Jellyfin" "$(jflogin admin "$PW")" "token"
@@ -48,8 +51,9 @@ check "package installed" "$(vm "dpkg-query -W -f '\${db:Status-Abbrev}' jellyfi
 check "repository signed by the pinned key" "$(vm "cat /etc/apt/sources.list.d/jellyfin.sources; gpg --show-keys --with-colons /etc/apt/keyrings/jellyfin.gpg | grep -m1 ^fpr")" "4918AABC486CA052358D778D49023CD01DE21A7B"
 check "repository is repo.jellyfin.org" "$(vm "cat /etc/apt/sources.list.d/jellyfin.sources")" "URIs: https://repo.jellyfin.org/debian"
 check "the container is stopped" "$(vm "docker ps --filter label=com.docker.compose.project=jellyfin -q | wc -l")" "0"
-# Jellyfin may still be starting after the move on a slow machine.
-for _ in $(seq 1 60); do [ "$(jflogin admin "$PW")" = token ] && break; sleep 3; done
+# Jellyfin may still be starting after the move on a slow machine (its
+# first start on the package migrates the copied database): up to 10 minutes.
+for _ in $(seq 1 200); do [ "$(jflogin admin "$PW")" = token ] && break; sleep 3; done
 check "the same accounts after the move" "$(jflogin admin "$PW")" "token"
 check "libraries kept" "$(ms jellyfin 'print(sorted(x for x in m["libraries"] if x in '"$FS"'))')" "['Films', 'Séries']"
 DI=$(vm "cat /etc/systemd/system/jellyfin.service.d/strataos.conf")

@@ -64,8 +64,8 @@ func TestCfapiEndToEnd(t *testing.T) {
 	if err != nil {
 		t.Fatal("placeholder:", err)
 	}
-	if st.Size() != 16 || nas.read != 0 {
-		t.Fatal("size", st.Size(), nas.read)
+	if st.Size() != 16 || nas.bytesRead() != 0 {
+		t.Fatal("size", st.Size(), nas.bytesRead())
 	}
 	if a := p.attrs("Docs/docs/report.txt"); a&attrRecallOnDataAccess == 0 {
 		t.Errorf("not a cloud file: attributes %#x", a)
