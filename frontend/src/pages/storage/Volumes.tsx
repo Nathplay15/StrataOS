@@ -14,21 +14,26 @@ import { DiskPicker } from "../../components/DiskPicker";
 import { DangerDialog } from "../../components/DangerDialog";
 import { ItemMenu } from "./ItemMenu";
 import { tr } from "../../lib/i18n";
-import { simpleMode, useUILevel } from "../../lib/uilevel";
+import { experimentalOn, simpleMode, useUILevel } from "../../lib/uilevel";
 
-const btrfsProfiles = [
+// Btrfs RAID 5/6 is experimental: offered once the experimental features
+// are on (the current profile of a volume always stays in the list).
+const btrfsProfiles: { id: string; label: string; min: number; experimental?: boolean }[] = [
   { id: "single", label: tr("Single (no redundancy)"), min: 1 },
   { id: "raid0", label: tr("RAID 0 (striping)"), min: 2 },
   { id: "raid1", label: tr("RAID 1 (2 copies)"), min: 2 },
   { id: "raid1c3", label: tr("RAID 1C3 (3 copies)"), min: 3 },
   { id: "raid1c4", label: tr("RAID 1C4 (4 copies)"), min: 4 },
   { id: "raid10", label: tr("RAID 10"), min: 4 },
-  { id: "raid5", label: tr("RAID 5 (experimental)"), min: 2 },
-  { id: "raid6", label: tr("RAID 6 (experimental)"), min: 3 },
+  { id: "raid5", label: tr("RAID 5 (experimental)"), min: 2, experimental: true },
+  { id: "raid6", label: tr("RAID 6 (experimental)"), min: 3, experimental: true },
 ];
+const profilesFor = (disks: number, experimental: boolean, current?: string) =>
+  btrfsProfiles.filter((p) => p.min <= disks && (!p.experimental || experimental || p.id === current));
 
 function CreateModal({ onClose }: { onClose: () => void }) {
   const disks = useDisks();
+  const exp = experimentalOn(useUILevel());
   const [name, setName] = useState("volume1");
   const [fsType, setFsType] = useState("ext4");
   const [devices, setDevices] = useState<string[]>([]);
@@ -65,7 +70,7 @@ function CreateModal({ onClose }: { onClose: () => void }) {
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label={tr("Data profile")} hint={tr("Metadata automatically uses a redundant profile.")}>
               <Select value={devices.length > 1 ? dataProfile : "single"} disabled={devices.length < 2} onChange={(e) => setDataProfile(e.target.value)}>
-                {btrfsProfiles.filter((p) => p.min <= Math.max(devices.length, 1)).map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+                {profilesFor(Math.max(devices.length, 1), exp).map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
               </Select>
             </Field>
             <div className="pt-6"><Switch checked={compression} onChange={setCompression} label={tr("zstd compression")} hint={tr("Saves space, minimal CPU cost")} /></div>
@@ -127,6 +132,7 @@ export function ImportModal({ onClose }: { onClose: () => void }) {
 
 function BtrfsPanel({ v }: { v: Volume }) {
   const disks = useDisks();
+  const exp = experimentalOn(useUILevel());
   const { confirm } = useUI();
   const { data, isLoading, error } = useQuery({ queryKey: ["btrfs", v.id], queryFn: () => api.get<BtrfsInfo>(`/api/storage/volumes/${v.id}/btrfs`), refetchInterval: 10000 });
   const act = useAction((p: { action: string; body?: object }) => api.post(`/api/storage/volumes/${v.id}/btrfs/${p.action}`, p.body ?? {}), { success: tr("Operation completed") });
@@ -215,7 +221,7 @@ function BtrfsPanel({ v }: { v: Volume }) {
         <div className="space-y-3">
           <Field label={tr("New data profile")}>
             <Select value={convert ?? ""} onChange={(e) => setConvert(e.target.value)}>
-              {btrfsProfiles.filter((p) => p.min <= data.devices.length).map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+              {profilesFor(data.devices.length, exp, data.dataProfile?.toLowerCase()).map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
             </Select>
           </Field>
           <Notice>{tr("The conversion is done online via a full balance; it may take several hours.")}</Notice>

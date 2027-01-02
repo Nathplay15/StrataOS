@@ -21,6 +21,16 @@ type UIState struct {
 	// StartSkipped: the optional steps of that list an administrator said
 	// are not for this home ("phoneApp", "usbCopy", "remoteAccess"…).
 	StartSkipped []string `json:"startSkipped,omitempty"`
+	// Experimental: the features that are not finished yet are offered
+	// (experimental.go: Android apps on the TV, macOS virtual machines, the
+	// ChatGPT account sign-in of the assistant, Btrfs RAID 5 and 6). Off by
+	// default (0.27): they are out of the menus and their API refuses.
+	Experimental bool `json:"experimental,omitempty"`
+	// ExperimentalChecked: the setup of a new NAS, or the first start of
+	// 0.27 on an older one, already looked whether one of them was in use
+	// (MigrateExperimental). Never looked at again, so the choice of an
+	// administrator stays.
+	ExperimentalChecked bool `json:"experimentalChecked,omitempty"`
 }
 
 // Advanced reports whether every feature is shown.

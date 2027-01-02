@@ -39,6 +39,10 @@ type uiInfo struct {
 	// (h_appstore.go): out of every menu, administrators' too. They are
 	// also in AppsOff, for older clients.
 	NotInstalled []string `json:"notInstalled"`
+	// Experimental: the experimental features are offered (Settings →
+	// Experimental features, h_experimental.go); off, they are out of the
+	// menus, the launcher, the search and the App Center.
+	Experimental bool `json:"experimental"`
 }
 
 // featuresCache keeps the features in use for a short while: some come from
@@ -61,6 +65,7 @@ func (s *Server) uiInfo(admin bool) uiInfo {
 		out.Assistant = assistantReady(&st.Settings)
 		out.AppsOff = appsOff(st)
 		out.NotInstalled = appsNotInstalled(st)
+		out.Experimental = st.UI.Experimental
 	})
 	if s.listsOff() {
 		out.AppsOff = append(out.AppsOff, "lists")
@@ -296,6 +301,7 @@ func exists(p string) bool {
 }
 
 func (s *Server) uiRoutes() {
+	s.experimentalRoutes()
 	s.user("GET /api/ui", func(r *http.Request) (any, error) {
 		return s.uiInfo(isAdmin(r)), nil
 	})

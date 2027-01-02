@@ -6,6 +6,8 @@
 # of the NAS checked and queued.
 
 section "Android apps (experimental): prerequisites"
+# An experimental feature (0.27): turned on here, off again at the end.
+c PUT /api/ui/experimental -d '{"enabled":true}' >/dev/null
 check "off by default, not in the catalog" "$(c GET /api/system/hdmi/apps | py 'print(d["android"]["enabled"], "android" in [a["id"] for a in d["catalog"]])')" "False False"
 check "turned on" "$(c PUT /api/system/hdmi/apps -d '{"android":true}' >/dev/null; c GET /api/system/hdmi/apps | py 'print(d["android"]["enabled"], "android" in [a["id"] for a in d["catalog"]])')" "True True"
 check "every prerequisite listed" "$(c GET /api/system/hdmi/apps | py 'print([x["id"] for x in d["android"]["checks"]])')" "['arch', 'memory', 'binder', 'waydroid', 'compositor', 'image', 'gpu']"
@@ -51,3 +53,4 @@ check "turned off: APK files refused" "$(c POST /api/system/hdmi/android/apk -d 
 c DELETE /api/shares/Apk170 >/dev/null
 vm "sudo rm -rf /srv/strata/main/Apk170 /var/lib/strata/waydroid"
 c PUT /api/system/hdmi/apps -d '{"row":[{"id":"youtube"}]}' >/dev/null
+check "experimental features off again" "$(c PUT /api/ui/experimental -d '{"enabled":false}' | py 'print(d["experimental"])')" "False"

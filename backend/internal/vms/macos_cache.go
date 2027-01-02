@@ -36,6 +36,10 @@ func macosCacheFiles(root string) []string {
 	return out
 }
 
+// MacOSImagesPresent: a macOS virtual machine was made on this NAS (its
+// images are in a volume's cache folder).
+func MacOSImagesPresent() bool { return len(macosCacheFiles("/srv/strata")) > 0 }
+
 // chainOf follows the backing files of a disk (overlays of snapshots
 // included), 32 levels at most.
 func chainOf(path string, backing func(string) string) []string {

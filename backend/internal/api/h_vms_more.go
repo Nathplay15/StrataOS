@@ -250,6 +250,9 @@ func (s *Server) vmMoreRoutes() {
 
 	// ---- macOS (OpenCore, experimental) ----
 	s.admin("GET /api/vms/macos", func(r *http.Request) (any, error) {
+		if err := s.needExperimental(); err != nil {
+			return nil, err
+		}
 		return vms.MacOSVersions(), nil
 	})
 	// The host and the shared images: invariant TSC (macOS stops at boot
@@ -275,6 +278,9 @@ func (s *Server) vmMoreRoutes() {
 		return map[string]any{"removed": removed, "freed": freed}, nil
 	})
 	s.admin("POST /api/vms/macos", func(r *http.Request) (any, error) {
+		if err := s.needExperimental(); err != nil {
+			return nil, err
+		}
 		var req vms.MacOSReq
 		if err := decode(r, &req); err != nil {
 			return nil, err

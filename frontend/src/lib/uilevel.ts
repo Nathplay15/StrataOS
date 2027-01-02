@@ -17,6 +17,9 @@ export interface Leveled {
   feature?: string;
   /** Built-in app this item opens (hidden while the app is turned off). */
   app?: string;
+  /** Not finished yet: shown only once an administrator turned on the
+   *  experimental features (with an "Experimental" badge). */
+  experimental?: boolean;
 }
 
 const ADVANCED: UIInfo = { level: "advanced", inUse: [], assistant: true };
@@ -36,8 +39,13 @@ export function useUILevel(me?: Me): UIInfo {
 /** Simple mode is on (advanced features hidden). */
 export const simpleMode = (ui: UIInfo) => ui.level === "simple";
 
-/** Shown at this level: not advanced, every feature shown, or already in use. */
+/** The experimental features are offered on this NAS (Settings → Experimental features). */
+export const experimentalOn = (ui: UIInfo) => !!ui.experimental;
+
+/** Shown at this level: not advanced, every feature shown, or already in
+ *  use; an experimental item only while the experimental features are on. */
 export function shown(ui: UIInfo, item: Leveled & { id?: string }): boolean {
+  if (item.experimental && !ui.experimental) return false;
   if (item.level !== "advanced" || ui.level === "advanced") return true;
   const f = item.feature ?? item.id;
   return !!f && ui.inUse.includes(f);

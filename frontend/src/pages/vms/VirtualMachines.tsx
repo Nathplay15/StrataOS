@@ -7,6 +7,8 @@ import { bytes, cx, num } from "../../lib/format";
 import { Badge, Button, Card, Checkbox, Empty, ErrorBox, Field, IconButton, Input, Modal, Notice, PageHeader, Popover, Select, Spinner, Switch, Tabs, useUI } from "../../components/ui";
 import { tr, trn } from "../../lib/i18n";
 import { QuickBridge } from "../../components/QuickBridge";
+import { ExperimentalBadge } from "../../components/Experimental";
+import { experimentalOn, useUILevel } from "../../lib/uilevel";
 import { useIntent } from "../../lib/intent";
 import type { CloudImage, ImportInfo, Installer, MacOSHost, MacOSVersion, VM, VMData } from "./types";
 import type { LXCData } from "./containers/types";
@@ -309,15 +311,17 @@ function VMCard({ vm, mem, onConsole, onEdit, onSnapshots, onClone, onLog, onFir
 
 type Source = "cloud" | "iso" | "import" | "macos";
 
-const sources: { id: Source; icon: React.ReactNode; label: string; sub: string }[] = [
+// macOS is experimental: offered once the experimental features are on.
+const sources: { id: Source; icon: React.ReactNode; label: string; sub: string; experimental?: boolean }[] = [
   { id: "cloud", icon: <Cloud size={18} />, label: tr("Cloud image"), sub: tr("Debian or Ubuntu, configured by cloud-init: ready over SSH in a minute") },
   { id: "iso", icon: <Disc3 size={18} />, label: tr("Install from an ISO"), sub: tr("Any operating system, installed from the console") },
   { id: "import", icon: <FileInput size={18} />, label: tr("Import"), sub: tr("OVA / OVF, VMDK, VHD(X), qcow2 or raw disk from another hypervisor") },
-  { id: "macos", icon: <Apple size={18} />, label: tr("macOS (experimental)"), sub: tr("Installed from Apple's recovery servers via OpenCore; finish the installation in the console") },
+  { id: "macos", icon: <Apple size={18} />, experimental: true, label: tr("macOS"), sub: tr("Installed from Apple's recovery servers via OpenCore; finish the installation in the console") },
 ];
 
 function CreateVM({ bridges, onClose }: { bridges: string[]; onClose: () => void }) {
   const bridgeLabel = useBridgeLabel();
+  const ui = useUILevel();
   const [source, setSource] = useState<Source>("cloud");
   const [f, setF] = useState({ name: "", os: "linux", vcpus: 2, memoryMb: 2048, diskGb: 20, iso: "", storage: "", network: "nat", firmware: "uefi", autostart: false });
   const [ci, setCi] = useState({ image: "debian13", user: "debian", password: "", sshKeys: "", packages: "", address: "", gateway: "", dns: "" });
@@ -367,10 +371,10 @@ function CreateVM({ bridges, onClose }: { bridges: string[]; onClose: () => void
     <Modal open onClose={onClose} title={tr("New virtual machine")} wide footer={<><Button onClick={onClose}>{tr("Cancel")}</Button><Button variant="primary" loading={create.isPending} disabled={!canCreate} onClick={() => create.mutate()}>{source === "import" ? tr("Import and start") : tr("Create and start")}</Button></>}>
       <ErrorBox error={create.error || inspect.error} />
       <div className="mb-5 grid gap-2 sm:grid-cols-3">
-        {sources.map((s) => (
+        {sources.filter((s) => !s.experimental || experimentalOn(ui)).map((s) => (
           <button key={s.id} type="button" onClick={() => pick(s.id)} className={cx("flex items-start gap-2.5 rounded-xl border px-3 py-2.5 text-left transition", source === s.id ? "border-accent bg-accent-soft" : "border-line bg-panel-2 hover:border-accent/40")}>
             <span className="mt-0.5 text-accent">{s.icon}</span>
-            <span><span className="block text-[13px] font-medium">{s.label}</span><span className="block text-muted text-[11.5px]">{s.sub}</span></span>
+            <span><span className="flex flex-wrap items-center gap-1.5 text-[13px] font-medium">{s.label}{s.experimental && <ExperimentalBadge />}</span><span className="block text-muted text-[11.5px]">{s.sub}</span></span>
           </button>
         ))}
       </div>

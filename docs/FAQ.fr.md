@@ -239,6 +239,10 @@ Panneau de configuration → Alimentation → **Rapport énergie** montre l'éne
 
 Les applications et les conteneurs se mettent à jour séparément de StrataOS. Toutes les 12 heures, StrataOS regarde si une image plus récente existe ; l'application ou le conteneur affiche alors **Mise à jour disponible**, et **Mettre à jour** (ou **Tout mettre à jour**) le recrée avec les mêmes réglages, en remettant la version précédente si la nouvelle ne démarre pas. Les mises à jour peuvent aussi suivre un planning (Tâches planifiées).
 
+### Où sont les applications Android, les machines virtuelles macOS et la connexion ChatGPT ?
+
+Ce sont des **fonctions expérimentales** : pas encore terminées, donc masquées par défaut. Un administrateur les active dans Paramètres → **Fonctions expérimentales** (la recherche la trouve) ; elles portent alors un badge *Expérimental*, tout comme Btrfs RAID 5/6. Elles peuvent changer ou cesser de fonctionner dans une version suivante. Un NAS qui utilisait déjà l'une d'elles avant la 0.27 les garde activées.
+
 ## Venir d'un autre NAS
 
 ### J'ai un Synology / QNAP / UGREEN. Comment déplacer mes fichiers ?

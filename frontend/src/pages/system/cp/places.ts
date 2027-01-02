@@ -13,6 +13,7 @@ export interface Place {
  *  the search, the security advisor) and their module. */
 export const CARD_PLACE: Record<string, Place> = {
   "settings-advanced-features": { module: "home" },
+  "settings-experimental": { module: "about", tab: "general" },
   "settings-time": { module: "time" },
   "settings-console": { module: "tv", tab: "output" },
   "settings-hdmi": { module: "tv", tab: "output" },

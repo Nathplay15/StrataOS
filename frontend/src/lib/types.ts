@@ -31,6 +31,8 @@ export interface UIInfo {
   appsOff?: string[];
   /** StrataOS apps not installed (App Center): out of every menu, administrators' too. */
   notInstalled?: string[];
+  /** Experimental features offered (Settings → Experimental features); off by default. */
+  experimental?: boolean;
 }
 
 /** The first-run wizard after the account: next step (2 storage, 3 folders, 4 services, 5 summary). */

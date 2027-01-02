@@ -6428,5 +6428,11 @@
  "état du conteneur inconnu": "stato del container sconosciuto",
  "choisissez un dossier dans un volume du NAS (sous /srv/strata)": "scegliere una cartella all'interno di un volume del NAS (sotto /srv/strata)",
  "le nom du dossier contient un caractère non pris en charge ici ($, guillemets, barre oblique inverse)": "il nome della cartella contiene un carattere non supportato qui ($, virgolette, barra rovesciata)",
- "ce dossier est un lien qui sort du stockage du NAS": "questa cartella è un collegamento che porta fuori dall'archiviazione del NAS"
+ "ce dossier est un lien qui sort du stockage du NAS": "questa cartella è un collegamento che porta fuori dall'archiviazione del NAS",
+ "C'est une fonction expérimentale : un administrateur peut activer Paramètres → Fonctions expérimentales pour l'utiliser": "È una funzione sperimentale: un amministratore può attivare Impostazioni → Funzioni sperimentali per usarla",
+ "Les applications Android sont encore activées pour la TV : désactivez-les d'abord (TV et HDMI → Applications sur la TV)": "Le app Android sono ancora attive per la TV: disattivale prima (TV e HDMI → App sulla TV)",
+ "Un compte ChatGPT est encore configuré pour l'assistant : supprimez-le d'abord (Réglages des applications → Assistant (IA))": "Un account ChatGPT è ancora configurato per l'assistente: rimuovilo prima (Impostazioni delle app → Assistente (IA))",
+ "Fonctions expérimentales activées": "Funzioni sperimentali attivate",
+ "Fonctions expérimentales désactivées": "Funzioni sperimentali disattivate",
+ "Fonctions expérimentales gardées actives : ce NAS les utilise déjà ({0})": "Funzioni sperimentali mantenute attive: questo NAS le usa già ({0})"
 }

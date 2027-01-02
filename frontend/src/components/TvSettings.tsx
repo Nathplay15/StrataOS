@@ -4,7 +4,8 @@ import { ArrowDown, ArrowUp, Bluetooth, CheckCircle2, CloudSun, Gamepad2, Hourgl
 import { api, q } from "../lib/api";
 import { useAction } from "../lib/hooks";
 import { srv, tr, trn } from "../lib/i18n";
-import { simpleMode, useUILevel } from "../lib/uilevel";
+import { experimentalOn, simpleMode, useUILevel } from "../lib/uilevel";
+import { ExperimentalBadge } from "./Experimental";
 import { Badge, Button, Card, Checkbox, ErrorBox, Field, IconButton, Input, Modal, Notice, Select, Switch, useUI } from "./ui";
 import { AppTile, appNotes, groupLabel, tvGroups, type TvApp } from "../pages/tv/TvApps";
 import { cx, dateTime } from "../lib/format";
@@ -282,6 +283,7 @@ export function TvAppsCard() {
     onDone: done,
   });
   const wvCheck = useAction(() => api.post("/api/system/hdmi/widevine/check"), { onDone: done });
+  const ui = useUILevel();
   const d = info.data;
   if (!d || !row) return <Card id="settings-tv-apps" title={<span className="flex items-center gap-2"><LayoutGrid size={16} /> {tr("Apps on the TV")}</span>}><ErrorBox error={info.error} /></Card>;
   const all = [...d.catalog, ...d.row.filter((a) => !d.catalog.some((c) => c.id === a.id))];
@@ -419,8 +421,8 @@ export function TvAppsCard() {
           {d.updates.widevine.error && wv.installed && <Notice tone="warn">{srv(d.updates.widevine.error)}</Notice>}
         </div>
 
-        <div className="space-y-3 rounded-lg border border-line p-3">
-          <Switch checked={d.android.enabled} disabled={android.isPending} onChange={(v) => android.mutate(v)} label={tr("Android apps (experimental)")}
+        {(experimentalOn(ui) || d.android.enabled) && <div className="space-y-3 rounded-lg border border-line p-3">
+          <Switch checked={d.android.enabled} disabled={android.isPending} onChange={(v) => android.mutate(v)} label={<span className="inline-flex flex-wrap items-center gap-2">{tr("Android apps")} <ExperimentalBadge /></span>}
             hint={tr("Android (LineageOS, without Google apps) in Waydroid, with F-Droid and APK files of the NAS. It only runs while an Android app is on the TV. Netflix, Prime Video, Disney+ and similar usually refuse to run there (uncertified device): use their web apps above instead.")} />
           {d.android.enabled && (
             <>
@@ -432,7 +434,7 @@ export function TvAppsCard() {
                   </div>
                 ))}
               </div>
-              {d.android.refusal && <Notice tone="warn">{d.android.refusal}</Notice>}
+              {d.android.refusal && <Notice tone="warn">{srv(d.android.refusal)}</Notice>}
               {d.android.hardware && !d.android.ready && <InstallTools component="android" text={tr("Installs Waydroid and downloads Android without Google apps (about 1 GB).")} />}
               {d.android.ready && (
                 <div className="flex flex-wrap items-end gap-2">
@@ -445,7 +447,7 @@ export function TvAppsCard() {
               <p className="text-[12px] text-muted">{tr("F-Droid updates its apps by itself (turned on at Android's first start). An APK file added from a NAS folder is installed again when a newer version of the same app is put in that folder.")}</p>
             </>
           )}
-        </div>
+        </div>}
         <ErrorBox error={info.error ?? save.error ?? android.error ?? widevine.error ?? unWidevine.error ?? queue.error ?? auto.error ?? check.error ?? wvCheck.error} />
       </div>
     </Card>

@@ -37,6 +37,8 @@ func chatgptServer(t *testing.T) (*Server, *httptest.Server, string) {
 	hash, _ := hashPassword("Secret-Pass-1")
 	_ = s.store.Update(func(st *store.State) error {
 		st.Users = append(st.Users, &store.User{Username: "bob", PasswordHash: hash, Role: "admin"})
+		// The ChatGPT sign-in is an experimental feature (0.27).
+		st.UI.Experimental = true
 		return nil
 	})
 	ts := httptest.NewServer(http.HandlerFunc(s.ServeHTTP))

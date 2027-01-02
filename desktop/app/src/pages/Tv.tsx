@@ -210,6 +210,9 @@ function AppsTab() {
   });
   const wvCheck = useAction(() => api.post("/api/system/hdmi/widevine/check"), { onDone: done });
   const queue = useAction(() => api.post("/api/system/hdmi/android/apk", { path: apk }), { success: t("The app will be installed the next time Android starts on the TV"), onDone: () => setApk("") });
+  // Android apps are an experimental feature (NAS 0.27): offered once an
+  // administrator turned them on (an older NAS says nothing: shown).
+  const ui = useQuery({ queryKey: ["ui"], queryFn: () => api.get<{ experimental?: boolean }>("/api/ui"), staleTime: 30000 });
 
   if (info.isLoading) return <Spinner />;
   if (tooOld(info.error)) return <Notice tone="warn">{t("This NAS is older than StrataOS 0.17: update it to choose the apps of the TV.")}</Notice>;
@@ -279,7 +282,7 @@ function AppsTab() {
         </div>
       </Card>
 
-      <Card title={t("Android apps (experimental)")}>
+      {(ui.data?.experimental !== false || d.android.enabled) && <Card title={t("Android apps (experimental)")}>
         <div className="space-y-3">
           <Switch checked={d.android.enabled} disabled={android.isPending} onChange={(v) => android.mutate(v)} label={t("Android apps (experimental)")}
             hint={t("Android (LineageOS, without Google apps) in Waydroid, with F-Droid and APK files of the NAS. It only runs while an Android app is on the TV. Netflix, Prime Video, Disney+ and similar usually refuse to run there (uncertified device): use their web apps above instead.")} />
@@ -307,7 +310,7 @@ function AppsTab() {
           )}
           <ErrorBox error={android.error ?? queue.error} />
         </div>
-      </Card>
+      </Card>}
       {adding && <CatalogModal all={all} row={row} widevine={wv.installed} android={d.android.enabled}
         onAdd={(id) => setEdit([...row, { id, hidden: [], server: "" }])}
         onRemove={(id) => setEdit(row.filter((r) => r.id !== id))}

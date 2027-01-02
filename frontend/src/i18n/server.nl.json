@@ -6428,5 +6428,11 @@
  "état du conteneur inconnu": "onbekende containerstatus",
  "choisissez un dossier dans un volume du NAS (sous /srv/strata)": "kies een map binnen een volume van de NAS (onder /srv/strata)",
  "le nom du dossier contient un caractère non pris en charge ici ($, guillemets, barre oblique inverse)": "de mapnaam bevat een teken dat hier niet wordt ondersteund ($, aanhalingstekens, backslash)",
- "ce dossier est un lien qui sort du stockage du NAS": "deze map is een koppeling die buiten de opslag van de NAS leidt"
+ "ce dossier est un lien qui sort du stockage du NAS": "deze map is een koppeling die buiten de opslag van de NAS leidt",
+ "C'est une fonction expérimentale : un administrateur peut activer Paramètres → Fonctions expérimentales pour l'utiliser": "Dit is een experimentele functie: een beheerder kan Instellingen → Experimentele functies inschakelen om ze te gebruiken",
+ "Les applications Android sont encore activées pour la TV : désactivez-les d'abord (TV et HDMI → Applications sur la TV)": "Android-apps staan nog aan voor de tv: zet ze eerst uit (Tv en HDMI → Apps op de tv)",
+ "Un compte ChatGPT est encore configuré pour l'assistant : supprimez-le d'abord (Réglages des applications → Assistant (IA))": "Er is nog een ChatGPT-account ingesteld voor de assistent: verwijder het eerst (App-instellingen → Assistent (AI))",
+ "Fonctions expérimentales activées": "Experimentele functies ingeschakeld",
+ "Fonctions expérimentales désactivées": "Experimentele functies uitgeschakeld",
+ "Fonctions expérimentales gardées actives : ce NAS les utilise déjà ({0})": "Experimentele functies blijven aan: deze NAS gebruikt ze al ({0})"
 }

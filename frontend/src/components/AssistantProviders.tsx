@@ -7,6 +7,8 @@ import type { AssistantProvider } from "../lib/types";
 import { Badge, Button, ErrorBox, Field, IconButton, Input, Notice, Select, Switch } from "./ui";
 import { tr, locale, srv } from "../lib/i18n";
 import { ChatGPTSignIn } from "./ChatGPTSignIn";
+import { ExperimentalBadge } from "./Experimental";
+import { experimentalOn, useUILevel } from "../lib/uilevel";
 import { LocalModels, sameModel } from "./LocalModels";
 
 type ProviderList = { providers: AssistantProvider[]; default: string };
@@ -55,6 +57,8 @@ export function ModelPicker({ models, value, onChange, loading, className, ariaL
  * Saved with PUT /api/assistant/providers (secrets come back masked). */
 export function AssistantProvidersCard() {
   const data = useQuery({ queryKey: ["assistant-providers"], queryFn: () => api.get<ProviderList>("/api/assistant/providers") });
+  // The ChatGPT account sign-in is experimental.
+  const chatgpt = experimentalOn(useUILevel());
   const [list, setList] = useState<AssistantProvider[]>([]);
   const [def, setDef] = useState("");
   const loaded = useRef(false);
@@ -93,7 +97,7 @@ export function AssistantProvidersCard() {
   return (
     <div className="space-y-4">
       <ErrorBox error={data.error} />
-      {list.length === 0 && <Notice tone="warn">{tr("No AI provider yet: add one below (a local model on the NAS, an API key or a ChatGPT account).")}</Notice>}
+      {list.length === 0 && <Notice tone="warn">{chatgpt ? tr("No AI provider yet: add one below (a local model on the NAS, an API key or a ChatGPT account).") : tr("No AI provider yet: add one below (a local model on the NAS or an API key).")}</Notice>}
       <PresetSetup onAdd={(p) => {
         const id = newID();
         const providers = [...list, { ...p, id }];
@@ -106,7 +110,7 @@ export function AssistantProvidersCard() {
       ))}
       <div className="flex flex-wrap gap-2">
         <Button size="sm" icon={<HardDrive size={14} />} onClick={() => add({ name: tr("Local (Ollama)"), kind: "endpoint", url: OLLAMA, model: "" })}>{tr("Add a local model (Ollama)")}</Button>
-        <Button size="sm" icon={<Sparkles size={14} />} onClick={() => add({ name: "ChatGPT", kind: "chatgpt", model: "" })}>{tr("Add a ChatGPT account")}</Button>
+        {chatgpt && <Button size="sm" icon={<Sparkles size={14} />} onClick={() => add({ name: "ChatGPT", kind: "chatgpt", model: "" })}>{tr("Add a ChatGPT account")}</Button>}
         <Button size="sm" icon={<Cloud size={14} />} onClick={() => add({ name: "OpenAI", kind: "endpoint", url: "https://api.openai.com/v1", model: "" })}>{tr("Add another address by hand")}</Button>
       </div>
       <LocalModels current={ollama?.model} key={ollama?.model} onUse={(name) => (ollama ? update(ollama.id, { model: name }) : add({ name: tr("Local (Ollama)"), kind: "endpoint", url: OLLAMA, model: name }))}
@@ -188,6 +192,7 @@ function ProviderEditor({ p, saved, isDefault, onDefault, onChange, onRemove }: 
       <div className="flex flex-wrap items-center gap-2">
         {p.kind === "chatgpt" ? <Sparkles size={16} /> : cloud ? <Cloud size={16} /> : <HardDrive size={16} />}
         <Input className="!w-auto flex-1 font-medium" aria-label={tr("Name")} value={p.name} onChange={(e) => onChange({ name: e.target.value })} maxLength={40} />
+        {p.kind === "chatgpt" && <ExperimentalBadge />}
         {isDefault ? <Badge tone="accent"><Star size={12} /> {tr("Default")}</Badge> : <Button size="sm" variant="ghost" icon={<Star size={14} />} onClick={onDefault}>{tr("Make default")}</Button>}
         <IconButton title={tr("Remove")} onClick={onRemove}><Trash2 size={15} /></IconButton>
       </div>
