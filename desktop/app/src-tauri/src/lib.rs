@@ -52,12 +52,22 @@ const PENDING_SAVE_TTL: std::time::Duration = std::time::Duration::from_secs(120
 
 /// Opens the save dialog (server side) and remembers the chosen path for one
 /// `save_text`/`save_bytes` call from the same window.
+/// Refuses a command from a web interface window (see `logic::own_window`).
+fn own(window: &tauri::WebviewWindow) -> Result<(), String> {
+    if logic::own_window(window.label()) {
+        Ok(())
+    } else {
+        Err("not available in this window".into())
+    }
+}
+
 #[tauri::command]
 fn pick_save(
     app: AppHandle,
     window: tauri::WebviewWindow,
     default_path: String,
 ) -> Result<Option<String>, String> {
+    own(&window)?;
     use tauri_plugin_dialog::DialogExt;
     let name = PathBuf::from(&default_path)
         .file_name()
@@ -110,6 +120,7 @@ fn take_pending_save(path: &str, window: &str) -> Result<(), String> {
 #[tauri::command]
 fn download_to_computer(
     app: AppHandle,
+    window: tauri::WebviewWindow,
     state: tauri::State<'_, Arc<AgentState>>,
     account: String,
     path: String,
@@ -117,6 +128,7 @@ fn download_to_computer(
     dir: bool,
     size: u64,
 ) -> Result<bool, String> {
+    own(&window)?;
     use tauri_plugin_dialog::DialogExt;
     if account.is_empty()
         || !account
@@ -234,7 +246,11 @@ fn dispatch(app: &AppHandle, actions: Vec<Action>) {
 }
 
 #[tauri::command]
-fn agent_info(state: tauri::State<'_, Arc<AgentState>>) -> Result<AgentInfo, String> {
+fn agent_info(
+    window: tauri::WebviewWindow,
+    state: tauri::State<'_, Arc<AgentState>>,
+) -> Result<AgentInfo, String> {
+    own(&window)?;
     if let Some(i) = state.info.lock().unwrap().clone() {
         return Ok(i);
     }
@@ -412,7 +428,12 @@ fn show_assistant(app: AppHandle) {
 
 /// Sets the global shortcut of the assistant ("" turns it off).
 #[tauri::command]
-fn set_assistant_shortcut(app: AppHandle, accel: String) -> Result<(), String> {
+fn set_assistant_shortcut(
+    app: AppHandle,
+    window: tauri::WebviewWindow,
+    accel: String,
+) -> Result<(), String> {
+    own(&window)?;
     use tauri_plugin_global_shortcut::GlobalShortcutExt;
     if !logic::shortcut_ok(&accel) {
         return Err("invalid shortcut".into());
@@ -429,10 +450,12 @@ fn set_assistant_shortcut(app: AppHandle, accel: String) -> Result<(), String> {
 #[tauri::command]
 async fn open_web_window(
     app: AppHandle,
+    window: tauri::WebviewWindow,
     url: String,
     title: String,
     key: String,
 ) -> Result<(), String> {
+    own(&window)?;
     if !logic::web_window_allowed(&url) {
         return Err("address refused".into());
     }
@@ -464,12 +487,19 @@ async fn open_web_window(
 /// Files on demand (Windows): registers the sync root with Explorer
 /// (async: WinRT calls off the main thread).
 #[tauri::command]
-async fn ondemand_register(id: String, path: String, name: String) -> Result<(), String> {
+async fn ondemand_register(
+    window: tauri::WebviewWindow,
+    id: String,
+    path: String,
+    name: String,
+) -> Result<(), String> {
+    own(&window)?;
     syncroot::register(&id, &path, &name)
 }
 
 #[tauri::command]
-async fn ondemand_unregister(id: String) -> Result<(), String> {
+async fn ondemand_unregister(window: tauri::WebviewWindow, id: String) -> Result<(), String> {
+    own(&window)?;
     syncroot::unregister(&id)
 }
 
@@ -479,7 +509,12 @@ fn integration_status() -> integration::Status {
 }
 
 #[tauri::command]
-fn integration_set(on: bool, labels: integration::Labels) -> Result<(), String> {
+fn integration_set(
+    window: tauri::WebviewWindow,
+    on: bool,
+    labels: integration::Labels,
+) -> Result<(), String> {
+    own(&window)?;
     integration::set(on, &labels)
 }
 

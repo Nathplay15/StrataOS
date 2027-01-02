@@ -444,7 +444,7 @@ func (s *Server) consoleRoutes() {
 
 	// Sign-in page, "Forgot password?": first the code alone (which accounts
 	// can be reset), then the code and the new password, which uses it up.
-	s.public("POST /api/login/recovery/check", func(r *http.Request) (any, error) {
+	s.publicForm("POST /api/login/recovery/check", func(r *http.Request) (any, error) {
 		var req struct {
 			Code string `json:"code"`
 		}
@@ -457,7 +457,7 @@ func (s *Server) consoleRoutes() {
 		admins := s.recoveryAdmins()
 		return map[string]any{"admins": admins, "canCreate": len(admins) == 0}, nil
 	})
-	s.public("POST /api/login/recovery/reset", func(r *http.Request) (any, error) {
+	s.publicForm("POST /api/login/recovery/reset", func(r *http.Request) (any, error) {
 		var req struct {
 			Code            string `json:"code"`
 			Username        string `json:"username"`

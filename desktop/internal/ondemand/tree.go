@@ -132,6 +132,11 @@ func (t *Tree) Apply(c engine.Changes, reset bool) []Change {
 		if e.Path == "" || e.Path == "." {
 			continue
 		}
+		// Like the full sync: a name that would lead out of the folder
+		// ("..", on Windows a backslash) or that this computer refuses.
+		if engine.LocalPathProblem(e.Path) != "" {
+			continue
+		}
 		if e.Dir && e.E2E {
 			t.hidden[e.Path] = true
 			t.removeLocked(e.Path, &out)

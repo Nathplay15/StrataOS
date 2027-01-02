@@ -134,6 +134,12 @@ pub fn web_window_allowed(u: &str) -> bool {
     }
 }
 
+/// The app's own windows (bundled pages): only they call the app's
+/// commands. The web interface windows show pages served by the NAS.
+pub fn own_window(label: &str) -> bool {
+    label == "main" || label == "assistant"
+}
+
 /// Icon shown by the tray for a state sent by the window.
 pub fn tray_icon_name(state: &str) -> &'static str {
     match state {
@@ -254,6 +260,14 @@ pub fn semver_of(debian: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn web_windows_call_no_command() {
+        assert!(own_window("main"));
+        assert!(own_window("assistant"));
+        assert!(!own_window("web-abc123"));
+        assert!(!own_window(""));
+    }
 
     fn args(l: &[&str]) -> Vec<String> {
         l.iter().map(|s| s.to_string()).collect()

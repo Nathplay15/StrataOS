@@ -20,15 +20,21 @@ import (
 
 // OpenRegularNoFollow opens path read-only without following a symbolic
 // link at the final component, and refuses anything but a regular file.
-// The parent folders are the caller's responsibility (an index root, a
-// share located by the API): what this closes is the file itself being
-// swapped for a link after it was authorized or indexed.
+// A folder on the way swapped for a link after the file was authorized or
+// indexed is refused too: the file actually opened must be at path itself
+// (path is absolute and canonical: share and index paths are).
 func OpenRegularNoFollow(path string) (*os.File, fs.FileInfo, error) {
 	fd, err := syscall.Open(path, syscall.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_CLOEXEC, 0)
 	if err != nil {
 		return nil, nil, err
 	}
 	f := os.NewFile(uintptr(fd), path)
+	if filepath.IsAbs(path) {
+		if real, err := os.Readlink(fmt.Sprintf("/proc/self/fd/%d", fd)); err != nil || real != filepath.Clean(path) {
+			f.Close()
+			return nil, nil, fmt.Errorf("%s is not at its place (a folder on the way is a link)", filepath.Base(path))
+		}
+	}
 	info, err := f.Stat()
 	if err != nil {
 		f.Close()

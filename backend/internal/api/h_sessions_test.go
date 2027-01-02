@@ -159,6 +159,7 @@ func TestRecordLoginNewDevice(t *testing.T) {
 		r := httptest.NewRequest("POST", "https://"+testHost+"/api/login", bytes.NewReader(body))
 		r.Header.Set("Content-Type", "application/json")
 		r.Header.Set("User-Agent", ua)
+		r.Header.Set("X-Strata", "1")
 		w := httptest.NewRecorder()
 		s.ServeHTTP(w, r)
 		return w

@@ -16,6 +16,7 @@ import (
 	"strataos/internal/agenda"
 	"strataos/internal/davcal"
 	"strataos/internal/i18n"
+	"strataos/internal/school"
 	"strataos/internal/store"
 	"strataos/internal/system"
 )
@@ -86,7 +87,7 @@ func (s *Server) agendaDAVCalendars(user string) []davcal.Calendar {
 		lang := st.MessageLang()
 		for _, c := range st.Agenda.Calendars {
 			if c.Reaches(user, groups) {
-				out = append(out, davcal.Calendar{ID: c.ID, Name: agendaName(c, lang), Color: c.Color, Dir: s.agendaCalDir(c.ID)})
+				out = append(out, davcal.Calendar{ID: c.ID, Name: agendaName(c, lang), Color: c.Color, Dir: s.agendaCalDir(c.ID), ReadOnly: c.AppOnly && c.Owner != user})
 			}
 		}
 	})
@@ -161,6 +162,19 @@ type agendaCal struct {
 	name string
 	coll davcal.Coll
 	meta *store.AgendaCalendar // nil: the personal calendar
+	// readOnly: kept by its owner's School app, not the caller's to write.
+	readOnly bool
+}
+
+// errAgendaReadOnly refuses a change to a calendar the School app keeps.
+var errAgendaReadOnly = &Error{Status: http.StatusForbidden, Msg: school.ErrReadOnly.Error()}
+
+// writable refuses a change to a read-only calendar.
+func (c agendaCal) writable() error {
+	if c.readOnly {
+		return errAgendaReadOnly
+	}
+	return nil
 }
 
 // agendaCalendar resolves a calendar id for the caller; another account's
@@ -189,7 +203,7 @@ func (s *Server) agendaCalendar(r *http.Request, id string) (agendaCal, error) {
 	if c == nil {
 		return agendaCal{}, notFound("calendar not found")
 	}
-	return agendaCal{id: id, name: agendaName(c, lang), coll: davcal.Coll{Dir: s.agendaCalDir(id), Ext: ".ics"}, meta: c}, nil
+	return agendaCal{id: id, name: agendaName(c, lang), coll: davcal.Coll{Dir: s.agendaCalDir(id), Ext: ".ics"}, meta: c, readOnly: c.AppOnly && c.Owner != me}, nil
 }
 
 // agendaReachable lists the calendars of the caller with their storage.

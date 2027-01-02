@@ -160,6 +160,10 @@ func localProblem(rel string) string {
 	return pathProblem(rel, func(n string) string { return localNameProblem(n, runtime.GOOS) })
 }
 
+// LocalPathProblem tells why a path the NAS sends cannot be used on this
+// computer ("" when it can): it never leads out of the folder.
+func LocalPathProblem(rel string) string { return localProblem(rel) }
+
 // safeDevice makes a device name usable inside a file name.
 func safeDevice(d string) string {
 	d = strings.Map(func(r rune) rune {

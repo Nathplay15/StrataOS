@@ -142,6 +142,9 @@ func (s *Server) agendaEventRoutes() {
 
 	s.agendaUser("POST /api/agenda/calendars/{id}/events", func(r *http.Request) (any, error) {
 		c, err := s.agendaCalendar(r, r.PathValue("id"))
+		if err == nil {
+			err = c.writable()
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -164,6 +167,9 @@ func (s *Server) agendaEventRoutes() {
 
 	s.agendaUser("PUT /api/agenda/calendars/{id}/events/{name}", func(r *http.Request) (any, error) {
 		c, err := s.agendaCalendar(r, r.PathValue("id"))
+		if err == nil {
+			err = c.writable()
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -186,6 +192,9 @@ func (s *Server) agendaEventRoutes() {
 		if req.Calendar != "" && req.Calendar != c.id {
 			// Moved to another calendar: written there, then removed here.
 			dst, err := s.agendaCalendar(r, req.Calendar)
+			if err == nil {
+				err = dst.writable()
+			}
 			if err != nil {
 				return nil, err
 			}
@@ -209,6 +218,9 @@ func (s *Server) agendaEventRoutes() {
 	// Deletes an event, or with ?occurrence= one time of a repeated one.
 	s.agendaUser("DELETE /api/agenda/calendars/{id}/events/{name}", func(r *http.Request) (any, error) {
 		c, err := s.agendaCalendar(r, r.PathValue("id"))
+		if err == nil {
+			err = c.writable()
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -274,6 +286,9 @@ func (s *Server) agendaEventRoutes() {
 	// same UID, is replaced).
 	s.agendaUser("POST /api/agenda/calendars/{id}/import", func(r *http.Request) (any, error) {
 		c, err := s.agendaCalendar(r, r.PathValue("id"))
+		if err == nil {
+			err = c.writable()
+		}
 		if err != nil {
 			return nil, err
 		}

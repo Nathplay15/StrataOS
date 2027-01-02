@@ -50,7 +50,7 @@ trap 'diag; cleanup_vm; exit 1' INT TERM
 B() { local j=$1; shift; V ssh "curl -s -m 30 -b /tmp/$j.jar -c /tmp/$j.jar $(printf '%q ' "$@")"; }
 BH() { local j=$1; shift; V ssh "curl -s -m 30 -o /dev/null -w '%{http_code} %{redirect_url}' -b /tmp/$j.jar -c /tmp/$j.jar $(printf '%q ' "$@")"; }
 NAS=http://127.0.0.1:7070
-nas_login() { B "$1" -X POST -H 'Content-Type: application/json' -d "{\"username\":\"$1\",\"password\":\"$2\"}" "$NAS/api/login" >/dev/null; }
+nas_login() { B "$1" -X POST -H 'X-Strata: 1' -H 'Content-Type: application/json' -d "{\"username\":\"$1\",\"password\":\"$2\"}" "$NAS/api/login" >/dev/null; }
 # approve <jar> <authorize url> [yes|no]: the sign-in page of the NAS, by hand.
 approve() {
   local loc id

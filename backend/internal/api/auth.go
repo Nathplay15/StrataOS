@@ -479,6 +479,19 @@ func (s *Server) authenticate(next http.Handler, adminOnly bool) http.Handler {
 	})
 }
 
+// sameOriginOnly guards the public forms sent before any session exists
+// (first setup, sign-in, recovery): SameSite cookies do not protect them,
+// and a form or a no-cors fetch from another site needs no preflight.
+func sameOriginOnly(h http.HandlerFunc) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !sameOrigin(r) {
+			writeErr(w, &Error{Status: http.StatusForbidden, Msg: "cross-origin request rejected"})
+			return
+		}
+		h(w, r)
+	})
+}
+
 // sameOrigin is a CSRF guard on top of SameSite=Strict cookies.
 func sameOrigin(r *http.Request) bool {
 	origin := r.Header.Get("Origin")
