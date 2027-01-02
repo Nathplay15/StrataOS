@@ -431,6 +431,13 @@ Done in 0.26.2:
 - [x] **Everyday ergonomics**: firewall by service, notification kinds, log alerts, backup steps, SSD cache assistant, ports in use.
 - [ ] Locate on a real enclosure: not verified on real hardware.
 
+Done in 0.27.1:
+
+- [x] Every built-in app used for real in a browser, links opened from a phone without an account; kept as a permanent test.
+- [x] Notes, Guests, Pets, Invitations and iSCSI: freezes and broken pages fixed.
+- [x] The NAS Wi-Fi hotspot works in guest mode, next to Docker and after a restart, tested with a simulated phone.
+- [ ] The hotspot on real Wi-Fi chips (Raspberry Pi): not verified on real hardware.
+
 ## Later
 
 - [x] **Ceph across sites.** Erasure coding and replication between buildings (0.21.0; not yet tried with several NAS, see 0.21).
