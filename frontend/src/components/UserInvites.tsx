@@ -9,6 +9,8 @@ import { copyText } from "../lib/clipboard";
 import { dateTime } from "../lib/format";
 import { useAction } from "../lib/hooks";
 import { tr, trn } from "../lib/i18n";
+import { LinkReach } from "./LinkReach";
+import { useLinkBase } from "../lib/useLinkBase";
 import { inviteURL, type Application, type Invite } from "../lib/invites";
 
 import { Badge, Button, Card, Checkbox, Empty, ErrorBox, Field, Input, Modal, Notice, Select, Spinner, Switch, useUI } from "./ui";
@@ -29,7 +31,8 @@ const stateBadge = (v: Invite) =>
 
 /** The link, shown once after it is made: QR code, copy, send, save. */
 function InviteLink({ token, invite }: { token: string; invite: Invite }) {
-  const url = inviteURL(location.origin, token);
+  const { base, reach } = useLinkBase();
+  const url = inviteURL(base, token);
   const [qr, setQr] = useState("");
   const [copied, setCopied] = useState(false);
   useEffect(() => { QRCode.toDataURL(url, { margin: 1, width: 320 }).then(setQr).catch(() => setQr("")); }, [url]);
@@ -45,7 +48,7 @@ function InviteLink({ token, invite }: { token: string; invite: Invite }) {
         {qr && <a href={qr} download="invitation.png"><Button icon={<Download size={14} />}>{tr("Save the code")}</Button></a>}
       </div>
       <Notice tone="warn">{tr("This link is shown only now: copy it before closing. It works until {0}, {1}. Revoke it in the Invitations tab if it is lost.", dateTime(invite.expires), trn(invite.maxUses, "for {0} account", "for {0} accounts"))}</Notice>
-      <p className="text-muted text-[12px]">{tr("The link opens only on your home network unless remote access is set up (Control Panel › Remote access). Before sending it to someone outside, check that it opens from a phone on mobile data.")}</p>
+      <LinkReach reach={reach} />
     </div>
   );
 }

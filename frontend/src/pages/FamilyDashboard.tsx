@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import QRCode from "qrcode";
+import { useLinkBase } from "../lib/useLinkBase";
 import { Copy, MonitorSmartphone, Maximize, Settings, Tablet, Trash2, Tv } from "lucide-react";
 import { api, ApiError } from "../lib/api";
 import { useAction } from "../lib/hooks";
@@ -54,10 +55,11 @@ function WallModal({ onClose }: { onClose: () => void }) {
   const list = useQuery({ queryKey: ["dashboard-screens"], queryFn: () => api.get<WallScreen[]>("/api/dashboard/screens") });
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
+  const { base } = useLinkBase(true);
   const [made, setMade] = useState<{ url: string; qr: string } | null>(null);
   const create = useAction(() => api.post<{ token: string; screen: WallScreen }>("/api/dashboard/screens", { name, password }), {
     onDone: async (r) => {
-      const url = wallURL(location.origin, r.token);
+      const url = wallURL(base, r.token);
       setMade({ url, qr: await QRCode.toDataURL(url, { margin: 1, width: 240 }) });
       setPassword("");
       setName("");

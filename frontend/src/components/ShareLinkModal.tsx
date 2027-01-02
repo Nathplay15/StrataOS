@@ -4,11 +4,13 @@ import { api } from "../lib/api";
 import { copyText } from "../lib/clipboard";
 import { useAction } from "../lib/hooks";
 import { LinkQR } from "./LinkQR";
+import { LinkReach } from "./LinkReach";
+import { useLinkBase } from "../lib/useLinkBase";
 import type { ShareLink } from "../lib/types";
-import { Button, ErrorBox, Field, Input, Modal, Notice, Select, Switch, Tabs, useUI } from "./ui";
+import { Button, ErrorBox, Field, Input, Modal, Select, Switch, Tabs, useUI } from "./ui";
 import { tr } from "../lib/i18n";
 
-export const linkURL = (id: string) => `${location.origin}/s/${id}`;
+export const linkURL = (base: string, id: string) => `${base}/s/${id}`;
 
 /** Options shared by creation and editing: limits and file request settings. */
 export type LinkForm = {
@@ -66,6 +68,7 @@ export function ShareLinkModal({ path, album, dir, name, request, onClose }: { p
   const [access, setAccess] = useState({ download: true, upload: false });
   const [f, setF] = useState<LinkForm>({ password: "", expires: inDays(asked ? 30 : 7), maxDownloads: 0, title: "", message: "", askGuest: "", guestFolders: false, maxFileMb: 0, maxTotalMb: 0, notify: asked });
   const [made, setMade] = useState<ShareLink | null>(null);
+  const link = useLinkBase();
   const req = mode === "request" ? { download: false, upload: true } : access;
   const create = useAction(() => api.post<ShareLink>("/api/links", { path, album, ...req, ...linkPayload(f) }), { onDone: (l) => setMade(l) });
   const copy = async (u: string) => { if (await copyText(u)) toast(tr("Link copied")); };
@@ -79,9 +82,10 @@ export function ShareLinkModal({ path, album, dir, name, request, onClose }: { p
       {made ? (
         <div className="space-y-3">
           <p className="text-muted text-[13px]">{mode === "request" ? tr("Anyone with this link can send you files, without an account and without seeing what the folder holds.") : tr("Anyone with this link can open it, without an account on the NAS.")}</p>
-          <div className="flex gap-2"><Input readOnly className="mono" value={linkURL(made.id)} onFocus={(e) => e.target.select()} /><Button icon={<Copy size={15} />} onClick={() => copy(linkURL(made.id))}>{tr("Copy")}</Button></div>
-          <LinkQR url={linkURL(made.id)} name={name} />
-          <Notice>{tr("To open it from the Internet, the NAS must be reachable from outside (see the assistant in Remote access). Find your links in Shared links.")}</Notice>
+          <div className="flex gap-2"><Input readOnly className="mono" value={linkURL(link.base, made.id)} onFocus={(e) => e.target.select()} /><Button icon={<Copy size={15} />} onClick={() => copy(linkURL(link.base, made.id))}>{tr("Copy")}</Button></div>
+          <LinkQR url={linkURL(link.base, made.id)} name={name} />
+          <LinkReach reach={link.reach} />
+          <p className="text-muted text-[12.5px]">{tr("Find your links in Shared links.")}</p>
         </div>
       ) : (
         <div className="space-y-4">

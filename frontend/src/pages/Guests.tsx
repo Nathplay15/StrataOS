@@ -3,15 +3,17 @@
 // shared with people or a group, and temporary guest passes that show it
 // without a NAS account (pages/GuestPass.tsx at /g/<token>). A pass is given
 // in a few taps, shown as a QR code to scan, and can be extended or revoked.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import QRCode from "qrcode";
-import { Ban, CalendarClock, Copy, DoorOpen, Download, NotebookPen, Pencil, Plus, QrCode, Settings, Share2, Siren, Trash2, Users, Wifi } from "lucide-react";
+import { Ban, CalendarClock, Copy, DoorOpen, NotebookPen, Pencil, Plus, QrCode, Settings, Share2, Siren, Trash2, Users, Wifi } from "lucide-react";
 import { api } from "../lib/api";
 import { copyText } from "../lib/clipboard";
 import { dateTime } from "../lib/format";
 import { localInput, passEnd, passURL, type Duration } from "../lib/guests";
 import { useAction } from "../lib/hooks";
+import { useLinkBase } from "../lib/useLinkBase";
+import { LinkReach } from "../components/LinkReach";
 import { tr, trn } from "../lib/i18n";
 import type { Me } from "../lib/types";
 import { Badge, Button, Card, Checkbox, Details, Empty, ErrorBox, Field, IconButton, Input, Modal, Notice, PageHeader, Select, Spinner, Switch, Tabs, useUI } from "../components/ui";
@@ -27,6 +29,8 @@ interface Pass {
   id: string; token: string; home: string; name: string; note?: string; wifi: boolean; instructions: boolean; contacts: boolean;
   created: string; createdBy: string; expires: string; revoked?: string; revokedBy?: string; opens: number; visits: Visit[];
   state: "active" | "expired" | "revoked"; homeTitle: string; manage: boolean;
+  /** The Wi-Fi of the pass now; isolated: a phone on it cannot open the NAS. */
+  wifiCode?: { ssid: string; qr: string; isolated: boolean };
 }
 interface Hotspot { available: boolean; on?: boolean; ssid?: string; guest?: boolean }
 interface GuestsData { homes: Home[]; passes: Pass[]; maxDays: number; canGive: boolean; hotspot?: Hotspot }
@@ -34,23 +38,46 @@ interface GuestsSettings { off: boolean; maxDays: number; adminsOnly: boolean; c
 
 const homeName = (h: { title?: string; owner: string }) => h.title || tr("House of {0}", h.owner);
 
-function QRModal({ pass, onClose }: { pass: Pass; onClose: () => void }) {
-  const url = passURL(location.origin, pass.token);
+/** A QR code of the pass dialog, with its step and what it does. */
+function CodeStep({ title, text, value, alt, children }: { title: string; text: string; value: string; alt: string; children?: ReactNode }) {
   const [qr, setQr] = useState("");
-  const [copied, setCopied] = useState(false);
-  useEffect(() => { QRCode.toDataURL(url, { margin: 1, width: 320 }).then(setQr).catch(() => setQr("")); }, [url]);
-  const share = typeof navigator !== "undefined" && "share" in navigator;
+  useEffect(() => { QRCode.toDataURL(value, { margin: 1, width: 320 }).then(setQr).catch(() => setQr("")); }, [value]);
   return (
-    <Modal open onClose={onClose} title={<span className="flex items-center gap-2"><QrCode size={16} />{tr("Pass for {0}", pass.name)}</span>} footer={<Button onClick={onClose}>{tr("Close")}</Button>}>
-      <div className="flex flex-col items-center gap-4 text-center">
-        <p className="text-[13.5px]">{tr("Let your guest scan this code with their phone's camera, or send them the link.")}</p>
-        {qr ? <img src={qr} alt={tr("QR code")} width={260} height={260} className="rounded-xl bg-white p-2" /> : <Spinner />}
-        <code className="max-w-full break-all rounded-lg bg-panel-2 px-2 py-1 text-[12px]">{url}</code>
-        <div className="flex flex-wrap justify-center gap-2">
-          <Button icon={<Copy size={14} />} onClick={async () => setCopied(await copyText(url))}>{copied ? tr("Copied") : tr("Copy the link")}</Button>
-          {share && <Button icon={<Share2 size={14} />} onClick={() => navigator.share({ title: pass.homeTitle || tr("Guest pass"), url }).catch(() => {})}>{tr("Send…")}</Button>}
-          {qr && <a href={qr} download={`pass-${pass.name.replace(/[^\p{L}\p{N}-]+/gu, "_")}.png`}><Button icon={<Download size={14} />}>{tr("Save the code")}</Button></a>}
+    <section className="flex min-w-0 flex-1 flex-col items-center gap-3">
+      <h3 className="text-[14px] font-semibold">{title}</h3>
+      {qr ? <img src={qr} alt={alt} width={220} height={220} className="rounded-xl bg-white p-2" /> : <Spinner />}
+      <p className="text-[13px]">{text}</p>
+      {children}
+    </section>
+  );
+}
+
+/** What to show the guest: the Wi-Fi first when the page only opens at home
+ *  (a phone not on the Wi-Fi cannot open it), then the page. */
+function QRModal({ pass, onClose }: { pass: Pass; onClose: () => void }) {
+  const { base, reach } = useLinkBase(true);
+  const url = passURL(base, pass.token);
+  const [copied, setCopied] = useState(false);
+  const share = typeof navigator !== "undefined" && "share" in navigator;
+  const wifi = pass.wifiCode;
+  const page = reach === "internet" || !wifi?.isolated;
+  return (
+    <Modal open onClose={onClose} wide={!!wifi && page} title={<span className="flex items-center gap-2"><QrCode size={16} />{tr("Pass for {0}", pass.name)}</span>} footer={<Button onClick={onClose}>{tr("Close")}</Button>}>
+      <div className="flex flex-col items-center gap-4 text-center" data-pass-codes>
+        <div className="flex w-full flex-col items-center gap-6 sm:flex-row sm:items-start sm:justify-center">
+          {wifi && <CodeStep title={page ? tr("1. Join the Wi-Fi") : tr("Join the Wi-Fi")} text={tr("The guest scans this code to join \"{0}\".", wifi.ssid)} value={wifi.qr} alt={tr("QR code of the Wi-Fi")} />}
+          {page && (
+            <CodeStep title={wifi ? tr("2. Open the page") : tr("Open the page")} text={tr("Let your guest scan this code with their phone's camera, or send them the link.")} value={url} alt={tr("QR code")}>
+              <code className="max-w-full break-all rounded-lg bg-panel-2 px-2 py-1 text-[12px]">{url}</code>
+              <div className="flex flex-wrap justify-center gap-2">
+                <Button icon={<Copy size={14} />} onClick={async () => setCopied(await copyText(url))}>{copied ? tr("Copied") : tr("Copy the link")}</Button>
+                {share && <Button icon={<Share2 size={14} />} onClick={() => navigator.share({ title: pass.homeTitle || tr("Guest pass"), url }).catch(() => {})}>{tr("Send…")}</Button>}
+              </div>
+            </CodeStep>
+          )}
         </div>
+        {page ? <LinkReach reach={reach} /> : <Notice tone="warn">{tr("The guest hotspot of the NAS only gives the Internet: a phone on it cannot open the page of the pass. Show your guest the instructions and the contacts yourself, or give your box's Wi-Fi in the house book.")}</Notice>}
+        {pass.wifi && !wifi && <Notice tone="warn">{tr("This pass should give the Wi-Fi, but the house book has none now, or the hotspot of the NAS is off.")}</Notice>}
         <p className="text-muted text-[12px]">{tr("Anyone with this link sees what the pass shows until {0}. Revoke it if it is lost.", dateTime(pass.expires))}</p>
       </div>
     </Modal>
@@ -188,7 +215,7 @@ function BookForm({ home, hotspot }: { home: Home; hotspot?: Hotspot }) {
                 </Select>
               </Field>
               <div className="flex items-end pb-2"><Checkbox checked={!!f.wifi.hidden} onChange={(v) => setWiFi({ hidden: v })} label={tr("Hidden network")} /></div>
-              <p className="text-muted text-[12px] sm:col-span-2">{tr("Tip: if your box has a guest Wi-Fi, give that one rather than your main network.")}</p>
+              <p className="text-muted text-[12px] sm:col-span-2">{tr("Type them exactly as on your box: the NAS does not create this network, it only shows it to your guests.")} {tr("Tip: if your box has a guest Wi-Fi, give that one rather than your main network.")}</p>
             </div>
           )}
         </div>

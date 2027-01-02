@@ -6,6 +6,7 @@ import { useAction } from "../lib/hooks";
 import type { Me, ShareLink } from "../lib/types";
 import { ago, bytes, dateTime } from "../lib/format";
 import { Badge, Button, Card, Empty, ErrorBox, Modal, PageHeader, Spinner, Switch, Tabs, useUI } from "../components/ui";
+import { useLinkBase } from "../lib/useLinkBase";
 import { dateInput, LinkFields, linkPayload, linkURL, type LinkForm } from "../components/ShareLinkModal";
 import { LinkQRModal } from "../components/LinkQR";
 import { copyText } from "../lib/clipboard";
@@ -85,7 +86,8 @@ export default function Links({ me }: { me: Me }) {
   const [filter, setFilter] = useState<Filter>("all");
   const [edit, setEdit] = useState<ShareLink | null>(null);
   const [stats, setStats] = useState<ShareLink | null>(null);
-  const copy = async (id: string) => { if (await copyText(linkURL(id))) toast(tr("Link copied")); };
+  const { base } = useLinkBase();
+  const copy = async (id: string) => { if (await copyText(linkURL(base, id))) toast(tr("Link copied")); };
   const [qr, setQr] = useState<ShareLink | null>(null);
   const list = (data ?? []).filter((l) => filter === "all" || (filter === "requests" ? l.upload && !l.download : l.state !== "active"));
 
@@ -140,7 +142,7 @@ export default function Links({ me }: { me: Me }) {
         )}
       </Card>
       {edit && <EditLink link={edit} onClose={() => setEdit(null)} />}
-      {qr && <LinkQRModal url={linkURL(qr.id)} name={qr.title || qr.name} onClose={() => setQr(null)} />}
+      {qr && <LinkQRModal url={linkURL(base, qr.id)} name={qr.title || qr.name} onClose={() => setQr(null)} />}
       {stats && <Stats link={stats} onClose={() => setStats(null)} />}
     </div>
   );

@@ -96,6 +96,7 @@
 99-auth.sh                       69
 99c-fixes-0152.sh                 7
 99d-wifi-hwsim.sh                69
+99d-wifi-hotspot.sh              75  # access point component; hotspot on a simulated radio, turned off at the end; restarts strata
 99e-fixes-0154.sh                25
 99f-fixes-0156.sh                10
 99g-ux016-batch2.sh               2
@@ -196,6 +197,7 @@
 99x-0270-experimental.sh         30  # Android apps turned on then off (nothing installed), a browser run; the setting put back off
 99x-0270-mcp.sh                  40  # MCP tokens of admin and alice, share McpE2E (removed at the end); compares nas_overview with the API (RAID of the setup, pool tank of 002, app of 001 running); an update check approved
 99x-0270-ui.sh                   60  # settings put back; estimate (not measured yet)
+99x-0271-apps-browser.sh         90  # browser run over the built-in apps; estimate
 z1-restore-points.sh            119
 z2-reboot.sh                     40  with:019-encrypted-shares.sh  # encrypted share Coffre of 019
 z3-missing-disks.sh             189

@@ -51,7 +51,7 @@ export default function Guard() {
               <div className="flex flex-wrap gap-1.5">
                 {(c.allow ?? []).map((a) => <span key={a} className="flex items-center gap-1 rounded-lg bg-panel-2 px-2 py-1 font-mono text-[12px]">{a}<button onClick={() => setC({ ...c, allow: (c.allow ?? []).filter((x) => x !== a) })}><Trash2 size={12} /></button></span>)}
               </div>
-              <div className="mt-2 flex gap-2"><Input className="mono" placeholder="203.0.113.0/24" value={allow} onChange={(e) => setAllow(e.target.value.trim())} /><Button icon={<Plus size={15} />} disabled={!allow} onClick={() => { setC({ ...c, allow: [...(c.allow ?? []), allow] }); setAllow(""); }} /></div>
+              <div className="mt-2 flex gap-2"><Input className="mono" placeholder="203.0.113.0/24" value={allow} onChange={(e) => setAllow(e.target.value.trim())} /><Button icon={<Plus size={15} />} title={tr("Add")} aria-label={tr("Add")} disabled={!allow} onClick={() => { setC({ ...c, allow: [...(c.allow ?? []), allow] }); setAllow(""); }} /></div>
             </div>
           </div>
         </Card>

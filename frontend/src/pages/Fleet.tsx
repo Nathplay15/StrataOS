@@ -95,7 +95,7 @@ function NASCard({ r, onRemove, selected, onSelect }: { r: Row; onRemove?: () =>
       </div>
       <div className="flex justify-end gap-1 border-t border-line bg-panel-2/50 px-3 py-2">
         {r.id !== "local" && <a href={nasURL(r.host)} target="_blank" rel="noreferrer"><Button size="sm" variant="ghost" icon={<ExternalLink size={14} />}>{tr("Open")}</Button></a>}
-        {onRemove && <Button size="sm" variant="ghost" icon={<Trash2 size={14} />} onClick={onRemove} />}
+        {onRemove && <Button size="sm" variant="ghost" icon={<Trash2 size={14} />} title={tr("Remove")} aria-label={tr("Remove")} onClick={onRemove} />}
       </div>
     </Card>
   );

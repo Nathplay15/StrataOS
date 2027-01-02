@@ -236,13 +236,13 @@ export default function Energy() {
                 <div key={i} className="mb-1.5 flex items-center gap-2 text-[13px]">
                   <span className="flex-1 truncate">{d.name}</span><span className="mono text-muted text-[12px]">{d.mac}</span>
                   <Button size="sm" loading={wake.isPending && wake.variables === d.mac} onClick={() => wake.mutate(d.mac)}>{tr("Wake")}</Button>
-                  <Button size="sm" variant="ghost" icon={<Trash2 size={14} />} onClick={() => setC({ ...c, devices: c.devices.filter((_, j) => j !== i) })} />
+                  <Button size="sm" variant="ghost" icon={<Trash2 size={14} />} title={tr("Remove")} aria-label={tr("Remove")} onClick={() => setC({ ...c, devices: c.devices.filter((_, j) => j !== i) })} />
                 </div>
               ))}
               <div className="mt-2 flex gap-2">
                 <Input placeholder={tr("Name")} value={dev.name} onChange={(e) => setDev({ ...dev, name: e.target.value })} />
                 <Input className="mono" placeholder="aa:bb:cc:dd:ee:ff" value={dev.mac} onChange={(e) => setDev({ ...dev, mac: e.target.value.trim() })} />
-                <Button icon={<Plus size={15} />} disabled={!dev.name || !/^([0-9a-f]{2}[:-]){5}[0-9a-f]{2}$/i.test(dev.mac)} onClick={() => { setC({ ...c, devices: [...c.devices, dev] }); setDev({ name: "", mac: "" }); }} />
+                <Button icon={<Plus size={15} />} title={tr("Add")} aria-label={tr("Add")} disabled={!dev.name || !/^([0-9a-f]{2}[:-]){5}[0-9a-f]{2}$/i.test(dev.mac)} onClick={() => { setC({ ...c, devices: [...c.devices, dev] }); setDev({ name: "", mac: "" }); }} />
               </div>
               <p className="mt-2 text-muted text-[12px]">{tr("Remember to save after adding a device.")}</p>
             </div>

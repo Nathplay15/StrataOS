@@ -106,7 +106,7 @@ export function PageHeader({ title, subtitle, icon, actions }: { title: string; 
   return (
     <div className="page-head mb-6 flex flex-wrap items-start justify-between gap-4">
       <div className="flex items-center gap-3">
-        {icon && <div className="page-head-icon flex h-10 w-10 items-center justify-center rounded-xl bg-accent-soft text-accent">{icon}</div>}
+        {icon && <div className="page-head-icon flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">{icon}</div>}
         <div>
           <h1 className="text-[20px] font-semibold tracking-tight">{title}</h1>
           {subtitle && <p className="text-muted text-[13px]">{subtitle}</p>}

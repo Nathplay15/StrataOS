@@ -203,7 +203,7 @@ export default function Downloads({ me }: { me: Me }) {
 
   if (isLoading || !data) return <div>{header}<ErrorBox error={error} /><Spinner /></div>;
   if (!data.installed) {
-    return <div>{header}<Card><Empty icon={<Download />} title={tr("The download manager is not installed")} text={tr("aria2 is a small component installed from the interface; it runs on the NAS itself and never exposes its control API outside the loopback interface.")} action={<Button variant="primary" loading={install.isPending} onClick={() => install.mutate()}>{tr("Install")}</Button>} /></Card></div>;
+    return <div>{header}<Card><Empty icon={<Download />} title={tr("The download manager is not installed")} text={me.role === "admin" ? tr("aria2 is a small component installed from the interface; it runs on the NAS itself and never exposes its control API outside the loopback interface.") : tr("Ask an administrator of the NAS to install it.")} action={me.role === "admin" && <Button variant="primary" loading={install.isPending} onClick={() => install.mutate()}>{tr("Install")}</Button>} /></Card></div>;
   }
   if (me.role === "admin" && !data.running && data.settings.enabled) {
     return <div>{header}<Card><Empty icon={<Download />} title={tr("The download manager is not running")} text={tr("It is enabled but its service is off: check the services (systemd) or restart it from the settings.")} action={<Button variant="primary" onClick={() => setCfg(true)}>{tr("Settings")}</Button>} /></Card></div>;

@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, House, Monitor, Music2, Pause, Play, SkipBack, SkipForward, Square, Tv, Undo2, Volume1, Volume2, VolumeX } from "lucide-react";
-import { api } from "../lib/api";
+import { api, ApiError } from "../lib/api";
 import { useAction } from "../lib/hooks";
 import { tr } from "../lib/i18n";
 import { Badge, Button, Card, ErrorBox, Field, IconButton, Modal, Notice, Select, Switch } from "./ui";
@@ -52,6 +52,7 @@ export function TvRemotePad({ big }: { big?: boolean }) {
   const open = useAction((id: string) => api.post("/api/hdmi/apps/launch", { id }));
   const n = now.data?.now;
   const sz = big ? 26 : 18;
+  if (now.error instanceof ApiError && now.error.status === 403) return <Notice tone="warn">{tr("Your account is not allowed to use the TV remote. An administrator can allow it in the TV settings.")}</Notice>;
   const key = (k: string, title: string, icon: ReactNode) => (
     <IconButton title={title} className={big ? "!h-16 !w-16" : undefined} onClick={() => sendKey.mutate(k)}>{icon}</IconButton>
   );

@@ -3,6 +3,8 @@ import { createPortal } from "react-dom";
 import { useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import QRCode from "qrcode";
+import { LinkReach } from "../components/LinkReach";
+import { useLinkBase } from "../lib/useLinkBase";
 import {
   Bell, Bird, Camera, Cat, Check, ChevronLeft, ClipboardList, Copy, Dog, Fish, Globe, Link2, Lock, PawPrint, Pencil, Pill, Plus, Printer,
   Rabbit, Rat, Settings as Cog, Share2, Stethoscope, Syringe, Trash2, Turtle, User, Users, Weight as WeightIcon,
@@ -744,7 +746,8 @@ function SitterModal({ pet, onClose }: { pet: Pet; onClose: () => void }) {
   const [preview, setPreview] = useState(false);
   const [qr, setQr] = useState("");
   const link = pet.link && !pet.link.expired ? pet.link : undefined;
-  const url = link?.token ? `${location.origin}/pet/${link.token}` : "";
+  const { base, reach } = useLinkBase(true);
+  const url = link?.token ? `${base}/pet/${link.token}` : "";
   useEffect(() => { if (url) QRCode.toDataURL(url, { margin: 1, width: 200 }).then(setQr).catch(() => setQr("")); else setQr(""); }, [url]);
   const dirty = instructions !== (pet.sitter.instructions ?? "") || contacts !== (pet.sitter.contacts ?? "");
   const saveText = useMutation({
@@ -780,6 +783,7 @@ function SitterModal({ pet, onClose }: { pet: Pet; onClose: () => void }) {
               <div className="min-w-0 flex-1 space-y-2">
                 <p className="text-[13px]">{tr("Anyone with this link sees the sheet, without an account, until {0}.", dateTime(link.expires))} {trn(link.views, "Opened {0} time.", "Opened {0} times.", link.views)}</p>
                 <Input readOnly value={url} onFocus={(e) => e.target.select()} aria-label={tr("Guest link")} />
+                <LinkReach reach={reach} />
                 <div className="flex flex-wrap gap-2">
                   <Button size="sm" icon={<Copy size={14} />} onClick={async () => toast((await copyText(url)) ? tr("Link copied") : tr("Copy failed: select the link and copy it"), "ok")}>{tr("Copy")}</Button>
                   <a href={url} target="_blank" rel="noopener noreferrer"><Button size="sm">{tr("Open")}</Button></a>
