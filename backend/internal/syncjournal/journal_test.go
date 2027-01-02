@@ -361,6 +361,13 @@ func TestJournalWatcher(t *testing.T) {
 	cur = j.Cursor()
 	write(t, root, "e/new/d", "d") // the watches followed the move
 	wait("e/new/d")
+	// Creating and closing a file are two events: the second one may be read
+	// after the first rescan. Let it pass before taking the cursor.
+	for quiet := 0; quiet < 6; time.Sleep(50 * time.Millisecond) {
+		if quiet++; w.Pending() {
+			quiet = 0
+		}
+	}
 	// Pending covers the time between a change and its rescan.
 	cur = j.Cursor()
 	write(t, root, "e/now", "n")
