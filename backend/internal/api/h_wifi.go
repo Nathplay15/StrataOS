@@ -83,6 +83,7 @@ func (s *Server) wifiRoutes() {
 		return map[string]any{
 			"ifaces":       out,
 			"ap":           ap,
+			"apProblem":    network.APProblem(cfg),
 			"wpaInstalled": sys.Has("wpa_supplicant"),
 			"iwInstalled":  sys.Has("iw"),
 			"apInstalled":  sys.Has("hostapd") && sys.Has("dnsmasq"),

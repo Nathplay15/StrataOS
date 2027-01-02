@@ -665,6 +665,11 @@ func DockerForwardRules(c Config, nat []string) [][]string {
 	for _, v := range c.Virtual {
 		add(v.Bridge, v.Kind == "nat")
 	}
+	// The clients of the hotspot too (a guest one stays kept from the LAN by
+	// the table of the access point).
+	if c.AP != nil && c.AP.Enabled && ifNameRe.MatchString(c.AP.Iface) {
+		add(c.AP.Iface, true)
+	}
 	for _, b := range nat {
 		if ifNameRe.MatchString(b) {
 			add(b, true)

@@ -174,6 +174,7 @@ func New(c Config) *Server {
 		fwKick()
 	}
 	network.Recover()
+	go network.StartAP()
 	// 0.27: a NAS that already used an experimental feature keeps it.
 	s.migrateExperimental()
 	s.routes()

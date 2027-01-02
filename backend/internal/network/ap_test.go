@@ -3,6 +3,7 @@ package network
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -94,7 +95,7 @@ func TestAPNFT(t *testing.T) {
 		"iifname \"wlan0\" icmpv6 type { nd-router-solicit, nd-neighbor-solicit, nd-neighbor-advert } accept",
 		"iifname \"wlan0\" tcp dport { 80, 7443 } accept",
 		"iifname \"wlan0\" drop",
-		"chain fwd {\n\t\ttype filter hook forward priority filter; policy accept;",
+		"chain forward {\n\t\ttype filter hook forward priority filter; policy accept;",
 		"iifname \"wlan0\" ct state established,related accept",
 		"iifname \"wlan0\" ip daddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16 } drop",
 		"iifname \"wlan0\" ip6 daddr { fc00::/7, fe80::/10, ::1/128 } drop",
@@ -121,7 +122,7 @@ func TestAPNFT(t *testing.T) {
 	}
 	// Non-guest: NAT only, no isolation chains.
 	open := apNFT([]apIface{{name: "wlan0"}})
-	if strings.Contains(open, "drop") || strings.Contains(open, "chain input") || strings.Contains(open, "chain fwd") || strings.Contains(open, "iifname") {
+	if strings.Contains(open, "drop") || strings.Contains(open, "chain input") || strings.Contains(open, "chain forward") || strings.Contains(open, "iifname") {
 		t.Errorf("non-guest AP must not isolate:\n%s", open)
 	}
 	if !strings.Contains(open, "masquerade") {
@@ -323,5 +324,103 @@ func TestAPConfOnlyHostapdKeys(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// Names nft keeps for itself: a chain or set with one of them makes it refuse
+// the whole table, and a guest hotspot then never starts (until 0.27.0 its
+// forward chain was named "fwd").
+func TestAPNFTNames(t *testing.T) {
+	reserved := strings.Fields("accept add all arp bridge chain continue counter ct daddr dnat drop dup element ether expires export fib flow fwd goto hash hook icmp iif inet ip ip6 jump last limit log map mark masquerade meta netdev notrack numgen oif osf policy priority queue quota redirect reject return rt saddr set snat socket synproxy table tcp timeout tproxy type udp vlan vmap xt")
+	out := apNFT([]apIface{{name: "wlan0", guest: true, portal: true}})
+	for _, l := range strings.Split(out, "\n") {
+		f := strings.Fields(l)
+		if len(f) > 1 && (f[0] == "chain" || f[0] == "set") && slices.Contains(reserved, f[1]) {
+			t.Errorf("nft refuses the name %q: %s", f[1], l)
+		}
+	}
+}
+
+// The Raspberry Pi chip cannot run a WPA3 access point: "automatic" is WPA2 there.
+func TestAPSecurityOfRadio(t *testing.T) {
+	old := sysClassNet
+	sysClassNet = t.TempDir()
+	t.Cleanup(func() { sysClassNet = old })
+	for iface, drv := range map[string]string{"wlan0": "brcmfmac", "wlan1": "iwlwifi"} {
+		d := filepath.Join(sysClassNet, iface, "device")
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink("/sys/bus/drivers/"+drv, filepath.Join(d, "driver")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, c := range []struct{ iface, sec, want string }{
+		{"wlan0", "auto", "wpa_key_mgmt=WPA-PSK\nieee80211w=0\n"},
+		{"wlan0", "wpa2+wpa3", "wpa_key_mgmt=WPA-PSK\n"},
+		{"wlan1", "", "wpa_key_mgmt=WPA-PSK SAE\n"},
+	} {
+		if out := apHostapdConf(AP{Iface: c.iface, SSID: "G", PSK: "password12", Security: c.sec}); !strings.Contains(out, c.want) {
+			t.Errorf("%s %q: no %q in\n%s", c.iface, c.sec, c.want, out)
+		}
+	}
+}
+
+func TestUpstreamDNSBehindStub(t *testing.T) {
+	apTestDirs(t)
+	old := resolvedConf
+	resolvedConf = filepath.Join(t.TempDir(), "resolv.conf")
+	t.Cleanup(func() { resolvedConf = old })
+	os.WriteFile(ResolvConf, []byte("nameserver 127.0.0.53\n"), 0o644)
+	os.WriteFile(resolvedConf, []byte("nameserver 192.0.2.1\n"), 0o644)
+	if got := upstreamDNS(); !slices.Equal(got, []string{"192.0.2.1"}) {
+		t.Fatalf("%v", got)
+	}
+}
+
+// With Docker, whose forwarding policy is drop, the clients of the hotspot
+// still reach the Internet.
+func TestHotspotNextToDocker(t *testing.T) {
+	r := DockerForwardRules(Config{AP: &AP{Enabled: true, Iface: "wlan0"}}, nil)
+	if len(r) != 3 || strings.Join(r[1], " ") != "-i wlan0 -m comment --comment strata-vnet -j ACCEPT" {
+		t.Fatalf("%v", r)
+	}
+	if r := DockerForwardRules(Config{AP: &AP{Iface: "wlan0"}}, nil); len(r) != 0 {
+		t.Fatalf("hotspot off: %v", r)
+	}
+}
+
+// At boot the rules come before the access point, and a guest one without its
+// isolation stays off.
+func TestStartAPAtBoot(t *testing.T) {
+	apTestDirs(t)
+	oldRun, oldInput := sysRun, sysRunInput
+	t.Cleanup(func() { sysRun, sysRunInput = oldRun, oldInput })
+	var calls []string
+	sysRun = func(name string, args ...string) (string, error) {
+		calls = append(calls, name+" "+strings.Join(args, " "))
+		return "", nil
+	}
+	nftErr := error(nil)
+	sysRunInput = func(in, name string, args ...string) (string, error) {
+		calls = append(calls, "rules")
+		return "", nftErr
+	}
+	StartAP()
+	if len(calls) != 0 {
+		t.Fatalf("no access point: %v", calls)
+	}
+	if err := writeAP(Config{AP: &AP{Enabled: true, Iface: "wlan0", SSID: "G", PSK: "password12", Guest: true}}); err != nil {
+		t.Fatal(err)
+	}
+	StartAP()
+	start := "systemctl start strata-hostapd@wlan0.service"
+	if r, u := slices.Index(calls, "rules"), slices.Index(calls, start); r != 0 || u < 1 {
+		t.Fatalf("order: %v", calls)
+	}
+	calls, nftErr = nil, os.ErrPermission
+	StartAP()
+	if slices.Contains(calls, start) || !slices.Contains(calls, "systemctl stop strata-hostapd@wlan0.service") {
+		t.Fatalf("guest access point started without its isolation: %v", calls)
 	}
 }

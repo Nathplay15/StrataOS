@@ -1,5 +1,6 @@
 # The WiFi access point of StrataOS on one wireless link (%i = the link, e.g.
-# wlan0). Started and stopped by the network trial apply/rollback, following
+# wlan0). Started by StrataOS, once the rules which
+# isolate the guests are in place (never by itself at boot), following
 # the hostapd configuration StrataOS writes (/etc/hostapd/strata-ap-%i.conf).
 [Unit]
 Description=StrataOS WiFi access point on %i

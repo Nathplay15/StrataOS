@@ -125,6 +125,33 @@ func apDnsmasqFile(iface string) string { return filepath.Join(DNSMasqDir, apPre
 // apNetworkFile is the networkd file of one AP link (it owns the link).
 func apNetworkFileName(iface string) string { return filePrefix + "ap-" + iface + ".network" }
 
+// sysClassNet is where the kernel describes the network links (variable for tests).
+var sysClassNet = "/sys/class/net"
+
+// apSAE reports whether the radio can run a WPA3 access point with hostapd:
+// not the "full MAC" chips of the Raspberry Pi boards (brcmfmac), on which
+// announcing WPA3 keeps phones from joining: the mixed mode is WPA2 there.
+func apSAE(iface string) bool {
+	d, err := os.Readlink(filepath.Join(sysClassNet, iface, "device", "driver"))
+	return err != nil || filepath.Base(d) != "brcmfmac"
+}
+
+// APProblem says why the access point of c does not run now ("" when it does,
+// or when none is wanted): "stopped", or "firewall" when the rules which
+// isolate the guests are missing (a guest access point then stays off).
+func APProblem(c *Config) string {
+	if c == nil || c.AP == nil || !c.AP.Enabled {
+		return ""
+	}
+	if out, _ := sysRun("systemctl", "is-active", "strata-hostapd@"+c.AP.Iface+".service"); strings.TrimSpace(out) == "active" {
+		return ""
+	}
+	if _, err := sysRun("nft", "list", "table", "inet", APTable); err != nil {
+		return "firewall"
+	}
+	return "stopped"
+}
+
 // apHostapdConf renders the hostapd configuration of the access point.
 func apHostapdConf(ap AP) string {
 	var b strings.Builder
@@ -154,6 +181,10 @@ func apHostapdConf(ap AP) string {
 	case "wpa3":
 		b.WriteString("wpa_key_mgmt=SAE\nieee80211w=2\n")
 	default: // "", "auto", "wpa2+wpa3": WPA2/WPA3 transition mode
+		if !apSAE(ap.Iface) {
+			b.WriteString("wpa_key_mgmt=WPA-PSK\nieee80211w=0\n")
+			break
+		}
 		b.WriteString("wpa_key_mgmt=WPA-PSK SAE\nieee80211w=1\n")
 	}
 	if isRawKey(ap.PSK) {
@@ -192,7 +223,19 @@ func apDnsmasqConf(ap AP) string {
 
 // upstreamDNS reads the current non-loopback nameservers of the NAS.
 func upstreamDNS() []string {
-	b, err := os.ReadFile(ResolvConf)
+	out := nameservers(ResolvConf)
+	if len(out) == 0 {
+		// Only the stub of systemd-resolved there: the servers it asks.
+		out = nameservers(resolvedConf)
+	}
+	return out
+}
+
+// resolvedConf lists the servers systemd-resolved asks (variable for tests).
+var resolvedConf = "/run/systemd/resolve/resolv.conf"
+
+func nameservers(path string) []string {
+	b, err := os.ReadFile(path)
 	if err != nil {
 		return nil
 	}
@@ -388,7 +431,9 @@ func activateAP(links []string) {
 	}
 	for n := range active {
 		unit := "strata-hostapd@" + n + ".service"
-		_, _ = sysRun("systemctl", "enable", unit)
+		// Not started by systemd at boot: StartAP does, once the rules are
+		// in place again.
+		_, _ = sysRun("systemctl", "disable", unit)
 		_, _ = sysRun("systemctl", "restart", unit)
 		_, portal := apState(n)
 		punit := "strata-portal@" + n + ".service"
@@ -414,6 +459,35 @@ func activateAP(links []string) {
 		if !ours {
 			_, _ = sysRun("systemctl", "disable", "--now", "dnsmasq.service")
 		}
+	}
+}
+
+// StartAP brings the access point back when StrataOS starts. The nftables
+// rules do not survive a reboot: they come first, and a guest access point
+// whose isolation cannot be set stays off. An access point already running
+// (StrataOS was only restarted) is left alone.
+func StartAP() {
+	links := apLinks()
+	if len(links) == 0 {
+		return
+	}
+	var ifaces []apIface
+	for _, n := range links {
+		g, p := apState(n)
+		ifaces = append(ifaces, apIface{name: n, guest: g, portal: p})
+	}
+	err := applyAPNFT(ifaces)
+	if err != nil {
+		slog.Error("AP nftables table failed, guest hotspot kept off", "error", err)
+	}
+	for _, a := range ifaces {
+		unit := "strata-hostapd@" + a.name + ".service"
+		_, _ = sysRun("systemctl", "disable", unit) // enabled by versions before 0.27.1
+		if err != nil && a.guest {
+			_, _ = sysRun("systemctl", "stop", unit)
+			continue
+		}
+		_, _ = sysRun("systemctl", "start", unit)
 	}
 }
 
@@ -476,7 +550,7 @@ func apNFT(ifaces []apIface) string {
 			fmt.Fprintf(&b, "\t\t%s drop\n", m)
 		}
 		b.WriteString("\t}\n")
-		b.WriteString("\tchain fwd {\n\t\ttype filter hook forward priority filter; policy accept;\n")
+		b.WriteString("\tchain forward {\n\t\ttype filter hook forward priority filter; policy accept;\n")
 		for _, n := range guests {
 			fmt.Fprintf(&b, "\t\tiifname %q ct state established,related accept\n", n)
 			fmt.Fprintf(&b, "\t\tiifname %q ip daddr { %s } drop\n", n, apPriv4)

@@ -10,7 +10,7 @@ import { TrialModal, type APCfg, type Config, type Pending } from "./Network";
 type WiFiLink = { connected: boolean; ssid?: string; signalDbm?: number; freqMhz?: number; state: string };
 type SavedNet = { ssid: string; hidden?: boolean; enabled?: boolean; pskSet?: boolean; priority?: number; security?: string };
 type WiFiIface = { name: string; status: WiFiLink; config: { configured: boolean; networks: SavedNet[] } };
-type WiFiData = { ifaces: WiFiIface[]; ap: APCfg | null; wpaInstalled: boolean; iwInstalled: boolean; apInstalled: boolean };
+type WiFiData = { ifaces: WiFiIface[]; ap: APCfg | null; wpaInstalled: boolean; iwInstalled: boolean; apInstalled: boolean; /** Why the hotspot does not run although it is on. */ apProblem?: "" | "stopped" | "firewall" };
 type ScanNet = { ssid: string; bssid: string; signalDbm: number; freqMhz?: number; security: string };
 type NetData = { config: Config; pending: Pending | null };
 
@@ -160,7 +160,7 @@ export function WiFiTab() {
       {data && data.ifaces.length > 0 && (
         <Card title={<span className="flex items-center gap-2"><Radio size={16} /> {tr("WiFi access point (hotspot)")}</span>}
           actions={<>
-            {apActive && <Badge tone="ok" dot>{tr("Active on {0}", data.ap?.iface ?? "")}</Badge>}
+            {apActive && (data.apProblem ? <Badge tone="danger" dot>{tr("Not running")}</Badge> : <Badge tone="ok" dot>{tr("Active on {0}", data.ap?.iface ?? "")}</Badge>)}
             {data.apInstalled ? (
               <>
                 {apActive && <Button size="sm" variant="ghost" onClick={removeAP}>{tr("Turn off")}</Button>}
@@ -175,6 +175,8 @@ export function WiFiTab() {
               ? tr("The NAS is a hotspot named {0} on {1} (subnet {2}, DHCP and DNS included).", data.ap?.ssid ?? "", data.ap?.iface ?? "", "10.99.0.0/24")
               : tr("Turn this NAS into a WiFi hotspot for the objects around it, on its own subnet (10.99.0.0/24) with DHCP and DNS. Applied on trial like any network change.")}
           </p>
+          {apActive && data.apProblem === "firewall" && <div className="mt-2"><Notice tone="warn">{tr("The hotspot is off: the rules that keep guests away from your network could not be set. Save it again; if this message stays, send the logs of the NAS (Help).")}</Notice></div>}
+          {apActive && data.apProblem === "stopped" && <div className="mt-2"><Notice tone="warn">{tr("The hotspot is set up but not running: this Wi-Fi chip may not accept the chosen channel or security. Try channel 6 and WPA2 only.")}</Notice></div>}
           {data && !data.apInstalled && <Notice tone="warn">{tr("The access point needs hostapd and dnsmasq on the NAS: one click installs them (the WiFi access point component).")}</Notice>}
         </Card>
       )}
@@ -249,6 +251,7 @@ export function WiFiTab() {
             hint={tr("Hotspot clients get the Internet (NAT) but cannot reach the local network nor the NAS, apart from DHCP and DNS.")} />
           <Switch checked={!!ap.portal} onChange={(v) => setAp({ ...ap, portal: v })} disabled={!ap.guest} label={tr("Captive portal")}
             hint={tr("Every name resolves to the NAS and clients are redirected to its web page, to sign in or just to be told they are on the guest network. Needs the guest network.")} />
+          {ap.guest && ap.portal && <Notice tone="warn">{tr("With the captive portal, guests do not get the Internet: every address leads to the NAS. Leave it off to share your connection.")}</Notice>}
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setApOpen(false)}>{tr("Cancel")}</Button>
             <Button variant="primary" loading={apply.isPending} disabled={!ap.enabled || !ap.iface || !ap.ssid || apPsk.length < 8 || apPsk.length > 63} onClick={saveAP}>{tr("Save and apply on trial")}</Button>
