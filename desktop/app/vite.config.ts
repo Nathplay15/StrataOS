@@ -34,7 +34,7 @@ export default defineConfig({
       "react-router-dom": fileURLToPath(new URL("./src/lib/router-shim.tsx", import.meta.url)),
     },
     // One copy of each library for the app and the shared NAS files.
-    dedupe: ["react", "react-dom", "@tanstack/react-query", "lucide-react"],
+    dedupe: ["react", "react-dom", "@tanstack/react-query", "lucide-react", "qrcode"],
   },
   clearScreen: false,
   server: { port: 1420, strictPort: true, host: "localhost", fs: { allow: ["..", "../../frontend"] } },
