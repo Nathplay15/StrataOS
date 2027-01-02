@@ -421,6 +421,16 @@ Done in 0.26.2:
 - [x] Security: a reverse proxy on the NAS published in plain HTTP no longer lets visitors sign in over plain HTTP when plain HTTP access is set to "Local network only" or "HTTPS only".
 - [x] Dependencies: web interface, computer app interface, Android build and workflows updated.
 
+## 0.27 — stabilisation, the last step before 1.0
+
+- [x] **Updates**: versioned settings with ordered migrations, updates tested from 0.20.1, 0.24.5, 0.25.2 and 0.26, `docs/UPGRADING.md`.
+- [x] **Security review** of the whole system, seven fixes (share links, folder downloads, media, sign-in forms, School calendar, desktop app).
+- [x] **Experimental features** behind one setting, off by default.
+- [x] **MCP**: the whole state of the NAS, per-domain read tools, redaction.
+- [x] **Reliable releases**: causes of the failures seen on release runs fixed, NAS logs printed after a failed section.
+- [x] **Everyday ergonomics**: firewall by service, notification kinds, log alerts, backup steps, SSD cache assistant, ports in use.
+- [ ] Locate on a real enclosure: not verified on real hardware.
+
 ## Later
 
 - [x] **Ceph across sites.** Erasure coding and replication between buildings (0.21.0; not yet tried with several NAS, see 0.21).
