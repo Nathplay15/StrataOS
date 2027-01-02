@@ -107,7 +107,10 @@ func mcpStubRoutes(s *Server) {
 		if err := json.Unmarshal([]byte(body), &v); err != nil {
 			panic(p + ": " + err.Error())
 		}
-		s.admin("GET "+p, func(r *http.Request) (any, error) { return v, nil })
+		// As the real routes that read with the request's context (Docker,
+		// commands): nothing from a cancelled one (found by the e2e of 0.27,
+		// a running app shown as stopped).
+		s.admin("GET "+p, func(r *http.Request) (any, error) { return v, r.Context().Err() })
 	}
 	if !have["/api/cinema"] {
 		s.user("GET /api/cinema", func(r *http.Request) (any, error) {

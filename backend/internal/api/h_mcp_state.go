@@ -66,11 +66,16 @@ func (s *Server) mcpFetch(r *http.Request, paths ...string) map[string]mcpRes {
 	out := make(map[string]mcpRes, len(paths))
 	var mu sync.Mutex
 	var wg sync.WaitGroup
+	// What does not answer in time is given up, not left running.
+	ctx, cancel := context.WithTimeout(r.Context(), mcpFetchTimeout)
+	defer cancel()
+	r = r.WithContext(ctx)
+	asked := map[string]bool{}
 	for _, p := range paths {
-		if _, dup := out[p]; dup {
+		if asked[p] {
 			continue
 		}
-		out[p] = mcpRes{}
+		asked[p] = true
 		wg.Add(1)
 		go func(p string) {
 			defer wg.Done()

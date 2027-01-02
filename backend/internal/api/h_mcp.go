@@ -62,7 +62,10 @@ func (s *Server) mcpRoutes() {
 		if c, err := r.Cookie(cookieName); err == nil && cred == "" {
 			cred = "cookie:" + c.Value
 		}
-		ctx := context.WithValue(r.Context(), mcpCredKey{}, cred)
+		// The tools of a session keep the request that opened it, over long
+		// before they run: without this, every read that follows its request
+		// (Docker, commands…) would be cancelled at once.
+		ctx := context.WithValue(context.WithoutCancel(r.Context()), mcpCredKey{}, cred)
 		wrapped := r.WithContext(ctx)
 		s.mcpHandler().ServeHTTP(w, wrapped.WithContext(context.WithValue(ctx, mcpReqKey{}, wrapped)))
 	})
