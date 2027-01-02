@@ -27,7 +27,10 @@ if [ "$1" = "remove" ] || [ "$1" = "purge" ]; then
 fi
 # The backup update source (written by the daemon) without its key
 # (removal, or a version built without it): apt would fail on it.
-if [ ! -f /usr/share/keyrings/strataos-mirror.gpg ]; then
+# Going back to a version older than the backup source (0.25.0): dpkg
+# removes the key only after this script.
+if [ ! -f /usr/share/keyrings/strataos-mirror.gpg ] ||
+   { [ "$1" = "upgrade" ] && [ -n "$2" ] && dpkg --compare-versions "$2" lt 0.25.0~; }; then
   rm -f /etc/apt/sources.list.d/strataos_mirror.sources /etc/apt/preferences.d/strataos-mirror.pref
 fi
 # The console screen is gone (removal, or a version without it): tty1 gets
