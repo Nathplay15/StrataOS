@@ -184,7 +184,7 @@ same_state() {
 }
 
 section "Upgrade $OLDVER → $VERSION ($UPGRADE_VIA)"
-check "new version offered" "$(job "$(c POST /api/system/updates/refresh)") $(c GET /api/system/updates/strata | py 'print(d["candidate"])')" "success $VERSION"
+check "new version offered" "$(job "$(c POST /api/system/updates/refresh)" | xargs) $(c GET /api/system/updates/strata | py 'print(d["candidate"])')" "success $VERSION"
 if [ "$UPGRADE_VIA" = apt ]; then
   vm "sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold strataos" >/dev/null
 else

@@ -41,6 +41,11 @@ async function look(page, sfx) {
     await open(page, "/system/settings#settings-assistant");
     await page.locator("#settings-assistant").waitFor({ timeout: 20000 });
     await sleep(1000);
+    // Not configured yet: the accounts are behind "Set up".
+    const setup = page.locator("#settings-assistant").getByRole("button", { name: "Set up", exact: true });
+    if (await setup.count()) await setup.click();
+    await page.locator("#settings-assistant button", { hasText: "Add another address by hand" }).waitFor({ timeout: 20000 });
+    await sleep(1000);
     out("chatgpt" + sfx, await page.locator("#settings-assistant button", { hasText: "Add a ChatGPT account" }).count());
   });
 }
