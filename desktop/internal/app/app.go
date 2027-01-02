@@ -13,6 +13,7 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"strataos-sync/internal/api"
@@ -39,7 +40,10 @@ type App struct {
 	Account string
 	Shell   bool
 
+	// mu is held while the engine and files on demand are stopped, until
+	// they are: what they call (onEvent, ErrText) must never wait for it.
 	mu        sync.Mutex
+	lang      atomic.Value // string, cfg.Language: read without mu
 	cfg       config.Config
 	client    *api.Client
 	eng       *engine.Engine
@@ -65,7 +69,9 @@ func New(store *config.Store, version string) (*App, error) {
 		h, _ := os.Hostname()
 		c.DeviceName = h
 	}
-	return &App{Store: store, Version: version, cfg: c, lastErr: map[string]time.Time{}}, nil
+	a := &App{Store: store, Version: version, cfg: c, lastErr: map[string]time.Time{}}
+	a.lang.Store(c.Language)
+	return a, nil
 }
 
 // OnChange registers a function called when the state changes (tray).
@@ -84,11 +90,10 @@ func (a *App) fire() {
 	}
 }
 
-// Lang returns the language of the texts.
+// Lang returns the language of the texts (without mu: the engine asks too).
 func (a *App) Lang() string {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	return i18n.Pick(a.cfg.Language)
+	l, _ := a.lang.Load().(string)
+	return i18n.Pick(l)
 }
 
 // T translates a text of the catalog.
@@ -229,8 +234,16 @@ func (a *App) Status() engine.Status {
 	return eng.Status()
 }
 
+// onEvent receives the events of the engine and of files on demand. It
+// returns at once: Stop holds mu until they have ended, and an event waiting
+// for mu then stopped both for good (Windows test run of desktop-v0.18.2).
 func (a *App) onEvent(ev engine.Event) {
 	log.Printf("event %s %s %s: %s", ev.Kind, ev.Pair, ev.Path, ev.Msg)
+	go a.tell(ev)
+}
+
+// tell shows the desktop notification of an event.
+func (a *App) tell(ev engine.Event) {
 	var title, body string
 	switch ev.Kind {
 	case "conflict":
@@ -357,6 +370,7 @@ func (a *App) Pair(ctx context.Context, in PairInput) error {
 		cfg.User, cfg.NASName, cfg.DeviceName = res.User.Username, res.Server.Hostname, device
 		a.mu.Lock()
 		a.cfg = *cfg
+		a.lang.Store(cfg.Language)
 		a.mu.Unlock()
 		return nil
 	})
@@ -405,6 +419,7 @@ func (a *App) update(f func(*config.Config) error) (config.Config, error) {
 	}
 	a.mu.Lock()
 	a.cfg = c
+	a.lang.Store(c.Language)
 	a.mu.Unlock()
 	return c, nil
 }
