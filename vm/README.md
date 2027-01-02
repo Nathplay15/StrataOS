@@ -88,7 +88,9 @@ To start a second VM by hand: `VM_STATE=$PWD/vm/state-b VM_HOSTNAME=strata-b VM_
 
 ## Testing upgrades from one version to the next
 
-`make upgrade-test` builds the previous version from git (latest tag, or `OLD_REF=<ref>`), installs it in a fresh VM (ports 7100 and 2252), creates volumes, a share with a quota, a user, a file, a snapshot task, a backup and some settings, then installs the current package on top: data, accounts, tasks and settings must be kept, tasks must still work, and no error may appear, including after a reboot.
+`make upgrade-test` builds the previous version from git (latest tag, or `OLD_REF=<ref>`); `OLD_VER=<version>` (or `OLD_VER=latest`) downloads a published release instead, checked against its `SHA256SUMS`. It installs it in a fresh VM (ports 7100 and 2252), creates volumes, a share with a quota, a user, files, a snapshot task, a backup, an app in a container and some settings, then updates through the old version's own **Update StrataOS** button from an APT repository built in the VM: data, accounts, tasks, the app and settings must be kept, tasks must still work, and no error may appear, including after a reboot, after going back to the old version with the restore point the update took, and after updating again (`UPGRADE_VIA=apt` uses apt-get instead, `ROLLBACK=0` skips going back). CI runs it from the latest release every night and for release tags.
+
+`make upgrade-matrix` (`vm/upgrade-matrix.sh [version…]`) runs it from several published releases one after the other (0.20.1, 0.24.5, 0.25.2 and the latest by default, about 20 minutes each) and prints one line per release; the logs are `vm/upgrade-<version>.log`. See also [docs/UPGRADING.md](../docs/UPGRADING.md).
 
 ## Testing the arm64 package
 

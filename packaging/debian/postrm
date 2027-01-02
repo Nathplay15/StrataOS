@@ -28,7 +28,7 @@ fi
 # The backup update source (written by the daemon) without its key
 # (removal, or a version built without it): apt would fail on it.
 if [ ! -f /usr/share/keyrings/strataos-mirror.gpg ]; then
-  rm -f /etc/apt/sources.list.d/strataos-mirror.sources /etc/apt/preferences.d/strataos-mirror.pref
+  rm -f /etc/apt/sources.list.d/strataos_mirror.sources /etc/apt/preferences.d/strataos-mirror.pref
 fi
 # The console screen is gone (removal, or a version without it): tty1 gets
 # its login prompt back (the daemon masks getty@tty1 while the screen runs).

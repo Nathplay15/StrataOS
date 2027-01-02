@@ -87,7 +87,8 @@ Details in [vm/README.md](../vm/README.md).
 | `vm/fleet010-test.sh` | Multi-NAS console with two VMs (2 GB each, about 20 minutes): health dashboard, a VM copied both ways (bridge mapped, live copy), a cancelled transfer, a container moved (`NO_LXC=1` skips it) |
 | `make ceph-test` | Ceph cluster of three VMs (1280 MB each, about 15 minutes): wizard API, CephFS/RBD volumes, VM storage, external key, disk removal, a NAS down and back |
 | `frontend/visual/visual.cjs` | Visual regression of the main pages (phone and desktop, Glass and Modern, light and dark) against a mocked API (`fixtures.json`, recorded from a VM with `MODE=record`), compared with `baselines/` (half size); `MODE=update` accepts a change. CI runs it without blocking and uploads the differences |
-| `make upgrade-test` | Installs the previous release, fills it, upgrades to the current code |
+| `make upgrade-test` | Installs the previous release, fills it, upgrades to the current code (`OLD_VER=<version>` or `latest`: a published release), through its update button, reboot, back and again |
+| `make upgrade-matrix` | `make upgrade-test` from 0.20.1, 0.24.5, 0.25.2 and the latest release (about 20 minutes each; docs/UPGRADING.md) |
 | `make arm64-test` | The arm64 package in an emulated ARM VM |
 | `vm/iso-test.sh <iso>` | Installs an ISO in a blank VM |
 | `vm/rpi-image-test.sh [image]` | Checks and boots the Raspberry Pi image (`RPI_MODEL=3`: as an emulated Raspberry Pi 3 B; `RPI_MODEL=5`: the Pi 5 kernel up to its initramfs) |

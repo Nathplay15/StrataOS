@@ -3,7 +3,7 @@ export PATH := $(HOME)/.local/bin:$(PATH)
 VERSION := $(shell cat VERSION)
 ARCH ?= amd64
 
-.PHONY: all frontend catalog-texts backend build deb repo iso docs dev clean test vm-test vm-smoke ha-test ceph-test cluster-test arm64-test upgrade-test rpi-image vm-create vm-start vm-stop vm-ssh vm-deploy vm-destroy
+.PHONY: all frontend catalog-texts backend build deb repo iso docs dev clean test vm-test vm-smoke ha-test ceph-test cluster-test arm64-test upgrade-test upgrade-matrix rpi-image vm-create vm-start vm-stop vm-ssh vm-deploy vm-destroy
 
 all: deb
 
@@ -74,6 +74,10 @@ cluster-test: deb
 # Upgrade from the previous version (latest git tag, or OLD_REF=<ref>) with data.
 upgrade-test: deb
 	./vm/upgrade-test.sh
+
+# Upgrades from several published releases (vm/upgrade-matrix.sh, about 20 minutes each).
+upgrade-matrix: deb
+	./vm/upgrade-matrix.sh
 
 # Raspberry Pi image (in an emulated arm64 VM, no root needed; about an hour).
 rpi-image:
