@@ -7,6 +7,7 @@ import type { Schedule, ScheduleTarget } from "../../lib/types";
 import { ago, bytes, cx, dateTime } from "../../lib/format";
 import { Badge, Button, Card, Checkbox, Empty, ErrorBox, Field, IconButton, Input, Modal, Notice, PageHeader, Select, Spinner, Switch, useUI } from "../../components/ui";
 import { locale, tr, srv, trn } from "../../lib/i18n";
+import { fromCron, PRESETS, toCron, type Freq, type Plan } from "../../lib/cronPlan";
 import { RestoreWizard } from "../../components/RestoreWizard";
 
 type ShareTarget = { share: string; kind: Schedule["targetKind"]; value: string; subvolume?: string; whole?: boolean };
@@ -28,36 +29,7 @@ const days = Array.from({ length: 7 }, (_, i) => new Intl.DateTimeFormat(locale,
 
 /* ---------- Schedule <-> cron ---------- */
 
-export type Freq = "hourly" | "daily" | "weekly" | "monthly" | "custom";
-export interface Plan { freq: Freq; minute: number; hour: number; weekday: number; monthday: number; every: number; cron: string }
-
-export function toCron(p: Plan): string {
-  switch (p.freq) {
-    case "hourly": return p.every > 1 ? `${p.minute} */${p.every} * * *` : `${p.minute} * * * *`;
-    case "daily": return `${p.minute} ${p.hour} * * *`;
-    case "weekly": return `${p.minute} ${p.hour} * * ${p.weekday}`;
-    case "monthly": return `${p.minute} ${p.hour} ${p.monthday} * *`;
-    default: return p.cron;
-  }
-}
-
-export function fromCron(cron: string): Plan {
-  const base: Plan = { freq: "custom", minute: 0, hour: 2, weekday: 0, monthday: 1, every: 1, cron };
-  const f = cron.trim().split(/\s+/);
-  if (f.length !== 5) return base;
-  const [mi, h, dom, mon, dow] = f;
-  const n = (s: string) => /^\d+$/.test(s);
-  if (!n(mi) || mon !== "*") return base;
-  const m = +mi;
-  if (h === "*" && dom === "*" && dow === "*") return { ...base, freq: "hourly", minute: m };
-  const ev = h.match(/^\*\/(\d+)$/);
-  if (ev && dom === "*" && dow === "*") return { ...base, freq: "hourly", minute: m, every: +ev[1] };
-  if (!n(h)) return base;
-  if (dom === "*" && dow === "*") return { ...base, freq: "daily", minute: m, hour: +h };
-  if (dom === "*" && n(dow)) return { ...base, freq: "weekly", minute: m, hour: +h, weekday: +dow % 7 };
-  if (n(dom) && dow === "*") return { ...base, freq: "monthly", minute: m, hour: +h, monthday: +dom };
-  return base;
-}
+export { fromCron, toCron, type Freq, type Plan };
 
 const hm = (h: number, m: number) => `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
 
@@ -66,13 +38,18 @@ export function describeCron(cron: string): string {
   switch (p.freq) {
     case "hourly": return p.every > 1 ? tr("Every {0} h at :{1}", p.every, String(p.minute).padStart(2, "0")) : tr("Every hour at :{0}", String(p.minute).padStart(2, "0"));
     case "daily": return tr("Every day at {0}", hm(p.hour, p.minute));
+    case "weekdays": return tr("Monday to Friday at {0}", hm(p.hour, p.minute));
+    case "weekends": return tr("Saturday and Sunday at {0}", hm(p.hour, p.minute));
     case "weekly": return tr("Every {0} at {1}", days[p.weekday], hm(p.hour, p.minute));
     case "monthly": return tr("On day {0} of every month at {1}", p.monthday, hm(p.hour, p.minute));
     default: return tr("cron \"{0}\"", cron);
   }
 }
 
-export function ScheduleEditor({ plan, onChange }: { plan: Plan; onChange: (p: Plan) => void }) {
+const freqLabel = (f: Freq) => ({ hourly: tr("Hourly"), daily: tr("Daily"), weekdays: tr("Weekdays"), weekends: tr("Weekends"), weekly: tr("Weekly"), monthly: tr("Monthly"), custom: tr("Custom (cron)") }[f]);
+
+/** presets: ready-made schedules (every day, weekdays, weekends at 02:00) above the details. */
+export function ScheduleEditor({ plan, onChange, presets }: { plan: Plan; onChange: (p: Plan) => void; presets?: boolean }) {
   const cron = toCron(plan);
   const preview = useQuery({ queryKey: ["cron-preview", cron], queryFn: () => api.get<string[]>(`/api/schedules/preview${q({ cron })}`), retry: false });
   const set = (k: Partial<Plan>) => onChange({ ...plan, ...k });
@@ -83,10 +60,15 @@ export function ScheduleEditor({ plan, onChange }: { plan: Plan; onChange: (p: P
   );
   return (
     <div className="space-y-3 rounded-xl border border-line p-4">
+      {presets && (
+        <div className="flex flex-wrap gap-2" data-schedule-presets>
+          {PRESETS.map((p) => <button key={p.cron} type="button" aria-pressed={cron === p.cron} onClick={() => onChange(fromCron(p.cron))} className={cx("rounded-full border px-3 py-1.5 text-[12.5px]", cron === p.cron ? "border-accent bg-accent-soft font-medium" : "border-line bg-panel-2 hover:border-accent/40")}>{describeCron(p.cron)}</button>)}
+        </div>
+      )}
       <div className="flex flex-wrap gap-1">
-        {(["hourly", "daily", "weekly", "monthly", "custom"] as Freq[]).map((f) => (
+        {(["hourly", "daily", "weekdays", "weekends", "weekly", "monthly", "custom"] as Freq[]).map((f) => (
           <button key={f} type="button" onClick={() => set(f === "custom" ? { freq: f, cron } : { freq: f })} className={cx("rounded-lg px-3 py-1.5 text-[12.5px]", plan.freq === f ? "bg-accent text-white" : "bg-panel-2 text-muted hover:text-fg")}>
-            {{ hourly: tr("Hourly"), daily: tr("Daily"), weekly: tr("Weekly"), monthly: tr("Monthly"), custom: tr("Custom (cron)") }[f]}
+            {freqLabel(f)}
           </button>
         ))}
       </div>
@@ -97,7 +79,7 @@ export function ScheduleEditor({ plan, onChange }: { plan: Plan; onChange: (p: P
             <Field label={tr("Every minute")}><Input type="number" min={0} max={59} value={plan.minute} onChange={(e) => set({ minute: Math.min(59, Math.max(0, +e.target.value)) })} /></Field>
           </>
         )}
-        {plan.freq === "daily" && time}
+        {(plan.freq === "daily" || plan.freq === "weekdays" || plan.freq === "weekends") && time}
         {plan.freq === "weekly" && (
           <>
             <Field label={tr("Day")}><Select value={plan.weekday} onChange={(e) => set({ weekday: +e.target.value })}>{days.map((d, i) => <option key={d} value={i}>{d}</option>)}</Select></Field>

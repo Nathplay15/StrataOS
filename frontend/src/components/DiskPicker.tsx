@@ -36,12 +36,12 @@ export function useCandidates(includeVirtual: boolean) {
   return { list, loading: disks.isLoading };
 }
 
-export function DiskPicker({ value, onChange, includeVirtual = false, exclude = [], single = false }: { value: string[]; onChange: (v: string[]) => void; includeVirtual?: boolean; exclude?: string[]; single?: boolean }) {
+export function DiskPicker({ value, onChange, includeVirtual = false, exclude = [], single = false, empty }: { value: string[]; onChange: (v: string[]) => void; includeVirtual?: boolean; exclude?: string[]; single?: boolean; /** Said when there is nothing to pick. */ empty?: string }) {
   const { list, loading } = useCandidates(includeVirtual);
   if (loading) return <Spinner />;
   const items = list.filter((c) => !exclude.includes(c.path) || value.includes(c.path));
   if (items.length === 0) {
-    return <div className="rounded-xl border border-dashed border-line px-4 py-6 text-center text-muted text-[13px]">{tr("No free disks. Wipe a disk from the Disks page to reuse it.")}</div>;
+    return <div className="rounded-xl border border-dashed border-line px-4 py-6 text-center text-muted text-[13px]">{empty ?? tr("No free disks. Wipe a disk from the Disks page to reuse it.")}</div>;
   }
   const toggle = (p: string) => {
     if (single) onChange(value.includes(p) ? [] : [p]);

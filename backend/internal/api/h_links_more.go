@@ -430,7 +430,7 @@ func (s *Server) notifyLinkOwner(owner, subject, msg string) {
 		set = st.Settings
 	})
 	if u.Role == "admin" {
-		s.notify("info", subject, msg)
+		s.notifyAsked("info", subject, msg)
 		return
 	}
 	if u.Email == "" || set.SMTPHost == "" {

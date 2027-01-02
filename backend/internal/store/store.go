@@ -194,7 +194,10 @@ type Volume struct {
 	// USB: seen on a USB disk (a backup disk). Remembered, so that once the
 	// disk is unplugged its volume stays a backup disk that is away, not a
 	// data volume gone (api/usb_volumes.go).
-	USB       bool      `json:"usb,omitempty"`
+	USB bool `json:"usb,omitempty"`
+	// FullPct: the fill level above which this volume is alerted as full
+	// (50 to 99); 0 follows Settings.VolumeFullPct.
+	FullPct   int       `json:"fullPct,omitempty"`
 	CreatedAt time.Time `json:"createdAt"`
 }
 
@@ -245,6 +248,9 @@ type Settings struct {
 	// Per-channel switch and minimum level, and quiet hours (store/notify.go).
 	NotifyChannels NotifyChannels `json:"notifyChannels"`
 	QuietHours     QuietHours     `json:"quietHours"`
+	// NotifyKindsOff: the kinds of notifications turned off (api/notif_kinds.go);
+	// empty, as before 0.27: every kind is sent.
+	NotifyKindsOff []string `json:"notifyKindsOff,omitempty"`
 	// MetricsToken enables /metrics (Prometheus) for clients sending it.
 	MetricsToken string `json:"metricsToken,omitempty"`
 	// PasswordPolicy: the password rules (Users and groups › Advanced,

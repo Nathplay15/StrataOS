@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addressList, addressesFor, nasNames } from "./serviceAddresses";
+import { addressList, addressesFor, homeAddresses, nasNames } from "./serviceAddresses";
 
 const info = { hostname: "maison", ips: ["192.0.2.10", "192.0.2.11"], httpPort: "7070", httpsPort: "7443" };
 const labels = { name: "Name", local: "Local", ip: "IP" };
@@ -38,5 +38,10 @@ describe("service addresses", () => {
     expect(addressList({ name: "a", local: "b", ip: "" }, labels)).toEqual([{ label: "Name", value: "a" }, { label: "Local", value: "b" }]);
     expect(addressList({ name: "x", local: "x", ip: "y" }, labels)).toEqual([{ label: "Name", value: "x" }, { label: "IP", value: "y" }]);
     expect(addressList({ name: "x", local: "l", ip: "y" }, { local: "Local", ip: "IP" })).toEqual([{ label: "Local", value: "l" }, { label: "IP", value: "y" }]);
+  });
+
+  it("gives the .local name and every IP address for the home network", () => {
+    expect(homeAddresses(info)).toEqual({ name: "http://maison.local:7070", ips: ["http://192.0.2.10:7070", "http://192.0.2.11:7070"] });
+    expect(homeAddresses({ hostname: "nas", ips: [], httpPort: "80" })).toEqual({ name: "http://nas.local", ips: [] });
   });
 });

@@ -6584,4 +6584,6 @@ export const serverTexts: [string, string][] = [
   ["Fonctions expérimentales activées", "Experimental features turned on"],
   ["Fonctions expérimentales désactivées", "Experimental features turned off"],
   ["Fonctions expérimentales gardées actives : ce NAS les utilise déjà ({0})", "Experimental features kept on: this NAS already uses them ({0})"],
+  ["type de notification inconnu {0}", "unknown notification kind {0}"],
+  ["Alerte d'espace faible du volume {0} modifiée", "Changed the low-space warning of volume {0}"],
 ];

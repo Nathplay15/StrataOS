@@ -39,3 +39,9 @@ export function groupNotes<T extends NoteLike>(items: T[], known: (kind: string)
 
 /** The kinds present, for the filter chips of the full list, in group order. */
 export const kindsOf = <T extends NoteLike>(groups: NoteGroup<T>[]): string[] => groups.map((g) => g.kind);
+
+/** The kinds turned off in the settings (none by default). */
+export const kindsOff = (s: { notifyKindsOff?: string[] | null }): string[] => s.notifyKindsOff ?? [];
+
+/** Turns a kind on or off in the list of the kinds turned off. */
+export const toggleKind = (off: string[], kind: string, on: boolean): string[] => (on ? off.filter((k) => k !== kind) : off.includes(kind) ? off : [...off, kind]);

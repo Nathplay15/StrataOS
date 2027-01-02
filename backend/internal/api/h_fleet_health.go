@@ -145,7 +145,7 @@ func (s *Server) fleetHealthHere(fresh bool) fleetHealth {
 	vols := s.volumeSummaries(raids, pools)
 	fv := make([]fleetVol, 0, len(vols))
 	for _, v := range vols {
-		fv = append(fv, fleetVol{Name: v.Name, Total: int64(v.Total), Used: int64(v.Used), Health: v.Health})
+		fv = append(fv, fleetVol{Name: v.Name, Total: int64(v.Total), Used: int64(v.Used), Health: v.Health, FullPct: v.FullPct})
 	}
 	h.Space = fleetSpaceOf(fv)
 	for _, a := range s.alerts(raids, pools, vols) {

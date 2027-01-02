@@ -529,6 +529,8 @@ func (s *Server) routes() {
 	s.ejectRoutes()
 	s.storagePlanRoutes()
 	s.connectRoutes()
+	s.portRoutes()
+	s.monitorDeviceRoutes()
 	s.updateCheckRoutes()
 	s.userRoutes()
 	s.passPolicyRoutes()

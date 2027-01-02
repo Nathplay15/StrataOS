@@ -60,6 +60,8 @@ type fleetVol struct {
 	Total  int64  `json:"total"`
 	Used   int64  `json:"used"`
 	Health string `json:"health"`
+	// FullPct: the volume's own low-space limit, if it has one.
+	FullPct int `json:"fullPct,omitempty"`
 }
 
 type fleetSpace struct {
@@ -169,8 +171,8 @@ func fleetReasons(online bool, h *fleetHealth, fullPct int) []fleetReason {
 	if h.Arrays.Rebuilding > 0 {
 		add(levelInfo, "arrays", "%d array(s) rebuilding", h.Arrays.Rebuilding)
 	}
-	if h.Space.FullestPct >= float64(fullPct) {
-		add(levelWarning, "space", "Volume %s is %.0f%% full", h.Space.Fullest, h.Space.FullestPct)
+	if name, p := overLimit(h.Space, fullPct); name != "" {
+		add(levelWarning, "space", "Volume %s is %.0f%% full", name, p)
 	}
 	if h.Space.Unmounted > 0 {
 		add(levelWarning, "space", "%d volume(s) not mounted", h.Space.Unmounted)
@@ -259,6 +261,34 @@ func fleetHealthSum(items []fleetHealthItem) fleetHealthTotals {
 	}
 	t.Attention = t.Critical + t.Warning
 	return t
+}
+
+// overLimit finds the fullest volume at or above its limit: its own, else
+// fullPct ("" when none is).
+func overLimit(sp fleetSpace, fullPct int) (name string, pct float64) {
+	own := false
+	for _, v := range sp.Volumes {
+		own = own || v.FullPct > 0
+	}
+	if !own {
+		if sp.FullestPct >= float64(fullPct) {
+			return sp.Fullest, sp.FullestPct
+		}
+		return "", 0
+	}
+	for _, v := range sp.Volumes {
+		if v.Health == "unmounted" || v.Total <= 0 {
+			continue
+		}
+		limit := fullPct
+		if v.FullPct > 0 {
+			limit = v.FullPct
+		}
+		if p := 100 * float64(v.Used) / float64(v.Total); p >= float64(limit) && p > pct {
+			name, pct = v.Name, p
+		}
+	}
+	return name, pct
 }
 
 // fleetSpaceOf sums the volumes and finds the fullest one.

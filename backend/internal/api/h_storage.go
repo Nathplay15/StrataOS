@@ -471,6 +471,31 @@ func (s *Server) storageRoutes() {
 		}
 		return nil, err
 	})
+	// The settings of a volume: its own low-space warning (0: the NAS's).
+	s.admin("PUT /api/storage/volumes/{id}/settings", func(r *http.Request) (any, error) {
+		var req struct {
+			FullPct int `json:"fullPct"`
+		}
+		if err := decode(r, &req); err != nil {
+			return nil, err
+		}
+		if req.FullPct != 0 && (req.FullPct < 50 || req.FullPct > 99) {
+			return nil, badRequest("invalid volume fill threshold")
+		}
+		name := ""
+		if err := s.store.Update(func(st *store.State) error {
+			v := st.Volume(r.PathValue("id"))
+			if v == nil {
+				return notFound("volume not found")
+			}
+			v.FullPct, name = req.FullPct, v.Name
+			return nil
+		}); err != nil {
+			return nil, err
+		}
+		s.audit(r, "storage", "Changed the low-space warning of volume "+name)
+		return nil, nil
+	})
 	s.admin("DELETE /api/storage/volumes/{id}", func(r *http.Request) (any, error) {
 		v, err := s.volume(r.PathValue("id"))
 		if err != nil {

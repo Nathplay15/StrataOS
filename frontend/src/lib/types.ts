@@ -227,6 +227,8 @@ export interface Volume {
   missing?: VolumeMissing;
   /** On a USB disk (a backup disk), apart from the data volumes. */
   usb?: boolean;
+  /** Its own low-space warning, in % (none: the one of the NAS). */
+  fullPct?: number;
 }
 
 export interface VolumeMissing {
@@ -642,6 +644,8 @@ export interface Settings {
   smtpTls?: TLSTrust;
   notifyChannels?: Partial<Record<NotifyChannelId, NotifyChannel>>;
   quietHours?: QuietHours;
+  /** Kinds of notifications turned off (components/NotificationKinds). */
+  notifyKindsOff?: string[];
   smbMinProtocol: string;
   trashDays: number;
   /** Conversational assistant: OpenAI-compatible endpoint (base URL), key and

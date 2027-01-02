@@ -126,7 +126,7 @@ export function srcLabel(b: BackupTask, src?: Sources) {
   return b.sources.map((p) => { const f = src?.folders.find((x) => x.path === p); return f ? sourceLabel(f) : p; }).join(", ");
 }
 
-export const blank: BackupTask = { id: "", name: "", kind: "rsync", sources: [], destType: "local", destPath: "", port: 22, cron: "0 1 * * *", enabled: true, history: [], keepDaily: 7, keepWeekly: 4, keepMonthly: 12, keepLast: 7 };
+export const blank: BackupTask = { id: "", name: "", kind: "rsync", sources: [], destType: "local", destPath: "", port: 22, cron: "0 2 * * *", enabled: true, history: [], keepDaily: 7, keepWeekly: 4, keepMonthly: 12, keepLast: 7 };
 
 /** Where a backup goes, in words: "USB disk SanDisk › NAS backup", "the other NAS 192.0.2.30". */
 export function plainDest(b: BackupTask, stores?: { id: string; name: string }[], src?: Sources): string {

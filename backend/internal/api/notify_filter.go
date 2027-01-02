@@ -89,5 +89,8 @@ func validNotifyPrefs(set store.Settings) error {
 			return badRequest(fmt.Sprintf("invalid notification level %q", l))
 		}
 	}
+	if err := validNotifKinds(set.NotifyKindsOff); err != nil {
+		return err
+	}
 	return validQuietHours(set.QuietHours)
 }

@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { Copy, Inbox, Link2 } from "lucide-react";
 import { api } from "../lib/api";
+import { copyText } from "../lib/clipboard";
 import { useAction } from "../lib/hooks";
+import { LinkQR } from "./LinkQR";
 import type { ShareLink } from "../lib/types";
 import { Button, ErrorBox, Field, Input, Modal, Notice, Select, Switch, Tabs, useUI } from "./ui";
 import { tr } from "../lib/i18n";
@@ -66,7 +68,7 @@ export function ShareLinkModal({ path, album, dir, name, request, onClose }: { p
   const [made, setMade] = useState<ShareLink | null>(null);
   const req = mode === "request" ? { download: false, upload: true } : access;
   const create = useAction(() => api.post<ShareLink>("/api/links", { path, album, ...req, ...linkPayload(f) }), { onDone: (l) => setMade(l) });
-  const copy = (u: string) => { navigator.clipboard?.writeText(u); toast(tr("Link copied")); };
+  const copy = async (u: string) => { if (await copyText(u)) toast(tr("Link copied")); };
   const pick = (m: "share" | "request") => { setMode(m); if (m === "request") setF({ ...f, notify: true, expires: inDays(30) }); };
 
   return (
@@ -78,6 +80,7 @@ export function ShareLinkModal({ path, album, dir, name, request, onClose }: { p
         <div className="space-y-3">
           <p className="text-muted text-[13px]">{mode === "request" ? tr("Anyone with this link can send you files, without an account and without seeing what the folder holds.") : tr("Anyone with this link can open it, without an account on the NAS.")}</p>
           <div className="flex gap-2"><Input readOnly className="mono" value={linkURL(made.id)} onFocus={(e) => e.target.select()} /><Button icon={<Copy size={15} />} onClick={() => copy(linkURL(made.id))}>{tr("Copy")}</Button></div>
+          <LinkQR url={linkURL(made.id)} name={name} />
           <Notice>{tr("To open it from the Internet, the NAS must be reachable from outside (see the assistant in Remote access). Find your links in Shared links.")}</Notice>
         </div>
       ) : (
