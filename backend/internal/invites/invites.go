@@ -60,7 +60,7 @@ type Invite struct {
 	Expires   time.Time `json:"expires"`
 	MaxUses   int       `json:"maxUses"`
 	Uses      int       `json:"uses"`
-	Groups    []string  `json:"groups,omitempty"`
+	Groups    []string  `json:"groups"`
 	// QuotaGB: disk quota of the new account on every volume with quotas on (0 = none).
 	QuotaGB float64 `json:"quotaGb,omitempty"`
 	// Approval: accounts wait in the applications list for an administrator.
@@ -80,7 +80,7 @@ type Application struct {
 	IP       string    `json:"ip,omitempty"`
 	// Groups, QuotaGB: copied from the invitation when the person applied
 	// (a revoked invitation does not change what was offered).
-	Groups  []string `json:"groups,omitempty"`
+	Groups  []string `json:"groups"`
 	QuotaGB float64  `json:"quotaGb,omitempty"`
 	// Sealed: the password, sealed (Seal); wiped when answered.
 	Sealed string `json:"sealed"`

@@ -5,6 +5,9 @@ import (
 	"net/http"
 	"sort"
 	"strings"
+
+	"strataos/internal/proxy"
+	"strataos/internal/store"
 )
 
 // "Open on my computer": the address of the NAS as computers of the local
@@ -90,8 +93,25 @@ func (s *Server) connectRoutes() {
 		host, _ := hostname()
 		// The short name: Windows and mDNS announce the first label.
 		host, _, _ = strings.Cut(host, ".")
-		return map[string]any{"hostname": host, "ips": lanIPv4(localCandidates()), "httpPort": s.httpPort, "httpsPort": s.httpsPort()}, nil
+		public, httpHome := "", false
+		s.store.Read(func(st *store.State) { public, httpHome = publicInterface(st), st.Settings.WebHTTP != "https" })
+		return map[string]any{"hostname": host, "ips": lanIPv4(localCandidates()), "httpPort": s.httpPort, "httpsPort": s.httpsPort(), "publicUrl": public, "httpHome": httpHome}, nil
 	})
+}
+
+// publicInterface is the address of the interface on the NAS's own domain,
+// when everyone may open it ("" otherwise): the one of the links given to
+// other people.
+func publicInterface(st *store.State) string {
+	if !st.Remote.Proxy.Enabled {
+		return ""
+	}
+	for _, d := range st.Remote.Proxy.Domains {
+		if d.Kind == "ui" && !d.LANOnly && len(d.AllowedIPs) == 0 && d.CertError == "" && !strings.HasPrefix(d.Host, "*") && !proxy.LocalName(d.Host) {
+			return "https://" + d.Host
+		}
+	}
+	return ""
 }
 
 // httpsPort is the HTTPS port of the web interface (7443 unless set).

@@ -424,6 +424,10 @@ func (in RecordInput) apply(r *Record) error {
 	if err := setDate(in.Birth, &r.Birth, "invalid date of birth"); err != nil {
 		return err
 	}
+	// A day ahead is left for the people east of the NAS's time zone.
+	if in.Birth != nil && r.Birth > time.Now().AddDate(0, 0, 1).Format(time.DateOnly) {
+		return invalid("the birth date is in the future")
+	}
 	if in.BloodType != nil {
 		v := strings.ToUpper(strings.TrimSpace(*in.BloodType))
 		if !slices.Contains(BloodTypes, v) {

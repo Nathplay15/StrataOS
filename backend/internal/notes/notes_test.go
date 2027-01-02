@@ -298,3 +298,40 @@ func TestBackupImport(t *testing.T) {
 		t.Fatal("bad id imported")
 	}
 }
+
+// The quota measures the space used, which takes the lock: a note that grows
+// must not wait for itself (it froze the whole app until a restart).
+func TestQuotaMeasuresUsage(t *testing.T) {
+	s, _ := open(t)
+	n, err := s.Create(alice, Input{Title: ptr("Shopping")}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	limit := int64(1 << 20)
+	quota := func(add int64) error {
+		if s.Usage("alice")+add > limit {
+			return ErrQuota
+		}
+		return nil
+	}
+	done := make(chan error, 1)
+	go func() {
+		_, err := s.Update(alice, n.ID, n.Rev, Input{Body: ptr("bread, milk")}, quota)
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("writing in a note blocks the notes")
+	}
+	limit = 1
+	if _, err := s.Update(alice, n.ID, 0, Input{Body: ptr("bread, milk, eggs")}, quota); !errors.Is(err, ErrQuota) {
+		t.Fatalf("full: %v", err)
+	}
+	if got, _ := s.Get(alice, n.ID); got.Body != "bread, milk" {
+		t.Fatalf("body %q", got.Body)
+	}
+}

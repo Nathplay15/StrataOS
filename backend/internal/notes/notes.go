@@ -401,6 +401,16 @@ func (s *Store) Update(w Who, id string, baseRev int, in Input, quota func(add i
 // update is Update; force keeps the current text as a version whatever
 // the pause since the last one.
 func (s *Store) update(w Who, id string, baseRev int, in Input, quota func(add int64) error, force bool) (Note, error) {
+	// The quota is asked before the lock is taken: it measures the space
+	// used, which needs the lock itself (a note longer than before would
+	// wait for itself, and every later request with it).
+	if quota != nil && in.Body != nil {
+		if n, err := s.Get(w, id); err == nil && n.CanEdit(w) && (baseRev <= 0 || baseRev == n.Rev) && len(*in.Body) > len(n.Body) {
+			if err := quota(int64(len(*in.Body) - len(n.Body))); err != nil {
+				return Note{}, err
+			}
+		}
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	n, err := s.get(w, id)
@@ -423,11 +433,6 @@ func (s *Store) update(w Who, id string, baseRev int, in Input, quota func(add i
 	}
 	if next.Title == n.Title && next.Body == n.Body && next.Folder == n.Folder && slices.Equal(next.Tags, n.Tags) {
 		return n.clone(), nil
-	}
-	if quota != nil && len(next.Body) > len(n.Body) {
-		if err := quota(int64(len(next.Body) - len(n.Body))); err != nil {
-			return Note{}, err
-		}
 	}
 	now := s.now()
 	if next.Title != n.Title || next.Body != n.Body {

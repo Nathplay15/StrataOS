@@ -17,7 +17,7 @@ type ISCSITarget struct {
 	Port     int    `json:"port,omitempty"`     // 0 = 3260
 	// AllowAny accepts every initiator (no ACL): unsafe, for a trusted network.
 	AllowAny   bool        `json:"allowAny,omitempty"`
-	Initiators []string    `json:"initiators,omitempty"` // allowed initiator names; empty = nobody
+	Initiators []string    `json:"initiators"` // allowed initiator names; empty = nobody
 	CHAP       ISCSICHAP   `json:"chap"`
 	LUNs       []*ISCSILUN `json:"luns,omitempty"`
 	CreatedAt  time.Time   `json:"createdAt"`

@@ -142,6 +142,17 @@ type passView struct {
 	HomeTitle string `json:"homeTitle"`
 	// Manage: the caller may change the pass and see its address.
 	Manage bool `json:"manage"`
+	// WiFiCode: the network of an active pass, to show before its page (a
+	// phone must be on the home network to open it).
+	WiFiCode *passWiFi `json:"wifiCode,omitempty"`
+}
+
+type passWiFi struct {
+	SSID string `json:"ssid"`
+	QR   string `json:"qr"`
+	// Isolated: the guest hotspot of the NAS, from which the NAS, so the
+	// page of the pass, cannot be reached.
+	Isolated bool `json:"isolated"`
 }
 
 func viewPass(st *store.State, p guests.Pass, manage bool, now time.Time) passView {
@@ -152,6 +163,9 @@ func viewPass(st *store.State, p guests.Pass, manage bool, now time.Time) passVi
 	}
 	if h := findHome(st, p.Home); h != nil {
 		v.HomeTitle = h.Title
+		if w := homeWiFi(st, h); manage && p.WiFi && v.State == "active" && w != nil {
+			v.WiFiCode = &passWiFi{SSID: w.SSID, QR: guests.WiFiQR(*w), Isolated: h.WiFi.Mode == guests.WiFiHotspot && st.Network.AP.Guest}
+		}
 	}
 	return v
 }
@@ -227,7 +241,7 @@ func (s *Server) guestsRoutes() {
 				if manage || all {
 					v := viewPass(st, *p, manage, now)
 					if readOnlyTok {
-						v.Token = ""
+						v.Token, v.WiFiCode = "", nil
 					}
 					passes = append(passes, v)
 				}

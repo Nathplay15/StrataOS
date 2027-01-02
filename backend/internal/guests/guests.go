@@ -413,7 +413,7 @@ type GuestView struct {
 	Expires      time.Time  `json:"expires"`
 	WiFi         *GuestWiFi `json:"wifi,omitempty"`
 	Instructions string     `json:"instructions,omitempty"`
-	Contacts     []Contact  `json:"contacts,omitempty"`
+	Contacts     []Contact  `json:"contacts"`
 }
 
 // View builds what the guest of p sees from its house book. wifi is the

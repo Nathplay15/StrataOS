@@ -76,7 +76,7 @@ type Contact struct {
 type Food struct {
 	What   string   `json:"what,omitempty"`   // brand, kind of food
 	Amount string   `json:"amount,omitempty"` // per meal: "80 g", "1 cup"
-	Times  []string `json:"times,omitempty"`  // meal times, 15:04
+	Times  []string `json:"times"`            // meal times, 15:04
 	Notes  string   `json:"notes,omitempty"`  // treats, what not to give…
 }
 

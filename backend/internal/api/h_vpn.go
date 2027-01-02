@@ -101,7 +101,7 @@ func (s *Server) updateDDNS(force bool) store.DDNS {
 	_ = s.store.Update(func(st *store.State) error {
 		if err == nil {
 			if st.DDNS.LastIP != "" && st.DDNS.LastIP != ip {
-				s.store.Log("info", "ddns", "", "Public address changed: "+st.DDNS.LastIP+" → "+ip)
+				s.store.LogLocked(st, "info", "ddns", "", "Public address changed: "+st.DDNS.LastIP+" → "+ip)
 			}
 			st.DDNS.LastIP = ip
 		}
